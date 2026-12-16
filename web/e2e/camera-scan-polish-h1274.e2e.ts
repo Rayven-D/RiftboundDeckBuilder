@@ -1,7 +1,7 @@
 /**
- * H-1274 and H-1284 (SPEC-020 0.2.12: SCAN-053, SCAN-091, SCAN-092, SCAN-096, SCAN-097; ACs 62 to 65): the scanner's
+ * H-1274 (SPEC-020 0.2.12: SCAN-053, SCAN-091, SCAN-092, SCAN-096, SCAN-097; ACs 62 to 65): the scanner's
  * small things: the pill after Skip, Undo announced, focus on an error that comes at once, 320 px wide, the Back arrow,
- * a phone held sideways; and the Add another button staying under a second tap. Real card snapshot, fake camera, the
+ * a phone held sideways. Real card snapshot, fake camera, the
  * real reader (as in camera-scan-h1229.e2e.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -25,7 +25,7 @@ test.beforeAll(async () => {
 
 const screen = (page: Page) => page.locator('app-scan-screen');
 const pill = (page: Page) => screen(page).locator('.pill');
-const again = (page: Page) => screen(page).locator('.again');
+const anyway = (page: Page) => screen(page).locator('.anyway');
 const live = (page: Page) => screen(page).getByRole('status');
 
 async function open(page: Page, size: typeof PHONE, cam: Parameters<typeof installFakeCamera>[1] = {}, kept?: { p: string; n: number }[]): Promise<void> {
@@ -62,10 +62,10 @@ async function openTray(page: Page): Promise<void> {
 
 test.describe('H-1274 SCAN-053, SCAN-091: the pill after Skip; Undo announced', () => {
   for (const [what, card] of [
-    ['a code of one card read with the name of another', { code: ALT.code, name: ['Daughter of the Void'] }],
+    ['a code of one card read with the name of another', { code: ALT.code, name: ['Daughter of the Void'], light: true }],
     ['a name-only card', { code: null, name: ['Jinx', 'DEMOLITIONIST'] }],
   ] as const) {
-    test(`SCAN-053, SCAN-028 / SPEC-020 AC 62 (390): Skip on ${what}: the countdown runs, then "Skipped. Show the next card.", never "Already added", no Add another, no second picker`, async ({ page }) => {
+    test(`SCAN-053, SCAN-028 / SPEC-020 AC 62 (390): Skip on ${what}: the countdown runs, then "Skipped. Show the next card.", never "Card already scanned.", "Scan anyway" offered (0.4.0), no second picker`, async ({ page }) => {
       test.setTimeout(120_000);
       await installHeldReader(page, { hold: 'none', confidence: 10 });
       await open(page, PHONE, { fixed: true });
@@ -85,7 +85,7 @@ test.describe('H-1274 SCAN-053, SCAN-091: the pill after Skip; Undo announced', 
       }
       expect(seen).not.toContain(SCAN_TEXT.sameCard);
       await expect(pill(page)).toHaveText(SCAN_TEXT.skipped);
-      await expect(again(page)).toHaveCount(0);
+      await expect(anyway(page)).toHaveText('Scan anyway');
       await expect(picker).toHaveCount(0);
       await expect(screen(page).locator('.row')).toHaveCount(0);
     });
@@ -134,23 +134,31 @@ test.describe('H-1274 SCAN-092: focus on an error that comes at once', () => {
 });
 
 test.describe('H-1274 SCAN-096: 320 px wide and the Back arrow', () => {
-  test('SCAN-096 (a), (b) / SPEC-020 AC 64 (320 x 640): the 99-copies pill does not cover Close; a row shows its whole code and variant, the name shortens first', async ({ page }) => {
+  test('SCAN-096 (a), (b) / SPEC-020 AC 64 (320 x 640): the pill with "Scan anyway" does not cover Close; a row shows its whole code and variant, the name shortens first', async ({ page }) => {
     test.setTimeout(150_000);
     await installHeldReader(page, { hold: 'none', confidence: 90 });
-    await open(page, NARROW, {}, [{ p: 'OGN-301*/298', n: 1 }]);
+    await open(page, NARROW, {}, [{ p: 'OGN-301*/298', n: 99 }]);
     await openScan(page);
     await ready(page);
     await showCard(page, ALT);
     await expect(pill(page)).toHaveText(SCAN_TEXT.sameCard, { timeout: 40_000 });
-    await again(page).evaluate((b) => {
-      for (let i = 0; i < 98; i++) (b as HTMLElement).click();
-    });
-    await expect(pill(page)).toHaveText('You can add up to 99 copies of one printing at once.');
+    await expect(anyway(page)).toBeVisible();
     const close = (await screen(page).locator('.close').boundingBox())!;
-    const box = (await pill(page).boundingBox())!;
+    const box = (await screen(page).locator('.pill-box').boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(close.y + close.height); // under Close, not over it
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width);
+    // A camera note in its place (SCAN-107) keeps clear of Close too.
+    await page.evaluate((text) => {
+      type Any = { getComponent(e: Element | null): Record<string, { set(v: string): void }> };
+      const ng = (window as unknown as { ng: Any & { applyChanges(c: unknown): void } }).ng;
+      const c = ng.getComponent(document.querySelector('app-scan-screen'));
+      c['note'].set(text);
+      ng.applyChanges(c);
+    }, SCAN_TEXT.cameraFailedTo('Camera 2', 'Camera 0', true));
+    await expect(pill(page)).toContainText("didn't open");
+    const said = (await screen(page).locator('.pill-box').boundingBox())!;
+    expect(said.y).toBeGreaterThanOrEqual(close.y + close.height);
     // The rows: the 301* printing has a long variant label; its code is whole.
     await openTray(page);
     const row = screen(page).locator('.row', { hasText: 'OGN-301*/298' });
@@ -209,32 +217,6 @@ test.describe('H-1274 SCAN-097: a phone held sideways', () => {
         expect((await camState(page)).live).toBe(1); // scanning still runs: the camera is on
         await expect(live(page)).not.toContainText(SCAN_TEXT.hintSideways); // plain text, not announced
       }
-    });
-  }
-});
-
-test.describe('H-1284 SCAN-028: a second tap finds the button where the first was', () => {
-  for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
-    test(`SCAN-028 / SPEC-020 AC 52 (${at}): the button does not move when the pill reads "Added, now ×2", so a second tap after the words changed adds one more`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await installHeldReader(page, { hold: 'none', confidence: 90 });
-      await open(page, size);
-      await openScan(page);
-      await ready(page);
-      await showCard(page, ALT);
-      await expect(pill(page)).toHaveText(SCAN_TEXT.sameCard, { timeout: 40_000 });
-      const before = (await again(page).boundingBox())!;
-      const x = before.x + before.width / 2;
-      const y = before.y + before.height / 2;
-      await page.mouse.click(x, y);
-      await expect(pill(page)).toHaveText('Added, now ×2', { timeout: 900 });
-      const after = (await again(page).boundingBox())!;
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(0.5);
-      await page.mouse.click(x, y); // the second tap of a double tap, after the first one's words are on screen
-      await expect(pill(page)).toHaveText('Added, now ×3', { timeout: 900 });
-      await openTray(page);
-      expect(await rows(page)).toEqual(['OGN-030a/298 Alt Art x3']);
     });
   }
 });

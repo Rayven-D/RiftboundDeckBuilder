@@ -29,6 +29,7 @@ import {
   stampLocks,
 } from './stamp';
 import { DAY_MS, cloneLog, emptySyncLog, itemRef, pendingCount } from './sync-log';
+import { isNewerRelease, mergeSeenRelease, seenRelease } from '../changelog/whats-new';
 import {
   AccountDoc,
   AnyStoredLocks,
@@ -59,23 +60,23 @@ import { RawCollectionStore, RawDeckLockStore, RawDeckStore, SerialQueue } from 
 export type DeleteAccountResult = 'ok' | 'cancelled' | 'needs-sign-in' | 'failed' | 'offline' | 'signed-out';
 
 export const MESSAGES = {
-  signInFailed: "Sign-in didn't complete. Your data on this device is unchanged.",
+  // H-1420 S16a / S16b (RJ 2026-12-13 "all copy as proposed"): short notices.
+  signInFailed: "Sign-in didn't finish.",
   offline: "You're offline.",
-  sessionLost: "You've been signed out. Sign in again to sync.",
-  accountDeleted: 'This account was deleted. Its data has been removed from this device.',
-  halfDeleted:
-    "This account is being deleted, so you've been signed out and its data was removed from this device.",
+  sessionLost: 'Signed out. Sign in to sync.',
+  accountDeleted: 'Account deleted.',
+  /** H-1420 S16b: the same one string as `accountDeleted` (the two were merged). */
+  halfDeleted: 'Account deleted.',
   deletedOwn: 'Your account and its data were deleted.',
   deleteIncomplete: "Some data couldn't be deleted. Try again.",
   deleteNotDone: "Your account wasn't deleted.",
-  reauthNeeded:
-    'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
+  reauthNeeded: 'To finish, sign out, sign in again, then Delete account within 5 minutes.',
   /** SYNC-096 step 3 (b), H-682 / H-684: every document is gone, the email-link Auth delete needs a fresh sign-in. */
   reauthNeededAfterData:
     'Your data was deleted. To finish deleting your account, sign out, sign in again, then choose Delete account and data within 5 minutes.',
-  unreadable: "Some data on this device could not be read, so it isn't being synced.",
+  unreadable: "Some data couldn't be read.",
   invalid: "Some account data couldn't be read.",
-  writeFailed: "Couldn't sync. Your changes are saved on this device. Try again.",
+  writeFailed: "Couldn't sync. Try again.",
   tooLarge: 'This data is too large to sync.',
   paused: 'Sync paused. Your changes are saved on this device.',
   /** SYNC-006 (H-145): once, when a sign-in the user started completes; never on a restore. */
@@ -92,6 +93,10 @@ export function isSpentLinkError(e: unknown): boolean {
   const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
   return typeof code === 'string' && SPENT_LINK_CODES.includes(code);
 }
+
+/** SYNC-063 / H-1420 S16c: the clock warning notice. */
+export const clockWarning = (minutes: number): string =>
+  `Your clock is ${minutes} minutes off, which can cause sync conflicts.`;
 
 /** SYNC-123: the developer warning (sizes only, nothing about the account). */
 export const collectionSizeWarning = (bytes: number): string =>
@@ -183,6 +188,17 @@ export interface EngineDeps {
    * (Not now closes it for this session; the next start-up or sign-in asks again).
    */
   onUsernameReleased?: (old: string) => void;
+  /**
+   * SPEC-012 LOG-085 / SPEC-010 SYNC-188 (c) (v0.39): the newest dated release of the bundled `changelog.json`; the
+   * first-sign-in create writes it as `lastSeenRelease`. Null (or absent) = no dated release: the field is left out.
+   */
+  newestRelease?: string | null;
+  /**
+   * SPEC-012 LOG-084 (a), (b) (v0.39): a sync pass started by `syncNow` (the session's first, after a sign-in or a
+   * restore, and any later one) has ended, so the account check has read `users/{uid}` or failed (then the cached
+   * value counts). The service decides from `lastSeenRelease()` whether the What's new dialog is due.
+   */
+  onSessionSynced?: () => void;
   /** SYNC-051: run the job while holding the one-syncing-tab lock (default: run it). */
   withTabLock?: <T>(job: () => Promise<T>) => Promise<T>;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -298,6 +314,51 @@ export class SyncEngine {
     }, gen);
     this.emit();
     return 'ok';
+  }
+
+  /**
+   * SYNC-188 (b): the account's last seen release as this device knows it (the sync log's cache), `null` = none or not
+   * in the LOG-031 form.
+   */
+  lastSeenRelease(): string | null {
+    return seenRelease(this.lastLog.lastSeenRelease);
+  }
+
+  /**
+   * SPEC-012 LOG-082: the account the What's new dialog is for: the signed-in uid, or (a start-up whose restore could
+   * not run, offline) the uid this device is linked to while the gate is open. Null otherwise.
+   */
+  accountUid(): string | null {
+    if (this.stopped) return null;
+    if (this.gate() !== 'open') return null;
+    return this.uid ?? this.lastLog.uid;
+  }
+
+  /**
+   * SPEC-012 LOG-089 / SYNC-188 (d): a What's new dismissal. Raises the cache at once and marks it pending, then pushes
+   * one `update()` of `users/{uid}` (with any other pending change). Never lowers the value: when the device already
+   * knows this release or a newer one, nothing is written. Offline, with no session loaded yet, or when the write
+   * fails, it stays pending and goes with the next push.
+   */
+  async markReleaseSeen(version: string): Promise<void> {
+    const uid = this.accountUid();
+    if (seenRelease(version) === null || uid === null) return;
+    const gen = this.generation;
+    let raised = false;
+    await this.deps.queue.run(async () => {
+      if (this.stale(gen)) return;
+      const l = cloneLog(await this.loadLog());
+      // The stored log decides: another tab may have signed out (or changed account) since this one last read it.
+      if (l.uid !== uid || !isNewerRelease(version, l.lastSeenRelease)) return;
+      l.lastSeenRelease = version;
+      l.lastSeenReleasePending = true;
+      await this.saveLog(l);
+      raised = true;
+    });
+    if (!raised || this.stale(gen)) return;
+    this.emit();
+    if (!this.uid || this.deleting || this.deletionPending || !this.deps.isOnline()) return;
+    void this.flush();
   }
 
   isReadOnly(area: string): boolean {
@@ -455,6 +516,8 @@ export class SyncEngine {
       const ok = await this.pullAndMerge();
       if (ok) await this.pushPending();
     });
+    // SPEC-012 LOG-084 (b): the account check is done (or failed: the cached value counts).
+    if (this.uid && !this.stopped) this.deps.onSessionSynced?.();
   }
 
   /**
@@ -738,13 +801,21 @@ export class SyncEngine {
     if (!merged) return;
     this.afterMerge(merged.result);
 
+    const newest = seenRelease(this.deps.newestRelease);
     // (a) creates the account; (c) / (e) update it only when this build differs (SYNC-012).
     // SYNC-050: this is the flow's only write; nothing else is pushed (planAccountPush).
     const accountChange: NonNullable<PushChanges['account']> | undefined = account
       ? account.lastClientVersion !== this.deps.appVersion
         ? { create: false, createdAt: account.createdAt, updatedAt: now, lastClientVersion: this.deps.appVersion }
         : undefined
-      : { create: true, createdAt: now, updatedAt: now, lastClientVersion: this.deps.appVersion };
+      : {
+          create: true,
+          createdAt: now,
+          updatedAt: now,
+          lastClientVersion: this.deps.appVersion,
+          // SYNC-188 (c) / LOG-085: a new account starts at the current release (no extra write).
+          ...(newest ? { lastSeenRelease: newest } : {}),
+        };
     if (accountChange) {
       const pushed = await this.pushPending({ accountOnly: accountChange });
       if (this.stale(gen)) return;
@@ -761,6 +832,9 @@ export class SyncEngine {
       log.cursors = pulled.cursors;
       log.lastBuild = this.deps.appVersion;
       log.sessionLostUid = null;
+      // SYNC-188 (b), (c): the cache of the account's value (the created one, or what the read found).
+      log.lastSeenRelease = account ? seenRelease(account.lastSeenRelease) : newest;
+      delete log.lastSeenReleasePending;
     }, gen);
     if (!linked) return;
     this.accountChecked = true;
@@ -773,6 +847,16 @@ export class SyncEngine {
     if (typeof old !== 'string' || typeof account.username === 'string' || this.releasePrompted.has(uid)) return;
     this.releasePrompted.add(uid);
     this.deps.onUsernameReleased?.(old);
+  }
+
+  /** SYNC-188 (b): every read of the account document refreshes the cached last seen release (never below a pending one). */
+  private async refreshSeenRelease(acct: AccountDoc, gen?: number): Promise<void> {
+    await this.updateLog((l) => {
+      const next = mergeSeenRelease(l.lastSeenRelease, l.lastSeenReleasePending, acct.lastSeenRelease);
+      l.lastSeenRelease = next.value;
+      if (next.pending) l.lastSeenReleasePending = true;
+      else delete l.lastSeenReleasePending;
+    }, gen);
   }
 
   /** SYNC-048 / SYNC-009: the flow failed; it starts again at step 1 on Try again, Sync now or reopen. */
@@ -808,6 +892,7 @@ export class SyncEngine {
         }, gen);
       }
       this.checkReleased(uid, acct);
+      await this.refreshSeenRelease(acct, gen);
       if (log.sessionLostUid) {
         // SYNC-086: the restore returned the linked uid and the account check passed: the loss was temporary.
         await this.updateLog((l) => {
@@ -873,9 +958,18 @@ export class SyncEngine {
       : await this.deps.queue.run(async () => {
           const snap = await this.snapshot();
           const log = snap.log;
-          const account = log.pending.account
-            ? { create: false, createdAt: 0, updatedAt: now, lastClientVersion: this.deps.appVersion }
-            : undefined;
+          // SYNC-012 / SYNC-188 (d): one update() for a changed build and / or a What's new dismissal.
+          const seen = log.lastSeenReleasePending ? seenRelease(log.lastSeenRelease) : null;
+          const account =
+            log.pending.account || seen
+              ? {
+                  create: false,
+                  createdAt: 0,
+                  updatedAt: now,
+                  ...(log.pending.account ? { lastClientVersion: this.deps.appVersion } : {}),
+                  ...(seen ? { lastSeenRelease: seen } : {}),
+                }
+              : undefined;
           return planPush(snap.local, log, { now, readOnly: [...this.readOnlyAreas], account });
         });
     this.scheduleUndoWindow();
@@ -945,6 +1039,7 @@ export class SyncEngine {
       await this.updateLog((l) => {
         l.username = account.username ?? null; // SYNC-156: every read of the account document refreshes it
       });
+      await this.refreshSeenRelease(account);
       // The account is there: a not-found document is simply gone, so the next write creates it.
       const gone = failed.filter(([, c]) => c === 'not-found').map(([ref]) => ref);
       if (gone.length) {
@@ -1260,7 +1355,7 @@ export class SyncEngine {
           l.clockOffsetMs = offset;
         });
         this.deps.notify(
-          `Your device clock is off by about ${Math.round(Math.abs(offset) / 60_000)} minutes. If you edit on several devices, the wrong change may win.`,
+          clockWarning(Math.round(Math.abs(offset) / 60_000)),
           'info',
         );
       }
@@ -1398,6 +1493,7 @@ function pushableNow(log: StoredSyncLog, now: Ms): boolean {
   const waiting = (id: string) => (log.deckTombstones[id]?.pushAfter ?? 0) > now;
   return (
     p.account ||
+    !!log.lastSeenReleasePending ||
     !!p.collectionReplace ||
     p.cards.length > 0 ||
     p.tags.length > 0 ||

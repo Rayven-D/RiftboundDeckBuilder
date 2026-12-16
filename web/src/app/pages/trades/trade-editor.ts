@@ -69,6 +69,9 @@ import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
 import { PHONE } from '../../shared/card-sheet/card-sheet';
 import { TradeReview, type TradeReviewData } from './trade-review';
 
+/** T13 (H-1423): the Sending line keeps only a source note that warns (a deck will be missing the card). */
+const warningOnly = (n: { text: string; warning: boolean } | null) => (n?.warning ? n : null);
+
 /** TRADE-019 after TRADE-099: counters opened from a failed accept start with the amounts reduced to what can be sent now. */
 export const REDUCE_ON_COUNTER = new Set<string>();
 
@@ -141,12 +144,14 @@ export class TradeEditorPage {
   protected readonly view = computed(() => this.friendState().view);
   /** H-939: a dropped view (a boolean, so the open effect runs only on the change). */
   private readonly dropped = computed(() => isEmptyState(this.friendState()));
-  protected readonly name = computed(() => {
+  /** The friend's name when anything knows it (null for a stranger uid). */
+  private readonly knownName = computed(() => {
     const uid = this.friendUid();
     const current = this.friends.friends().find((f) => f.uid === uid)?.username ?? this.view()?.username ?? null;
     const t = this.trade();
-    return t ? friendName(t, this.me(), current) : (current ?? 'this player');
+    return t ? friendName(t, this.me(), current) : current;
   });
+  protected readonly name = computed(() => this.knownName() ?? 'this player');
   /** Counter: the trade can be countered by me (pending, awaiting me). */
   protected readonly counterable = computed(() => {
     const t = this.trade();
@@ -165,7 +170,26 @@ export class TradeEditorPage {
   private tradeIdForRetry: string | undefined;
 
   protected readonly heading = computed(() => (this.mode() === 'counter' ? TRADE_TEXT.counterTitle(this.name()) : TRADE_TEXT.newTitle(this.name())));
-  protected readonly lede = computed(() => (this.mode() === 'counter' ? TRADE_TEXT.counterLede(this.name()) : TRADE_TEXT.newLede(this.name())));
+  /**
+   * Friends finding 6 / T7 / T8 / T15 (H-1423): the guard states, each its heading (the page's h1) and one button. Only
+   * once signed in with a username (the sign-in panel and Add username keep the normal header). F8: an unknown name
+   * never reads "this player".
+   */
+  protected readonly guard = computed((): { heading: string; kind: 'friends' | 'trades' | 'view' } | null => {
+    if (!this.gate.open() || !this.hasUsername()) return null;
+    if (this.mode() === 'new' && !this.friendUid()) return { heading: 'Pick a friend to trade with', kind: 'friends' };
+    if (this.mode() === 'counter') {
+      const t = this.trade();
+      if (t === undefined) return null;
+      if (t === null) return { heading: TRADE_TEXT.notFoundHeading, kind: 'trades' };
+      if (!this.counterable() && !this.change()) return { heading: "This trade can't be countered", kind: 'view' };
+    }
+    if (this.friendState().error === 'not-friends') {
+      const known = this.knownName();
+      return { heading: known ? `You're not friends with ${known}.` : "You're not friends.", kind: 'friends' };
+    }
+    return null;
+  });
   protected readonly totals = computed(() => draftTotals(this.draft()));
   protected readonly giveCount = computed(() => copiesOf(shownLines(this.draft(), 'give')));
   protected readonly getCount = computed(() => copiesOf(shownLines(this.draft(), 'get')));
@@ -265,7 +289,6 @@ export class TradeEditorPage {
 
   private lines(side: Side): EditorLine[] {
     const d = this.draft();
-    const f = this.name();
     const original = this.original();
     const short = this.shortKeys();
     const info = this.cards.info();
@@ -280,8 +303,10 @@ export class TradeEditorPage {
         printing: this.cards.printing(line.copyKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
         max,
-        countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }, f),
-        note: side === 'give' ? sourceNote(takeSources(rows, line.copyKey, line.count, info), info) : null,
+        // T13 (H-1423): "3 available" on both sides; only a deck source keeps its warning (the quiet "From Card Inbox"
+        // note is gone).
+        countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }, false),
+        note: side === 'give' ? warningOnly(sourceNote(takeSources(rows, line.copyKey, line.count, info), info)) : null,
         tag: original ? lineTag(original[side], line) : null,
         short: short.has(`${side}|${line.cardKey}|${line.copyKey}`),
       };
@@ -343,8 +368,8 @@ export class TradeEditorPage {
           name: this.cards.name(cardKey),
           printing: this.cards.printing(copyKey),
           thumb: this.cards.thumb(cardKey, copyKey),
-          countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }, f),
-          blocked: pickBlocked({ ...counts, available: max }, side, f),
+          countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }),
+          blocked: pickBlocked({ ...counts, available: max }),
           onTrade,
           full: atLimit ? TRADE_TEXT.tooManyLines : onTrade >= 1 && onTrade >= stepMax(max) ? (side === 'give' ? TRADE_TEXT.maxMine : TRADE_TEXT.maxTheirs(f)) : null,
         });
@@ -416,8 +441,6 @@ export class TradeEditorPage {
       get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: null })),
       giveCount: copiesOf(offer.sending),
       getCount: copiesOf(offer.receiving),
-      giveEmpty: TRADE_TEXT.youGiveNothing,
-      getEmpty: TRADE_TEXT.youGetNothingGift,
       footer: TRADE_TEXT.reviewFooter(f),
       confirm: counter ? TRADE_TEXT.sendCounter : TRADE_TEXT.sendTrade,
       send: () => this.send(),

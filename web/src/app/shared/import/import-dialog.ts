@@ -13,17 +13,19 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogActions,
   MatDialogClose,
   MatDialogContent,
   MatDialogRef,
   MatDialogTitle,
 } from '@angular/material/dialog';
-import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
-import { countLine } from '../collection/collection-view';
+import { confirmDialog } from '../dialog/confirm-dialog';
+import { ADD_LIST_TEXT } from './add-list';
 import { Icon } from '../icon';
 import {
   CommitMode,
@@ -42,10 +44,12 @@ import {
   carryReviewAnswers,
 } from './deck-import';
 import { DECK_REVIEW_STATUS_ID, DeckReview } from './deck-review';
+import { DECK_IMPORT_DIALOG_TEXT, deckFileError, deckFormatLine, deckIssueMessage } from './deck-import-text';
 import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from './fill-step';
 import {
   FORMAT_LABELS,
   OVERRIDE_FORMATS,
+  type ParseIssue,
   ParseResult,
   SECTION_LABELS,
   type SourceFormat,
@@ -93,20 +97,23 @@ export interface ScanReviewInput {
   readonly rows: readonly ScannedRow[];
 }
 
+/** The way back in "Discard your list?" on the Paste dialog (*default, proposed*; Search for a card says "Keep adding"). */
+export const IMPORT_DISCARD_KEEP = 'Keep editing';
+
 /** What the dialog closes with: the parsed list (no committer), `'committed'`, `'back'` (IMP-084), or nothing (Cancel, Escape). */
 export type ImportDialogResult = ParseResult | 'committed' | 'back';
 
 /** Review-step strings (H-158; SPEC-003 doesn't word this step, see the H-158 session note). */
 export const REVIEW_TEXT = {
-  ready: (copies: number, cards: number) => `Ready: ${countLine(copies, cards)}.`,
+  /** C24 (v0.32): "12 cards ready." (n = the copies the import adds). */
+  ready: (copies: number) => `${copies.toLocaleString('en-US')} ${copies === 1 ? 'card' : 'cards'} ready.`,
   noneMatched: 'None of these lines match a card. Go back and fix them.',
-  leftOut: 'Not matched, left out of the import:',
-  notes: 'Check these:',
+  /** C24 (UI sweep 2026-12-13): every line the import leaves out, unmatched names and unreadable lines alike. */
+  leftOut: 'Left out:',
+  notes: 'Check:',
   modeLabel: 'How to add them',
   add: 'Add to your collection',
-  addHint: 'Adds these copies to the cards you already have.',
   replace: 'Replace your collection',
-  replaceHint: 'Your collection becomes exactly this list.',
   addAction: 'Add cards',
   replaceAction: 'Replace collection',
   saving: 'Saving…',
@@ -117,11 +124,9 @@ export const REVIEW_TEXT = {
   saveDeck: 'Save deck',
   /** H-272 (IMP-026…030, IMP-067, IMP-068 b): the pick list. SPEC-003 gives no wording here (default, proposed). */
   pickHeading: 'Pick the card you meant',
-  pickNote: "Lines you don't pick are left out. To type a different name, go Back and fix the line.",
   pickAll: 'Use all best matches',
   bestMatch: 'best match',
   leaveOut: 'Leave it out',
-  more: (n: number) => `+${n} more. To use one of those, go Back and type its full name.`,
   nothingYet: 'Nothing to add yet. Pick a card for a line below.',
   /** IMP-084 (d) (H-1229): the scanned cards' list heading and a row's count and accessible name. */
   scanned: 'Scanned cards',
@@ -135,12 +140,12 @@ const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: s
     // SPEC-003 IMP-060 (v0.12, H-174): "Add to your collection" everywhere.
     title: 'Add to your collection',
     // RJ 2026-12-10: no Upload file in this dialog (the Add menu's Import takes files).
-    lede: 'Paste the cards you own.',
+    lede: '',
     action: 'Continue',
   },
   deck: {
     title: 'Import deck',
-    lede: 'Paste a deck list, or upload a file. Section labels like "Main Deck:" are kept.',
+    lede: DECK_IMPORT_DIALOG_TEXT.lede,
     action: 'Continue',
   },
 };
@@ -182,7 +187,6 @@ export function hasFiles(event: DragEvent): boolean {
     MatButton,
     MatFormField,
     MatLabel,
-    MatHint,
     MatInput,
     MatRadioGroup,
     MatRadioButton,
@@ -304,7 +308,6 @@ export function hasFiles(event: DragEvent): boolean {
         @if (r.resolved.toPick.length) {
           <!-- H-272: lines that count only once the user picks a card (IMP-027); nothing is picked for them. -->
           <h3 class="step-heading pick-heading" tabindex="-1">{{ words.pickHeading }}</h3>
-          <p class="note">{{ words.pickNote }}</p>
           @if (canPickAll()) {
             <button matButton="outlined" type="button" class="pick-all" (click)="pickAll(r.resolved.toPick)">
               {{ words.pickAll }}
@@ -332,24 +335,32 @@ export function hasFiles(event: DragEvent): boolean {
                     }
                     <mat-radio-button value="" class="leave-out">{{ words.leaveOut }}</mat-radio-button>
                   </mat-radio-group>
-                  @if (l.more) {
-                    <span class="more-cards">{{ words.more(l.more) }}</span>
-                  }
                 </span>
               </li>
             }
           </ul>
         }
-        @if (r.resolved.leftOut.length) {
+        @if (leftOutLines().length) {
+          <!-- UI sweep 2026-12-13 finding 15: the lines step 1 could not read are left out too, so they are listed here
+               with the unmatched ones, in line order. -->
           <p class="note">{{ words.leftOut }}</p>
           <ul class="issues left-out">
-            @for (l of r.resolved.leftOut.slice(0, maxIssues); track $index) {
+            @for (l of leftOutLines().slice(0, maxIssues); track $index) {
               <li>
-                <app-icon name="error" /><span><strong>Line {{ l.line }}:</strong> {{ l.message }}</span>
+                <app-icon name="error" />
+                <span>
+                  @if (l.line) {
+                    <strong>Line {{ l.line }}:</strong>
+                  }
+                  {{ l.message }}
+                  @if (l.raw) {
+                    <code>{{ l.raw }}</code>
+                  }
+                </span>
               </li>
             }
-            @if (r.resolved.leftOut.length > maxIssues) {
-              <li class="more">+{{ r.resolved.leftOut.length - maxIssues }} more</li>
+            @if (leftOutLines().length > maxIssues) {
+              <li class="more">+{{ leftOutLines().length - maxIssues }} more</li>
             }
           </ul>
         }
@@ -371,21 +382,11 @@ export function hasFiles(event: DragEvent): boolean {
             [value]="mode()"
             (change)="mode.set($event.value)"
           >
-            <mat-radio-button
-              value="add"
-              [aria-label]="words.add"
-              aria-describedby="import-mode-add-hint"
-            >
+            <mat-radio-button value="add" [aria-label]="words.add">
               <span class="mode-label">{{ words.add }}</span>
-              <span class="mode-hint" id="import-mode-add-hint">{{ words.addHint }}</span>
             </mat-radio-button>
-            <mat-radio-button
-              value="replace"
-              [aria-label]="words.replace"
-              aria-describedby="import-mode-replace-hint"
-            >
+            <mat-radio-button value="replace" [aria-label]="words.replace">
               <span class="mode-label">{{ words.replace }}</span>
-              <span class="mode-hint" id="import-mode-replace-hint">{{ words.replaceHint }}</span>
             </mat-radio-button>
           </mat-radio-group>
         }
@@ -395,7 +396,7 @@ export function hasFiles(event: DragEvent): boolean {
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button matButton type="button" class="back" (click)="back()">{{ words.back }}</button>
-        <button matButton type="button" mat-dialog-close>Cancel</button>
+        <button matButton type="button" (click)="cancel()">Cancel</button>
         @if (withPicks()?.cardCount) {
           <button
             matButton="filled"
@@ -411,7 +412,9 @@ export function hasFiles(event: DragEvent): boolean {
       </mat-dialog-actions>
     } @else {
     <mat-dialog-content>
-      <p class="lede">{{ copy.lede }}</p>
+      @if (copy.lede) {
+        <p class="lede">{{ copy.lede }}</p>
+      }
 
       @if (data.kind === 'collection') {
         <!-- RJ 2026-12-10: the form style of the other dialogs (label above, plain box, hint below), and no Upload file
@@ -432,10 +435,7 @@ export function hasFiles(event: DragEvent): boolean {
             [placeholder]="placeholder"
             aria-describedby="import-format-hint"
           ></textarea>
-          <p class="field-hint" id="import-format-hint">
-            One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code is optional:
-            "3 Lightning Rush VEN 156/166".
-          </p>
+          <p class="field-hint" id="import-format-hint">e.g. 3x Lightning Rush</p>
           @if (upload(); as u) {
             <p class="field-hint">Loaded <strong>{{ u.fileName }}</strong></p>
           }
@@ -456,11 +456,7 @@ export function hasFiles(event: DragEvent): boolean {
             (drop)="onDrop($event)"
             [placeholder]="placeholder"
           ></textarea>
-          <!-- H-1166: matInput adds the mat-hint's id to aria-describedby itself; a static one listed it twice. -->
-          <mat-hint id="import-format-hint"
-            >One card per line with its number: "3x Lightning Rush", "Lightning Rush x3". A set code
-            is optional: "3 Lightning Rush VEN 156/166".</mat-hint
-          >
+          <!-- H-1422 (Copy Review EDIT-C3): no format hint under the deck list; the placeholder shows the format. -->
         </mat-form-field>
         <ng-container [ngTemplateOutlet]="formatLine" />
 
@@ -480,7 +476,7 @@ export function hasFiles(event: DragEvent): boolean {
             @if (upload(); as u) {
               Loaded <strong>{{ u.fileName }}</strong>
             } @else {
-              CSV, Excel (.xlsx) or text. Rows use the same rule.
+              {{ deckText.uploadHint }}
             }
           </span>
         </div>
@@ -522,7 +518,7 @@ export function hasFiles(event: DragEvent): boolean {
                     @if (issue.line) {
                       <strong>Line {{ issue.line }}:</strong>
                     }
-                    {{ issue.message }}
+                    {{ issueText(issue) }}
                     @if (issue.raw) {
                       <code>{{ issue.raw }}</code>
                     }
@@ -533,7 +529,9 @@ export function hasFiles(event: DragEvent): boolean {
                 <li class="more">+{{ result().issues.length - shownIssues().length }} more</li>
               }
             </ul>
-            <p class="note">Lines with problems are left out of the import.</p>
+            @if (data.kind === 'deck') {
+              <p class="note">Lines with problems are left out of the import.</p>
+            }
           }
         </section>
       }
@@ -542,7 +540,7 @@ export function hasFiles(event: DragEvent): boolean {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close>Cancel</button>
+      <button matButton type="button" (click)="cancel()">Cancel</button>
       <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
         {{ copy.action }}
       </button>
@@ -552,7 +550,8 @@ export function hasFiles(event: DragEvent): boolean {
     <!-- SPEC-003 IMP-012 / IMP-013 (H-1149, RJ "A"): one quiet line under the text box once it holds text, "Read as
          <format>: <reason>." and a Change menu that re-reads at once. Not an alert; the reading is announced politely. -->
     <ng-template #formatLine>
-      @if (text().trim()) {
+      <!-- COLL-C2 (v0.32): the Add to your collection dialog shows the line only when the reading is not plain text. -->
+      @if (text().trim() && (data.kind === 'deck' || result().format !== 'plain-text' || chosenFormat())) {
         <div class="format-line">
           <span class="format-text" id="import-format-line" aria-live="polite">{{ formatLineText() }}</span>
           <button
@@ -598,6 +597,9 @@ export class ImportDialog {
   private fillAnswer: ((a: FillAnswer) => void) | null = null;
   private destroyed = false;
   private readonly dialogRef = inject<MatDialogRef<ImportDialog, ImportDialogResult>>(MatDialogRef);
+  private readonly dialog = inject(MatDialog);
+  /** "Discard your list?" is open (a second Cancel or Escape waits for it). */
+  private askingDiscard = false;
   protected readonly words = REVIEW_TEXT;
   protected readonly maxIssues = MAX_ISSUES_SHOWN;
   /** The review step (Owned Cards Import): set by Continue once the list is resolved. */
@@ -608,6 +610,20 @@ export class ImportDialog {
   protected readonly withPicks = computed(() => {
     const r = this.review();
     return r ? applyPicks(r.resolved, this.picks()) : null;
+  });
+  /**
+   * The review's "Left out:" list: the unmatched lines (`resolved.leftOut`) and the lines the parser could not read
+   * (errors on step 1, e.g. "foo bar baz" with no number), in line order (UI sweep 2026-12-13 finding 15).
+   */
+  protected readonly leftOutLines = computed((): readonly { line: number; message: string; raw?: string }[] => {
+    const r = this.review();
+    if (!r) return [];
+    const unread = this.data.scan
+      ? []
+      : this.result()
+          .issues.filter((i) => i.severity === 'error')
+          .map((i) => ({ line: i.line, message: i.message, raw: i.raw || undefined }));
+    return [...unread, ...r.resolved.leftOut].sort((a, b) => a.line - b.line);
   });
   /** IMP-028: "Use all best matches" while a line with a pre-selected suggestion has no pick. */
   protected readonly canPickAll = computed(() => {
@@ -653,7 +669,14 @@ export class ImportDialog {
     parseCardText(this.text(), { upload: this.upload(), deck: this.data.kind === 'deck', format: this.chosenFormat() }),
   );
   /** IMP-012: "Read as <label>: <reason>." */
-  protected readonly formatLineText = computed(() => FORMAT_LINE_TEXT.line(this.result()));
+  protected readonly formatLineText = computed(() =>
+    this.data.kind === 'deck' ? deckFormatLine(FORMAT_LABELS[this.result().format]) : FORMAT_LINE_TEXT.line(this.result()),
+  );
+  /** H-1422: the deck dialog's short texts (deck-import-text.ts); Collection keeps the parser's. */
+  protected readonly deckText = DECK_IMPORT_DIALOG_TEXT;
+  protected issueText(issue: ParseIssue): string {
+    return this.data.kind === 'deck' ? deckIssueMessage(issue) : issue.message;
+  }
   protected readonly errorCount = computed(() => this.result().summary.errors);
   protected readonly shownIssues = computed(() => this.result().issues.slice(0, MAX_ISSUES_SHOWN));
   protected readonly sections = computed(() => {
@@ -683,11 +706,45 @@ export class ImportDialog {
       this.review.set(this.data.scan.prepared);
       afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.review-heading')?.focus(), { injector: this.injector });
     }
+    // UI sweep 2026-12-13 finding 14: with a typed list, Cancel, Escape and the backdrop ask "Discard your list?" first,
+    // as Search for a card does (SEARCH-065 (e)). Collection paste only (not a scan list, not Import deck).
+    if (this.guardsDiscard()) {
+      this.dialogRef.disableClose = true;
+      this.dialogRef.keydownEvents().subscribe((e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        void this.cancel();
+      });
+      this.dialogRef.backdropClick().subscribe(() => void this.cancel());
+    }
     // IMP-081 (c): Cancel, Escape, phone Back or the close button on the fill step write nothing.
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       this.fillAnswer?.('cancel');
     });
+  }
+
+  private guardsDiscard(): boolean {
+    return this.data.kind === 'collection' && !this.data.scan;
+  }
+
+  /** Cancel (and Escape / the backdrop on the collection paste): asks first when a typed list would be lost. */
+  protected async cancel(): Promise<void> {
+    if (this.askingDiscard) return;
+    // The fill step (IMP-081 (c)) and an empty box close at once.
+    if (!this.guardsDiscard() || this.fill() || !this.text().trim()) return this.dialogRef.close();
+    this.askingDiscard = true;
+    try {
+      const ok = await confirmDialog(this.dialog, {
+        title: ADD_LIST_TEXT.discardTitle,
+        cancel: IMPORT_DISCARD_KEEP,
+        confirm: ADD_LIST_TEXT.discard,
+        danger: true,
+      });
+      if (ok) this.dialogRef.close();
+    } finally {
+      this.askingDiscard = false;
+    }
   }
 
   protected onBeforeInput(event: Event): void {
@@ -747,7 +804,8 @@ export class ImportDialog {
     } catch (err) {
       if (request !== this.uploadRequest) return;
       // IMP-061: a rejected file leaves the text box (and where it came from) unchanged.
-      this.fileError.set(err instanceof Error ? err.message : `Couldn't read ${file.name}.`);
+      const message = err instanceof Error ? err.message : `Couldn't read ${file.name}.`;
+      this.fileError.set(this.data.kind === 'deck' ? deckFileError(file.name, message) : message);
     }
   }
 
@@ -760,7 +818,9 @@ export class ImportDialog {
   protected async submit(): Promise<void> {
     if (this.busy()) return;
     if (this.result().entries.length === 0) {
-      this.submitError.set('Add at least one line with a number and a card name first.');
+      this.submitError.set(
+        this.data.kind === 'deck' ? DECK_IMPORT_DIALOG_TEXT.noLines : 'Add at least one line with a number and a card name first.',
+      );
       return;
     }
     const deckCommitter = this.data.deckCommitter;
@@ -789,7 +849,7 @@ export class ImportDialog {
   }
 
   protected readyText(r: { readonly copies: number; readonly cardCount: number }): string {
-    return REVIEW_TEXT.ready(r.copies, r.cardCount);
+    return REVIEW_TEXT.ready(r.copies);
   }
 
   /** IMP-027: the user picks a card for a line, or "Leave it out" (`''`) takes the pick back. Same pick twice: no change. */

@@ -57,19 +57,20 @@ describe('H-833 shared/sharing helpers (SPEC-018 FRND-040…047)', () => {
     expect(bulkHideNotice('show', 3)).toBe('3 cards shown to friends.');
   });
 
-  it('RJ 2026-12-10: the Remove confirmation asks RJ\'s question and adds the deck sentence only when some copies are in decks', () => {
+  it('RJ 2026-12-10 / C19 (UI sweep 2026-12-13): the Delete confirmation is "Delete n copies?" + "Can\'t be undone." with the locked and deck clauses only when they apply', () => {
     const t = removeManyText(5, false);
     expect([t.title, t.body, t.note, t.confirm, t.done(5)]).toEqual([
-      'Are you sure you want to delete these cards?',
-      "5 copies will be deleted from your collection. This can't be undone.",
+      'Delete 5 copies?',
+      "Can't be undone.",
       undefined,
       'Delete 5 copies',
-      '5 copies removed.',
+      'Deleted 5 copies.',
     ]);
-    expect(removeManyText(1, true).note).toBe('Some decks contain some cards you are about to delete.');
+    expect(removeManyText(1, true).title).toBe('Delete 1 copy?');
+    expect(removeManyText(1, true).body).toBe("Can't be undone. Some decks lose cards.");
     expect(removeManyText(1, true).confirm).toBe('Delete 1 copy');
-    expect(removeManyText(2, true, true).note).toBe('Some decks contain some cards you are about to delete. Some cards are in locked decks and will be ignored.');
-    expect(removeManyText(2, false, true).note).toBe('Some cards are in locked decks and will be ignored.');
+    expect(removeManyText(4, true, true).body).toBe("Can't be undone. Locked copies are skipped; some decks lose cards.");
+    expect(removeManyText(2, false, true).body).toBe("Can't be undone. Locked copies are skipped.");
     expect(COLLECTION_SELECT_TEXT.none).toBe('Select at least one card.');
   });
 });

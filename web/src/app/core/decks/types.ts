@@ -80,8 +80,14 @@ export interface CardSet {
 
 export interface PlayableCard {
   cardKey: CardKey;
-  /** Canonical name (CARD-018): "<name>, <subtitle>" for champion units, else Riot's name. */
+  /** Canonical name (CARD-018): "<name>, <subtitle>" for champion units, else Riot's name. Show `displayName(card)`. */
   name: string;
+  /**
+   * H-1412: a Legend's `"<champion>, <name>"` (`Evelynn, Agony's Embrace`) when ingestion finds its champion, else null.
+   * Screens show `displayName(card)` = `friendlyName || name`; lookups and search accept either. Absent in older test
+   * catalogs (= null).
+   */
+  friendlyName?: string | null;
   /** Riot `name` and `subtitle` verbatim (CARD-019); CARD-039 reads them. Absent in older test catalogs. */
   riotName?: string;
   subtitle?: string | null;

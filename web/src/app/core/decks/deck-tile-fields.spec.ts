@@ -121,7 +121,7 @@ describe('SPEC-005 OWN-100 / OWN-101 deck tile fill and percentage', () => {
     const tile = summarizeDeck(kennen, v, null, null);
     expect(tile.completionFill).toBe(34 / 66);
     expect(tile.completionPercent).toBe(51);
-    expect(tile.ownershipLine).toBe('34 of 66 copies available');
+    expect(tile.ownershipLine).toBe('34 of 66 available');
     expect(tile.ownershipFilter).toBe('partial');
     expect(tile.legend).toEqual({
       name: LEGEND,
@@ -140,14 +140,14 @@ describe('SPEC-005 OWN-100 / OWN-101 deck tile fill and percentage', () => {
     expect(full).toMatchObject({
       completionFill: 1,
       completionPercent: 100,
-      ownershipLine: '66 of 66 copies available',
+      ownershipLine: '66 of 66 available',
       ownershipFilter: 'ready',
     });
     const none = summarizeDeck(kennen, view(kennen, {}), null, null);
     expect(none).toMatchObject({
       completionFill: 0,
       completionPercent: 0,
-      ownershipLine: '0 of 66 copies available',
+      ownershipLine: '0 of 66 available',
       ownershipFilter: 'none',
     });
   });
@@ -213,12 +213,12 @@ describe('SPEC-005 AC 25 locked decks and the percentage (OWN-100 (c), OWN-101 (
   const deck = makeDeck('l', 'Locked', { main });
   const all = ownedFor(main, 54);
 
-  it('SPEC-005 AC 25 locked complete deck of 54: 100, "54 of 54 copies locked in", Locked', () => {
+  it('SPEC-005 AC 25 locked complete deck of 54: 100, "54 of 54 locked in", Locked', () => {
     const tile = summarizeDeck(deck, view(deck, all, { locks: lock('l') }), null, null);
     expect(tile).toMatchObject({
       completionFill: 1,
       completionPercent: 100,
-      ownershipLine: '54 of 54 copies locked in',
+      ownershipLine: '54 of 54 locked in',
       ownershipFilter: 'locked',
       lockBadge: 'Locked',
     });
@@ -232,7 +232,7 @@ describe('SPEC-005 AC 25 locked decks and the percentage (OWN-100 (c), OWN-101 (
     expect(tile).toMatchObject({
       completionFill: 50 / 54,
       completionPercent: 92,
-      ownershipLine: '50 of 54 copies available',
+      ownershipLine: '50 of 54 available',
       lockBadge: null,
     });
   });

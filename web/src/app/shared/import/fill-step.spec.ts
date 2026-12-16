@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { NONE, deckPlace, folderPlace } from '../../core/copies';
@@ -115,7 +116,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -141,7 +142,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     expect(heading.textContent!.trim()).toBe('Fill your decks?');
     expect(document.activeElement).toBe(heading);
     expect(el(f).querySelector('.fill-lede')!.textContent!.trim()).toBe(
-      "These decks are short of cards you're adding. They take free copies, oldest deck first.",
+      'Short decks take free copies, oldest first.',
     );
     expect(el(f).querySelector('.fill-total')!.textContent!.trim()).toBe('3 copies into 2 decks.');
     const list = el(f).querySelector('ul.fill-decks')!;
@@ -220,7 +221,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
     await settle(f);
     expect(answers).toEqual(['fill']);
     const status = el(f).querySelector('.fill-status[role="status"]')!;
-    expect(status.textContent!.trim()).toBe('Your decks changed. Check the plan and try again.');
+    expect(status.textContent!.trim()).toBe('Decks changed. Try again.');
     expect(document.activeElement).toBe(el(f).querySelector('.fill-heading'));
     expect(buttons(f).some((b) => b.getAttribute('aria-disabled') === 'true')).toBe(false);
     button(f, 'Add and fill decks').click();
@@ -244,7 +245,7 @@ describe('H-960 SPEC-003 IMP-081 fill step in the import dialog (H-959 brief)', 
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);

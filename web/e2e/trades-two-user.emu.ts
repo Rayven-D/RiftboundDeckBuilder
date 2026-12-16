@@ -66,7 +66,7 @@ async function newUser(browser: Browser, who: { email: string; name: string }): 
   await expect(dialog).toBeHidden();
   await page.getByRole('link', { name: 'Collection' }).first().click();
   await page.getByRole('button', { name: 'Load test data' }).click();
-  await page.getByRole('dialog').getByText('Small: 150 cards').click();
+  await page.getByRole('dialog').getByText(/^Small: 1?50 cards$/).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Load' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   return page;
@@ -259,7 +259,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   await b.goto(`/friends/${uidA}/wishlist`);
   // H-904 / H-910: the tile's Trade link is named "Trade: offer …" (its visible word first) and its icon sits on the label,
   // at 1440 and 390; the same in the details panel.
-  const tradeLink = b.getByRole('link', { name: `Trade: offer ${WISHED.name} to ${A.name}` });
+  const tradeLink = b.getByRole('link', { name: `Trade: offer ${WISHED.name}`, exact: true }); // F12 (H-1423): no "to <friend>"
   for (const width of [1440, 390]) {
     await b.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect(tradeLink).toHaveText('Trade');
@@ -348,10 +348,10 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   }
   await a.setViewportSize({ width: 1440, height: 900 });
 
-  // H-901 / H-932 (TRADE-110a): A opens the app again (a new session) on B's collection. The sign-in notice is a banner at the
-  // top of the page content (in flow, no timer); with it showing, the friend card dialog's Previous card, Next card and
-  // Close take real clicks (no `force`).
-  await a.goto(`/friends/${uidB}/collection`);
+  // H-932 (TRADE-110a): A opens the app again (a new session). The sign-in notice is a banner at the top of the page
+  // content (in flow, no timer). FRND-C3 / Friends finding 10 (H-1423): it is hidden on /friends and every /friends/*
+  // page (the Trades tab and the rows say it), and shows again elsewhere.
+  await a.goto('/collection');
   const banner = a.locator('app-trade-banner .trade-banner');
   await expect(banner).toContainText(`${B.name} sent you a trade.`);
   await expect(a.locator('mat-snack-bar-container')).toHaveCount(0);
@@ -359,35 +359,27 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   const dismissBox = (await banner.getByRole('button', { name: 'Dismiss' }).boundingBox())!;
   expect(dismissBox.width).toBeGreaterThanOrEqual(44);
   expect(dismissBox.height).toBeGreaterThanOrEqual(44);
-  await a.locator('app-collection-tile button').first().click();
-  const cardDialog = a.locator('mat-dialog-container');
-  await expect(cardDialog.getByRole('button', { name: 'Next card' })).toBeEnabled();
+  await spa(a, `/friends/${uidB}/collection`);
+  await expect(a.locator('app-collection-tile').first()).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await spa(a, '/friends');
+  await expect(banner).toHaveCount(0);
+  await spa(a, '/collection');
   await expect(banner).toBeVisible();
-  await cardDialog.getByRole('button', { name: 'Next card' }).click();
-  await cardDialog.getByRole('button', { name: 'Previous card' }).click();
-  await expect(banner).toBeVisible();
-  await cardDialog.getByRole('button', { name: 'Close' }).first().click();
-  await expect(cardDialog).toBeHidden();
-  // H-932: the banner pushes the page down and covers nothing: the page content starts below it, and the page header and
-  // the deck page's More actions take real clicks at 1440 and 390.
+  // H-932: the banner pushes the page down and covers nothing: the page content starts below it, and the page header
+  // takes real clicks at 1440 and 390.
   for (const width of [1440, 390]) {
     await a.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const [bar, main, h1] = [(await banner.boundingBox())!, (await a.locator('#main').boundingBox())!, (await a.getByRole('heading', { level: 1 }).boundingBox())!];
     expect(main.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
     expect(h1.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    await a.getByRole('heading', { level: 1 }).click();
-    await a.getByRole('button', { name: `More for ${B.name}` }).click();
-    await a.keyboard.press('Escape');
-    await a.locator('.friend-tab', { hasText: 'Decks' }).click();
-    await a.locator('app-deck-tile a').first().click();
-    await expect(a.getByRole('button', { name: 'More actions', exact: true })).toBeVisible();
-    await a.getByRole('button', { name: 'More actions', exact: true }).click();
-    await expect(a.getByRole('menuitem', { name: 'Copy deck list' })).toBeVisible();
-    await a.keyboard.press('Escape');
-    await expect(banner).toBeVisible();
-    await shot(a, `h932-banner-deck-${width}-light`);
-    await a.getByRole('link', { name: `${B.name}'s decks` }).click();
-    await a.locator('.friend-tab', { hasText: 'Collection' }).click();
+    // Nothing of the banner sits over the page heading (the collection's own place switcher may, at 390).
+    const underBanner = await a.evaluate(() => {
+      const r = document.querySelector('h1')!.getBoundingClientRect();
+      return !!document.elementFromPoint(r.left + 2, r.top + r.height / 2)?.closest('app-trade-banner');
+    });
+    expect(underBanner).toBe(false);
+    await shot(a, `h932-banner-collection-${width}-light`);
   }
   await a.setViewportSize({ width: 1440, height: 900 });
   // TRADE-110a: no timer, so it is still there after 10 s; Dismiss closes it and focus stays on the page.
@@ -427,8 +419,8 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
     await a.getByRole('searchbox', { name: 'Search', exact: true }).fill(ASKED.name); // a card with a sendable copy
     await a.locator('app-collection-tile button').first().click();
     await a.getByRole('dialog').getByRole('button', { name: new RegExp(`Show ${ASKED.copy}`) }).click(); // the printing that isn't in a locked deck
-    const ask = a.getByRole('dialog').getByRole('link', { name: /^Ask .* for this card/ });
-    await expect(ask).toHaveText(`Ask ${B.name} for this card`); // H-903: the visible text; the name starts with it
+    const ask = a.getByRole('dialog').getByRole('link', { name: /^Ask for this card, / });
+    await expect(ask).toHaveText('Ask for this card'); // H-903 / F11 (H-1423): the visible text; the name starts with it
     await expectIconsAligned([['Ask for this card', ask]]);
     await a.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(a.getByRole('dialog')).toBeHidden();
@@ -569,7 +561,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   const confirm = b.locator('app-confirm-dialog');
   await expect(confirm.locator('.confirm-body')).toHaveText('1 card leaves your collection and 2 arrive in your Card Inbox.');
   await confirm.getByRole('button', { name: 'Accept trade' }).click();
-  await expect(notice(b)).toContainText('Trade done. 2 cards are in your Card Inbox.', { timeout: 60_000 });
+  await expect(notice(b)).toContainText('Done. 2 cards in your Card Inbox.', { timeout: 60_000 });
   // TRADE-113: A is told, with the wishlist sentence from A's receipt.
   await expect(notice(a)).toContainText(`${B.name} accepted your trade.`);
   await expect(notice(a)).toContainText('1 card left your wishlist');

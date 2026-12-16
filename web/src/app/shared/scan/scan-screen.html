@@ -1,4 +1,4 @@
-<!-- SPEC-020 / Brief H-1229 §1: the stage (camera, guide, status, lock strip) and the list (tray or side panel). -->
+<!-- SPEC-020 / Brief H-1229 §1: the stage (camera, guide, status, card strip) and the list (tray or side panel). -->
 <section class="stage" [class.stage--black]="!streaming()" aria-labelledby="scan-title">
   <!-- SCAN-011: the live rear camera, never mirrored; the status line carries the information. -->
   <video #video class="video" playsinline muted aria-hidden="true"></video>
@@ -11,7 +11,6 @@
         <app-icon name="close" />
       </button>
       <h2 class="title" id="scan-title" tabindex="-1">{{ words.title }}</h2>
-      <span class="grow"></span>
       @if (torchCap()) {
         <button
           type="button"
@@ -59,27 +58,30 @@
       >
         <app-icon [name]="chimeOn() ? 'volume_up' : 'volume_off'" />
       </button>
+      @if (ready()) {
+        <!-- SCAN-125 (RJ Q24): last, so the others never move. -->
+        <button
+          type="button"
+          class="round pause"
+          [class.on]="scanPaused()"
+          [attr.aria-label]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltip]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltipShowDelay]="300"
+          (click)="togglePause()"
+        >
+          <app-icon [name]="scanPaused() ? 'play_arrow' : 'pause'" />
+        </button>
+      }
     </header>
 
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
     <div class="pill-row">
       @if (ready()) {
-        <div class="pill-box" [class.pill-box--again]="another()">
-          <!-- H-1284: with the button, the pill keeps the width of the same-card words ("Added, now ×2" is shorter), so the button stays under a second tap. -->
-          <p class="pill" [class.note]="!!note()" [attr.data-sizer]="another() ? words.sameCard : null" aria-hidden="true"><span class="pill-text">{{ another()?.atMax && !addedAgain() ? listWords.atMax : pillText() }}</span></p>
-          @if (another(); as b) {
-            <!-- SCAN-028: a press never moves focus here (mousedown). -->
-            <button
-              type="button"
-              class="again"
-              [attr.aria-label]="b.name"
-              [attr.aria-disabled]="b.atMax ? 'true' : null"
-              [attr.aria-describedby]="b.atMax ? 'scan-at-max' : null"
-              (mousedown)="$event.preventDefault()"
-              (click)="addAnother()"
-            >
-              {{ words.addAnother }}
-            </button>
+        <div class="pill-box" [class.pill-box--anyway]="anyway()">
+          <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ pillText() }}</p>
+          @if (anyway()) {
+            <!-- SCAN-132: a press never moves focus here (mousedown). -->
+            <button matButton="outlined" type="button" class="anyway" (mousedown)="$event.preventDefault()" (click)="scanAnyway()">{{ words.scanAnyway }}</button>
           }
         </div>
       }
@@ -93,20 +95,27 @@
 
     <div class="slot">
       @if (ready()) {
-        @if (shown(); as s) {
-          @for (k of [s.key]; track k) {
-            <div class="strip">
+        @if (strip(); as s) {
+          <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
+          <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2">
+            @for (a of [s]; track a.p.printingId) {
               <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
                 <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" decorative eager />
               </span>
-              <span class="strip-text">
-                <span class="strip-name">{{ s.p.name }}</span>
-                <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
-              </span>
-              <span class="added-chip"><app-icon name="check" />{{ s.count > 1 ? words.addedNow(s.count) : words.added }}</span>
-              <span class="drain" aria-hidden="true"></span>
-            </div>
-          }
+            }
+            <!-- SCAN-130: room for one more line under the code. -->
+            <span class="strip-text">
+              <span class="strip-name">{{ s.p.name }}</span>
+              <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
+            </span>
+            <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
+            <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+            @if (bar(); as k) {
+              @for (b of [k]; track b.key) {
+                <span class="drain" aria-hidden="true"></span>
+              }
+            }
+          </div>
         } @else {
           <p class="hint">{{ sideways() ? words.hintSideways : focusCap() ? words.hint : words.hintNoFocus }}</p>
         }

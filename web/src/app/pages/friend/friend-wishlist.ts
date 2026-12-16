@@ -1,7 +1,20 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButton } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogClose } from '@angular/material/dialog';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { computePlaces } from '../../core/copies/copies';
 import type { PlacesView } from '../../core/copies/types';
@@ -10,8 +23,11 @@ import { AppStores } from '../../core/storage/app-stores';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { computeWishlistView } from '../../core/wishlist/wishlist';
 import { CardArt } from '../../shared/deck/card-art';
-import { DialogShell } from '../../shared/dialog/dialog-shell';
-import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { CardFactsSection } from '../../shared/card-facts/card-facts-section';
+import { CardSheet, PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
+import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from '../../shared/collection/keyword-list';
+import { playEnter } from '../../shared/motion';
+import { isTyping } from '../../shared/wishlist/wishlist-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import {
   FRIEND_TEXT,
@@ -27,7 +43,7 @@ import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../../shared/storage/records';
 import { WishlistTile } from '../../shared/wishlist/wishlist-tile';
-import { entryName } from '../../shared/wishlist/wishlist-page-view';
+import { entryName, neighbourEntry } from '../../shared/wishlist/wishlist-page-view';
 import { localToday } from './friend-decks';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
@@ -46,73 +62,170 @@ export interface FriendWishRow {
   readonly wants: string;
 }
 
+/** What the page gives the read-only details (FRND-071): its rows in page order, read live from the page. */
+export interface FriendWishDialogData {
+  readonly entryId: string;
+  row(entryId: string): FriendWishRow | null;
+  neighbour(entryId: string, step: -1 | 1): string | null;
+  catalog(): CollectionCatalogView | null;
+}
+
+/** Closed result: the tile to return focus to; `navigated` = Trade was followed. */
+export interface FriendWishDialogResult {
+  readonly entryId: string;
+  readonly navigated?: boolean;
+}
+
+export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
+
 /**
- * The read-only details of a friend's wishlist entry (brief §5.5 Details, `readOnly`): what the friend wants, the
- * printing, what you own and Trade. No stepper, no printing select, no Remove.
+ * The read-only details of a friend's wishlist entry (brief §5.5 Details, `readOnly`; FRND-071): the card details
+ * frame of the user's own Wishlist (the centred dialog, the H-698 bottom sheet on phones with the step bar), with what
+ * the page shows: Want n, the printing, what you own and Trade, then the Card facts and Keywords (catalog data, no
+ * friend data). No stepper, no printing select, no "Needed for", no Remove. Previous / Next in the page's order.
  */
 @Component({
   selector: 'app-friend-wish-dialog',
-  imports: [DialogShell, CardArt, MatButton, MatDialogClose, RouterLink, Icon],
+  imports: [CardArt, CardFactsSection, KeywordList, MatButton, MatIconButton, RouterLink, Icon],
   template: `
-    @let r = data.row;
-    <app-dialog-shell [title]="r.name">
-      <div class="wish-details">
-        <div class="wish-art"><app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.view.imageUrl" decorative /></div>
-        <div>
-          <p class="strong">{{ r.wants }}</p>
-          <p class="muted">{{ r.view.entry.anyPrinting ? 'Any printing' : r.view.printingLabel }}</p>
-          <p>{{ r.owned ?? youOwnNone }}</p>
-          @if (r.allLocked) {
-            <p class="muted"><app-icon name="lock" class="inline-icon" />{{ allLocked }}</p>
-          }
+    @if (row(); as r) {
+      <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="head-row">
+          <h2 #title class="title" [id]="titleId">{{ r.name }}</h2>
+          <div class="head-actions">
+            <button matIconButton type="button" class="head-step" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+              <app-icon name="chevron_left" />
+            </button>
+            <button matIconButton type="button" class="head-step" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+              <app-icon name="chevron_right" />
+            </button>
+            <button matIconButton type="button" class="close-button" aria-label="Close" (click)="closeClicked()">
+              <app-icon name="close" />
+            </button>
+          </div>
         </div>
       </div>
-      <ng-container dialogActions>
-        <button matButton type="button" mat-dialog-close>Close</button>
-        @if (r.offer) {
-          <a matButton="filled" [routerLink]="tradeNew" [queryParams]="r.offer" [aria-label]="r.offerLabel" mat-dialog-close
-            ><app-icon matButtonIcon name="swap_horiz" />{{ trade }}</a
-          >
-        }
-      </ng-container>
-    </app-dialog-shell>
+      <div #sheetBody class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
+        <div #content class="wish-details">
+          <!-- OWN-171: the details art is always full colour. -->
+          <div class="wish-art"><app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.view.imageUrl" decorative /></div>
+          <div class="wish-info">
+            <div class="section">
+              <p class="strong">{{ r.wants }}</p>
+              <p class="muted">{{ r.view.entry.anyPrinting ? 'Any printing' : r.view.printingLabel }}</p>
+              <p>{{ r.owned ?? youOwnNone }}</p>
+              @if (r.allLocked) {
+                <p class="muted"><app-icon name="lock" class="inline-icon" />{{ allLocked }}</p>
+              }
+              @if (r.offer) {
+                <a matButton="filled" class="trade" [routerLink]="tradeNew" [queryParams]="r.offer" [attr.aria-label]="r.offerLabel" (click)="leave()"
+                  ><app-icon matButtonIcon name="swap_horiz" />{{ trade }}</a
+                >
+              }
+            </div>
+            @if (card(); as c) {
+              <!-- FRND-071 (c) / OWN-014a: the one Card facts block every card dialog shows. -->
+              <app-card-facts class="section" [card]="c" />
+              @if (keywordRows().length > 0) {
+                <section class="section">
+                  <h3>Keywords</h3>
+                  <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+                </section>
+              }
+            }
+          </div>
+        </div>
+      </div>
+      <!-- Brief H-698 S5: on phones Previous / Next live in a bar at the bottom of the sheet (last in tab order). -->
+      <div class="step-bar">
+        <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+          <span class="step-label"><app-icon name="chevron_left" />Previous</span>
+        </button>
+        <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+          <span class="step-label">Next<app-icon name="chevron_right" /></span>
+        </button>
+      </div>
+    }
   `,
-  styles: `
-    .wish-details {
-      display: grid;
-      grid-template-columns: 8rem minmax(0, 1fr);
-      gap: var(--space-4);
-      align-items: start;
-    }
-    .wish-art {
-      width: 8rem;
-    }
-    p {
-      margin: 0 0 var(--space-2);
-    }
-    .strong {
-      font-weight: 600;
-    }
-    .muted {
-      color: var(--color-text-muted);
-    }
-    .inline-icon {
-      font-size: 16px;
-      margin-inline-end: var(--space-1);
-      vertical-align: -3px;
-    }
-    a app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
-    }
-  `,
+  styleUrl: './friend-wish-dialog.scss',
 })
 export class FriendWishDialog {
-  protected readonly data = inject<{ row: FriendWishRow }>(MAT_DIALOG_DATA);
+  protected readonly data = inject<FriendWishDialogData>(MAT_DIALOG_DATA);
+  private readonly ref = inject<MatDialogRef<FriendWishDialog, FriendWishDialogResult>>(MatDialogRef);
+  private readonly injector = inject(Injector);
+  protected readonly titleId = FRIEND_WISH_DIALOG_TITLE_ID;
   protected readonly tradeNew = TRADE_NEW_PATH;
   protected readonly trade = FRIEND_TEXT.trade;
   protected readonly allLocked = FRIEND_TEXT.allInLockedDecks;
   protected readonly youOwnNone = "You don't own any yet";
+  readonly entryId = signal(this.data.entryId);
+  protected readonly row = computed(() => this.data.row(this.entryId()));
+  protected readonly card = computed(() => {
+    const r = this.row();
+    return r ? (this.data.catalog()?.cards[r.view.entry.cardKey] ?? null) : null;
+  });
+  protected readonly keywordIndex = inject(KEYWORD_INDEX);
+  protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
+  protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
+  protected readonly next = computed(() => this.data.neighbour(this.entryId(), 1));
+  private readonly sheetBody = viewChild<ElementRef<HTMLElement>>('sheetBody');
+  private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  /** Brief H-698: the phone bottom sheet (animated close, swipe down, head divider) and Back closing it. */
+  protected readonly sheet = new CardSheet(this.ref, () => this.report());
+
+  constructor() {
+    // The entry left the cached view (a Refresh): close, focus goes back to the page.
+    effect(() => {
+      if (!this.row()) this.ref.close({ entryId: this.entryId() });
+    });
+    this.ref.disableClose = true; // Escape and backdrop go through close() to report the tile
+    this.ref.backdropClick().subscribe(() => this.close());
+    this.ref.keydownEvents().subscribe((e) => this.onKey(e));
+  }
+
+  protected close(): void {
+    this.sheet.dismiss();
+  }
+
+  protected closeClicked(): void {
+    if (!this.sheet.swallowClick()) this.close();
+  }
+
+  private report(): void {
+    this.ref.close({ entryId: this.entryId() });
+  }
+
+  /** Trade: the dialog closes and the page follows the link. */
+  protected leave(): void {
+    this.ref.close({ entryId: this.entryId(), navigated: true });
+  }
+
+  /** FRND-071 (f): Previous / Next in the page's order; the body starts at its top (Brief H-698 S5, H-733 S6). */
+  protected step(dir: -1 | 1): void {
+    const id = dir === -1 ? this.prev() : this.next();
+    if (!id) return;
+    this.entryId.set(id);
+    this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
+    afterNextRender(
+      () => {
+        playEnter(this.content()?.nativeElement, { axis: 'x', shift: '--move-shift', sign: dir });
+        playEnter(this.title()?.nativeElement, { dur: '--dur-fast' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      this.close();
+    } else if ((e.key === '[' || e.key === ']') && !isTyping(e.target)) {
+      e.preventDefault();
+      this.step(e.key === '[' ? -1 : 1);
+    }
+  }
 }
 
 /**
@@ -126,9 +239,9 @@ export class FriendWishDialog {
   imports: [WishlistTile, EmptyState, RouterLink, Icon, MetaChip],
   template: `
     @if (view().wishlist.length === 0) {
-      <app-empty-state [message]="text.emptyWishlist(name())" />
+      <app-empty-state [message]="text.emptyWishlist" />
     } @else if (!rows()) {
-      <p class="muted" role="status">Loading card data…</p>
+      <p class="muted" role="status">Loading…</p>
     } @else {
       <p class="count-line" role="status"><span class="chip-row">{{ countLine().text }}<app-meta-chip [text]="countLine().chip" /></span></p>
       <ul class="wish-grid">
@@ -162,6 +275,8 @@ export class FriendWishlist {
 
   private readonly app = inject(AppStores);
   private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly tiles = viewChildren(WishlistTile);
   protected readonly text = FRIEND_TEXT;
   protected readonly tradeNew = TRADE_NEW_PATH;
   /** The viewer's own records (FRND-056: used here only, never sent; read again after every local write). */
@@ -218,7 +333,6 @@ export class FriendWishlist {
     const collection = this.mine().collection;
     const places = this.minePlaces();
     const uid = this.uid();
-    const friend = this.name();
     return wv.entries.map((v) => {
       const e = v.entry;
       const name = entryName(v);
@@ -231,8 +345,8 @@ export class FriendWishlist {
         owned: ownedByYouText(owned),
         offer: count >= 1 && s.first ? offerQuery(uid, e.cardKey, s.first, count) : null,
         allLocked: owned >= 1 && s.count === 0,
-        offerLabel: FRIEND_TEXT.offer(name, friend),
-        wants: FRIEND_TEXT.wants(friend, e.want),
+        offerLabel: FRIEND_TEXT.offer(name),
+        wants: FRIEND_TEXT.wants(e.want),
       };
     });
   });
@@ -244,7 +358,28 @@ export class FriendWishlist {
     return { text: `${rows.length} ${rows.length === 1 ? 'card' : 'cards'}`, chip: `${copies} wanted` };
   });
 
+  /** FRND-071: the read-only card details, Previous / Next through the entries in the page's order. */
   protected open(row: FriendWishRow): void {
-    this.dialog.open(FriendWishDialog, dialogConfig('medium', { data: { row } }));
+    const entryId = row.view.entry.id;
+    const order = () => (this.rows() ?? []).map((r) => r.view.entry.id);
+    const data: FriendWishDialogData = {
+      entryId,
+      row: (id) => this.rows()?.find((r) => r.view.entry.id === id) ?? null,
+      neighbour: (id, step) => neighbourEntry(order(), id, step),
+      catalog: () => this.catalog(),
+    };
+    const ref = this.dialog.open<FriendWishDialog, FriendWishDialogData, FriendWishDialogResult>(FriendWishDialog, {
+      ...cardDialogConfig(this.breakpoints.isMatched(SHEET_PHONE), { width: '40rem', maxHeight: '90vh' }),
+      data,
+      ariaLabelledBy: FRIEND_WISH_DIALOG_TITLE_ID,
+      restoreFocus: false,
+    });
+    // FRND-071 (b): focus returns to the tile of the card last shown.
+    ref.afterClosed().subscribe((r) => {
+      if (r?.navigated) return;
+      const shown = r?.entryId ?? ref.componentInstance?.entryId() ?? entryId;
+      const tiles = this.tiles();
+      (tiles.find((t) => t.view().entry.id === shown) ?? tiles.find((t) => t.view().entry.id === entryId))?.focus();
+    });
   }
 }

@@ -13,7 +13,7 @@ import {
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import type { PlaceRef } from '../../core/copies/types';
-import { type CardPlaceDetail, NO_DECKS_NEED } from './places-view';
+import { type CardPlaceDetail } from './places-view';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CardArt } from '../deck/card-art';
 import { CardFactsSection } from '../card-facts/card-facts-section';
@@ -26,6 +26,7 @@ import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
+import { isTyping } from '../wishlist/wishlist-dialog';
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -33,7 +34,10 @@ export interface CardDialogData {
   detail(entryId: string): CardDetail | null;
   /** The previous / next tile in the current results, or null at the ends. */
   neighbour(entryId: string, step: -1 | 1): string | null;
-  /** Desktop only: Previous / Next buttons and the `[` / `]` keys (brief §5.6). */
+  /**
+   * Previous / Next and the `[` / `]` keys (COLL-136, every screen size: head buttons from 40rem, the step bar on
+   * phones). False only where a host has no sequence.
+   */
   readonly stepping: boolean;
   /** Reopened from its history entry (Back from a page a link led to): that entry's token (dialog-history). */
   readonly historyToken?: string | null;
@@ -108,6 +112,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
             <button
               matIconButton
               type="button"
+              class="head-step"
               aria-label="Previous card"
               [disabled]="!prev()"
               (click)="step(-1)"
@@ -117,6 +122,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
             <button
               matIconButton
               type="button"
+              class="head-step"
               aria-label="Next card"
               [disabled]="!next()"
               (click)="step(1)"
@@ -249,9 +255,8 @@ export const CARD_DIALOG_KIND = 'collection-card';
               </ul>
             </section>
           }
-          @if (d.excludedLine) {
-            <p class="muted">{{ d.excludedLine }}</p>
-          }
+          <!-- COLL-C4 (UI sweep 2026-12-13): no "1 not counted in your decks" line here (the chip and the Where row's
+               "Not used for decks: tagged <tag>" say it), so the Card block keeps the usual section gap (finding 9). -->
           <!-- COLL-103 (i) / SPEC-005 OWN-014a: the one Card facts block every card dialog shows (place: after the
                printing lines, before the places and Keywords; *default, proposed*). -->
           <app-card-facts class="section card-facts" [card]="d.card.card" />
@@ -305,7 +310,8 @@ export const CARD_DIALOG_KIND = 'collection-card';
               </section>
             }
             <ng-container [ngTemplateOutlet]="friends" [ngTemplateOutletContext]="{ $implicit: d }" />
-            @if (!data.friend) {
+            <!-- COLL-117 (v0.42, C32): the section is left out when no deck needs the card. -->
+            @if (!data.friend && (d.decksUnreadable || p.needs.length > 0)) {
             <section class="section">
               <h3>Decks that need this card</h3>
               @if (d.decksUnreadable) {
@@ -321,8 +327,6 @@ export const CARD_DIALOG_KIND = 'collection-card';
                     </li>
                   }
                 </ul>
-              } @else {
-                <p class="muted">{{ noDecksNeed }}</p>
               }
             </section>
             }
@@ -339,6 +343,18 @@ export const CARD_DIALOG_KIND = 'collection-card';
         </div>
       </div>
       </div>
+      @if (data.stepping) {
+        <!-- COLL-136 (d) (Brief H-698 S5): on phones Previous / Next live in a bar at the bottom of the sheet, last in
+             tab order, as the deck sheet's (OWN-113 (a)); hidden from 40rem up, where the head buttons show. -->
+        <div class="step-bar">
+          <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+            <span class="step-label"><app-icon name="chevron_left" />Previous</span>
+          </button>
+          <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+            <span class="step-label">Next<app-icon name="chevron_right" /></span>
+          </button>
+        </div>
+      }
     }
     <!-- H-833 FRND-043 (brief H-830 §6.4): card-level hiding, after "Where your copies are" (shown even when the
          places can't be read: hiding needs no places). Hide is not a lock (FRND-044): nothing moves, locks or unlocks. -->
@@ -347,13 +363,12 @@ export const CARD_DIALOG_KIND = 'collection-card';
         <section class="section friends" aria-labelledby="card-friends-heading">
           <h3 id="card-friends-heading">Friends</h3>
           @if (cardHidden()) {
-            <p class="muted">Friends don't see any printing of {{ d.card.name }}.</p>
+            <p class="muted">Hidden from friends.</p>
             <button matButton="outlined" type="button" (click)="toggleHidden(false)">
               <app-icon matButtonIcon name="visibility" />Show to friends
             </button>
           } @else {
-            <p class="muted" id="card-hide-line">Hides every printing of {{ d.card.name }} from friends.</p>
-            <button matButton="outlined" type="button" aria-describedby="card-hide-line" (click)="toggleHidden(true)">
+            <button matButton="outlined" type="button" (click)="toggleHidden(true)">
               <app-icon matButtonIcon name="visibility_off" />Hide from friends
             </button>
           }
@@ -367,6 +382,7 @@ export class CardDialog {
   protected readonly data = inject<CardDialogData>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<CardDialog, CardDialogResult>>(MatDialogRef);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly printingLine = viewChild<ElementRef<HTMLElement>>('printingLine');
   private readonly sheetBody = viewChild<ElementRef<HTMLElement>>('sheetBody');
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
@@ -378,7 +394,6 @@ export class CardDialog {
   });
 
   protected readonly titleId = CARD_DIALOG_TITLE_ID;
-  protected readonly noDecksNeed = NO_DECKS_NEED;
   protected readonly decksUnreadableText = DECKS_UNREADABLE;
   readonly entryId = signal(this.data.entryId);
   protected readonly detail = computed(() => this.data.detail(this.entryId()));
@@ -432,6 +447,17 @@ export class CardDialog {
     this.ref.backdropClick().subscribe(() => this.close());
     // Keys from anywhere in the dialog, the container included (phones focus the container on open, Brief H-698).
     this.ref.keydownEvents().subscribe((e) => this.onKey(e));
+    // Dialog Conventions §8 (UI sweep 2026-12-13 finding 4): above phone width the dialog surface scrolls under the
+    // sticky head; its scroll drives the head's hairline, as the sheet body's does on phones.
+    afterNextRender(
+      () => this.surface()?.addEventListener('scroll', (e) => this.sheet.onBodyScroll(e), { passive: true }),
+      { injector: this.injector },
+    );
+  }
+
+  /** The Material dialog surface (the scroll container above phone width). */
+  private surface(): HTMLElement | null {
+    return this.host.closest<HTMLElement>('.mat-mdc-dialog-surface');
   }
 
   /** Close, Escape, backdrop, swipe and Back: on phones the sheet slides away first (Brief H-698 Motion). */
@@ -489,6 +515,7 @@ export class CardDialog {
     if (!id) return;
     this.entryId.set(id);
     this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
+    this.surface()?.scrollTo?.({ top: 0 });
     afterNextRender(
       () => {
         playEnter(this.content()?.nativeElement, { axis: 'x', shift: '--move-shift', sign: dir });
@@ -502,7 +529,8 @@ export class CardDialog {
     if (e.key === 'Escape') {
       e.preventDefault();
       this.close();
-    } else if (this.data.stepping && (e.key === '[' || e.key === ']')) {
+    } else if (this.data.stepping && (e.key === '[' || e.key === ']') && !isTyping(e.target)) {
+      // COLL-136 (e): never while a text field of the dialog (the Tags field, COLL-128) has focus.
       e.preventDefault();
       this.step(e.key === '[' ? -1 : 1);
     }

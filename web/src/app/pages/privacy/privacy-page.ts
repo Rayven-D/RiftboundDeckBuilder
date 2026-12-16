@@ -1,5 +1,7 @@
-import { Component, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ElementRef, Injector, afterNextRender, inject, input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { formatReleaseDate } from '../../shared/changelog/changelog';
 import { PRIVACY_NOTICE_TEXT } from '../../core/privacy/privacy-notice-text';
 import { type NoticeInline, parseNoticeMarkdown } from '../../shared/privacy/notice-markdown';
 
@@ -62,11 +64,21 @@ export class NoticeInlines {
             <h1><app-notice-inlines [parts]="block.inlines" /></h1>
           }
           @case ('h2') {
-            <h2 [attr.id]="headingId(block)"><app-notice-inlines [parts]="block.inlines" /></h2>
+            <!-- H-1420 Home finding 6: a linked heading takes focus (tabindex -1), so the reading starts there. -->
+            @if (headingId(block); as id) {
+              <h2 [id]="id" tabindex="-1"><app-notice-inlines [parts]="block.inlines" /></h2>
+            } @else {
+              <h2><app-notice-inlines [parts]="block.inlines" /></h2>
+            }
           }
           @case ('p') {
             <!-- The two paragraphs under the heading are "Effective" and "Last updated", stacked (SYNC-104 b, H-1215). -->
-            <p [class.dates]="$index === 1 || $index === 2" [class.dates-last]="$index === 2"><app-notice-inlines [parts]="block.inlines" /></p>
+            @if ($index === 1 || $index === 2) {
+              <!-- H-1420 Home finding 5: the dates read as on What's new ("Effective November 25, 2026"). -->
+              <p class="dates" [class.dates-last]="$index === 2"><app-notice-inlines [parts]="readableDates(block.inlines)" /></p>
+            } @else {
+              <p><app-notice-inlines [parts]="block.inlines" /></p>
+            }
           }
           @case ('ul') {
             <ul>
@@ -103,6 +115,9 @@ export class NoticeInlines {
     .dates-last {
       margin-bottom: var(--space-5);
     }
+    h2:focus {
+      outline: none; /* focused by script only (a link target, not a control) */
+    }
     h2 {
       margin: var(--space-6) 0 var(--space-2);
       font-size: var(--font-size-lg);
@@ -123,6 +138,32 @@ export class NoticeInlines {
 })
 export class PrivacyPage {
   protected readonly blocks = parseNoticeMarkdown(inject(PRIVACY_NOTICE_TEXT));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    // H-1420 Home finding 6: following /privacy#who-we-are (the footer link, also from /privacy itself) moves focus to
+    // the heading, not only the scroll (the router's anchor scrolling does that), so keyboard and screen-reader users
+    // start there.
+    inject(ActivatedRoute)
+      .fragment.pipe(takeUntilDestroyed())
+      .subscribe((fragment) => {
+        if (!fragment) return;
+        afterNextRender(() => this.focusHeading(fragment), { injector: this.injector });
+      });
+  }
+
+  private focusHeading(id: string): void {
+    const target = this.host.nativeElement.querySelector<HTMLElement>(`h2[id="${CSS.escape(id)}"]`);
+    target?.focus({ preventScroll: true });
+  }
+
+  /** H-1420 Home finding 5: an ISO date (2026-11-25) in a date line reads "November 25, 2026"; other text is kept. */
+  protected readableDates(parts: readonly NoticeInline[]): NoticeInline[] {
+    return parts.map((p) =>
+      p.kind === 'text' ? { ...p, text: p.text.replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (iso) => formatReleaseDate(iso)) } : p,
+    );
+  }
 
   /** SYNC-104 (e) / AC 118: the "Who we are" heading is the target of the footer link. */
   protected headingId(block: { inlines: readonly NoticeInline[] }): string | null {

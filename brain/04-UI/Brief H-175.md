@@ -8,6 +8,8 @@ date: 2026-11-24
 
 # Brief H-175: the account moves into the header, imports move onto their pages
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the menu identity line is the address alone; offline the status is "Offline. Changes are saved on this device." with no separate "You're offline." in the menu; the sign-in intro is "We'll email you a sign-in link. New here? That creates your account."; Account Information has no delete line; username errors "Letters, numbers, spaces and . _ - ' only." and "Couldn't save. Try again."; the Change username dialog has no line.
+
 **Status: RJ answered the gate (H-178, 2026-11-24): see "RJ decisions" below, which win over §2, §3 and §7.** After RJ answers, spec-writer folds the agreed
 behaviour and copy into the specs (H-174), then builder builds it (H-176). Where today's specs still say `/import`
 or "Import", this brief follows the ADR.

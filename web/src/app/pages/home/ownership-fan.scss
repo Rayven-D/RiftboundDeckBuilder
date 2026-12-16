@@ -169,9 +169,24 @@
   }
 }
 
+/*
+ * Phones (RJ 2026-12-14, "it's spacing is off"): the mark is taller than the fan here, so it is stacked in the same
+ * grid cell instead of absolutely placed. The host then takes the mark's height, so the frames start below the CTA row
+ * (hero gap + this margin = --space-6) and end above the hero's bottom padding (--space-6) and the divider. The fan
+ * stays centred on the mark, and the deal-in and reduced-motion rules are unchanged.
+ */
 @media (max-width: 40rem) {
   :host {
     margin-top: var(--space-2);
+  }
+
+  .hero-mark,
+  .fan {
+    grid-area: 1 / 1;
+  }
+
+  .hero-mark {
+    position: static;
   }
 
   .fan {

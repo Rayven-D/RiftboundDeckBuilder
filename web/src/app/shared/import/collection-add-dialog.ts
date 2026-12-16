@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { Component, DestroyRef, ElementRef, Injector, OnDestroy, afterNextRender, computed, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -258,6 +259,10 @@ export class CollectionAddDialog implements OnDestroy {
   protected readonly fillWords = FILL_TEXT;
   protected readonly titleId = COLLECTION_ADD_TITLE_ID;
   protected readonly key = (r: Result) => r.printingId;
+  private readonly nameOf = (cardKey: string): string => {
+    const c = this.data.catalog.cards[cardKey];
+    return c ? displayName(c) : cardKey;
+  };
   /** SEARCH-065 (e): asked before any close while the list holds copies. */
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close(), {}, () => this.confirmClose());
 
@@ -296,7 +301,7 @@ export class CollectionAddDialog implements OnDestroy {
     const ids = new Set(matchItems(this.input, this.groups(), { ...this.filters(), text: this.text() }));
     const items = this.input.items.filter((it) => ids.has(it.id));
     if (this.sort() !== 'set') return items;
-    return items.sort((a, b) => this.byPrinting(a.printings[0], b.printings[0]) || a.card.name.localeCompare(b.card.name));
+    return items.sort((a, b) => this.byPrinting(a.printings[0], b.printings[0]) || displayName(a.card).localeCompare(displayName(b.card)));
   });
   protected readonly results = computed<Result[]>(() => {
     const list = this.list();
@@ -310,7 +315,7 @@ export class CollectionAddDialog implements OnDestroy {
       return {
         printingId: p.printingId,
         cardKey: card.cardKey,
-        name: card.name,
+        name: displayName(card),
         label,
         imageUrl: cat.printings[p.printingId]?.art.fullUrl ?? p.art.thumbnailUrl ?? null,
         landscape: card.category === 'battlefield',
@@ -336,7 +341,7 @@ export class CollectionAddDialog implements OnDestroy {
       return {
         printingId: l.printingId,
         cardKey: l.cardKey,
-        name: this.data.catalog.cards[l.cardKey]?.name ?? l.cardKey,
+        name: this.nameOf(l.cardKey),
         code: p ? printingCode(p) : l.printingId,
         count: l.count,
         atMax: atLimit(this.list(), l.printingId),

@@ -34,7 +34,13 @@ function visibleText(el: HTMLElement): string {
 }
 
 describe('HomePage (SPEC-017)', () => {
-  beforeEach(() => resetHeroEntranceForTests());
+  beforeEach(() => {
+    // H-1313: `ng test` runs files without isolation (one shared jsdom per worker). A sync log with `sessionExpected`
+    // left in localStorage by an earlier file made the gate read as not signed out, so the "first visit" got no
+    // entrance (as H-486 in app.spec.ts). Home's signed-out tests start from empty storage.
+    localStorage.clear();
+    resetHeroEntranceForTests();
+  });
 
   async function render(gate: GateState = 'signed-out') {
     TestBed.configureTestingModule({
@@ -81,7 +87,7 @@ describe('HomePage (SPEC-017)', () => {
     }
   });
 
-  it('HOME-003 / AC 2: signed in, signed out, session lost or first sync: the same bands, buttons and "Free account"', async () => {
+  it('HOME-003 / AC 2: signed in, signed out, session lost or first sync: the same bands and buttons (H-1420 H1: no "Free account" note)', async () => {
     const snapshot = async (gate: GateState) => {
       TestBed.resetTestingModule();
       const el = await render(gate);
@@ -95,7 +101,7 @@ describe('HomePage (SPEC-017)', () => {
       };
     };
     const out = await snapshot('signed-out');
-    expect(out.note).toBe('Free account');
+    expect(out.note).toBe('');
     expect(out.signInPanel).toBe(false);
     for (const gate of ['open', 'session-lost', 'first-sync'] as const) {
       expect(await snapshot(gate)).toEqual(out);
@@ -122,7 +128,7 @@ describe('HomePage (SPEC-017)', () => {
     expect(el.querySelectorAll('#winning-decks .feature-actions').length).toBe(0);
     expect(Array.from(el.querySelectorAll('a')).filter((a) => (a.getAttribute('href') ?? '').startsWith('/tournaments'))).toEqual([]);
     expect(text(el.querySelector('#winning-decks .feature-text'))).toBe(
-      'The Top 8 decks of recent events, with their placings as published. Add one to your decks and see what you still need to build it.',
+      'Top 8 decks from recent events.',
     );
     const hrefs = Array.from(el.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
     expect(hrefs.filter((h) => h.startsWith('/import') || h.startsWith('/styleguide'))).toEqual([]);
@@ -134,7 +140,7 @@ describe('HomePage (SPEC-017)', () => {
     expect(text(band.querySelector('.eyebrow'))).toBe('Deck building');
     expect(text(band.querySelector('h2'))).toBe('Build a deck and see how it plays out.');
     expect(text(band.querySelector('.feature-text'))).toBe(
-      'Add cards from the whole catalog, with your own copies shown in full color. Energy and domain stats update as you build.',
+      'Your own copies show in full color.',
     );
     const actions = Array.from(band.querySelectorAll('a[href]')).filter((a) => !a.closest('[inert]'));
     expect(actions.map((a) => [text(a), a.getAttribute('href')])).toEqual([['Build a deck', '/decks/new']]);
@@ -144,6 +150,12 @@ describe('HomePage (SPEC-017)', () => {
     expect(text(tile.querySelector('.name'))).toBe('Storm Control (example)');
     expect(text(tile.querySelector('.copies'))).toBe('55 of 66 copies available');
     expect(text(tile.querySelector('.percent'))).toBe('83%');
+    // H-1420 HOME-C1 / HOME-C2 / HOME-C3: no "Example deck" source line, no legality or "Updated" line, no ownership chip.
+    expect(tile.querySelector('.source')).toBeNull();
+    expect(tile.querySelector('.legality')).toBeNull();
+    expect(tile.querySelector('.updated')).toBeNull();
+    expect(text(tile.querySelector('app-deck-status-chip'))).toBe('');
+    expect(text(tile)).not.toMatch(/Example deck|Legal in Standard|Updated|Partly available/);
     const stats = panel.querySelector('app-deck-stats-compact')!;
     expect(flat(stats.querySelector('.line'))).toBe('31 cards, Average might 2.4');
     expect(stats.querySelectorAll('.bars .col').length).toBe(8);
@@ -238,9 +250,9 @@ describe('HomePage (SPEC-017)', () => {
     expect(focusable.map(text)).toEqual([
       'Add to your collection',
       'Import deck',
-      "Add your cards Paste a list, CSV or Excel",
-      'Add a deck Paste any deck list',
-      "See what's missing Card by card, for every deck",
+      'Add your cards',
+      'Add a deck',
+      "See what's missing",
       'Build a deck',
       'Open Collection',
       'Open Wishlist',
@@ -360,5 +372,40 @@ describe('HomePage (SPEC-017)', () => {
     expect(prodEnvironmentSource).toMatch(/^\s*testDataEnabled: false,/m);
     expect(prodEnvironmentSource).not.toMatch(/testDataEnabled: true/);
     expect(devEnvironment.testDataEnabled).toBe(true);
+  });
+
+  it('H-1420 H1 / H2: the hero has no "Free account" note and the lede reads "See which decks you can build and what\'s missing."', async () => {
+    const el = await render();
+    expect(el.querySelector('.hero-note')).toBeNull();
+    expect(text(el.querySelector('.hero'))).not.toContain('Free account');
+    expect(text(el.querySelector('.hero-lede'))).toBe("See which decks you can build and what's missing.");
+  });
+
+  it('H-1420 H3: the How it works tiles have no subtitle, so each link\'s accessible name is its title alone', async () => {
+    const el = await render();
+    const steps = Array.from(el.querySelectorAll<HTMLAnchorElement>('.steps a'));
+    expect(steps.map((a) => a.querySelector('.step-subtitle'))).toEqual([null, null, null]);
+    // No aria-label / labelledby: the name is the link's own text (the icons are aria-hidden).
+    expect(steps.map((a) => a.getAttribute('aria-label'))).toEqual([null, null, null]);
+    expect(steps.map((a) => (a.textContent ?? '').replace(/\s+/g, ' ').trim())).toEqual(['Add your cards', 'Add a deck', "See what's missing"]);
+  });
+
+  it('H-1420 H4-H8 / HOME-024 (Home finding 1): the showcase band texts', async () => {
+    const el = await render();
+    expect(Array.from(el.querySelectorAll('section.feature .feature-text')).map(text)).toEqual([
+      'Your own copies show in full color.',
+      'Sort your cards into folders.',
+      "Add a deck's missing cards in one step.",
+      "Lock a deck's copies. Restore any saved version.",
+      'Top 8 decks from recent events.',
+    ]);
+    expect(text(el)).not.toContain('Add one to your decks');
+  });
+
+  it('H-1420 HOME-C4: the Top 8 rows drop the "Example " prefix and the per-row "Top 8" chip', async () => {
+    const el = await render();
+    const rows = Array.from(el.querySelectorAll('#winning-decks .event-summary'));
+    expect(rows.map((r) => text(r.querySelector('.event-name')))).toEqual(['Regional Championship', 'Regional Qualifier', 'Store Championship']);
+    for (const r of rows) expect(r.querySelector('app-meta-chip')).toBeNull();
   });
 });

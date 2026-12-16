@@ -35,7 +35,7 @@ const BINDER = 'f_Bnd001';
 const BOX = 'f_Box001';
 const ION = 'ion arc';
 const P = 'OGN-012';
-const REPAIR_NOTICE = 'Some copies were no longer in your collection, so they were taken out of folders and decks.';
+const REPAIR_NOTICE = 'Some copies were gone and were removed.';
 
 /**
  * A test stand-in for SPEC-015's `repairPlacements` (the app wires the real one), for one card and printing:

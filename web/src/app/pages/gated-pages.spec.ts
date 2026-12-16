@@ -148,7 +148,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect(TestBed.inject(Router).url).toBe(url);
       const panel = el.querySelector('app-sign-in-panel')!;
       // RJ decision 15, verbatim, no closing full stop
-      expect(GATE_TEXT.signedOut).toBe('Sign in or create an account to start keeping track of your collections and decks');
+      expect(GATE_TEXT.signedOut).toBe('Sign in to track your collection and decks.'); // H-1420 S4
       expect(panel.querySelectorAll('p')).toHaveLength(1); // the only line
       expect(text(panel.querySelector('p'))).toBe(GATE_TEXT.signedOut);
       expect(panel.querySelector('p')!.getAttribute('role')).toBeNull();
@@ -167,7 +167,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       setup({ ...SYNCED, sessionLostUid: 'uA' });
       const { el } = await open(url);
       const panel = el.querySelector('app-sign-in-panel')!;
-      expect(GATE_TEXT.sessionLost).toBe("You've been signed out. Sign in again to continue.");
+      expect(GATE_TEXT.sessionLost).toBe('Signed out. Sign in again.'); // H-1420 S5
       expect(text(panel.querySelector('p'))).toBe(GATE_TEXT.sessionLost);
       expect(text(el)).not.toContain(GATE_TEXT.signedOut);
       expect(panel.querySelector('h2')).toBeNull();
@@ -186,14 +186,22 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
     });
 
     it.each(GATED_HEADERS)(
-      'SYNC-009 / AC 46 signed out, %s keeps its page header "%s" (title and description) above the sign-in panel',
+      'SYNC-009 / AC 46 signed out, %s keeps its page header "%s" above the sign-in panel',
       async (url, title) => {
         setup();
         const { el } = await open(url);
         const header = el.querySelector('header.page-header');
         const panel = el.querySelector('app-sign-in-panel');
         expect(text(header?.querySelector('h1'))).toBe(title);
-        expect(text(header?.querySelector('.page-lede'))).not.toBe('');
+        if (url.startsWith('/decks')) {
+          // H-1422 D1 / E1: the Decks pages have no lede; Deck detail's back link is the signed-in one (finding 11),
+          // phone width only (SHELL-C7: the breadcrumb links to Decks from 40rem; the e2e checks the widths).
+          expect(header?.querySelector('.page-lede')).toBeNull();
+          if (url !== '/decks') expect(header?.querySelector('app-back-link.phone-only a[href="/decks"]')).not.toBeNull();
+        } else if (url === '/collection') {
+          // H-1421 C1: the Collection header has no lede ("Every card you own." was removed).
+          expect(header?.querySelector('.page-lede')).toBeNull();
+        } else expect(text(header?.querySelector('.page-lede'))).not.toBe('');
         expect(panel).not.toBeNull();
         expect(header!.compareDocumentPosition(panel!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(header!.contains(panel)).toBe(false);
@@ -214,7 +222,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
     it('SYNC-086 / AC 27 a stored lost session shows the panel from the first frame and turns deck controls off', async () => {
       setup({ ...SYNCED, sessionLostUid: 'uA' });
       const { el } = await open('/collection');
-      expect(text(el.querySelector('app-sign-in-panel p'))).toBe("You've been signed out. Sign in again to continue.");
+      expect(text(el.querySelector('app-sign-in-panel p'))).toBe('Signed out. Sign in again.');
       expect(TestBed.inject(SignInGate).deckControls()).toBe(false); // AC 27: no Add to your decks
     });
 
@@ -233,7 +241,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const { el } = await open(url);
       const panel = el.querySelector('app-sign-in-panel')!;
       const line = panel.querySelector('p')!;
-      expect(text(line)).toBe('Getting your collection and decks from your account…');
+      expect(text(line)).toBe('Loading your account…'); // H-1420 S5
       expect(line.getAttribute('role')).toBe('status');
       expect(panel.querySelector('h2')).toBeNull();
       expect(panel.querySelector('[aria-busy]')).toBeNull();
@@ -255,7 +263,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       gate.set('first-sync-failed');
       const { el, harness } = await open('/decks');
       const line = el.querySelector('app-sign-in-panel p')!;
-      expect(text(line)).toBe("Couldn't get your collection and decks. Check your connection and try again.");
+      expect(text(line)).toBe("Couldn't load your account. Try again."); // H-1420 S5
       expect(line.getAttribute('role')).toBe('alert');
       expect(el.querySelector('app-sign-in-panel h2')).toBeNull();
       expect(el.querySelector('app-sign-in-panel app-deck-mark')).not.toBeNull();
@@ -328,9 +336,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect(text(dialog)).toContain(PASSWORD_TEXT.intro);
       expect(text(dialog)).not.toContain(SIGN_IN_INTRO);
       // SYNC-003 v0.14 (H-178 decision 7): the last sentence tells a new user this also creates the account.
-      expect(SIGN_IN_INTRO).toBe(
-        "Sign in to import your cards and decks. They're saved to your account, so you'll see them on any device you sign in on. New here? Signing in with your email creates your account.",
-      );
+      expect(SIGN_IN_INTRO).toBe("We'll email you a sign-in link. New here? That creates your account."); // H-1420 S6
       expect(adapterLoads).toBe(0);
       // Close before teardown: since H-125 the dialog restores focus to the panel's Sign in, and doing that
       // after the test's injector is gone would start a ripple on a destroyed injector (NG0205).
@@ -440,7 +446,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       const { el } = await open('/changelog');
       expect(TestBed.inject(Router).url).toBe('/changelog');
       expect(text(el.querySelector('h1'))).toBe("What's new");
-      expect(text(el)).toContain("What's changed in Rift Builder, newest first.");
+      expect(el.querySelector('ol.entries')).not.toBeNull();
       expect(el.querySelector('app-sign-in-panel')).toBeNull();
       expect(adapterLoads).toBe(0);
       expect(Object.keys({ ...localStorage })).toEqual([]);

@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import { injectNotices, markCommitNotice } from '../../shared/notice/notice-snack-bar';
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -129,7 +130,10 @@ export class CollectionImport implements ImportCommitter {
       if (!staged) return { status: 'error', message: COMMIT_TEXT.failed };
       if (mode === 'replace') {
         const { planInput, plan, before, after } = staged;
-        const nameOf = (k: string) => prepared.catalog.cards[k]?.name ?? k;
+        const nameOf = (k: string) => {
+          const c = prepared.catalog.cards[k];
+          return c ? displayName(c) : k;
+        };
         const answer = await confirmImport(this.dialog, {
           title: COMMIT_TEXT.replaceTitle,
           text: replaceConfirmText(replaceChanges(before, after, nameOf)),

@@ -66,7 +66,7 @@ describe('Runes are cards (SPEC-005 OWN-028/029, SPEC-008 SHARE-006, SPEC-007 CO
       cardsTotal: 32,
       cardsFullyAvailable: 0,
     });
-    expect(summarizeDeck(kennen1, view, null, null).ownershipLine).toBe('0 of 66 copies available');
+    expect(summarizeDeck(kennen1, view, null, null).ownershipLine).toBe('0 of 66 available');
     for (const s of view.sections) for (const c of s.cards) expect(c.state).toBe('none');
     expect(view.missing.reduce((n, m) => n + m.missing, 0)).toBe(66);
     expect(view.missingText).toContain('Rune Pool:\n9 Chaos Rune\n3 Order Rune');

@@ -1,3 +1,4 @@
+import { displayName } from '../cards/display-names';
 import { cachedDeckOwnership } from './deck-ownership';
 import type {
   CardAvailability,
@@ -173,7 +174,7 @@ export function computeSharedPool(input: SharedPoolInput): SharedPool {
       const owned = o?.ownedForDecks ?? 0;
       byCard[k] = {
         cardKey: k,
-        cardName: card?.name ?? entry.name,
+        cardName: card ? displayName(card) : entry.name,
         ownedForDecks: owned,
         ownedExcluded: o?.ownedExcluded ?? 0,
         heldTotal: 0,

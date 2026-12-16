@@ -36,6 +36,7 @@ export function emptySyncLog(): StoredSyncLog {
     deletingUid: null,
     sessionLostUid: null,
     username: null,
+    lastSeenRelease: null,
   };
 }
 

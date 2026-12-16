@@ -16,8 +16,8 @@ describe('SPEC-005 Decks list tile legality (H-748: OWN-004, OWN-149, OWN-150, O
       expect(tile.legalityVerdict).toBe(detail.verdict);
       expect(tile.legalityLabel).toBe(detail.label);
     }
-    expect(list([FORMAT_DECK]).entries[0].summary.legalityLabel).toBe('Not legal in Standard today');
-    expect(list([{ ...FORMAT_DECK, id: 'two', format: '2v2' }]).entries[0].summary.legalityLabel).toBe('Legal in 2v2 as of Nov 28, 2026');
+    expect(list([FORMAT_DECK]).entries[0].summary.legalityLabel).toBe('Not legal in Standard');
+    expect(list([{ ...FORMAT_DECK, id: 'two', format: '2v2' }]).entries[0].summary.legalityLabel).toBe('Legal in 2v2');
   });
 
   it('OWN-006 / OWN-155 (d): the Legality filter groups by the engine verdict', () => {

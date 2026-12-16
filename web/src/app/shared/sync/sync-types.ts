@@ -57,6 +57,11 @@ export interface AccountDoc extends DocMeta {
    * `claimUsername`). With no `username` it opens the "Choose a new username" prompt at the account check.
    */
   usernameReleased?: string;
+  /**
+   * v0.39 (SYNC-188): the newest dated release the user dismissed the What's new dialog for, or the one the account was
+   * created at (`0.0.X`, LOG-031 form, <= 16 characters). Absent on accounts created before it shipped.
+   */
+  lastSeenRelease?: string;
 }
 export interface CloudCard {
   q: number;
@@ -337,6 +342,13 @@ export interface StoredSyncLog {
    * `null` (or absent) = no username.
    */
   username?: string | null;
+  /**
+   * v0.39 (SYNC-188 (b)): cache of `users/{uid}.lastSeenRelease` (What's new, SPEC-012 LOG-083). Read with the account
+   * check and the first-sign-in read, set at once on a dismissal; cleared with the log. `null` (or absent) = none.
+   */
+  lastSeenRelease?: string | null;
+  /** v0.39 (SYNC-188 (d)): the dismissal's `update()` has not reached the cloud yet (pushed with the next push). */
+  lastSeenReleasePending?: boolean;
 }
 
 /** SPEC-019 TRADE-104 / TRADE-105 (H-881): a receipt as the pull returns it (times in ms). */
@@ -473,7 +485,12 @@ export interface PullResult {
 
 /** Firestore writes of one push (SYNC-043). Timestamps in ms; the adapter adds `syncedAt`. */
 export interface PushChanges {
-  account?: { create: boolean; createdAt: Ms; updatedAt: Ms; lastClientVersion: string };
+  /**
+   * SYNC-012: the create carries `lastClientVersion` (and v0.39 `lastSeenRelease` when there is a dated release); an
+   * `update()` carries `lastClientVersion` when the build changed and / or `lastSeenRelease` after a What's new
+   * dismissal (SYNC-188 (d)), with `updatedAt` and `syncedAt`, nothing else.
+   */
+  account?: { create: boolean; createdAt: Ms; updatedAt: Ms; lastClientVersion?: string; lastSeenRelease?: string };
   collection?: {
     /** `set()` of the whole document (Replace import or first write), else `update()` by FieldPath. */
     replace: boolean;

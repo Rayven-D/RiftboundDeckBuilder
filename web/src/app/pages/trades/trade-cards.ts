@@ -1,3 +1,4 @@
+import { displayName } from '../../core/cards/display-names';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { CardData } from '../../core/cards/card-data';
 import { computePlaces } from '../../core/copies/copies';
@@ -16,6 +17,9 @@ interface Mine {
   decks: UserDeck[];
   locks: readonly AnyLock[];
 }
+
+/** Friends finding 11 (H-1423): a cardKey (lower-case name key) shown as a name. */
+export const readableKey = (cardKey: string): string => cardKey.replace(/(^|[\s\-(])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 
 /**
  * H-834: what the trade screens need from the viewer's own data and the card data: the catalog (names, printing labels,
@@ -86,9 +90,13 @@ export class TradeCards {
     this.mine.set({ collection, folders, decks, locks: locks?.locks ?? [] });
   }
 
-  /** The card's name (the cardKey when the card data doesn't know it). */
+  /**
+   * The card's name. Friends finding 11 (H-1423): a card the viewer's card data doesn't know reads as a name, its key
+   * in title case ("ashen charge 1081" → "Ashen Charge 1081"), not the lower-case key.
+   */
   name(cardKey: string): string {
-    return this.catalog()?.cards[cardKey]?.name ?? cardKey;
+    const card = this.catalog()?.cards[cardKey];
+    return card ? displayName(card) : readableKey(cardKey);
   }
 
   /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */

@@ -121,9 +121,10 @@ const defaultLabel = (cardKey: string, copyKey: string) => `${cardKey} (${copyKe
 
 /** TRADE-150 offline / not synced / unknown. */
 export const TRADE_MESSAGES = {
-  OFFLINE: "You're offline. Connect to the internet to trade.",
-  NOT_SYNCED: "Your latest changes haven't synced yet, so nothing was sent. Try again in a moment.",
-  unknown: "Couldn't reach Rift Builder, so nothing changed. Try again.",
+  // T12 (H-1423, RJ 2026-12-13 "all copy as proposed").
+  OFFLINE: 'Offline.',
+  NOT_SYNCED: 'Changes not synced. Try again.',
+  unknown: "Couldn't reach the server. Try again.",
 } as const;
 
 /**
@@ -155,11 +156,11 @@ export function tradeErrorText(f: Pick<TradeCallFailure, 'details' | 'client'>, 
           ? 'This trade was declined.'
           : 'This trade was cancelled.';
     case 'STALE_REVISION':
-      return "This trade changed while you had it open. Here's the latest version.";
+      return 'Trade updated.';
     case 'NOT_YOUR_TURN':
       return `It's ${friend}'s turn to answer this trade.`;
     case 'NOT_PROPOSER':
-      return `Only ${friend} can cancel this trade. You can decline it instead.`;
+      return `Only ${friend} can cancel. Decline instead.`;
     case 'EMPTY_TRADE':
       return 'A trade needs cards on at least one side.';
     case 'SENDING_REQUIRED':
@@ -169,7 +170,7 @@ export function tradeErrorText(f: Pick<TradeCallFailure, 'details' | 'client'>, 
     case 'SIDE_NOT_EMPTY':
       return "A side marked 'sends nothing' must be empty. Reload the page and try again.";
     case 'NO_CHANGE':
-      return 'This counter-offer is the same as the trade. Accept it instead, or change a card.';
+      return 'Same as the trade. Accept or change a card.';
     case 'BAD_LINE':
       return "Something in this trade isn't right. Reload the page and try again.";
     case 'TOO_MANY_LINES':

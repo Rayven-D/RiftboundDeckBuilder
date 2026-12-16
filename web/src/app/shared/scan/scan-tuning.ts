@@ -5,24 +5,26 @@
  * one to reach the acceptance checks and records it in the board report (SCAN-100).
  */
 export const SCAN_TUNING = {
-  /** SCAN-030: the wait after a lock or a picker choice (RJ: "waits like 3/4 seconds", read as 3.5 s). */
-  pauseMs: 3500,
+  /** SCAN-030: the wait after a lock, or a picker choice (RJ Q27, 2026-12-15: "reduce the 3.5s countdown to just 3 seconds"). */
+  pauseMs: 3000,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */
   guideHeightShare: 0.55,
   /** SCAN-012: a card's proportions, width / height (5 : 7 portrait; Riot's cards are 63 x 88 mm). */
   cardAspect: 63 / 88,
-  /** SCAN-032: the camera request, rear, up to 3840 x 2160 (no zoom, SCAN-103). */
-  camera: { width: 3840, height: 2160 },
+  /**
+   * SCAN-032 (0.3.0, RJ 2026-12-14: "Let's do 1440. But frame rate 15  should be good, no?"): the camera request, rear,
+   * `ideal` 2560 x 1440 at `ideal` 15 frames a second (no `exact`, no `max`; no zoom, SCAN-103).
+   */
+  camera: { width: 2560, height: 1440, frameRate: 15 },
   /** SCAN-107 (H-1266): the waits before a camera that did not start is tried again (one retry). */
   cameraRetryMs: [300],
   /** SCAN-080: how long a stop waits for a running request, and for the torch to go off. */
   releaseWaitMs: 300,
   /** SCAN-107: how long the status line says that a picked camera did not open. */
   noteMs: 6000,
-  /** SCAN-028 "Add another": how long "Added, now ×n" shows, and how long the message stays once the card has left. */
-  addedAgainMs: 1000,
+  /** SCAN-028: how long "Card already scanned." and its button stay once the card has left. */
   sameCardStayMs: 2000,
   /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
   capsWaitMs: 2000,
@@ -95,8 +97,35 @@ export const SCAN_TUNING = {
   adaptiveC: 40,
   /** SCAN-032 tracking: one miss on the tracked spot returns to the band. */
   tightMissLimit: 1,
-  /** SCAN-032: two reader workers in parallel. */
+  /**
+   * SCAN-032, SCAN-100 tracking: the tracked spot is padded by this many text heights above and below (the spike's 0.4
+   * until H-1564). A card that moved further than the padding since the spot was found has its digits cut, and a cut
+   * "265" reads as a sure "200" (AC 61). Fake camera, 1800 reads a value with the card moving up to 2 % of the box, sure
+   * reads of a wrong code: 0.4: 13, 0.6: 9, 0.8: 1, 1: 0. From 1.2 on one print misreads the other way ("266").
+   */
+  tightPad: 1,
+  /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
+  /**
+   * SCAN-111, SCAN-132 (g) (H-1569, *default, proposed*): the picture check, on a `w` x `h` px copy of the whole guide box.
+   * `otherAbove` / `backBelow`: the difference from the reference (`pictureDiff`, 0 to 100) with the light over `lightPx`
+   * px and the contrast over `contrastPx` px evened out, at the best of the shifts up to `shiftPx` either way; `checks`: in
+   * a row. Measured on drawn camera frames of 290 real card images: one card still, shaking (1 %) or turned (2 %, 2
+   * degrees), in changing light, shadow or glare: at most 23.0 in 1160 runs; 2774 swaps: 26 at 25 or under, 24 of them two
+   * printings with one art ("Scan anyway" is for those). The first 0.4.0 build took the code band's mean grey difference
+   * over 12: it missed 209 of the swaps and saw another card in 715 of the runs, mostly a change of light.
+   */
+  picture: { w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 },
+  /**
+   * SCAN-113 (0.3.0, *default, proposed*): burst, then rest. After this much sharp time without a lock the reads rest:
+   * one at a time, a new one at most every `restGapMs`.
+   */
+  restAfterMs: 10_000,
+  restGapMs: 1000,
+  /** SCAN-114 (0.3.0): without `requestVideoFrameCallback` the gate looks at most this often a second. */
+  gateHz: 15,
+  /** SCAN-114: the longest wait for a new camera frame before the loop looks again (a stalled video). */
+  frameWaitMs: 250,
   /** SCAN-018 / SCAN-072 / SCAN-073 / SCAN-074 time limits. */
   readerTimeoutMs: 20_000,
   dataTimeoutMs: 20_000,

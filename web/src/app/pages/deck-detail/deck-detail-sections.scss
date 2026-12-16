@@ -15,6 +15,11 @@
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
+  // H-1422 (Decks finding 9): a selected tile's outline (3 px + 2 px offset) reaches 5 px past the content edge; the
+  // bar covers 8 px of gutter on each side in the page colour, so nothing scrolls out beside it (no visible bleed).
+  box-shadow:
+    -8px 0 0 var(--color-bg),
+    8px 0 0 var(--color-bg);
 }
 
 .section-nav {

@@ -4,6 +4,7 @@
  * Every number here comes from the view as it is; nothing is recomputed (the completion percentage in particular is
  * `view.summary.completionPercent`, OWN-010 (f), OWN-101 (d)).
  */
+import { displayName } from '../../core/cards/display-names';
 import { ZONE_ORDER, formatIsoDate } from '../../core/decks';
 import type { NotEvaluatedItem } from '../../core/legality/types';
 import type {
@@ -51,36 +52,37 @@ const EXPORT_LABEL: Readonly<Record<DeckZone, string>> = {
   sideboard: 'Sideboard:',
 };
 
-/** Fixed texts of Deck detail (SPEC-005 OWN-015, 050…052, 061, 062, 111…119; DECK-082…084; Decks Components §14). */
+/**
+ * Fixed texts of Deck detail (SPEC-005 OWN-015, 050…052, 061, 062, 111…119; DECK-082…084; Decks Components §14).
+ * H-1422 (RJ 2026-12-13, Copy Review E6–E10, E8b, D6, K5): the short forms; no not-found sentence, no "This deck has no
+ * cards." and no "No other deck uses this card." (those places stay empty).
+ */
 export const DETAIL_TEXT = {
   noCards: 'No cards to count',
   ownershipUnavailableLine: 'Ownership unavailable',
-  ownershipUnavailable: 'Ownership unavailable: your collection could not be read.',
+  ownershipUnavailable: 'Collection unreadable.',
   catalogNotLoaded: 'Card data not loaded',
-  locksUnreadable: 'Locked decks could not be read; counts ignore locks.',
-  banUnknown: "The ban list couldn't load, so ban status is unknown.",
-  readOnly: 'This deck was saved by a newer version of Rift Builder. You can view it, but not change it.',
-  notFoundHeading: "This deck isn't in your decks",
-  notFoundMessage: 'It may have been deleted on another device.',
+  locksUnreadable: 'Locks unreadable.',
+  banUnknown: 'Ban list unavailable.',
+  readOnly: 'Saved by a newer version. View only.',
+  notFoundHeading: 'Deck not found',
   /** OWN-119 (b): the polite status when the open deck is deleted elsewhere (wording not in the spec). */
   deletedElsewhere: 'This deck is no longer in your decks.',
-  emptyZone: 'No cards in this zone',
-  noDeckCards: 'This deck has no cards.',
-  cardLeft: 'That card is no longer in this deck.',
+  emptyZone: 'Empty',
+  cardLeft: 'Card removed.',
   /** H-468 (10): the polite status when a card is selected in the desktop panel. */
   showing: (name: string) => `Showing ${name}`,
-  cardLeftDialog: 'This card is no longer in this deck.',
+  cardLeftDialog: 'Card removed.',
   allAvailable: 'All cards available',
   unknownCard: 'Card no longer in the card data',
   notOwned: "You don't own this card",
-  noOtherDeck: 'No other deck uses this card.',
   /** SPEC-015 COPY-080 / SPEC-005 OWN-143. */
   fillFree: 'Fill with free copies',
   /** SPEC-015 COPY-079 (b). */
   moveHere: 'Move here',
   missingCopied: 'Missing list copied',
   deckListCopied: 'Deck list copied',
-  copyFailed: "Couldn't copy. Select the list and copy it yourself.",
+  copyFailed: "Couldn't copy.",
   renamed: 'Deck renamed.',
   /** Not in the spec: a save that changed only the description or source. */
   changesSaved: 'Changes saved.',
@@ -89,9 +91,9 @@ export const DETAIL_TEXT = {
   deleted: 'Deck deleted.',
   undo: 'Undo',
   deleteLocked: 'Its locked cards will count toward your other decks again.',
-  saveFailed: "Couldn't save the deck. Nothing was changed. Try again.",
+  saveFailed: "Couldn't save. Try again.",
   /** DECK-094: the record changed since this page read it (another tab or device). */
-  saveConflict: 'This deck changed somewhere else. Your change was not saved; check the deck and try again.',
+  saveConflict: 'Deck changed elsewhere. Not saved.',
 } as const;
 
 // ---------------------------------------------------------------- header (OWN-010)
@@ -100,7 +102,7 @@ export const DETAIL_TEXT = {
 export interface HeaderSummary {
   /** "34 of 66 copies available" / "… copies locked in" / "No cards to count" / "Ownership unavailable". */
   copies: string;
-  /** OWN-101 (d): shown as " · p%" after `copies`, spoken "p percent"; null = nothing at all. */
+  /** OWN-101 (d): the completion percentage (not shown in the header since H-1422 DECK-C3; the meter shows it). */
   percent: number | null;
   /** "18 of 32 cards fully available"; null when R = 0 or ownership is unavailable. */
   cards: string | null;
@@ -246,10 +248,11 @@ export function shortBanText(ban: CardBan): string | null {
 export function banText(ban: CardBan): string | null {
   switch (ban.status) {
     case 'banned':
-      // OWN-150 / SPEC-002 LEGAL-F05 (b): a placeholder-dated 2v2 ban shows "Banned" with no date.
-      return ban.bannedSince ? `Banned since ${formatIsoDate(ban.bannedSince)}` : 'Banned';
+      // H-1422 (Copy Review C33): "Banned", no date (OWN-150's placeholder-dated 2v2 ban reads the same).
+      return 'Banned';
     case 'upcoming':
-      return `Banned from ${formatIsoDate(ban.effective)}`;
+      // H-1422 (C33): "Banned from Jan 5", no year.
+      return `Banned from ${formatIsoDate(ban.effective).replace(/, \d{4}$/, '')}`;
     case 'unknown':
       return 'Ban status unknown';
     default:
@@ -293,13 +296,14 @@ export const NAME_LOCKED_LABEL = 'Locked in this deck';
 /** SHARE-043 / OWN-042 "This deck" lines, word for word; "Locked in by this deck: H" when this deck has a name lock on
  *  the card (v0.6: per name, not per deck). */
 export function breakdownLines(card: OwnershipCard): string[] {
+  // H-1422 (RJ 2026-12-13, Copy Review K3): the short ledger; "Locked in 3" is *default, proposed* (no wording given).
   const lines = [
-    `Owned for decks: ${card.ownedForDecks}${card.ownedExcluded > 0 ? ` (${card.ownedExcluded} more excluded from decks)` : ''}`,
-    `Locked by other decks: ${card.lockedByOthers}`,
-    `Available to this deck: ${card.available}${card.extra > 0 ? ` (${card.extra} extra)` : ''}`,
-    `This deck needs: ${card.cardRequired}`,
+    `Owned ${card.ownedForDecks}${card.ownedExcluded > 0 ? ` (${card.ownedExcluded} excluded)` : ''}`,
+    `Locked elsewhere ${card.lockedByOthers}`,
+    `Available ${card.available}${card.extra > 0 ? ` (${card.extra} extra)` : ''}`, // OWN-024
+    `Needs ${card.cardRequired}`,
   ];
-  if (card.nameLocked) lines.push(`Locked in by this deck: ${card.heldByThisDeck ?? 0}`);
+  if (card.nameLocked) lines.push(`Locked in ${card.heldByThisDeck ?? 0}`);
   return lines;
 }
 
@@ -413,7 +417,10 @@ export function mergedMissingText(missing: readonly MissingLine[]): string {
 
 /** DECK-085: Riot-style text, sections in order, `<qty> <canonical name>` in stored order, empty zones omitted. */
 export function exportDeckText(deck: UserDeck, catalog: CollectionCatalogView | null): string {
-  const name = (k: string, stored: string) => catalog?.cards[k]?.name ?? stored;
+  const name = (k: string, stored: string) => {
+    const c = catalog?.cards[k];
+    return c ? displayName(c) : stored;
+  };
   return ZONE_ORDER.map((zone) => {
     const entries = zone === 'legend' || zone === 'champion' ? (deck[zone] ? [deck[zone]!] : []) : deck[zone];
     if (entries.length === 0) return null;
@@ -567,7 +574,8 @@ export interface RuleCheckContent {
  * per-format check in `format-legality.ts`). Shown under "Not checked".
  */
 export const RULE_CHECK_TEXT = {
-  noBans: "The ban list couldn't load, so banned cards can't be checked.",
+  /** H-1422 (Copy Review D6): the short ban-list line. */
+  noBans: 'Ban list unavailable.',
   noCatalog: "Card data didn't load, so the cards can't be checked.",
 } as const;
 

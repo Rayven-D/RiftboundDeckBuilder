@@ -118,6 +118,8 @@ interface ZoneBlock {
 export class VersionCards {
   readonly zones = input.required<HistoryZones>();
   readonly imageOf = input<(cardKey: string) => string | null>(() => null);
+  /** H-1415: the shown name for a card (the catalog's display name), else null to keep the stored name. */
+  readonly nameOf = input<(cardKey: string) => string | null>(() => null);
 
   protected readonly blocks = computed((): ZoneBlock[] => {
     const z = this.zones();
@@ -127,7 +129,7 @@ export class VersionCards {
         zone,
         label: ZONE_LABEL[zone],
         count: list.reduce((s, e) => s + e.qty, 0),
-        rows: list.map((e) => ({ cardKey: e.cardKey, name: e.name, qty: e.qty })),
+        rows: list.map((e) => ({ cardKey: e.cardKey, name: this.nameOf()(e.cardKey) ?? e.name, qty: e.qty })),
       };
     }).filter((b) => b.rows.length > 0);
   });

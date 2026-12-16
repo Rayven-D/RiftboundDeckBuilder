@@ -5,6 +5,7 @@
  * *default, proposed*. ACs 73, 74 and 77 on fixture F1; every line is invented, as the ACs give them.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { exportCollectionCsv } from '../collection/export-csv';
@@ -43,8 +44,8 @@ describe('SPEC-003 0.28.1 AC 73: suffix words set the marks; a merge adds them (
       [6, 'error', null, null, true, ['UNKNOWN_CARD']],
     ]);
     expect(r.notes).toEqual([
-      { line: 3, code: 'UNKNOWN_PRINTING', message: "OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing." },
-      { line: 4, code: 'UNKNOWN_PRINTING', message: "OGN-169-p-Foil is a promo the card data doesn't have, so it was added as Gust with no printing." },
+      { line: 3, code: 'UNKNOWN_PRINTING', message: "OGN-169-p added as Gust, no printing." },
+      { line: 4, code: 'UNKNOWN_PRINTING', message: "OGN-169-p-Foil added as Gust, no printing." },
     ]);
     expect(r.leftOut).toEqual([{ line: 6, code: 'UNKNOWN_CARD', message: 'No card named "Gust OGN-169-Foil-p" in the card data.' }]);
     expect([r.copies, r.cardCount]).toEqual([6, 2]);
@@ -166,7 +167,7 @@ describe('SPEC-003 0.28.1 AC 73 / IMP-083 (j): the review step adds no foil or p
       imports: [ImportDialog],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer } },
-        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), updateSize: vi.fn() } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY, updateSize: vi.fn() } },
       ],
     });
     const f = TestBed.createComponent(ImportDialog);
@@ -188,14 +189,14 @@ describe('SPEC-003 0.28.1 AC 73 / IMP-083 (j): the review step adds no foil or p
     [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Continue')!.click();
     await settle(f);
     const text = el.textContent!.replace(/\s+/g, ' ');
-    expect(el.querySelector('.totals')!.textContent!.trim()).toBe('Ready: 6 copies of 2 cards.');
+    expect(el.querySelector('.totals')!.textContent!.trim()).toBe('6 cards ready.');
     const allowed = [
-      "OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing.",
-      "OGN-169-p-Foil is a promo the card data doesn't have, so it was added as Gust with no printing.",
+      "OGN-169-p added as Gust, no printing.",
+      "OGN-169-p-Foil added as Gust, no printing.",
       'No card named "Gust OGN-169-Foil-p" in the card data.',
     ];
     for (const a of allowed) expect(text).toContain(a);
-    expect(text.match(/is a promo the card data/g)).toHaveLength(2);
+    expect(text.match(/added as/g)).toHaveLength(2);
     const rest = allowed.reduce((t, a) => t.split(a).join(''), text);
     expect(rest).not.toMatch(/foil|promo/i);
     const names = [...el.querySelectorAll('[aria-label],[title]')].map((n) => `${n.getAttribute('aria-label') ?? ''} ${n.getAttribute('title') ?? ''}`).join(' ');

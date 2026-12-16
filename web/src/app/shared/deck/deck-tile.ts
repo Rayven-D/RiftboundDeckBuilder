@@ -80,14 +80,15 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
         }
       </div>
       <div class="body">
-        <h3 class="name" [id]="nameId">
+        <!-- H-1422 (Decks finding 6): an h2 on Decks, under the page's h1 (no level skipped); h3 elsewhere. -->
+        <div class="name" role="heading" [attr.aria-level]="headingLevel()" [id]="nameId">
           <span class="name-text">{{ s.name }}</span>
           @if (s.readOnly) {
             <span class="tag">Read-only</span>
           }
-        </h3>
+        </div>
         <div class="details" [id]="detailsId">
-          @if (!friend()) {
+          @if (!friend() && s.sourceTitle) {
           <p class="source" [title]="s.sourceLine">
             <!-- OWN-003 v0.42 (H-1212): the dates on a muted second line (the whole line is muted here). -->
             <span class="source-text">{{ s.sourceTitle }}@if (s.sourceDates) {<span class="visually-hidden sr-zero">, </span><span class="source-dates">{{ s.sourceDates }}</span>}</span>
@@ -367,7 +368,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
 })
 export class DeckTile {
   readonly summary = input.required<DeckTileSummary>();
-  /** OWN-145: the muted "<f> free copies can fill this" line; null = none. */
+  /** OWN-145: the muted "<f> free copies" line; null = none. */
   readonly freeHint = input<string | null | undefined>(null);
   /** H-833 FRND-041: the deck is hidden from friends (the owner's mark; independent of the lock). */
   readonly hiddenFromFriends = input(false, { transform: booleanAttribute });
@@ -379,6 +380,8 @@ export class DeckTile {
   readonly hiddenCardsLine = input<string | null>(null);
   /** H-931 FRND-053 (b): "Legality not shown: N cards hidden" replaces the legality line; null = the normal line. */
   readonly legalityNote = input<string | null>(null);
+  /** The name's heading level: 2 on Decks (right under the h1, H-1422 finding 6); 3 where a section h2 is above. */
+  readonly headingLevel = input<2 | 3>(3);
   /** First screen of the list: load the Legend art eagerly (it may be the LCP image). */
   readonly eager = input(false, { transform: booleanAttribute });
 

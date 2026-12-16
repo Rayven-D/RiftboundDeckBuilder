@@ -205,3 +205,8 @@
 .danger {
   color: var(--color-danger-text, var(--color-danger));
 }
+
+// F8 / Friends finding 5 (H-1423): the not-friends state is its h1 and one button.
+.not-friends-actions {
+  margin-top: var(--space-3);
+}

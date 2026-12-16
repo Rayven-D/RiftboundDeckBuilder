@@ -25,9 +25,13 @@ export function cameraErrorKind(e: unknown): CameraError {
   return 'other';
 }
 
-/** SCAN-011, SCAN-032, SCAN-103: the rear camera, no audio, up to 3840 x 2160; never a zoom key. */
+/**
+ * SCAN-011, SCAN-032, SCAN-103: the rear camera, no audio, `ideal` 2560 x 1440 at `ideal` 15 frames a second; never a
+ * zoom key, an `exact` or a `max`. The unsized retry (SCAN-107) is unchanged: it asks for neither (only the camera).
+ */
 export function cameraConstraints(deviceId: string | null, sized = true): MediaStreamConstraints {
-  const size = sized ? { width: { ideal: SCAN_TUNING.camera.width }, height: { ideal: SCAN_TUNING.camera.height } } : {};
+  const { width, height, frameRate } = SCAN_TUNING.camera;
+  const size = sized ? { width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: frameRate } } : {};
   return { audio: false, video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: 'environment', ...size } };
 }
 

@@ -84,7 +84,7 @@ describe('SPEC-007 card dialog printing lines (COLL-103 (c) v0.40, COLL-004, H-1
     expect(text(chip.querySelector('.t'))).toBe('3 copies');
     expect(text(chip.querySelector('.visually-hidden'))).toBe(',');
     expect(text(heading)).toBe('OGN-042, 3 copies');
-    expect(text(el.querySelector('.info'))).not.toContain('·');
+    expect(text(heading)).not.toContain('·');
   });
 
   it('SPEC-007 COLL-103 (c) v0.40: a Showcase printing reads "OGN-007a Showcase" with its "1 copy" chip', () => {

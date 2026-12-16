@@ -12,6 +12,7 @@ import { copiesText } from './collection-view';
  * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
  * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
  * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
+ * `topLeft` (SPEC-020 SCAN-123, H-1569, the scan screen's card strip) puts it in the host's top left corner, 4 px in.
  * `middle` puts it at the middle right for Wishlist Add cards (SPEC-016 WISH-024, RJ 2026-12-09: "Put it on the middle
  * right"), vertically centred on the art at the same right inset, where it shows from 1 (`from` 1). Centred with
  * `top: 0; bottom: 0; margin: auto`, not a transform, so the bump still plays in place.
@@ -20,7 +21,7 @@ import { copiesText } from './collection-view';
   selector: 'app-count-badge',
   template: `
     @if (count() >= from()) {
-      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" aria-hidden="true">{{ text() }}</span>
+      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -56,6 +57,9 @@ import { copiesText } from './collection-view';
       top: 0;
       bottom: 0;
       margin-block: auto;
+    }
+    .badge.top-left {
+      inset: var(--space-1) auto auto var(--space-1);
     }
     @media (max-width: 40rem) {
       .badge {
@@ -101,6 +105,8 @@ export class CountBadge {
   readonly bump = input(false);
   /** Middle right instead of bottom right (SPEC-016 WISH-024, Wishlist Add cards only). */
   readonly middle = input(false);
+  /** Top left instead of bottom right (SPEC-020 SCAN-123, the scan screen's card strip only). */
+  readonly topLeft = input(false);
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }

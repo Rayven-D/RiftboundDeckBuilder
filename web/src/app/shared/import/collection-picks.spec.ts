@@ -2,6 +2,8 @@
  * H-272: near-miss names in the Owned Cards Import (SPEC-003 IMP-025…030, IMP-067, IMP-068; AC 5, 6, 7, 8, 23, 31,
  * 34). Pure logic: `resolveCollectionImport` lists the lines that wait for a pick, `applyPicks` counts the picks.
  */
+import committedSnapshot from '../../../../../data/cards.json';
+import { type CardSnapshotFile, catalogFromSnapshot } from '../../core/cards/card-snapshot';
 import { makeCatalog } from '../../core/decks/engine-fixtures';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { addToCollection, applyPicks, pickAllPreselected, resolveCollectionImport } from './collection-commit';
@@ -205,7 +207,7 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect(r.cards).toEqual({ 'lightning rush': { quantity: 3, byPrinting: { p_lr_001: 3 } } });
     expect(r.toPick).toEqual([]);
     expect(r.notes).toEqual([
-      { line: 1, message: `RAD 001/167 is Lightning Rush; "Lightnig Rush" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' },
+      { line: 1, message: `Used code RAD 001/167.`, code: 'PRINTING_NAME_MISMATCH' },
     ]);
   });
 
@@ -277,6 +279,25 @@ describe('H-272 near-miss lines in the Owned Cards Import (SPEC-003)', () => {
     expect([...all]).toEqual([
       [1, 'gust'],
       [0, 'lightning rush'],
+    ]);
+  });
+});
+
+describe('H-1412 AC11: Legend friendlyName in the Owned Cards Import (live snapshot)', () => {
+  const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
+
+  it("CARD-039 / IMP-025 H-1412: Evelynn, Agony's Embrace, Agony's Embrace and agonys embrace all count for agonys embrace", () => {
+    const r = resolve("1 Evelynn, Agony's Embrace\n1 Agony's Embrace\n1 agonys embrace", live);
+    expect(r.toPick).toEqual([]);
+    expect(r.cards).toEqual({ 'agonys embrace': { quantity: 3, byPrinting: {} } });
+  });
+
+  it('IMP-029 H-1414: a bare Kennen is AMBIGUOUS_NAME with only the two Kennen units (prefix check on name, not friendlyName)', () => {
+    const r = resolve('1 Kennen', live);
+    expect(r.toPick[0]).toEqual(expect.objectContaining({ code: 'AMBIGUOUS_NAME', more: 0 }));
+    expect(r.toPick[0].suggestions.map((s) => [s.cardKey, s.displayName])).toEqual([
+      ['kennen keeper of balance', 'Kennen, Keeper of Balance'],
+      ['kennen storm of shuriken', 'Kennen, Storm of Shuriken'],
     ]);
   });
 });

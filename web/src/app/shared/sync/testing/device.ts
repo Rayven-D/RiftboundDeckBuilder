@@ -57,6 +57,8 @@ export class Device {
   sessionsOpened: string[] = [];
   /** SYNC-170 (g) (H-831): each "Choose a new username" prompt the engine asked for, with the released name. */
   readonly releasedPrompts: string[] = [];
+  /** SPEC-012 LOG-084 (b) (H-1507): how often a `syncNow` pass ended with a session. */
+  sessionsSynced = 0;
   /** SYNC-123: developer warnings the engine logged (instead of the console). */
   readonly warnings: string[] = [];
   /** SYNC-068 / COPY-065: the repair the engine runs after each merge (the app wires SPEC-015's `repairPlacements`). */
@@ -66,7 +68,7 @@ export class Device {
 
   constructor(
     readonly db: FakeFirestore,
-    opts: { now?: number; appVersion?: string } = {},
+    opts: { now?: number; appVersion?: string; newestRelease?: string | null } = {},
   ) {
     this.now = opts.now ?? T0;
     this.remote = new FakeRemote(db);
@@ -87,6 +89,8 @@ export class Device {
       },
       now: () => this.now,
       appVersion: opts.appVersion ?? 'test-1',
+      newestRelease: opts.newestRelease ?? null, // SYNC-188 (c): none unless a test gives one
+      onSessionSynced: () => this.sessionsSynced++,
       isOnline: () => this.online,
       notify: (message, kind) => {
         this.notices.push(message);
@@ -134,8 +138,8 @@ export class Device {
   }
 
   /** A fresh page load on this device: same storage, new engine (SYNC-082). */
-  reload(opts: { appVersion?: string } = {}): Device {
-    const d = new Device(this.db, { now: this.now, appVersion: opts.appVersion });
+  reload(opts: { appVersion?: string; newestRelease?: string | null } = {}): Device {
+    const d = new Device(this.db, { now: this.now, appVersion: opts.appVersion, newestRelease: opts.newestRelease });
     for (const [k, v] of this.backend.data) d.backend.data.set(k, v);
     d.auth.uid = this.auth.uid;
     d.auth.nextSignIn = this.auth.nextSignIn;

@@ -3,7 +3,11 @@
  * Card data is a small hand-made catalog with the SPEC-001 attributes the ACs assume (Deck Import, "Acceptance
  * criteria" preamble): categories, `isChampionUnit`, `championTag`, `isSignature`.
  */
+import committedSnapshot from '../../../../../data/cards.json';
+import { type CardSnapshotFile, catalogFromSnapshot } from '../../core/cards/card-snapshot';
 import { makeCard, makeCatalog } from '../../core/decks/engine-fixtures';
+import type { UserDeck } from '../../core/decks/types';
+import { exportDeckText } from '../deck-detail/detail-view';
 import type { CardCategory, CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
 import {
   DECK_REVIEW_TEXT,
@@ -756,15 +760,26 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     ]);
   });
 
-  it('H-452 / DECK-042: removedLines names every line left out, in importRemovedLines order', () => {
+  it('H-452 / DECK-042, H-1422: removedLines names every line left out (card name, no count), in line order', () => {
     const p = prep('Legend:\n1 Kennen, Heart of the Tempest\n1 Riven, The Exile\nMain Deck:\n3 Gust\n2 Nothing Like It\n1 Spark Token');
     const unknown = p.lines.find((l) => l.raw === '2 Nothing Like It')!.id;
     const r = review(p, { legend: 'kennen heart of the tempest', champion: 'empty', removed: new Set([unknown]) });
     expect(r.draft.importRemovedLines).toEqual(['2 Nothing Like It', '1 Spark Token', '1 Riven, The Exile']);
     expect(r.removedLines).toEqual([
-      { line: 6, name: '2 Nothing Like It' },
-      { line: 7, name: 'Spark Token' },
       { line: 3, name: 'Riven, The Exile' },
+      { line: 6, name: 'Nothing Like It' },
+      { line: 7, name: 'Spark Token' },
+    ]);
+  });
+
+  it('H-1422 Editor finding 7: the review lists every left-out line, also a line the parser skipped (no number)', () => {
+    const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n3 Gust\nAshen Hauler 21\n2 Nothing Like It');
+    const unknown = p.lines.find((l) => l.raw === '2 Nothing Like It')!.id;
+    const r = review(p, { champion: 'empty', removed: new Set([unknown]) });
+    expect(p.skippedLines).toEqual([{ line: 4, raw: 'Ashen Hauler 21' }]);
+    expect(r.removedLines).toEqual([
+      { line: 4, name: 'Ashen Hauler 21' },
+      { line: 5, name: 'Nothing Like It' },
     ]);
   });
 
@@ -772,7 +787,7 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n3 Quiet Harbor RAD 001\n2 Gust RAD 999');
     const r = review(p, { champion: 'empty' });
     expect(r.notes.map((n) => [n.line, n.message, n.removable])).toEqual([
-      [3, 'RAD 001 is Lightning Rush, so that card was used.', true],
+      [3, 'Used Lightning Rush.', true], // H-1422 I8
       [4, "RAD 999 isn't in the card data, so the card name was used.", false],
     ]);
     const gone = review(p, { champion: 'empty', removed: new Set([r.notes[0].id]) });
@@ -785,7 +800,7 @@ describe('H-452 where the cards went (critique H-341 findings 5, 8, 10; §4 stri
     const p = prep('Legend: 1 Kennen, Heart of the Tempest\nMain Deck:\n1 Hextech Ray RAD 001');
     const id = p.lines[1].id;
     const code = review(p, { champion: 'empty', picks: new Map([[id, 'lightning rush']]) });
-    expect(code.notes).toEqual([{ id, line: 3, message: 'RAD 001 is Lightning Rush, so that card was used.', removable: true }]);
+    expect(code.notes).toEqual([{ id, line: 3, message: 'Used Lightning Rush.', removable: true }]);
     const named = review(p, { champion: 'empty', picks: new Map([[id, 'hextech ray']]) });
     expect(named.notes).toEqual([]);
   });
@@ -1078,5 +1093,52 @@ describe('SPEC-006 N. Legend line that did not resolve; single-slot picks (DECK-
     expect(r.slots.champion?.method).toBe('user');
     expect(r.draft.importRemovedLines).toBeUndefined();
     expect(r.draft.champion!.qty + qtyOf(r.draft.main, 'mystery card')!).toBe(2);
+  });
+});
+
+describe('H-1412 AC11: a Legend with a friendlyName in Deck Import (live snapshot)', () => {
+  const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
+
+  it("DECK-085 / DECK-070 H-1412: a deck with Legend Agony's Embrace exports Legend:\\n1 Evelynn, Agony's Embrace, and Deck Import reads the text back to the same cards", () => {
+    const deck = {
+      legend: { cardKey: 'agonys embrace', name: "Agony's Embrace", qty: 1 },
+      champion: { cardKey: 'evelynn consuming', name: 'Evelynn, Consuming', qty: 1 },
+      main: [{ cardKey: 'last caress', name: 'Last Caress', qty: 3 }],
+      sideboard: [],
+      runes: [],
+      battlefields: [],
+    } as unknown as UserDeck;
+    const text = exportDeckText(deck, live);
+    expect(text.startsWith("Legend:\n1 Evelynn, Agony's Embrace\n\n")).toBe(true);
+    const r = review(prep(text, live));
+    expect(r.lines.every((l) => l.zoneMethod === 'section')).toBe(true);
+    expect(r.questions).toEqual([]);
+    expect(r.draft.legend?.cardKey).toBe('agonys embrace');
+    expect(r.draft.champion?.cardKey).toBe('evelynn consuming');
+    expect(r.draft.main).toEqual([{ cardKey: 'last caress', name: 'Last Caress', qty: 3 }]);
+    // DECK-070: no name in the text, so the deck is named after the Legend's displayName.
+    expect(r.name).toBe("Evelynn, Agony's Embrace");
+  });
+
+  it("H-1412 / DECK-070 (Legend-only text, so PICK_CHAMPION is expected): Legend lines in either form resolve to agonys embrace; review and default deck name show Evelynn, Agony's Embrace", () => {
+    for (const legendLine of ["1 Evelynn, Agony's Embrace", "1 Agony's Embrace"]) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('agonys embrace');
+      expect(r.lines.every((l) => l.zoneMethod === 'section'), legendLine).toBe(true);
+      // The stored entry keeps the card's name; screens look the card up and show displayName.
+      expect(r.draft.legend?.name).toBe("Agony's Embrace");
+      expect(r.lines[0].name).toBe("Evelynn, Agony's Embrace");
+      expect(r.name).toBe("Evelynn, Agony's Embrace");
+    }
+  });
+
+  it("DECK-070 / H-1412: a deck whose Legend is OGN-299/298 with no name is named Kai'Sa, Daughter of the Void", () => {
+    const card = live.cards['daughter of the void'];
+    expect(card.printingIds).toContain('OGN-299/298');
+    for (const legendLine of ["1 Kai'Sa, Daughter of the Void", '1 Daughter of the Void']) {
+      const r = review(prep(`Legend:\n${legendLine}`, live));
+      expect(r.draft.legend?.cardKey, legendLine).toBe('daughter of the void');
+      expect(r.name, legendLine).toBe("Kai'Sa, Daughter of the Void");
+    }
   });
 });

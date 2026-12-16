@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -26,7 +27,7 @@ const authError = (code: string) => Object.assign(new Error(code), { code });
 async function dialog(over: Partial<SignInDialogData> = {}, providers: readonly ('password' | 'email-link' | 'google')[] = ['password', 'email-link']) {
   const close = vi.fn();
   const data: SignInDialogData = {
-    online: true,
+    online: signal(true),
     providers: enabledProviders(providers),
     sendEmailLink: async () => undefined,
     passwordSignIn: async () => undefined,
@@ -111,7 +112,9 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     el.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click();
     await new Promise((r) => setTimeout(r));
     expect(password().type).toBe('text');
-    expect(el.querySelector('[aria-label="Hide password"]')?.getAttribute('aria-pressed')).toBe('true');
+    // H-1327 (16): one pattern, a fixed name with aria-pressed (as the Dark theme button): the name never flips to "Hide password".
+    expect(el.querySelector('[aria-label="Hide password"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Show password"]')?.getAttribute('aria-pressed')).toBe('true');
     void click;
   });
 
@@ -271,7 +274,7 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     await click('Email me a sign-in link');
     await click('Email me a sign-in link');
     expect(links).toEqual(['pw@example.com']);
-    expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
+    expect(text(el)).toContain('We sent a link to pw@example.com.');
     expect(el.querySelector('input[name="password"]')).toBeNull();
     await click('Use a different email');
     expect(email().value).toBe('pw@example.com');
@@ -296,7 +299,31 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
     await new Promise((r) => setTimeout(r));
     await fixture.whenStable();
     expect(links).toEqual(['pw@example.com']);
-    expect(text(el)).toContain('We sent a sign-in link to pw@example.com.');
+    expect(text(el)).toContain('We sent a link to pw@example.com.');
+  });
+
+  it('SYNC-006 / SPEC-010 AC 128 / H-1420 Shell finding 5: on the email link way, an address that is not valid shows "Enter a valid email address." on the field, announced; nothing is sent; the first edit clears it', async () => {
+    const links: string[] = [];
+    const { el, email, type, click } = await dialog({
+      sendEmailLink: async (e) => {
+        links.push(e);
+      },
+    });
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await click('Email me a sign-in link'); // the email link way
+    await type(email(), 'rj@');
+    email().focus();
+    await click('Email me a sign-in link'); // aria-disabled (disabledInteractive) but still takes the press
+    expect(links).toEqual([]);
+    const err = el.querySelector('.error')!;
+    expect(text(err)).toBe('Enter a valid email address.');
+    expect(email().getAttribute('aria-invalid')).toBe('true');
+    expect(email().getAttribute('aria-describedby')).toBe(err.id);
+    expect(announce).toHaveBeenCalledWith('Enter a valid email address.', 'polite');
+    await type(email(), 'rj@example.com');
+    expect(el.querySelector('.error')).toBeNull();
+    await click('Email me a sign-in link');
+    expect(links).toEqual(['rj@example.com']);
   });
 
   it('SYNC-177 (b) on the password way, Enter in Email address still submits Sign in', async () => {
@@ -322,7 +349,7 @@ describe('Email + password sign-in (SPEC-010 v0.37 SYNC-176…SYNC-181)', () => 
   });
 
   it('SYNC-177 offline: Sign in, Forgot password? and Email me a sign-in link are all aria-disabled', async () => {
-    const { email, password, type, button } = await dialog({ online: false });
+    const { email, password, type, button } = await dialog({ online: signal(false) });
     await type(email(), 'pw@example.com');
     await type(password(), ['pw', 'ok'].join('-') + '1');
     for (const label of ['Sign in', 'Forgot password?', 'Email me a sign-in link']) {

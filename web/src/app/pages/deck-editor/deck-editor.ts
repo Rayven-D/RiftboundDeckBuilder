@@ -1,3 +1,4 @@
+import { type NamedCard, displayName } from '../../core/cards/display-names';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { FillNotices } from '../../shared/deck/fill-notices';
@@ -23,7 +24,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -143,7 +144,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [RouterLink, BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
+  imports: [BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -188,7 +189,7 @@ export class DeckEditor {
   protected readonly tab = signal<TabletTab>('find');
   /** The last row added, for its one-time highlight (Brief H-706 B3). */
   protected readonly added = signal<string | null>(null);
-  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading, message: DETAIL_TEXT.notFoundMessage };
+  protected readonly notFound = { heading: DETAIL_TEXT.notFoundHeading };
 
   protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
   protected readonly isDesktop = toSignal(this.breakpoints.observe(DESKTOP).pipe(map((s) => s.matches)), { initialValue: true });
@@ -211,7 +212,10 @@ export class DeckEditor {
   protected readonly stored = computed(() => this.loaded()?.stored ?? null);
   protected readonly name = computed(() => {
     const s = this.stored();
-    return s ? s.name : newDeckName(this.draft().legend, this.typedName());
+    const legend = this.draft().legend;
+    // H-1412: a new deck is named after its Legend's shown name (`Evelynn, Agony's Embrace`).
+    const shown = legend ? { ...legend, name: displayName(this.cardOf(legend.cardKey) ?? legend) } : null;
+    return s ? s.name : newDeckName(shown, this.typedName());
   });
   protected readonly changed = computed(() => this.phase() === 'ready' && hasChanges(this.stored(), this.draft()));
   protected readonly total = computed(() => totalCopies(this.draft()));
@@ -261,7 +265,8 @@ export class DeckEditor {
       rows: zoneEntries(d, zone).map((entry) => {
         const card = cat?.cards[entry.cardKey] ?? null;
         return {
-          entry,
+          // H-1415: the row shows the card's display name (a Legend's friendlyName); the stored entry is unchanged.
+          entry: card ? { ...entry, name: displayName(card) } : entry,
           imageUrl: card ? (cat?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null) : null,
           moves: allowedZones(cat ? card : null).filter((z) => z !== zone),
         };
@@ -299,7 +304,7 @@ export class DeckEditor {
       const p = cat.printings[cat.cards[k].defaultPrintingId];
       return p ? `${p.setCode}\n${p.collectorNumber.padStart(6, '0')}` : '￿';
     };
-    const byName = (a: { card: { name: string } }, b: { card: { name: string } }) => a.card.name.localeCompare(b.card.name);
+    const byName = (a: { card: NamedCard }, b: { card: NamedCard }) => displayName(a.card).localeCompare(displayName(b.card));
     return this.searchSort() === 'set'
       ? items.sort((a, b) => setKey(a.id).localeCompare(setKey(b.id)) || byName(a, b))
       : items.sort(byName);
@@ -316,7 +321,7 @@ export class DeckEditor {
       const ban = bans ? banStatus(bans, card.cardKey, d.format, 'global', this.today) : null;
       return {
         cardKey: card.cardKey,
-        name: card.name,
+        name: displayName(card),
         imageUrl: l.catalog!.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null,
         landscape: card.category === 'battlefield',
         inDeck,
@@ -351,7 +356,9 @@ export class DeckEditor {
   protected readonly tray = computed((): EditorTray => {
     const main = this.zoneRows().find((z) => z.zone === 'main');
     const n = main?.count ?? 0;
-    return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${this.total()} cards` };
+    // H-1422 (Editor finding 1): "1 card", singular.
+    const t = this.total();
+    return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${t} ${t === 1 ? 'card' : 'cards'}` };
   });
 
   constructor() {
@@ -533,7 +540,7 @@ export class DeckEditor {
     if (!r.zone) return;
     this.draft.set(r.deck);
     this.flash(r.zone, cardKey);
-    if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card.name));
+    if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(displayName(card)));
   }
 
   protected inc(zone: DeckZone, cardKey: string): void {
@@ -555,7 +562,7 @@ export class DeckEditor {
     this.draft.set(r.deck);
     if (r.replacedLegend) {
       const e = entryOf(r.deck, 'legend', cardKey);
-      if (e) this.announce(EDITOR_TEXT.nowLegend(e.name));
+      if (e) this.announce(EDITOR_TEXT.nowLegend(displayName(this.cardOf(cardKey) ?? e)));
     }
   }
 
@@ -643,7 +650,10 @@ export class DeckEditor {
     openEditorCard(this.dialog, this.isPhone(), {
       cardKey,
       card,
-      name: () => card()?.name ?? zonesOf(this.draft(), cardKey).map((z) => entryOf(this.draft(), z, cardKey)!.name)[0] ?? cardKey,
+      name: () => {
+        const c = card();
+        return c ? displayName(c) : (zonesOf(this.draft(), cardKey).map((z) => entryOf(this.draft(), z, cardKey)!.name)[0] ?? cardKey);
+      },
       imageUrl: () => {
         const c = card();
         return c ? (this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.fullUrl ?? this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.thumbnailUrl ?? null) : null;
@@ -658,7 +668,10 @@ export class DeckEditor {
         const r = addToZone(this.draft(), card() ?? { cardKey, name: cardKey }, zone);
         this.draft.set(r.deck);
         this.flash(zone, cardKey);
-        if (r.replacedLegend) this.announce(EDITOR_TEXT.nowLegend(card()?.name ?? cardKey));
+        if (r.replacedLegend) {
+          const c = card();
+          this.announce(EDITOR_TEXT.nowLegend(c ? displayName(c) : cardKey));
+        }
       },
     });
   }
@@ -668,7 +681,7 @@ export class DeckEditor {
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
-    const ok = await confirmDiscard(this.dialog, this.name());
+    const ok = await confirmDiscard(this.dialog);
     if (ok) this.leaving = true;
     return ok;
   }
@@ -760,7 +773,7 @@ export class DeckEditor {
     this.leave(['/decks', id]);
     // COPY-030 (a) / DECK-119: auto-fill once for the saved deck, its notice (with Undo when copies moved), then the
     // DECK-127 sync carries the deck and its copies together (COPY-105).
-    await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved);
+    await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved, undefined, { brief: true });
     this.app.majorAction();
   }
 }

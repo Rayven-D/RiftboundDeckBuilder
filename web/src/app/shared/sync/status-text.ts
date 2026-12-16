@@ -5,10 +5,23 @@ import type { SyncStatus } from './sync-types';
 export interface StatusParts {
   /** "Synced", "Offline", "Syncing…", the error text. */
   readonly line: string;
-  /** The muted second line: the time after "Synced", "Changes are saved on this device" after "Offline". */
+  /** The muted second line: the time after "Synced"; null otherwise. */
   readonly sub: string | null;
   /** "2 changes not synced yet" ("1 change …"), a chip; null with nothing pending. */
   readonly chip: string | null;
+}
+
+/** SYNC-084 / H-1420 S15: the offline status, one line (the menu shows no separate "You're offline."). */
+export const OFFLINE_STATUS = 'Offline. Changes are saved on this device.';
+
+/**
+ * H-1420 Shell finding 1: the status as shown while the browser is offline. "Synced" or "Syncing…" never shows offline:
+ * they become the Offline status (pending count kept). Paused and error statuses keep their own text (an unfinished
+ * deletion's "Try again" line, SYNC-096, must stay).
+ */
+export function withConnection(s: SyncStatus, online: boolean): SyncStatus {
+  if (online || (s.kind !== 'synced' && s.kind !== 'syncing')) return s;
+  return { kind: 'offline', pendingCount: s.pendingCount };
 }
 
 /**
@@ -23,7 +36,7 @@ export function statusParts(s: SyncStatus, formatTime: (ms: number) => string = 
       : s.kind === 'syncing'
         ? ['Syncing…', null]
         : s.kind === 'offline'
-          ? ['Offline', 'Changes are saved on this device']
+          ? [OFFLINE_STATUS, null] // H-1420 S15 / SHELL-C3: one line
           : s.kind === 'paused'
             ? ['Sync paused. Your changes are saved on this device.', null]
             : [s.message, null];
@@ -33,8 +46,8 @@ export function statusParts(s: SyncStatus, formatTime: (ms: number) => string = 
 }
 
 /**
- * SYNC-084 as plain text (titles, notices; OWN-170 B6): "Synced at 10:42, 2 changes not synced yet", "Offline,
- * changes are saved on this device". No `·`.
+ * SYNC-084 as plain text (titles, notices; OWN-170 B6): "Synced at 10:42, 2 changes not synced yet", "Offline. Changes
+ * are saved on this device. 2 changes not synced yet". No `·`.
  */
 export function statusText(s: SyncStatus, formatTime: (ms: number) => string = defaultTime): string {
   const p = statusParts(s, formatTime);

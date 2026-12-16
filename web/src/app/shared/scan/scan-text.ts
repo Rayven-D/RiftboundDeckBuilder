@@ -20,15 +20,15 @@ export const SCAN_TEXT = {
   /** SCAN-018: the spinner's accessible name. */
   loading: 'Loading',
   /** SCAN-012 (and SCAN-090's hint for a player who can't aim a camera is the tray's button below). */
-  hint: 'Hold one card upright in the box, about 20 to 30 cm away. Tap to focus.',
+  hint: 'Hold one card in the box.',
   /** SCAN-104: the hint for a camera with no focus control (no "Tap to focus"). */
-  hintNoFocus: 'Hold one card upright in the box, about 25 cm away.',
+  hintNoFocus: 'Hold one card in the box.',
   /** SCAN-018 (Brief §11 item 1: "Loading the card reader…", not SCAN-014's "Getting the card reader ready…"). */
   startingCamera: 'Starting the camera…',
   loadingReader: 'Loading the card reader…',
   loadingData: 'Loading the card data…',
   /** SCAN-072. */
-  stillWaiting: 'Still waiting for the camera. Allow camera access in the prompt or in your browser settings.',
+  stillWaiting: 'Waiting for the camera. Allow access.',
   /** SCAN-014. */
   looking: 'Looking for a card',
   steady: 'Hold the card steady',
@@ -36,14 +36,13 @@ export const SCAN_TEXT = {
   // H-1255 #20: rounded up to the tenth, so it never reads 0.0 s while the pause still runs.
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
-  sameCard: 'Already added. Show the next card.',
+  sameCard: 'Card already scanned.',
   /** SCAN-053 (0.2.12, *default, proposed*): the pill after Skip, when nothing was added. */
   skipped: 'Skipped. Show the next card.',
   /** SCAN-097 (0.2.12, *default, proposed*): the hint of a phone held sideways. */
   hintSideways: 'Turn your phone upright to scan.',
-  /** SCAN-028 (RJ Q18): the button on that message; the rest *default, proposed*. */
-  addAnother: 'Add another',
-  addAnotherName: (name: string, label: string) => `Add another copy of ${name}, ${label}`,
+  /** SCAN-132 (RJ 2026-12-15): the button on that message, and on "Skipped." and "Removed.". */
+  scanAnyway: 'Scan anyway',
   /** SCAN-091 announcements. */
   ready: 'Ready',
   nextCard: 'Next card',
@@ -53,12 +52,26 @@ export const SCAN_TEXT = {
   putBackAnnounce: (name: string, code: string, count: number) => `Put back ${name}, ${code}. Now ${n(count)}.`,
   /** *Default, proposed* (Brief §9, open item 7): after Start over. */
   listCleared: 'List cleared.',
-  /** SCAN-040. */
-  added: 'Added',
-  addedNow: (count: number) => `Added, now ×${n(count)}`,
+  /** SCAN-118 (RJ Q24): the strip's button. */
+  notRight: 'Not right?',
+  notRightName: (name: string, label: string) => `Not right? ${name}, ${label}`,
+  /** SCAN-125: the pause / play button's name. */
+  pauseScanning: 'Pause scanning',
+  resumeScanning: 'Resume scanning',
+  /** SCAN-126 (d): the pill; SCAN-124: the live lines of the button. */
+  paused: 'Scanning paused',
+  pausedAnnounce: 'Scanning paused.',
+  resumedAnnounce: 'Scanning resumed.',
+  /** SCAN-124: a card replaced in the "Not right?" sheet. */
+  changedAnnounce: (name: string, code: string, count: number) => `Changed to ${name}, ${code}. Now ${n(count)}.`,
+  /** SCAN-120 (e): the pill after "None of these" in the "Not right?" sheet. */
+  removedPill: 'Removed. Show the next card.',
   /** SCAN-050, SCAN-051, SCAN-055. */
   pickerTitle: 'Is this the right card?',
   bestGuess: 'Best guess',
+  /** SCAN-119: the "Not right?" sheet's first option and reason. */
+  addedAs: 'Added as',
+  notRightReason: 'Tap the right card, or this one to keep it.',
   /** *Default, proposed* (Brief §9): the label above the other options. */
   otherPossibilities: 'Other possibilities',
   noneOfThese: 'None of these',
@@ -80,8 +93,8 @@ export const SCAN_TEXT = {
   searchBefore: 'Type a card name or a printing code.',
   noMatch: (q: string) => `No cards match “${q}”.`,
   showMore: 'Show more cards',
-  /** SCAN-055: an option's name. */
-  optionName: (name: string, code: string, best: boolean) => `${name}, ${code}${best ? ', best guess' : ''}`,
+  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is. */
+  optionName: (name: string, code: string, first: 'best guess' | 'added' | null) => `${name}, ${code}${first ? `, ${first}` : ''}`,
   /** SCAN-060. */
   empty: 'No cards yet. Hold a card in the box.',
   /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */
@@ -104,16 +117,16 @@ export const SCAN_TEXT = {
   showList: ', show list',
   hideList: ', hide list',
   /** SCAN-063. *Default, proposed* (Brief §9): the singular form. */
-  kept: (cards: number) => `Your earlier scan list (${n(cards)} ${cards === 1 ? 'card' : 'cards'}) is still here.`,
+  kept: (cards: number) => `Earlier list kept (${n(cards)} ${cards === 1 ? 'card' : 'cards'}).`,
   startOver: 'Start over',
   /** SCAN-070 to SCAN-074. */
-  denied: 'Camera access was denied. Allow the camera for this site in your browser settings, then try again.',
+  denied: 'Camera blocked. Allow it in browser settings.',
   noCamera: 'No usable camera was found, or another app is using it.',
   cameraFailed: "The camera couldn't start.",
   readerFailed: "The card reader couldn't load. Check your connection and try again.",
   dataFailed: "Card data couldn't load, so the cards can't be matched yet. Try again in a moment.",
   tryAgain: 'Try again',
-  searchForCard: 'Search for a card',
+  searchForCard: 'Search instead',
   /** *Default, proposed* (Brief §9): SCAN-090's way out for a player who can't aim a camera. */
-  cantUseCamera: "Can't use the camera? Search for a card",
+  cantUseCamera: 'Search instead',
 } as const;

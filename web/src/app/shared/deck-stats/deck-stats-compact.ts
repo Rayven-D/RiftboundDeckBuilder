@@ -1,7 +1,7 @@
 import { Component, booleanAttribute, computed, inject, input, output, type Signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogClose } from '@angular/material/dialog';
-import { barLevelLabel, segmentLine, statsSummary, STATS_TEXT, type DeckStats } from '../../core/decks/deck-stats';
+import { barLevelLabel, segmentLine, statsShowable, statsSummary, STATS_TEXT, type DeckStats } from '../../core/decks/deck-stats';
 import { DialogShell } from '../dialog/dialog-shell';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
@@ -36,7 +36,7 @@ export class DeckStatsCompact {
 
   protected readonly ready = computed(() => {
     const s = this.stats();
-    return s !== null && s.counted > 0 ? s : null;
+    return statsShowable(s) ? s : null;
   });
   /** "40 cards · Average might 2.2", or the empty / not loaded line. */
   protected readonly summary = computed(() => statsSummary(this.stats()));

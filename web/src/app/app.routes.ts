@@ -1,11 +1,11 @@
 import { Routes } from '@angular/router';
-import { pageTitle } from './core/page-title';
+import { APP_NAME, pageTitle } from './core/page-title';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'Rift Builder: import your Riftbound cards and see what you can build',
+    title: APP_NAME, // H-1420 S21: Home's tab (and every unknown path, SYNC-159 (a)) reads "Rift Builder"
     loadComponent: () => import('./pages/home/home-page').then((m) => m.HomePage),
   },
   {

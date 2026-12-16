@@ -416,7 +416,7 @@ export class MoveDialog {
       const n = Math.max(1, Math.min(d.cap, this.fromCount()));
       this.count.set(n);
       // Brief H-707 §8 (default, proposed).
-      this.status.set(`${d.name} needs ${d.cap}, so ${copiesText(n)} will move.`);
+      this.status.set(`Moving ${n.toLocaleString('en-US')} (all ${d.name} needs).`);
     }
   }
 

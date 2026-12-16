@@ -98,7 +98,7 @@ describe('CARD-033 / CARD-039 name lookup (live-shape fixture)', () => {
     expect(index.lookupName('Dreaming Tree')).toMatchObject({ status: 'found', method: 'article', card: { cardKey: 'the dreaming tree' } });
   });
   it('AC11 CARD-039: a Legend by "<champion>, <Legend name>"', () => {
-    expect(index.lookupName("Kai'Sa, Daughter of the Void")).toMatchObject({ status: 'found', method: 'legend', card: { cardKey: 'daughter of the void', name: 'Daughter of the Void' } });
+    expect(index.lookupName("Kai'Sa, Daughter of the Void")).toMatchObject({ status: 'found', method: 'legend', card: { cardKey: 'daughter of the void', name: 'Daughter of the Void', friendlyName: "Kai'Sa, Daughter of the Void" } });
     expect(index.findCard('Riven, The Exile')?.cardKey).toBe('the exile');
     // looseKey drops a leading article only (CARD-034), so "Riven, Exile" is not an alias.
     expect(index.findCard('Riven, Exile')).toBeUndefined();

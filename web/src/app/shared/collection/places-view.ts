@@ -203,11 +203,19 @@ export function placeIcon(sel: PlaceSel, folders: readonly Folder[] | null): Ico
   return f ? FOLDER_ICONS[f.icon] : 'stacks';
 }
 
-/** COPY-041 (b): "3 copies here aren't used for decks because of a tag." (a deck-allowed folder with excluded copies). */
-export function folderTagLine(places: PlacesView, folder: Folder): string | null {
+/** COPY-041 (b) tag line and its button (C11, UI sweep 2026-12-13): the button says what it shows. */
+export interface FolderTagLine {
+  /** "1 copy excluded by a tag." / "3 copies excluded by a tag." */
+  readonly text: string;
+  /** "Show it" for one copy, "Show them" for more. */
+  readonly show: string;
+}
+
+/** COPY-041 (b): a deck-allowed folder with excluded copies gets the tag line; otherwise null. */
+export function folderTagLine(places: PlacesView, folder: Folder): FolderTagLine | null {
   const n = places.folderCounts[folder.id]?.excludedCopies ?? 0;
   if (!folder.useForDecks || n < 1) return null;
-  return `${copiesText(n)} here ${n === 1 ? "isn't" : "aren't"} used for decks because of a tag.`;
+  return { text: `${copiesText(n)} excluded by a tag.`, show: n === 1 ? 'Show it' : 'Show them' };
 }
 
 // ---------------------------------------------------------------- card dialog (COPY-070…074, COLL-116, COLL-117)
@@ -304,7 +312,6 @@ export function decksNeeding(places: PlacesView, cardKey: CardKey, decks: readon
   }
   return out;
 }
-export const NO_DECKS_NEED = 'None of your decks need more of this card.';
 
 /** The card dialog's place block and sections (COPY-070…074, COLL-116, COLL-117; Brief H-707 §7). */
 export interface CardPlaceDetail {
@@ -348,7 +355,7 @@ export function cardPlaceDetail(
             ? 'Delete from collection…'
             : null
           : here > 0
-            ? 'Delete from collection'
+            ? 'Delete from collection…' // UI sweep 2026-12-13 finding 12: it opens the Delete dialog here too
             : null,
     where,
     needs: decksNeeding(places, cardKey, names.decks),
@@ -457,14 +464,11 @@ export const FOLDER_TEXT = {
   create: 'Create folder',
   save: 'Save',
   switchLabel: 'Use cards in this folder for decks',
-  helpOn: 'Decks can take free copies from this folder.',
-  helpOff: "Decks won't use copies in this folder. Copies already in decks stay there.",
   needName: 'Give the folder a name.',
   tooLong: 'Names can be up to 40 characters.',
   limit: 'You can have up to 100 folders.',
   created: 'Folder created.',
   deleted: 'Folder deleted.',
-  noFolders: 'Group your copies into binders, boxes and top loaders.',
 } as const;
 
 /** COPY-011: "You already have a folder called <name>." when the trimmed name matches another folder's, any case. */
@@ -494,10 +498,8 @@ export const useForDecksNotice = (name: string, on: boolean): string =>
 
 // ---------------------------------------------------------------- notices (COPY-023, COPY-072, COPY-073)
 
-/** "Moved 1 copy of Ion Arc to Bulk box." */
-export const movedNotice = (n: number, cardName: string, to: string): string => `Moved ${copiesText(n)} of ${cardName} to ${to}.`;
-/** " Jinx Aggro is now 1 copy short." */
-export const shortNotice = (deckName: string, m: number): string => ` ${deckName} is now ${copiesText(m)} short.`;
+/** COPY-023 (v0.8, C21): "Moved 2 Ion Arc to Bulk box." */
+export const movedNotice = (n: number, cardName: string, to: string): string => `Moved ${n.toLocaleString('en-US')} ${cardName} to ${to}.`;
 /** COPY-073 confirmation. */
 export const deleteCopiesQuestion = (n: number, cardName: string): string => `Delete ${copiesText(n)} of ${cardName} from your collection?`;
 export const deletedNotice = (n: number, cardName: string): string => `Deleted ${copiesText(n)} of ${cardName}.`;

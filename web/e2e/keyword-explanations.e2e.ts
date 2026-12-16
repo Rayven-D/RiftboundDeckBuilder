@@ -11,13 +11,13 @@ import snapshot from '../../data/cards.json';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 async function realSeed(): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
-  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now });
+  await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
   await stores.raw.collection.save({
     schemaVersion: 1,
     updatedAt: new Date(now).toISOString(),
@@ -61,11 +61,14 @@ for (const size of [
     await expect(row).toHaveCount(1);
     await expect(row.locator('.chip')).toHaveText('Accelerate');
     await expect(row.locator('.definition')).toHaveText('You may pay [1][C] as an additional cost to have me enter ready.');
-    await expect(row.locator('.source')).toHaveText('Source: reminder text on Blazing Scorcher, as of Dec 7, 2026');
+    await expect(row.locator('.source')).toHaveCount(0); // K1: no source line
+    await expect(section).not.toContainText('Source: reminder text');
     // AC 24: the symbol tokens read as in the rules text line of the same dialog.
     await expect(dialog.locator('app-card-facts .rules')).toContainText('[1][C]');
-    // AC 20: reading order chip, reminder, source; nothing in the list takes focus.
-    expect(await row.evaluate((li) => [...li.children].map((c) => c.className))).toEqual(['chip', 'definition', 'source']);
+    // SPEC-005 OWN-014a v0.47.1 (RJ 2026-12-14, K2 reverted): the facts are labelled rows again (power 0 is left out).
+    await expect(dialog.locator('app-card-facts .fact')).toHaveText(['Card Type: Unit', 'Domain: Fury', 'Energy: 5', 'Might: 5']);
+    // AC 20 / K1: reading order chip, reminder (no source line); nothing in the list takes focus.
+    expect(await row.evaluate((li) => [...li.children].map((c) => c.className))).toEqual(['chip', 'definition']);
     await expect(section.locator('app-keyword-list').locator('button, a, input, [tabindex]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -78,7 +81,7 @@ for (const size of [
     await expect(akshan.locator('.definition')).toHaveText(
       "When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.",
     );
-    await expect(akshan.locator('.source')).toHaveText('Source: reminder text on Yone, Blademaster, as of Dec 7, 2026');
+    await expect(akshan.locator('.source')).toHaveCount(0); // K1
     expect(errors).toEqual([]);
   });
 }

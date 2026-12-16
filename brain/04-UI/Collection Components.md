@@ -9,6 +9,8 @@ updated: 2026-12-04 (Redesign B: tokens and radii in §0, dialog corners in §6;
 ---
 # Collection components: handoff spec for `builder`
 
+> **Superseded strings (H-1421, 2026-12-13; RJ chat 2026-12-13 "Bugs + all copy as proposed"; [[My Collection]] 0.44):** the spec wins over every string quoted below. Changed: no lede "Every card you own." and the empty state is its heading only; no "Card data as of" line; no Export CSV tooltip; the filtered count is "Showing 8 of 412 cards" (distinct cards, not tiles); ban labels "Banned" and "Banned from Nov 23" (no year); no "1 not counted in your decks" line; "Decks that need this card" is hidden when empty and reads "Decks couldn't be read." on error; Keywords have no source line; Card facts are the labelled rows `Card Type:`, `Domain:`, `Energy: X | Power: Y <Rune>`, `Might:` (the one line "Unit · Fury · 6 energy · 6 might" of H-1421 was reverted by RJ, chat, 2026-12-14, verbatim: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"; [[My Collection]] 0.44.1); "Delete from collection…" everywhere; on desktop the card dialog's title row stays fixed and only the body scrolls.
+
 > This is the component-level spec for H-086. It's built from the approved brief [[Collection]]
 > (rev 3 plus RJ's decisions) and adds nothing to the behavior. Where this note and the brief
 > disagree on behavior, the brief wins; on a pixel or token value, this note wins. Show every
@@ -49,7 +51,7 @@ New icons for `app-icon` (Material Symbols, outlined 400, same pipeline as today
 - **Type:** `--font-size-sm`, `--color-text-muted`, `tabular-nums`, margin-top `--space-1`.
 - **Copy, word for word:**
   - Default: `1,204 copies of 412 cards` (singular: `1 copy of 1 card`, `2 copies of 1 card`). Numbers use `toLocaleString('en-US')`.
-  - While a search is active: `Showing 12 of 538` (tiles shown of all tiles).
+  - While a search or filter is active: `Showing 8 of 412 cards` (distinct cards shown of all cards; v0.44, H-1421; was `Showing 12 of 538`, tiles).
 - It updates after the 150ms search debounce, never on every keystroke.
 
 ## 2. Toolbar (search + sort)
@@ -93,6 +95,7 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3). Built (H-1200): `from` (default 2; the deck editor's results pass 1, DECK-125) and `bump` (the editor's count-up scale, Brief H-706 B5): the editor result uses this same component, no copy of its own.
 - **Position (H-1200, SPEC-007 0.25.1 COLL-125; RJ 2026-12-09 "bottom middle", then, after seeing it, "Move it to the bottom right"; was top right):** absolute, at the **bottom right of the art, its right edge `--space-1` (4px) in from the art's right edge** (anchored with `right` and `bottom`, no CSS transform, so a host's bump animation can scale it; at the 1.15 peak it grows about 3px a side, inside the 4px inset), bottom edge `--space-1` (4px) above the art's bottom edge, or 4px above the top edge of the tallest bottom overlay on the tile (lock band or one-line deck band; the compact ownership chip and the editor's "In deck" pill: bottom edge at 28px). Above the art, below the focus ring. *Default, proposed* except "bottom right". At 96px of art width the 32px badge spans x 60 to 92 and the chip / pill x 4 to 66 / 74, so they overlap in x and the lift above them stays at every width (no width test; the badge sits 4px above the overlay: y 28 up). The bottom right of the art holds nothing else; on a real portrait card it is the footer area (builder's close-up to confirm what it covers).
 - **How hosts stack it (built H-1200):** `bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))`, placed at the right with `right: var(--space-1)` (v0.25's bottom middle used `inset-inline: 0; margin-inline: auto; width: max-content`; replaced by bottom right in v0.25.1). A host sets `--count-badge-lift` to its overlay's top edge: the Deck detail compact tile `24px` on `.frame--chip` at 40rem and below (chip shown), the editor result `24px` on `.art` (the pill always shows with `×n`). The Collection tile projects the badge **into** `app-lock-band` (`<ng-content>`), which sets `--count-badge-lift: 100%`, so it sits 4px above the band at any band height (the one-line deck band measures 20px: badge bottom edge at 24px; the older two-line lock band, styleguide only, is taller).
+- **Top left (H-1569, SPEC-020 SCAN-123):** the input `topLeft` puts the same badge 4px in from its host's top left corner; only the scan screen's card strip uses it (with `from` 1).
 - **Box:** height **24px (26px on phones)** (was 20 / 22), min-width **32px** (was 28), padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`. *Default, proposed.*
 - **Text:** `×N` (U+00D7, no space), `--font-size-sm` (14px, was `--font-size-xs`) weight 700, `--color-text`, `tabular-nums`, centered. Contrast (computed from `web/src/styles.scss`, H-1200): **11.8:1 dark** (`#e8eaed` on `#262b31`), **14.9:1 light** (`#161a1f` on `#e9edf1`); the border is decorative (3.3:1 dark, 3.0:1 light against the fill).
 - **Accessibility:** the visible `×3` is `aria-hidden="true"`. When used alone, add a visually hidden `3 copies`. Inside the tile, the tile's accessible name already says "3 copies", so the badge is wholly `aria-hidden`.
@@ -170,7 +173,7 @@ close button, `restoreFocus: true` (back to the tile).
 | Padding | `--space-6` | `--space-5` | `--space-4` |
 
 > **Phone update (H-735, 2026-11-29; as built in H-699, PR #147; the design is [[Brief H-698 Card Dialog Mobile]], which wins on the phone column of the table above).**
-> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-xl` 20px (Redesign B, 2026-12-04, *default, proposed*; was `--radius-lg`), bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. No Previous / Next on phones (stepping is off). Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
+> On phones (`max-width: 40rem`) the dialog is a **full-height bottom sheet** (`100vw`, height `100dvh` minus the top safe area and 12 px of dimmed page, top corners `--radius-xl` 20px (Redesign B, 2026-12-04, *default, proposed*; was `--radius-lg`), bottom corners square), not full screen. The head (grab handle, title, Close 44 × 44) is fixed; only the body scrolls, so there is no sticky header. **Previous / Next on phones (SPEC-007 0.43 COLL-136, H-1471):** a step bar fixed at the bottom of the sheet, the deck sheet's (visible "Previous" / "Next", names "Previous card" / "Next card", 44 px high, disabled at the ends, last in tab order); the head shows only Close. Focus goes to the sheet container on open, not to Close. A downward drag on the head, or in the body once it is at its top (RJ 2026-11-28), moves the sheet; past 120 px (or 25% of the height, whichever is less) or a flick over 0.5 px/ms closes it, else it snaps back. **Back (system or browser) closes the dialog and stays on the page** (the dialog adds one history entry, RJ 2026-11-28); Close, swipe, backdrop and Escape remove that entry. Above 40rem nothing changes. Motion on phones: the sheet slides up and down (`--dur-med`) instead of the rise above; reduced motion shows no slide.
 
 **Header row** (sticky at the top of the dialog body on phones; on phones see the update above: the head is fixed): the title
 `<h2 id="…">Kai'Sa, Survivor</h2>` (`--font-display`, `--font-size-lg` on phones, `--font-size-xl`
@@ -188,7 +191,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 
 1. **Printing line** (no heading): `<p class="printing">` at `--font-size-lg`, weight 600, `--color-text`.
    - Copy: `OGN-007a Showcase · 3 copies` · `OGN-007 · 1 copy` · `Printing not specified · 3 copies` · `Printing no longer found: OGN-005 · 1 copy`.
-   - Excluded copies (old or synced data only): a second line `1 not counted in your decks`, `--font-size-sm` muted.
+   - Excluded copies: no line (removed in v0.44, H-1421; the tag chip and the Where row say it).
 2. **All printings** (only when the card has ≥ 2 entries): heading `You own 6 across all printings`, then `<ul>` of rows in set order.
    - Each row reads `2 × OGN-007` / `3 × OGN-007a Showcase` / `1 × Printing not specified`.
    - The clicked one shows ` (this one)` and is plain text with `aria-current="true"`.
@@ -200,13 +203,15 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 4. **Could fit in** (always shown, for every card, runes included, COLL-089): heading `Could fit in`.
    - Rows: deck name (plain text, as above) · right-aligned existing **`app-ownership-chip`** with `[state]` and `[label]` from `tileOwnership(min(available, need), need)`. The label is `1 of 3 available` / `2 of 2 available`.
    - Order: fully available first, then by deck name.
-   - Empty: `None of your decks use this card.`, or `None of your other decks use this card.` when the Locked in section shows (`--font-size-sm` muted; H-086 review).
+   - Empty: the section is hidden (v0.44, H-1421; was `None of your decks use this card.` / `None of your other decks use this card.`).
    - Runes get sections 3 and 4 like any card (COLL-089, H-098); the dialog has no rune-specific line.
 5. **Keywords:** **hidden** until H-089 / H-090 land. Reserve the component (`app-keyword-list`, rows of an outlined chip + definition + `Source: <source>, as of <date>`) but don't render it.
 
 **Keyboard:** Tab cycles inside the dialog (focus trap). Escape closes it, and focus returns to
-the tile. On desktop `[` / `]` = Previous / Next card through the current results; the grid
-scrolls so the tile is in view, and focus returns to that tile on close.
+the tile. On every screen size (COLL-136, H-1471) `[` / `]` = Previous / Next card through the tiles shown (sort,
+filter, search, place), except while a text field of the dialog (the Tags field) has focus; the grid
+scrolls so the tile is in view, and focus returns to the tile of the card last shown on close (the nearest tile when
+that card has left the tiles shown; the dialog then stays on it with both buttons disabled).
 
 **Open question 1 for RJ (H-741, 2026-11-30): "links?"** Should the deck names in this dialog's deck lists link to the deck (`/decks/:id`)? **Default, proposed: no, they stay plain text as built.** If RJ says yes: a builder item adds the links (this section's rows, and the "Decks that need this card" list of SPEC-007 section L when H-723 builds it, which SPEC-015 COPY-074 already specifies as linking to the deck); a link follows OWN-113 (d) and COLL-093 (e): the dialog is in the history stack, and following the link must keep its entry so Back reopens the dialog. The reopen record is already registered (`card-dialog.ts` `reopen`), so no new history work is needed. Until RJ answers nothing is built.
 
@@ -218,8 +223,8 @@ default. Under reduced motion it just appears (the global block covers this).
 Extract the `.ban` style from `app-card-tile` into this component, and switch `app-card-tile` to it.
 | Variant | Icon | Color | Copy, word for word |
 |---|---|---|---|
-| `banned` | `block` | `--color-danger` (6.51 dark surface / 7.07 light white) | `Banned since Nov 23, 2026` |
-| `upcoming` | `schedule` | `--color-warning` (6.66 / 6.73) | `Banned from Nov 23, 2026` |
+| `banned` | `block` | `--color-danger` (6.51 dark surface / 7.07 light white) | `Banned` (v0.44, H-1421; was `Banned since Nov 23, 2026`) |
+| `upcoming` | `schedule` | `--color-warning` (6.66 / 6.73) | `Banned from Nov 23` (v0.44, H-1421; no year) |
 | `unknown` | `help` | `--color-text-muted` (5.66 / 6.40) | `Ban status unknown` |
 Inline-flex with gap 2px, `--font-size-xs` 600, icon 14px, dates from `formatIsoDate()`. It's text,
 so it needs no role. Not-banned shows nothing.
@@ -232,7 +237,7 @@ background.
 
 | State | Component | Role | Copy, word for word | Actions |
 |---|---|---|---|---|
-| Empty collection | `app-empty-state`, no toolbar | region (existing) | lede above: `Every card you own.` · heading `Your collection is empty` · message `Import the cards you own and they will appear here.` | link button `Import collection` → `/import?type=collection` |
+| Empty collection | `app-empty-state`, no toolbar | region (existing) | heading `Your collection is empty` only (v0.44, H-1421: no lede `Every card you own.`, no message line) | link button `Import collection` → `/import?type=collection` |
 | Loading (> 200ms) | count line placeholder (1em tall, 10rem wide, `--color-surface-raised`, `--radius-sm`), toolbar disabled, **12 skeleton tiles**: 63:88 boxes in `--color-surface-raised`, `--radius-md`, no shimmer | the grid gets `aria-busy="true"`, plus a visually hidden `Loading your collection…` | — | — |
 | Search finds nothing | `app-empty-state` in place of the grid | region | heading `No cards match “zhonya”.` (curly quotes, the user's text) · no message | `.button` `Clear search` (focus goes to the search field) |
 | Unreadable collection | banner, `--color-danger` | `role="alert"` | `Your collection couldn't be read. It may have been saved by a newer version of Rift Builder. Nothing was changed or deleted.` | `Reload` |

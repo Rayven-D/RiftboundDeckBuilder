@@ -23,10 +23,17 @@ const PHONE = { width: 390, height: 844 };
 const SHOTS = process.env['E2E_SHOTS'];
 type Host = 'wishlist' | 'collection';
 
+/**
+ * H-1241: a forced click on the notice's button while it was still coming in (or being replaced) failed with "Element
+ * is not visible". A plain click waits until the button is visible and stable; if the notice is swapped or closes in
+ * between, the whole step is tried again until no notice is left.
+ */
 async function dismissNotice(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true });
-  await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  const notice = page.locator('mat-snack-bar-container');
+  await expect(async () => {
+    if (await notice.count()) await notice.locator('button').first().click({ timeout: 2_000 });
+    await expect(notice).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 async function openHost(page: Page, host: Host, size: { width: number; height: number }, scheme: 'dark' | 'light' = 'dark'): Promise<string> {

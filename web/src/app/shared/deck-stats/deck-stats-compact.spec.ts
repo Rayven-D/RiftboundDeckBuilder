@@ -70,7 +70,7 @@ describe('DeckStatsCompact (RJ 2026-12-01)', () => {
 
   it('card data not loaded / no Main Deck cards: one line, no charts', async () => {
     for (const [stats, line] of [
-      [null, "Stats need the card data, which isn't loaded."],
+      [null, "Stats need card data that isn't loaded yet."],
       [computeDeckStats({ ...statsFixtureDeck(), champion: null, main: [] }, statsFixtureCatalog().cards), 'No Main Deck cards yet.'],
     ] as const) {
       TestBed.resetTestingModule();
@@ -95,7 +95,7 @@ describe('DeckStatsCompact (RJ 2026-12-01)', () => {
     expect(box.querySelectorAll('app-deck-stats .chart .col').length).toBe(9);
     stats.set(null);
     TestBed.tick();
-    expect(text(box.querySelector('app-deck-stats .body'))).toBe("Stats need the card data, which isn't loaded.");
+    expect(text(box.querySelector('app-deck-stats .body'))).toBe("Stats need card data that isn't loaded yet.");
     ref.close();
   });
 });

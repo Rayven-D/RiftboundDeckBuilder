@@ -47,6 +47,12 @@
     outline-offset: 2px;
   }
 
+  // SCAN-120 (c): this printing is at 99 copies.
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   @media (forced-colors: active) {
     border-color: CanvasText;
   }

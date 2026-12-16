@@ -15,18 +15,17 @@ interface AddDeckOption {
   readonly choice: AddDeckChoice;
   readonly icon: IconName;
   readonly label: string;
-  readonly hint: string;
 }
 
 /**
  * SPEC-005 OWN-157 (b) (R-11, RJ 2026-12-01 "Yes, one Add deck"; Brief H-786 §3.3): the phone Add deck sheet. Two rows,
- * New deck first; the strings and the row sizes are the brief's (*default, proposed*). It is a plain dialog, so
- * `AppDialog` opens it as the OWN-153 bottom sheet (handle, slide, Back and swipe close it). The page acts on the
+ * New deck first; the row sizes are the brief's (*default, proposed*); no hint lines (H-1422, Copy Review D8). It is a
+ * plain dialog, so `AppDialog` opens it as the OWN-153 bottom sheet (handle, slide, Back and swipe close it). The page acts on the
  * choice after the sheet has closed (navigate, or open Import deck).
  */
 export const ADD_DECK_OPTIONS: readonly AddDeckOption[] = [
-  { choice: 'new', icon: 'edit', label: 'New deck', hint: 'Build it card by card' },
-  { choice: 'import', icon: 'upload', label: 'Import deck', hint: 'Paste or upload a deck list' },
+  { choice: 'new', icon: 'edit', label: 'New deck' },
+  { choice: 'import', icon: 'upload', label: 'Import deck' },
 ];
 
 @Component({
@@ -39,10 +38,7 @@ export const ADD_DECK_OPTIONS: readonly AddDeckOption[] = [
           <li>
             <button type="button" class="option" [attr.data-choice]="o.choice" (click)="ref.close(o.choice)">
               <app-icon [name]="o.icon" class="option-icon" />
-              <span class="option-text">
-                <span class="option-label">{{ o.label }}</span>
-                <span class="option-hint">{{ o.hint }}</span>
-              </span>
+              <span class="option-label">{{ o.label }}</span>
             </button>
           </li>
         }
@@ -78,18 +74,9 @@ export const ADD_DECK_OPTIONS: readonly AddDeckOption[] = [
       font-size: 24px;
       color: var(--color-accent-text);
     }
-    .option-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
     .option-label {
       font-size: var(--font-size-md);
       font-weight: 600;
-    }
-    .option-hint {
-      font-size: var(--font-size-sm);
-      color: var(--color-text-muted);
     }
   `,
 })

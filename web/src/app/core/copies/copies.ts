@@ -619,7 +619,7 @@ export function reverseMoves(moves: readonly CopyMove[]): CopyMove[] {
  * still can** (COPY-035 (d), (e)): a copy is moved back only while it is still where the action put it; a source folder
  * that was deleted becomes Card Inbox; a deck that is gone, locked or read-only is neither taken from nor given to.
  * Runs no auto-fill (COPY-035 (d)): a released copy put back may leave the deck holding more than it needs.
- * `partial` = something could not go back ("Undid part of the move: some copies had moved again.").
+ * `partial` = something could not go back ("Partly undone.").
  */
 export function planUndo(input: PlacesInput, moves: readonly CopyMove[]): { moves: CopyMove[]; partial: boolean } {
   const L = new Ledger(input.collection, input.folders, input.decks);

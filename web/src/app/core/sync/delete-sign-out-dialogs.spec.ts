@@ -13,13 +13,14 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { AccountMenu } from './account-menu';
-import { DeleteAccountDialog, SIGN_OUT_TEXT, SignOutDialog } from './sync-dialogs';
+import { DeleteAccountDialog, SIGN_OUT_TEXT, SignOutDialog, isDeleteConfirmed } from './sync-dialogs';
 import { SYNC_ADAPTERS, SyncService } from './sync.service';
 import { MESSAGES } from '../../shared/sync/sync-engine';
 import type { StoredSyncLog } from '../../shared/sync/sync-types';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
 import { STORAGE_KEYS } from '../storage/local-stores';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttonsIn = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
@@ -28,9 +29,10 @@ const buttonIn = (root: ParentNode, label: string) => buttonsIn(root).find((b) =
 const isDisabled = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-disabled') === 'true';
 const flush = () => new Promise((r) => setTimeout(r));
 
-const DELETE_PARAGRAPH =
-  "This deletes your account and the collection, folders, tags, decks, locks, wishlist and friends saved in it, including the copy on this device and on every other device that syncs it. This can't be undone.";
-const STEP_1 = 'To delete your account, sign out, sign in again, then choose Delete account and data within 5 minutes.';
+/** H-1420 S12: the type-to-confirm state's consequence line. */
+const DELETE_PARAGRAPH = "Deletes your account and all its data on every device. This can't be undone.";
+/** H-1420 SHELL-C5: the sign-in-first state's only line. */
+const STEP_1 = 'For your safety, sign out and sign in again, then delete within 5 minutes.';
 
 describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {
   function open(data: { signInFirst: boolean } | null) {
@@ -46,16 +48,16 @@ describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement, closed: () => closed };
   }
 
-  it('AC 55 H-143 sign-in-first state: title, the SYNC-095 paragraph, the step 1 sentence, no field, Cancel and Sign out (filled, not danger)', async () => {
+  it('AC 55 H-143 / H-1420 SHELL-C5 sign-in-first state: title, only the "For your safety…" sentence (no S12 paragraph), no field, Cancel and Sign out (filled, not danger)', async () => {
     const { fixture, el, closed } = open({ signInFirst: true });
     await fixture.whenStable();
     expect(text(el.querySelector('h2'))).toBe('Delete your Rift Builder account?');
     const ps = Array.from(el.querySelectorAll('mat-dialog-content p'));
-    expect(ps.map(text)).toEqual([DELETE_PARAGRAPH, STEP_1]);
-    // One string: the SYNC-096 step 1 notice text.
-    expect(MESSAGES.reauthNeeded).toBe(STEP_1);
+    expect(ps.map(text)).toEqual([STEP_1]);
+    // H-1420: the dialog line and the SYNC-096 notice are now two strings.
+    expect(MESSAGES.reauthNeeded).toBe('To finish, sign out, sign in again, then Delete account within 5 minutes.');
     // Plain body text: no role, no live region, no muted note.
-    const step = ps[1] as HTMLElement;
+    const step = ps[0] as HTMLElement;
     expect(step.hasAttribute('role')).toBe(false);
     expect(step.hasAttribute('aria-live')).toBe(false);
     expect(step.classList.contains('note')).toBe(false);
@@ -76,6 +78,7 @@ describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {
     const { fixture, el, closed } = open({ signInFirst: false });
     await fixture.whenStable();
     expect(text(el)).not.toContain(STEP_1);
+    expect(Array.from(el.querySelectorAll('mat-dialog-content p')).map(text)).toEqual([DELETE_PARAGRAPH]); // H-1420 S12
     expect(buttonsIn(el).map(text)).toEqual(['Cancel', 'Delete account']);
     const del = buttonIn(el, 'Delete account')!;
     expect(del.classList).toContain('danger');
@@ -85,6 +88,38 @@ describe('H-143 delete dialog states (SPEC-010 SYNC-095, AC 55, AC 38)', () => {
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(del.disabled).toBe(false);
+    del.click();
+    expect(closed()).toBe(true);
+  });
+
+  it('H-1420 Shell finding 2: "Delete", "DELETE" and " delete " enable Delete account (case-insensitive after trim); "delet" and "deletes" do not; the field has autocapitalize, autocorrect and spellcheck off', async () => {
+    const { fixture, el, closed } = open({ signInFirst: false });
+    await fixture.whenStable();
+    const input = el.querySelector('input')!;
+    expect(input.getAttribute('autocapitalize')).toBe('off');
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('autocomplete')).toBe('off');
+    const del = buttonIn(el, 'Delete account')!;
+    const type = async (v: string) => {
+      input.value = v;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    for (const v of ['delet', 'deletes', 'de lete', '']) {
+      await type(v);
+      expect(del.disabled, v).toBe(true);
+      del.click();
+      expect(closed(), v).toBe('not closed');
+    }
+    for (const v of ['Delete', 'DELETE', ' delete ', 'dElEtE']) {
+      await type(v);
+      expect(del.disabled, v).toBe(false);
+    }
+    expect(isDeleteConfirmed('Delete')).toBe(true);
+    expect(isDeleteConfirmed('  DELETE  ')).toBe(true);
+    expect(isDeleteConfirmed('delete it')).toBe(false);
     del.click();
     expect(closed()).toBe(true);
   });
@@ -304,6 +339,7 @@ describe('H-143 / H-176 Account Information: delete dialog state at open and the
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InteractivityChecker, useClass: VisibleInteractivityChecker },
         {
@@ -370,7 +406,7 @@ describe('H-143 / H-176 Account Information: delete dialog state at open and the
     await openDeleteDialog(fixture);
     const del = pane()!;
     expect(text(del.querySelector('h2'))).toBe('Delete your Rift Builder account?');
-    expect(text(del)).toContain(DELETE_PARAGRAPH);
+    expect(text(del)).not.toContain(DELETE_PARAGRAPH); // H-1420 SHELL-C5
     expect(text(del)).toContain(STEP_1);
     expect(del.querySelector('input')).toBeNull();
     expect(buttonsIn(del).map(text)).toEqual(['Cancel', 'Sign out']);

@@ -74,7 +74,7 @@ let nextId = 0;
         [attr.aria-label]="iconLabel()"
         [attr.aria-pressed]="locked()"
         [attr.aria-disabled]="iconDisabled() ? 'true' : null"
-        [attr.aria-describedby]="reason() ? reasonId : null"
+        [attr.aria-describedby]="iconReason() ? reasonId : null"
         [attr.aria-haspopup]="locked() ? null : 'dialog'"
         [matTooltip]="iconLabel()"
         matTooltipPosition="below"
@@ -122,14 +122,15 @@ let nextId = 0;
         }
       </div>
     }
-    @if (reason(); as r) {
-      @if (variant() === 'icon') {
+    @if (variant() === 'icon') {
+      @if (iconReason(); as r) {
         <!-- H-670 (RJ 2026-11-26 "Remove it to save space"): no visible reason line under the title; the reason stays
-             the toggle's description for screen readers (aria-describedby), and a missing-cards press gives a notice. -->
+             the toggle's description for screen readers (aria-describedby). H-1422 (DECK-C4, Decks finding 1): not for
+             missing cards, where the press notice says it with the Missing panel's number. -->
         <span class="visually-hidden" [id]="reasonId">{{ r }}</span>
-      } @else {
-        <p class="reason" [id]="reasonId"><app-icon name="help" /><span>{{ r }}</span></p>
       }
+    } @else if (reason(); as r) {
+      <p class="reason" [id]="reasonId"><app-icon name="help" /><span>{{ r }}</span></p>
     }
   `,
   styles: `
@@ -266,7 +267,7 @@ export class LockActions {
   protected readonly iconLabel = computed(() => (this.locked() ? LOCK_TEXT.unlockDeck : LOCK_TEXT.lockDeck));
   /**
    * H-670: the deck's missing copies when the toggle can't lock only because cards are missing (`incomplete`); null
-   * otherwise. Then the toggle is operable and pressing it shows "Can't lock. Missing n cards." (no lock happens).
+   * otherwise. Then the toggle is operable and pressing it shows "Can't lock. Missing n copies." (no lock happens).
    */
   protected readonly missingCards = computed(() => {
     const c = this.check();
@@ -280,6 +281,11 @@ export class LockActions {
   protected readonly iconDisabled = computed(
     () => this.saving() || (!this.locked() && !!this.reason() && this.missingCards() === null),
   );
+  /**
+   * H-1422 (DECK-C4, Decks finding 1): the icon toggle's hidden description, the reason except when cards are missing
+   * (that press is operable and its notice gives the missing copies, the Missing panel's number).
+   */
+  protected readonly iconReason = computed(() => (this.missingCards() === null ? this.reason() : null));
   /** Visible reason line: SHARE-020 for Lock in; SHARE-061 for Unlock while the lock store is unreadable. */
   protected readonly reason = computed(() => {
     if (this.locked()) return null;
@@ -307,7 +313,7 @@ export class LockActions {
 
   /**
    * H-670 / H-675 (SHARE-097): the toggle on a deck that can't be locked: an info notice, nothing is locked;
-   * aria-pressed stays false. Missing cards: "Can't lock. Missing n cards."; any other reason: "Can't lock. " + the
+   * aria-pressed stays false. Missing cards: "Can't lock. Missing n copies."; any other reason: "Can't lock. " + the
    * first failing reason's sentence + ".". Saving: no notice, the press does nothing.
    */
   protected cantLock(): void {

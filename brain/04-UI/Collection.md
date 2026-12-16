@@ -9,6 +9,8 @@ specs: ["[[My Collection]]", "[[Collection Import]]", "[[Shared Cards and Lock-i
 ---
 # Collection: design brief (revision 3, simplified, per printing)
 
+> **Superseded strings (H-1421, 2026-12-13; RJ chat 2026-12-13 "Bugs + all copy as proposed"; [[My Collection]] 0.44):** where this brief quotes a string below, the spec wins. In particular: no lede "Every card you own."; the empty state is its heading only; no "Card data as of" line; no Export CSV tooltip; ban labels "Banned" / "Banned from Nov 23" (no year); no "N not counted in your decks" line; the "Decks that need this card" section is hidden when empty (no "None of your decks use this card."); the filtered count line is "Showing 8 of 412 cards" (distinct cards); the Keywords have no source line; the Card facts are the labelled rows `Card Type:`, `Domain:`, `Energy: X | Power: Y <Rune>`, `Might:` (the one line "Unit · Fury · 6 energy · 6 might" of H-1421 was reverted by RJ, chat, 2026-12-14, verbatim: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"; [[My Collection]] 0.44.1); the selection bar says "Delete from collection…".
+
 > **Status: approved by RJ, 2026-11-24** (see "RJ's decisions" at the end). Revised after RJ's review on 2026-11-24. RJ's words: "the collections screen is
 > just ALL cards available. and all in full color. However, if a card is in a locked deck it should
 > at least say (X are locked in <deck name>). When you click on a card here it just pulls up a dialog
@@ -183,7 +185,7 @@ Sections, in order (empty sections are hidden, except where noted):
 1. **Art:** the clicked printing's `art.fullUrl` (COLL-006; for unassigned and missing entries the
    default printing's, with the dashed frame), alt = card name, with the thumbnail shown until it loads at
    the same reserved size. The ban label sits under the art when the card is banned, upcoming or
-   unknown (COLL-008/009): "Banned since Nov 23, 2026" / "Banned from Nov 23, 2026" / "Ban status
+   unknown (COLL-008/009): "Banned" / "Banned from Nov 23" (v0.44, H-1421) / "Ban status
    unknown", as icon + text in `app-status-label`.
 2. **This printing, then the card:** first line (Archivo, `--font-size-lg`): the printing and its
    count, "OGN-007a Showcase · 3 copies" (or "Printing not specified · 3 copies" / "Printing no
@@ -221,12 +223,12 @@ The dialog is **read only**. No steppers, tags or Remove (see §9).
 ## 6. States
 | # | State | What shows | IDs |
 |---|---|---|---|
-| S1 | **Empty collection** | The current empty state, unchanged: deck mark, "Your collection is empty", "Import the cards you own and they will appear here.", "Import collection" → `/import?type=collection`. Lede "Every card you own." above. No toolbar | COLL-001 |
+| S1 | **Empty collection** | The current empty state, unchanged: deck mark, "Your collection is empty", "Import the cards you own and they will appear here.", "Import collection" → `/import?type=collection`. No lede (v0.44, H-1421: "Every card you own." removed). No toolbar | COLL-001 |
 | S2 | **Loading** | H1, a count line of reserved height, toolbar disabled, 12 static skeleton tiles (art box in `--color-surface-raised`). Only after 200ms, so fast loads don't flash | COLL-066 |
 | S3 | **Populated** | Grid in set → number order (COLL-031) | COLL-001/031 |
 | S4 | **Search finds nothing** | "No cards match “zhonya”." with a "Clear search" button, in `app-empty-state` | COLL-047 |
 | S5 | **Locked copies** | The lock band on the tile, and the "Locked in" section in the dialog | SHARE-033/040 |
-| S6 | **No decks yet** | Dialog: Locked in hidden; Could fit in reads "None of your decks use this card." | — |
+| S6 | **No decks yet** | Dialog: Locked in hidden; the "Decks that need this card" section is hidden too (v0.44, H-1421; was "None of your decks use this card.") | — |
 | S7 | **Locks unreadable** (SHARE-061) | No lock bands. Notice line: "Locked decks couldn't be read, so locked copies aren't shown." Counts still show | SHARE-061 |
 | S8 | **Unreadable collection** | `role="alert"` banner: "Your collection couldn't be read. It may have been saved by a newer version of Rift Builder. Nothing was changed or deleted." with "Reload" | COLL-071, SYNC-033 |
 | S9 | **Ban data didn't load** | Tiles unchanged. In the dialog: "Ban status unknown". Notice line: "The ban list couldn't load, so ban status is unknown." | COLL-008 |
@@ -239,7 +241,7 @@ The dialog is **read only**. No steppers, tags or Remove (see §9).
 
 ## 7. Interactions and keyboard
 - **Search** (COLL-040): "Search by name", debounced 150ms, with a clear ✕. While a search is on,
-  the count line reads "Showing 12 of 538" (tiles shown of all tiles, COLL-010). `/` focuses it and Escape clears it.
+  the count line reads "Showing 8 of 412 cards" (distinct cards, COLL-010, v0.44, H-1421; was "Showing 12 of 538", tiles). `/` focuses it and Escape clears it.
 - **Sort** (COLL-031/032, cut down): "Set & number" (default), "Name", "Copies". Copies sorts
   most-first, with set & number as the tie-breaker (COLL-033). The direction is fixed per option,
   so there's no direction toggle.
@@ -318,7 +320,7 @@ None of these are dropped silently. Each is either kept in a small form here or 
 ## 10. Copy (American spelling; **bold = spec text, use verbatim**)
 | Where | String |
 |---|---|
-| H1 / lede (empty only) | Collection / Every card you own. |
+| H1 / lede (empty only) | Collection (no lede since v0.44, H-1421) |
 | Empty | Your collection is empty · Import the cards you own and they will appear here. · Import collection |
 | Count line | `1,204 copies of 412 cards` (1 copy / 1 card) · `Showing 12 of 538` |
 | Toolbar | Search by name · Clear search · Sort by · Set & number · Name · Copies |
@@ -326,8 +328,8 @@ None of these are dropped silently. Each is either kept in a small form here or 
 | Badge (SR) | **4 copies** |
 | Lock band | 2 of this card locked in Jinx Aggro · 3 of this card locked in 2 decks |
 | Dialog | OGN-007a Showcase · 3 copies · You own 6 across all printings · (this one) · Locked decks count copies by card name, any printing. · 2 × OGN-007 · **Printing not specified** · **Printing no longer found: OGN-005** · 1 not counted in your decks · Locked in · 2 copies · short · Could fit in · **`<a>` of `<q>` available** · None of your decks use this card. / None of your other decks use this card. (only when Locked in shows) · Keywords · Source: `<source>`, as of `<date>` · No definition yet · Previous card · Next card · Close |
-| Ban | **Banned since Nov 23, 2026** · **Banned from Nov 23, 2026** · **Ban status unknown** |
-| Export | Export CSV · Exports your whole collection. · Exported 1,204 copies of 412 cards. · spec export notices verbatim |
+| Ban | **Banned** · **Banned from Nov 23** · **Ban status unknown** (v0.44, H-1421) |
+| Export | Export CSV (no tooltip, v0.44, H-1421) · Exported 1,204 copies of 412 cards. · spec export notices verbatim |
 | Notices / errors | **1 filter value not found and was ignored** · Locked decks couldn't be read, so locked copies aren't shown. · The ban list couldn't load, so ban status is unknown. · Your collection couldn't be read. … · Card data couldn't load. … · This card is no longer in your collection. |
 | Unresolved | **Unresolved cards** · These cards aren't in the current card data. Import them again to match them. |
 

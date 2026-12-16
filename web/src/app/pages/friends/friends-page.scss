@@ -310,8 +310,9 @@
     gap: 0;
   }
 
+  // Friends finding 4 (H-1423): a 44 px tall target on phones (it was 148×21).
   .trade-chip {
-    min-height: 0;
+    min-height: 44px;
     padding: 0;
     border: 0;
     color: var(--color-text-muted);

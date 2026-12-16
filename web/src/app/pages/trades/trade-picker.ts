@@ -21,9 +21,9 @@ export interface PickRow {
   readonly name: string;
   readonly printing: string;
   readonly thumb: string | null;
-  /** "2 of 3 can be sent" with the chip "1 in locked decks" / "Ana can send 3" (TRADE-011, TRADE-012 v0.1.19). */
+  /** "3 available" with the chip "1 in locked decks" / "Can send 3" (TRADE-011, TRADE-012; FRND-C10, FRND-C11). */
   readonly countText: CountParts;
-  /** Why Add is `aria-disabled` ("All 3 are in locked decks."), or null. */
+  /** Why Add is `aria-disabled` ("Locked", FRND-C10), or null. */
   readonly blocked: string | null;
   /** Copies of this printing already on the trade (this side). */
   readonly onTrade: number;
@@ -191,15 +191,16 @@ export class TradePicker {
     });
   }
 
-  /** The lines under the name: the printing and its counts, then "On trade: n" (TRADE-011, TRADE-012). */
+  /**
+   * The lines under the name: the printing and its counts (TRADE-011, TRADE-012). FRND-C11 (H-1423): no "On trade: n"
+   * line (the ×N badge says it).
+   */
   protected lines(r: PickRow): AddCardsLine[] {
     // H-1212 (idea B): the printing, then the count with its "in locked decks" chip, each on its own line.
-    const out: AddCardsLine[] = [
+    return [
       { text: r.printing, cls: 'printing' },
       { text: r.countText.text, chip: r.countText.chip, cls: 'counts' },
     ];
-    if (r.onTrade > 0) out.push({ text: TRADE_TEXT.onTrade(r.onTrade), cls: 'on-trade' });
-    return out;
   }
 
   /** "Remove 1": one copy off the line; at 0 the split closes and focus moves to "Add 1" (as Note H-977 §3). */

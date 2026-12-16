@@ -18,6 +18,20 @@ specs: ["[[Your Decks Ownership View]]", "[[Shared Cards and Lock-in]]", "[[Deck
 > **Component spec:** [[Decks Components]] (tokens, sizes, states, accessible names, keyboard,
 > motion and copy per component). Its pixel and token values win over the sketches here; this
 > note wins on behavior.
+>
+> **Copy as built after H-1422 (RJ 2026-12-13, "Bugs + all copy as proposed"; UI sweep 2026-12-13):** no lede on
+> /decks or /decks/:id/history, no signed-out subheader on /decks/:id; tile and header verdicts "Legal in Standard" /
+> "Not legal in Standard" (no date, no "today"); tile line "34 of 66 available" / "66 of 66 locked in"; tile hint
+> "2 free copies"; the detail header keeps "34 of 66 copies available" with the meter and the cards line, no % chip;
+> the Missing panel starts at its list (counts in the header only); lock notice "Can't lock. Missing 11 copies." (the
+> Missing panel's number) and no hidden "cards short" description on the toggle; "Cards and copies stay put until you
+> unlock." / "Kennen Tempo unlocked."; banners "Collection couldn't be read." (list) / "Collection unreadable." (detail),
+> "Locks unreadable.", "Ban list unavailable."; "Deck not found" with the back link only (no sentence, no button) on
+> /decks/:id, /history and /edit; zone empty line "Empty"; "Card removed."; Rule check "Not checked" lines one per rule
+> ("Signature cards not checked: 3", "Set legality not checked: 31", "Domains not checked (no Legend data).") with Show
+> cards buttons named for their line; history "Restore", "New deck from this", "Oldest", "Restored.", "Deck created.",
+> View buttons named "View version N"; tile names are level-2 headings on /decks. The wireframes and option lists
+> below keep older wording as history; these strings win.
 
 ## Summary
 - **v0.6 (H-664, RJ 2026-11-26): locks are per card name.** The per-name Lock / Unlock control is in the card dialog only; tiles and rows show a small lock icon for a locked name; a deck is locked when every name is; the "Locked · n cards short" state and its warnings are gone; removals that hit a lock show a confirmation. See §9 "Card-name locks" and §8; the older sections below are corrected where marked.
@@ -90,7 +104,6 @@ Desktop 1440 (content 1152px)
 Rift Builder   [Decks]  Collection  Tournaments                    ☀  (T) Tester ▾
 ──────────────────────────────────────────────────────────────────────────────────
 Decks
-Decks you want to build. Cards you own are shown in full color.        (lede, choice 26)
 3 decks                                                     (count line, role=status)
 ┌ sticky toolbar ─────────────────────────────────────────────────────────────────┐
 │ [⌕ Search decks ............]  [All] [✓ Ready to build 1] [◐ Partly 1] [○ None 0] │
@@ -126,8 +139,8 @@ Decks
 │┌─────┐ Kennen Tempo                       │
 ││art  │ 1st, Regional Championship: Eu…    │
 ││4.5rem│ [◐ Partly available]               │
-│└─────┘ 34 of 66 copies available          │
-│        Not legal in Standard today         │
+│└─────┘ 34 of 66 available                 │
+│        Not legal in Standard               │
 │        ⛔ 1 banned card · Nov 22, 2026     │
 └───────────────────────────────────────────┘
                               [⇧ Import deck]   (collapses to icon while scrolling down)
@@ -170,9 +183,9 @@ Decks
 
 | `ownershipFilter` | Chip | Lock badge | Copies line (verbatim `ownershipLine`) |
 |---|---|---|---|
-| `ready` (unlocked) | filled accent, `check_circle`, **Ready to build** | none | "66 of 66 copies available" |
-| `partial` (unlocked) | accent outline, `contrast`, **Partly available** | none | "34 of 66 copies available" |
-| `none` (unlocked, R > 0) | neutral outline, `radio_button_unchecked`, **None available** | none | "0 of 66 copies available" |
+| `ready` (unlocked) | filled accent, `check_circle`, **Ready to build** | none | "66 of 66 available" |
+| `partial` (unlocked) | accent outline, `contrast`, **Partly available** | none | "34 of 66 available" |
+| `none` (unlocked, R > 0) | neutral outline, `radio_button_unchecked`, **None available** | none | "0 of 66 available" |
 | `none` with R = 0 | neutral outline, **None available** | none (or **Locked** if locked) | "No cards to count" |
 | `locked` (locked, complete) | **no chip** | `lock`, **Locked** | "54 of 54 copies locked in" |
 | ~~locked + short~~ (**removed in v0.6, H-664**: a locked deck is never short; a deck with only some names locked is an unlocked row above, no badge) | | | |
@@ -200,7 +213,7 @@ Decks
   · **Partly available** · **None available**. URL `own=ready|partial|none`.
 - **Lock** (single select menu or 3-way chip): **All decks** · **Locked** · **Not locked**. URL
   `lock=locked|unlocked`. It's independent of Ownership (a short locked deck matches both).
-- **Filters menu** (choice 5): **Legality**: "Legal in Standard", "Not legal in Standard today",
+- **Filters menu** (choice 5): **Legality**: "Legal in Standard", "Not legal in Standard",
   "Not fully checked" (OWN-006 wording, no date); **Source**: "Imported", "From Tournaments". URL
   `legality=legal|illegal|incomplete`, `source=user|tournament`.
 - **Sort:** **Last updated** (default) · **Name A–Z** · **Date added**. URL `sort=name|added`, and
@@ -209,9 +222,9 @@ Decks
   "Showing 2 of 3 decks". This replaces the placeholder "3 decks saved."
 - **Active filter chips** under the toolbar: one removable chip per active filter, with
   `aria-label` "Remove filter: Ready to build", then a text button **Clear filters**.
-- **Hint for a locked deck under Ready to build** (choice 7): when `own=ready` hides one or more
-  locked complete decks, a muted line under the count says "Locked decks are under Locked." with
-  a link button **Show locked decks** (sets `lock=locked`, clears `own`).
+- ~~**Hint for a locked deck under Ready to build** (choice 7)~~ **removed by H-1422 (D3)**: no hint row. With no
+  match, the empty card offers **Clear filters** and **Show locked decks** once each (the chip row's Clear filters
+  hides while it shows, DECK-C1).
 - Unknown URL values are dropped with the notice line **"1 filter value not found and was
   ignored"** (COLL-062 wording; the spec is silent for Decks, §14).
 
@@ -228,8 +241,8 @@ Desktop 1440 (content 1152px), unlocked deck, 3 cards short  (v0.17, H-668 / H-6
 └────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 │ 1st, Regional Championship: Europe · Nov 6 –   │        [🔓] = Lock deck (aria-label); no visible reason line (H-670)
 │ Nov 8, 2026 · ASC Evansrhim · Source ↗         │        ⋮ = Copy deck list, Download .txt, Duplicate,
-│ ⛔ Not legal in Standard today   Rule check     │            Rename, divider, Delete
-│ 34 of 66 copies available · 51%                │
+│ ⛔ Not legal in Standard   Rule check           │            Rename, divider, Delete
+│ 34 of 66 copies available (meter; no % chip)   │
 │ 18 of 32 cards fully available                 │
 └────────────────────────────────────────────────┘
 ┌ sticky section bar ──────────────────────────────────────────────────────────────────────────────────┐
@@ -248,7 +261,7 @@ Main Deck · 39 cards · 12 available                    │ Missing · 11 copie
 └────┘└────┘└────┘└────┘└────┘
 Lightning…  Hextech…
 [◐ 1 of 3 available]
-⛔ Banned since Nov 23, 2026
+⛔ Banned
 (H-663: no "Also in 2 other decks · 1 locked" line on a tile or row; that is in the card dialog or panel only)
 
 Locked deck (H-662): the toggle after the name is a closed lock [🔒] = Unlock deck; no badge, no date, no reason line
@@ -257,7 +270,7 @@ Locked deck (H-662): the toggle after the name is a closed lock [🔒] = Unlock 
 - **v0.17 (H-668 to H-671, RJ 2026-11-26, in chat; SPEC-005 0.17) supersedes the next three bullets and the phone sketch below where they differ:**
   - **Title row, every width:** name · lock toggle · ⋮ on one row that never wraps; the toggle and ⋮ are 44 × 44 and pinned right (builder default), the name takes the rest and wraps to **2 lines then an ellipsis**. When cut it is `role="button"` `tabindex="0"` `aria-expanded`: tap / Enter / Space shows the full name (the row grows, the buttons stay), blur or Escape returns to 2 lines. A name that fits is not interactive. Focus order: name (when cut), lock toggle, ⋮. There is **no actions row** and no top-right actions block (RJ: "move this menu up to match the name row … Let's utilize that space"; "wrap the long names. If the name exceeds two lines, use ellipses"; "tapping it will reveal the full name. Losing its focus will revert it back to two lines with ellipses").
   - **Copy missing list is in the Missing area, never the header:** on the Missing panel's heading row, right-aligned, from 64rem (wraps under the heading when it doesn't fit, as at 1280, where the panel is about 290 px wide; a smaller button is not asked for); below 64rem under the missing list (RJ: "This should move into the 'missing' area. Mobile already does this").
-  - **No reason line:** the "Lock in needs every card available: n cards short" line is gone at every width (RJ: "Remove it to save space"); its text is visually hidden, the toggle's `aria-describedby`. An incomplete deck's toggle is operable and shows the notice "Can't lock. Missing `<x>` cards." (x = missing copies). The long H-477 reason-line argument below is history.
+  - **No reason line:** the "Lock in needs every card available: n cards short" line is gone at every width (RJ: "Remove it to save space"); since H-1422 (DECK-C4) it is not a hidden description either when cards are missing. An incomplete deck's toggle is operable and shows the notice "Can't lock. Missing `<x>` copies." (x = missing copies, the Missing panel's number). The long H-477 reason-line argument below is history.
   - **Notices open at the top** of the page, centred under the sticky header, at every width (SPEC-010 SYNC-161).
 - **Header from 40rem (H-475, RJ 2026-11-25; superseded by the v0.17 bullet above for the actions):** a wrapping flex row (`.header-top`). Left, `.header-main`: name,
   description (if any), source line, meta row, summary lines. Right, `.actions`: Copy missing
@@ -296,8 +309,8 @@ Locked deck (H-662): the toggle after the name is a closed lock [🔒] = Unlock 
 ← Decks
 Kennen Tempo (2 lines max, "…")  [🔓] [⋮]   title row; toggle and ⋮ 44×44, pinned right (🔒 closed when locked)
 1st, Regional Championship: Europe · Nov 6 – 8, 2026 (wraps)
-⛔ Not legal in Standard today · Rule check
-34 of 66 copies available · 51%
+⛔ Not legal in Standard · Rule check
+34 of 66 copies available (meter; no % chip, H-1422 DECK-C3)
 18 of 32 cards fully available
 (no reason line since H-670; notices open at the top of the page, H-671)
 ┌ Missing cards ───────────────────┐
@@ -324,7 +337,7 @@ Main Deck · 39 cards · 12 available
   Sideboard (`view.sections`, `ZONE_ORDER`). Heading `<h2>`: "Main Deck · 39 cards · 12 available",
   or "… locked in" in a locked deck (OWN-011). Counts are `section.required` and
   `section.allocated`. While ownership is unavailable, only "Main Deck · 39 cards". An empty
-  section shows the muted line **"No cards in this zone"**.
+  section shows the muted line **"Empty"** (H-1422 E8b).
 - **Card grid:** `repeat(auto-fill, minmax(var(--tile-min), 1fr))` (9rem), gap `--space-4`
   (`--space-3` on phones): 5 columns in the desktop main column at 1440, 4 at 1024 and 768, 2 on
   phones. Tiles keep the deck's stored order (OWN-012).
@@ -340,7 +353,7 @@ Spell · Unit?                type verbatim (OWN-014); "Card no longer in the ca
 [◐ 1 of 3 available]          chip: tile label first part (OWN-033, SHARE-040)
 2 of 3 in this deck          split suffix on its own muted line (only when split)
                              (H-663: no shared line; SHARE-042 MUST NOT. Remove `.shared` and its `stacks` icon)
-⛔ Banned since Nov 23, 2026  ban label (OWN-015), app-status-label
+⛔ Banned  ban label (OWN-015; H-1422 C33: no date; upcoming "Banned from Jan 5", no year), app-status-label
 [Preview]                    OWN-017 flag chip, when isPreview
 ```
   - The whole tile is **one button** that opens the card dialog (§8). Hover `.lift`, focus ring.
@@ -368,20 +381,19 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
 ┌ Lightning Rush                                       [‹][›] [✕] ┐
 │ ┌──────────┐   Main Deck · 1 of 3 available                      │
 │ │ full art │   (2 of 3 in this deck · Main Deck 2 of 2 ·          │
-│ │ with the │    Sideboard 0 of 1)          ← only when split     │
-│ │ same fill│                                                     │
+│ │ in full  │    Sideboard 0 of 1)          ← only when split     │
+│ │ colour   │                                                     │
 │ └──────────┘   This deck                                          │
-│ ⛔ Banned since  Owned for decks: 2 (1 more excluded from decks)   │
-│   Nov 23, 2026  Locked by other decks: 1                          │
-│                 Available to this deck: 1                          │
-│                 This deck needs: 3                                 │
-│                 Locked in by this deck: 3   (v0.6: when this name is locked) │
+│ ⛔ Banned        Owned 2 (1 excluded)          (H-1422 K3)         │
+│   Nov 23, 2026  Locked elsewhere 1                                │
+│                 Available 1                                        │
+│                 Needs 3                                            │
+│                 Locked in 3   (v0.6: when this name is locked)     │
 │                 [🔒 Lock these copies]   ← v0.6, H-664: the ONLY place of the Lock / Unlock control │
 │                 Available … (1 extra)            (when extra > 0) │
 │                                                                    │
 │                 Your printings                                     │
-│                 Counts toward this deck                            │
-│                   OGN-012 ×1 ↗            (link to Collection, OWN-044)│
+│                   OGN-012 ×1 ↗   (no group heading, H-1422 DECK-C7)│
 │                 Owned · excluded from decks                        │
 │                   OGN-012a Foil ×1 · Collector                     │
 │                 (or "You don't own this card", OWN-043)            │
@@ -389,14 +401,14 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
 │                 Other decks using this card                        │
 │                   Jinx Aggro · needs 2 · Locked, holds 2 ↗         │
 │                   Draven Midrange · needs 3 · Not locked ↗         │
-│                 (or "No other deck uses this card.")               │
+│                 (hidden when no other deck uses it, H-1422 K5)     │
 │                                                                    │
 │                 Card                                               │
 │                 Spell · Spell   Domains: Fury   Energy 2           │
 │                 <rules text, verbatim, plain>                      │
 └────────────────────────────────────────────────────────────────────┘
 ```
-- The art shows the same `state` / `fill` as the tile, at `fullUrl` (OWN-016), alt = card name.
+- The art is in full colour (SPEC-005 0.45 OWN-171, RJ 2026-12-14, built H-1471; it was the tile's `state` / `fill`), at `fullUrl` (OWN-016), alt = card name.
 - Breakdown lines are the SHARE-043 strings word for word, built from `OwnershipCard`
   (`ownedForDecks`, `ownedExcluded`, `lockedByOthers`, `available`, `cardRequired`,
   `heldByThisDeck`, `extra`, `allocationByZone`).
@@ -411,7 +423,7 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
   Might, Cost, Power, then `text` as plain text with line breaks kept. Unknown card: only "Card no
   longer in the card data" (OWN-061).
 - Ownership unavailable: the "This deck", printings and other-deck sections are replaced by one
-  line, "Ownership unavailable: your collection could not be read."
+  line, "Collection unreadable." (H-1422 E7)
 - Keywords: hidden until the glossary exists (same rule as Collection §5.5).
 
 ## 9. Header actions and lock flow (SHARE-020…026, DECK-080…085)
@@ -431,8 +443,7 @@ tiles on desktop). The opener is the tile button with `aria-haspopup="dialog"`, 
   says **"Kennen Tempo is locked in."** (choice 16). While saving: the toggle stays `aria-disabled` (no
   "Locking in…" text on an icon-only button). A failed save shows the error notice **"Couldn't save the lock. Try
   again."** (SHARE-063) and nothing changes.
-- **Unlock:** done at once, with the snack bar **"Kennen Tempo is unlocked. Its cards count toward
-  your other decks again."** No Undo (re-locking needs `canLock` and a new `lockedAt`).
+- **Unlock:** done at once, with the snack bar **"Kennen Tempo unlocked."** (H-1422 D16) No Undo (re-locking needs `canLock` and a new `lockedAt`).
 
 **Lock status in the header (SHARE-041; changed 2026-11-26, H-662, RJ: "No need to show the date locked,
 just lock/unlocked status"):** only the closed-lock toggle after the name. There is **no "Locked" badge, no
@@ -465,16 +476,16 @@ card controls are disabled with **"Unlock this deck to change its cards"**. Rena
 |---|---|---|---|
 | L1 | Gate closed | Page header + `app-sign-in-panel` (as built). No FAB, no toolbar | OWN-066, SYNC-009 |
 | L2 | Loading (> 200ms) | Count line placeholder, toolbar disabled, 6 skeleton tiles (art box + 3 text bars, `--color-surface-raised`, no shimmer), `aria-busy` on the list, a visually hidden "Loading your decks…" | — (spec silent) |
-| L3 | Empty | As built: deck mark, **No decks yet**, **Import a deck list to see which of its cards you own.**, **Import deck** (the **Tournaments** button removed, H-1192, RJ 2026-12-10). No toolbar, no FAB | OWN-008 |
+| L3 | Empty | As built: deck mark, **No decks yet** (no sentence, H-1422 D2), **Import deck** (the **Tournaments** button removed, H-1192, RJ 2026-12-10). No toolbar, no FAB | OWN-008 |
 | L4 | Populated | Toolbar, count line, grid, FAB | OWN-001…006, OWN-094 |
 | L5 | No match | `app-empty-state`: **No decks match these filters** + **Clear filters** (focus → search field). The count line reads "Showing 0 of 3 decks" | OWN-008 |
-| L6 | Ownership unavailable | `role="alert"` banner **Ownership unavailable: your collection could not be read.** Tiles: no chip, line "Ownership unavailable", the Locked badge kept on locked decks. The ownership chips in the toolbar are disabled with the hint "Not available while ownership is unavailable" | OWN-062, OWN-065, SHARE-053 |
+| L6 | Ownership unavailable | `role="alert"` banner **Collection couldn't be read.** (H-1422 D4) Tiles: no chip, line "Ownership unavailable", the Locked badge kept on locked decks. The ownership chips in the toolbar are disabled, with no hint line (H-1422 D7) | OWN-062, OWN-065, SHARE-053 |
 | L7 | Card data not loaded | Banner **Card data not loaded**. Tiles as in L6. Legend art falls back to the deck mark | OWN-063 |
-| L8 | Locks unreadable | Banner **Locked decks could not be read; counts ignore locks.** No lock badges. The Lock filter is disabled | SHARE-061 |
-| L9 | Ban data not loaded | Notice line (as Collection S9): **The ban list couldn't load, so ban status is unknown.** No ban flags on tiles | OWN-015 |
+| L8 | Locks unreadable | Banner **Locks unreadable.** (H-1422 E7) No lock badges. The Lock filter is disabled | SHARE-061 |
+| L9 | Ban data not loaded | Notice line: **Ban list unavailable.** (H-1422 D6) No ban flags on tiles | OWN-015 |
 | L10 | Read-only deck | "Read-only" tag on that tile | DECK-091, OWN-064 |
 | L11 | Another tab or device changed data | Recompute in place, keep the scroll position and focus (OWN-070/071) | OWN-070 |
-| L12 | Just imported (H-253) | Dialog closes, the new deck is first (by `updatedAt`), snack **"Deck saved."** + **View deck** (choice 17) | OWN-094 |
+| L12 | Just imported (H-253) | Dialog closes, the new deck is first (by `updatedAt`), snack **"Deck saved."**, Undo only when copies moved, no View deck (H-1422 EDIT-C12) | OWN-094 |
 | L13 | Unknown URL value | Notice line **1 filter value not found and was ignored** | (COLL-062 by analogy) |
 
 ### Deck detail
@@ -482,22 +493,22 @@ card controls are disabled with **"Unlock this deck to change its cards"**. Rena
 |---|---|---|---|
 | D1 | Gate closed | Header with the back link only + sign-in panel (as built) | OWN-066 |
 | D2 | Loading (> 200ms) | Back link, a title bar placeholder, 2 section skeletons (5 tiles each) | — |
-| D3 | Deck not found | `app-empty-state`: **This deck isn't in your decks** · **It may have been deleted on another device.** · **Back to Decks** (choice 21) | — (spec silent) |
+| D3 | Deck not found | `app-empty-state`: **Deck not found** only; the back link above is the one way back (H-1422 E8) | — (spec silent) |
 | D4 | Populated | §6–§8 | OWN-010…055 |
 | D5 | Complete, unlocked | Lock in enabled; missing list reads **All cards available**; Copy missing list hidden | SHARE-020, OWN-051 |
-| D6 | Incomplete | Toggle operable, no visible reason line (hidden description "Lock in needs every card available: 3 cards short"); pressing shows the notice **"Can't lock. Missing 7 cards."** (v0.17, H-670) | SHARE-020, SHARE-096 |
+| D6 | Incomplete | Toggle operable, no visible reason line and no hidden description (H-1422 DECK-C4); pressing shows the notice **"Can't lock. Missing 7 copies."** (the Missing panel's number, H-1422 DECK-C5) | SHARE-020, SHARE-096 |
 | D7 | Locked | Closed-lock toggle after the name ("Unlock deck"), no badge, no date; "… locked in" labels. Card-edit controls disabled if editing exists (H-662) | SHARE-041, SHARE-025 |
 | D8 | ~~Locked and short~~ (removed in v0.6, H-664) / **Partly locked** | Open toggle ("Lock deck"); locked names show the lock icon; no list badge | SHARE-083, SHARE-094 |
-| D9 | Empty deck (R = 0) | Summary **No cards to count**; every section "No cards in this zone"; Lock in disabled **Lock in needs at least one card** | OWN-050, SHARE-020 |
+| D9 | Empty deck (R = 0) | Summary **No cards to count**; every section "Empty" (H-1422 E8b); Lock in disabled **Lock in needs at least one card** | OWN-050, SHARE-020 |
 | D10 | Ownership unavailable | L6 banner; tiles full color, no labels; Lock in disabled **Ownership unavailable**; Unlock still works; aside shows only the banner sentence | OWN-062, OWN-065, SHARE-053 |
 | D11 | Card data not loaded | Banner **Card data not loaded**; tiles are placeholders with stored names, full color, no labels | OWN-063 |
 | D12 | Locks unreadable | L8 banner; Lock in disabled **Locked decks could not be read**; Unlock disabled | SHARE-061 |
 | D13 | Ban data not loaded | L9 notice; per-tile label per choice 11 | OWN-015 |
-| D14 | Read-only | Info banner **This deck was saved by a newer version of Rift Builder. You can view it, but not change it.** (choice 23); Lock in disabled **This deck is read-only**; Rename and Delete disabled; Copy and Export work | DECK-091, OWN-064 |
+| D14 | Read-only | Info banner **Saved by a newer version. View only.** (H-1422 E6, said once; the Edit cards reason is screen-reader only); Lock in disabled **This deck is read-only**; Rename and Delete disabled; Copy and Export work | DECK-091, OWN-064 |
 | D15 | Unknown card | Placeholder tile with the stored name, **Card no longer in the card data**, "0 of N available", darkened placeholder; in the missing list | OWN-061 |
 | D16 | Preview card | **Preview** chip on the tile | OWN-017 |
 | D17 | Deleted elsewhere while open | Switch to D3 with a polite status | — |
-| D18 | Changed in another tab | Recompute in place; an open card dialog follows (or closes with **This card is no longer in this deck.**) | OWN-070/071 |
+| D18 | Changed in another tab | Recompute in place; an open card dialog follows (or closes with **Card removed.**, H-1422 E8b) | OWN-070/071 |
 
 ## 11. Interactions and keyboard
 | Key | Where | Does |

@@ -93,12 +93,6 @@ const ROW_STYLES = `
     text-transform: uppercase;
     color: var(--color-text-muted);
   }
-  .empty-line {
-    margin: var(--space-2) 0;
-    padding: 0 var(--space-3);
-    font-size: var(--font-size-xs);
-    color: var(--color-text-muted);
-  }
   .new {
     justify-content: flex-start;
     min-height: 44px;
@@ -169,8 +163,6 @@ const ROW_STYLES = `
             </li>
           }
         </ul>
-      } @else if (showFolders()) {
-        <p class="empty-line">{{ text.noFolders }}</p>
       }
       @if (showFolders()) {
         <button
@@ -349,9 +341,6 @@ export type PlaceSheetResult = PlaceSel | 'new';
         }
       </ul>
       @if (data.showFolders) {
-        @if (!hasFolders) {
-          <p class="empty-line">{{ text.noFolders }}</p>
-        }
         <button
           matButton
           type="button"
@@ -416,7 +405,6 @@ export class PlaceSheet {
   protected readonly ref = inject<MatDialogRef<PlaceSheet, PlaceSheetResult>>(MatDialogRef);
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close());
   protected readonly text = FOLDER_TEXT;
-  protected readonly hasFolders = this.data.rows.some((r) => r.folder);
 
   protected isActive(sel: PlaceSel): boolean {
     return samePlaceSel(sel, this.data.active);

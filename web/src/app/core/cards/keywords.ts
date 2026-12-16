@@ -79,6 +79,8 @@ export interface KeywordReportRow {
 export interface KeywordCard {
   readonly cardKey: string;
   readonly name: string;
+  /** H-1412: a Legend's "<champion>, <name>"; the shown name is `friendlyName || name` (`displayName`). */
+  readonly friendlyName?: string | null;
   readonly text?: string | null;
   readonly keywords?: readonly string[] | null;
   readonly printingIds?: readonly string[] | null;
@@ -289,13 +291,17 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
     if (open >= 0) taken.add(open);
   }
   const out: TextKeyword[] = [];
+  /** `all` index -> `out` index, for the merged-parenthesis split (KW-034). */
+  const outOf = new Map<number, number>();
+  /** The parentheses taken, by owner (`all` index) and `(` position. */
+  const claims: { owner: number; open: number }[] = [];
   /** Recognised reminders as [open, close]: terms inside one are skipped (terms between a term and its trailing
    * reminder are not, they are keywords of the card in their own right, 0.3.2). */
   const reminders: [number, number][] = [];
-  for (const b of all) {
-    if (reminders.some(([o, c]) => b.start > o && b.start < c)) continue;
+  all.forEach((b, bi) => {
+    if (reminders.some(([o, c]) => b.start > o && b.start < c)) return;
     const parsed = parseKeyword(b.inner);
-    if (!parsed) continue;
+    if (!parsed) return;
     let reminder: string | null = null;
     const open = directFor(text, b);
     if (open >= 0) {
@@ -303,6 +309,7 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
       if (close >= 0) {
         reminder = text.slice(open + 1, close);
         reminders.push([open, close]);
+        claims.push({ owner: bi, open });
       }
     } else {
       const first = trailingParen(text, b, all, tokens, taken);
@@ -311,12 +318,49 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
         reminder = text.slice(first + 1, close);
         reminders.push([first, close]);
         taken.add(first);
+        claims.push({ owner: bi, open: first });
       }
     }
     const objectPhrase = objectPhraseOf(text, b, all, tokens);
+    outOf.set(bi, out.length);
     out.push({ raw: b.inner.trim(), keywordId: parsed.keywordId, value: parsed.value, reminder, ...(objectPhrase ? { objectPhrase } : {}) });
-  }
+  });
+  for (const { owner, open } of claims) splitMerged(text, all, owner, open, outOf, out);
   return out;
+}
+
+/** KW-034 (0.4.0): the connectors of an English list of terms: `[A] and [B]`, `[A], [B], and [C]`. */
+const LIST_JOIN = new Set([' and ', ', ', ', and ']);
+
+/** KW-034 (0.4.0): a reminder's sentences (`.`, `!` or `?` ends one; a missing space after it still splits). */
+function sentences(reminder: string): string[] {
+  return (reminder.match(/[^.!?]*[.!?]+|[^.!?]+$/gu) ?? []).map((s) => s.trim()).filter((s) => s !== '');
+}
+
+/**
+ * KW-034 (0.4.0, H-1421; the split rule is *default, proposed*): a parenthesis that follows several terms written as
+ * one list (`I have [Deflect] and [Assault 2]. (S1. S2.)`) is split into its sentences, matched to the terms in order
+ * of appearance, so each term keeps only its own sentence. If the counts differ, no term keeps the merged text (each
+ * falls back to tier 2). The list is the run of terms around the owner joined only by `, `, ` and ` or `, and `, with at
+ * least one "and" (builder's reading of "follows several terms": `[Assault 2], [Shield 2] (...)` or `When I become
+ * [Empowered], [Predict 2]. (...)` are not such a list), and no other term between its last term and the `(`.
+ */
+function splitMerged(text: string, all: readonly Bracket[], owner: number, open: number, outOf: ReadonlyMap<number, number>, out: TextKeyword[]): void {
+  const join = (i: number) => text.slice(all[i].end, all[i + 1].start);
+  let lo = owner;
+  while (lo > 0 && LIST_JOIN.has(join(lo - 1))) lo--;
+  let hi = owner;
+  while (hi + 1 < all.length && all[hi + 1].start < open && LIST_JOIN.has(join(hi))) hi++;
+  if (hi === lo) return;
+  if (hi + 1 < all.length && all[hi + 1].start < open) return; // another term before the `(`
+  const joins = Array.from({ length: hi - lo }, (_, k) => join(lo + k));
+  if (!joins.some((j) => j.includes('and'))) return;
+  const members = Array.from({ length: hi - lo + 1 }, (_, k) => outOf.get(lo + k));
+  if (members.some((m) => m === undefined)) return;
+  const merged = out[outOf.get(owner)!].reminder;
+  if (merged === null) return;
+  const parts = sentences(merged);
+  members.forEach((m, k) => (out[m!].reminder = parts.length === members.length ? parts[k] : null));
 }
 
 // --- The reminder index (KW-010 to KW-014)
@@ -399,7 +443,7 @@ function rankedEntryOf(g: ReminderGroup, objectPhrase?: string): { entry: Remind
     template: win.template,
     cardCount: win.cards.length,
     sourceCardKey: source.card.cardKey,
-    sourceName: source.card.name,
+    sourceName: source.card.friendlyName || source.card.name,
   };
   return { entry, win };
 }
@@ -574,7 +618,7 @@ export function cardKeywords(
     const label = g.values.length ? `${g.spelling} ${g.values.join(', ')}` : g.spelling;
     const base = { keywordId: g.keywordId, label, values: g.values };
     if (g.ownReminder !== null) {
-      rows.push({ ...base, reminder: g.ownReminder, tier: 1, sourceCardKey: card.cardKey, sourceName: card.name });
+      rows.push({ ...base, reminder: g.ownReminder, tier: 1, sourceCardKey: card.cardKey, sourceName: card.friendlyName || card.name });
       continue;
     }
     if (!tier2) continue;

@@ -62,7 +62,7 @@ describe('SPEC-003 0.28.1 AC 66: shape A read by column name (IMP-046, IMP-041, 
       [5, 'resolved', 'lightning rush', 'VEN-156/166', 'printing', 1, ['VARIANT_UNMAPPED']],
     ]);
     expect(r.notes).toEqual([
-      { line: 3, code: 'UNKNOWN_PRINTING', message: "OGN-169-Nexus-Foil is a promo the card data doesn't have, so it was added as Gust with no printing." },
+      { line: 3, code: 'UNKNOWN_PRINTING', message: "OGN-169-Nexus-Foil added as Gust, no printing." },
       { line: 4, code: 'UNKNOWN_PRINTING', message: "KDA-042 isn't in the card data, so the card name was used." },
       { line: 5, code: 'VARIANT_UNMAPPED', message: "VEN-156* isn't in the card data, so the closest printing was used." },
     ]);
@@ -136,7 +136,7 @@ describe('SPEC-003 0.28.1 AC 67: shapes B and C write the foil count as its own 
       [5, 'hextech ray', null, 1, ['UNKNOWN_PRINTING']],
     ]);
     expect(r.notes).toEqual([
-      { line: 5, code: 'UNKNOWN_PRINTING', message: "OGN-009-p-Foil is a promo the card data doesn't have, so it was added as Hextech Ray with no printing." },
+      { line: 5, code: 'UNKNOWN_PRINTING', message: "OGN-009-p-Foil added as Hextech Ray, no printing." },
     ]);
     const prices = await upload('exportB.csv', EXPORT_B.replace(/0\.10,0\.50/, '99.00,1.00').replace('Set name,Fury', 'Other,Calm'));
     expect(prices.text).toBe(text);
@@ -284,7 +284,7 @@ describe('SPEC-003 0.27 AC 70: suffix words on pasted lines (IMP-064 (f), IMP-06
     ]);
     expect(r.lines![3].printing).toBeNull();
     expect(r.notes).toEqual([
-      { line: 1, code: 'UNKNOWN_PRINTING', message: "OGN-169-p is a promo the card data doesn't have, so it was added as Gust with no printing." },
+      { line: 1, code: 'UNKNOWN_PRINTING', message: "OGN-169-p added as Gust, no printing." },
     ]);
     expect(r.leftOut).toEqual([
       { line: 4, code: 'UNKNOWN_CARD', message: 'No card named "Gust OGN-169-Promo" in the card data.' },
@@ -351,19 +351,19 @@ describe('SPEC-003 0.27 AC 71: a Legend written as champion + title beside its c
       [3, 'needs-review', undefined, undefined, undefined, ['PRINTING_NAME_MISMATCH']],
       [4, 'resolved', 'heart of the tempest', 'VEN-155/166', 'printing', ['PRINTING_NAME_MISMATCH']],
     ]);
-    expect(r.toPick.map((p) => [p.line, p.message])).toEqual([[3, 'VEN-155 is Heart of the Tempest, but the line says Kennen, Storm of Shuriken. Pick one.']]);
+    expect(r.toPick.map((p) => [p.line, p.message])).toEqual([[3, 'VEN-155 is Kennen, Heart of the Tempest, but the line says Kennen, Storm of Shuriken. Pick one.']]);
     expect(r.toPick[0].suggestions.map((s) => [s.cardKey, s.similarity, s.confidence, s.preselected])).toEqual([
       ['heart of the tempest', 1, 'high', false],
       ['kennen storm of shuriken', 1, 'high', false],
     ]);
     expect(r.notes).toEqual([
-      { line: 4, code: 'PRINTING_NAME_MISMATCH', message: `VEN-155 is Heart of the Tempest; "Kenen, Heart of the Tempest" isn't a card name, so the code was used.` },
+      { line: 4, code: 'PRINTING_NAME_MISMATCH', message: `Used code VEN-155.` },
     ]);
   });
 
   it('IMP-068 (b) (0.27): a Legend alias beside another card\'s code is a mismatch naming the alias\'s card', () => {
     const r = resolve('1 Kennen, Heart of the Tempest VEN-113');
-    expect(r.toPick.map((p) => p.message)).toEqual(['VEN-113 is Kennen, Storm of Shuriken, but the line says Heart of the Tempest. Pick one.']);
+    expect(r.toPick.map((p) => p.message)).toEqual(['VEN-113 is Kennen, Storm of Shuriken, but the line says Kennen, Heart of the Tempest. Pick one.']);
     expect(r.toPick[0].suggestions.map((s) => s.cardKey)).toEqual(['kennen storm of shuriken', 'heart of the tempest']);
   });
 });

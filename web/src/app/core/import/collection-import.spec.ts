@@ -225,7 +225,7 @@ describe('CollectionImport commit and Undo (SPEC-003 IMP-049…052, IMP-072…07
 
     snackAction()!.click();
     await flush();
-    expect(dialog()?.textContent).toContain('Your collection changed after this import.');
+    expect(dialog()?.textContent).toContain('Undo also reverts later changes.');
     dialogButton('Cancel').click();
     await flush();
     await flush();

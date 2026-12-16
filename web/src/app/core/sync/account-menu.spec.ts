@@ -6,7 +6,8 @@ import { Router, provideRouter } from '@angular/router';
 import { AccountMenu } from './account-menu';
 import * as dialogs from './sync-dialogs';
 import { DeleteAccountDialog, SignInDialog, SignOutDialog } from './sync-dialogs';
-import { SYNC_ADAPTERS, SyncService, isEmailLinkUrl } from './sync.service';
+import { SYNC_ADAPTERS, SYNCED_NOTICE, SyncService, isEmailLinkUrl } from './sync.service';
+import { noticeOptions } from '../../shared/sync/notice';
 import { environment } from '../../../environments/environment';
 import { enabledProviders, type SyncStatus } from '../../shared/sync/sync-types';
 import { statusParts } from '../../shared/sync/status-text';
@@ -16,6 +17,7 @@ import { emptySyncLog } from '../../shared/sync/sync-log';
 import { FakeAuth, FakeFirestore, FakeRemote } from '../../shared/sync/testing/fakes';
 import { AppStores } from '../storage/app-stores';
 import { STORAGE_KEYS } from '../storage/local-stores';
+import { CHANGELOG_DATA } from '../changelog/changelog-data';
 
 const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttons = (root: HTMLElement) => Array.from(root.querySelectorAll('button')).map(text);
@@ -70,7 +72,7 @@ describe('Sign-in UI (SPEC-010)', () => {
       providers: [
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { online: true, providers: enabledProviders(providers), sendEmailLink: async () => undefined },
+          useValue: { online: signal(true), providers: enabledProviders(providers), sendEmailLink: async () => undefined },
         },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
       ],
@@ -86,9 +88,7 @@ describe('Sign-in UI (SPEC-010)', () => {
 
   it("SYNC-003 / SYNC-006 (a) with authProviders ['email-link'] the sign-in dialog offers only the email form, with no provider button", async () => {
     const el = await openSignInDialog(['email-link']);
-    expect(text(el)).toContain(
-      "Sign in to import your cards and decks. They're saved to your account, so you'll see them on any device you sign in on.",
-    );
+    expect(text(el)).toContain("We'll email you a sign-in link. New here? That creates your account."); // H-1420 S6
     // SYNC-003 v0.8 / AC 3 / AC 48: no warning about legacy local data
     expect(text(el)).not.toMatch(/this device|cleared|removed|legacy|don't need an account/i);
     // SYNC-006 v0.10 (a), H-104: email link is the only provider, so the form shows at once.
@@ -148,7 +148,7 @@ describe('Sign-in UI (SPEC-010)', () => {
       const { el, button, settle, closed } = await openSignOut(0);
       expect(text(el.querySelector('h2')!)).toBe('Sign out?');
       expect(text(el)).toContain(
-        'Your collection and decks stay in your account and are removed from this device. Sign in again to get them back.',
+        'Your data stays in your account. Sign in to get it back.', // H-1420 S10
       );
       expect(buttons(el)).toEqual(['Cancel', 'Sign out']);
       expect(button('Sign out').getAttribute('matButton')).toBe('filled');
@@ -176,7 +176,7 @@ describe('Sign-in UI (SPEC-010)', () => {
         expect(buttons(el)).toEqual(['Cancel', 'Sign out']);
       });
       expect(closed()).toBe('not closed');
-      expect(text(el)).toContain('Your collection and decks stay in your account and are removed from this device.');
+      expect(text(el)).toContain('Your data stays in your account. Sign in to get it back.');
     });
 
     it('SYNC-090 a Sync now that rejects is caught: the dialog stays open and re-reads the count', async () => {
@@ -511,17 +511,20 @@ describe('AccountMenu during an unfinished deletion (SPEC-010 SYNC-096, AC 43)',
   it('SYNC-081 offline the menu Try deleting again is disabled (a deletion needs a connection)', async () => {
     await menuFor({ canCancel: true }, false);
     expect(menuButton('Try deleting again')!.disabled).toBe(true);
-    expect(overlayText()).toContain("You're offline.");
+    // H-1420 S15: no separate "You're offline." line in the menu; the deletion's Error status stays (SYNC-096).
+    expect(overlayText()).not.toContain("You're offline.");
+    expect(overlayText()).toContain("Some data couldn't be deleted. Try again.");
   });
 
-  it('SYNC-081 / AC 20 offline the menu Sign out is disabled and the offline line shows', async () => {
+  it('SYNC-081 / AC 20 / H-1420 S15 offline the menu Sign out is disabled and the one offline status line shows', async () => {
     await menuFor(null, false);
     expect(menuButton('Sign out')!.disabled).toBe(true);
     expect(menuButton('Sync now')!.disabled).toBe(true);
     // SYNC-151 / AC 72: Account Information needs no network (v0.17.0: no Theme item in the menu).
     expect(menuButton('Account Information')!.disabled).toBe(false);
     expect(menuButton('Dark')).toBeUndefined();
-    expect(overlayText()).toContain("You're offline.");
+    expect(overlayText()).toContain('Offline. Changes are saved on this device.');
+    expect(overlayText()).not.toContain("You're offline.");
   });
 
   it('AC 43 after a reload the real SyncService restores the unfinished deletion; Cancel deletion resumes syncing', async () => {
@@ -548,6 +551,7 @@ describe('AccountMenu during an unfinished deletion (SPEC-010 SYNC-096, AC 43)',
       providers: [
         provideRouter([]),
         { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         {
           provide: MatSnackBar,
           useValue: {
@@ -620,11 +624,13 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
         consoleOut.push(args.map((a) => (typeof a === 'string' ? a : String(JSON.stringify(a)))).join(' '));
       });
     }
+    const remote = new FakeRemote(db);
     TestBed.configureTestingModule({
       imports: [AccountMenu],
       providers: [
         provideRouter([]),
-        { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote: new FakeRemote(db) }) },
+        { provide: SYNC_ADAPTERS, useValue: async () => ({ auth, remote }) },
+        { provide: CHANGELOG_DATA, useValue: [] }, // H-1507: no What's new dialog in these tests
         {
           provide: MatSnackBar,
           useValue: {
@@ -635,8 +641,40 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
       ],
     });
     const fixture = TestBed.createComponent(AccountMenu);
-    return { fixture, sync: TestBed.inject(SyncService), notices, consoleOut };
+    return { fixture, sync: TestBed.inject(SyncService), notices, consoleOut, remote };
   }
+
+  it('H-1420 Shell finding 4: Sync now that completes shows the success notice "Synced." (closes on its own); a failed one shows only the error notice', async () => {
+    localStorage.clear();
+    const auth = new FakeAuth();
+    auth.nextSignIn = 'uA';
+    const { fixture, sync, notices, remote } = realService(auth, new FakeFirestore());
+    await fixture.whenStable();
+    await sync.signInWithGoogle();
+    await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
+    const notify = vi.spyOn(sync, 'notify');
+    await openMenu(fixture);
+    menuButton('Sync now')!.click();
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith('Synced.', 'success'));
+    expect(SYNCED_NOTICE).toBe('Synced.');
+    expect(noticeOptions('success').duration).toBeGreaterThan(0);
+    // Offline right after a sync: the status never says "Synced" (H-1420 Shell finding 1).
+    expect(sync.status().kind).toBe('synced');
+    sync.online.set(false);
+    expect(sync.statusParts().line).toBe('Offline. Changes are saved on this device.');
+    expect(sync.statusLine()).not.toMatch(/Synced/);
+    sync.online.set(true);
+    // A failed sync: the engine's error notice, no "Synced.".
+    notify.mockClear();
+    notices.length = 0;
+    remote.pullError = 'unknown';
+    await sync.syncNowFromMenu();
+    await fixture.whenStable();
+    expect(notify).not.toHaveBeenCalledWith('Synced.', 'success');
+    expect(notices.map(([m]) => m)).not.toContain('Synced.');
+    expect(sync.status().kind).not.toBe('synced');
+    localStorage.clear();
+  });
 
   const allLocalStorage = () =>
     Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!)
@@ -645,7 +683,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
 
   const accountDoc = { schemaVersion: 1, createdAt: 1, updatedAt: 1, syncedAt: 1, lastClientVersion: 'x' };
 
-  it('AC 53 SYNC-003 the first line reads "Signed in as {email}" above the status, as text; SYNC-100 the address is written nowhere', async () => {
+  it('AC 53 SYNC-003 / H-1420 SHELL-C2 the first line is the email address alone (no "Signed in as") above the status, as text; SYNC-100 the address is written nowhere', async () => {
     localStorage.clear();
     const db = new FakeFirestore();
     const auth = new FakeAuth();
@@ -660,7 +698,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
 
     const first = panel().firstElementChild as HTMLElement;
     expect(first.tagName.toLowerCase()).toBe('p');
-    expect(text(first)).toBe('Signed in as rj@example.com');
+    expect(text(first)).toBe('rj@example.com');
     expect(first.hasAttribute('tabindex')).toBe(false);
     expect(first.hasAttribute('role')).toBe(false);
     expect(first.classList.contains('mat-mdc-menu-item')).toBe(false);
@@ -691,7 +729,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     await sync.signInWithGoogle();
     await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
     await openMenu(fixture);
-    expect(text(panel().firstElementChild!)).toBe('Signed in as rj@example.com');
+    expect(text(panel().firstElementChild!)).toBe('rj@example.com');
 
     const close = async () => {
       document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
@@ -702,16 +740,16 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     await close();
     auth.email = 'other@example.com'; // Auth now reports another address; nothing in the app was told
     await openMenu(fixture);
-    expect(text(panel().firstElementChild!)).toBe('Signed in as other@example.com');
+    expect(text(panel().firstElementChild!)).toBe('other@example.com');
 
     await close();
     auth.email = null;
     await openMenu(fixture);
-    expect(text(panel())).not.toContain('Signed in as');
+    expect(text(panel())).not.toContain('@example.com');
     expect(panel().firstElementChild!.getAttribute('role')).toBe('status');
   });
 
-  it('AC 53 when Auth reports no address there is no "Signed in as" line and the menu starts with the status', async () => {
+  it('AC 53 when Auth reports no address there is no address line and the menu starts with the status', async () => {
     const auth = new FakeAuth();
     auth.email = null;
     const { fixture, sync } = realService(auth, new FakeFirestore());
@@ -719,7 +757,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     await sync.signInWithGoogle();
     await vi.waitFor(() => expect(sync.status().kind).toBe('synced'));
     await openMenu(fixture);
-    expect(text(panel())).not.toContain('Signed in as');
+    expect(panel().querySelector('.identity')).toBeNull();
     const first = panel().firstElementChild as HTMLElement;
     expect(first.getAttribute('role')).toBe('status');
     expect(document.querySelector('.mat-mdc-menu-panel')!.getAttribute('aria-describedby')).toBe(first.id);
@@ -809,7 +847,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
       ? "Some data couldn't be deleted. Try again."
       : opts.online
         ? 'Synced at 9:41 AM'
-        : 'Offline, changes are saved on this device';
+        : 'Offline. Changes are saved on this device.';
     TestBed.configureTestingModule({
       imports: [AccountMenu],
       providers: [
@@ -845,7 +883,7 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
   it("H-110 / SYNC-151 / AC 72 normal: [identity, status] / [Sync now] / [Account Information, Privacy notice, What's new] / [Sign out], no Theme (v0.17.0), 3 dividers, none leading, trailing or doubled", async () => {
     const l = await stubMenu({ deletion: null, online: true, email: 'rj@example.com' });
     expect(l).toEqual([
-      'text:Signed in as rj@example.com',
+      'text:rj@example.com',
       'text:Synced, 9:41 AM',
       'divider',
       'item:Sync now',
@@ -882,12 +920,11 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     expectCleanDividers(l);
   });
 
-  it("H-110 / SYNC-081 offline: You're offline. is right under the status, above the first divider; Sign out is last", async () => {
+  it("H-110 / SYNC-081 / H-1420 S15 offline: the one status line \"Offline. Changes are saved on this device.\" sits above the first divider, with no \"You're offline.\"; Sign out is last", async () => {
     const l = await stubMenu({ deletion: null, online: false, email: 'rj@example.com' });
     expect(l).toEqual([
-      'text:Signed in as rj@example.com',
-      'text:Offline, changes are saved on this device',
-      "text:You're offline.",
+      'text:rj@example.com',
+      'text:Offline. Changes are saved on this device.',
       'divider',
       'item:Sync now',
       'divider',
@@ -902,7 +939,8 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
 
   it('H-110 offline during a deletion keeps the same clean grouping', async () => {
     const l = await stubMenu({ deletion: { canCancel: true }, online: false, email: null });
-    expect(l[1]).toBe("text:You're offline.");
+    expect(l[1]).toBe('divider'); // H-1420 S15: no "You're offline." line
+    expect(l).not.toContain("text:You're offline.");
     expectCleanDividers(l);
   });
 
@@ -1037,11 +1075,11 @@ describe('AccountMenu status text (SPEC-010 SYNC-084, H-1219: exact names)', () 
   }
 
   it('SYNC-084: a status that ends in a full stop gets no comma before the chip ("...Try again. 43 changes not synced yet")', async () => {
-    const msg = "Couldn't sync. Your changes are saved on this device. Try again.";
+    const msg = "Couldn't sync. Try again.";
     expect(await statusFor({ kind: 'error', message: msg, pendingCount: 43 })).toBe(`${msg}43 changes not synced yet`) // the visible gap is CSS (.gap), added to Chrome's name by the e2e check;
   });
 
-  it('SYNC-084: a status without a full stop keeps the comma, and the second line reads in lowercase ("Offline, changes are saved on this device, 2 changes not synced yet")', async () => {
-    expect(await statusFor({ kind: 'offline', pendingCount: 2 } as SyncStatus)).toBe('Offline, 2 changes not synced yet, changes are saved on this device');
+  it('SYNC-084 / H-1420 S15: the offline status is one sentence line, so the chip follows with no comma ("Offline. Changes are saved on this device.2 changes not synced yet")', async () => {
+    expect(await statusFor({ kind: 'offline', pendingCount: 2 } as SyncStatus)).toBe('Offline. Changes are saved on this device.2 changes not synced yet');
   });
 });

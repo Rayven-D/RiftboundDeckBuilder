@@ -99,11 +99,15 @@ export class FriendSpacePage {
     const v = this.view();
     return v ? friendViewToStores(v) : null;
   });
-  /** FRND-067 (b): the name from the view, else the friend edge, else "this player". */
-  protected readonly name = computed(
-    () => this.view()?.username || this.friends.friends().find((f) => f.uid === this.uid())?.username || FRIEND_TEXT.unknownName,
+  /** FRND-067 (b): the name from the view, else the friend edge; null when nothing knows it (a stranger, signed out). */
+  protected readonly knownName = computed(
+    () => this.view()?.username || this.friends.friends().find((f) => f.uid === this.uid())?.username || null,
   );
+  /** The name in the sections' own sentences (they only show once the view, and so the name, is there). */
+  protected readonly name = computed(() => this.knownName() ?? FRIEND_TEXT.unknownName);
   protected readonly initial = computed(() => usernameInitial(this.name()));
+  /** F8 / Friends finding 5 (H-1423): signed in with a username, and the server says this is not a friend. */
+  protected readonly notFriends = computed(() => this.gate.open() && this.hasUsername() && this.state().error === 'not-friends');
   protected readonly asOf = computed(() => {
     const v = this.view();
     return v ? FRIEND_TEXT.asOf(asOfTime(v.asOf)) : null;
@@ -142,7 +146,9 @@ export class FriendSpacePage {
       const section = this.section();
       const page =
         section === 'deck' ? (this.deckName() ?? FRIEND_TEXT.decks) : section === 'decks' ? FRIEND_TEXT.decks : section === 'wishlist' ? FRIEND_TEXT.wishlist : FRIEND_TEXT.collection;
-      this.title.setTitle(pageTitle(this.name(), page));
+      // F8 (H-1423): the breadcrumb reads "Not a friend" for a stranger; an unknown name is left out (no "this player").
+      if (this.notFriends()) this.title.setTitle(pageTitle(FRIEND_TEXT.notAFriend));
+      else this.title.setTitle(pageTitle(this.knownName() ?? '', page));
     });
     void this.loadCards();
   }

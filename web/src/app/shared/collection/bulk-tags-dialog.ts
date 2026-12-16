@@ -10,7 +10,6 @@ import {
   type BulkPick,
   TAG_TEXT,
   bulkCount,
-  bulkLine,
   bulkOnLine,
   bulkOnOption,
   bulkPrimary,
@@ -62,7 +61,6 @@ let seq = 0;
   imports: [DialogShell, MatButton, MatIconButton, MatDialogClose, Icon],
   template: `
     <app-dialog-shell [title]="title">
-      <p class="lead">{{ line }}</p>
       <fieldset class="mode">
         <legend class="label">{{ text.whatToDo }}</legend>
         <div role="radiogroup" class="radios" [attr.aria-label]="text.whatToDo">
@@ -192,11 +190,6 @@ let seq = 0;
     </app-dialog-shell>
   `,
   styles: `
-    .lead {
-      margin: 0 0 var(--space-3);
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
-    }
     .mode {
       margin: 0 0 var(--space-3);
       padding: 0;
@@ -404,7 +397,6 @@ export class BulkTagsDialog {
   private readonly targets = [...new Set(this.data.targets)];
   private readonly n = this.targets.length;
   protected readonly title = bulkTitle(this.n);
-  protected readonly line = bulkLine(this.n, this.data.copies);
   protected readonly modes: { value: BulkMode; label: string }[] = [
     { value: 'add', label: BULK_TAG_TEXT.add },
     { value: 'remove', label: BULK_TAG_TEXT.remove },

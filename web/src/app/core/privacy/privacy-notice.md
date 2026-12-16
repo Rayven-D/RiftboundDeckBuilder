@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated 2026-12-13
+Last updated 2026-12-15
 
 ## Who we are
 
@@ -22,7 +22,7 @@ you send a friend request to or who sends you one;
 - your friends list and your friend requests (who you asked, and who asked you);
 - what you chose to hide from friends (decks, folders and cards);
 - trades you propose, receive, accept or decline with a friend: the cards in them and their status.
-- the times you locked decks, timestamps of changes, and the version of the app that last wrote your data.
+- the times you locked decks, timestamps of changes, the version of the app that last wrote your data, and the latest What's new update you've seen.
 
 Your username, tag labels, deck names and notes are free text that you control. Please do not put personal information in them.
 

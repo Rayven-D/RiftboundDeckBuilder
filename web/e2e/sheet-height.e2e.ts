@@ -189,7 +189,9 @@ test('OWN-163 (a) / SPEC-005 AC 92 / SEARCH-065 (a): at 390 x 844 every tall she
   // H-1112: the button opens the Add menu (SPEC-007 COLL-131); its Paste item opens the dialog (COLL-134 (a)).
   await page.goto('/collection');
   await page.getByRole('button', { name: 'Add to your collection' }).first().click();
-  await page.getByRole('menuitem', { name: 'Paste' }).click();
+  // H-1421 (COPY-094 v0.8: no migration notice without decks): the offline "Couldn't sync" snackbar can sit over the menu
+  // at 390, so the item is picked with the keyboard; this test measures the sheet, not the menu.
+  await page.getByRole('menuitem', { name: 'Paste' }).press('Enter');
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Add to your collection' })).toBeVisible();
   tops['Add to your collection'] = await expectTall(page, 'Add to your collection');
   await expect(page.locator('.import-deck-panel .dialog-sheet-handle')).toHaveCount(0);

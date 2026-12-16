@@ -169,7 +169,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     row(h, 'main', 'lightning rush').querySelector<HTMLButtonElement>('button[aria-label="Remove one Lightning Rush"]')!.click();
     await settle(h);
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush', 'Gust']);
-    expect(text(q(h, '.unsaved'))).toBe('Unsaved changes');
+    expect(text(q(h, '.unsaved'))).toBe('Unsaved');
     expect(await stored()).toEqual(before); // DECK-111: nothing written before Save
     q(h, 'button.save')!.click();
     await settle(h);
@@ -192,11 +192,11 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(backend.get(`${STORAGE_KEYS.deckPrefix}${ID}`)).toBe(before);
   });
 
-  it('SPEC-006 AC 44 (DECK-112, 117): a 4th copy is ×4, the verdict reads "Not legal in Standard today", Save works with no extra step', async () => {
+  it('SPEC-006 AC 44 (DECK-112, 117): a 4th copy is ×4, the verdict reads "Not legal in Standard", Save works with no extra step', async () => {
     const h = await setup(EDIT);
     await add(h, 'lightning rush');
     expect(text(row(h, 'main', 'lightning rush').querySelector('.qty'))).toBe('4');
-    expect(text(q(h, '.verdict [role="status"]'))).toBe('Not legal in Standard today');
+    expect(text(q(h, '.verdict [role="status"]'))).toBe('Not legal in Standard');
     const problems = q(h, 'button[aria-controls="editor-problems"]')!;
     problems.click();
     await settle(h);
@@ -214,7 +214,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(rowNames(h, 'runes')).toEqual(['Calm Rune']);
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush', 'Kennen, Storm of Shuriken', 'Mystery Card']);
     expect(rowNames(h, 'champion')).toEqual([]);
-    expect(text(q(h, '#zone-champion')!.parentElement!.querySelector('.empty-zone'))).toBe('No cards yet');
+    expect(q(h, '#zone-champion')!.parentElement!.querySelector('.empty-zone')).toBeNull(); // H-1422 EDIT-C1
 
     row(h, 'battlefields', 'zaun warrens').querySelector<HTMLButtonElement>('button.more')!.click();
     await settle(h);
@@ -263,7 +263,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     const router = TestBed.inject(Router);
     const nav = router.navigateByUrl('/collection');
     await tick(h);
-    expect(dialogTitle()).toBe('Discard your changes to Kennen Tempo?');
+    expect(dialogTitle()).toBe('Discard changes?');
     // Keep editing is first and focused by default
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).map(text);
     expect(buttons).toEqual(['Keep editing', 'Discard changes']);
@@ -292,7 +292,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(dirty.defaultPrevented).toBe(true);
     q(h, 'button.discard')!.click();
     await tick(h);
-    expect(dialogTitle()).toBe('Discard your changes to Kennen Tempo?');
+    expect(dialogTitle()).toBe('Discard changes?');
     dialogButton('Discard changes').click();
     await tick(h);
     await settle(h);
@@ -314,13 +314,13 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(edit.getAttribute('aria-disabled')).toBeNull();
     edit.click();
     await settle(h);
-    expect(snack()).toBe("Can't edit cards. This deck is locked.");
+    expect(snack()).toBe('Deck is locked.');
     expect(url()).toBe(`/decks/${ID}`);
     await closeOverlays();
     await h.navigateByUrl(EDIT);
     await settle(h);
     expect(url()).toBe(`/decks/${ID}`);
-    expect(snack()).toBe("Can't edit cards. This deck is locked.");
+    expect(snack()).toBe('Deck is locked.');
   });
 
   it('SPEC-006 AC 47 (DECK-123): locked on another device while the draft is open → Save is refused and the draft stays', async () => {
@@ -373,13 +373,22 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     await settle(h);
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
+    // H-1422 EDIT-C1 / EDIT-C2: no "No cards yet" zone messages and no "Start with a Legend or any card." card.
     for (const z of ['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard']) {
-      expect(text(q(h, `#zone-${z}`)!.parentElement!.querySelector('.empty-zone'))).toBe('No cards yet');
+      expect(q(h, `#zone-${z}`)!.parentElement!.querySelector('.empty-zone')).toBeNull();
     }
+    expect(text(root(h))).not.toContain('No cards yet');
+    expect(text(root(h))).not.toContain('Start with a Legend or any card.');
+    // Editor finding 3: an empty new deck shows no verdict and no Problems toggle until a card is added.
+    expect(q(h, '.verdict')).toBeNull();
+    expect(q(h, 'button[aria-controls="editor-problems"]')).toBeNull();
+    // I1 / Editor finding 4: Save stays aria-disabled with an empty deck, with no "Add at least one card to save." line.
     const save = q(h, 'button.save')!;
     expect(save.getAttribute('aria-disabled')).toBe('true');
-    expect(text(q(h, '#' + save.getAttribute('aria-describedby')))).toBe('Add at least one card to save.');
+    expect(save.hasAttribute('aria-describedby')).toBe(false);
+    expect(text(root(h))).not.toContain('Add at least one card to save.');
     await add(h, 'kennen heart of the tempest');
+    expect(q(h, '.verdict')).not.toBeNull();
     expect(text(q(h, 'h1'))).toBe('Kennen, Heart of the Tempest');
     q(h, 'button[aria-label="Rename deck"]')!.click();
     await settle(h);
@@ -398,6 +407,14 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(url()).toBe(`/decks/${id}`);
     expect(snack()).toBe('Deck saved.');
     expect(await stored(id)).toMatchObject({ name: 'Storm test', sourceFormat: 'manual', source: { kind: 'user', text: null, url: null }, format: 'standard', notes: '' });
+    // H-1422 Editor finding 9: a deck built in the editor has no "Imported" source line (detail and tile).
+    expect(q(h, '.meta-line .source')).toBeNull();
+    expect(text(q(h, '.meta-line'))).not.toContain('Imported');
+    await h.navigateByUrl('/decks');
+    await settle(h);
+    const tile = qa(h, 'app-deck-tile').find((t) => text(t.querySelector('.name-text')) === 'Storm test')!;
+    expect(tile.querySelector('.source')).toBeNull();
+    expect(text(tile)).not.toContain('Imported');
   });
 
   it('SPEC-006 AC 49 (DECK-120, DECK-124): Discard on a New deck returns to Decks and writes nothing', async () => {
@@ -472,7 +489,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(qa(h, '.format-chip')).toHaveLength(0);
     expect(q(h, '.verdict')).toBeNull();
     expect(q(h, '.format-select')).not.toBeNull();
-    expect(text(q(h, '.unsaved'))).toBe('Unsaved changes');
+    expect(text(q(h, '.unsaved'))).toBe('Unsaved');
     q(h, 'button.save')!.click();
     await settle(h);
     const after = await stored();
@@ -482,7 +499,8 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
 
   it('DECK-110: an unknown deck id shows the not-found page; a read-only (newer) deck goes to Deck detail', async () => {
     const h = await setup('/decks/0b7c0000-0000-4000-8000-0000000000ff/edit');
-    expect(text(q(h, 'h1'))).toBe("This deck isn't in your decks");
+    expect(text(q(h, 'h1'))).toBe('Deck not found'); // H-1422 E8
+    expect(q(h, 'app-empty-state a, app-empty-state button')).toBeNull();
     await closeOverlays();
     TestBed.resetTestingModule();
     const newer = { ...kennen1(), schemaVersion: 2 } as unknown as UserDeck;

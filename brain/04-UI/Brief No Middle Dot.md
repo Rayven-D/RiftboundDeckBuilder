@@ -10,6 +10,8 @@ tags: [ui, brief, rj-requested, copy, typography]
 
 # Brief No Middle Dot: remove the `·` separator from the UI
 
+> **H-1420 (RJ 2026-12-13, "Bugs + all copy as proposed"):** strings in this note that changed since: the What's new meta line is the date only (no version number).
+
 ## Summary
 - **RJ decided (2026-12-11, chat, verbatim):** on the card dialog line "Origins (OGN) · #042 · Epic": "why are there so many dots?"; then "yeah i hate it. i want to remove it. run a session detached from here to remove it with the UI-engineer"; after seeing three ideas: **"Go with idea B (layout does the separating) i like those chips too"**.
 - **What idea B means:** chips, muted second lines and right alignment separate the parts. No glyph separates parts in page text. "|" is used only in browser tab titles, which are plain text.

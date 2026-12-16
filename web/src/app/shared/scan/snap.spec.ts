@@ -108,7 +108,7 @@ describe('SPEC-020 SCAN-020 edit distance and matching', () => {
   it('AC 4 OGN • 299*/298 is OGN-299*/298 (Daughter of the Void, overnumbered)', () => {
     const r = snap('OGN • 299*/298');
     expect(r.printing?.code).toBe('OGN-299*/298');
-    expect(r.printing?.name).toBe('Daughter of the Void');
+    expect(r.printing?.name).toBe("Kai'Sa, Daughter of the Void");
     expect(r.printing?.variant).toBe('overnumbered');
   });
 
@@ -123,7 +123,7 @@ describe('SPEC-020 SCAN-020 edit distance and matching', () => {
     for (const raw of ['SFD 203/2', 'SFD 203']) {
       const r = snap(raw);
       expect(r.printing?.code).toBe('SFD-203/221');
-      expect(r.printing?.name).toBe('Battle Mistress');
+      expect(r.printing?.name).toBe('Sivir, Battle Mistress');
       expect(r.partial).toBe(true);
       expect(r.top.map((t) => t.printing.code)).not.toContain('SFD-T03');
     }
@@ -169,7 +169,7 @@ describe('SPEC-020 SCAN-024 names', () => {
     expect(top('N B gear\nSanctum Conservator\nWhen you play a card')).toBe('Sanctum Conservator');
     expect(top('Jinx\nDEMOLITIONIST')).toBe('Jinx, Demolitionist');
     expect(top('a ee ss\n!! r')).toBeNull();
-    expect(top('LEGEND SIVIR\nBattle Mistress')).toBe('Battle Mistress');
+    expect(top('LEGEND SIVIR\nBattle Mistress')).toBe('Sivir, Battle Mistress');
   });
 
   it('SCAN-024 / AC 8 a bare champion name (LEGEND SIVIR) matches no card by itself', () => {
@@ -184,7 +184,7 @@ describe('SPEC-020 SCAN-024 names', () => {
 
   it('AC 7 "Heraid of the Arcane" is at least 0.8 similar to Herald of the Arcane', () => {
     const m = matchNames('Heraid of the Arcane', names())[0];
-    expect(m.card.name).toBe('Herald of the Arcane');
+    expect(m.card.name).toBe('Viktor, Herald of the Arcane');
     expect(m.score).toBeGreaterThanOrEqual(0.8);
   });
 

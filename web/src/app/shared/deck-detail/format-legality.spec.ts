@@ -20,12 +20,12 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
       const fof = view.sections.flatMap((s) => s.cards).find((c) => c.cardKey === 'fight or flight')!;
       return banText(fof.banStatus);
     };
-    expect(banOf('standard')).toBe('Banned since Mar 31, 2026');
+    expect(banOf('standard')).toBe('Banned');
 
     const two = deckFormats(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, '2v2', FORMAT_TODAY);
     expect(two.main.name).toBe('2v2');
     expect(two.main.verdict).toBe('legal');
-    expect(two.main.label).toBe('Legal in 2v2 as of Nov 28, 2026');
+    expect(two.main.label).toBe('Legal in 2v2');
     expect(two.chips.map((c) => c.text)).toEqual(['Standard: not legal']);
     expect(banOf('2v2')).toBeNull();
   });
@@ -36,7 +36,7 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(chip.buttonLabel).toBe('Standard: not legal. Open rule check for Standard');
     expect(chip.ruleCheck!.title).toBe('Rule check: Standard');
     expect(chip.ruleCheck!.banned).toEqual([{ text: 'Fight or Flight, banned since Mar 31, 2026', zone: 'Main Deck', upcoming: false }]);
-    expect(chip.ruleCheck!.failed).toEqual(['Fight or Flight is banned in Standard as of Nov 28, 2026 (First bans, effective Mar 31, 2026).']);
+    expect(chip.ruleCheck!.failed).toEqual(['Fight or Flight is banned.']);
     expect(chip.ruleCheck!.notices).toEqual([]);
     expect(two.main.ruleCheck.title).toBe('Rule check: 2v2');
     expect(two.main.ruleCheck.notices).toEqual([]);
@@ -77,7 +77,7 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(banText(data)).toBe('Banned');
     const rc = formatLegality(FORMAT_DATA, FORMAT_CATALOG, deck, '2v2', FORMAT_TODAY).ruleCheck;
     expect(rc.banned).toEqual([{ text: 'Stealthy Pursuer, banned', zone: 'Main Deck', upcoming: false }]);
-    expect(rc.failed).toContain('Stealthy Pursuer is banned in 2v2 as of Nov 28, 2026.');
+    expect(rc.failed).toContain('Stealthy Pursuer is banned.');
 
     const early = computeDeckOwnership(deck, { status: 'unavailable' }, FORMAT_CATALOG, FORMAT_DATA.bans, '2026-11-20');
     const cards = early.sections.flatMap((s) => s.cards);
@@ -85,7 +85,7 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(banStatus(FORMAT_DATA.bans, 'stealthy pursuer', '2v2', 'global', '2026-11-20')).toEqual({ status: 'unknown' });
     const earlyCheck = formatLegality(FORMAT_DATA, FORMAT_CATALOG, deck, '2v2', '2026-11-20').ruleCheck;
     expect(earlyCheck.banned).toEqual([]);
-    expect(earlyCheck.notChecked).toContain("The 2v2 ban list before Nov 23, 2026 isn't known.");
+    expect(earlyCheck.notChecked).toContain('Ban list before Nov 23 unknown.'); // H-1422 E14
     // The "ban list couldn't load" reason is only for missing ban data, not for coverage.
     expect(earlyCheck.notChecked.join(' ')).not.toMatch(/couldn't load/);
   });
@@ -110,16 +110,16 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     const before = structuredClone(deck);
     const f = deckFormats(FORMAT_DATA, FORMAT_CATALOG, deck, deck.format, FORMAT_TODAY);
     expect(f.main.verdict).toBe('illegal');
-    expect(f.main.ruleCheck.failed).toEqual([`${YI} is banned in 2v2 as of Nov 28, 2026.`]);
+    expect(f.main.ruleCheck.failed).toEqual([`${YI} is banned.`]);
     expect(f.chips.map((c) => c.text)).toEqual(['Standard: legal']);
     expect(deck).toEqual(before);
   });
 
-  it('LEGAL-016 / LEGAL-019a (H-1119): on the live snapshot the 2v2 Rule check lists Wuju Bladesman (Master Yi Legend) as banned on 2026-11-28', () => {
+  it('LEGAL-016 / LEGAL-019a (H-1119): on the live snapshot the 2v2 Rule check lists Master Yi, Wuju Bladesman (the Legend, H-1412 display name) as banned on 2026-11-28', () => {
     const live = catalogFromSnapshot(committedSnapshot as unknown as CardSnapshotFile)!;
     const deck = { ...FORMAT_DECK, format: '2v2' as const, legend: { cardKey: 'wuju bladesman', name: 'Wuju Bladesman', qty: 1 }, main: [], sideboard: [], runes: [], battlefields: [] };
     const f = deckFormats(FORMAT_DATA, live, deck, '2v2', FORMAT_TODAY);
-    expect(f.main.ruleCheck.banned).toEqual([{ text: 'Wuju Bladesman, banned', zone: 'Legend', upcoming: false }]);
-    expect(f.main.ruleCheck.failed).toContain('Wuju Bladesman is banned in 2v2 as of Nov 28, 2026.');
+    expect(f.main.ruleCheck.banned).toEqual([{ text: 'Master Yi, Wuju Bladesman, banned', zone: 'Legend', upcoming: false }]);
+    expect(f.main.ruleCheck.failed).toContain('Master Yi, Wuju Bladesman is banned.');
   });
 });

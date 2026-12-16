@@ -85,7 +85,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
     const r = resolve('3 Fury Rnue OGN 007/298');
     expect(r.cards).toEqual({ 'fury rune': { quantity: 3, byPrinting: { 'OGN-007/298': 3 } } });
     expect(r.toPick).toEqual([]);
-    expect(r.notes).toEqual([{ line: 1, message: `OGN 007/298 is Fury Rune; "Fury Rnue" isn't a card name, so the code was used.`, code: 'PRINTING_NAME_MISMATCH' }]);
+    expect(r.notes).toEqual([{ line: 1, message: `Used code OGN 007/298.`, code: 'PRINTING_NAME_MISMATCH' }]);
   });
 
   it('AC 32 / IMP-069 / IMP-067: unknown OGN 999 uses the name (line 1) or leaves a code-only line out (line 2); OGN-007z uses the base printing with a note (line 3)', () => {
@@ -166,7 +166,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
       '1,Fury Rune OGN 007a/298',
       '999,Gust',
       '201,Gust',
-      '1,Heart of the Tempest VEN 197/166',
+      '1,"Kennen, Heart of the Tempest VEN 197/166"',
     ];
 
     it('AC 35: the file holds exactly the AC rows in printingSortKey order, with no Tags column', () => {
@@ -186,7 +186,7 @@ describe('SPEC-003 ACs 29 to 35 on F1 (IMP-064 to IMP-070, IMP-055)', () => {
         '1 Fury Rune OGN 007a/298',
         '999 Gust',
         '201 Gust',
-        '1 Heart of the Tempest VEN 197/166',
+        '1 Kennen, Heart of the Tempest VEN 197/166',
       ]);
       expect(result.issues).toEqual([]);
       expect(result.entries.map((e) => e.printing?.text ?? null)).toEqual(['OGN 007/298', null, 'OGN 007a/298', null, null, 'VEN 197/166']);

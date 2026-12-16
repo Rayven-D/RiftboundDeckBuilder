@@ -33,7 +33,8 @@ import {
   writeCameraId,
 } from './scan-camera';
 import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
-import { JobPlanner } from './scan-jobs';
+import { JobPlanner, type Job, type PlanInput } from './scan-jobs';
+import { filterOf } from './scan-decider';
 import {
   SCAN_LIST_PREFIX,
   ScanListStore,
@@ -81,9 +82,9 @@ class MemoryStorage {
 
 describe('SPEC-020 SCAN-100 tuned values', () => {
   it('AC 29 / SCAN-100 the tuned values exist in one named constants object and equal the table (not user settings)', () => {
-    expect(SCAN_TUNING.pauseMs).toBe(3500);
+    expect(SCAN_TUNING.pauseMs).toBe(3000); // RJ Q27
     expect(SCAN_TUNING.guideHeightShare).toBe(0.55);
-    expect(SCAN_TUNING.camera).toEqual({ width: 3840, height: 2160 }); // SCAN-103: no zoom
+    expect(SCAN_TUNING.camera).toEqual({ width: 2560, height: 1440, frameRate: 15 }); // SCAN-032 0.3.0; SCAN-103: no zoom
     expect(SCAN_TUNING.codeTextPx).toBe(32);
     expect(SCAN_TUNING.nameTextPx).toBe(32);
     expect(SCAN_TUNING.minSharpness).toBe(15);
@@ -148,12 +149,24 @@ describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
     expect(turnedCrop({ x: 0, y: 0, w: 1, h: 1 }, 'cw')).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
-  it('SCAN-032 tracking: the code spot padded 40 % of the text height above and below and 15 % of its length at the ends', () => {
+  it('SCAN-032, SCAN-100 tracking: the code spot padded one text height above and below (H-1564; was 40 %) and 15 % of its length at the ends', () => {
     const t = tightFraction({ x: 0.1, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu', misses: 0 }, 'up');
     expect(t.x).toBeCloseTo(0.1 - 0.045, 6);
-    expect(t.y).toBeCloseTo(0.9 - 0.008, 6);
+    expect(t.y).toBeCloseTo(0.9 - 0.02, 6);
     expect(t.w).toBeCloseTo(0.3 + 0.09, 6);
-    expect(t.h).toBeCloseTo(0.02 + 0.016, 6);
+    expect(t.h).toBeCloseTo(0.02 + 0.04, 6);
+  });
+
+  it('SCAN-032 / SPEC-020 AC 61 (H-1564): the tracked spot still holds the whole code after the card moved 2 % of the box (1 % one way when found, 1 % the other when read), upright and turned', () => {
+    const textH = 0.021; // the fake card's code line as tracked, as a fraction of the box
+    const up = tightFraction({ x: 0.1, y: 0.93, w: 0.3, h: textH, textH, bin: 'otsu', misses: 0 }, 'up');
+    const turned = tightFraction({ x: 0.93, y: 0.1, w: textH, h: 0.3, textH, bin: 'otsu', misses: 0 }, 'cw');
+    for (const move of [-0.02, 0.02]) {
+      expect(up.y).toBeLessThan(0.93 + move);
+      expect(up.y + up.h).toBeGreaterThan(0.93 + textH + move);
+      expect(turned.x).toBeLessThan(0.93 + move);
+      expect(turned.x + turned.w).toBeGreaterThan(0.93 + textH + move);
+    }
   });
 
   it('SCAN-031 a box read on a turned crop maps back to the stream (canvasBoxToStream undoes the turn)', () => {
@@ -252,6 +265,44 @@ describe('SPEC-020 the job rotation (SCAN-024, SCAN-031, SCAN-032)', () => {
     const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu' as const, misses: 0 };
     expect(p.plan({ ...base, tracked: { up: tr } })[0]).toEqual({ kind: 'tight', o: 'up' });
     expect(p.plan({ ...base, tracked: { up: { ...tr, misses: 1 } } })[0].kind).toBe('band');
+  });
+
+  /** The filter a code job reads with (SCAN-022 0.3.1: `otsu` and `flip` are one), null for a name job. */
+  const filterOfJob = (j: Job, tracked: PlanInput['tracked']) =>
+    j.kind === 'name' ? null : filterOf(j.kind === 'tight' ? tracked[j.o]!.bin : j.bin);
+
+  it('SCAN-022, SCAN-113 (c) / SPEC-020 Open question 34 (d): in the rest the plan is one job, and every 3 rest reads include both filters for the card in view, tracked or not, the name due or not', () => {
+    const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, misses: 0 };
+    for (const tracked of [{}, { up: { ...tr, bin: 'adapt' as const } }, { up: { ...tr, bin: 'otsu' as const } }, { up: { ...tr, bin: 'flip' as const } }])
+      for (const bandBin of [{}, { up: 'adapt' as const }, { up: 'otsu' as const }, { up: 'flip' as const }])
+        for (const nameDue of [false, true]) {
+          const p = new JobPlanner();
+          const input = { ...base, tracked, bandBin, nameDue, rest: true };
+          const jobs = Array.from({ length: 12 }, () => p.plan(input));
+          expect(jobs.every((j) => j.length === 1)).toBe(true);
+          for (let k = 0; k + 3 <= jobs.length; k += 3) {
+            const upFilters = new Set(jobs.slice(k, k + 3).flatMap(([j]) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
+            expect(upFilters).toEqual(new Set(['adapt', 'otsu']));
+          }
+        }
+  });
+
+  it('SCAN-113 (c) in the rest the third turn is still the rotating job: the turned bands and the name are read', () => {
+    const p = new JobPlanner();
+    const jobs = Array.from({ length: 36 }, () => p.plan({ ...base, nameDue: true, rest: true })[0]);
+    expect(jobs.some((j) => j.kind === 'name')).toBe(true);
+    const q = new JobPlanner();
+    const turned = Array.from({ length: 36 }, () => q.plan({ ...base, rest: true })[0]).filter((j) => j.kind === 'band' && j.o !== 'up');
+    expect(new Set(turned.map((j) => (j.kind === 'band' ? j.o : '')))).toEqual(new Set(['cw', 'ccw']));
+  });
+
+  it('SCAN-022 the burst still reads the card in view in both filters within a few ticks, tracked in one filter', () => {
+    for (const bin of ['adapt', 'otsu'] as const) {
+      const p = new JobPlanner();
+      const tracked = { up: { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin, misses: 0 } };
+      const filters = new Set(Array.from({ length: 5 }, () => p.plan({ ...base, tracked, bandBin: { up: bin } })).flat().flatMap((j) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
+      expect(filters).toEqual(new Set(['adapt', 'otsu']));
+    }
   });
 });
 
@@ -450,11 +501,25 @@ describe('SPEC-020 the camera (SCAN-002, SCAN-011, SCAN-013, SCAN-019, SCAN-070 
     expect(cameraAvailable(null)).toBe(false);
   });
 
-  it('AC 3 / AC 21 / AC 34 / SCAN-011, SCAN-103 the camera request is the rear camera, no audio, up to 3840 x 2160, with no zoom key', () => {
+  it('AC 3 / AC 21 / AC 34 / AC 66 / SCAN-011, SCAN-103, SCAN-032 the camera request is the rear camera, no audio, ideal 2560 x 1440 at ideal 15 frames a second, with no zoom key', () => {
     const c = cameraConstraints(null);
     expect(c.audio).toBe(false);
-    expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 3840 }, height: { ideal: 2160 } });
+    expect(c.video).toEqual({ facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 15 } });
     expect(JSON.stringify(cameraConstraints('tri'))).not.toContain('zoom');
+  });
+
+  it('AC 66 / SCAN-032 no exact or max value, no 3840 or 2160 and no zoom, for the default and a chosen camera; the unsized retry (SCAN-107) carries no width or height', () => {
+    for (const id of [null, 'tri']) {
+      const v = cameraConstraints(id).video as Record<string, unknown>;
+      expect(v['width']).toEqual({ ideal: 2560 });
+      expect(v['height']).toEqual({ ideal: 1440 });
+      expect(v['frameRate']).toEqual({ ideal: 15 });
+      const text = JSON.stringify(cameraConstraints(id));
+      for (const no of ['"max"', '3840', '2160', 'zoom']) expect(text).not.toContain(no);
+      expect(text.match(/"exact"/g)?.length ?? 0).toBe(id ? 1 : 0); // only the chosen camera's deviceId (SCAN-107)
+      const retry = cameraConstraints(id, false).video as Record<string, unknown>;
+      expect('width' in retry || 'height' in retry).toBe(false);
+    }
   });
 
   it('AC 34 / SCAN-103 the camera opens with one request and no zoom key; a denial is final', async () => {
@@ -702,7 +767,7 @@ describe('AC 38 / H-1255 #23 kept scan lists of an account that left (SCAN-004, 
 
 describe('H-1255 strings (SCAN-030, SCAN-101)', () => {
   it('AC 37 / H-1255 #20 / SCAN-030 the countdown never reads 0.0 s while the pause runs', () => {
-    expect(SCAN_TEXT.nextIn(3500)).toBe('Next card in 3.5 s');
+    expect(SCAN_TEXT.nextIn(SCAN_TUNING.pauseMs)).toBe('Next card in 3.0 s');
     expect(SCAN_TEXT.nextIn(40)).toBe('Next card in 0.1 s');
     expect(SCAN_TEXT.nextIn(0)).toBe('Next card in 0.1 s');
   });

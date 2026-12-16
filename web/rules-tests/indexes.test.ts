@@ -59,12 +59,13 @@ describe('firestore.indexes.json (SPEC-010 SYNC-115, SPEC-010 AC 23)', () => {
   });
 
   // ---- H-880 trades (SPEC-019 TRADE-161, TRADE-057) ----
-  it('TRADE-161 has exactly the two trades composite indexes (listener and History)', () => {
+  it('TRADE-161 has the two trades composite indexes (listener and History), plus H-1230 parties + status for the server open-trade queries', () => {
     const fields = (i: unknown) =>
       (i as { fields: { fieldPath: string; order?: string; arrayConfig?: string }[] }).fields.map(
         (f) => `${f.fieldPath}:${f.arrayConfig ?? f.order}`,
       );
     expect(file.indexes.map((i) => [(i as { collectionGroup: string }).collectionGroup, ...fields(i)])).toEqual([
+      ['trades', 'parties:CONTAINS', 'status:ASCENDING'],
       ['trades', 'parties:CONTAINS', 'status:ASCENDING', 'updatedAt:DESCENDING'],
       ['trades', 'parties:CONTAINS', 'status:ASCENDING', 'closedAt:DESCENDING'],
     ]);

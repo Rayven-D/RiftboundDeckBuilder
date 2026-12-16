@@ -590,3 +590,90 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-13 | H-1329 | spec-writer | opus | FAIL | try 1 | docs | L-011 |
 | 2026-12-13 | H-1328 | builder | opus | PASS | try 2 | — | L-007 |
 | 2026-12-13 | H-1329 | spec-writer | opus | PASS | try 2 | — | L-011 |
+| 2026-12-14 | H-1420 | builder | opus | FAIL | try 1 | pins, traceability, docs | L-001, L-007, L-011 |
+| 2026-12-14 | H-1420 | builder | opus | FAIL | try 2 | docs | L-001, L-007, L-011, L-019 |
+| 2026-12-14 | H-1420 | builder | opus | FAIL | try 3 | over-claim, spec-drift | L-001, L-011, L-014, L-019 |
+| 2026-12-14 | H-1420 | builder | opus | FAIL | try 4 | over-claim, spec-drift | L-001, L-011, L-014, L-019 |
+| 2026-12-14 | H-1420 | builder | opus | FAIL | try 5 | docs | L-001, L-011, L-014, L-019 |
+| 2026-12-14 | H-1420 | builder | opus | PASS | try 6 | none | L-001, L-011, L-014, L-019 |
+| 2026-12-14 | H-1470 | spec-writer | sonnet | PASS | try 1 | pins | L-001 |
+| 2026-12-14 | H-1471 | builder | sonnet | PASS | try 1 | — | L-003, L-007 |
+| 2026-12-14 | H-1412 | builder | opus | FAIL | try 1 | build, spec-drift, code | L-003, L-020 |
+| 2026-12-14 | H-1412 | builder | opus | FAIL | try 2 | traceability | L-003 |
+| 2026-12-14 | H-1413 | builder | opus | PASS | try 1 | — | L-029 |
+| 2026-12-14 | H-1414 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-14 | H-1415 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-14 | H-1416 | spec-writer | opus | FAIL | try 1 | docs, over-claim | L-011 |
+| 2026-12-14 | H-1412 | builder | opus | PASS | try 3 | — | L-029 |
+| 2026-12-14 | H-1416 | spec-writer | opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-14 | H-1480 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-14 | H-1481 | spec-writer | opus | PASS | try 1 | — | L-001, L-019 |
+| 2026-12-14 | H-1421 | builder | opus | FAIL | try 1 | test-fail, pins | L-024, L-001 |
+| 2026-12-14 | H-1421 | builder | opus | FAIL | try 2 | pins | L-001, L-024 |
+| 2026-12-14 | H-1421 | builder | sonnet | PASS | try 3 | — | — |
+| 2026-12-14 | H-1423 | builder | sonnet | FAIL | try 1 | pins, spec-drift | L-001 |
+| 2026-12-14 | H-1423 | builder | sonnet | FAIL | try 2 | pins | L-001 |
+| 2026-12-14 | H-1423 | builder | sonnet | PASS | try 3 | — | L-001 |
+| 2026-12-14 | H-1422 | builder | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-14 | H-1422 | builder | opus | PASS | try 2 | — | L-001, L-002, L-007, L-019 |
+| 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 2 | pins, spec-drift | L-001, L-011, L-014 |
+| 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | opus | FAIL | try 3 | pins, spec-drift | L-001, L-011, L-014 |
+| 2026-12-14 | UI sweep merge (H-1420..H-1423) | orchestrator | sonnet | PASS | try 4 | — | — |
+| 2026-12-14 | RJ fixes (card facts, Home hero, deck Keywords) | builder | opus | FAIL | try 1 | docs, pins | L-001, L-011 |
+| 2026-12-14 | RJ fixes (card facts, Home hero, deck Keywords) | builder | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1230 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-14 | H-1482 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1223 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1225 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1226 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1227 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1228 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1498 | spec-writer | sonnet | FAIL | try 1 | pins, spec-drift | L-001, L-011 |
+| 2026-12-14 | H-1482 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1223 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1225 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1226 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1227 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1228 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1498 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1499 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1500 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1241 | builder | sonnet | FAIL | try 1 | hygiene | L-030 |
+| 2026-12-14 | H-1241 | builder | orchestrator | PASS | try 2 | — | — |
+| 2026-12-14 | H-1258 | builder | sonnet | FAIL | try 1 | hygiene | L-030 |
+| 2026-12-14 | H-1258 | builder | orchestrator | PASS | try 2 | — | — |
+| 2026-12-14 | H-1313 | builder | sonnet | FAIL | try 1 | hygiene | L-030 |
+| 2026-12-14 | H-1313 | builder | orchestrator | PASS | try 2 | — | — |
+| 2026-12-14 | H-1325 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1326 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1327 | builder | opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-14 | H-1325 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1326 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1327 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1502 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-14 | H-1322 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-14 | H-1506 | spec-writer | opus | FAIL | try 1 | spec-drift, traceability | L-011 |
+| 2026-12-14 | H-1507 | builder | opus | FAIL | try 1 | traceability | L-007 |
+| 2026-12-15 | H-1506 | spec-writer | opus | PASS | try 2 | — | L-003 |
+| 2026-12-15 | H-1507 | builder | opus | PASS | try 2 | — | L-003 |
+| 2026-12-15 | H-1508 | spec-writer | opus | PASS | try 1 | — | L-003 |
+| 2026-12-15 | H-1580 | spec-writer | opus | PASS | try 1 | — | L-003 |
+| 2026-12-15 | H-1581 | spec-writer | opus | PASS | try 1 | — | L-003 |
+| 2026-12-15 | H-1582 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-14 | H-1560 | spec-writer | sonnet | FAIL | try 1 | docs | — |
+| 2026-12-14 | H-1560 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-14 | H-1561 | builder | opus | FAIL | try 1 | test-fail | L-027 |
+| 2026-12-14 | H-1561 | builder | opus | FAIL | try 2 | test-fail | L-027 |
+| 2026-12-14 | H-1563 | builder | opus | FAIL | try 1 | test-fail | L-027 |
+| 2026-12-15 | H-1561 | builder | opus | PASS | try 3 | — | — |
+| 2026-12-15 | H-1563 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1564 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1568 | spec-writer | opus | FAIL | try 1 | spec-drift | L-011, L-032 |
+| 2026-12-15 | H-1569 | builder | opus | FAIL | try 1 | spec-drift, test-fail | L-020, L-027, L-030 |
+| 2026-12-15 | H-1568 | spec-writer | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1569 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-15 | H-1571 | builder | opus | PASS | try 1 | — | L-027 |
+| 2026-12-15 | H-1572 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1573 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-15 | H-1574 | builder | opus | PASS | try 1 | — | — |

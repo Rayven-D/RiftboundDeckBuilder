@@ -174,7 +174,7 @@ describe('SPEC-010 SYNC-126 sync on a major action (H-667)', () => {
     await d.settle();
     expect(await d.stores.decks.get(deck.id)).not.toBeNull();
     expect(d.engine.pendingCount()).toBe(1);
-    expect(statusText(d.status)).toBe("Couldn't sync. Your changes are saved on this device. Try again. 1 change not synced yet");
+    expect(statusText(d.status)).toBe("Couldn't sync. Try again. 1 change not synced yet");
     expect(d.notices.length).toBe(notices);
     d.engine.majorAction(); // the next trigger pushes it
     await d.settle();

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.79
+version: 1.85
 ---
 # API Contracts
 
@@ -189,6 +189,16 @@ Notes for the UI:
   { printingId, field: 'cardTypeIds' | 'domainIds', riot: string[], used: string[] }[]`, sorted by `printingId` then `field`; a different
   order alone is not listed. `unmappedTypes` and `isChampionUnit: null` now follow the resulting `typeIds`. Snapshot shape and
   `schemaVersion` `'0.3'` unchanged; `data/cards.json` re-derived (39 RAD cards changed values).
+- **v1.80 (H-1412, RJ 2026-12-14):** new `PlayableCard.friendlyName: string | null`. Set only for Legends whose champion
+  name N is known (the `riotName` shared by every champion unit with the Legend's `championTag`; one shared function,
+  `legendChampionNames` in `services/src/domain/legend-names.ts`, also used by the CARD-039 lookup; mirrored in
+  `web/src/app/core/cards/name-key.ts`): `"<N>, <name>"` (`Evelynn, Agony's Embrace`, `Master Yi, Wuju Bladesman`). `null`
+  for every other card and for a Legend with no N. `name`, `riotName`, `subtitle` and `cardKey` are unchanged for every card.
+  New `IngestionReport.legendNoChampion: string[]`: `cardKey`s of Legends left without a `friendlyName`, sorted. The CARD-032
+  collision check also fails when a Legend's `nameKey(friendlyName)` equals another card's key (CARD-032 now says so, *default, proposed*, H-1416). Screens, messages and
+  exports (collection CSV, deck text) show `displayName(card) = friendlyName || name` (`web/src/app/core/cards/display-names.ts`);
+  name lookups (`GET /api/cards/:cardKey`, imports) and name search (CARD-038) accept either form. Snapshot `schemaVersion`
+  `'0.3'` unchanged; `data/cards.json` re-derived (only `friendlyName` added; 58 non-null, all Legends).
 
 ## Browser-side shared types (deck ownership engine, H-059)
 **Not an endpoint.** These run in the browser only (OWN-093): nothing here is sent to or served by
@@ -869,7 +879,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 - **Shared pure logic** (`shared/trade-plan.ts`, on the stored shapes with times in ms): `tradeAvailability(user, k, c)`, `visibleAvailability(user, k, c)` (FRND-050 minus visible locked copies; H-860's `buildFriendView()` should give the same counts), `offerShortLines()`, `planTradeAccept()` (TRADE-091 order, TRADE-092 Card Inbox, TRADE-093, TRADE-094 `applyArrivals` with no catalog, TRADE-095 S, TRADE-098 caps, receipts). `shared/trades.ts`: `parseSides`, `checkLineRules`, `sortLines`, `isSameExchange`, `swappedRevision`, `viewerSides`, `allowedReceive`, `offeredBefore`, `compactHistory`, `awaitingCount`, limits, `TRADE_ERROR_CODE`.
 - **Browser port** `TradesRemote` (`web/src/app/shared/trades/trades.ts`, implemented by `core/sync/adapters/trades-adapter.ts`): `watchOpen(uid)` (`trades` where `parties` array-contains uid, `status == 'pending'`, `orderBy updatedAt desc`), `getTrade(id)`, and `propose / counter / accept / decline / cancel`, which never throw (`TradeCallResult<T> = { ok: true, value } | { ok: false, code, details, client? }`). `TradeRow` = `TradeDoc<number> & { id }` (times in ms). `createFirebaseAdapters` returns `{ auth, remote, friends, trades }`; `SyncService.tradesRemote()`; `SyncService.flushForTrade()` → `'ok' | 'offline' | 'not-synced'` (TRADE-101: flush, then nothing pending).
 - **`TradesService`** (`web/src/app/core/trades/trades.service.ts`, started by the account menu): `open`, `awaitingMe`, `awaitingFriends`, `loaded`, `loadFailed`, `me` signals; `propose(NewTrade)` (returns `tradeId` for a retry), `counter(ref, offer)`, `accept(ref)` (flush, call, then `syncNow()`), `decline(ref)`, `cancel(ref)`, `get(id)`, `retry()`. Client failures: `{ ok: false, code: 'client', client: 'OFFLINE' | 'NOT_SYNCED' }`. Feeds `FriendsBadge.trades` (pending, awaiting me) and `FriendsService.openTrades`; runs one `syncNow()` when a trade leaves the open list as `accepted` and this device didn't accept it (TRADE-103).
-- **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)` and `(parties CONTAINS, status ASC, closedAt DESC)`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057).
+- **Rules and indexes:** `firestore.rules` H-880 block (TRADE-160); `firestore.indexes.json`: `trades (parties CONTAINS, status ASC, updatedAt DESC)`, `(parties CONTAINS, status ASC, closedAt DESC)`, and (H-1230) `(parties CONTAINS, status ASC)` for the open-trade queries in `trades.ts` / `trade-hooks.ts`, `history` and receipt `deltas` exempt from indexing, TTL on `trades.expireAt` and `tradeReceipts.expireAt` (TRADE-057). H-1230: `functions/test/firestore-indexes.test.ts` (`npm run test:indexes` in `functions/`, also in CI) fails with file and line when a query in `functions/src` or `web/src` has no usable index here.
 - **Sync safety** (H-881, SPEC-019 section H, TRADE-104…109): see "Trade receipts in the sync" below.
 
 ## Trade receipts in the sync (SPEC-019 TRADE-104…109; H-881)
@@ -1583,6 +1593,30 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
+- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+  - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
+    (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
+    = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
+    `PushChanges.account` is now `{ create, createdAt, updatedAt, lastClientVersion?, lastSeenRelease? }`: an `update()`
+    writes `updatedAt`, `syncedAt` and only the fields it carries (`lastClientVersion` when the build changed, SYNC-012;
+    `lastSeenRelease` after a dismissal), so one dismissal = one `update()` of three fields.
+  - **Rules:** `firestore.rules` `validAccount` / `validAccountUpdate` allow the optional key; `validSeenRelease(d)`:
+    absent, or a string `size() <= 16` matching `^0\.0\.[1-9][0-9]*$`. Not compared with the stored value.
+    **Deploy order:** rules before any client that writes it (a create with the key is denied by the old rules).
+  - **Sync log:** `StoredSyncLog.lastSeenRelease?: string | null` (cache; set in the first-sign-in completion, refreshed
+    by every read of the account, `mergeSeenRelease` keeps a newer pending value) and `lastSeenReleasePending?: true`
+    (pushed with the next push; not counted in `pendingCount`).
+  - **Engine:** `lastSeenRelease(): string | null`, `accountUid(): string | null` (the signed-in uid, or the linked uid
+    while the gate is open when the restore could not run), `markReleaseSeen(version)` (raises the cache at once, never
+    lowers, saves nothing when the stored log is no longer this account's, then `flush()` when online with a session), `EngineDeps.onSessionSynced()` (after every `syncNow` pass).
+  - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
+    `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
+  - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
+    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
+    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
+    calls `markReleaseSeen` on `beforeClosed`.
+
 ## Privacy notice (SPEC-010 SYNC-101, SYNC-103, SYNC-104, H-180)
 - **Notice text source (the one file the SYNC-101 checks scan):** `web/src/app/core/privacy/privacy-notice.md`, the
   text of [[Privacy Notice Draft]] "Proposed page text" with the **Confirm** markers and the notes for RJ removed
@@ -1617,7 +1651,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (SPEC-020 0.2.12 SCAN-001…107, SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229)
+## Camera card scan (as built: SPEC-020 0.4.0 SCAN-001…132; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1628,12 +1662,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   the unit test checks the folder name against `package.json`.
 - **Code:** `web/src/app/shared/scan/`: pure parts (`snap.ts` code parsing and snapping, `scan-decider.ts` lock rules,
   `scan-geometry.ts`, `image-ops.ts`, `scan-jobs.ts`, `scan-list.ts`, `scan-search.ts`, `scan-tuning.ts` = the SCAN-100
-  table), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
+  table, `scan-watch.ts` = the picture check and the read pace, v1.84, `scan-strip.ts` = what the card strip and "Not right?" show, v1.85), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
-- **Camera (`scan-camera.ts`, H-1256):** `cameraConstraints(deviceId)` = `{ audio: false, video: { facingMode:
-  'environment' | deviceId: { exact }, width: { ideal: 3840 }, height: { ideal: 2160 } } }`, never a `zoom` key, and no
-  `applyConstraints` sets zoom (SCAN-103); `setUpTrack` sets only `focusMode: 'continuous'` where offered.
+- **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
+  video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
+  { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
+  `applyConstraints` sets zoom (SCAN-103); `cameraConstraints(deviceId, false)` (the retry) is `{ audio: false, video:
+  { facingMode | deviceId } }`, unchanged; `setUpTrack` sets only `focusMode: 'continuous'` where offered.
   `bestRearCamera(openLabel, rearCams)` (rank by `cameraRank`: Triple 3, Dual 2, plain back 1, ultra-wide or tele only 0,
   no label -1) gives the one silent switch (SCAN-102, SCAN-013). `hasFocusControl(caps)` (`focusMode` with `single-shot` or `continuous`; manual only = none, H-1267) picks
   the hint and whether a tap focuses (SCAN-104).
@@ -1648,10 +1684,12 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `releaseStream(stream, lit)` waits for a running `applyConstraints` and turns a lit torch off (each 300 ms at most),
   then stops; `stopStream` stops at once (`pagehide`). The next open waits for it. Hidden page: camera stopped, reopened
   when shown; a request already running is kept, so a prompt is never asked twice. `openSteady(media, id, live)`: one retry
-  after 300 ms, without the 4K size, on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
+  after 300 ms, without the size request (the 2560 x 1440 one; nor the frame rate, as before), on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
-- **Add another (SCAN-028, H-1268):** `ScanDecider.addedByHand(p, now)` and `ScanLoop.dropReads()`: a press counts as the
-  card in view, and reads started before it are dropped. `restoreLine(list, line, index)`: Undo brings back only that row.
+- **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
+  `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
+  flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
+  `restoreLine(list, line, index)`: Undo brings back only that row.
 - **When the last card has left (SCAN-028, H-1271 to H-1273):** `ScanDecider` keeps the last card (locked, chosen, or
   skipped in the picker) until 0.8 s of soft frames, or 3 code reads in a row over 0.8 s without its code and no name read
   of it (`goneReads`, `goneMs`). Its name alone, or a partial code with its name, brings it back only after soft frames or
@@ -1672,12 +1710,80 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   made once it is shown again. `agreement()` passes over candidates that may not lock (the last card while it is in view,
   its name while that is held), so they never hide the card swapped in.
   H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
-  ("Skipped. Show the next card.") in place of `sameCard`, with no Add another (SCAN-053); Undo of a Remove announces
+  ("Skipped. Show the next card.") in place of `sameCard`, with Scan anyway (SCAN-053, RJ Q32); Undo of a Remove announces
   `putBackAnnounce(name, code, count)` (SCAN-091); an error that is there when the screen opens takes focus (the dialog's
   `autoFocus` is `app-scan-screen .error-message, #scan-title`, SCAN-092); `(orientation: landscape) and (max-height: 499.98px)`
   swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
-  H-1284: with Add another showing, the pill keeps the width of the same-card words (`data-sizer`), so the button does not
-  move when the words become "Added, now ×2". `ScanDecider` is unchanged.
+- **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.84):** no new storage, request or string; the picture check keeps two
+  small grey pictures in memory only (SCAN-080).
+  - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
+    = 0 (the same card) to 100: 100 x (1 - the correlation) of the two pictures with the light and the contrast over 6 px evened out, at the
+    best of the shifts up to 3 px and then half a px either way (100 for different sizes or one flat picture; v1.85);
+    `PictureStreak(checks = 3).see(hit)`; `ReadPace` (`sharp(now)`, `pause()`, `reset()`, `resting`, `slots(now, free,
+    busy)`, `started(now)`): sharp time without a lock counts from one sharp check to the next; past `restAfterMs` one read
+    at a time, a new one at most every `restGapMs`.
+  - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
+    **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
+    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
+    picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read) or a picker
+    was opened for (kept through it and after the choice, H-1571); without one, the first sharp check; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
+    (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
+    `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
+    counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
+    `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames or `interrupted(now)`
+    (SCAN-115). Guard: after a swap, a lock of the held card's own printing, or a picker for its name, is "back" instead
+    (never a second copy). A card that left in the pause (soft 0.8 s) and a sharp picture again also starts the reads.
+    The guide box moving (`guideMoved`) retakes the references after the 1.5 s settle. After a warm-up the reads run and
+    reading the held card's code holds it again. `needsPicture()`: held, a swap that may come back, a rest, or any pause.
+    `readSlots(now, free, busy)` = reads that may start now; `pace` is the `ReadPace`. `hold = false` keeps the pre-0.3.0
+    behaviour (unit tests of SCAN-028 (b)).
+  - `scan-loop.ts`: `sharpnessOf(video, band, canvas)` = the gate; `boxPicture(video, box, canvas)` = the picture check's
+    45 x 63 px copy of the same sharp frame (v1.85; before, the gate's own 64 px copy of the code band); `nextVideoFrame
+    (video)` = the next `requestVideoFrameCallback` (or after `frameWaitMs` 250 ms), else `1000 / gateHz` (15 a second).
+    `FramePace(video, now, live)` (H-1563): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
+    resolves at once when a newer frame came while the reads ran (the burst does not wait an extra frame), else on the
+    next frame (without `requestVideoFrameCallback`: 1/15 s after the last look). `firstHit(reads, attempts, late)`
+    (H-1563): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
+    (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
+    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1563)
+    snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
+    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (since
+    0.4.0, RJ Q25, also for a confident exact code; what opens the picker then is in "The card strip" below). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
+    reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
+    a loop left waiting on a frame never runs beside the next one.
+  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, otherAbove: 25,
+    backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
+    (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+- **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
+  binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
+  `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
+  needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
+  lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
+  the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
+  A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
+  returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
+  B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
+- **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-132, RJ Q24 to Q35, H-1569, v1.85):** no new storage,
+  request or read; `SCAN_TUNING.pauseMs` is 3000 (RJ Q27).
+  - `scan-strip.ts` (pure): `AddedOrder` = the printing ids added on this opening, the newest last (memory only).
+    `markAdded(order, id)`, `stripPrinting(order, list)` (the newest one still on the list, or null: the hint),
+    `renameAdded(order, from, to, listed)` (Change printing). `notRightOptions(p, evidence, index, printingsOf)` = the sheet's
+    other options (at most 9); `nearestCodes(p, index)` (other cards, distance at most 2, at most 5); `withNames(evidence, matches)`.
+  - `ScanDecider`: `halt(now)` / `resume(now)` (the one paused state: the countdown, a held decision, the evidence and a
+    running name check are dropped; the resume starts no countdown, and the held card stays held against its picture from
+    before the pause). `alsoCard(p)`: after a swap the chosen printing is the card in view too. `Lock.evidence: LockEvidence { sure, names, codes }`: what its reads saw, for "Not right?".
+    `checkName(lock, reads)` takes every read of the check: a 2-of-3 lock as before; a **confident** lock opens the picker only
+    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note).
+  - **Every picker pauses scanning while it is open (RJ Q35, SCAN-121 (f)):** one place, `ScanScreen.openPicker(data, done)`,
+    for the four that open by themselves, "Not right?" and Change printing. After a choice or Skip in the first four the 3 s
+    run; a pause made with the button stays on, with no countdown. A scan of a printing at 99 is announced with
+    `ADD_LIST_TEXT.atMax`, not "Added".
+  - `ScanLoop.halt()`: reads in flight and a running name check count for nothing. `nameChecked(lock, asked, reads)`.
+  - `ScanPickerData.mode` `'added'` (the sheet "Not right?" opens): the first option is "Added as", one footer button None of
+    these, no search and no Skip; `full?: ReadonlySet<string>` = the printings at 99, whose options refuse. It closes with
+    `ScanPickerResult = ScanPrinting | 'remove'`, or nothing (the card is kept). `swapOne(list, from, to)` (`scan-list.ts`)
+    changes one copy, or nothing at 99. None of these and the row's Remove share one notice with Undo (`sayRemoved`).
+  - `app-count-badge`: new input `topLeft` (default false: every other host is unchanged).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1963,3 +2069,17 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
   section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
 - v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
+- v1.81 (2026-12-14, H-1507): no endpoint change. The What's new dialog: `users/{uid}.lastSeenRelease` (rules, create, one `update()` per dismissal), `PushChanges.account` fields optional on update, sync log cache, engine and service hooks (see "Release changelog").
+- v1.84 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
+  camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
+  picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
+  (`FramePace`, H-1563: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
+  reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
+  `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
+  filters); `tightPad` 1 (was 0.4).
+- v1.85 (2026-12-15, H-1569): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.0 (SCAN-001…132): the card
+  strip that stays (`scan-strip.ts`), "Not right?" (`ScanPickerData.mode` `'added'`, `ScanPickerResult`, `swapOne`), the pause
+  (`ScanDecider.halt` / `resume`, `ScanLoop.halt`), the 3 s countdown, the name check of a confident lock
+  (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
+  picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
+  picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).

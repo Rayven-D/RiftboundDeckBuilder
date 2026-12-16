@@ -254,16 +254,14 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
   it('SPEC-016 AC 5 / WISH-050…054 / WISH-060 / WISH-061 Add missing sums across decks and never adds twice', () => {
     const newId = ids();
     const r1 = addMissing(input(emptyWishlist(T0)), JINX, T1, newId);
-    expect(addMissingNotice(r1.result, 'Jinx Aggro')).toEqual({ kind: 'success', text: 'Added 2 copies of 1 card to your wishlist.' });
+    // W7 (H-1423): the deck-page notice is "Added <m> cards."
+    expect(addMissingNotice(r1.result)).toEqual({ kind: 'success', text: 'Added 1 card.' });
     expect(ionEntry(r1.wishlist)).toMatchObject({ want: 2, anyPrinting: true, printingId: 'OGN-012', fromDecks: { [JINX]: 2 } });
     expect(computeWishlistView(input(r1.wishlist)).entries[0].chipText).toBe('Needed for 2 decks');
 
     const r2 = addMissing(input(r1.wishlist), JINX, T2, newId);
     expect(r2.wishlist).toBe(r1.wishlist);
-    expect(addMissingNotice(r2.result, 'Jinx Aggro')).toEqual({
-      kind: 'info',
-      text: 'Your wishlist already has every missing card from Jinx Aggro.',
-    });
+    expect(addMissingNotice(r2.result)).toEqual({ kind: 'info', text: 'Already on your wishlist.' });
 
     const r3 = addMissing(input(r2.wishlist), KENNEN, T2, newId);
     expect(ionEntry(r3.wishlist)).toMatchObject({ want: 4, fromDecks: { [JINX]: 2, [KENNEN]: 2 } });
@@ -277,9 +275,7 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
   it('SPEC-016 AC 6 / WISH-051 / WISH-052 / WISH-054 (c) free copies are not wanted', () => {
     const owned = collection({ [ION]: { quantity: 1, byPrinting: { 'OGN-012': 1 } } }); // in Card Inbox: free
     const r1 = addMissing(input(emptyWishlist(T0), { collection: owned }), JINX, T1, ids());
-    expect(addMissingNotice(r1.result, 'Jinx Aggro').text).toBe(
-      "Added 1 copy of 1 card to your wishlist. 1 missing copy wasn't added because you already have it free.",
-    );
+    expect(addMissingNotice(r1.result).text).toBe("Added 1 card. 1 missing copy wasn't added because you already have it free.");
     expect(ionEntry(r1.wishlist)).toMatchObject({ want: 1, fromDecks: { [JINX]: 1 } });
     // Fill with free copies: Jinx holds 1, free 0; s = 1, c = 1.
     const decks = [deck(JINX, 'Jinx Aggro', T2, 2, { [ION]: { 'OGN-012': 1 } }), deck(KENNEN, 'Kennen Tempo', T1)];
@@ -367,7 +363,7 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(ionEntry(setWant(w, 'w_ion001', 120, DECKS(), NOW)).want).toBe(99);
     const r = removeEntry(w, 'w_ion001', T1);
     expect(r.wishlist.entries).toEqual([]);
-    expect(removedNotice('Ion Arc')).toBe('Removed Ion Arc from your wishlist.');
+    expect(removedNotice('Ion Arc')).toBe('Removed Ion Arc.'); // W7 (H-1423)
     const u = undoWishlist(r.wishlist, r.undo, T2);
     expect(u.wishlist.entries).toEqual([{ ...w.entries[0], updatedAt: T2 }]);
   });
@@ -405,9 +401,7 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(addCard(full, { cardKey: 'card 5', defaultPrintingId: 'X-5' }, NOW).outcome).toBe('added');
     const m = addMissing(input(full), JINX, NOW, ids());
     expect(m.result.didNotFit).toBe(1);
-    expect(addMissingNotice(m.result, 'Jinx Aggro').text).toBe(
-      "Your wishlist already has every missing card from Jinx Aggro. 1 card didn't fit: your wishlist is full.",
-    );
+    expect(addMissingNotice(m.result).text).toBe("Already on your wishlist. 1 card didn't fit: your wishlist is full.");
   });
 
   it('SPEC-016 AC 17 / WISH-091 offline duplicates: the same Add missing on two devices gives Want 2; Add cards 1 + Add missing 2 gives Want 3', () => {
@@ -493,13 +487,13 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
 
   it('WISH-054 (c) notice sentences in order, with plurals', () => {
     expect(
-      addMissingNotice({ changes: [], addedCopies: 3, addedCards: 2, coveredByFree: 2, skippedUnknown: 2, didNotFit: 3 }, 'X').text,
+      addMissingNotice({ changes: [], addedCopies: 3, addedCards: 2, coveredByFree: 2, skippedUnknown: 2, didNotFit: 3 }).text,
     ).toBe(
-      'Added 3 copies of 2 cards to your wishlist. 2 missing copies weren\'t added because you already have them free. ' +
+      'Added 2 cards. 2 missing copies weren\'t added because you already have them free. ' +
         "2 cards aren't in the card data and weren't added. 3 cards didn't fit: your wishlist is full.",
     );
-    expect(addMissingNotice({ changes: [], addedCopies: 1, addedCards: 1, coveredByFree: 0, skippedUnknown: 1, didNotFit: 0 }, 'X').text).toBe(
-      "Added 1 copy of 1 card to your wishlist. 1 card isn't in the card data and wasn't added.",
+    expect(addMissingNotice({ changes: [], addedCopies: 1, addedCards: 1, coveredByFree: 0, skippedUnknown: 1, didNotFit: 0 }).text).toBe(
+      "Added 1 card. 1 card isn't in the card data and wasn't added.",
     );
   });
 

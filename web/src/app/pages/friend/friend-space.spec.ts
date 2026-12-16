@@ -37,7 +37,7 @@ const LOCKED = '22222222-2222-4222-8222-222222222222';
 const ASOF = '2026-12-05T14:32:00.000Z';
 
 /** Zoë: A ×3 (1 Card Inbox, 2 in "Open Deck"), B ×2 in the locked deck, C ×1 (Card Inbox); D hidden (listed ×2). */
-function zoe(): FriendView {
+function zoe(edit?: (input: FriendViewInput) => void): FriendView {
   const input: FriendViewInput = {
     uid: 'uB',
     username: 'Zoë',
@@ -92,6 +92,7 @@ function zoe(): FriendView {
     },
     sharing: { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: { [kD]: { h: true, t: 1 } } },
   };
+  edit?.(input);
   return buildFriendView(input, ASOF);
 }
 
@@ -198,12 +199,13 @@ function expectReadOnly(root: HTMLElement): void {
 describe('Friend space (SPEC-018, H-860)', () => {
   afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = '')));
 
-  it('FRND-001 / FRND-025 / FRND-069 the collection: friend name as h1, read-only line, As of with Refresh, Trade, sub-nav; title by name', async () => {
+  it('FRND-001 / FRND-025 / FRND-069 / F7 the collection: friend name as h1, the "Read-only" chip with Refresh (no "Friend", no "As of"), Trade, sub-nav; title by name', async () => {
     const h = await setup('/friends/uB/collection');
     const e = el(h);
     expect(txt(e.querySelector('h1'))).toContain('Zoë');
-    expect(txt(e.querySelector('.read-only'))).toBe('Friend, Read-only');
-    expect(txt(e.querySelector('.as-of'))).toMatch(/^As of \d/);
+    expect(txt(e.querySelector('.read-only'))).toBe('Read-only');
+    expect(e.querySelector('.friend-word')).toBeNull();
+    expect(e.textContent).not.toMatch(/As of /);
     expect(e.querySelector('button.refresh')?.getAttribute('aria-label')).toBe("Refresh Zoë's cards");
     expect(e.querySelector('a.trade')?.getAttribute('href')).toBe('/friends/trades/new?with=uB');
     expect(Array.from(e.querySelectorAll('.friend-tab')).map(txt)).toEqual(['Collection', 'Decks', 'Wishlist']);
@@ -217,7 +219,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const e = el(h);
     expect(e.querySelectorAll('app-collection-tile')).toHaveLength(3);
     expect(e.textContent).not.toContain(nameOf(kD));
-    expect(txt(e.querySelector('.count-line'))).toBe('Zoë has 6 copies of 3 cards');
+    expect(txt(e.querySelector('.count-line'))).toBe('6 copies of 3 cards'); // F9 (H-1423)
     expect(e.textContent).toContain('2 in Open Deck');
     expectReadOnly(e);
   });
@@ -246,38 +248,43 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(txt(el(h).querySelector('.place-heading'))).toBe('Master collection');
   });
 
-  it('H-919 a friend deck page has no Collection | Decks | Wishlist sub-nav; the name, Trade and the back link stay', async () => {
+  it('H-919 / FRND-C7 a friend deck page has no Collection | Decks | Wishlist sub-nav and no "Friends" back link; the name, Trade and the "Zoë\'s decks" back link stay', async () => {
     const h = await setup(`/friends/uB/decks/${DECK}`);
     const e = el(h);
     expect(e.querySelector('.friend-tabs')).toBeNull();
+    expect(Array.from(e.querySelectorAll('app-back-link')).map(txt)).toEqual(["Zoë's decks"]);
     expect(txt(e.querySelector('h1'))).toContain('Zoë');
     expect(e.querySelector('a.trade')?.getAttribute('href')).toBe('/friends/trades/new?with=uB');
     expect(e.textContent).toContain("Zoë's decks");
   });
 
-  it('H-904 the wishlist details panel Trade link is named "Trade: offer <card> to <friend>" too (WCAG 2.5.3)', async () => {
+  it('H-904 / F12 the wishlist details panel Trade link is named "Trade: offer <card>" too (WCAG 2.5.3)', async () => {
     const h = await setup('/friends/uB/wishlist', { mine: true });
     (el(h).querySelector('.wish-cell app-wishlist-tile button') as HTMLButtonElement).click();
     await settle(h);
     const link = overlay()!.querySelector('a[href*="/friends/trades/new"]')!;
     expect(txt(link)).toBe('Trade');
-    expect(link.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)} to Zoë`);
+    expect(link.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)}`);
+    expect(txt(overlay()!.querySelector('.strong'))).toMatch(/^Wants \d+$/); // F12 (H-1423): "Wants n", no "Zoë wants"
   });
 
-  it('FRND-054 / FRND-058 the card dialog is read-only: Where Zoë\'s copies are, a locked row, no Move; Ask only for a sendable copy', async () => {
+  it('FRND-054 / FRND-058 / F10 the card dialog is read-only: "Where they are", a locked row, no Move; Ask only for a sendable copy (the friend\'s name only in the title)', async () => {
     const h = await setup('/friends/uB/collection', { mine: true });
     const tileOf = (k: string) =>
       Array.from(el(h).querySelectorAll('app-collection-tile button')).find((b) => (b.getAttribute('aria-label') ?? '').startsWith(nameOf(k))) as HTMLButtonElement;
     tileOf(kA).click();
     await settle(h);
     let dlg = overlay()!;
-    expect(dlg.textContent).toContain("Where Zoë's copies are");
+    expect(dlg.textContent).toContain('Where they are');
+    expect(dlg.textContent).not.toContain("Zoë's copies");
     expect(dlg.textContent).toContain('You own 2 of this card');
     expect(dlg.textContent).not.toContain('Decks that need this card');
     const ask = dlg.querySelector('a.ask') as HTMLAnchorElement;
     expect(ask.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&ask=${encodeURIComponent(pA)}`);
-    expect(ask.textContent).toContain('Ask Zoë for this card');
-    expect(ask.getAttribute('aria-label')!.startsWith('Ask Zoë for this card')).toBe(true);
+    expect(txt(ask)).toBe('Ask for this card');
+    expect(ask.getAttribute('aria-label')!.startsWith(`Ask for this card, ${nameOf(kA)} (`)).toBe(true); // F11 exact: "Ask for this card, <card> (<printing>)"
+    expect(ask.getAttribute('aria-label')!.endsWith(')')).toBe(true);
+    expect(ask.getAttribute('aria-label')).not.toContain('Zoë');
     expect(dlg.querySelector('a.deck-link')?.getAttribute('href')).toBe(`/friends/uB/decks/${DECK}`);
     expectReadOnly(dlg);
     (dlg.querySelector('.close-button') as HTMLButtonElement).click();
@@ -286,7 +293,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     tileOf(kB).click();
     await settle(h);
     dlg = overlay()!;
-    expect(dlg.textContent).toContain("Zoë's copies are all in locked decks.");
+    expect(dlg.textContent).toContain('All in locked decks.');
     expect(dlg.textContent).toContain('Locked');
     expect(dlg.textContent).toContain("You don't own this card");
     expect(dlg.querySelector('a.ask')).toBeNull();
@@ -297,7 +304,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     for (const path of ['/friends/uB/decks', `/friends/uB/decks/${DECK}`, '/friends/uB/wishlist']) {
       await h.navigateByUrl(path);
       await settle(h);
-      expect(txt(el(h).querySelector('.as-of'))).toMatch(/^As of/);
+      expect(el(h).querySelector('button.refresh')).not.toBeNull();
     }
     expect(viewCalls()).toBe(1);
     (el(h).querySelector('button.refresh') as HTMLButtonElement).click();
@@ -479,7 +486,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const create = vi.spyOn(stores.decks, 'create').mockRejectedValueOnce(new DeckStoreError('DECK_LIMIT'));
     await pressAdd(h);
     expect(notices).toEqual([DECK_SAVE_TEXT.limit]);
-    expect(notices[0]).toBe('You already have 200 decks, the most you can keep. Delete a deck to save this one.');
+    expect(notices[0]).toBe('200-deck limit reached. Delete one to save.'); // H-1422 I9 (DECK_SAVE_TEXT)
     expect(await stores.decks.list()).toHaveLength(0);
     // Pressable again: not aria-disabled or busy, and a second press writes.
     const again = await openAdd(h);
@@ -572,7 +579,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(viewCalls()).toBe(2);
   });
 
-  it('H-939 FRND-023 / FRND-091 the friend’s edge goes (their removal or deletion) while the page is open: the cached view is dropped and the page shows FRND-067 (b)', async () => {
+  it('H-939 FRND-023 / FRND-091 / F8 the friend’s edge goes (their removal or deletion) while the page is open: the cached view is dropped and the page shows FRND-067 (b) as its heading', async () => {
     const h = await setup('/friends/uB/collection');
     remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
     await settle(h);
@@ -583,19 +590,20 @@ describe('Friend space (SPEC-018, H-860)', () => {
     await settle(h);
     expect(viewCalls()).toBe(2);
     const e = el(h);
-    expect(e.textContent).toContain("You're no longer friends with this player.");
+    expect(txt(e.querySelector('h1'))).toBe("You're not friends.");
+    expect(e.textContent).not.toContain('this player');
     expect(Array.from(e.querySelectorAll('a')).find((a) => txt(a) === 'Back to Friends')?.getAttribute('href')).toBe('/friends');
     expect(e.querySelector('app-collection-tile')).toBeNull();
     expect(e.textContent).not.toMatch(/As of /);
     // Opened again afterwards (another section, then the collection): still FRND-067 (b), never the cached cards.
     await h.navigateByUrl('/friends/uB/decks');
     await settle(h);
-    expect(el(h).textContent).toContain("You're no longer friends with this player.");
+    expect(txt(el(h).querySelector('h1'))).toBe("You're not friends.");
     await h.navigateByUrl('/friends');
     await settle(h);
     await h.navigateByUrl('/friends/uB/collection');
     await settle(h);
-    expect(el(h).textContent).toContain("You're no longer friends with this player.");
+    expect(txt(el(h).querySelector('h1'))).toBe("You're not friends.");
     expect(el(h).querySelector('app-collection-tile')).toBeNull();
   });
 
@@ -606,26 +614,54 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(txt(cells[0].querySelector('.owned-chip'))).toBe('2 Owned by you');
     const trade = cells[0].querySelector('a.trade');
     expect(trade?.getAttribute('href')).toBe(`/friends/trades/new?with=uB&card=${encodeURIComponent(kA)}&printing=${encodeURIComponent(pA)}&count=2`);
-    expect(trade?.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)} to Zoë`);
+    expect(trade?.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)}`);
     expect(cells[1].querySelector('.owned-chip')).toBeNull();
     expect(cells[1].querySelector('a.trade')).toBeNull();
     expect(el(h).querySelector('app-needed-for-chip')).toBeNull();
   });
 
-  it('FRND-067 (b) / FRND-091 not friends: "You\'re no longer friends with …" and Back to Friends; the cache is dropped', async () => {
+  it('FRND-067 (b) / FRND-091 / F8 / finding 5 a stranger (never a friend, no name known): the h1 "You\'re not friends." alone and Back to Friends; no avatar, no "Friend" / "Read-only", no "this player", no "no longer"; breadcrumb title "Not a friend"', async () => {
     const h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' }) });
     const e = el(h);
-    expect(e.textContent).toContain("You're no longer friends with this player.");
+    const h1s = Array.from(e.querySelectorAll('h1'));
+    expect(h1s.map(txt)).toEqual(["You're not friends."]);
+    expect(e.querySelector('.avatar')).toBeNull();
+    expect(e.querySelector('.read-only')).toBeNull();
+    expect(e.querySelector('.friend-lede')).toBeNull();
+    expect(e.querySelector('app-empty-state')).toBeNull(); // heading only: no second message
+    expect(e.textContent).not.toContain('this player');
+    expect(e.textContent).not.toContain('no longer');
+    expect(e.textContent).not.toContain("can't see");
+    expect(Array.from(e.querySelectorAll('a')).map(txt)).toEqual(['Back to Friends']);
     expect(Array.from(e.querySelectorAll('a')).find((a) => txt(a) === 'Back to Friends')?.getAttribute('href')).toBe('/friends');
     expect(e.querySelector('app-collection-tile')).toBeNull();
+    expect(TestBed.inject(Title).getTitle()).toBe('Not a friend | Rift Builder');
+  });
+
+  it('F8 / finding 5 a removed friend whose name is known: the h1 "You\'re not friends with Zoë."', async () => {
+    const h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' }) });
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]); // the friends list still names them (their edge is going)
+    await settle(h);
+    expect(Array.from(el(h).querySelectorAll('h1')).map(txt)).toEqual(["You're not friends with Zoë."]);
+    expect(el(h).textContent).not.toContain('no longer');
+  });
+
+  it('F8 / finding 5 signed out on a friend URL: no "this player" placeholder and no avatar (the h1 reads "Friends")', async () => {
+    const h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' }) });
+    sync.uid.set(null);
+    gateOpen.set(false);
+    await settle(h);
+    expect(el(h).querySelector('h1 .avatar')).toBeNull();
+    expect(el(h).textContent).not.toContain('this player');
   });
 
   it('FRND-067 (c), (d) / FRND-064 a failed call offers Try again; sharing-unreadable shows its own line', async () => {
     let h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable' }) });
-    expect(txt(el(h).querySelector('.load-failed'))).toContain("Couldn't load this player's collection. Check your connection and try again.");
+    expect(txt(el(h).querySelector('.load-failed'))).toContain("Couldn't load."); // F8b (H-1423); no "this player"
     TestBed.resetTestingModule();
     h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable', reason: 'sharing-unreadable' }) });
-    expect(el(h).textContent).toContain("this player's collection can't be shown right now.");
+    expect(el(h).textContent).toContain("This collection can't be shown right now.");
+    expect(el(h).textContent).not.toContain('this player');
   });
 
   it('FRND-064 a partial view says so', async () => {
@@ -648,5 +684,165 @@ describe('Friend space (SPEC-018, H-860)', () => {
     await h.navigateByUrl('/friends/trades/new?with=uB');
     await settle(h);
     expect(txt(el(h).querySelector('h1'))).toBe('Trade with Zoë');
+  });
+
+  // ---------------------------------------------------------------- FRND-071 (SPEC-018 0.3, H-1471): card details
+
+  /** The open card dialog's title, the head's and the step bar's Previous / Next. */
+  const dlgTitle = () => txt(overlay()!.querySelector('h2'));
+  const headBtn = (name: string) => overlay()!.querySelector<HTMLButtonElement>(`.head-actions button[aria-label="${name}"]`)!;
+  const barBtn = (name: string) => overlay()!.querySelector<HTMLButtonElement>(`.step-bar button[aria-label="${name}"]`)!;
+  async function press(h: RouterTestingHarness, b: HTMLElement): Promise<void> {
+    b.click();
+    await settle(h);
+  }
+  async function key(h: RouterTestingHarness, k: string): Promise<void> {
+    overlay()!.querySelector('.mat-mdc-dialog-container, mat-dialog-container')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    await settle(h);
+  }
+  /** OWN-171: the details art is full colour: the full state, no dimmed copy shown, no dim class on its frame. */
+  function expectFullArt(root: HTMLElement): void {
+    const art = root.querySelector('app-card-art .art')!;
+    expect(art.classList).toContain('art--full');
+    expect(art.classList).not.toContain('art--partial');
+    expect(art.classList).not.toContain('art--none');
+    expect(root.querySelector('.art-frame--dim')).toBeNull();
+  }
+
+  it('FRND-071 AC 26: a friend collection tile opens the read-only details with Previous / Next over the tiles shown, full-colour art, no data-changing control', async () => {
+    const h = await setup('/friends/uB/collection', { mine: true });
+    const calls = viewCalls();
+    const tiles = () => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button'));
+    const names = tiles().map((b) => (b.getAttribute('aria-label') ?? '').split(',')[0]);
+    expect(names).toHaveLength(3);
+    await press(h, tiles()[1]);
+    expect(dlgTitle()).toBe(names[1]);
+    expectFullArt(overlay()!);
+    expectReadOnly(overlay()!);
+    expect(overlay()!.textContent).not.toContain('Hide from friends');
+    expect(overlay()!.textContent).not.toContain('Decks that need this card');
+    expect(overlay()!.querySelector('app-card-tags')).toBeNull();
+    expect(overlay()!.querySelector('app-card-facts')).not.toBeNull();
+    // Previous / Next in the page's order, the ends disabled, no wrap; the hidden card is never reached.
+    await press(h, headBtn('Previous card'));
+    expect(dlgTitle()).toBe(names[0]);
+    expect(headBtn('Previous card').disabled).toBe(true);
+    await key(h, ']');
+    expect(dlgTitle()).toBe(names[1]);
+    await press(h, headBtn('Next card'));
+    expect(dlgTitle()).toBe(names[2]);
+    expect(headBtn('Next card').disabled).toBe(true);
+    expect(barBtn('Next card').disabled).toBe(true);
+    expect(txt(barBtn('Previous card'))).toBe('Previous');
+    expect(overlay()!.textContent).not.toContain(nameOf(kD));
+    // Close returns focus to the tile of the card last shown.
+    await press(h, overlay()!.querySelector<HTMLButtonElement>('.close-button')!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(tiles()[2]);
+    // FRND-071 (d): opening, stepping and closing made no call.
+    expect(viewCalls()).toBe(calls);
+  });
+
+  it('FRND-071 AC 26: with a search that leaves one tile, both Previous card and Next card are disabled', async () => {
+    const h = await setup('/friends/uB/collection', { mine: true });
+    const search = el(h).querySelector<HTMLInputElement>('.search input')!;
+    search.value = nameOf(kC);
+    search.dispatchEvent(new Event('input'));
+    await settle(h);
+    const tiles = Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button'));
+    expect(tiles).toHaveLength(1);
+    await press(h, tiles[0]);
+    expect(headBtn('Previous card').disabled).toBe(true);
+    expect(headBtn('Next card').disabled).toBe(true);
+  });
+
+  it('FRND-071 AC 27: a friend deck card opens the read-only details: zone and the friend\'s held copies, full-colour art, Card facts; no Your printings, Other decks, lock, Fill or Move here; Previous / Next in section order', async () => {
+    const view = zoe((i) => {
+      const d = i.decks[0];
+      d.main.push({ cardKey: kC, name: nameOf(kC), qty: 1 });
+      d.copies = { ...d.copies, [kC]: { [pC]: 1 } };
+      d.sideboard.push({ cardKey: kB, name: nameOf(kB), qty: 1 });
+    });
+    const h = await setup(`/friends/uB/decks/${DECK}`, { reply: () => ({ ok: true, view }), mine: true });
+    const calls = viewCalls();
+    const presses = () => Array.from(el(h).querySelectorAll<HTMLButtonElement>('button.card-press'));
+    expect(presses()).toHaveLength(3);
+    const order = presses().map((b) => (b.getAttribute('aria-label') ?? '').split(',')[0]);
+    // The tile's own label is the press target's name; the tile keeps its partial fill.
+    const first = presses()[0];
+    expect(first.getAttribute('aria-label')).toBe(`${nameOf(kA)}, Main Deck, 2 of 3 available`);
+    expect(first.querySelector('app-card-art .art')!.classList).toContain('art--partial');
+    await press(h, first);
+    const dlg = overlay()!;
+    expect(dlgTitle()).toBe(nameOf(kA));
+    expectFullArt(dlg);
+    expect(txt(dlg.querySelector('.lead'))).toContain('Main Deck');
+    expect(txt(dlg.querySelector('.lead'))).toContain('2 of 3 available');
+    for (const absent of ['Your printings', 'Other decks using this card', 'This deck', 'You own', 'Fill', 'Move here', 'Add to wishlist']) {
+      expect(dlg.textContent).not.toContain(absent);
+    }
+    expect(dlg.querySelector('a[href^="/collection"]')).toBeNull();
+    expect(dlg.querySelector('app-card-facts')).not.toBeNull();
+    expectReadOnly(dlg);
+    // The tile behind keeps its fill.
+    expect(first.querySelector('app-card-art .art')!.classList).toContain('art--partial');
+    // Section order: Main Deck, then Sideboard; the hidden card is not a step.
+    expect(headBtn('Previous card').disabled).toBe(true);
+    await press(h, headBtn('Next card'));
+    expect(dlgTitle()).toBe(order[1]);
+    await key(h, ']');
+    expect(dlgTitle()).toBe(order[2]);
+    expect(dlgTitle()).toBe(nameOf(kB));
+    expect(txt(overlay()!.querySelector('.lead'))).toContain('Sideboard');
+    expectFullArt(overlay()!);
+    expect(headBtn('Next card').disabled).toBe(true);
+    expect(barBtn('Next card').disabled).toBe(true);
+    expect(overlay()!.textContent).not.toContain(nameOf(kD));
+    await press(h, overlay()!.querySelector<HTMLButtonElement>('.close-button')!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(presses()[2]);
+    expect(viewCalls()).toBe(calls);
+  });
+
+  it('FRND-071 AC 27: the friend deck list keeps opening the deck (deck tiles are links, no card details)', async () => {
+    const h = await setup('/friends/uB/decks');
+    expect(el(h).querySelector('button.card-press')).toBeNull();
+    expect(el(h).querySelector(`app-deck-tile a[href="/friends/uB/decks/${DECK}"]`)).not.toBeNull();
+  });
+
+  it('FRND-071 AC 28: a friend wishlist tile opens the read-only details: Wants n, the printing, Owned by you, Trade, Card facts; Previous / Next in page order; no stepper, select, Remove or Needed for', async () => {
+    const h = await setup('/friends/uB/wishlist', { mine: true });
+    const calls = viewCalls();
+    const tiles = () => Array.from(el(h).querySelectorAll<HTMLButtonElement>('.wish-cell app-wishlist-tile button'));
+    await press(h, tiles()[0]);
+    let dlg = overlay()!;
+    expect(dlgTitle()).toBe(nameOf(kA));
+    expectFullArt(dlg);
+    expect(dlg.textContent).toContain('Wants 2');
+    expect(dlg.textContent).toContain('Any printing');
+    expect(dlg.textContent).toContain('2 Owned by you');
+    expect(dlg.querySelector('a[href*="/friends/trades/new"]')?.getAttribute('aria-label')).toBe(`Trade: offer ${nameOf(kA)}`);
+    expect(dlg.querySelector('app-card-facts')).not.toBeNull();
+    expect(dlg.querySelector('app-wishlist-stepper, select')).toBeNull();
+    expect(dlg.textContent).not.toContain('Needed for');
+    expect(dlg.textContent).not.toContain('Remove');
+    expect(dlg.textContent).not.toContain('Add to wishlist');
+    expect(headBtn('Previous card').disabled).toBe(true);
+    await press(h, headBtn('Next card'));
+    dlg = overlay()!;
+    expect(dlgTitle()).toBe(nameOf(kC));
+    expect(dlg.textContent).toContain('Wants 1');
+    // No copy of C: no "Owned by you" line and no Trade, as on the page.
+    expect(dlg.textContent).not.toContain('Owned by you');
+    expect(dlg.querySelector('a[href*="/friends/trades/new"]')).toBeNull();
+    expect(headBtn('Next card').disabled).toBe(true);
+    expect(txt(barBtn('Next card'))).toBe('Next');
+    await key(h, '[');
+    expect(dlgTitle()).toBe(nameOf(kA));
+    await key(h, ']');
+    await press(h, overlay()!.querySelector<HTMLButtonElement>('.close-button')!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(tiles()[1]);
+    expect(viewCalls()).toBe(calls);
   });
 });

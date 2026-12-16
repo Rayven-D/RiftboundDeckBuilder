@@ -10,7 +10,7 @@
  *   the host decides the result unit (SEARCH-002). Sorting stays with the host (Collection's COLL-108 sorts).
  * - Cost is the Energy row (`energy`) and the Power row (`power`); `stats.cost` has no row (SEARCH-026, `unverified`).
  */
-import { domainDisplayName, sameSlug, slugDisplayName } from '../../core/cards/display-names';
+import { displayName, domainDisplayName, sameSlug, slugDisplayName } from '../../core/cards/display-names';
 import { looseKey, nameKey } from '../../core/cards/name-key';
 import { parseCardNumber, printingMatchesNumber } from './card-number';
 import { tagMatcher } from './card-tag';
@@ -210,7 +210,7 @@ export function catalogItems(catalog: CollectionCatalogView, host: CardSearchHos
 export function printingItems(catalog: CollectionCatalogView): SearchItem[] {
   const order = makePrintingComparator(catalog.sets);
   const items: SearchItem[] = [];
-  const cards = Object.values(catalog.cards).sort((a, b) => collator.compare(a.name, b.name) || cmp(a.cardKey, b.cardKey));
+  const cards = Object.values(catalog.cards).sort((a, b) => collator.compare(displayName(a), displayName(b)) || cmp(a.cardKey, b.cardKey));
   for (const card of cards) {
     const printings = card.printingIds
       .map((id) => catalog.printings[id])
@@ -517,15 +517,29 @@ export function shownOptions(group: FilterGroup, f: CardFilters): readonly Filte
 
 // ---------------------------------------------------------------- matching (SEARCH-005, SEARCH-010, 011, 040)
 
+/** `nameKey` of each `friendlyName` seen, so a search pass normalizes each one once. */
+const friendlyKeys = new Map<string, string>();
+function friendlyKey(friendlyName: string): string {
+  let k = friendlyKeys.get(friendlyName);
+  if (k === undefined) {
+    k = nameKey(friendlyName);
+    friendlyKeys.set(friendlyName, k);
+  }
+  return k;
+}
+
 /**
  * CARD-038 name match on a `cardKey`: every token of `nameKey(q)` is a substring, or every token of `looseKey(q)` (a
- * leading "a" / "the" dropped). Null for an empty query (no filter).
+ * leading "a" / "the" dropped). H-1412: a card with a `friendlyName` (a Legend's "<champion>, <name>") also matches
+ * on `nameKey(friendlyName)` the same way, so `evelynn agony` and `agony` both find `Evelynn, Agony's Embrace`. Null
+ * for an empty query (no filter).
  */
-export function nameMatcher(query: string): ((cardKey: string) => boolean) | null {
+export function nameMatcher(query: string): ((cardKey: string, friendlyName?: string | null) => boolean) | null {
   const strict = nameKey(query).split(' ').filter(Boolean);
   if (strict.length === 0) return null;
   const loose = looseKey(query).split(' ').filter(Boolean);
-  return (key) => strict.every((t) => key.includes(t)) || loose.every((t) => key.includes(t));
+  const on = (key: string) => strict.every((t) => key.includes(t)) || loose.every((t) => key.includes(t));
+  return (key, friendlyName) => on(key) || (!!friendlyName && on(friendlyKey(friendlyName)));
 }
 
 const textKeys = new WeakMap<PlayableCard, string>();
@@ -551,9 +565,10 @@ function textMatcher(text: string, rules: boolean, setCodes: readonly string[]):
   const byNumber = (i: SearchItem): boolean =>
     num !== null && (i.numberPrintings ?? i.printings).some((p) => printingMatchesNumber(p, num));
   const byTag = (i: SearchItem): boolean => tag !== null && tag(i.card);
-  if (!rules) return (i) => name(i.card.cardKey) || byNumber(i) || byTag(i);
+  const byName = (i: SearchItem): boolean => name(i.card.cardKey, i.card.friendlyName);
+  if (!rules) return (i) => byName(i) || byNumber(i) || byTag(i);
   const tokens = nameKey(text).split(' ').filter(Boolean);
-  return (i) => name(i.card.cardKey) || byNumber(i) || byTag(i) || tokens.every((t) => textKey(i.card).includes(t));
+  return (i) => byName(i) || byNumber(i) || byTag(i) || tokens.every((t) => textKey(i.card).includes(t));
 }
 
 /** Ids of the items that match, in base-set order. Groups not in `groups` are ignored (SEARCH-004, SEARCH-063). */
