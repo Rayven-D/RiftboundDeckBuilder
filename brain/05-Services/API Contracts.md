@@ -1767,6 +1767,15 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     'confirm'`, that card as the best guess, reason `confirmNone`); it is never added by itself. `snapOnTop(text, o, index,
     old, held)` = `snapFor`, but lines with pile codes give way to another code in the same text, and among pile codes the
     held card's own (`isHeldCard`) wins.
+  - **Which print (SCAN-025, H-1604, *default, proposed*):** a code and a name prove the card; when the same number also has an
+    `a` or `*` print, the code must settle the printing (`ScanDecider.settle`; at most one such print exists per number). A read
+    of the last 5 s whose number has one character more, and which is at least as near to the `a` or `*` print, is that print at
+    once (`hasAddedCharacter` in `snap.ts`: `UNL 1132/219` = `UNL-113a/219`; without a slash only an `a` or `*` counts, since
+    `RAD 114/167` is also read `RAD 1144`). A number without one is the plain print when that read was sure (SCAN-021), when
+    both filters read it so, or `SCAN_TUNING.printWaitMs` (3 s) after the card was known. If by then no read had exactly the
+    plain number (`OGN 2022`), the picker opens (`mode: 'partial'`, the plain print first). Until then the status is `reading`;
+    a held card is released at once. "Exact code" and "2 of 3" use the same evidence: a read that misses the character, within
+    5 s of one that showed it, adds the `a` or `*` print. `plainCode(code)` = the code without its `a` or `*`.
   - **Trust (SCAN-153):** a guide box move retakes the reference untrusted. The held card's own name confirms it, or its own
     code alone 3 times over 4 s with no name read; while it is held, that fallback also waits for 10 checks in a row that
     found nothing else (`held.searched`, builder's choice), because its code may peek out from under a new card.
@@ -2126,3 +2135,5 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   last 12 cards count only with their own name (`inPile`, `snapOnTop`), blur alone is not the card leaving, the new
   `JobPlanner` (`next`, `check`, `found`, `reset`, `back`), `detailOf`, `SCAN_TUNING.held`, `namePickerMs`, `readTimeoutMs`; the tracked spot, the tight
   read and `tightPad` are gone.
+  H-1604: a card known by code and name whose number has an `a` or `*` print waits (3 s at most) for a code read that
+  settles the printing, else it is asked (see "Which print").
