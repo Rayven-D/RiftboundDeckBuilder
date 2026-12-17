@@ -44,7 +44,8 @@ export interface FakeCamState {
   /** With `fixed`: a hand that shakes; every 120 ms the card moves to a random place up to this share of the box off. */
   shake: number;
   /** H-1561: a plain region over the guide box (a hand passing; too flat to read). */
-  cover: boolean;
+  /** A plain region over the box (an empty table to the app), or a hand. */
+  cover: boolean | 'hand';
   /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
@@ -255,6 +256,15 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#6b6b6b';
       ctx.fillRect(g.x - g.w * 0.1, g.y - g.h * 0.1, g.w * 1.2, g.h * 1.3);
+      if (cam['cover'] !== 'hand') return;
+      // H-1600: a hand, not an empty table (SCAN-156): fingers with their edges and creases.
+      for (let i = 0; i < 4; i++) {
+        const x = g.x + g.w * (0.12 + i * 0.22);
+        ctx.fillStyle = i % 2 ? '#c99a7c' : '#b98668';
+        ctx.fillRect(x, g.y - g.h * 0.1, g.w * 0.18, g.h * 1.3);
+        ctx.fillStyle = '#7a5040';
+        for (let k = 1; k < 4; k++) ctx.fillRect(x, g.y + g.h * k * 0.25, g.w * 0.18, Math.max(2, g.h * 0.015));
+      }
     };
     setInterval(drawAll, 1000 / (cam['fps'] as number));
     drawAll();
@@ -368,7 +378,7 @@ export async function removeCameraApi(page: Page): Promise<void> {
  * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
  * with it (10: a `light` card's code locks once both filters read it and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
  */
-export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number }): Promise<void> {
   await page.addInitScript((init) => {
     // H-1561: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
     const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
@@ -384,10 +394,12 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
     window.Worker = class extends Native {
       private names = false;
       private readonly id = reader.workers++;
+      private from = 0;
       override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
         if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
         if (message.action === 'recognize') {
           reader.reads++;
+          this.from = performance.now();
           reader.log.push({ t: performance.now(), w: this.id, e: 's' });
           if (this.names) reader.names++;
         }
@@ -396,6 +408,11 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
           if (e.data?.action !== 'recognize' || e.data.status !== 'resolve') return fn(e);
+          const wait = (init.readMs ?? 0) - (performance.now() - this.from);
+          if (wait > 0) setTimeout(() => answer(e), wait);
+          else answer(e);
+        };
+        const answer = (e: MessageEvent) => {
           reader.log.push({ t: performance.now(), w: this.id, e: 'e', text: String((e.data.data as { text?: unknown } | undefined)?.text ?? '').trim() });
           if (init.confidence !== undefined) grade(e.data.data);
           const data = e.data;
@@ -425,8 +442,8 @@ export async function releaseReader(page: Page): Promise<void> {
 }
 
 /**
- * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into a canvas whose short
- * side is 64 px, SCAN-029) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
+ * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into the only
+ * canvas that is not made for reading back, `lookAt`, SCAN-029, SCAN-114) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
  * `requestVideoFrameCallback` (the about-15-a-second path of SCAN-114). Call before `page.goto`.
  */
 export async function installScanCounters(page: Page, opts: { noFrameCallback?: boolean } = {}): Promise<void> {
@@ -440,7 +457,7 @@ export async function installScanCounters(page: Page, opts: { noFrameCallback?: 
     }
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      if (a[0] instanceof HTMLVideoElement && Math.min(this.canvas.width, this.canvas.height) === 64) st.grabs.push(performance.now());
+      if (a[0] instanceof HTMLVideoElement && !this.getContextAttributes().willReadFrequently) st.grabs.push(performance.now());
       return (draw as (...x: unknown[]) => void).apply(this, a);
     } as typeof draw;
   }, opts);

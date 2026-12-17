@@ -53,37 +53,24 @@ function unknownJobs(pref: Orientation): Job[] {
   ];
 }
 
-const same = (a: Job, b: Job) => a.kind === b.kind && a.o === b.o && a.bin === b.bin;
-
 export class JobPlanner {
   private step = 0;
   private knownStep = 0;
   private knownFor: Orientation | null = null;
-  /** SCAN-150: the held card's checks: their turn, the reads that found it, the step and cause of the search for another card. */
-  private turn = 0;
+  /** SCAN-150: the reads that last found the last card: its checks read it the same way. */
   private good: Partial<Record<Job['kind'], Job>> = {};
-  /** The same of the card held before another was seen, should it come back. */
-  private before: Partial<Record<Job['kind'], Job>> = {};
-  private searchStep = 0;
-  private searchFor: string | null = null;
 
-  /** Another card: the directions are tried from the start. `read`: how the code of a card just added was read (its checks go on so). */
-  reset(read: Job | null = null): void {
+  /** Another card may lie there: the directions are tried from the start. */
+  reset(): void {
     this.step = 0;
     this.knownStep = 0;
     this.knownFor = null;
-    this.before = { ...this.before, ...this.good };
-    this.good = {};
-    if (read) {
-      this.good = { [read.kind]: read };
-      this.before = {};
-    }
   }
 
-  /** SCAN-111: the held card came back (a hand passed): it is checked as before. */
-  back(): void {
+  /** A card was added; `read`: how its code was read. */
+  added(read: Job | null): void {
     this.reset();
-    this.good = this.before;
+    this.good = read ? { [read.kind]: read } : {};
   }
 
   /** The next `n` reads of a card not locked yet. `pref` is tried first; `seen`: where something was read. */
@@ -97,27 +84,13 @@ export class JobPlanner {
     return Array.from({ length: n }, () => list[(seen ? this.knownStep++ : this.step++) % list.length]);
   }
 
-  /** SCAN-150: this check found the held card: its next ones read it the same way. */
+  /** SCAN-150: this read found the last card. */
   found(job: Job): void {
     this.good[job.kind] = job;
   }
 
-  /**
-   * SCAN-150: a held card's check, one read: its name and its code in turn. `doubts`: so many in a row did not find it: the
-   * other of the two, then everything in turn. `seen`: another code or name was read there: its name, then the same read again
-   * (SCAN-151 (b) wants a sure code twice in a row).
-   */
-  check(o: Orientation, seen: Seen | null, doubts: number): Job {
-    if (!doubts) return this.heldJob(this.turn++ % 2 ? 'band' : 'name', o);
-    const cause = seen && `${seen.o} ${seen.bin}`;
-    if (doubts === 1 || cause !== this.searchFor) this.searchStep = 0;
-    this.searchFor = cause;
-    const first = this.heldJob(this.turn % 2 ? 'band' : 'name', o);
-    const list = seen ? [...knownJobs(seen.o, seen.bin), ...unknownJobs(o)] : [first, ...unknownJobs(o).filter((j) => !same(j, first))];
-    return list[this.searchStep++ % list.length];
-  }
-
-  private heldJob(kind: Job['kind'], o: Orientation): Job {
+  /** SCAN-150: a held card's check, one read. */
+  check(kind: Job['kind'], o: Orientation): Job {
     return this.good[kind] ?? { kind, o, bin: 'adapt' };
   }
 }

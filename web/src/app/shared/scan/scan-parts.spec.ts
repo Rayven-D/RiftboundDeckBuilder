@@ -245,44 +245,16 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     expect(key(p.next(1, 'up', null)[0])).toBe('band up adapt');
   });
 
-  it('AC 150 / SCAN-150 a held card\'s check reads its name and its code in turn; not found, it looks in every direction', () => {
+  it('AC 150 / SCAN-150 a held card is checked with the reads that last found it; a card just added starts from the read that added it', () => {
     const p = new JobPlanner();
-    expect([0, 0, 0].map((d) => key(p.check('up', null, d)))).toEqual(['name up adapt', 'band up adapt', 'name up adapt']);
-    const looked = Array.from({ length: 10 }, (_, i) => key(p.check('up', null, i + 1)));
-    expect(looked).toHaveLength(new Set(looked).size); // no read twice
-    expect(new Set(looked)).toEqual(new Set([...new Set(take(15))].slice(0, 10)));
-  });
-
-  it('AC 150 / SCAN-150 a held card whose code only the other filter reads is checked with that filter from then on', () => {
-    const p = new JobPlanner();
+    expect([key(p.check('name', 'up')), key(p.check('band', 'cw'))]).toEqual(['name up adapt', 'band cw adapt']);
     p.found({ kind: 'band', o: 'up', bin: 'otsu' });
-    expect([0, 0, 0, 0].map((d) => key(p.check('up', null, d)))).toEqual(['name up adapt', 'band up otsu', 'name up adapt', 'band up otsu']);
-    p.check('up', null, 0); // the name: not found
-    expect(key(p.check('up', null, 1))).toBe('band up otsu'); // the other of the two follows
-    p.reset();
-    p.check('up', null, 0);
-    expect(key(p.check('up', null, 0))).toBe('name up adapt'); // another card: from the start
-  });
-
-  it('AC 71, AC 150 / SCAN-150, SCAN-111 the held card back after a hand passed is checked with the filters that read it before; a card just added is not', () => {
-    const p = new JobPlanner();
-    p.reset({ kind: 'band', o: 'up', bin: 'otsu' });
-    const pace = () => [0, 0].map((d) => key(p.check('up', null, d)));
-    p.reset(); // another picture
-    p.back();
-    expect(pace()).toEqual(['name up adapt', 'band up otsu']);
-    p.reset();
-    p.reset({ kind: 'name', o: 'up', bin: 'adapt' }); // another card was added
-    p.reset();
-    p.back();
-    expect(pace()).toEqual(['name up adapt', 'band up adapt']);
-  });
-
-  it('AC 151 (b) / SCAN-151 another code read while a card is held: its name, then the same read again, wherever the search was', () => {
-    const p = new JobPlanner();
-    for (let doubts = 1; doubts < 6; doubts++) p.check('up', null, doubts);
-    const seen = { o: 'ccw', bin: 'otsu' } as const;
-    expect([1, 2, 3].map((d) => key(p.check('up', seen, d)))).toEqual(['name ccw adapt', 'band ccw otsu', 'band ccw adapt']);
+    p.found({ kind: 'name', o: 'up', bin: 'otsu' });
+    p.reset(); // a hand passed: the same card may still be there
+    expect([key(p.check('name', 'up')), key(p.check('band', 'up'))]).toEqual(['name up otsu', 'band up otsu']);
+    p.added({ kind: 'band', o: 'ccw', bin: 'adapt' });
+    expect([key(p.check('name', 'ccw')), key(p.check('band', 'ccw'))]).toEqual(['name ccw adapt', 'band ccw adapt']);
+    expect(key(p.next(1, 'up', null)[0])).toBe('band up adapt');
   });
 });
 

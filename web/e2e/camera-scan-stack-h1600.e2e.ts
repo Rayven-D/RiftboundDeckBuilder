@@ -36,9 +36,9 @@ const list = (page: Page): Promise<string[]> =>
     return lines.map((l) => `${l.p} x${l.n}`).sort();
   }, KEPT_KEY);
 
-async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; /** The card follows the guide box: the player frames it again. */ follow?: boolean; kept?: { p: string; n: number }[]; confidence?: number } = {}): Promise<void> {
+async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; shake?: number; /** The card follows the guide box: the player frames it again. */ follow?: boolean; kept?: { p: string; n: number }[]; confidence?: number; /** The app's motion on: the timer bar is drawn. */ motion?: boolean; readMs?: number } = {}): Promise<void> {
   await blockFirebase(page.context());
-  await installHeldReader(page, { hold: 'none', confidence: o.confidence ?? 90 });
+  await installHeldReader(page, { hold: 'none', confidence: o.confidence ?? 90, readMs: o.readMs });
   await installFakeCamera(page, { fixed: !o.follow, shake: o.shake ?? 0 });
   // What the pill says, on the page clock.
   await page.addInitScript(() => {
@@ -50,7 +50,7 @@ async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; sh
     }, 10);
   });
   await page.setViewportSize(o.size ?? PHONE);
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: o.motion ? 'no-preference' : 'reduce' });
   await seedStorage(page, seed);
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
@@ -154,7 +154,7 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
           const before = t0;
           t0 = await added(page, lineOf(card));
           if (before) expect(t0 - before, 'never before the countdown ends').toBeGreaterThanOrEqual(2950);
-          // SCAN-154: the notice goes with the card (three picture checks), it does not stay until the new one is read.
+          // SCAN-154: the notice goes with the card (the first picture that moves), not when the new one is read.
           expect(await noticed(page, laid, t0)).toBeLessThan(600);
           expect(await list(page)).toEqual([...lines].sort());
           await noQuestion(page);
@@ -215,6 +215,45 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
       expect(lines.length).toBeGreaterThanOrEqual(18);
     });
 
+  // AC 161: 40 new cards in all; the figures are printed, SCAN-159's 2 s is RJ's target for a card that can be read.
+  for (const [size, readMs] of [
+    [PHONE, 1400],
+    [{ width: 320, height: 640 }, 3000],
+  ] as const)
+    test(`AC 161, AC 162 / SCAN-159 (${size.width} x ${size.height}, ${readMs / 1000} s a read): 20 cards laid 0.1 to 2 s after the last add: the time from the countdown's end to each add is reported; none wrong, none twice, at most 2 missed, no notice over another card`, async ({ page }) => {
+      test.setTimeout(420_000);
+      await openScan(page, { size, readMs });
+      const [times, missed]: [number[], string[]] = [[], []];
+      let under: FakeCard | null = null;
+      let t0 = 0;
+      for (const [i, [card]] of PILE_20.entries()) {
+        await until(page, t0 + (i ? [100, 300, 500, 1000, 2000][i % 5] : 0));
+        const laid = await lay(page, card, under);
+        while (!(await list(page)).includes(lineOf(card)) && !(await sheetOf(page).count()) && (await pageNow(page)) - laid < 20_000) await page.waitForTimeout(30);
+        if (await sheetOf(page).count()) {
+          missed.push(`${lineOf(card)}: a question`);
+          await sheetOf(page).getByRole('button', { name: 'Skip' }).click();
+          await expect(sheetOf(page)).toHaveCount(0);
+          t0 = await pageNow(page);
+        } else if ((await list(page)).includes(lineOf(card))) {
+          const t = await lastLock(page);
+          if (i) times.push(Math.round(t - Math.max(laid, t0 + 3000)));
+          t0 = t;
+        } else {
+          missed.push(`${lineOf(card)}: not added`);
+          t0 = await pageNow(page);
+        }
+        expect(await noticed(page, laid, t0), lineOf(card)).toBe(0);
+        under = card;
+      }
+      times.sort((a, b) => a - b);
+      const at = (p: number) => times[Math.min(times.length - 1, Math.floor(times.length * p))];
+      console.log(`AC 161 ${size.width} ${readMs} ms a read: median ${at(0.5)}, 95th percentile ${at(0.95)}, slowest ${at(1)} ms, over 2 s ${times.filter((t) => t > 2000).length} of ${times.length}, missed ${missed.length} ${missed.join('; ')}`);
+      const placed = PILE_20.map(([c]) => lineOf(c));
+      expect((await list(page)).filter((l) => !placed.includes(l)), 'a wrong card, or one added twice').toEqual([]);
+      expect(missed.length, missed.join('; ')).toBeLessThanOrEqual(2);
+    });
+
   test('AC 157 / SCAN-150, SCAN-151 a card laid on 10 s and 30 s after the last one was added is added by itself', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page);
@@ -266,35 +305,74 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
     await noQuestion(page);
   });
 
-  for (const [what, top, under, most] of [
-    ['a unit on a unit', VIKTOR, KAISA, 11],
-    ['a Battlefield on a Battlefield', GROVE, ALTAR, 13],
+  // Both names are read (the Battlefield's at 0.84), so the pill ends on the notice; that a code alone never holds a card (RJ
+  // 2026-12-16) is a unit test. The cover is a hand: a plain region would be an empty table, the card taken away (SCAN-156, AC 57).
+  for (const [what, top, under] of [
+    ['a unit on a unit', VIKTOR, KAISA],
+    ['a Battlefield on a Battlefield', GROVE, ALTAR],
   ] as const)
-    test(`AC 150, AC 152, AC 156 / SCAN-150, SCAN-152, SCAN-156 ${what} left lying 30 s, the lower one's code peeking out, a hand over it twice: nothing is added or asked, one read at a time, at most ${most} in the first 10 s`, async ({ page }) => {
-      test.setTimeout(120_000);
+    test(`AC 150, AC 152, AC 156, AC 163 / SCAN-150, SCAN-152, SCAN-156, SCAN-158 ${what} left lying 60 s, the lower one's code peeking out, covered for 0.6 s and for 3 s: added once, nothing asked; one read at a time in the countdown, a full scan at its end, then the light pace`, async ({ page }) => {
+      test.setTimeout(150_000);
       await openScan(page);
       await lay(page, under, null);
       await added(page, lineOf(under));
       await lay(page, top, under);
       const t0 = await added(page, lineOf(top));
-      await until(page, t0 + 10_000);
-      // SCAN-150: at most 11 while each check finds the card. This Battlefield's name is not readable: a check that misses is followed by the next at once.
-      expect((await readerCalls(page, t0 + 250, t0 + 10_000)).maxInFlight).toBe(1);
-      const starts = (await readerCalls(page, t0 + 250, t0 + 10_000)).starts.length;
-      expect(starts).toBeGreaterThanOrEqual(6);
-      expect(starts).toBeLessThanOrEqual(most);
-      for (const ms of [300, 700]) {
-        const cover = (on: boolean) => page.evaluate((v) => void ((window as unknown as { __cam: { cover: boolean } }).__cam.cover = v), on);
+      await until(page, t0 + 24_000);
+      const light = await readerCalls(page, t0 + 250, t0 + 2950);
+      expect(light.maxInFlight).toBe(1);
+      expect(light.starts.length).toBeLessThanOrEqual(3);
+      expect((await readerCalls(page, t0 + 2950, t0 + 3500)).maxInFlight).toBe(2);
+      // SCAN-150: one a second for 10 s from the read that found it, then one every 3 s.
+      const slow = await readerCalls(page, t0 + 18_500, t0 + 24_000);
+      expect(slow.maxInFlight).toBe(1);
+      expect(slow.starts.length).toBeLessThanOrEqual(3);
+      expect(slow.starts.length).toBeGreaterThanOrEqual(1);
+      for (const ms of [600, 3000]) {
+        const cover = (on: boolean) => page.evaluate((v) => void ((window as unknown as { __cam: { cover: boolean | 'hand' } }).__cam.cover = v ? 'hand' : false), on);
         await cover(true);
         await page.waitForTimeout(ms);
         await cover(false);
-        await page.waitForTimeout(3000);
+        await page.waitForTimeout(6000);
       }
-      await until(page, t0 + 30_000);
+      await until(page, t0 + 60_000);
       expect(await list(page)).toEqual([lineOf(under), lineOf(top)].sort());
       await noQuestion(page);
       await expect(screen(page).locator('.pill')).toHaveText(SAME);
     });
+
+  for (const at of [100, 1500])
+    test(`AC 160, AC 162 / SCAN-158, SCAN-154 a card laid on ${at / 1000} s after the last one was added: one read at a time before zero, added within 0.3 s after it, "Card already scanned." never shown`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page);
+      await lay(page, KAISA, null);
+      const t0 = await added(page, lineOf(KAISA));
+      await until(page, t0 + at);
+      await lay(page, VIKTOR, KAISA);
+      const t = await added(page, lineOf(VIKTOR));
+      expect(t - t0).toBeGreaterThanOrEqual(2950);
+      expect(t - t0).toBeLessThan(3300);
+      expect((await readerCalls(page, t0 + 250, t0 + 2950)).maxInFlight).toBe(1);
+      expect(await noticed(page, t0, t)).toBe(0);
+    });
+
+  test('AC 160, AC 162 / SCAN-158 (b), SCAN-154, SCAN-030 the card left lying: both workers at zero, the notice only after the 3 s and a read; the timer bar and the countdown start within 50 ms of each other', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { motion: true });
+    await lay(page, KAISA, null);
+    const t0 = await added(page, lineOf(KAISA));
+    const bar = await page.evaluate(() => {
+      const a = document.querySelector('app-scan-screen .drain')!.getAnimations()[0];
+      return { start: Number(a.startTime), ms: Number(a.effect!.getTiming().duration) };
+    });
+    expect(Math.abs(bar.start - t0)).toBeLessThan(50);
+    expect(bar.ms).toBe(3000);
+    await expect(screen(page).locator('.pill')).toHaveText(SAME, { timeout: 8000 });
+    const shown = await page.evaluate((same) => (window as unknown as { __pills: { t: number; v: string }[] }).__pills.find((p) => p.v === same)!.t, SAME);
+    expect(shown - t0).toBeGreaterThanOrEqual(3000);
+    expect((await readerCalls(page, t0 + 2950, t0 + 3500)).maxInFlight).toBe(2);
+    expect(await list(page)).toEqual([lineOf(KAISA)]);
+  });
 
   for (const at of [400, 1900])
     test(`AC 153 / SCAN-153, H-1552 (390, the list open): a card laid on ${at / 1000} s after the first one was added, its new row in the list, is added`, async ({ page }) => {

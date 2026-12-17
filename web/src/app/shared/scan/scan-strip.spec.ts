@@ -188,17 +188,18 @@ describe('SPEC-020 0.4.0 paused and resumed (SCAN-121, SCAN-126, SCAN-127)', () 
     expect(d.handle(tick(codeRead('OGN • 030a/298', 45, 'up', 'otsu')), 1400).kind).toBe('idle');
   });
 
-  it('AC 92, AC 101 / SCAN-127 (b) the held card still in view is not read or added again: its picture is checked against the one from before the pause; another card is read at once and locks with no countdown', () => {
+  it('AC 92, AC 101 / SCAN-127 (b), SCAN-158 (d) the resume starts a full scan; the card still in view is held again by its name and code, and never added again; another card is read at once and locks with no countdown', () => {
     const { d } = held();
     d.halt(1500);
     d.resume(11_500);
-    expect(d.isHeld).toBe(true);
+    expect([d.isHeld, d.readSlots(11_510, 2, 0)]).toEqual([false, 2]);
+    look(d, A, 11_520, 1);
+    expect(d.handle(tick(sure('OGN • 030a/298'), 'Jinx\nDEMOLITIONIST'), 11_550)).toEqual({ kind: 'idle', status: 'same-card' });
     for (let t = 11_600; t < 27_000; t += 66) {
       expect(d.picture(A, t)).toBeNull();
       expect(d.readSlots(t, 2, 0)).toBe(0);
     }
-    expect(look(d, B, 27_100)).toEqual([null, null, 'another']);
-    look(d, B, 27_300); // it stands still (SCAN-155)
+    expect(look(d, B, 27_100)).toEqual(['another', null, null]); // at once, then it stands still (SCAN-155)
     expect(d.readSlots(27_500, 2, 0)).toBe(2);
     expect(lockOf(d.handle(tick(sure('OGN • 247/298')), 27_600))?.printing.code).toBe(KAISA);
   });
@@ -234,7 +235,9 @@ describe('SPEC-020 0.4.0 paused and resumed (SCAN-121, SCAN-126, SCAN-127)', () 
     for (const d of [early, moved]) {
       expect(d.isHeld).toBe(false);
       expect(d.readSlots(2020, 2, 0)).toBe(2);
-      expect(d.handle(tick(sure('OGN • 030a/298')), 2100)).toEqual({ kind: 'idle', status: 'same-card' });
+      // Held at once; its notice waits for the 3 s of the add (SCAN-154).
+      expect(d.handle(tick(sure('OGN • 030a/298'), 'Jinx\nDEMOLITIONIST'), 2100)).toEqual({ kind: 'idle', status: 'looking' });
+      expect(d.heldStatus(4000)).toBe('same-card');
       expect(d.isHeld).toBe(true);
     }
     const other = start();
@@ -274,6 +277,8 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
   const ready = () => {
     const h = held();
     h.d.endPauseIfDue(4000);
+    h.d.handle(tick(sure('OGN • 030a/298'), 'Jinx\nDEMOLITIONIST'), 4100);
+    expect(h.d.isHeld).toBe(true);
     return h.d;
   };
 
@@ -293,9 +298,9 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
       d.scanAnyway(at);
       expect(lockOf(d.handle(tick(sure('OGN • 030a/298')), at + 200))?.printing.code).toBe(JINX_ALT);
       expect(d.pauseLeft(at + 200)).toBe(3000);
-      expect(d.isHeld).toBe(true);
       d.endPauseIfDue(at + 3200);
-      for (let t = at + 300; t < at + 15_300; t += 66) {
+      expect(d.handle(tick(sure('OGN • 030a/298'), 'Jinx\nDEMOLITIONIST'), at + 3250)).toEqual({ kind: 'idle', status: 'same-card' });
+      for (let t = at + 3300; t < at + 15_300; t += 66) {
         expect(d.picture(A, t)).toBeNull();
         expect(d.readSlots(t, 2, 0)).toBe(0);
       }
@@ -310,7 +315,7 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
     d.handle(tick(sure('OGN • 030a/298')), 5200);
     d.warmUp(); // a camera restart: the hold is gone, the same-card rule stays
     d.start();
-    expect(d.handle(tick(sure('OGN • 030a/298')), 9000)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.handle(tick(sure('OGN • 030a/298'), 'Jinx\nDEMOLITIONIST'), 9000)).toEqual({ kind: 'idle', status: 'same-card' });
   });
 
   it('AC 94, AC 116 / SCAN-132 (b), (d) nothing in the box after the press: nothing is added and the status is the normal one', () => {
@@ -334,7 +339,7 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
     const lock = lockOf(d.handle(tick(codeRead('OGN • 265/298', 75)), 1000))!;
     d.chosen(d.checkName(lock, [nameRead('Jinx\nDEMOLITIONIST')])!, null, 2000);
     d.endPauseIfDue(5000);
-    expect(d.handle(tick(codeRead('OGN • 265/298', 75)), 5100)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.handle(tick(codeRead('OGN • 265/298', 75), 'Herald of the Arcane'), 5100)).toEqual({ kind: 'idle', status: 'same-card' });
     d.scanAnyway(5200);
     expect(lockOf(d.handle(tick(codeRead('OGN • 265/298', 75)), 5400))?.printing.code).toBe(VIKTOR);
   });
@@ -343,7 +348,7 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
     const { d } = held();
     d.scanAnyway(2000);
     expect(d.pauseLeft(2000)).toBe(2000);
-    expect(d.isHeld).toBe(true);
+    expect(d.unmoved).toBe(true);
   });
 
   it('AC 52, AC 117 / SCAN-132 the words', () => {
@@ -455,7 +460,7 @@ describe('SPEC-020 0.4.0 a confident lock and a clearly different name (SCAN-027
     const p = d.checkName(lock, [nameRead('Jinx\nDEMOLITIONIST')])!;
     d.chosen(p, null, 2000);
     d.endPauseIfDue(5000);
-    expect(d.handle(tick(codeRead('OGN • 265/298', 75)), 5100)).toEqual({ kind: 'idle', status: 'same-card' });
+    expect(d.handle(tick(codeRead('OGN • 265/298', 75), 'Herald of the Arcane'), 5100)).toEqual({ kind: 'idle', status: 'same-card' });
   });
 });
 

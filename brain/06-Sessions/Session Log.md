@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-16/17: Scanning a pile, JOB 2: light countdown, full scan at zero (builder, H-1600)
+- Did: built [[Camera Card Scan]] SPEC-020 0.4.1 SCAN-158/159 with RJ's stand findings. In the 3 s one read at a time on the newest still frame; at zero a full scan with both workers that assumes a new card; "Card already scanned." only after a read of a frame taken after zero (or the last movement) reads the card's own name. The picture check compares 45 x 63 tiles (`changedTiles`) and never takes a card back; one grab per look (`lookAt`); a read over 1.5 s no longer blocks (spare worker); the bar and the pill run on one clock. RJ 2026-12-16: the last card's code alone never takes it back, reads of frames from before a swap or zero never do either (hold, lock or picker), its code no longer steers the next reads, and while a card is held the gate looks at most 8 times a second (`heldHz`). [[API Contracts]] v1.87.
+- Figures (PC, fake camera with real card images, RJ-like scene, 120 swaps): new median 0.70 s, 95th percentile 3.7 s, 1 notice over a new card (143 ms); the old build in the same scene 1.05 s, 6.7 s, 30 notices over a new card (up to 9 s).
+- Not done: the e2e of heat, strip and H-1229 still assume the old pace; the 3 s a read e2e case misses its own limit; the lighter reader model.
+- RJ to look at: the readout build on the phone (cam0 / cam, copy ms, main-thread ms per second).
+
 ## 2026-12-15: Release 0.0.7 to production (/release)
 - Did: released `dev` to `main`, "Better scanning and card details". Prep PR #251 (changelog 0.0.7, privacy notice 0.11), release PR #252, merge 935ffa90. Ships the scan card strip, card details on friends' cards, Legend names, the What's new dialog and the UI sweep fixes. No prices (RJ: "we dont release prices this time"); `dev` had no price code.
 - RJ approved the privacy line and the What's new text ("Yes, use both").

@@ -5,10 +5,11 @@
  * SCAN-080: frames, crops and the binarised images live in two in-memory canvases per worker and are overwritten on
  * the next read; the text read goes to the decider and nowhere else. Nothing is stored, sent or logged.
  *
- * 0.3.0 (H-1561): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second,
- * SCAN-114) and grabs the gate's picture only when a read may start or the picture check needs it. While a card is held
- * only its light text check runs (SCAN-150), and none while a decision waits for the pause to end (SCAN-112); past 10 s of
- * sharp frames with no lock, one read at a time, at most one a second (SCAN-113).
+ * 0.3.0 (H-1561): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second, SCAN-114).
+ * 0.4.1 (H-1600): it looks while reads run too, for movement and the end of the countdown. In the countdown one read runs at a
+ * time, at its end a full scan starts (SCAN-158); a held card gets a light check (SCAN-150), and none runs while a decision
+ * waits for the pause to end (SCAN-112); past 10 s of sharp frames with no lock, one read at a time, at most one a second
+ * (SCAN-113).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsuBinarise, toGray } from './image-ops';
@@ -55,11 +56,13 @@ interface Slot {
   readonly ocr: OcrWorker;
   readonly canvas: HTMLCanvasElement;
   busy: boolean;
+  /** The `epoch` its read was started in; null: a name check, which always counts. */
+  epoch: number | null;
+  /** When it got busy. */
+  since: number;
 }
 
-type Attempt =
-  | { readonly kind: 'code'; readonly read: CodeRead; readonly hit: boolean }
-  | { readonly kind: 'name'; readonly read: NameRead; readonly hit: boolean };
+type Attempt = { readonly kind: 'code'; readonly read: CodeRead } | { readonly kind: 'name'; readonly read: NameRead };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -134,8 +137,13 @@ export class FramePace {
     this.lastLook = this.now();
   }
 
-  /** Resolves when the loop may look again: at once if a newer frame than the last look is here, else on the next one. */
-  async next(): Promise<void> {
+  /**
+   * Resolves when the loop may look again: at once if a newer frame than the last look is here, else on the next one. `hz`: at
+   * most so many looks a second (a held card, RJ 2026-12-16: the work must not grow with the camera's frame rate).
+   */
+  async next(hz = 0): Promise<void> {
+    const gap = hz ? 1000 / hz - (this.now() - this.lastLook) : 0;
+    if (gap > 0) await sleep(gap);
     if (this.rvfc) {
       if (this.frames > this.seen) {
         this.seen = this.frames;
@@ -177,30 +185,37 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   ctx.putImageData(img, 0, 0);
 }
 
-/** The part `r` of a video frame, copied at `w` x `h` px; null without a canvas. */
-function smallCopy(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement, w: number, h: number): Uint8ClampedArray | null {
+/** One look at a frame: how sharp the code band is (SCAN-029), and the picture of the guide box (SCAN-111, SCAN-132 (g)). */
+export interface Look {
+  readonly sharp: number;
+  readonly pic: Picture;
+}
+
+/**
+ * SCAN-114 (H-1600): the gate's only grab of a frame: the guide box `box` and the code band `band` together, scaled so the
+ * band's short side is 64 px; both are then cut from those pixels. A canvas made for reading back copies the whole camera frame
+ * to memory for each grab (3.7 million pixels on a phone); this one stays on the graphics chip, so only the small copy comes back.
+ */
+export function lookAt(source: CanvasImageSource, box: Rect, band: Rect, canvas: HTMLCanvasElement): Look | null {
+  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(band.w, band.h));
+  const x = Math.min(box.x, band.x);
+  const y = Math.min(box.y, band.y);
+  const w = Math.max(8, Math.round((Math.max(box.x + box.w, band.x + band.w) - x) * k));
+  const h = Math.max(8, Math.round((Math.max(box.y + box.h, band.y + band.h) - y) * k));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ctx = canvas.getContext('2d', { willReadFrequently: false });
   if (!ctx) return null;
-  ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);
-  return ctx.getImageData(0, 0, w, h).data;
-}
-
-/** SCAN-029: the gate's grab: the code band's sharpness, measured on a copy scaled so its short side is 64 px. */
-export function sharpnessOf(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): number {
-  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(r.w, r.h));
-  const w = Math.max(8, Math.round(r.w * k));
-  const h = Math.max(8, Math.round(r.h * k));
-  const data = smallCopy(source, r, canvas, w, h);
-  return data ? laplacianVariance(data, w, h) : 0;
-}
-
-/** SCAN-111, SCAN-132 (g): the picture check's copy of the guide box `r`, from the frame the gate just found sharp. */
-export function boxPicture(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement): Picture | null {
-  const { w, h } = SCAN_TUNING.picture;
-  const data = smallCopy(source, r, canvas, w, h);
-  return data && pictureOf(data, w, h);
+  ctx.imageSmoothingQuality = 'medium';
+  ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const cut = (r: Rect): Rect => ({ x: (r.x - x) * k, y: (r.y - y) * k, w: r.w * k, h: r.h * k });
+  const b = cut(band);
+  const [bw, bh] = [Math.min(w, Math.max(8, Math.round(b.w))), Math.min(h, Math.max(8, Math.round(b.h)))];
+  const [bx, by] = [Math.min(w - bw, Math.round(b.x)), Math.min(h - bh, Math.round(b.y))];
+  const strip = new Uint8ClampedArray(bw * bh * 4);
+  for (let i = 0; i < bh; i++) strip.set(data.subarray(((by + i) * w + bx) * 4, ((by + i) * w + bx + bw) * 4), i * bw * 4);
+  return { sharp: laplacianVariance(strip, bw, bh), pic: pictureOf(data, w, h, cut(box)) };
 }
 
 export class ScanLoop {
@@ -211,6 +226,8 @@ export class ScanLoop {
   private pace: FramePace | null = null;
   private readonly slots: Slot[];
   private readonly planner = new JobPlanner();
+  /** How long the last reads took. */
+  private took: number[] = [];
   /** The last read that found a full code. */
   private lastCode: Job | null = null;
   /** Goes up when running reads no longer count (`dropReads`). */
@@ -219,8 +236,7 @@ export class ScanLoop {
   private checks = 0;
   /** SCAN-028 (H-1272): the guide box the reads are made in, to see it move. */
   private guide: Rect | null = null;
-  private readonly sharpCanvas: HTMLCanvasElement;
-  private readonly pictureCanvas: HTMLCanvasElement;
+  private readonly lookCanvas: HTMLCanvasElement;
   private readonly nameCanvas: HTMLCanvasElement;
   /** H-1563: the same name snapshot with the global (Otsu) threshold, read when the first finds no confirming name. */
   private readonly nameCanvasOtsu: HTMLCanvasElement;
@@ -234,9 +250,8 @@ export class ScanLoop {
     private readonly now: () => number = () => performance.now(),
   ) {
     const doc = host.video.ownerDocument;
-    this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false }));
-    this.sharpCanvas = doc.createElement('canvas');
-    this.pictureCanvas = doc.createElement('canvas');
+    this.slots = workers.map((ocr) => ({ ocr, canvas: doc.createElement('canvas'), busy: false, epoch: null, since: 0 }));
+    this.lookCanvas = doc.createElement('canvas');
     this.nameCanvas = doc.createElement('canvas');
     this.nameCanvasOtsu = doc.createElement('canvas');
   }
@@ -316,7 +331,7 @@ export class ScanLoop {
       } catch {
         await sleep(500);
       }
-      if (this.live(gen)) await pace.next();
+      if (this.live(gen)) await pace.next(this.decider.isHeld ? SCAN_TUNING.heldHz : 0);
     }
   }
 
@@ -327,7 +342,9 @@ export class ScanLoop {
     else {
       // The name check reads a snapshot of this frame, taken now (SCAN-027).
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
-      this.planner.reset(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
+      // Reads still running are of the card just added.
+      this.dropReads();
+      this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
       else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false, []);
@@ -335,97 +352,95 @@ export class ScanLoop {
   }
 
   /**
-   * One look at the current frame: the gate (only when a read may start or the picture check needs it, SCAN-114), the
-   * picture check (SCAN-111), then the reads the pace allows (SCAN-113), in parallel; the first hit wins.
+   * One look at the current frame: the gate, the picture check (SCAN-111, SCAN-150), then the reads the pace allows (SCAN-113,
+   * SCAN-158). The reads run beside the loop: a phone's read takes 1.4 s, and a card laid or a countdown ending meanwhile must
+   * be seen at once.
    */
   private async tick(g: Rect): Promise<void> {
     const video = this.host.video;
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const d = this.decider;
-    const free = this.slots.filter((s) => !s.busy);
-    const busy = this.slots.length - free.length;
     const now = this.now();
-    // SCAN-114: never while both workers are busy; else only for a read that may start, or the picture check.
-    if (!d.needsPicture() && (!free.length || !d.readSlots(now, free.length, busy))) return;
+    if (!d.needsPicture()) return;
     const pref = d.preferredOrientation();
-    const band = cropRect(g, stripFraction(pref, 'code'), vw, vh);
-    const sharp = sharpnessOf(video, band, this.sharpCanvas);
+    const seen = lookAt(video, cropRect(g, WHOLE, vw, vh), cropRect(g, stripFraction(pref, 'code'), vw, vh), this.lookCanvas);
     this.pace?.looked();
-    if (isSoft(sharp)) {
-      const pic = d.needsPicture() ? boxPicture(video, cropRect(g, WHOLE, vw, vh), this.pictureCanvas) : null;
-      this.emit(d.handle({ soft: true, pic }, now), g);
-      return;
-    }
-    // SCAN-111, SCAN-112: another picture starts the reads; the held card back stops them. Reads running count for nothing.
-    const pic = boxPicture(video, cropRect(g, WHOLE, vw, vh), this.pictureCanvas);
-    const seen = pic && d.picture(pic, now);
-    if (seen) {
+    const pic = seen?.pic ?? null;
+    if (!seen || isSoft(seen.sharp)) return this.emit(d.handle({ soft: true, pic }, now), g);
+    if (pic && d.picture(pic, now)) {
       this.dropReads();
-      if (seen === 'back') this.planner.back();
-      else this.planner.reset();
+      this.planner.reset();
       // SCAN-154: the notice goes with the card, not with the next read.
-      if (d.cardChanged) this.emit({ kind: 'idle', status: d.phase === 'paused' ? 'paused' : 'looking' }, g);
+      this.emit({ kind: 'idle', status: d.heldStatus(now) }, g);
     }
+    const free = this.freeSlots(now);
     if (d.isHeld || d.isPending) {
       d.pace.pause();
-      this.emit({ kind: 'idle', status: d.heldStatus() }, g);
+      this.emit({ kind: 'idle', status: d.heldStatus(now) }, g);
       if (free.length && d.checkDue(now)) void this.check(free[0], g, pic);
       return;
     }
-    if (!d.readsAllowed()) {
-      d.pace.pause(); // SCAN-113 (c): a pause after Skip does not count towards the rest
-      return;
-    }
-    d.pace.sharp(now);
-    const n = d.readSlots(now, free.length, busy);
+    if (d.phase === 'scanning' && d.readsAllowed()) d.pace.sharp(now);
+    else d.pace.pause();
+    const overdue = this.overdueMs();
+    const counting = this.slots.filter((s) => this.blocks(s, now, overdue) && (s.epoch === null || s.epoch === this.epoch)).length;
+    const n = d.readSlots(now, free.length, counting);
     if (!n) return;
-    // SCAN-113 (c): resting, one read; else as
-    // many as there are free workers.
-    const rest = d.pace.resting;
-    const jobs = this.planner.next(rest ? 1 : n, pref, d.seen());
-    d.pace.started(now);
-    const attempts: Attempt[] = [];
-    const epoch = this.epoch;
-    const hit = await firstHit(
-      jobs.map((job, i) => this.runOn(free[i], (slot) => this.read(job, slot, g, pic))),
-      attempts,
-      (late) => {
-        // SCAN-021, SCAN-022 (H-1563): a code read that lost the race to another read's hit is still a read: it is
-        // decided on as the tick's own (a confident read locks; it is one of the last 3). Not once the reads were dropped.
-        if (late.kind !== 'code' || !this.running || this.host.hidden() || epoch !== this.epoch) return;
-        this.decided(d.handle({ code: late.read, codes: [] }, this.now()), pic, g);
-      },
-    );
-    const after = this.host.guide();
-    if (after) this.watchGuide(after);
-    // A sheet or a menu opened over the view while this read ran: it does not count (SCAN-050, SCAN-106).
-    if (!this.running || this.host.hidden() || epoch !== this.epoch) return;
-    const codes = attempts.flatMap((a) => (a.kind === 'code' ? [a] : []));
-    const chosen =
-      hit?.kind === 'code'
-        ? hit
-        : (codes.find((a) => a.hit && a.read.orient === pref) ?? codes.find((a) => a.hit) ?? codes.find((a) => a.read.orient === pref) ?? codes[0]);
-    // Evidence was noted as each read finished (a late read still counts, as in the spike).
-    // H-1249: when only a name read finished (the code read lost the race to a name hit), the tick has no code read.
-    this.decided(d.handle({ code: codes.length ? (chosen?.read ?? null) : undefined, codes: [] }, this.now()), pic, g);
+    d.readStarted(now);
+    for (const [i, job] of this.planner.next(n, pref, d.seen()).entries()) void this.readCard(job, free[i], g, pic);
   }
 
-  /** SCAN-150: the light text check of the held card, on one worker, beside the picture check. */
-  private async check(slot: Slot, g: Rect, pic: Picture | null): Promise<void> {
-    const d = this.decider;
-    d.checkStarted(this.now());
+  /** One read of a card not known yet; it is decided on when it ends, unless it counts for nothing by then. */
+  private async readCard(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<void> {
     const epoch = this.epoch;
     try {
-      const job = this.planner.check(d.lastOrient, d.seen(), d.doubts);
       const a = await this.runOn(slot, (s) => this.read(job, s, g, pic));
-      if (!this.running || this.host.hidden() || epoch !== this.epoch) return;
+      if (!this.counts(epoch)) return;
+      if (this.readLast(a)) this.planner.found(job);
+      this.decided(this.decider.handle({ code: a.kind === 'code' ? a.read : undefined, codes: [] }, this.now()), pic, g);
+    } catch {
+      // A failed or stuck read found nothing.
+    }
+  }
+
+  /** The reads started in `epoch` still count (SCAN-050, SCAN-106: not under a sheet or a menu that opened meanwhile). */
+  private counts(epoch: number): boolean {
+    if (!this.running || this.host.hidden()) return false;
+    const guide = this.host.guide();
+    if (guide) this.watchGuide(guide);
+    return epoch === this.epoch;
+  }
+
+  /** This read found the last card: its checks read it the same way (SCAN-150). */
+  private readLast(a: Attempt): boolean {
+    if (a.kind === 'name') return !!a.read.matches[0] && this.decider.isLastName(a.read.matches[0].card.name);
+    const p = a.read.snap.printing;
+    return !!p && !a.read.snap.partial && this.decider.isLast(p);
+  }
+
+  /** SCAN-150: the light check of the held card, on one worker. */
+  private async check(slot: Slot, g: Rect, pic: Picture | null): Promise<void> {
+    const d = this.decider;
+    const kind = d.nextCheck();
+    d.checkStarted(this.now(), kind);
+    const epoch = this.epoch;
+    const job = this.planner.check(kind, d.lastOrient);
+    try {
+      const a = await this.runOn(slot, (s) => this.read(job, s, g, pic));
+      if (!this.counts(epoch)) return;
       this.decided(d.handle({ code: a.kind === 'code' ? a.read : undefined, codes: [] }, this.now()), pic, g);
-      if (d.heldFound) this.planner.found(job);
     } catch {
       // A failed or stuck read found nothing.
     } finally {
-      if (epoch === this.epoch) d.checkDone(this.now());
+      if (this.running && epoch === this.epoch && d.isHeld) {
+        d.checkDone(this.now());
+        // SCAN-154: it was not found: the notice goes at once, and the full scan starts.
+        if (!d.isHeld) {
+          this.planner.reset();
+          this.emit({ kind: 'idle', status: d.heldStatus(this.now()) }, g);
+        }
+      }
     }
   }
 
@@ -437,8 +452,11 @@ export class ScanLoop {
 
   private runOn<T>(slot: Slot, job: (slot: Slot) => Promise<T>): Promise<T> {
     slot.busy = true;
+    slot.epoch = this.epoch;
+    const from = (slot.since = this.now());
     const run = job(slot).finally(() => {
       slot.busy = false;
+      this.took = [...this.took, this.now() - from].slice(-9);
     });
     // SCAN-150: a read that never ends must not hold the loop up; its worker stays busy until it does end.
     return new Promise<T>((resolve, reject) => {
@@ -454,28 +472,28 @@ export class ScanLoop {
   private async readBand(slot: Slot, g: Rect, o: Orientation, bin: Binarisation): Promise<Attempt> {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
-    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
     const frameAt = this.now();
+    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
     const code = await slot.ocr.readCode(slot.canvas);
-    const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isHeldCard);
+    const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isLast);
     const hit = !!snap.printing && !snap.partial;
     if (hit) this.lastCode = { kind: 'band', o, bin };
     const confidence = (hit ? this.wordConfidence(o, code.lines, snap.printing!.printingId) : null) ?? code.confidence;
     const read: CodeRead = { orient: o, snap, confidence, raw: code.text, bin };
     this.decider.noteCode(read, this.now(), frameAt);
-    return { kind: 'code', read, hit };
+    return { kind: 'code', read };
   }
 
   private async readName(slot: Slot, g: Rect, o: Orientation, bin: Binarisation, pic: Picture | null): Promise<Attempt> {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
-    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
     const frameAt = this.now();
+    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
     const name = await slot.ocr.readName(slot.canvas);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text, orient: o };
     this.decider.noteName(read, this.now(), frameAt, pic);
-    return { kind: 'name', read, hit: !!matches[0] && matches[0].score >= SCAN_TUNING.nameStrong };
+    return { kind: 'name', read };
   }
 
   /** SCAN-021: the mean confidence of the words that make up the snapped code (a whole line, or 1 to 3 words in a row). */
@@ -539,7 +557,7 @@ export class ScanLoop {
           reads.push(read);
           if (this.decider.nameConfirms(lock, read)) {
             // SCAN-150: the held card's own checks read its name the same way.
-            if (this.decider.isHeldCard(lock.printing)) this.planner.found({ kind: 'name', o: lock.orient, bin });
+            if (this.decider.isLast(lock.printing)) this.planner.found({ kind: 'name', o: lock.orient, bin });
             break;
           }
         }
@@ -554,43 +572,44 @@ export class ScanLoop {
     if (request) this.host.picker(request);
   }
 
+  /**
+   * SCAN-032, SCAN-159 (H-1600): the workers a read may start on: two at a time, but one that is overdue does not count, so a read
+   * that takes seconds never holds up the others: the spare worker takes its place. It can't be stopped; if it ends while the
+   * same picture is there, its answer still counts.
+   */
+  private freeSlots(now: number): Slot[] {
+    const overdue = this.overdueMs();
+    const busy = this.slots.filter((s) => this.blocks(s, now, overdue)).length;
+    return this.slots.filter((s) => !s.busy).slice(0, Math.max(0, SCAN_TUNING.workers - busy));
+  }
+
+  /** A name check (no epoch) may hold up the countdown's light scan, never the full scan at its end. */
+  private blocks(s: Slot, now: number, overdue: number): boolean {
+    return s.busy && now - s.since < overdue && (s.epoch !== null || this.decider.phase === 'paused');
+  }
+
+  /** A read is overdue after 1.5 s, or 2.5 times what one usually takes on this phone. */
+  private overdueMs(): number {
+    const usual = [...this.took].sort((a, b) => a - b)[this.took.length >> 1] ?? 0;
+    return Math.max(SCAN_TUNING.overdueMs, usual * 2.5);
+  }
+
+  /** The spare worker is ready. */
+  addWorker(ocr: OcrWorker): void {
+    this.slots.push({ ocr, canvas: this.host.video.ownerDocument.createElement('canvas'), busy: false, epoch: null, since: 0 });
+  }
+
   private async acquire(): Promise<Slot | null> {
     while (this.running) {
       const s = this.slots.find((x) => !x.busy);
       if (s) {
         s.busy = true;
+        s.epoch = null;
+        s.since = this.now();
         return s;
       }
       await sleep(15);
     }
     return null;
   }
-}
-
-/**
- * The reads of one tick, in parallel: resolves with the first that hits (a full code snapped, or a strong name), or null
- * once every read has finished without one, with every attempt that finished by then in `attempts`. A partial code is not
- * a hit: the other read may still get the whole code. Reads still running keep their worker. H-1563: a read that finishes after the tick was decided goes to `late` (it used
- * to count only as evidence, so a confident read of the right card that lost the race to a weak "hit" never locked).
- */
-export function firstHit<T extends { readonly hit: boolean }>(promises: readonly Promise<T>[], attempts: T[], late?: (a: T) => void): Promise<T | null> {
-  return new Promise((resolve) => {
-    let left = promises.length;
-    let decided = false;
-    if (!left) resolve(null);
-    for (const p of promises) {
-      p.then((a) => {
-        if (decided) return late?.(a);
-        attempts.push(a);
-        if (a.hit) {
-          decided = true;
-          resolve(a);
-        }
-      })
-        .catch(() => undefined)
-        .finally(() => {
-          if (--left === 0) resolve(null);
-        });
-    }
-  });
 }

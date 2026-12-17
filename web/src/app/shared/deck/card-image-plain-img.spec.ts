@@ -41,8 +41,8 @@ describe('CARD-072 card images load only as plain <img> / CSS background', () =>
         expect(line).not.toMatch(/(\bfetch\(|\.get\()[^\n;]*(rgpub|\.png|\.jpe?g|\.webp|fullUrl|thumbnailUrl|imageUrl)/u);
       }
     }
-    // preprocess() and sharpnessOf() in scan-loop.ts, both handed the <video> (host.video).
-    expect(draws).toEqual(['ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);', 'ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, w, h);']);
+    // preprocess() and lookAt() in scan-loop.ts, both handed the <video> (host.video).
+    expect(draws).toEqual(['ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);', 'ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);']);
   });
 
   it('CARD-072: card art renders the map.rgpub.io address as a plain <img src>', () => {

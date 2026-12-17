@@ -24,8 +24,6 @@ export const SCAN_TUNING = {
   releaseWaitMs: 300,
   /** SCAN-107: how long the status line says that a picked camera did not open. */
   noteMs: 6000,
-  /** SCAN-028: how long "Card already scanned." and its button stay once the card has left. */
-  sameCardStayMs: 2000,
   /** SCAN-019, SCAN-104 (H-1265): how long, and how often, late camera capabilities are looked for once it plays. */
   capsWaitMs: 2000,
   capsStepMs: 200,
@@ -57,30 +55,26 @@ export const SCAN_TUNING = {
    * printing may stay open (`ScanDecider.settle`). Replayed on 384 recorded placements, 2 to 4 s differ by at most 2 cards.
    */
   printWaitMs: 3000,
-  /** SCAN-150 to SCAN-155 (H-1600, *default, proposed*): the light text check of a held card, and the pile. */
+  /** SCAN-150 to SCAN-158 (H-1600, *default, proposed*): the countdown's light scan, the light check of a held card, and the pile. */
   held: {
-    /** The first check, this long after the lock. */
+    /** SCAN-158 (a): the first read of the countdown, this long after the add; then one at a time, a new one this often. */
     firstMs: 300,
-    /** Then one this often, for `slowAfterMs`; after that one every `slowMs`, as long as the card is held. */
+    /** The held card's checks: one this often for `slowAfterMs`, then one every `slowMs`, as long as it is held. */
     everyMs: 1000,
     slowAfterMs: 10_000,
     slowMs: 3000,
-    /** A check that did not find the held card is followed by the next at once, this many times in a row; then every `everyMs`. */
-    doubts: 6,
-    /** A picture difference (0 to 100) over this is a stir: checks at once, until `stirMs` after the last one. */
-    stirAbove: 12,
-    stirMs: 2000,
+    /** Tiles changed from the held card's picture that bring the next check forward. */
+    stirTiles: 2,
+    /** At most so many moves in `movesMs` start the reads again at once; the next one waits (it is never dropped). */
+    movesMax: 4,
+    movesMs: 6000,
     /** The last cards whose code counts only with their own name. */
     pile: 12,
-    /** The last card's own code this many times over `ownMs`, and no name: it is still there. */
-    ownReads: 3,
-    ownMs: 4000,
-    /** While held (the guide box moved), also only after this many checks found nothing else: every direction was read once. */
-    searched: 10,
-    /** After a swap the reads start once the picture differs less than this from the one before, `stillChecks` times in a row. */
-    stillBelow: 8,
-    stillChecks: 2,
-    /** They start this long after the swap at the latest. */
+    /** A pile card's code, or another print of the last card, read surely this many times with no name: the app asks. */
+    codeReads: 3,
+    /** After movement the reads start once the picture stood still for this long (2 checks at 15 frames a second, 1 at 3). */
+    stillMs: 120,
+    /** They start this long after it at the latest. */
     settleMs: 1000,
   },
   /** SCAN-152, SCAN-155: a name alone, or a lower card's code alone, asks (the picker) only after this long without a lock. */
@@ -93,11 +87,8 @@ export const SCAN_TUNING = {
   nameEvidence: 0.7,
   nameStrong: 0.8,
   nameOption: 0.6,
-  /** SCAN-028: soft frames for this long count as the card gone. */
+  /** SCAN-156: soft frames that show no card, for this long: it was taken away. */
   softGapMs: 800,
-  /** SCAN-028 (H-1271): so do this many code reads in a row, over at least this long, without the card's code. */
-  goneReads: 3,
-  goneMs: 800,
   /** SCAN-028 (H-1272): how long after the guide box moved nothing counts as the card gone. */
   layoutSettleMs: 1500,
   /** A move of the guide box smaller than this share of its height is no change. */
@@ -130,16 +121,17 @@ export const SCAN_TUNING = {
   adaptiveC: 40,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
   workers: 2,
+  /** H-1600: a read that takes longer is overdue: the spare worker takes over. */
+  overdueMs: 1500,
   /**
-   * SCAN-111, SCAN-132 (g) (H-1569, *default, proposed*): the picture check, on a `w` x `h` px copy of the whole guide box.
-   * `otherAbove` / `backBelow`: the difference from the reference (`pictureDiff`, 0 to 100) with the light over `lightPx`
-   * px and the contrast over `contrastPx` px evened out, at the best of the shifts up to `shiftPx` either way; `checks`: in
-   * a row. Measured on drawn camera frames of 290 real card images: one card still, shaking (1 %) or turned (2 %, 2
-   * degrees), in changing light, shadow or glare: at most 23.0 in 1160 runs; 2774 swaps: 26 at 25 or under, 24 of them two
-   * printings with one art ("Scan anyway" is for those). The first 0.4.0 build took the code band's mean grey difference
-   * over 12: it missed 209 of the swaps and saw another card in 715 of the runs, mostly a change of light.
+   * SCAN-111, SCAN-132 (g) (H-1600): the picture check: the guide box as `w` x `h` grey pixels, compared in tiles of `tilePx`.
+   * A tile changed when over `tileChanged` of its drawing is different (grain of `tileGrey` grey levels is none); one with more
+   * than 40 % of its pixels over `blown` is under a glare and says nothing. `otherTiles` changed on `checks` checks in a row:
+   * another card. Measured: a card lying still under a torch 0 tiles; the three swaps of RJ's own photos 5, 6 and 7; 70
+   * simulated swaps 6 or more. A phone held in the hand always changes some: `otherTiles` counts from there (`jitterOver`
+   * checks, `jitterMax` at most).
    */
-  picture: { w: 45, h: 63, otherAbove: 25, backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 },
+  picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
   /**
    * SCAN-156 (H-1600): with no picture of the card to compare with (the guide box just moved), a soft frame with less detail
    * (`detailOf`) than this shows no card. Measured on 50 card images: out of focus by up to 48 px at least 0.46, 64 px 0.37;
@@ -154,6 +146,8 @@ export const SCAN_TUNING = {
   restGapMs: 1000,
   /** SCAN-114 (0.3.0): without `requestVideoFrameCallback` the gate looks at most this often a second. */
   gateHz: 15,
+  /** H-1600 (RJ 2026-12-16, *default, proposed*): while the last card is held, the gate looks at most this often a second. */
+  heldHz: 8,
   /** SCAN-114: the longest wait for a new camera frame before the loop looks again (a stalled video). */
   frameWaitMs: 250,
   /** SCAN-018 / SCAN-072 / SCAN-073 / SCAN-074 time limits. */
