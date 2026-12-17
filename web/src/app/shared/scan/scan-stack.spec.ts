@@ -312,8 +312,8 @@ describe('SPEC-020 0.4.1 a slow read holds nothing up (SCAN-159)', () => {
     since: number;
   }
   /** How many workers a read may start on at 10 000 ms. */
-  const free = (slots: Fake[], took: number[] = [500, 500, 500], phase = 'scanning'): number => {
-    const loop = Object.assign(Object.create(ScanLoop.prototype) as object, { slots, took, epoch: 0, decider: { phase } });
+  const free = (slots: Fake[], took: number[] = [500, 500, 500], phase = 'scanning', left = 0): number => {
+    const loop = Object.assign(Object.create(ScanLoop.prototype) as object, { slots, took, epoch: 0, decider: { phase, pauseLeft: () => left } });
     return (loop as unknown as { freeSlots(now: number): Fake[] }).freeSlots(10_000).length;
   };
   const idle: Fake = { busy: false, epoch: null, since: 0 };
@@ -329,10 +329,45 @@ describe('SPEC-020 0.4.1 a slow read holds nothing up (SCAN-159)', () => {
     expect(free([read(3600), read(300), idle], [1400, 1400, 1400])).toBe(1);
   });
 
-  it('AC 160 / SCAN-158 (b) the name check of the last card never holds up the full scan at zero; in the countdown it counts as the one read', () => {
+  it('AC 160 / SCAN-158 (b) the name check of the last card never holds up the full scan, from 1 s before zero (RJ Q53); before that it counts as the one read', () => {
     const name: Fake = { busy: true, epoch: null, since: 9900 };
     expect(free([name, idle, idle])).toBe(2);
-    expect(free([name, idle, idle], [500], 'paused')).toBe(1);
+    expect(free([name, idle, idle], [500], 'paused', 1000)).toBe(2);
+    expect(free([name, idle, idle], [500], 'paused', 1200)).toBe(1);
+  });
+});
+
+describe('SPEC-020 0.4.1 the full scan 1 s before zero (SCAN-158, RJ Q53)', () => {
+  it('AC 160 / SCAN-158 the full scan starts at t0 + 2 s: before it one read at a time, from it both workers', () => {
+    const d = locked(A, 1000, false);
+    expect(T.earlyScanMs).toBe(1000);
+    expect(d.readSlots(2300, 2, 0)).toBe(1);
+    expect(d.readSlots(2300, 1, 1)).toBe(0);
+    expect(d.readSlots(2999, 1, 1)).toBe(0);
+    expect(d.readSlots(3000, 2, 0)).toBe(2);
+    expect(d.readSlots(3000, 1, 1)).toBe(1);
+  });
+
+  it('AC 160 / SCAN-158, SCAN-112 (c) a different card read by the full scan before zero is added at zero, not before', () => {
+    const d = locked(A, 1000, false);
+    d.noteName(nameRead(B.name), 3300, 3200, B.pic);
+    expect(d.handle(tick(sure(B)), 3300)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.endPauseIfDue(3999)).toBe(false);
+    expect(d.endPauseIfDue(4000)).toBe(true);
+    expect(lockOf(d.takeFired())).toBe(B.code);
+  });
+
+  it('AC 160, AC 162 / SCAN-158, SCAN-154 the full scan before zero read only the old card: no notice from it; a fresh scan at zero, both workers, and only a read of a frame after zero shows the notice', () => {
+    const d = locked(A, 1000, false);
+    d.noteName(nameRead(A.name), 3400, 3300, A.pic);
+    expect(d.handle(tick(sure(A)), 3400)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(d.endPauseIfDue(4000)).toBe(true);
+    expect(d.takeFired()).toBeNull();
+    expect([d.isHeld, d.heldStatus(4000), d.readSlots(4000, 2, 0)]).toEqual([false, 'looking', 2]);
+    d.noteName(nameRead(A.name), 4100, 3950, A.pic);
+    expect(d.handle(tick(sure(A)), 4100)).toEqual({ kind: 'idle', status: 'looking' });
+    d.noteName(nameRead(A.name), 4600, 4050, A.pic);
+    expect(d.handle(tick(sure(A)), 4600)).toEqual({ kind: 'idle', status: 'same-card' });
   });
 });
 

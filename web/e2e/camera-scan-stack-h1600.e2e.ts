@@ -220,7 +220,7 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
     [PHONE, 1400],
     [{ width: 320, height: 640 }, 3000],
   ] as const)
-    test(`AC 161, AC 162 / SCAN-159 (${size.width} x ${size.height}, ${readMs / 1000} s a read): 20 cards laid 0.1 to 2 s after the last add: the time from the countdown's end to each add is reported; none wrong, none twice, at most 2 missed, no notice over another card`, async ({ page }) => {
+    test(`AC 161, AC 162 / SCAN-159 (${size.width} x ${size.height}, ${readMs / 1000} s a read): 20 cards laid 0.1 to 2 s after the last add: the time from the countdown's end to each add is reported only (RJ Q54); every card added or asked about, none wrong, none twice, no notice over another card`, async ({ page }) => {
       test.setTimeout(420_000);
       await openScan(page, { size, readMs });
       const [times, missed]: [number[], string[]] = [[], []];
@@ -251,7 +251,8 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
       console.log(`AC 161 ${size.width} ${readMs} ms a read: median ${at(0.5)}, 95th percentile ${at(0.95)}, slowest ${at(1)} ms, over 2 s ${times.filter((t) => t > 2000).length} of ${times.length}, missed ${missed.length} ${missed.join('; ')}`);
       const placed = PILE_20.map(([c]) => lineOf(c));
       expect((await list(page)).filter((l) => !placed.includes(l)), 'a wrong card, or one added twice').toEqual([]);
-      expect(missed.length, missed.join('; ')).toBeLessThanOrEqual(2);
+      // AC 161 (RJ Q54): a question is allowed, a card neither added nor asked about is not.
+      expect(missed.filter((m) => m.endsWith('not added')), missed.join('; ')).toEqual([]);
     });
 
   test('AC 157 / SCAN-150, SCAN-151 a card laid on 10 s and 30 s after the last one was added is added by itself', async ({ page }) => {
@@ -319,10 +320,11 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
       await lay(page, top, under);
       const t0 = await added(page, lineOf(top));
       await until(page, t0 + 24_000);
-      const light = await readerCalls(page, t0 + 250, t0 + 2950);
+      // RJ Q53: one read at a time until 1 s before zero, then the full scan with both workers.
+      const light = await readerCalls(page, t0 + 250, t0 + 1950);
       expect(light.maxInFlight).toBe(1);
       expect(light.starts.length).toBeLessThanOrEqual(3);
-      expect((await readerCalls(page, t0 + 2950, t0 + 3500)).maxInFlight).toBe(2);
+      expect((await readerCalls(page, t0 + 2050, t0 + 3500)).maxInFlight).toBe(2);
       // SCAN-150: one a second for 10 s from the read that found it, then one every 3 s.
       const slow = await readerCalls(page, t0 + 18_500, t0 + 24_000);
       expect(slow.maxInFlight).toBe(1);
@@ -342,7 +344,7 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
     });
 
   for (const at of [100, 1500])
-    test(`AC 160, AC 162 / SCAN-158, SCAN-154 a card laid on ${at / 1000} s after the last one was added: one read at a time before zero, added within 0.3 s after it, "Card already scanned." never shown`, async ({ page }) => {
+    test(`AC 160, AC 162 / SCAN-158, SCAN-154 a card laid on ${at / 1000} s after the last one was added: one read at a time until 1 s before zero, then both workers (RJ Q53); added at zero, not before, within 0.3 s, "Card already scanned." never shown`, async ({ page }) => {
       test.setTimeout(90_000);
       await openScan(page);
       await lay(page, KAISA, null);
@@ -352,11 +354,11 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
       const t = await added(page, lineOf(VIKTOR));
       expect(t - t0).toBeGreaterThanOrEqual(2950);
       expect(t - t0).toBeLessThan(3300);
-      expect((await readerCalls(page, t0 + 250, t0 + 2950)).maxInFlight).toBe(1);
+      expect((await readerCalls(page, t0 + 250, t0 + 1950)).maxInFlight).toBe(1);
       expect(await noticed(page, t0, t)).toBe(0);
     });
 
-  test('AC 160, AC 162 / SCAN-158 (b), SCAN-154, SCAN-030 the card left lying: both workers at zero, the notice only after the 3 s and a read; the timer bar and the countdown start within 50 ms of each other', async ({ page }) => {
+  test('AC 160, AC 162 / SCAN-158 (b), SCAN-154, SCAN-030 the card left lying: both workers from 1 s before zero (RJ Q53), the notice only after the 3 s and a read; the timer bar and the countdown start within 50 ms of each other', async ({ page }) => {
     test.setTimeout(90_000);
     await openScan(page, { motion: true });
     await lay(page, KAISA, null);
@@ -370,7 +372,10 @@ test.describe('SPEC-020 0.4.1 cards scanned as a pile (H-1600)', () => {
     await expect(screen(page).locator('.pill')).toHaveText(SAME, { timeout: 8000 });
     const shown = await page.evaluate((same) => (window as unknown as { __pills: { t: number; v: string }[] }).__pills.find((p) => p.v === same)!.t, SAME);
     expect(shown - t0).toBeGreaterThanOrEqual(3000);
-    expect((await readerCalls(page, t0 + 2950, t0 + 3500)).maxInFlight).toBe(2);
+    const full = await readerCalls(page, t0 + 2050, t0 + 3500);
+    expect(full.maxInFlight).toBe(2);
+    // The full scan starts at t0 + 2 s (± 0.2 s).
+    expect((await readerCalls(page, t0 + 2000, t0 + 2200)).maxInFlight).toBe(2);
     expect(await list(page)).toEqual([lineOf(KAISA)]);
   });
 

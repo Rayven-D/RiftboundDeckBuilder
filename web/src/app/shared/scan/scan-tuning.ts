@@ -7,6 +7,11 @@
 export const SCAN_TUNING = {
   /** SCAN-030: the wait after a lock, or a picker choice (RJ Q27, 2026-12-15: "reduce the 3.5s countdown to just 3 seconds"). */
   pauseMs: 3000,
+  /**
+   * SCAN-158 (RJ Q53, 2026-12-17: "Let's do 1.5 before zero"; then: "where 1 second it left"): the full scan (both workers, the newest frame) starts this long
+   * before the countdown ends; before that, one light read at a time.
+   */
+  earlyScanMs: 1000,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */

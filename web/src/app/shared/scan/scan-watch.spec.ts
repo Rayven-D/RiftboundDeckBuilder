@@ -137,7 +137,7 @@ describe('SPEC-020 the picture check (SCAN-111)', () => {
 });
 
 describe('SPEC-020 the held card (SCAN-110, SCAN-150, SCAN-158)', () => {
-  it('AC 67, AC 160 / SCAN-110, SCAN-158 after the lock one read at a time in the 3 s, the full scan at their end, and no more new reads once the card is read again; the status is the countdown, then "Looking for a card", then "Card already scanned."', () => {
+  it('AC 67, AC 160 / SCAN-110, SCAN-158 after the lock one read at a time for 2 s, the full scan from 1 s before zero (RJ Q53), and no more new reads once the card is read again; the status is the countdown, then "Looking for a card", then "Card already scanned."', () => {
     const d = lockedA(1000);
     expect(d.heldStatus()).toBe('paused');
     expect(d.readSlots(1100, 2, 0)).toBe(0);
@@ -146,7 +146,7 @@ describe('SPEC-020 the held card (SCAN-110, SCAN-150, SCAN-158)', () => {
     for (let t = 1100; t < 4000; t += 66) {
       expect(d.endPauseIfDue(t)).toBe(false);
       expect(d.picture(PIC_A, t)).toBeNull();
-      expect(d.readSlots(t, 2, 0)).toBeLessThanOrEqual(1);
+      expect(d.readSlots(t, 2, 0)).toBeLessThanOrEqual(t < 3000 ? 1 : 2);
     }
     expect(d.endPauseIfDue(4000)).toBe(true);
     expect(d.takeFired()).toBeNull();

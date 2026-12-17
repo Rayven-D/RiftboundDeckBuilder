@@ -583,9 +583,10 @@ export class ScanLoop {
     return this.slots.filter((s) => !s.busy).slice(0, Math.max(0, SCAN_TUNING.workers - busy));
   }
 
-  /** A name check (no epoch) may hold up the countdown's light scan, never the full scan at its end. */
+  /** A name check (no epoch) may hold up the countdown's light scan, never the full scan of its last second or after it. */
   private blocks(s: Slot, now: number, overdue: number): boolean {
-    return s.busy && now - s.since < overdue && (s.epoch !== null || this.decider.phase === 'paused');
+    const light = this.decider.phase === 'paused' && this.decider.pauseLeft(now) > SCAN_TUNING.earlyScanMs;
+    return s.busy && now - s.since < overdue && (s.epoch !== null || light);
   }
 
   /** A read is overdue after 1.5 s, or 2.5 times what one usually takes on this phone. */

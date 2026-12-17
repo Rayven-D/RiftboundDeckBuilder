@@ -369,11 +369,15 @@ export class ScanDecider {
 
   /**
    * How many reads may start now, with `free` workers free and `busy` reads that still count running: both workers (SCAN-113
-   * (a)), one in the rest (SCAN-113 (c)), and one at a time in the countdown (SCAN-158 (a)).
+   * (a)), one in the rest (SCAN-113 (c)), and one at a time in the countdown (SCAN-158 (a)) until its last `earlyScanMs`, when
+   * the full scan starts (RJ Q53). A card it reads is added at zero, not before (the lock waits, SCAN-112 (c)).
    */
   readSlots(now: number, free: number, busy: number): number {
     if (!this.readsAllowed()) return 0;
-    if (this.phase === 'paused') return free > 0 && busy === 0 && now - this.lastStart >= this.t.held.everyMs ? 1 : 0;
+    if (this.phase === 'paused') {
+      if (this.pauseLeft(now) <= this.t.earlyScanMs) return free;
+      return free > 0 && busy === 0 && now - this.lastStart >= this.t.held.everyMs ? 1 : 0;
+    }
     return this.pace.slots(now, free, busy);
   }
 
