@@ -528,6 +528,9 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
  * counted from the hold, and never two in flight among the reads started since. A window that starts after zero is checked as
  * before, all of it. `scanAt`: a full scan with no countdown starts then (a resume, SCAN-158, AC 160); the light checks follow
  * once the card is held again.
+ *
+ * `unread` 'all' in a window that starts in the countdown: the card's own name is never read, so it is not held again after zero
+ * (SCAN-153): the full scan goes on, reported as `full`, and after SCAN-113's 10 s there is at most one read a second.
  */
 export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all'; scanAt?: number } = {}): Promise<number[] & { full: number[] }> {
   const most = (a: number, b: number, since: number) => {
@@ -558,6 +561,14 @@ export async function onlyChecks(page: Page, heldAt: number, from: number, to: n
     const d = ng?.getComponent(document.querySelector('app-scan-screen'))?.['decider'] as { isHeld: boolean; heldAt: number } | undefined;
     return d?.isHeld ? d.heldAt : null;
   });
+  if (o.unread === 'all') {
+    expect(again, "SCAN-153: without its own name read the card is not held").toBeNull();
+    const rest = fullFrom + 12_000;
+    const full = (await readerCalls(page, fullFrom, to)).starts;
+    expect(full.length, 'SCAN-113: the full scan goes on').toBeGreaterThan(0);
+    if (to > rest) expect(full.filter((x) => x >= rest).length, 'SCAN-113 (c): then at most one read a second').toBeLessThanOrEqual(Math.floor((to - rest) / 1000) + 1);
+    return Object.assign(light, { full });
+  }
   expect(again, 'SCAN-153, SCAN-158: the card is held again after the full scan at zero').not.toBeNull();
   const held = Math.min(to, Math.max(fullFrom, again!));
   const full = (await readerCalls(page, fullFrom, held)).starts;

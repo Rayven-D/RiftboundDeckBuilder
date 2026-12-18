@@ -222,7 +222,10 @@ const LEAVE = {
   Back: (page: Page) => page.goBack().then(() => undefined),
   swipe: swipeDown,
 } as const;
-/** The picture check gets an unchanged picture while `freeze` is on: its small copy of the guide box (45 px wide) is kept. Before `openScan`. */
+/**
+ * The picture check gets an unchanged picture while `freeze` is on: the look's small copy (the only canvas not made for reading
+ * back, as in `installScanCounters`; H-1600, it was the box's own 45 px copy) is kept. Before `openScan`.
+ */
 const freezable = (page: Page) =>
   page.addInitScript(() => {
     const w = window as unknown as { __freeze?: boolean };
@@ -230,7 +233,7 @@ const freezable = (page: Page) =>
     let kept: ImageData | null = null;
     CanvasRenderingContext2D.prototype.getImageData = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof native>) {
       const d = native.apply(this, a);
-      if (d.width !== 45) return d;
+      if (this.getContextAttributes().willReadFrequently) return d;
       if (!w.__freeze) kept = null;
       else kept ??= d;
       return kept ? new ImageData(new Uint8ClampedArray(kept.data), kept.width, kept.height) : d;
@@ -1010,7 +1013,9 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     const t = await pageNow(page);
     await anyway(page).click();
     await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${JINX_ROW} x2`);
-    const locked = await pageNow(page);
+    // The lock's own moment, not the poll's: SCAN-158's windows count from it.
+    await page.waitForTimeout(30);
+    const locked = (await rec(page)).list.find((x) => x.t >= t && x.v.includes(`${JINX_ROW} x2`))!.t;
     await until(page, locked + 15_000);
     expect((await lists(page, t)).filter((v) => v !== `${JINX_ROW} x1`)).toEqual([`${JINX_ROW} x2`]);
     await onlyChecks(page, locked, locked + 1000, locked + 15_000, { unread: 'half' });
@@ -1109,11 +1114,9 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await freezable(page);
     await openScan(page, { confidence: 75 });
     await held(page, JINX, `${JINX_ROW} x1`);
-    // The card leaves and comes back: its read is on its way when the button is pressed, then the box is empty.
-    await show(page, null);
-    await page.waitForTimeout(1000);
-    await page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
-    await show(page, JINX);
+    // A light check of the held card is on its way when the button is pressed, then the box is empty. (Was: the card leaves and
+    // comes back; since 0.4.1 the button goes at once with the card, SCAN-154.)
+    await holdReads(page);
     await expect.poll(async () => (await readerState(page)).held, { intervals: [20] }).toBeGreaterThan(0);
     await anyway(page).click({ timeout: 800 });
     await show(page, null);
@@ -1127,6 +1130,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     // and the text checks' answers wait (SCAN-154 takes it away at once else). The press with the first card still in the box
     // would scan that one, which is its job.
     await freeze(page, true);
+    await page.waitForTimeout(500); // a look (8 a second while held, SCAN-114) has to keep the first card's picture
     await holdReads(page);
     await show(page, KAISA);
     const t = await page.evaluate(async () => {
@@ -1493,8 +1497,9 @@ test.describe('SPEC-020 0.4.0 the pickers that open by themselves (SCAN-111, SCA
       const guess = await list(page);
       await until(page, from + 18_000);
       expect(await list(page)).toBe(guess);
+      // Only its own name holds it after zero and shows the notice (SCAN-153, SCAN-154); the partial code's card has none.
       await onlyChecks(page, from, from + 100, from + 18_000, { unread: k.unread });
-      await expect(pill(page)).toHaveText(SAME);
+      await expect(pill(page)).toHaveText(k.unread === 'all' ? 'Looking for a card' : SAME);
       await expect(sheet(page)).toHaveCount(0);
     });
   }
@@ -1704,8 +1709,9 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
     await sheet(page).getByRole('button', { name: /OGN-030a\/298/ }).click();
     await expect.poll(() => list(page)).toBe(`${JINX_ROW} x1`);
     await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030a/298 Alt Art');
-    const chosen = await pageNow(page);
     await page.waitForTimeout(500);
+    // The choice's own moment, not the poll's: SCAN-158's windows count from it.
+    const chosen = (await rec(page)).list.find((x) => x.v === `${JINX_ROW} x1`)!.t;
     const cam = await camState(page);
     expect(cam.vibrate).toEqual([80]);
     expect(cam.oscillators).toBe(before);
@@ -1757,7 +1763,7 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
       expect(await n()).toBe(reads);
       // The picker open: nothing is read; else SCAN-150's checks only (the code reads among them are counted here).
       if (opens) expect((await readerCalls(page, t0 + 1000)).starts).toEqual([]);
-      else await onlyChecks(page, t0, t0 + 1000, t0 + 4500);
+      else await onlyChecks(page, t0, t0 + 1000, t0 + 4500, { unread: texts[0] === '' ? 'all' : undefined });
       expect(await list(page)).toBe(`${VIKTOR_ROW} x1`);
     });
   }
