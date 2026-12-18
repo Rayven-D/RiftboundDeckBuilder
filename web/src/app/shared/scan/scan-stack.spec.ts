@@ -958,7 +958,12 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
         code = { orient: job.o, snap, confidence: weak ? 30 + random() * 25 : 90, raw: '', bin: job.bin };
         d.noteCode(code, t, q.at);
       }
-      if (q.epoch !== epoch) return;
+      if (q.epoch !== epoch) {
+        // SCAN-112 (h): the loop hands a read of an older frame to `lateRead`, unless its card is on the list.
+        const late = code && !q.check && code.snap.printing && !added.includes(code.snap.printing.code) ? d.lateRead(code, t) : null;
+        if (late) on(late);
+        return;
+      }
       if (code?.snap.printing && d.isLast(code.snap.printing)) planner.found(job);
       const r = d.handle({ code, codes: [] }, t);
       d.readFrom(top.pic);
@@ -1112,3 +1117,27 @@ describe('SCAN-025 (H-1604) the name proves the card, the code proves the printi
     }
   });
 });
+
+describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (h), RJ Q56)', () => {
+  it('SCAN-112 (h) a sure code read of a card covered while the read ran adds it, with no name check; the card that covered it is read as a new one', () => {
+    const d = decider();
+    const r = d.lateRead(sure(A), 2000);
+    expect(lockOf(r)).toBe(A.code);
+    expect(r?.kind === 'lock' && r.lock.nameCheck).toBe(false);
+    expect(d.phase).toBe('paused');
+  });
+
+  it('SCAN-112 (h) not the last card added, nor a card of this pile, nor an unsure read, nor while a decision waits: nothing', () => {
+    const d = locked(A);
+    expect(d.lateRead(sure(A), 5000)).toBeNull();
+    next(d, B, 6000);
+    expect(d.lateRead(sure(A), 12_000)).toBeNull();
+    expect(d.lateRead(codeRead(C.code, 40), 12_000)).toBeNull();
+    const e = locked(A, 1000, false);
+    look(e, B.pic, 1500, 4);
+    expect(e.handle(tick(sure(B)), 2000)).toEqual({ kind: 'idle', status: 'paused' });
+    expect(e.isPending).toBe(true);
+    expect(e.lateRead(sure(C), 2100)).toBeNull();
+  });
+});
+

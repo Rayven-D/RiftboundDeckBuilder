@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.87
+version: 1.88
 ---
 # API Contracts
 
@@ -1651,7 +1651,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.4.1 SCAN-001…132, 150…159; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602)
+## Camera card scan (as built: SPEC-020 0.4.2 SCAN-001…132, 150…159; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1727,11 +1727,16 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     moved, a card was added or the guide box moved. The name check (SCAN-027, H-1563) snapshots the lock's frame with both
     binarisations; when the local one's read does not confirm the lock (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy
     is read too and a confirming read wins.
+  - **A sure read of a frame from before a change (SCAN-112 (h), 0.4.2, RJ Q56, v1.88):** a read that ends after the picture
+    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
+    unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
+    false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
+    and no decision waits; in the countdown the lock waits for zero as any other.
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, tilePx: 9,
-    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and, *proposed default*, while every reader is busy, the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
+    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
 - **Cards scanned as a pile (SCAN-150 to SCAN-156, SCAN-158, SCAN-159, H-1600, v1.87):** no new storage, request or string. Every number is
   *default, proposed*.
   - **The countdown and zero (SCAN-158):** in the 3 s one read at a time (the first 0.3 s after the add, then one a second), none while
@@ -2120,6 +2125,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
   picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
   picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
+- v1.88 (2026-12-17, H-1600, SPEC-020 0.4.2, RJ Q56 to Q58): no endpoint or shape change. "Camera card scan" pins 0.4.2:
+  `ScanDecider.lateRead` and the optional `ScanLoopHost.listed` (a late sure read adds its card, SCAN-112 (h)); `heldHz` also
+  while every reader is busy (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d), as built).
 - v1.87 (2026-12-16, H-1600, SPEC-020 0.4.1 SCAN-158, SCAN-159): no endpoint or shape change. "Camera card scan": the light scan in the
   countdown and the full scan at its end; `changedTiles` replaces `pictureDiff`; `lookAt` replaces `sharpnessOf` and `boxPicture`;
   a spare reader; `hold`, `firstHit`, `'back'`, `heldFound`, `doubts`, `cardChanged` and `sureRow` are gone. The hold by code alone

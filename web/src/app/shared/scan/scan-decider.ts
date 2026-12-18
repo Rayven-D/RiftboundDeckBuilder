@@ -928,6 +928,17 @@ export class ScanDecider {
     return agreeing.length >= this.t.readsToLock && filters.size >= 2;
   }
 
+  /**
+   * SCAN-112 (h) (0.4.2, RJ Q56 "Suggested is good"): a read of a frame from before the picture changed (the card was covered
+   * while a slow read ran). If it is sure (SCAN-021) its card is added, unless it is the last card added or in this pile (the
+   * loop also asks the list); the frame is gone, so no name check. Else, and while a decision waits, it counts for nothing.
+   */
+  lateRead(read: CodeRead, now: number): Decision | null {
+    const p = read.snap.printing;
+    if (!p || !this.readsCount() || this.pending || !this.sure(read) || this.isLast(p) || this.inPile(p)) return null;
+    return this.lock({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false }, now);
+  }
+
   /** SCAN-021: a full code at distance 0.3 or less, read with confidence 60 or more. */
   private sure(read: CodeRead): boolean {
     return !read.snap.partial && (read.snap.dist ?? Infinity) <= this.t.exactDist && (read.confidence ?? 0) >= this.t.minCodeConfidence;

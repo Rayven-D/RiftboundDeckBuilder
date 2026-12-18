@@ -50,6 +50,8 @@ export interface ScanLoopHost {
   nameChecked(lock: Lock, asked: boolean, reads: readonly NameRead[]): void;
   /** SCAN-030: the pause just ended ("Next card"). */
   nextCard(): void;
+  /** SCAN-112 (h): the card is on the list already. */
+  listed?(printingId: string): boolean;
 }
 
 interface Slot {
@@ -444,7 +446,14 @@ export class ScanLoop {
     const epoch = this.epoch;
     try {
       const a = await this.runOn(slot, (s) => this.read(job, s, g, pic));
-      if (!this.counts(epoch)) return;
+      if (!this.counts(epoch)) {
+        // SCAN-112 (h) (0.4.2, RJ Q56): a sure read of a frame from before the picture changed still adds its card.
+        if (a.kind === 'code' && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
+          const late = this.decider.lateRead(a.read, this.now());
+          if (late) this.emit(late, g);
+        }
+        return;
+      }
       if (this.readLast(a)) this.planner.found(job);
       this.decided(this.decider.handle({ code: a.kind === 'code' ? a.read : undefined, codes: [] }, this.now()), pic, g);
     } catch {

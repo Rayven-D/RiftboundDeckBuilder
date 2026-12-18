@@ -719,6 +719,7 @@ export class ScanScreen {
         picker: (r) => this.onPicker(r),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
+        listed: (id) => listCount(this.list(), id) > 0,
       },
       workers,
       this.decider,
