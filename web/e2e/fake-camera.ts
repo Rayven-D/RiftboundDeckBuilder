@@ -442,7 +442,8 @@ export async function releaseReader(page: Page): Promise<void> {
 }
 
 /**
- * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into the only
+ * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video, or since H-1600 from its
+ * `cutOut` copy, into the only
  * canvas that is not made for reading back, `lookAt`, SCAN-029, SCAN-114) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
  * `requestVideoFrameCallback` (the about-15-a-second path of SCAN-114). Call before `page.goto`.
  */
@@ -457,7 +458,7 @@ export async function installScanCounters(page: Page, opts: { noFrameCallback?: 
     }
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      if (a[0] instanceof HTMLVideoElement && !this.getContextAttributes().willReadFrequently) st.grabs.push(performance.now());
+      if ((a[0] instanceof HTMLVideoElement || a[0] instanceof ImageBitmap) && !this.getContextAttributes().willReadFrequently) st.grabs.push(performance.now());
       return (draw as (...x: unknown[]) => void).apply(this, a);
     } as typeof draw;
   }, opts);
@@ -519,17 +520,70 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
  * never two in flight, at most one a second for 10 s, then one every 3 s. A check that misses is followed at once by the next, at
  * most 6 in a row: `unread` 'half': the reader can't read this card's name (or its code), so every other check misses (half as
  * many again); 'all': neither, so after the 6 it is one a second throughout. Returns their starts.
+ *
+ * SCAN-158 (AC 67, RJ Q53, Q55): a window that starts in the countdown of a card locked at `heldAt` has three parts. Up to
+ * 1 s before zero (`heldAt` + 2 s): the countdown's light scan, never two in flight, at most one a second. From then until
+ * the card is held again (the decider's hold: its own name read in a frame after zero): the full scan, both readers and a
+ * fresh one at zero; it is not limited here, its starts are returned in `full`. From that hold on: the light checks as above,
+ * counted from the hold, and never two in flight among the reads started since. A window that starts after zero is checked as
+ * before, all of it.
  */
-export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all' } = {}): Promise<number[]> {
-  const { starts, maxInFlight } = await readerCalls(page, from, to);
-  const slowFrom = Math.min(to, Math.max(from, heldAt + 10_000));
-  const fast = slowFrom > from ? Math.floor((slowFrom - from) / 1000) + 1 : 0;
-  const slow = to > slowFrom ? Math.floor((to - slowFrom) / 3000) + 1 : 0;
-  const most = o.unread === 'all' ? Math.floor((to - from) / 1000) + 1 + 6 : Math.ceil((fast + slow) * (o.unread ? 1.5 : 1));
-  expect(starts.length, 'SCAN-150: the checks go on').toBeGreaterThan(0);
-  expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most);
-  expect(maxInFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
-  return starts;
+export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all' } = {}): Promise<number[] & { full: number[] }> {
+  const most = (a: number, b: number, since: number) => {
+    const slowFrom = Math.min(b, Math.max(a, since + 10_000));
+    const fast = slowFrom > a ? Math.floor((slowFrom - a) / 1000) + 1 : 0;
+    const slow = b > slowFrom ? Math.floor((b - slowFrom) / 3000) + 1 : 0;
+    return o.unread === 'all' ? Math.floor((b - a) / 1000) + 1 + 6 : Math.ceil((fast + slow) * (o.unread ? 1.5 : 1));
+  };
+  if (from >= heldAt + 3000) {
+    const { starts, maxInFlight } = await readerCalls(page, from, to);
+    expect(starts.length, 'SCAN-150: the checks go on').toBeGreaterThan(0);
+    expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most(from, to, heldAt));
+    expect(maxInFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
+    return Object.assign(starts, { full: [] as number[] });
+  }
+  const fullFrom = heldAt + 2000;
+  const light: number[] = [];
+  const countdown = await readerCalls(page, from, Math.min(to, fullFrom));
+  expect(countdown.starts.length, "SCAN-158: the countdown's light scan, at most one a second").toBeLessThanOrEqual(Math.floor((Math.min(to, fullFrom) - from) / 1000) + 1);
+  expect(countdown.maxInFlight, "SCAN-158: the countdown's light scan, one at a time").toBeLessThanOrEqual(1);
+  light.push(...countdown.starts);
+  if (to <= fullFrom) {
+    if (to - from >= 1000) expect(light.length, "SCAN-158: the countdown's light scan goes on").toBeGreaterThan(0);
+    return Object.assign(light, { full: [] as number[] });
+  }
+  const again = await page.evaluate(() => {
+    const ng = (window as unknown as { ng?: { getComponent(e: Element | null): Record<string, unknown> | null } }).ng;
+    const d = ng?.getComponent(document.querySelector('app-scan-screen'))?.['decider'] as { isHeld: boolean; heldAt: number } | undefined;
+    return d?.isHeld ? d.heldAt : null;
+  });
+  expect(again, 'SCAN-153, SCAN-158: the card is held again after the full scan at zero').not.toBeNull();
+  const held = Math.min(to, Math.max(fullFrom, again!));
+  const full = (await readerCalls(page, fullFrom, held)).starts;
+  if (to > held) {
+    const { starts } = await readerCalls(page, held, to);
+    const inFlight = await page.evaluate(
+      ([since, end]) => {
+        const log = (window as unknown as { __reader: { log: { t: number; w: number; e: 's' | 'e' }[] } }).__reader.log;
+        const mine = new Set<number>();
+        let n = 0;
+        for (const x of log) {
+          if (x.t >= end) break;
+          if (x.e === 's' && x.t >= since) mine.add(x.w);
+          else if (x.e === 'e') mine.delete(x.w);
+          n = Math.max(n, mine.size);
+        }
+        return n;
+      },
+      [held, to] as const,
+    );
+    if (to - held > 1300) expect(starts.length, 'SCAN-150: the checks go on (the first a second after the hold)').toBeGreaterThan(0);
+    expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most(held, to, held));
+    expect(inFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
+    light.push(...starts);
+  }
+  expect(light.length + full.length, 'SCAN-150, SCAN-158: the reads go on').toBeGreaterThan(0);
+  return Object.assign(light, { full });
 }
 
 /** The page's clock (ms), to time windows against the counters. */

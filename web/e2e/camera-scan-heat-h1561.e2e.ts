@@ -178,8 +178,10 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
     await until(page, t0 + 15_000);
-    // At most 14 in all, at most one a second (each starts a second after the last one ended).
+    // At most 14 light reads in all, at most one a second (each starts a second after the last one ended); the full scan from
+    // 1 s before zero until the card is held again (SCAN-158, RJ Q53, Q55) is reported, not limited (AC 67).
     const starts = await onlyChecks(page, t0, t0 + 1000, t0 + 15_000);
+    console.log(`AC 67: ${starts.length} light reads, ${starts.full.length} in the full scan at zero`);
     expect(starts.length).toBeLessThanOrEqual(14);
     for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(1000);
     const r = await rec(page);
@@ -216,7 +218,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect((await list(page)).split(', ').sort()).toEqual([`${A_ROW} x2`, `${B_ROW} x1`]);
   });
 
-  test('SCAN-112 (a) to (e) / SPEC-020 AC 69: B swapped in at t0 + 1 s: both workers read within 1 s; nothing of B before the countdown ends; then B\'s line, card view, triad and buzz within 0.3 s; the countdown was not restarted; a new one starts for B', async ({ page }) => {
+  test('SCAN-112 (a) to (e) / SPEC-020 AC 69: B swapped in at t0 + 1 s: reading starts within 1 s (one read at a time in the countdown, SCAN-158); nothing of B before the countdown ends; then B\'s line, card view, triad and buzz within 0.3 s; the countdown was not restarted; a new one starts for B', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -225,7 +227,9 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 15_000 }).toContain(`${B_ROW} x1`);
     await page.waitForTimeout(1000);
     const calls = await readerCalls(page, ts, ts + 1000);
-    expect(calls.workers.length).toBe(2);
+    // SCAN-155, SCAN-158 (0.4.1): a read starts within 1 s; in the countdown it is the light scan, one at a time (was: both workers).
+    expect(calls.starts.length).toBeGreaterThanOrEqual(1);
+    expect(calls.maxInFlight).toBeLessThanOrEqual(1);
     const r = await rec(page);
     const cam = await camState(page);
     const end = t0 + 3000;
@@ -312,8 +316,8 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(r.strip.filter((s) => s.v.includes(B_ROW))).toEqual([]);
     expect((await camState(page)).vibrate).toEqual([80]);
     expect(await list(page)).toBe(`${A_ROW} x1`);
-    // Held again: only the light checks once it was back.
-    await onlyChecks(page, t0 + 2000, t0 + 4000, t0 + 10_000);
+    // Held again: only the light checks once it was back (counted from the lock; the window starts after zero, SCAN-158).
+    await onlyChecks(page, t0, t0 + 4000, t0 + 10_000);
   });
 
   for (const open of [true, false]) {
@@ -369,7 +373,8 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(cam.notes.slice(notes)[0]).toBe(TRIAD);
     const calls = (await readerCalls(page, tp)).starts;
     expect(calls[0] - tp).toBeLessThanOrEqual(500);
-    const t2 = await pageNow(page);
+    // The second lock's moment (its x2 line), not the poll's: SCAN-158's windows count from it.
+    const t2 = first((await rec(page)).list, tp, (v) => v.includes(`${A_ROW} x2`))!.t;
     await until(page, t2 + 6000);
     await onlyChecks(page, t2, t2 + 1000, t2 + 6000);
     expect(await list(page)).toBe(`${A_ROW} x2`);
@@ -416,14 +421,15 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(held.grabs).toBeGreaterThan(50); // the picture check still watches
   });
 
-  test('SCAN-114 / SPEC-020 AC 74: both workers busy with a reader call held back: no gate grab in that time', async ({ page }) => {
+  test('SCAN-114 / SPEC-020 AC 74: every reader busy (both workers and, v1.87, the spare once their reads are overdue) with a reader call held back: no gate grab in that time', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { hold: 'all' });
     await show(page, FOX);
-    await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBe(2);
+    // v1.87 (H-1600): a read held over overdueMs (1.5 s) no longer blocks its place, so the spare reader takes the third.
+    await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBe(3);
     const a = await pageNow(page);
     await page.waitForTimeout(3000);
-    expect((await readerState(page)).held).toBe(2);
+    expect((await readerState(page)).held).toBe(3);
     expect((await scanCounts(page, a)).grabs).toBe(0);
     await releaseReader(page);
     await page.waitForTimeout(1000);
