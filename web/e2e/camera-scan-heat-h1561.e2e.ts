@@ -259,7 +259,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect((await list(page)).split(', ').sort()).toEqual([`${A_ROW} x1`, `${B_ROW} x1`]);
   });
 
-  test('SCAN-112 (g) / SPEC-020 AC 70: a name-only card at t0 + 1 s: reads within 1 s, no picker and no two-note in the countdown, nor before 6 s without its code (SCAN-155 (d)); then "Is this the right card?" with the two-note', async ({ page }) => {
+  test('SCAN-112 (g) / SPEC-020 AC 70: a name-only card at t0 + 1 s: reads within 1 s, no picker and no two-note in the countdown, nor before 6 s after zero (SCAN-155 (d), 0.4.2, RJ Q58); then "Is this the right card?" with the two-note', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -270,9 +270,8 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect((await readerCalls(page, ts)).starts[0] - ts).toBeLessThanOrEqual(1000);
     const r = await rec(page);
     const cam = await camState(page);
-    // The 6 s count from when the new card is seen; its reads start at most 1 s after the swap. Then within 0.5 s.
-    const end = ts + 6000;
-    expect(end).toBeGreaterThan(t0 + 3200);
+    // SCAN-155 (d) (0.4.2, RJ Q58 "Suggested is good"): the 6 s count from zero (t0 + 3 s; was: from the swap). The margin is as before.
+    const end = t0 + 3000 + 6000;
     const openedAt = first(r.dialog, t0, (v) => v === 'picker')!.t;
     expect(openedAt).toBeGreaterThanOrEqual(end);
     expect(openedAt).toBeLessThanOrEqual(end + 1000 + 500);
