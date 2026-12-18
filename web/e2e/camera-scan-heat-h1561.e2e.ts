@@ -421,16 +421,19 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(held.grabs).toBeGreaterThan(50); // the picture check still watches
   });
 
-  test('SCAN-114 / SPEC-020 AC 74: every reader busy (both workers and, v1.87, the spare once their reads are overdue) with a reader call held back: no gate grab in that time', async ({ page }) => {
+  test('SCAN-114 / SPEC-020 AC 74: every reader busy (both workers and, v1.87, the spare once their reads are overdue) with a reader call held back: the gate keeps looking at no more than heldHz, at most 88 looks in 10 s (0.4.2, RJ Q57)', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { hold: 'all' });
     await show(page, FOX);
     // v1.87 (H-1600): a read held over overdueMs (1.5 s) no longer blocks its place, so the spare reader takes the third.
     await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBe(3);
     const a = await pageNow(page);
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(10_000);
     expect((await readerState(page)).held).toBe(3);
-    expect((await scanCounts(page, a)).grabs).toBe(0);
+    // 0.4.2 (RJ Q57): it looks on for a new card, 8 a second at most (was: no grab at all).
+    const busy = (await scanCounts(page, a, a + 10_000)).grabs;
+    expect(busy).toBeGreaterThan(0);
+    expect(busy).toBeLessThanOrEqual(88);
     await releaseReader(page);
     await page.waitForTimeout(1000);
     expect((await scanCounts(page, a)).grabs).toBeGreaterThan(0);
