@@ -121,7 +121,7 @@ for (const size of [PHONE, DESKTOP]) {
         expect((await list(page)).sort()).toEqual([...want].sort());
       }
       await showCard(page, null);
-      // The full-size guide, so the fresh card's code is read surely; past the 1.5 s the guide's move holds.
+      // The list closed meanwhile: it lies over the view, so the guide box stays where it is (SCAN-157).
       if (size === PHONE) await screen(page).locator('.toggle').click();
       await page.waitForTimeout(3000);
       await lockDaughter(page, want.includes('OGN-247/298 x1') ? 'OGN-247/298 x2' : 'OGN-247/298 x1');

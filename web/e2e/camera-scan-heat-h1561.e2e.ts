@@ -1,5 +1,6 @@
 /**
- * H-1561 (SPEC-020 0.3.0 SCAN-032, SCAN-110 to SCAN-115; ACs 66 to 75): less heat and a shorter lag after the
+ * H-1561 (SPEC-020 0.3.0 SCAN-032, SCAN-110 to SCAN-115; ACs 66 to 75; 0.4.1, H-1600: a held card is read at SCAN-150's light
+ * pace instead of not at all, and reads start once a new card stands still): less heat and a shorter lag after the
  * countdown, on the fake camera with the real self-hosted reader. The test counts the **reader calls** (the
  * `recognize` jobs posted to the reader's workers, `installHeldReader`) and the **gate grabs** (the `drawImage` calls
  * from the video into the 64 px picture, `installScanCounters`); a recorder notes when the list, the status pill, the
@@ -19,6 +20,7 @@ import {
   readerState,
   releaseReader,
   scanCounts,
+  onlyChecks,
   type FakeCard,
 } from './fake-camera';
 import { buildRealSeed } from './real-cards';
@@ -171,12 +173,17 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(c[1].video).not.toHaveProperty('height');
   });
 
-  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: no reader call from t0 + 1 s, still x1, the countdown ends 3 s after t0, then "Card already scanned."', async ({ page }) => {
+  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: from t0 + 1 s only the light checks of SCAN-150, one at a time, still x1, the countdown ends 3 s after t0, then "Card already scanned."', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
     await until(page, t0 + 15_000);
-    expect((await readerCalls(page, t0 + 1000, t0 + 15_000)).starts).toEqual([]);
+    // At most 14 light reads in all, at most one a second (each starts a second after the last one ended); the full scan from
+    // 1 s before zero until the card is held again (SCAN-158, RJ Q53, Q55) is reported, not limited (AC 67).
+    const starts = await onlyChecks(page, t0, t0 + 1000, t0 + 15_000);
+    console.log(`AC 67: ${starts.length} light reads, ${starts.full.length} in the full scan at zero`);
+    expect(starts.length).toBeLessThanOrEqual(14);
+    for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(1000);
     const r = await rec(page);
     expect(r.list.filter((x) => x.t > t0)).toEqual([]);
     const end = countdownEnd(r, t0)!;
@@ -185,33 +192,33 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     await expect(pill(page)).toHaveText(SAME);
   });
 
-  test('SCAN-110, SCAN-111, SCAN-112 (f), SCAN-028 (a) / SPEC-020 AC 68: after the countdown another card starts the reads within 0.5 s and locks within 1.5 s with its sound; an empty table for 1 s and the first card again counts x2', async ({ page }) => {
+  test('SCAN-110, SCAN-111, SCAN-112 (f), SCAN-028 (a) / SPEC-020 AC 68: after the countdown another card starts the reads within 1 s and locks within 2.5 s with its sound; an empty table for 1 s and the first card again counts x2', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
     await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
     await until(page, t0 + 6000);
-    expect((await readerCalls(page, t0 + 1000)).starts).toEqual([]);
+    await onlyChecks(page, t0, t0 + 1000, await pageNow(page));
     const ts = await show(page, B);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${B_ROW} x1`);
     const calls = await readerCalls(page, ts);
-    expect(calls.starts[0] - ts).toBeLessThanOrEqual(500);
+    expect(calls.starts[0] - ts).toBeLessThanOrEqual(1000);
     const r = await rec(page);
     const line = first(r.list, ts, (v) => v.includes(`${B_ROW} x1`))!.t;
-    expect(line - ts).toBeLessThanOrEqual(1500);
+    expect(line - ts).toBeLessThanOrEqual(2500);
     const cam = await camState(page);
-    expect(cam.notesAt.some((t, i) => cam.notes[i] === TRIAD && t >= ts && t <= ts + 1500)).toBe(true);
+    expect(cam.notesAt.some((t, i) => cam.notes[i] === TRIAD && t >= ts && t <= ts + 2500)).toBe(true);
     // The box empty for 1 s, then the first card again: it has left, so it counts again (AC 57).
     await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
     await show(page, null);
     await page.waitForTimeout(1000);
     const back = await show(page, A);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${A_ROW} x2`);
-    expect((await readerCalls(page, back)).starts[0] - back).toBeLessThanOrEqual(500);
+    expect((await readerCalls(page, back)).starts[0] - back).toBeLessThanOrEqual(1000);
     expect((await list(page)).split(', ').sort()).toEqual([`${A_ROW} x2`, `${B_ROW} x1`]);
   });
 
-  test('SCAN-112 (a) to (e) / SPEC-020 AC 69: B swapped in at t0 + 1 s: both workers read within 0.5 s; nothing of B before the countdown ends; then B\'s line, card view, triad and buzz within 0.3 s; the countdown was not restarted; a new one starts for B', async ({ page }) => {
+  test('SCAN-112 (a) to (e) / SPEC-020 AC 69: B swapped in at t0 + 1 s: reading starts within 1 s (one read at a time in the countdown, SCAN-158); nothing of B before the countdown ends; then B\'s line, card view, triad and buzz within 0.3 s; the countdown was not restarted; a new one starts for B', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -219,8 +226,10 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     const ts = await show(page, B);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 15_000 }).toContain(`${B_ROW} x1`);
     await page.waitForTimeout(1000);
-    const calls = await readerCalls(page, ts, ts + 500);
-    expect(calls.workers.length).toBe(2);
+    const calls = await readerCalls(page, ts, ts + 1000);
+    // SCAN-155, SCAN-158 (0.4.1): a read starts within 1 s; in the countdown it is the light scan, one at a time (was: both workers).
+    expect(calls.starts.length).toBeGreaterThanOrEqual(1);
+    expect(calls.maxInFlight).toBeLessThanOrEqual(1);
     const r = await rec(page);
     const cam = await camState(page);
     const end = t0 + 3000;
@@ -250,7 +259,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect((await list(page)).split(', ').sort()).toEqual([`${A_ROW} x1`, `${B_ROW} x1`]);
   });
 
-  test('SCAN-112 (g) / SPEC-020 AC 70: a name-only card at t0 + 1 s: reads within 0.5 s, no picker and no two-note before the countdown ends, then "Is this the right card?" within 0.5 s with the two-note', async ({ page }) => {
+  test('SCAN-112 (g) / SPEC-020 AC 70: a name-only card at t0 + 1 s: reads within 1 s, no picker and no two-note in the countdown, nor before 6 s after zero (SCAN-155 (d), 0.4.2, RJ Q58); then "Is this the right card?" with the two-note', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -258,20 +267,21 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     const ts = await show(page, NAME_ONLY);
     const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
     await expect(picker).toBeVisible({ timeout: 15_000 });
-    expect((await readerCalls(page, ts)).starts[0] - ts).toBeLessThanOrEqual(500);
+    expect((await readerCalls(page, ts)).starts[0] - ts).toBeLessThanOrEqual(1000);
     const r = await rec(page);
     const cam = await camState(page);
-    const end = t0 + 3000;
+    // SCAN-155 (d) (0.4.2, RJ Q58 "Suggested is good"): the 6 s count from zero (t0 + 3 s; was: from the swap). The margin is as before.
+    const end = t0 + 3000 + 6000;
     const openedAt = first(r.dialog, t0, (v) => v === 'picker')!.t;
-    expect(openedAt).toBeGreaterThanOrEqual(end - 200);
-    expect(openedAt).toBeLessThanOrEqual(end + 200 + 500);
+    expect(openedAt).toBeGreaterThanOrEqual(end);
+    expect(openedAt).toBeLessThanOrEqual(end + 1000 + 500);
     const twoAt = cam.notesAt.filter((t, i) => cam.notes[i] === TWO_NOTE && t > t0 + 500);
     expect(twoAt).toHaveLength(1);
-    expect(twoAt[0]).toBeGreaterThanOrEqual(end - 200);
+    expect(twoAt[0]).toBeGreaterThanOrEqual(end);
     expect(Math.abs(twoAt[0] - openedAt)).toBeLessThanOrEqual(300);
   });
 
-  test('SCAN-111 / SPEC-020 AC 71: the box covered for 0.1 s: no reader call, x1; covered by a plain region for 0.6 s and A back in its place: nothing added within 10 s', async ({ page }) => {
+  test('SCAN-111 / SPEC-020 AC 71: the box covered for 0.1 s: no reader call beyond the light checks, x1; covered by a plain region for 0.6 s and A back in its place: nothing added within 10 s', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -280,7 +290,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     await page.waitForTimeout(100);
     await setCam(page, 'cover', false);
     await page.waitForTimeout(2000);
-    expect((await readerCalls(page, c1)).starts).toEqual([]);
+    await onlyChecks(page, t0, c1, await pageNow(page));
     expect(await list(page)).toBe(`${A_ROW} x1`);
     await setCam(page, 'cover', true);
     await page.waitForTimeout(600);
@@ -305,17 +315,17 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(r.strip.filter((s) => s.v.includes(B_ROW))).toEqual([]);
     expect((await camState(page)).vibrate).toEqual([80]);
     expect(await list(page)).toBe(`${A_ROW} x1`);
-    // Held again: no reads once it was back.
-    expect((await readerCalls(page, t0 + 4000)).starts).toEqual([]);
+    // Held again: only the light checks once it was back (counted from the lock; the window starts after zero, SCAN-158).
+    await onlyChecks(page, t0, t0 + 4000, t0 + 10_000);
   });
 
   for (const open of [true, false]) {
-    test(`SCAN-111, SCAN-028 / SPEC-020 AC 71, AC 61 (390, the list ${open ? 'open' : 'closed'}): a card that shakes up to 1 % of the box every 120 ms held 20 s: no reader call in the held window, x1`, async ({ page }) => {
+    test(`SCAN-111, SCAN-028 / SPEC-020 AC 71, AC 61 (390, the list ${open ? 'open' : 'closed'}): a card that shakes up to 1 % of the box every 120 ms held 20 s: only the light checks in the held window, x1`, async ({ page }) => {
       test.setTimeout(120_000);
       await openScan(page, { open, cam: { shake: 0.01 } });
       const t0 = await lock(page, A, `${A_ROW} x1`);
       await until(page, t0 + 20_000);
-      expect((await readerCalls(page, t0 + 1000, t0 + 20_000)).starts).toEqual([]);
+      await onlyChecks(page, t0, t0 + 1000, t0 + 20_000);
       expect(await list(page)).toBe(`${A_ROW} x1`);
       expect((await camState(page)).vibrate).toEqual([80]);
     });
@@ -345,16 +355,16 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(after.maxInFlight).toBe(2);
   });
 
-  test('SCAN-110, SCAN-132 / SPEC-020 AC 73: no reader call while held; "Scan anyway" starts a burst; the same card locks once more with the triad and the buzz, then the reader is idle again', async ({ page }) => {
+  test('SCAN-110, SCAN-132 / SPEC-020 AC 73: only the light checks while held; "Scan anyway" starts a burst; the same card locks once more with the triad and the buzz, then only the light checks again', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
-    await lock(page, A, `${A_ROW} x1`);
+    const t0 = await lock(page, A, `${A_ROW} x1`);
     await expect(pill(page)).toHaveText(SAME, { timeout: 10_000 });
     const notes = (await camState(page)).notes.length;
     const held = await pageNow(page);
     await page.waitForTimeout(2000);
     const tp = await pageNow(page);
-    expect((await readerCalls(page, held, tp)).starts).toEqual([]);
+    await onlyChecks(page, t0, held, tp);
     await screen(page).locator('.anyway').click();
     await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${A_ROW} x2`);
     const cam = await camState(page);
@@ -362,9 +372,10 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(cam.notes.slice(notes)[0]).toBe(TRIAD);
     const calls = (await readerCalls(page, tp)).starts;
     expect(calls[0] - tp).toBeLessThanOrEqual(500);
-    const t2 = await pageNow(page);
+    // The second lock's moment (its x2 line), not the poll's: SCAN-158's windows count from it.
+    const t2 = first((await rec(page)).list, tp, (v) => v.includes(`${A_ROW} x2`))!.t;
     await until(page, t2 + 6000);
-    expect((await readerCalls(page, t2 + 1000)).starts).toEqual([]);
+    await onlyChecks(page, t2, t2 + 1000, t2 + 6000);
     expect(await list(page)).toBe(`${A_ROW} x2`);
   });
 
@@ -409,15 +420,19 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(held.grabs).toBeGreaterThan(50); // the picture check still watches
   });
 
-  test('SCAN-114 / SPEC-020 AC 74: both workers busy with a reader call held back: no gate grab in that time', async ({ page }) => {
+  test('SCAN-114 / SPEC-020 AC 74: every reader busy (both workers and, v1.87, the spare once their reads are overdue) with a reader call held back: the gate keeps looking at no more than heldHz, at most 88 looks in 10 s (0.4.2, RJ Q57)', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { hold: 'all' });
     await show(page, FOX);
-    await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBe(2);
+    // v1.87 (H-1600): a read held over overdueMs (1.5 s) no longer blocks its place, so the spare reader takes the third.
+    await expect.poll(async () => (await readerState(page)).held, { timeout: 10_000 }).toBe(3);
     const a = await pageNow(page);
-    await page.waitForTimeout(3000);
-    expect((await readerState(page)).held).toBe(2);
-    expect((await scanCounts(page, a)).grabs).toBe(0);
+    await page.waitForTimeout(10_000);
+    expect((await readerState(page)).held).toBe(3);
+    // 0.4.2 (RJ Q57): it looks on for a new card, 8 a second at most (was: no grab at all).
+    const busy = (await scanCounts(page, a, a + 10_000)).grabs;
+    expect(busy).toBeGreaterThan(0);
+    expect(busy).toBeLessThanOrEqual(88);
     await releaseReader(page);
     await page.waitForTimeout(1000);
     expect((await scanCounts(page, a)).grabs).toBeGreaterThan(0);

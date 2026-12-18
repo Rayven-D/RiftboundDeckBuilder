@@ -16,15 +16,24 @@ export interface Picture {
   readonly g: Uint8Array;
 }
 
-/** The grey picture of an RGBA pixel buffer (a canvas's `getImageData`). */
-export function pictureOf(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number): Picture {
-  const g = new Uint8Array(w * h);
-  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
-  return { w, h, g };
+/** The small grey picture of the part `r` of an RGBA pixel buffer `w` px wide: each of its pixels the mean of those it covers. */
+export function pictureOf(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, r: { x: number; y: number; w: number; h: number }): Picture {
+  const { w: pw, h: ph } = SCAN_TUNING.picture;
+  const g = new Uint8Array(pw * ph);
+  const edge = (from: number, size: number, i: number, n: number, max: number) => Math.min(max, Math.max(0, Math.round(from + (size * i) / n)));
+  for (let y = 0; y < ph; y++) {
+    const y0 = Math.min(h - 1, edge(r.y, r.h, y, ph, h));
+    const y1 = Math.max(y0 + 1, edge(r.y, r.h, y + 1, ph, h));
+    for (let x = 0; x < pw; x++) {
+      const x0 = Math.min(w - 1, edge(r.x, r.w, x, pw, w));
+      const x1 = Math.max(x0 + 1, edge(r.x, r.w, x + 1, pw, w));
+      let sum = 0;
+      for (let i = y0; i < y1; i++) for (let j = (i * w + x0) * 4; j < (i * w + x1) * 4; j += 4) sum += rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29;
+      g[y * pw + x] = sum / ((y1 - y0) * (x1 - x0)) / 256;
+    }
+  }
+  return { w: pw, h: ph, g };
 }
-
-/** What the comparison looks at: the picture without its fine grain, its local light and its local contrast, at four half-pixel places. */
-const details = new WeakMap<Picture, Float32Array[]>();
 
 /** The mean around each point, `r` px either way. */
 function meanAround(g: ArrayLike<number>, w: number, h: number, r: number): Float32Array {
@@ -49,94 +58,80 @@ function meanAround(g: ArrayLike<number>, w: number, h: number, r: number): Floa
   return out;
 }
 
-function detailsOf(p: Picture): Float32Array[] {
-  let d = details.get(p);
+/** A picture without its fine grain (1 px) and its local light (`SCAN_TUNING.picture.lightPx`): what is drawn there. */
+const drawings = new WeakMap<Picture, Float32Array>();
+
+function drawingOf(p: Picture): Float32Array {
+  let d = drawings.get(p);
   if (!d) {
-    const { w, h } = p;
-    const { lightPx, contrastPx } = SCAN_TUNING.picture;
-    const soft = meanAround(meanAround(meanAround(p.g, w, h, 1), w, h, 1), w, h, 1);
-    const light = meanAround(soft, w, h, lightPx);
-    const raw = soft.map((v, i) => v - light[i]);
-    const power = meanAround(raw.map((v) => v * v), w, h, contrastPx);
-    // Even contrast: else the bright frame and text every Battlefield shares outweigh its art. Under about 6 grey levels it fades.
-    const base = raw.map((v, i) => v / Math.sqrt(power[i] + 36));
-    const moved = (ax: number, ay: number) => {
-      const o = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) {
-        const y1 = Math.min(h - 1, y + ay) * w;
-        for (let x = 0; x < w; x++) {
-          const x1 = Math.min(w - 1, x + ax);
-          o[y * w + x] = (base[y * w + x] + base[y * w + x1] + base[y1 + x] + base[y1 + x1]) / 4;
-        }
-      }
-      return o;
-    };
-    d = [base, moved(1, 0), moved(0, 1), moved(1, 1)];
-    details.set(p, d);
+    const soft = meanAround(p.g, p.w, p.h, 1);
+    const light = meanAround(soft, p.w, p.h, SCAN_TUNING.picture.lightPx);
+    d = soft.map((v, i) => v - light[i]);
+    drawings.set(p, d);
   }
   return d;
 }
 
 /**
- * SCAN-111, SCAN-132 (g) (H-1569): how different two pictures of the guide box are, 0 (the same card) to 100 (nothing in
- * common): 100 x (1 - the correlation of their details) at the best of the shifts up to `shiftPx` either way, then half a
- * pixel around it. The local light and contrast are taken out first, so a shadow, a glare or the camera's exposure is no other card; the
- * whole card is compared, art included, because the code band alone looks the same on many cards. Pictures of different
- * sizes, or one of them flat, are as different as can be.
+ * SCAN-111, SCAN-132 (g) (H-1600): how many tiles of the guide box show something else in `b` than in `a`. One score for the
+ * whole box can't tell: a fixed background, a glare in one place and the frame all cards share pull it down, so another card on
+ * RJ's stand scored 11 to 22 of 100, as a still one may. A tile under a glare in either says nothing, and a background never
+ * changes. A card lying still changes none. Pictures of different sizes differ in every tile.
  */
-export function pictureDiff(a: Picture, b: Picture, shift: number = SCAN_TUNING.picture.shiftPx): number {
-  if (a.w !== b.w || a.h !== b.h) return 100;
+export function changedTiles(a: Picture, b: Picture): number {
+  const { tilePx: t, tileChanged, tileGrey, blown } = SCAN_TUNING.picture;
   const { w, h } = a;
-  const m = Math.max(0, Math.min(shift, Math.floor((Math.min(w, h) - 2) / 2)));
-  const n = (w - 2 * m) * (h - 2 * m);
-  const [pa] = detailsOf(a);
-  const pb = detailsOf(b);
-  let sa = 0;
-  let saa = 0;
-  for (let y = m; y < h - m; y++) {
-    for (let x = m; x < w - m; x++) {
-      const v = pa[y * w + x];
-      sa += v;
-      saa += v * v;
-    }
-  }
-  const va = saa - (sa * sa) / n;
-  const flat = 0.05 * n;
-  const at = (q: Float32Array, dx: number, dy: number): number => {
-    let sb = 0;
-    let sbb = 0;
-    let sab = 0;
-    for (let y = m; y < h - m; y++) {
-      let i = y * w + m;
-      let j = (y + dy) * w + m + dx;
-      for (let x = m; x < w - m; x++, i++, j++) {
-        const v = q[j];
-        sb += v;
-        sbb += v * v;
-        sab += pa[i] * v;
+  const [cols, rows] = [Math.floor((w - 6) / t), Math.floor((h - 6) / t)];
+  if (b.w !== w || b.h !== h) return cols * rows;
+  const [da, db] = [drawingOf(a), drawingOf(b)];
+  const n = t * t;
+  let changed = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const y0 = 3 + Math.round((row * (h - 6 - t)) / Math.max(1, rows - 1));
+      const x0 = 3 + Math.round((col * (w - 6 - t)) / Math.max(1, cols - 1));
+      let [sa, sb, saa, sbb, sab, wa, wb] = [0, 0, 0, 0, 0, 0, 0];
+      for (let y = y0; y < y0 + t; y++) {
+        for (let i = y * w + x0; i < y * w + x0 + t; i++) {
+          const [va, vb] = [da[i], db[i]];
+          sa += va;
+          sb += vb;
+          saa += va * va;
+          sbb += vb * vb;
+          sab += va * vb;
+          if (a.g[i] > blown) wa++;
+          if (b.g[i] > blown) wb++;
+        }
       }
-    }
-    const vb = sbb - (sb * sb) / n;
-    // A flat picture has nothing to compare: two of them are the same.
-    if (va < flat || vb < flat) return va < flat && vb < flat ? 0 : 100;
-    return 100 * (1 - (sab - (sa * sb) / n) / Math.sqrt(va * vb));
-  };
-  let best = at(pb[0], 0, 0);
-  // A still card: no search (the common case while a card is held).
-  if (best <= SCAN_TUNING.picture.backBelow / 2) return best;
-  let bx = 0;
-  let by = 0;
-  for (let dy = -m; dy <= m; dy++) {
-    for (let dx = -m; dx <= m; dx++) {
-      const d = at(pb[0], dx, dy);
-      if (d < best) [best, bx, by] = [d, dx, dy];
+      if (Math.max(wa, wb) > 0.4 * n) continue;
+      const both = (saa + sbb) / n - (sa * sa + sb * sb) / (n * n);
+      const common = sab / n - (sa * sb) / (n * n);
+      // 0: the same drawing, as strong; 1: nothing in common. Grain on an empty tile fades out.
+      if ((both - 2 * common) / (both + 2 * tileGrey * tileGrey) > tileChanged) changed++;
     }
   }
-  for (let dy = Math.max(-m, by - 1); dy <= by; dy++) for (let dx = Math.max(-m, bx - 1); dx <= bx; dx++) for (const q of [pb[1], pb[2], pb[3]]) best = Math.min(best, at(q, dx, dy));
-  return best;
+  return changed;
 }
 
-/** SCAN-111: "another card" = more than `otherAbove` on `checks` checks in a row; "back" = under `backBelow` as often. */
+/** How much detail a picture has (0 to about 1), with its local light and contrast evened out: an empty table has none. */
+export function detailOf(p: Picture): number {
+  const { w, h } = p;
+  const { lightPx } = SCAN_TUNING.picture;
+  const soft = meanAround(meanAround(meanAround(p.g, w, h, 1), w, h, 1), w, h, 1);
+  const light = meanAround(soft, w, h, lightPx);
+  const raw = soft.map((v, i) => v - light[i]);
+  const power = meanAround(raw.map((v) => v * v), w, h, lightPx);
+  let sum = 0;
+  let squares = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const v = raw[i] / Math.sqrt(power[i] + 36);
+    sum += v;
+    squares += v * v;
+  }
+  return (squares - (sum * sum) / raw.length) / raw.length;
+}
+
+/** SCAN-111: "another card" = `otherTiles` changed on `checks` checks in a row. */
 export class PictureStreak {
   private run = 0;
 

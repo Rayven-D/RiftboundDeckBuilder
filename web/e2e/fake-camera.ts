@@ -12,7 +12,7 @@
  * in two digits of a 5 px code are the same picture to the check), and since H-1569 blocks of art above its name, too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
  */
-import type { Page, TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 export interface FakeCard {
   /** The printed code, e.g. 'OGN • 247/298'; null prints none (a name-only card). */
@@ -31,6 +31,8 @@ export interface FakeCard {
   readonly light?: boolean;
   /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
   readonly art?: string;
+  /** H-1600: the card it was laid on, showing 8 % below it: the lower card's printed code peeks out, its name does not. */
+  readonly under?: FakeCard;
 }
 
 export interface FakeCamState {
@@ -42,7 +44,8 @@ export interface FakeCamState {
   /** With `fixed`: a hand that shakes; every 120 ms the card moves to a random place up to this share of the box off. */
   shake: number;
   /** H-1561: a plain region over the guide box (a hand passing; too flat to read). */
-  cover: boolean;
+  /** A plain region over the box (an empty table to the app), or a hand. */
+  cover: boolean | 'hand';
   /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
@@ -133,7 +136,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean } | null };
+    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; under?: object } | null };
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -229,15 +232,21 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.fillStyle = '#3b3b3b';
       ctx.fillRect(0, 0, W, H);
       const g = cam['fixed'] ? { ...heldAt, x: heldAt.x + jolt.x * heldAt.w, y: heldAt.y + jolt.y * heldAt.h } : guide();
+      if (c.under) lay(c.under as typeof c, g, 0.08);
+      lay(c, g, 0);
+    };
+    /** `c` in the box `g`, moved `down` (a share of the card's height) towards its own lower edge. */
+    const lay = (c: NonNullable<typeof cam.card>, g: ReturnType<typeof guide>, down: number) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!c.turn) {
-        ctx.translate(g.x, g.y);
+        ctx.translate(g.x, g.y + g.h * down);
         face(g.w, g.h, c);
         return;
       }
       // A Battlefield (landscape) held portrait: its long edge along the box's height, turned either way.
       ctx.translate(g.x + g.w / 2, g.y + g.h / 2);
       ctx.rotate(c.turn === 'cw' ? Math.PI / 2 : -Math.PI / 2);
-      ctx.translate(-g.h / 2, -g.w / 2);
+      ctx.translate(-g.h / 2, -g.w / 2 + g.w * down);
       face(g.h, g.w, c);
     };
     const drawAll = () => {
@@ -247,6 +256,15 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#6b6b6b';
       ctx.fillRect(g.x - g.w * 0.1, g.y - g.h * 0.1, g.w * 1.2, g.h * 1.3);
+      if (cam['cover'] !== 'hand') return;
+      // H-1600: a hand, not an empty table (SCAN-156): fingers with their edges and creases.
+      for (let i = 0; i < 4; i++) {
+        const x = g.x + g.w * (0.12 + i * 0.22);
+        ctx.fillStyle = i % 2 ? '#c99a7c' : '#b98668';
+        ctx.fillRect(x, g.y - g.h * 0.1, g.w * 0.18, g.h * 1.3);
+        ctx.fillStyle = '#7a5040';
+        for (let k = 1; k < 4; k++) ctx.fillRect(x, g.y + g.h * k * 0.25, g.w * 0.18, Math.max(2, g.h * 0.015));
+      }
     };
     setInterval(drawAll, 1000 / (cam['fps'] as number));
     drawAll();
@@ -360,7 +378,7 @@ export async function removeCameraApi(page: Page): Promise<void> {
  * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
  * with it (10: a `light` card's code locks once both filters read it and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
  */
-export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number }): Promise<void> {
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number }): Promise<void> {
   await page.addInitScript((init) => {
     // H-1561: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
     const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
@@ -376,10 +394,12 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
     window.Worker = class extends Native {
       private names = false;
       private readonly id = reader.workers++;
+      private from = 0;
       override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
         if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
         if (message.action === 'recognize') {
           reader.reads++;
+          this.from = performance.now();
           reader.log.push({ t: performance.now(), w: this.id, e: 's' });
           if (this.names) reader.names++;
         }
@@ -388,6 +408,11 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
           if (e.data?.action !== 'recognize' || e.data.status !== 'resolve') return fn(e);
+          const wait = (init.readMs ?? 0) - (performance.now() - this.from);
+          if (wait > 0) setTimeout(() => answer(e), wait);
+          else answer(e);
+        };
+        const answer = (e: MessageEvent) => {
           reader.log.push({ t: performance.now(), w: this.id, e: 'e', text: String((e.data.data as { text?: unknown } | undefined)?.text ?? '').trim() });
           if (init.confidence !== undefined) grade(e.data.data);
           const data = e.data;
@@ -417,8 +442,9 @@ export async function releaseReader(page: Page): Promise<void> {
 }
 
 /**
- * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video into a canvas whose short
- * side is 64 px, SCAN-029) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
+ * H-1561 (ACs 72, 74): counts, from page load, the gate's grabs (a `drawImage` from the video, or since H-1600 from its
+ * `cutOut` copy, into the only
+ * canvas that is not made for reading back, `lookAt`, SCAN-029, SCAN-114) and, once `countFrames` ran, the frames the scan's video delivered. `noFrameCallback` removes
  * `requestVideoFrameCallback` (the about-15-a-second path of SCAN-114). Call before `page.goto`.
  */
 export async function installScanCounters(page: Page, opts: { noFrameCallback?: boolean } = {}): Promise<void> {
@@ -432,7 +458,7 @@ export async function installScanCounters(page: Page, opts: { noFrameCallback?: 
     }
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      if (a[0] instanceof HTMLVideoElement && Math.min(this.canvas.width, this.canvas.height) === 64) st.grabs.push(performance.now());
+      if ((a[0] instanceof HTMLVideoElement || a[0] instanceof ImageBitmap) && !this.getContextAttributes().willReadFrequently) st.grabs.push(performance.now());
       return (draw as (...x: unknown[]) => void).apply(this, a);
     } as typeof draw;
   }, opts);
@@ -489,6 +515,89 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
   );
 }
 
+/**
+ * SCAN-150: from `from` to `to` (page clock) the only reads are the light checks of a card held since `heldAt`: at least one,
+ * never two in flight, at most one a second for 10 s, then one every 3 s. A check that misses is followed at once by the next, at
+ * most 6 in a row: `unread` 'half': the reader can't read this card's name (or its code), so every other check misses (half as
+ * many again); 'all': neither, so after the 6 it is one a second throughout. Returns their starts.
+ *
+ * SCAN-158 (AC 67, RJ Q53, Q55): a window that starts in the countdown of a card locked at `heldAt` has three parts. Up to
+ * 1 s before zero (`heldAt` + 2 s): the countdown's light scan, never two in flight, at most one a second. From then until
+ * the card is held again (the decider's hold: its own name read in a frame after zero): the full scan, both readers and a
+ * fresh one at zero; it is not limited here, its starts are returned in `full`. From that hold on: the light checks as above,
+ * counted from the hold, and never two in flight among the reads started since. A window that starts after zero is checked as
+ * before, all of it. `scanAt`: a full scan with no countdown starts then (a resume, SCAN-158, AC 160); the light checks follow
+ * once the card is held again.
+ *
+ * `unread` 'all' in a window that starts in the countdown: the card's own name is never read, so it is not held again after zero
+ * (SCAN-153): the full scan goes on, reported as `full`, and after SCAN-113's 10 s there is at most one read a second.
+ */
+export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all'; scanAt?: number } = {}): Promise<number[] & { full: number[] }> {
+  const most = (a: number, b: number, since: number) => {
+    const slowFrom = Math.min(b, Math.max(a, since + 10_000));
+    const fast = slowFrom > a ? Math.floor((slowFrom - a) / 1000) + 1 : 0;
+    const slow = b > slowFrom ? Math.floor((b - slowFrom) / 3000) + 1 : 0;
+    return o.unread === 'all' ? Math.floor((b - a) / 1000) + 1 + 6 : Math.ceil((fast + slow) * (o.unread ? 1.5 : 1));
+  };
+  if (o.scanAt === undefined ? from >= heldAt + 3000 : from > o.scanAt) {
+    const { starts, maxInFlight } = await readerCalls(page, from, to);
+    expect(starts.length, 'SCAN-150: the checks go on').toBeGreaterThan(0);
+    expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most(from, to, heldAt));
+    expect(maxInFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
+    return Object.assign(starts, { full: [] as number[] });
+  }
+  const fullFrom = o.scanAt ?? heldAt + 2000;
+  const light: number[] = [];
+  const countdown = await readerCalls(page, from, Math.min(to, fullFrom));
+  expect(countdown.starts.length, "SCAN-158: the countdown's light scan, at most one a second").toBeLessThanOrEqual(Math.floor((Math.min(to, fullFrom) - from) / 1000) + 1);
+  expect(countdown.maxInFlight, "SCAN-158: the countdown's light scan, one at a time").toBeLessThanOrEqual(1);
+  light.push(...countdown.starts);
+  if (to <= fullFrom) {
+    if (to - from >= 1000) expect(light.length, "SCAN-158: the countdown's light scan goes on").toBeGreaterThan(0);
+    return Object.assign(light, { full: [] as number[] });
+  }
+  const again = await page.evaluate(() => {
+    const ng = (window as unknown as { ng?: { getComponent(e: Element | null): Record<string, unknown> | null } }).ng;
+    const d = ng?.getComponent(document.querySelector('app-scan-screen'))?.['decider'] as { isHeld: boolean; heldAt: number } | undefined;
+    return d?.isHeld ? d.heldAt : null;
+  });
+  if (o.unread === 'all') {
+    expect(again, "SCAN-153: without its own name read the card is not held").toBeNull();
+    const rest = fullFrom + 12_000;
+    const full = (await readerCalls(page, fullFrom, to)).starts;
+    expect(full.length, 'SCAN-113: the full scan goes on').toBeGreaterThan(0);
+    if (to > rest) expect(full.filter((x) => x >= rest).length, 'SCAN-113 (c): then at most one read a second').toBeLessThanOrEqual(Math.floor((to - rest) / 1000) + 1);
+    return Object.assign(light, { full });
+  }
+  expect(again, 'SCAN-153, SCAN-158: the card is held again after the full scan at zero').not.toBeNull();
+  const held = Math.min(to, Math.max(fullFrom, again!));
+  const full = (await readerCalls(page, fullFrom, held)).starts;
+  if (to > held) {
+    const { starts } = await readerCalls(page, held, to);
+    const inFlight = await page.evaluate(
+      ([since, end]) => {
+        const log = (window as unknown as { __reader: { log: { t: number; w: number; e: 's' | 'e' }[] } }).__reader.log;
+        const mine = new Set<number>();
+        let n = 0;
+        for (const x of log) {
+          if (x.t >= end) break;
+          if (x.e === 's' && x.t >= since) mine.add(x.w);
+          else if (x.e === 'e') mine.delete(x.w);
+          n = Math.max(n, mine.size);
+        }
+        return n;
+      },
+      [held, to] as const,
+    );
+    if (to - held > 1300) expect(starts.length, 'SCAN-150: the checks go on (the first a second after the hold)').toBeGreaterThan(0);
+    expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most(held, to, held));
+    expect(inFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
+    light.push(...starts);
+  }
+  expect(light.length + full.length, 'SCAN-150, SCAN-158: the reads go on').toBeGreaterThan(0);
+  return Object.assign(light, { full });
+}
+
 /** The page's clock (ms), to time windows against the counters. */
 export function pageNow(page: Page): Promise<number> {
   return page.evaluate(() => performance.now());
@@ -514,7 +623,7 @@ export async function installScanLog(page: Page): Promise<void> {
     const code = (x: Any | null | undefined) =>
       x && {
         raw: x['raw'],
-        how: x['how'],
+        o: x['orient'],
         bin: x['bin'], // SCAN-022 (0.3.1): the read's filter
         conf: x['confidence'],
         p: x['snap']?.printing?.printingId ?? null,

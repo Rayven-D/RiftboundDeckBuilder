@@ -13,14 +13,6 @@ export interface Rect {
   readonly h: number;
 }
 
-/** A box on the reader's canvas, as Tesseract reports it. */
-export interface CanvasBox {
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-}
-
 /**
  * SCAN-031: how the card sits in the portrait box. `up`: a portrait card, upright. `cw`: a landscape card (Battlefield)
  * turned 90° clockwise (its top edge on the box's right). `ccw`: turned counter-clockwise. `angle` turns the crop back
@@ -99,62 +91,8 @@ export function nameScale(guide: Rect, textPx: number = SCAN_TUNING.nameTextPx):
   return Math.min(2, Math.max(0.2, textPx / (SCAN_TUNING.nameTextShare * Math.max(1, guide.h))));
 }
 
-/** Where the code text was last found, in guide-box fractions (SCAN-032 tracking). */
-export interface Tracked {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-  /** The text's height, as a fraction of the box along the text height. */
-  readonly textH: number;
-  readonly bin: Binarisation;
-  misses: number;
-}
-
 /** SCAN-020: a local ("adaptive") threshold or a global (Otsu) one, or Otsu's other polarity. */
 export type Binarisation = 'adapt' | 'otsu' | 'flip';
-
-/**
- * SCAN-032 / SCAN-100 tracking: the code's spot padded by `tightPad` text heights above and below and 15 % of its length
- * at the ends. For a turned card the text runs along the box's height.
- */
-export function tightFraction(tr: Tracked, o: Orientation): Rect {
-  const turned = ORIENTATIONS[o].landscape;
-  const padH = SCAN_TUNING.tightPad * tr.textH;
-  const padL = 0.15 * (turned ? tr.h : tr.w);
-  return turned
-    ? { x: tr.x - padH, y: tr.y - padL, w: tr.w + 2 * padH, h: tr.h + 2 * padL }
-    : { x: tr.x - padL, y: tr.y - padH, w: tr.w + 2 * padL, h: tr.h + 2 * padH };
-}
-
-/** What the reader's canvas was made from: scale, turn, the source rectangle and the canvas size. */
-export interface CropInfo {
-  readonly s: number;
-  readonly angle: number;
-  readonly rect: Rect;
-  readonly w: number;
-  readonly h: number;
-}
-
-/** A box on the reader's canvas mapped back to stream pixels (works for turned crops too). */
-export function canvasBoxToStream(b: CanvasBox, info: CropInfo): Rect {
-  const { s, angle, rect, w, h } = info;
-  const cos = Math.cos(-angle);
-  const sin = Math.sin(-angle);
-  const pts = [
-    [b.x0, b.y0],
-    [b.x1, b.y0],
-    [b.x0, b.y1],
-    [b.x1, b.y1],
-  ].map(([cx, cy]) => {
-    const dx = cx - w / 2;
-    const dy = cy - h / 2;
-    return [rect.x + rect.w / 2 + (dx * cos - dy * sin) / s, rect.y + rect.h / 2 + (dx * sin + dy * cos) / s];
-  });
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-}
 
 /** The canvas size and scale a crop is drawn at (turned crops swap width and height), capped at 1600 px wide. */
 export function cropCanvasSize(r: Rect, angle: number, scale: number): { readonly s: number; readonly w: number; readonly h: number } {
