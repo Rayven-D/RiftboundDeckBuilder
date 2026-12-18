@@ -374,7 +374,9 @@ export class ScanLoop {
       } catch {
         await sleep(500);
       }
-      if (this.live(gen)) await pace.next(this.decider.isHeld ? SCAN_TUNING.heldHz : 0);
+      // While a card is held, or every reader is busy (H-1600, *default, proposed*, not RJ's decision yet): at most `heldHz` looks
+      // a second. Looks go on while reads run, so a card laid meanwhile is seen and reads of the old frame are dropped.
+      if (this.live(gen)) await pace.next(this.decider.isHeld || this.allBusy() ? SCAN_TUNING.heldHz : 0);
     }
   }
 
@@ -635,6 +637,11 @@ export class ScanLoop {
     const overdue = this.overdueMs();
     const busy = this.slots.filter((s) => this.blocks(s, now, overdue)).length;
     return this.slots.filter((s) => !s.busy).slice(0, Math.max(0, SCAN_TUNING.workers - busy));
+  }
+
+  /** Every reader is running a read (the spare included, once it is loaded). */
+  private allBusy(): boolean {
+    return this.slots.every((s) => s.busy);
   }
 
   /** A name check (no epoch) may hold up the countdown's light scan, never the full scan of its last second or after it. */
