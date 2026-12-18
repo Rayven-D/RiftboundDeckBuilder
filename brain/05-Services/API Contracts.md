@@ -1713,9 +1713,15 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     sharp look. A lock or picker reached in the pause is kept (`isPending`), fired by `endPauseIfDue(now)` and read with
     `takeFired()` (once); movement to another picture, an empty table or `interrupted(now)` (SCAN-115) drops it.
     `readSlots(now, free, busy)` = reads that may start now; `readStarted(now)`; `pace` is the `ReadPace`.
-  - `scan-loop.ts`: `lookAt(source, box, band, canvas)` → `{ sharp, pic } | null` (v1.87, replaces `sharpnessOf` and `boxPicture`)
+  - `scan-loop.ts`: `lookAt(source, box, band, canvas, copy?)` → `{ sharp, pic } | null` (v1.87, replaces `sharpnessOf` and `boxPicture`)
     = the one grab of a look, the sharpness gate and the picture from the same pixels, on a canvas that is not made for reading back, so
-    the camera frame is scaled on the graphics chip. `nextVideoFrame(video)` = the next `requestVideoFrameCallback` (or after
+    the camera frame is scaled on the graphics chip. `lookArea(box, band)` → `{ r, w, h, k }` = the part of the video a look copies and
+    its size in the copy. `cutOut(source, r)` → `Promise<{ image: ImageBitmap, x, y } | null>` (v1.87, H-1600) = the whole pixels
+    around `r` copied out of a `<video>` by `createImageBitmap`, unscaled, off the main thread (a phone spent 64 to 124 ms of it on a
+    draw from the video); null when the source is not a video, the browser has no `createImageBitmap`, or it fails. `lookAt` and
+    `preprocess(source, r, canvas, opts, cut?)` draw from the copy when given, with the same source rectangle and scale, else from the
+    video: at 1:1 the pixels are identical, scaled they differ by the browser's filter (sharpness within 1 near `minSharpness`; a
+    copy scaled by `createImageBitmap` itself came out up to 5 times sharper, so it is not used). `nextVideoFrame(video)` = the next `requestVideoFrameCallback` (or after
     `frameWaitMs` 250 ms), else `1000 / gateHz`. `FramePace(video, now, live)` (H-1563): at most one look per camera frame.
     Reads run beside the loop (v1.87, `firstHit` is gone): each is decided on when it ends, and counts for nothing once the picture
     moved, a card was added or the guide box moved. The name check (SCAN-027, H-1563) snapshots the lock's frame with both
@@ -1729,8 +1735,10 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Cards scanned as a pile (SCAN-150 to SCAN-156, SCAN-158, SCAN-159, H-1600, v1.87):** no new storage, request or string. Every number is
   *default, proposed*.
   - **The countdown and zero (SCAN-158):** in the 3 s one read at a time (the first 0.3 s after the add, then one a second), none while
-    the picture moves. At zero, unless a kept decision fires, whatever lies there is taken for a new card: both workers, reads
-    of any frame since the card lay still. `halt` ends the countdown; `resume` starts the same full scan.
+    the picture moves. From `earlyScanMs` (1000) before zero (RJ Q53, SCAN-158) whatever lies there is scanned as a new card: both
+    workers (`readSlots` gives every free slot; a running name check no longer blocks one), reads of any frame since the card lay
+    still. What such a read finds is decided at zero, never before: a different card fires then (`takeFired`), and the old card
+    gets no notice until a read of a frame from after zero. `halt` ends the countdown; `resume` starts the same full scan.
   - **Held (SCAN-150, SCAN-153, SCAN-154), `isHeld`:** only once the last card was positively read in a frame since zero, the last
     movement or the resume: its own name, and, when another print has that name, its own code too (or no sign of the other print
     for `printWaitMs`). Its code alone never holds it (RJ 2026-12-16): no notice, no light pace, nothing added. Reads of frames
@@ -1782,7 +1790,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `ScanLoop.resetTracking`), `PlanInput`, `CodeRead.how`, `nameDue()`, and `nameAfterMs`, `tightMissLimit`, `tightPad`.
     `scan-reader.ts` `readCode(image)` always reads sparse text and returns `lines` (empty, never null) without boxes.
   - **`SCAN_TUNING`:** `held: { firstMs: 300, everyMs: 1000, slowAfterMs: 10_000, slowMs: 3000, stirTiles: 2, movesMax: 4,
-    movesMs: 6000, pile: 12, codeReads: 3, stillMs: 120, settleMs: 1000 }`, `overdueMs: 1500` (v1.87),
+    movesMs: 6000, pile: 12, codeReads: 3, stillMs: 120, settleMs: 1000 }`, `overdueMs: 1500`, `earlyScanMs: 1000` (v1.87),
     `evidenceMs: 5000` (was 3000), `namePickerMs: 6000`, `readTimeoutMs: 8000` (a read that takes longer counts as one that
     found nothing). The reading areas (`crops`, `landscapeCrops`) are unchanged.
 - **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
@@ -2115,7 +2123,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.87 (2026-12-16, H-1600, SPEC-020 0.4.1 SCAN-158, SCAN-159): no endpoint or shape change. "Camera card scan": the light scan in the
   countdown and the full scan at its end; `changedTiles` replaces `pictureDiff`; `lookAt` replaces `sharpnessOf` and `boxPicture`;
   a spare reader; `hold`, `firstHit`, `'back'`, `heldFound`, `doubts`, `cardChanged` and `sureRow` are gone. The hold by code alone
-  is gone (`held.ownReads` is now `held.codeReads`, `held.ownMs` is gone).
+  is gone (`held.ownReads` is now `held.codeReads`, `held.ownMs` is gone). The full scan starts `earlyScanMs` 1 s before zero (RJ Q53);
+  `cutOut` and `lookArea`: the look and the reads copy their part of the video off the main thread.
 - v1.86 (2026-12-16, H-1600, H-1602): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.1 (SCAN-001…132, 150…157):
   cards scanned as a pile. A held card is read at a light pace (`checkDue`, `checkStarted`, `checkDone`), the codes of the
   last 12 cards count only with their own name (`inPile`, `snapOnTop`), blur alone is not the card leaving, the new

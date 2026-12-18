@@ -163,7 +163,14 @@ export class FramePace {
  * Draws a region of the source onto `canvas`, turned upright by `angle` and scaled, then binarises it ('adapt': local
  * threshold; 'otsu' / 'flip': global threshold and its other polarity).
  */
-export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }): void {
+export function preprocess(
+  source: CanvasImageSource,
+  r: Rect,
+  canvas: HTMLCanvasElement,
+  opts: { angle: number; scale: number; bin: Binarisation; textPx: number },
+  /** A copy of the video around `r` from `cutOut`: drawn from instead of `source`, the same way. */
+  cut: Cut | null = null,
+): void {
   const { s, w, h } = cropCanvasSize(r, opts.angle, opts.scale);
   canvas.width = w;
   canvas.height = h;
@@ -176,13 +183,51 @@ export function preprocess(source: CanvasImageSource, r: Rect, canvas: HTMLCanva
   ctx.rotate(opts.angle);
   const dw = r.w * s;
   const dh = r.h * s;
-  ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  if (cut) ctx.drawImage(cut.image, r.x - cut.x, r.y - cut.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
+  else ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
   const img = ctx.getImageData(0, 0, w, h);
   const { gray, hist } = toGray(img.data, w, h);
   if (opts.bin === 'adapt') adaptiveBinarise(gray, w, h, Math.max(4, Math.round(opts.textPx * 0.9)), img.data);
   else otsuBinarise(gray, hist, img.data, opts.bin === 'flip');
   ctx.putImageData(img, 0, 0);
+}
+
+/** A copy of part of the video: `image` holds the video's pixels from (`x`, `y`) on, unscaled. */
+export interface Cut {
+  readonly image: ImageBitmap;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * H-1600 (RJ's readout, 2026-12-17: on the phone a copy drawn from the video took 64 to 124 ms of the main thread, this one 1
+ * to 5 ms plus a wait off it): the whole pixels around `r` copied out of the video by the browser, unscaled, so a drawing from
+ * the copy gives the same pixels as one from the video (a copy scaled by the browser came out up to 5 times sharper, which
+ * would shift SCAN-029). Only the <video> is copied. Null where the browser can't (too old, or it fails): the caller draws from the video.
+ */
+export async function cutOut(source: CanvasImageSource, r: Rect): Promise<Cut | null> {
+  if (typeof createImageBitmap !== 'function' || typeof HTMLVideoElement === 'undefined' || !(source instanceof HTMLVideoElement)) return null;
+  const x = Math.max(0, Math.floor(r.x));
+  const y = Math.max(0, Math.floor(r.y));
+  const w = Math.min(source.videoWidth, Math.ceil(r.x + r.w)) - x;
+  const h = Math.min(source.videoHeight, Math.ceil(r.y + r.h)) - y;
+  if (w < 1 || h < 1) return null;
+  try {
+    return { image: await createImageBitmap(source, x, y, w, h), x, y };
+  } catch {
+    return null;
+  }
+}
+
+/** The part of the video one look copies (the guide box and the code band together), and its size in the copy (`k`: the scale). */
+export function lookArea(box: Rect, band: Rect): { readonly r: Rect; readonly w: number; readonly h: number; readonly k: number } {
+  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(band.w, band.h));
+  const x = Math.min(box.x, band.x);
+  const y = Math.min(box.y, band.y);
+  const w = Math.max(8, Math.round((Math.max(box.x + box.w, band.x + band.w) - x) * k));
+  const h = Math.max(8, Math.round((Math.max(box.y + box.h, band.y + band.h) - y) * k));
+  return { r: { x, y, w: w / k, h: h / k }, w, h, k };
 }
 
 /** One look at a frame: how sharp the code band is (SCAN-029), and the picture of the guide box (SCAN-111, SCAN-132 (g)). */
@@ -196,18 +241,16 @@ export interface Look {
  * band's short side is 64 px; both are then cut from those pixels. A canvas made for reading back copies the whole camera frame
  * to memory for each grab (3.7 million pixels on a phone); this one stays on the graphics chip, so only the small copy comes back.
  */
-export function lookAt(source: CanvasImageSource, box: Rect, band: Rect, canvas: HTMLCanvasElement): Look | null {
-  const k = SCAN_TUNING.sharpnessSamplePx / Math.max(1, Math.min(band.w, band.h));
-  const x = Math.min(box.x, band.x);
-  const y = Math.min(box.y, band.y);
-  const w = Math.max(8, Math.round((Math.max(box.x + box.w, band.x + band.w) - x) * k));
-  const h = Math.max(8, Math.round((Math.max(box.y + box.h, band.y + band.h) - y) * k));
+export function lookAt(source: CanvasImageSource, box: Rect, band: Rect, canvas: HTMLCanvasElement, copy: Cut | null = null): Look | null {
+  const { r: area, w, h, k } = lookArea(box, band);
+  const { x, y } = area;
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: false });
   if (!ctx) return null;
   ctx.imageSmoothingQuality = 'medium';
-  ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);
+  if (copy) ctx.drawImage(copy.image, x - copy.x, y - copy.y, w / k, h / k, 0, 0, w, h);
+  else ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
   const cut = (r: Rect): Rect => ({ x: (r.x - x) * k, y: (r.y - y) * k, w: r.w * k, h: r.h * k });
   const b = cut(band);
@@ -364,7 +407,10 @@ export class ScanLoop {
     const now = this.now();
     if (!d.needsPicture()) return;
     const pref = d.preferredOrientation();
-    const seen = lookAt(video, cropRect(g, WHOLE, vw, vh), cropRect(g, stripFraction(pref, 'code'), vw, vh), this.lookCanvas);
+    const [box, band] = [cropRect(g, WHOLE, vw, vh), cropRect(g, stripFraction(pref, 'code'), vw, vh)];
+    const cut = await cutOut(video, lookArea(box, band).r);
+    const seen = lookAt(video, box, band, this.lookCanvas, cut);
+    cut?.image.close();
     this.pace?.looked();
     const pic = seen?.pic ?? null;
     if (!seen || isSoft(seen.sharp)) return this.emit(d.handle({ soft: true, pic }, now), g);
@@ -465,6 +511,14 @@ export class ScanLoop {
     });
   }
 
+  /** A read's crop of the current frame, cut out by the browser where it can (`cutOut`). */
+  private async prepare(rect: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }): Promise<void> {
+    const video = this.host.video;
+    const cut = await cutOut(video, rect);
+    preprocess(video, rect, canvas, opts, cut);
+    cut?.image.close();
+  }
+
   private read(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<Attempt> {
     return job.kind === 'name' ? this.readName(slot, g, job.o, job.bin, pic) : this.readBand(slot, g, job.o, job.bin);
   }
@@ -473,7 +527,7 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
+    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
     const code = await slot.ocr.readCode(slot.canvas);
     const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isLast);
     const hit = !!snap.printing && !snap.partial;
@@ -488,7 +542,7 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    preprocess(video, rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
+    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
     const name = await slot.ocr.readName(slot.canvas);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text, orient: o };

@@ -41,8 +41,16 @@ describe('CARD-072 card images load only as plain <img> / CSS background', () =>
         expect(line).not.toMatch(/(\bfetch\(|\.get\()[^\n;]*(rgpub|\.png|\.jpe?g|\.webp|fullUrl|thumbnailUrl|imageUrl)/u);
       }
     }
-    // preprocess() and lookAt() in scan-loop.ts, both handed the <video> (host.video).
-    expect(draws).toEqual(['ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);', 'ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);']);
+    // preprocess() and lookAt() in scan-loop.ts, both handed the <video> (host.video), or the copy cutOut() made of it
+    // (H-1600: cutOut copies only an HTMLVideoElement).
+    expect(draws).toEqual([
+      'if (cut) ctx.drawImage(cut.image, r.x - cut.x, r.y - cut.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);',
+      'else ctx.drawImage(source, r.x, r.y, r.w, r.h, -dw / 2, -dh / 2, dw, dh);',
+      "if (typeof createImageBitmap !== 'function' || typeof HTMLVideoElement === 'undefined' || !(source instanceof HTMLVideoElement)) return null;",
+      'return { image: await createImageBitmap(source, x, y, w, h), x, y };',
+      'if (copy) ctx.drawImage(copy.image, x - copy.x, y - copy.y, w / k, h / k, 0, 0, w, h);',
+      'else ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);',
+    ]);
   });
 
   it('CARD-072: card art renders the map.rgpub.io address as a plain <img src>', () => {
