@@ -714,7 +714,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     await pause(page).click();
     await until(page, r + 15_000);
     expect(await list(page)).toBe(`${BASE_ROW} x1, ${JINX_ROW} x1, ${VIKTOR_ROW} x1`);
-    await onlyChecks(page, r, r, await pageNow(page), { unread: 'half' });
+    await onlyChecks(page, r, r, await pageNow(page), { unread: 'half', scanAt: r }); // SCAN-158: the resume starts a full scan
     expect((await said(page, 'pill', t)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
     expect(await said(page, 'bar', t)).toEqual([]);
     await expect(pill(page)).toHaveText(SAME);
@@ -1365,7 +1365,7 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     await expect(anyway(page)).toBeVisible();
     await until(page, r + 15_000);
     expect(await list(page)).toBe(`${JINX_ROW} x1`);
-    await onlyChecks(page, r, r, await pageNow(page), { unread: 'half' });
+    await onlyChecks(page, r, r, await pageNow(page), { unread: 'half', scanAt: r }); // SCAN-158: the resume starts a full scan
     expect((await said(page, 'pill', r)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
     expect(await said(page, 'bar', r)).toEqual([]);
     const ts = await show(page, VIKTOR);

@@ -526,23 +526,24 @@ export function readerCalls(page: Page, since: number, until?: number): Promise<
  * the card is held again (the decider's hold: its own name read in a frame after zero): the full scan, both readers and a
  * fresh one at zero; it is not limited here, its starts are returned in `full`. From that hold on: the light checks as above,
  * counted from the hold, and never two in flight among the reads started since. A window that starts after zero is checked as
- * before, all of it.
+ * before, all of it. `scanAt`: a full scan with no countdown starts then (a resume, SCAN-158, AC 160); the light checks follow
+ * once the card is held again.
  */
-export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all' } = {}): Promise<number[] & { full: number[] }> {
+export async function onlyChecks(page: Page, heldAt: number, from: number, to: number, o: { unread?: 'half' | 'all'; scanAt?: number } = {}): Promise<number[] & { full: number[] }> {
   const most = (a: number, b: number, since: number) => {
     const slowFrom = Math.min(b, Math.max(a, since + 10_000));
     const fast = slowFrom > a ? Math.floor((slowFrom - a) / 1000) + 1 : 0;
     const slow = b > slowFrom ? Math.floor((b - slowFrom) / 3000) + 1 : 0;
     return o.unread === 'all' ? Math.floor((b - a) / 1000) + 1 + 6 : Math.ceil((fast + slow) * (o.unread ? 1.5 : 1));
   };
-  if (from >= heldAt + 3000) {
+  if (o.scanAt === undefined ? from >= heldAt + 3000 : from > o.scanAt) {
     const { starts, maxInFlight } = await readerCalls(page, from, to);
     expect(starts.length, 'SCAN-150: the checks go on').toBeGreaterThan(0);
     expect(starts.length, 'SCAN-150: no reads beyond the light checks').toBeLessThanOrEqual(most(from, to, heldAt));
     expect(maxInFlight, 'SCAN-150: one at a time').toBeLessThanOrEqual(1);
     return Object.assign(starts, { full: [] as number[] });
   }
-  const fullFrom = heldAt + 2000;
+  const fullFrom = o.scanAt ?? heldAt + 2000;
   const light: number[] = [];
   const countdown = await readerCalls(page, from, Math.min(to, fullFrom));
   expect(countdown.starts.length, "SCAN-158: the countdown's light scan, at most one a second").toBeLessThanOrEqual(Math.floor((Math.min(to, fullFrom) - from) / 1000) + 1);
