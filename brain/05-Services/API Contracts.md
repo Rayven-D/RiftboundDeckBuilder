@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.88
+version: 1.89
 ---
 # API Contracts
 
@@ -1797,7 +1797,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - **`SCAN_TUNING`:** `held: { firstMs: 300, everyMs: 1000, slowAfterMs: 10_000, slowMs: 3000, stirTiles: 2, movesMax: 4,
     movesMs: 6000, pile: 12, codeReads: 3, stillMs: 120, settleMs: 1000 }`, `overdueMs: 1500`, `earlyScanMs: 1000` (v1.87),
     `evidenceMs: 5000` (was 3000), `namePickerMs: 6000`, `readTimeoutMs: 8000` (a read that takes longer counts as one that
-    found nothing). The reading areas (`crops`, `landscapeCrops`) are unchanged.
+    found nothing). The reading areas (`crops`, `landscapeCrops`) are unchanged, but for a
+    Battlefield's name band: `landscapeCrops.name` = `{ x: -0.02, y: 0.63, w: 0.68, h: 0.18 }` (v1.89, *default, proposed*;
+    was `{ x: 0.04, y: 0.65, w: 0.6, h: 0.14 }`, which lies wholly inside it).
 - **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
   binarisation the read was made with (its job's `bin`).
   `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
@@ -2125,6 +2127,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
   picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
   picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
+- v1.89 (2026-12-18, H-1600, RJ 2026-12-17 on Battlefields): no endpoint or shape change. `SCAN_TUNING.landscapeCrops.name` is
+  larger (*default, proposed*; the spec's tuning table still lists the old numbers).
 - v1.88 (2026-12-17, H-1600, SPEC-020 0.4.2, RJ Q56 to Q58): no endpoint or shape change. "Camera card scan" pins 0.4.2:
   `ScanDecider.lateRead` and the optional `ScanLoopHost.listed` (a late sure read adds its card, SCAN-112 (h)); `heldHz` also
   while every reader is busy (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d), as built).

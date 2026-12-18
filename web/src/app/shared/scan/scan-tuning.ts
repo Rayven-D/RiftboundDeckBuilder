@@ -174,11 +174,15 @@ export const SCAN_TUNING = {
   /**
    * SCAN-031: the crops on an upright landscape card (a Battlefield), as fractions of that card, measured on Riot's
    * OGN-275 image: the code band is the bottom ~28 % plus 10 % past the edge, from 12 % past the left end to 60 %
-   * along; the name band at about 70 % of the height.
+   * along. The name band (H-1600, RJ 2026-12-17 "maybe loosen up the areas again there too"; *default, proposed*): the
+   * name stands at 70 to 74 % of the height (OGN, UNL), from 7 % across. The band was 65 to 79 % and 4 to 64 %, so a card 6 %
+   * of the guide box off to one side lost its name; now 63 to 81 % and -2 to 66 %: at least the vertical crop's margin above
+   * the name (6 %) and before it (9 %). Below it has 7 %, not the vertical 20 % (that is there for Legends, whose name is
+   * lower): a band to 85 % or more takes the rules box in too and found no more names.
    */
   landscapeCrops: {
     code: { x: -0.12, y: 0.72, w: 0.72, h: 0.38 },
-    name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 },
+    name: { x: -0.02, y: 0.63, w: 0.68, h: 0.18 },
   },
 } as const;
 

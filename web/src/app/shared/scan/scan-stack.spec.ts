@@ -757,7 +757,7 @@ describe('SPEC-020 0.4.1 after a swap (SCAN-155)', () => {
     expect(asked).toBe(6000);
   });
 
-  it('SCAN-155 / SCAN-100 the values; the reading areas are unchanged (RJ Q44)', () => {
+  it('SCAN-155 / SCAN-100 the values; the reading areas stay relaxed (RJ Q44), a Battlefield name band larger since H-1600', () => {
     expect(T.held).toEqual({
       firstMs: 300,
       everyMs: 1000,
@@ -773,7 +773,8 @@ describe('SPEC-020 0.4.1 after a swap (SCAN-155)', () => {
     });
     expect([T.evidenceMs, T.namePickerMs, T.readTimeoutMs]).toEqual([5000, 6000, 8000]);
     expect(T.crops).toEqual({ code: { x: -0.03, y: 0.78, w: 0.68, h: 0.32 }, name: { x: 0.03, y: 0.5, w: 0.75, h: 0.3 } });
-    expect(T.landscapeCrops).toEqual({ code: { x: -0.12, y: 0.72, w: 0.72, h: 0.38 }, name: { x: 0.04, y: 0.65, w: 0.6, h: 0.14 } });
+    // H-1600 (RJ 2026-12-17): a Battlefield's name band keeps the vertical crop's margin; no area is smaller than before.
+    expect(T.landscapeCrops).toEqual({ code: { x: -0.12, y: 0.72, w: 0.72, h: 0.38 }, name: { x: -0.02, y: 0.63, w: 0.68, h: 0.18 } });
   });
 });
 
