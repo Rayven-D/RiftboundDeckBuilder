@@ -24,6 +24,12 @@ Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-0
 - Not done: the e2e of heat, strip and H-1229 still assume the old pace; the 3 s a read e2e case misses its own limit; the lighter reader model.
 - RJ to look at: the readout build on the phone (cam0 / cam, copy ms, main-thread ms per second).
 
+## 2026-12-18: Release 0.0.8 to production (/release)
+- Did: released `dev` to `main`, "Faster stack scanning". Scanner PR #254 (H-1600: a stack without taps, less heat, larger Battlefield name area), board PR #255, changelog PR #256, release PR #257, merge fa55a9a6. RJ's scope: "Scanner only"; no price code.
+- RJ's stand OK on the app code: "it's good now. i like it. lets make a pr and get ready for a release". Changelog: "Ship with changelog". Known problems shipped on RJ's "Log it, put on the board": H-1607 (a question over an added card can add a second copy), H-1608 (idle heat above the old build on the PC).
+- Checks: lint, build, 3,911 unit tests pass on `dev`; no rules or index changes; deploy succeeded; the live /changelog shows 0.0.8, December 18, 2026; `origin/dev` still exists; `dev` 6c752479 on `sync-test`.
+- Not checked: the web-prod version string (not in the page text), the What's new dialog signed in on production, the sign-out emulator e2e.
+
 ## 2026-12-15: Release 0.0.7 to production (/release)
 - Did: released `dev` to `main`, "Better scanning and card details". Prep PR #251 (changelog 0.0.7, privacy notice 0.11), release PR #252, merge 935ffa90. Ships the scan card strip, card details on friends' cards, Legend names, the What's new dialog and the UI sweep fixes. No prices (RJ: "we dont release prices this time"); `dev` had no price code.
 - RJ approved the privacy line and the What's new text ("Yes, use both").
