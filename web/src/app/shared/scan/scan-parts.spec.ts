@@ -32,9 +32,8 @@ import {
   watchCaps,
   writeCameraId,
 } from './scan-camera';
-import { bandScale, canvasBoxToStream, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, tightFraction, turnedCrop } from './scan-geometry';
-import { JobPlanner, type Job, type PlanInput } from './scan-jobs';
-import { filterOf } from './scan-decider';
+import { bandScale, centredGuide, cropCanvasSize, cropRect, guideInStream, stripFraction, turnedCrop, type Orientation } from './scan-geometry';
+import { JobPlanner, type Job, type Seen } from './scan-jobs';
 import {
   SCAN_LIST_PREFIX,
   ScanListStore,
@@ -91,7 +90,7 @@ describe('SPEC-020 SCAN-100 tuned values', () => {
     expect([SCAN_TUNING.maxDist, SCAN_TUNING.exactDist, SCAN_TUNING.minCodeConfidence]).toEqual([2, 0.3, 60]);
     expect([SCAN_TUNING.readsToLock, SCAN_TUNING.readsWindow]).toEqual([2, 3]);
     expect(SCAN_TUNING.confusableCost).toBe(0.3);
-    expect([SCAN_TUNING.nameAfterMs, SCAN_TUNING.evidenceMs, SCAN_TUNING.partialPickerMs]).toEqual([1200, 3000, 2500]);
+    expect([SCAN_TUNING.evidenceMs, SCAN_TUNING.partialPickerMs, SCAN_TUNING.namePickerMs]).toEqual([5000, 2500, 6000]);
     expect([SCAN_TUNING.nameEvidence, SCAN_TUNING.nameStrong, SCAN_TUNING.nameOption]).toEqual([0.7, 0.8, 0.6]);
     expect(SCAN_TUNING.softGapMs).toBe(800);
     expect(SCAN_TUNING.pickerMaxOptions).toBe(9);
@@ -149,35 +148,9 @@ describe('SPEC-020 geometry (SCAN-012, SCAN-031, SCAN-032)', () => {
     expect(turnedCrop({ x: 0, y: 0, w: 1, h: 1 }, 'cw')).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 
-  it('SCAN-032, SCAN-100 tracking: the code spot padded one text height above and below (H-1564; was 40 %) and 15 % of its length at the ends', () => {
-    const t = tightFraction({ x: 0.1, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu', misses: 0 }, 'up');
-    expect(t.x).toBeCloseTo(0.1 - 0.045, 6);
-    expect(t.y).toBeCloseTo(0.9 - 0.02, 6);
-    expect(t.w).toBeCloseTo(0.3 + 0.09, 6);
-    expect(t.h).toBeCloseTo(0.02 + 0.04, 6);
-  });
-
-  it('SCAN-032 / SPEC-020 AC 61 (H-1564): the tracked spot still holds the whole code after the card moved 2 % of the box (1 % one way when found, 1 % the other when read), upright and turned', () => {
-    const textH = 0.021; // the fake card's code line as tracked, as a fraction of the box
-    const up = tightFraction({ x: 0.1, y: 0.93, w: 0.3, h: textH, textH, bin: 'otsu', misses: 0 }, 'up');
-    const turned = tightFraction({ x: 0.93, y: 0.1, w: textH, h: 0.3, textH, bin: 'otsu', misses: 0 }, 'cw');
-    for (const move of [-0.02, 0.02]) {
-      expect(up.y).toBeLessThan(0.93 + move);
-      expect(up.y + up.h).toBeGreaterThan(0.93 + textH + move);
-      expect(turned.x).toBeLessThan(0.93 + move);
-      expect(turned.x + turned.w).toBeGreaterThan(0.93 + textH + move);
-    }
-  });
-
-  it('SCAN-031 a box read on a turned crop maps back to the stream (canvasBoxToStream undoes the turn)', () => {
-    const rect = { x: 100, y: 200, w: 50, h: 100 };
-    const size = cropCanvasSize(rect, Math.PI / 2, 2);
+  it('SCAN-031 a turned crop swaps the width and height of the reader\'s canvas', () => {
+    const size = cropCanvasSize({ x: 100, y: 200, w: 50, h: 100 }, Math.PI / 2, 2);
     expect([size.w, size.h]).toEqual([200, 100]);
-    const v = canvasBoxToStream({ x0: 0, y0: 0, x1: size.w, y1: size.h }, { ...size, angle: Math.PI / 2, rect });
-    expect(v.x).toBeCloseTo(100, 5);
-    expect(v.y).toBeCloseTo(200, 5);
-    expect(v.w).toBeCloseTo(50, 5);
-    expect(v.h).toBeCloseTo(100, 5);
   });
 });
 
@@ -224,85 +197,64 @@ describe('SPEC-020 pixel work (SCAN-020, SCAN-029)', () => {
   });
 });
 
-describe('SPEC-020 the job rotation (SCAN-024, SCAN-031, SCAN-032)', () => {
-  const base = { pref: 'up' as const, scanning: true, nameDue: false, tracked: {}, bandBin: {} };
-
-  it('AC 24 / SCAN-032 while scanning a tick runs two jobs at once (one per worker); during the pause one', () => {
+describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
+  const key = (j: Job) => `${j.kind} ${j.o} ${j.bin}`;
+  const take = (n: number, seen: Seen | null = null, pref: Orientation = 'up') => {
     const p = new JobPlanner();
-    expect(p.plan(base)).toHaveLength(2);
-    expect(p.plan({ ...base, scanning: false })).toHaveLength(1);
-  });
+    return Array.from({ length: n }, () => key(p.next(1, pref, seen)[0]));
+  };
 
-  it('SCAN-031 the second job rotates through the other binarisations and both turned Battlefield bands', () => {
+  it('AC 24 / SCAN-032 a tick gets one job per free worker, in the list order however they are handed out', () => {
     const p = new JobPlanner();
-    const seen = new Set<string>();
-    for (let i = 0; i < 12; i++) {
-      const [, second] = p.plan(base);
-      if (second.kind === 'band') seen.add(second.o);
-    }
-    expect(seen).toEqual(new Set(['up', 'cw', 'ccw']));
+    expect(p.next(2, 'up', null).map(key)).toEqual(['band up adapt', 'band cw adapt']);
+    expect(p.next(1, 'up', null).map(key)).toEqual(['band ccw adapt']);
   });
 
-  it('SCAN-031 / SCAN-020 each turned band is read in both binarisations in turn (a Battlefield turned clockwise gets Otsu too)', () => {
+  it('AC 155 / SCAN-155 nothing read yet: the code of all three directions comes first, each in the better filter, the last direction first', () => {
+    expect(take(3)).toEqual(['band up adapt', 'band cw adapt', 'band ccw adapt']);
+    expect(take(3, null, 'ccw')[0]).toBe('band ccw adapt');
+    expect(new Set(take(3, null, 'ccw'))).toEqual(new Set(take(3)));
+  });
+
+  it('AC 155 / SCAN-031, SCAN-020, SCAN-022 one round reads the code and the name of every direction in both filters, the upright code in the third too', () => {
+    const round = take(15);
+    for (const o of ['up', 'cw', 'ccw']) for (const job of [`name ${o} adapt`, `name ${o} otsu`, `band ${o} adapt`, `band ${o} otsu`]) expect(round).toContain(job);
+    expect(round).toContain('band up flip');
+    expect(new Set(round).size).toBe(13);
+    expect(take(30).slice(15)).toEqual(round);
+    // AC 77: the likely direction's code is every third read (one a second in the rest), over the end of the round too.
+    const codes = take(30).flatMap((j, i) => (j.startsWith('band up') ? [i] : []));
+    expect(codes).toEqual([0, 3, 6, 9, 12, 15, 18, 21, 24, 27]);
+  });
+
+  it('AC 155 / SCAN-155 a direction that gave a code or name is read next: name, the other filter; then the others get their turn too (it may be a misread)', () => {
+    const jobs = take(14, { o: 'cw', bin: 'adapt' });
+    expect(jobs.slice(0, 4)).toEqual(['name cw adapt', 'band cw otsu', 'band cw adapt', 'name cw otsu']);
+    expect(jobs.slice(4)).toEqual(take(10));
+    expect(take(3, { o: 'cw', bin: 'otsu' })).toEqual(['name cw adapt', 'band cw adapt', 'band cw otsu']); // the other filter: SCAN-022
     const p = new JobPlanner();
-    const bins: Record<string, Set<string>> = { cw: new Set(), ccw: new Set() };
-    for (let i = 0; i < 24; i++) {
-      const [, second] = p.plan(base);
-      if (second.kind === 'band' && second.o !== 'up') bins[second.o].add(second.bin);
-    }
-    expect(bins['cw']).toEqual(new Set(['adapt', 'otsu']));
-    expect(bins['ccw']).toEqual(new Set(['adapt', 'otsu']));
+    p.next(2, 'up', null);
+    expect(key(p.next(1, 'up', { o: 'ccw', bin: 'adapt' })[0])).toBe('name ccw adapt');
+    expect(key(p.next(1, 'up', { o: 'cw', bin: 'adapt' })[0])).toBe('name cw adapt'); // another direction: its list from the start
   });
 
-  it('SCAN-024 once the name is due it is read on 2 ticks of every 3', () => {
+  it('AC 155 / SCAN-155 another card: the directions are tried from the start', () => {
     const p = new JobPlanner();
-    const names = Array.from({ length: 6 }, () => p.plan({ ...base, nameDue: true })[1].kind === 'name').filter(Boolean).length;
-    expect(names).toBe(4);
+    p.next(5, 'up', null);
+    p.reset();
+    expect(key(p.next(1, 'up', null)[0])).toBe('band up adapt');
   });
 
-  it('SCAN-032 after a hit the tracked spot is read first; one miss returns to the band', () => {
+  it('AC 150 / SCAN-150 a held card is checked with the reads that last found it; a card just added starts from the read that added it', () => {
     const p = new JobPlanner();
-    const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin: 'otsu' as const, misses: 0 };
-    expect(p.plan({ ...base, tracked: { up: tr } })[0]).toEqual({ kind: 'tight', o: 'up' });
-    expect(p.plan({ ...base, tracked: { up: { ...tr, misses: 1 } } })[0].kind).toBe('band');
-  });
-
-  /** The filter a code job reads with (SCAN-022 0.3.1: `otsu` and `flip` are one), null for a name job. */
-  const filterOfJob = (j: Job, tracked: PlanInput['tracked']) =>
-    j.kind === 'name' ? null : filterOf(j.kind === 'tight' ? tracked[j.o]!.bin : j.bin);
-
-  it('SCAN-022, SCAN-113 (c) / SPEC-020 Open question 34 (d): in the rest the plan is one job, and every 3 rest reads include both filters for the card in view, tracked or not, the name due or not', () => {
-    const tr = { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, misses: 0 };
-    for (const tracked of [{}, { up: { ...tr, bin: 'adapt' as const } }, { up: { ...tr, bin: 'otsu' as const } }, { up: { ...tr, bin: 'flip' as const } }])
-      for (const bandBin of [{}, { up: 'adapt' as const }, { up: 'otsu' as const }, { up: 'flip' as const }])
-        for (const nameDue of [false, true]) {
-          const p = new JobPlanner();
-          const input = { ...base, tracked, bandBin, nameDue, rest: true };
-          const jobs = Array.from({ length: 12 }, () => p.plan(input));
-          expect(jobs.every((j) => j.length === 1)).toBe(true);
-          for (let k = 0; k + 3 <= jobs.length; k += 3) {
-            const upFilters = new Set(jobs.slice(k, k + 3).flatMap(([j]) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
-            expect(upFilters).toEqual(new Set(['adapt', 'otsu']));
-          }
-        }
-  });
-
-  it('SCAN-113 (c) in the rest the third turn is still the rotating job: the turned bands and the name are read', () => {
-    const p = new JobPlanner();
-    const jobs = Array.from({ length: 36 }, () => p.plan({ ...base, nameDue: true, rest: true })[0]);
-    expect(jobs.some((j) => j.kind === 'name')).toBe(true);
-    const q = new JobPlanner();
-    const turned = Array.from({ length: 36 }, () => q.plan({ ...base, rest: true })[0]).filter((j) => j.kind === 'band' && j.o !== 'up');
-    expect(new Set(turned.map((j) => (j.kind === 'band' ? j.o : '')))).toEqual(new Set(['cw', 'ccw']));
-  });
-
-  it('SCAN-022 the burst still reads the card in view in both filters within a few ticks, tracked in one filter', () => {
-    for (const bin of ['adapt', 'otsu'] as const) {
-      const p = new JobPlanner();
-      const tracked = { up: { x: 0, y: 0.9, w: 0.3, h: 0.02, textH: 0.02, bin, misses: 0 } };
-      const filters = new Set(Array.from({ length: 5 }, () => p.plan({ ...base, tracked, bandBin: { up: bin } })).flat().flatMap((j) => (j.kind !== 'name' && j.o === 'up' ? [filterOfJob(j, tracked)] : [])));
-      expect(filters).toEqual(new Set(['adapt', 'otsu']));
-    }
+    expect([key(p.check('name', 'up')), key(p.check('band', 'cw'))]).toEqual(['name up adapt', 'band cw adapt']);
+    p.found({ kind: 'band', o: 'up', bin: 'otsu' });
+    p.found({ kind: 'name', o: 'up', bin: 'otsu' });
+    p.reset(); // a hand passed: the same card may still be there
+    expect([key(p.check('name', 'up')), key(p.check('band', 'up'))]).toEqual(['name up otsu', 'band up otsu']);
+    p.added({ kind: 'band', o: 'ccw', bin: 'adapt' });
+    expect([key(p.check('name', 'ccw')), key(p.check('band', 'ccw'))]).toEqual(['name ccw adapt', 'band ccw adapt']);
+    expect(key(p.next(1, 'up', null)[0])).toBe('band up adapt');
   });
 });
 
@@ -717,8 +669,8 @@ describe('SPEC-020 the self-hosted reader (SCAN-081)', () => {
     expect(outputs).toContain(READER_FILES.lang);
   });
 
-  it('SCAN-032 the reader\'s lines and word boxes are read from data.lines, or through the blocks', () => {
-    const word = { text: 'OGN', confidence: 90, bbox: { x0: 0, y0: 0, x1: 1, y1: 1 } };
+  it('SCAN-032 the reader\'s lines and words are read from data.lines, or through the blocks', () => {
+    const word = { text: 'OGN', confidence: 90 };
     expect(linesOf({ text: '', confidence: 0, lines: [{ text: 'OGN', words: [word] }] })[0].words[0]).toEqual(word);
     expect(linesOf({ text: '', confidence: 0, blocks: [{ paragraphs: [{ lines: [{ text: 'x', words: [] }] }] }] })[0].text).toBe('x');
   });

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.91
+version: 1.95
 ---
 # API Contracts
 
@@ -739,7 +739,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   `firebase deploy --only firestore` before sign-in ships (SYNC-117).
 
 - **Header account, username, theme, imports from their pages (SPEC-010 v0.14 SYNC-150…159, H-176; username limits v0.15, H-207; rules check v0.16, H-213):**
-  - **Account document:** `AccountDoc.username?: string` (SYNC-156): absent until chosen, never written at creation. `AccountDoc.showPrices?: boolean` (SYNC-187, v1.87): absent = on, never written at creation (see "Account switch").
+  - **Account document:** `AccountDoc.username?: string` (SYNC-156): absent until chosen, never written at creation. `AccountDoc.showPrices?: boolean` (SYNC-187, v1.92): absent = on, never written at creation (see "Account switch").
     Rules (`firestore.rules`): `validAccount` (create) allows exactly the five keys, so a `username` on create is
     denied; `validAccountUpdate(d, resource.data)` (update) allows `username` when the request has no `username`
     key, **or** it equals the stored one (unchanged, not re-checked), **or** `validUsername(d.username)` holds
@@ -1168,7 +1168,7 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   (take order; a release goes the other way, `RELEASE_MARK_ORDER` in `core/copies`); `PlaceMarks = Record<cardKey,
   CopyMarks>`; `kindCount(count, m, x)`; `clampToCounts(m, counts)`, `clampPlaceMarks(m, counts)` (a key with no copy
   goes; `f`, then `p`, then `fp` lowered); `copyPlaceMarks(m)`.
-- **The one reader of marks (SYNC-190, v1.90), used by the stores, the merge, the trade rebase and the functions:**
+- **The one reader of marks (SYNC-190, v1.94), used by the stores, the merge, the trade rebase and the functions:**
   `readMarks(m, counts)`, `readCardMarks(m, q, p)` and `readPlaceMarks(m, copies)` → `ReadMarks { marks, ignored }`. An
   entry whose copy key has no copies, with a key other than `f` / `p` / `fp`, a count that is not an integer from 1 to
   9999, or more marks than copies is **ignored whole**, per copy key; the other entries and every copy stay, and
@@ -1200,7 +1200,7 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   non-empty `copies`). `hashPlacement(c, m?)` hashes `{ c, m }` only when there are marks, so an unmarked placement
   hashes as before and nothing is re-pushed; a change to `m` alone is a placement change. `isCopiesOnlyChange` counts a
   `copyMarks`-only change as copies-only. `validPlacement` / `validDeck` (SYNC-047) do not look at marks.
-- **Relabels (SYNC-189, COPY-109; v1.90, H-1559; `shared/sync/relabel.ts`):** a write that only places, repairs or cleans
+- **Relabels (SYNC-189, COPY-109; v1.94, H-1559; `shared/sync/relabel.ts`):** a write that only places, repairs or cleans
   marks keeps every change time (`t`, deck `updatedAt` and `copiesUpdatedAt`, the records' `updatedAt`). The one way to
   make it is `BrowserStores.relabel.run(place)` (`MarkRelabeler`) or the engine after a pull (`repairAfterPull` returns
   `relabels`); both save the sync log first, then the records. Device-local `StoredSyncLog.relabels?: string[]` =
@@ -1210,7 +1210,7 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   Not a user edit for the trade rebase (TRADE-106). Records read with marks that can't be true are stored cleaned and
   queued the same way (`settleCollection`, `settleFolders`, `settleDecks`, `cleanPulled`). The first sign-in on a browser
   writes only the account (SYNC-050), so the first regular push carries the relabels.
-- **Refused changes (SYNC-118, SYNC-124; v1.90):** an item in `rejected` is sent again when its content changes, in a new
+- **Refused changes (SYNC-118, SYNC-124; v1.94):** an item in `rejected` is sent again when its content changes, in a new
   build, at the first sync of each page load, and at a pressed Sync now (account menu or Sign out dialog:
   `SyncService.syncNowPressed()` = `SyncEngine.syncNow({ retryRejected: true })`; plain `syncNow()` never retries). While one
   waits the status is `{ kind: 'error', refused: true }` ("Some data couldn't be synced: …"), never "Synced"; Offline comes
@@ -1723,7 +1723,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.5.0 SCAN-001…132, without SCAN-140, H-1552; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1588)
+## Camera card scan (as built: SPEC-020 0.6.0 SCAN-001…132, 150…159; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1761,26 +1761,13 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
   `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
-  `restoreLine(list, line, index)`: Undo brings back only that row.
-- **When the last card has left (SCAN-028, H-1271 to H-1273):** `ScanDecider` keeps the last card (locked, chosen, or
-  skipped in the picker) until 0.8 s of soft frames, or 3 code reads in a row over 0.8 s without its code and no name read
-  of it (`goneReads`, `goneMs`). Its name alone, or a partial code with its name, brings it back only after soft frames or
-  3 such reads of another card; until it has left, another card's name or partial code opens no picker. `ScanLoop` compares the guide box (in stream pixels) before and after every read; a move
-  over 1 % of its height (`guideSlack`) calls `ScanDecider.guideMoved(now)`: reads made before are dropped and nothing
-  counts as leaving for 1.5 s (`layoutSettleMs`). Replaces `holdGaps(until)`. `PickerRequest.otherName?`: the other card a
-  name check read.
-  H-1276 (0.2.11): while the last card is in view, another card locks by SCAN-021 only on 2 sure code reads in a row and
-  not when a name read of the last 3 s named the last card and not it (SCAN-025 code + name still locks); `ScanLoop` does
-  not re-learn its tracked crop or band binarisation from a read of another card then. (Corrected in v1.77, H-1279: the
-  tight crop only gets a miss, so the next preferred read is usually the band, but a band read of the held card re-learns
-  the crop and the read after it can be the same tight crop again; what guards the lock is the row rule below.)
-  H-1278 to H-1280 (0.2.11, v1.77): "2 code reads in a row" counts **every** code read `noteCode` sees, in the order they
-  finish (`ScanDecider.sureRow`), not only the read a tick decides on: any code read between two sure reads of another card
-  (of the last card, unsure, or of nothing) breaks the row. When the last card counts as having left (its code, or its
-  name too), its own code candidates and name matches are dropped from the SCAN-025 evidence, and so are those of later
-  reads of frames taken before that moment (`CodeEvidence.frame`, `NameEvidence.frame`): it locks again only from reads
-  made once it is shown again. `agreement()` passes over candidates that may not lock (the last card while it is in view,
-  its name while that is held), so they never hide the card swapped in.
+  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row.
+- **The last card (SCAN-028, SCAN-156, SCAN-158; v1.87):** `ScanDecider` remembers the last card (locked, chosen, or skipped in
+  the picker) until 0.8 s of soft frames that show no card (`detailOf` under `emptyBelow`), another card is added, or Scan
+  anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop
+  compares the guide box in stream pixels, `guideSlack` 1 %): what was read before is dropped, and for 1.5 s (`layoutSettleMs`)
+  no frame counts as movement or as the card leaving. `PickerRequest.otherName?`: the other card a name check read.
+  A read counts for what its own frame showed (`frameAt`, taken before the preprocessing; `evidenceFloor`).
   H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
   ("Skipped. Show the next card.") in place of `sameCard`, with Scan anyway (SCAN-053, RJ Q32); Undo of a Remove announces
   `putBackAnnounce(name, code, count)` (SCAN-091); an error that is there when the screen opens takes focus (the dialog's
@@ -1788,53 +1775,110 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   swaps the hint for `hintSideways` (SCAN-097); rows keep code and variant whole and the arrow of Back is centred (SCAN-096).
 - **Heat and lag (SCAN-110 to SCAN-115, H-1561, v1.84):** no new storage, request or string; the picture check keeps two
   small grey pictures in memory only (SCAN-080).
-  - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h)`; `pictureDiff(a, b, shift = 3)`
-    = 0 (the same card) to 100: 100 x (1 - the correlation) of the two pictures with the light and the contrast over 6 px evened out, at the
-    best of the shifts up to 3 px and then half a px either way (100 for different sizes or one flat picture; v1.85);
-    `PictureStreak(checks = 3).see(hit)`; `ReadPace` (`sharp(now)`, `pause()`, `reset()`, `resting`, `slots(now, free,
-    busy)`, `started(now)`): sharp time without a lock counts from one sharp check to the next; past `restAfterMs` one read
-    at a time, a new one at most every `restGapMs`.
-  - `ScanDecider(printingsOf, t = SCAN_TUNING, hold = true)`: after a lock, or a choice that adds a card, the card is
-    **held** (`isHeld`): `readsAllowed()` is false and `handle()` of a late read returns `heldStatus()` ('paused' in the
-    pause, else 'same-card') and counts nothing. `picture(pic, now)` → `'another' | 'back' | null`: the reference is the
-    picture of the frame the lock was read from (`readFrom(pic)`, called by the loop after each read) or a picker
-    was opened for (kept through it and after the choice, H-1571); without one, the first sharp check; over `picture.otherAbove` (25) for `picture.checks` (3) checks in a row is a swap
-    (the last card has left, evidence dropped, reads start; in the pause `readsCount()` turns true); under
-    `picture.backBelow` (18) against the held card's picture, 3 in a row before a lock, is "back" (held again, nothing
-    counted). A lock or picker reached in the pause is kept (`isPending`) and fired by `endPauseIfDue(now)`, read with
-    `takeFired()` (once); it is dropped by yet another picture, "back", 0.8 s of soft frames or `interrupted(now)`
-    (SCAN-115). Guard: after a swap, a lock of the held card's own printing, or a picker for its name, is "back" instead
-    (never a second copy). A card that left in the pause (soft 0.8 s) and a sharp picture again also starts the reads.
-    The guide box moving (`guideMoved`) retakes the references after the 1.5 s settle. After a warm-up the reads run and
-    reading the held card's code holds it again. `needsPicture()`: held, a swap that may come back, a rest, or any pause.
-    `readSlots(now, free, busy)` = reads that may start now; `pace` is the `ReadPace`. `hold = false` keeps the pre-0.3.0
-    behaviour (unit tests of SCAN-028 (b)).
-  - `scan-loop.ts`: `sharpnessOf(video, band, canvas)` = the gate; `boxPicture(video, box, canvas)` = the picture check's
-    45 x 63 px copy of the same sharp frame (v1.85; before, the gate's own 64 px copy of the code band); `nextVideoFrame
-    (video)` = the next `requestVideoFrameCallback` (or after `frameWaitMs` 250 ms), else `1000 / gateHz` (15 a second).
-    `FramePace(video, now, live)` (H-1563): `start()` counts the video's frames, `looked()` marks the gate's grab, `next()`
-    resolves at once when a newer frame came while the reads ran (the burst does not wait an extra frame), else on the
-    next frame (without `requestVideoFrameCallback`: 1/15 s after the last look). `firstHit(reads, attempts, late)`
-    (H-1563): a code read that finishes after the tick was decided on another read's hit is handled as a tick of its own
-    (`handle({ code, codes: [] })`, unless the reads were dropped), so a confident read that lost the race still locks
-    (SCAN-021) and counts among the last 3 (SCAN-022); before, it was only evidence. The name check (SCAN-027, H-1563)
-    snapshots the lock's frame with both binarisations; when the local one's read does not confirm the lock
-    (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy is read too and a confirming read wins (since
-    0.4.0, RJ Q25, also for a confident exact code; what opens the picker then is in "The card strip" below). One look per frame: no grab while both workers are busy, or when no read may start and no picture is needed; a lock
-    reached in the pause is emitted when it ends (no "Next card" then). `ScanLoop.start()` / `stop()` carry a generation, so
-    a loop left waiting on a frame never runs beside the next one.
-  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, otherAbove: 25,
-    backBelow: 18, checks: 3, shiftPx: 3, lightPx: 6, contrastPx: 6 }`, `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `frameWaitMs: 250`, `tightPad: 1`
-    (H-1564: text heights of padding above and below the tracked spot, was 0.4; `tightFraction`).
+  - `scan-watch.ts`: `Picture { w, h, g: Uint8Array }` (grey); `pictureOf(rgba, w, h, rect)` = `rect` of an RGBA copy at
+    45 x 63 px, each the mean of what it covers (v1.87); `changedTiles(a, b)` (v1.87, replaces `pictureDiff`) = how many of the
+    24 tiles (9 px; 4 x 6) show something else: the local light is taken off (6 px), a tile over 40 % blown out (over 244) in either
+    picture does not count, and one counts as changed over `tileChanged` 0.45 (0: the same drawing, 1: nothing in common);
+    `detailOf(pic)`; `PictureStreak(checks = 2).see(hit)`; `ReadPace` (`sharp(now)`, `pause()`, `reset()`, `resting`,
+    `slots(now, free, busy)`, `started(now)`): past `restAfterMs` one read at a time, a new one at most every `restGapMs`.
+  - `ScanDecider(printingsOf, t = SCAN_TUNING)`: see "Cards scanned as a pile". `picture(pic, now)` → `'another' | null`, on every
+    sharp look. A lock or picker reached in the pause is kept (`isPending`), fired by `endPauseIfDue(now)` and read with
+    `takeFired()` (once); movement to another picture, an empty table or `interrupted(now)` (SCAN-115) drops it.
+    `readSlots(now, free, busy)` = reads that may start now; `readStarted(now)`; `pace` is the `ReadPace`.
+  - `scan-loop.ts`: `lookAt(source, box, band, canvas, copy?)` → `{ sharp, pic } | null` (v1.87, replaces `sharpnessOf` and `boxPicture`)
+    = the one grab of a look, the sharpness gate and the picture from the same pixels, on a canvas that is not made for reading back, so
+    the camera frame is scaled on the graphics chip. `lookArea(box, band)` → `{ r, w, h, k }` = the part of the video a look copies and
+    its size in the copy. `cutOut(source, r)` → `Promise<{ image: ImageBitmap, x, y } | null>` (v1.87, H-1600) = the whole pixels
+    around `r` copied out of a `<video>` by `createImageBitmap`, unscaled, off the main thread (a phone spent 64 to 124 ms of it on a
+    draw from the video); null when the source is not a video, the browser has no `createImageBitmap`, or it fails. `lookAt` and
+    `preprocess(source, r, canvas, opts, cut?)` draw from the copy when given, with the same source rectangle and scale, else from the
+    video: at 1:1 the pixels are identical, scaled they differ by the browser's filter (sharpness within 1 near `minSharpness`; a
+    copy scaled by `createImageBitmap` itself came out up to 5 times sharper, so it is not used). `nextVideoFrame(video)` = the next `requestVideoFrameCallback` (or after
+    `frameWaitMs` 250 ms), else `1000 / gateHz`. `FramePace(video, now, live)` (H-1563): at most one look per camera frame.
+    Reads run beside the loop (v1.87, `firstHit` is gone): each is decided on when it ends, and counts for nothing once the picture
+    moved, a card was added or the guide box moved. The name check (SCAN-027, H-1563) snapshots the lock's frame with both
+    binarisations; when the local one's read does not confirm the lock (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy
+    is read too and a confirming read wins.
+  - **A sure read of a frame from before a change (SCAN-112 (h), 0.4.2, RJ Q56, v1.88):** a read that ends after the picture
+    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
+    unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
+    false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
+    and no decision waits; in the countdown the lock waits for zero as any other.
+  - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
+    (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
+    two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
+  - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, tilePx: 9,
+    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
+- **Cards scanned as a pile (SCAN-150 to SCAN-156, SCAN-158, SCAN-159, H-1600, v1.87):** no new storage, request or string. Every number is
+  *default, proposed*.
+  - **The countdown and zero (SCAN-158):** in the 3 s one read at a time (the first 0.3 s after the add, then one a second), none while
+    the picture moves. From `earlyScanMs` (1000) before zero (RJ Q53, SCAN-158) whatever lies there is scanned as a new card: both
+    workers (`readSlots` gives every free slot; a running name check no longer blocks one), reads of any frame since the card lay
+    still. What such a read finds is decided at zero, never before: a different card fires then (`takeFired`), and the old card
+    gets no notice until a read of a frame from after zero. `halt` ends the countdown; `resume` starts the same full scan.
+  - **Held (SCAN-150, SCAN-153, SCAN-154), `isHeld`:** only once the last card was positively read in a frame since zero, the last
+    movement or the resume: its own name, and, when another print has that name, its own code too (or no sign of the other print
+    for `printWaitMs`). Its code alone never holds it (RJ 2026-12-16): no notice, no light pace, nothing added. Reads of frames
+    from before the last movement or zero never take it back, as hold, lock or picker; the name check of a lock never holds up the
+    zero scan (`ScanLoop`: a running name check counts as busy only in the countdown).
+    `heldStatus(now)` = 'paused' | 'same-card' | 'looking': 'same-card' never before the 3 s of the add are over.
+    `checkDue(now)`, `nextCheck()` → `'name' | 'band'`, `checkStarted(now, kind)`, `checkDone(now)`: one read a second for 10 s, then
+    one every 3 s. A check that misses the card starts the full scan again (both workers).
+  - **Movement (SCAN-150, SCAN-155):** 4 tiles changed from one look to the next (plus what a hand holding the phone changes by itself, the
+    median of the last 9 looks), or 4 tiles from the held picture on 2 looks in a row: what was read is dropped, and the full
+    scan starts once the picture has stood still for `stillMs` 120, at most `settleMs` later. At most `movesMax` 4 in
+    `movesMs` 6 s; one more waits for its turn, it is never dropped. No picture takes the last card back.
+  - **Another print of the last card (SCAN-025, SCAN-158):** its own code read by both filters is added; read by one filter only
+    (twice or more), the app asks 6 s after zero, with the other print as the best guess. A sure read of the last card's own code
+    cancels an unsure read of the other print, never a sure one. A code one character from any card of the pile (its `a` or `*` left
+    out) counts as a possible misread of it (both filters, or its name, needed). The last card's or a pile card's code does not steer
+    the next reads (`seen()`): they look for a new card. A pile card's code read surely 3 times (`held.codeReads`) with no name for
+    6 s asks, unless the last card's own code was read too since zero or the last movement.
+  - **Another card (SCAN-151), whatever the picture says:** its code and name together, or its code by the usual rules. A code that may be a
+    misread of the last card (one character from its code, another print's, or any code while the last card's own name was read and nothing moved since) needs
+    both filters; read by only one, the app asks after `namePickerMs`. A strong other name ends the hold and adds nothing.
+  - **The pile (SCAN-152):** `inPile(p)` = one of the last 12 cards added. Its code locks only together with its own name
+    (`agreement`). Another pile card's code, sure 3 times with no name read and 6 s without a lock, opens the picker (`mode:
+    'confirm'`, that card as the best guess, reason `confirmNone`); it is never added by itself. `snapOnTop(text, o, index,
+    old, held)` = `snapFor`, but lines with pile codes give way to another code in the same text, and among pile codes the
+    last card's own (`isLast`) wins.
+  - **Which print (SCAN-025, H-1604, *default, proposed*):** a code and a name prove the card; when the same number also has an
+    `a` or `*` print, the code must settle the printing (`ScanDecider.settle`; at most one such print exists per number). A read
+    of the last 5 s whose number has one character more, and which is at least as near to the `a` or `*` print, is that print at
+    once (`hasAddedCharacter` in `snap.ts`: `UNL 1132/219` = `UNL-113a/219`; without a slash only an `a` or `*` counts, since
+    `RAD 114/167` is also read `RAD 1144`). A number without one is the plain print when that read was sure (SCAN-021), when
+    both filters read it so, or `SCAN_TUNING.printWaitMs` (3 s) after the card was known. If by then no read had exactly the
+    plain number (`OGN 2022`), the picker opens (`mode: 'partial'`, the plain print first). Until then the status is `reading`;
+    a held card is released at once. "Exact code" and "2 of 3" use the same evidence: a read that misses the character, within
+    5 s of one that showed it, adds the `a` or `*` print. `plainCode(code)` = the code without its `a` or `*`.
+  - **Evidence (SCAN-155):** a code and a name combine over 5 s; a name alone asks after 6 s without a lock.
+  - **Blur (SCAN-156):** `Tick` `{ soft: true, pic? }` carries the soft frame's picture; two in a row over a held card end the hold, so
+    it is read again. Only frames with hardly any detail for 0.8 s (an empty table) forget the last card.
+  - **`JobPlanner` (`scan-jobs.ts`; replaces `plan(PlanInput)`):** `Job { kind: 'band' | 'name', o, bin }`, always the whole
+    code band or name area of one direction; `Seen { o, bin }` = where something was read (`ScanDecider.seen()`).
+    `next(n, pref, seen)`: the next `n` reads of a card not locked yet: the code in every direction (adaptive), then the names
+    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest.
+    `check(kind, o)`: a held card's one read, with the filter that last found it (`found(job)`). `reset()`: the directions from the
+    start; `added(read)`: a card was added, `read` = how its code was read (v1.87).
+  - **The list is an overlay (SCAN-157, H-1602):** on a phone the stage keeps room for the closed tray only (`--tray-row`), and
+    the open list lies over it (`--tray-max`, worked out in `scan-screen.scss` from the sizes the guide box uses), so opening,
+    filling or closing the list never calls `guideMoved`; a resized window or a turned phone still does.
+  - **Gone:** the tracked spot and its tight reads (`Tracked`, `CropInfo`, `tightFraction`, `canvasBoxToStream`,
+    `ScanLoop.resetTracking`), `PlanInput`, `CodeRead.how`, `nameDue()`, and `nameAfterMs`, `tightMissLimit`, `tightPad`.
+    `scan-reader.ts` `readCode(image)` always reads sparse text and returns `lines` (empty, never null) without boxes.
+  - **`SCAN_TUNING`:** `held: { firstMs: 300, everyMs: 1000, slowAfterMs: 10_000, slowMs: 3000, stirTiles: 2, movesMax: 4,
+    movesMs: 6000, pile: 12, codeReads: 3, stillMs: 120, settleMs: 1000 }`, `overdueMs: 1500`, `earlyScanMs: 1000` (v1.87),
+    `evidenceMs: 5000` (was 3000), `namePickerMs: 6000`, `readTimeoutMs: 8000` (a read that takes longer counts as one that
+    found nothing). The reading areas (`crops`, `landscapeCrops`) are unchanged, but for a
+    Battlefield's name band: `landscapeCrops.name` = `{ x: -0.02, y: 0.63, w: 0.68, h: 0.18 }` (v1.89, *default, proposed*;
+    was `{ x: 0.04, y: 0.65, w: 0.6, h: 0.14 }`, which lies wholly inside it).
 - **Two filters for "2 of 3" (SCAN-022 0.3.1, RJ Q23, H-1564, v1.84):** `CodeRead.bin` (`'adapt' | 'otsu' | 'flip'`) is the
-  binarisation the read was made with: a band read's job bin, a tight read the `Tracked.bin` that found the code there.
+  binarisation the read was made with (its job's `bin`).
   `filterOf(bin)` maps it to a `Filter` (`'adapt' | 'otsu'`; `flip` is Otsu with the other polarity, so one filter). `lockRule`'s "2 of 3"
   needs at least 2 agreeing full reads among the last 3 **and** both filters among them; two reads of one filter never
-  lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as are the SCAN-028 row rule while
-  the last card is in view and SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
-  A late read (H-1563) counts as any other. `JobPlanner.plan({ ..., rest: true })` (SCAN-113 (c), Open question 34 (d))
-  returns one job in turns of three: worker A's job, the preferred orientation's band in `otherFilter(A's bin)`, worker
-  B's rotating job. The e2e scan log (`installScanLog`) records each read's `bin`.
+  lock, from one frame or several (AC 76). SCAN-021's one confident read is unchanged, as is SCAN-112 (b) after a swap (reads of the held card were already dropped from the last 3).
+  In the rest (SCAN-113 (c), Open question 34 (d)) the loop
+  takes one job at a time from `JobPlanner.next`, so its order brings both filters (v1.86). The e2e scan log (`installScanLog`) records each read's `bin`.
 - **The card strip, "Not right?" and the pause (SCAN-116 to SCAN-132, RJ Q24 to Q35, H-1569, v1.85):** no new storage,
   request or read; `SCAN_TUNING.pauseMs` is 3000 (RJ Q27).
   - `scan-strip.ts` (pure): `AddedOrder` = the printing ids added on this opening, the newest last (memory only).
@@ -1845,7 +1889,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     running name check are dropped; the resume starts no countdown, and the held card stays held against its picture from
     before the pause). `alsoCard(p)`: after a swap the chosen printing is the card in view too. `Lock.evidence: LockEvidence { sure, names, codes }`: what its reads saw, for "Not right?".
     `checkName(lock, reads)` takes every read of the check: a 2-of-3 lock as before; a **confident** lock opens the picker only
-    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note).
+    when no read names its own card at 0.7 and one names another card at 0.8 (RJ Q25), with `PickerRequest.quiet` (no two-note). v1.86: its answer counts after the countdown too, unless a newer card was added.
   - **Every picker pauses scanning while it is open (RJ Q35, SCAN-121 (f)):** one place, `ScanScreen.openPicker(data, done)`,
     for the four that open by themselves, "Not right?" and Change printing. After a choice or Skip in the first four the 3 s
     run; a pause made with the button stays on, with no countdown. A scan of a printing at 99 is announced with
@@ -1856,7 +1900,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `ScanPickerResult = ScanPrinting | 'remove'`, or nothing (the card is kept). `swapOne(list, from, to)` (`scan-list.ts`)
     changes one copy, or nothing at 99. None of these and the row's Remove share one notice with Undo (`sayRemoved`).
   - `app-count-badge`: new input `topLeft` (default false: every other host is unchanged).
-  - **Price chip (SCAN-108, v1.91, H-1588):** the strip's third line is always `app-card-price` for the printing it shows, with no
+  - **Price chip (SCAN-108, v1.95, H-1588):** the strip's third line is always `app-card-price` for the printing it shows, with no
     room to decide and no empty line; the strip and its slot keep one height (80 px). The list's chips and attribution still need
     `priceRoom` (decided each time the scanner becomes ready). Two CSS hooks of `app-price-chip` for its host: `--price-chip-icon`
     (`none` hides both icons, the strip at 22.5rem and narrower) and `--price-chip-hit` (the touch area's inset).
@@ -1879,7 +1923,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.5 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.85)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.5 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * 1` in `UTC` (PRICE-010), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
@@ -1887,8 +1931,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
 - **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
-- **Browser (v1.87, H-1513; v1.88, H-1541):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.90; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.91, H-1586); chips, also on that screen, call plain `want()` and wait. The scan list settles its room for prices when the scanner becomes ready (`priceRoom`) and keeps it, so a read never moves the guide box; the card strip shows its chip at once. Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
-- **Account switch (v1.87, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
+- **Browser (v1.92, H-1513; v1.93, H-1541):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.90; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.91, H-1586); chips, also on that screen, call plain `want()` and wait. The scan list settles its room for prices when the scanner becomes ready (`priceRoom`) and keeps it, so a read never moves the guide box; the card strip shows its chip at once. Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
 ## Changelog
 - v0: created
@@ -2164,20 +2208,37 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
   `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
   filters); `tightPad` 1 (was 0.4).
-- v1.85 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
-- v1.86 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.
-- v1.87 (2026-12-14, H-1534): the `prices/tcgplayer` example price is the made-up 2.35 (no live price in examples). H-1513: the browser side of prices (`PriceData`, the `riftPrices.tcgplayer` cache, `shared/prices/*`) and the account's `showPrices` switch (`RemoteStore.setShowPrices`, `StoredSyncLog.showPrices` / `showPricesPending`, the rules change). H-1536 / H-1514 (view model only, no stored shape): Collection mark tiles use entry id `<SPEC-007 id>~f|~p|~fp` (`baseEntryId`, `markOfEntryId`), `CollectionTile.mark`, `MoveItem.mark` / `MoveDialogData.mark`.
-- v1.88 (2026-12-15, H-1541): `PriceData` waits 5 minutes after a failed price read; the scan screen's `priceRoom`. H-1542: `RailRow.totalTooltip` (view model). No stored shape or endpoint changed.
-- v1.89 (2026-12-15, H-1569, v1.85 on its own branch, renumbered at the merge): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.0 (SCAN-001…132): the card
+- v1.85 (2026-12-15, H-1569): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.0 (SCAN-001…132): the card
   strip that stays (`scan-strip.ts`), "Not right?" (`ScanPickerData.mode` `'added'`, `ScanPickerResult`, `swapOne`), the pause
   (`ScanDecider.halt` / `resume`, `ScanLoop.halt`), the 3 s countdown, the name check of a confident lock
   (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
   picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
   picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
-- v1.90 (2026-12-15, H-1559, H-1553): no endpoint or document shape change. Mark relabels keep their change times (`BrowserStores.relabel`,
+- v1.86 (2026-12-16, H-1600, H-1602): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.1 (SCAN-001…132, 150…157):
+  cards scanned as a pile. A held card is read at a light pace (`checkDue`, `checkStarted`, `checkDone`), the codes of the
+  last 12 cards count only with their own name (`inPile`, `snapOnTop`), blur alone is not the card leaving, the new
+  `JobPlanner` (`next`, `check`, `found`, `reset`, `back`), `detailOf`, `SCAN_TUNING.held`, `namePickerMs`, `readTimeoutMs`; the tracked spot, the tight
+  read and `tightPad` are gone.
+  H-1604: a card known by code and name whose number has an `a` or `*` print waits (3 s at most) for a code read that
+  settles the printing, else it is asked (see "Which print").
+- v1.87 (2026-12-16, H-1600, SPEC-020 0.4.1 SCAN-158, SCAN-159): no endpoint or shape change. "Camera card scan": the light scan in the
+  countdown and the full scan at its end; `changedTiles` replaces `pictureDiff`; `lookAt` replaces `sharpnessOf` and `boxPicture`;
+  a spare reader; `hold`, `firstHit`, `'back'`, `heldFound`, `doubts`, `cardChanged` and `sureRow` are gone. The hold by code alone
+  is gone (`held.ownReads` is now `held.codeReads`, `held.ownMs` is gone). The full scan starts `earlyScanMs` 1 s before zero (RJ Q53);
+  `cutOut` and `lookArea`: the look and the reads copy their part of the video off the main thread.
+- v1.88 (2026-12-17, H-1600, SPEC-020 0.4.2, RJ Q56 to Q58): no endpoint or shape change. "Camera card scan" pins 0.4.2:
+  `ScanDecider.lateRead` and the optional `ScanLoopHost.listed` (a late sure read adds its card, SCAN-112 (h)); `heldHz` also
+  while every reader is busy (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d), as built).
+- v1.89 (2026-12-18, H-1600, RJ 2026-12-17 on Battlefields): no endpoint or shape change. `SCAN_TUNING.landscapeCrops.name` is
+  larger (*default, proposed*; the spec's tuning table still lists the old numbers).
+- v1.90 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
+- v1.91 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.
+- v1.92 (2026-12-14, H-1534): the `prices/tcgplayer` example price is the made-up 2.35 (no live price in examples). H-1513: the browser side of prices (`PriceData`, the `riftPrices.tcgplayer` cache, `shared/prices/*`) and the account's `showPrices` switch (`RemoteStore.setShowPrices`, `StoredSyncLog.showPrices` / `showPricesPending`, the rules change). H-1536 / H-1514 (view model only, no stored shape): Collection mark tiles use entry id `<SPEC-007 id>~f|~p|~fp` (`baseEntryId`, `markOfEntryId`), `CollectionTile.mark`, `MoveItem.mark` / `MoveDialogData.mark`.
+- v1.93 (2026-12-15, H-1541): `PriceData` waits 5 minutes after a failed price read; the scan screen's `priceRoom`. H-1542: `RailRow.totalTooltip` (view model). No stored shape or endpoint changed.
+- v1.94 (2026-12-15, H-1559, H-1553): no endpoint or document shape change. Mark relabels keep their change times (`BrowserStores.relabel`,
   `StoredSyncLog.relabels`), one shared reader ignores marks that can't be true (`readMarks`, `readCardMarks`, `readPlaceMarks`; the
   functions too), refused changes are tried again (`syncNow({ retryRejected })`, `syncNowPressed()`, `rejectedTooLarge`, `SyncStatus` `refused`),
   and a missing price document is remembered for 1 hour. Pins: SPEC-010 0.44, SPEC-015 0.11, SPEC-019 0.1.24, SPEC-003 0.37, SPEC-021 0.2.5.
-- v1.91 (2026-12-15, H-1588, H-1586): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.5.0: the price chip is the strip's
+- v1.95 (2026-12-15, H-1588, H-1586): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.5.0: the price chip is the strip's
   third line at the strip's one height; `priceRoom` is the list's only. "TCGplayer prices" says that opening the scan screen reads inside
   the 5-minute wait (`want({ scanScreen: true })`).

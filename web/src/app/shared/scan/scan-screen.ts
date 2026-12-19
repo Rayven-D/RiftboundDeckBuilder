@@ -290,7 +290,6 @@ export class ScanScreen {
 
   /** The printing last locked or chosen (corrected with Change printing): the card in view. */
   private readonly last = signal<ScanPrinting | null>(null);
-  private sameCardAt = -Infinity;
   /** SCAN-053, SCAN-120 (e): the card in view was skipped or removed: what the pill says in place of "Card already scanned." */
   private gone: string | null = null;
   /** SCAN-097: the view is wider than tall and under 500 px high (a phone on its side). */
@@ -304,6 +303,7 @@ export class ScanScreen {
   private readonly decider = new ScanDecider((k) => this.scanData?.scan.printingsOf(k) ?? []);
   private scanData: ScanData | null = null;
   private workers: OcrWorker[] | null = null;
+  private spare = false;
   private loop: ScanLoop | null = null;
   private stream: MediaStream | null = null;
   private store = new ScanListStore(sessionStore(), this.data.uid);
@@ -518,7 +518,6 @@ export class ScanScreen {
       if (gen !== this.cameraGen || this.destroyed) return;
       clearTimeout(this.waitTimer);
       this.waitingLong.set(false);
-      this.loop?.resetTracking();
       // H-1265: the capabilities are read once the video plays, and looked for a little longer without holding `ready`.
       this.focusCap.set(hasFocusControl(capsOf(track)));
       if (track) void this.followCaps(gen, track).then(() => this.seekFocus(gen, track));
@@ -735,6 +734,7 @@ export class ScanScreen {
         picker: (r) => this.onPicker(r),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
+        listed: (id) => listCount(this.list(), id) > 0,
       },
       workers,
       this.decider,
@@ -748,6 +748,18 @@ export class ScanScreen {
     clearTimeout(this.noteTimer);
     this.noteTimer = setTimeout(() => this.note.set(''), SCAN_TUNING.noteMs);
     this.loop.start();
+    void this.startSpare(this.loop);
+  }
+
+  /** H-1600: a spare worker, loaded once scanning runs: it takes over from a read that takes seconds. Without it the two go on. */
+  private async startSpare(loop: ScanLoop): Promise<void> {
+    if (this.spare || this.data.loadReader) return;
+    this.spare = true;
+    const [ocr] = await loadReader(1).catch(() => []);
+    if (!ocr) return;
+    if (this.destroyed || !this.workers) return void ocr.terminate();
+    this.workers.push(ocr);
+    loop.addWorker(ocr);
   }
 
   /** SCAN-012: the guide box mapped into the stream's pixels (object-fit: cover crops the stream). */
@@ -818,18 +830,14 @@ export class ScanScreen {
   private onStatus(s: IdleStatus): void {
     if (this.decider.phase !== 'scanning') return;
     const text: Partial<Record<IdleStatus, string>> = {
-      looking: SCAN_TEXT.looking,
+      // SCAN-154: a skipped or removed card keeps its message while nothing moves.
+      looking: (this.decider.unmoved && this.gone) || SCAN_TEXT.looking,
       reading: SCAN_TEXT.reading,
       steady: SCAN_TEXT.steady,
       'same-card': this.gone ?? SCAN_TEXT.sameCard,
     };
     const t = text[s];
-    if (!t) return;
-    const now = performance.now();
-    if (s === 'same-card') this.sameCardAt = now;
-    // SCAN-028: the message stays a little once the card has left, so it does not go under the finger (a lock ends it).
-    else if (HELD_TEXTS.includes(this.status()) && now - this.sameCardAt < SCAN_TUNING.sameCardStayMs) return;
-    this.status.set(t);
+    if (t) this.status.set(t);
   }
 
   /**
@@ -856,7 +864,6 @@ export class ScanScreen {
     this.decider.scanAnyway(performance.now());
     this.last.set(null);
     this.gone = null;
-    this.sameCardAt = -Infinity;
     this.status.set(SCAN_TEXT.looking);
     this.announce(SCAN_TEXT.looking);
   }
@@ -885,6 +892,8 @@ export class ScanScreen {
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
     this.toStrip(p);
+    // SCAN-157 (e): the closed list's kept line makes room for the strip; it would stay over "Not right?" while focused.
+    if (!this.expanded() && this.host.querySelector('.kept')?.contains(document.activeElement)) this.host.querySelector<HTMLElement>('.toggle')?.focus();
     this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
     this.note.set('');
@@ -911,12 +920,23 @@ export class ScanScreen {
     };
     tick();
     this.countdown = setInterval(tick, SCAN_TUNING.countdownStepMs);
+    // SCAN-154: the bar starts when it is drawn, a moment later on a slow phone: it runs on the countdown's own time.
+    const from = performance.now() + this.decider.pauseLeft(performance.now()) - SCAN_TUNING.pauseMs;
+    afterNextRender(
+      {
+        read: () => {
+          const bar = this.host.querySelector('.drain')?.getAnimations?.()[0];
+          if (bar) bar.startTime = from;
+        },
+      },
+      { injector: this.injector },
+    );
   }
 
   private onNextCard(): void {
     clearInterval(this.countdown);
     this.clearLockView();
-    this.status.set(SCAN_TEXT.looking);
+    this.onStatus('looking');
     this.announce(SCAN_TEXT.nextCard);
   }
 
@@ -1053,8 +1073,8 @@ export class ScanScreen {
       // SCAN-053: after a choice or Skip in the picker that opened by itself the 3 s run, as after a lock.
       if (this.decider.phase === 'paused') return;
       this.decider.resume(now);
-      this.status.set(this.decider.isHeld ? (this.gone ?? SCAN_TEXT.sameCard) : SCAN_TEXT.looking);
-      this.sameCardAt = now;
+      // SCAN-158 (d): a full scan first; "Card already scanned." only once it read that card again.
+      this.onStatus('looking');
     }
   }
 

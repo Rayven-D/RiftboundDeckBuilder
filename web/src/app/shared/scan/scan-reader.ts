@@ -26,7 +26,6 @@ const NAME_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',.-
 export interface ReadWord {
   readonly text: string;
   readonly confidence: number;
-  readonly bbox: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
 }
 export interface ReadLine {
   readonly text: string;
@@ -35,15 +34,12 @@ export interface ReadLine {
 export interface CodeText {
   readonly text: string;
   readonly confidence: number;
-  readonly lines: readonly ReadLine[] | null;
+  readonly lines: readonly ReadLine[];
 }
 
-/**
- * One reader worker. psm 11 = sparse text anywhere (the tall band), 7 = one text line (the tracked spot), 6 = a block
- * (the name area).
- */
+/** One reader worker. The code is read as sparse text anywhere in the band (psm 11), the name as a block (psm 6). */
 export interface OcrWorker {
-  readCode(image: HTMLCanvasElement, psm: '11' | '7', boxes: boolean): Promise<CodeText>;
+  readCode(image: HTMLCanvasElement): Promise<CodeText>;
   readName(image: HTMLCanvasElement): Promise<{ readonly text: string; readonly confidence: number }>;
   terminate(): Promise<void>;
 }
@@ -51,7 +47,6 @@ export interface OcrWorker {
 interface TesseractWord {
   text: string;
   confidence: number;
-  bbox: { x0: number; y0: number; x1: number; y1: number };
 }
 interface TesseractLine {
   text: string;
@@ -72,13 +67,13 @@ interface TesseractModule {
   createWorker(lang: string, oem: number, options: Record<string, unknown>): Promise<TesseractWorker>;
 }
 
-/** Lines and words with their boxes from a Tesseract v5 result (data.lines, or through the blocks). */
+/** Lines and words from a Tesseract v5 result (data.lines, or through the blocks). */
 export function linesOf(data: TesseractData): ReadLine[] {
   let lines = data.lines;
   if (!lines?.length && data.blocks) lines = data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
   return (lines ?? []).map((l) => ({
     text: l.text,
-    words: (l.words ?? []).map((w) => ({ text: w.text, confidence: w.confidence, bbox: w.bbox })),
+    words: (l.words ?? []).map((w) => ({ text: w.text, confidence: w.confidence })),
   }));
 }
 
@@ -114,12 +109,12 @@ function wrap(worker: TesseractWorker): OcrWorker {
     });
   };
   return {
-    async readCode(image, psm, boxes) {
-      if (closed) return { text: '', confidence: 0, lines: null };
-      await use('code', psm);
-      if (closed) return { text: '', confidence: 0, lines: null };
-      const { data } = await track(worker.recognize(image, {}, boxes ? { text: true, blocks: true } : { text: true })).catch(ended);
-      return { text: (data.text ?? '').trim(), confidence: data.confidence, lines: boxes ? linesOf(data) : null };
+    async readCode(image) {
+      if (closed) return { text: '', confidence: 0, lines: [] };
+      await use('code', '11');
+      if (closed) return { text: '', confidence: 0, lines: [] };
+      const { data } = await track(worker.recognize(image, {}, { text: true, blocks: true })).catch(ended);
+      return { text: (data.text ?? '').trim(), confidence: data.confidence, lines: linesOf(data) };
     },
     async readName(image) {
       if (closed) return { text: '', confidence: 0 };

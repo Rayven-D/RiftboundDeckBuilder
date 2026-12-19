@@ -28,8 +28,30 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.6 release (2026-12-13) on top, word for word, then the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.8 release (2026-12-18) on top, word for word, then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
+      {
+        version: '0.0.8',
+        date: '2026-12-18',
+        title: 'Faster stack scanning',
+        bullets: [
+          "Scan a stack without tapping: put the next card down and it's picked up after the countdown.",
+          'Scanning keeps your phone cooler.',
+          'Battlefields are easier to scan.',
+        ],
+      },
+      {
+        version: '0.0.7',
+        date: '2026-12-15',
+        title: 'Better scanning and card details',
+        bullets: [
+          'The last card you scanned stays on screen. Tap Not right? to fix it, or Scan anyway to add another copy.',
+          "Open card details on your friends' cards too, and move between cards with Previous and Next.",
+          "Legends now show their champion's name with their title.",
+          "What's new now pops up once after each update.",
+          "The privacy notice now covers the latest update you've seen.",
+        ],
+      },
       {
         version: '0.0.6',
         date: '2026-12-13',

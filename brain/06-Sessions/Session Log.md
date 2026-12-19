@@ -7,6 +7,36 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-17/18: Scanning a pile: less heat, Battlefields, the last checks (builder, H-1600)
+- Did: the app code of the PR is `574bde4e`. A frame is copied out of the video as a bitmap and drawn from there; the full scan starts 1 s before zero (RJ Q53, Q55). RJ's words: the 2 s target "can come later when we brainstorm more. Not for this release. We just need to fix the phone heating up while keeping the scan quality" (Q54, H-1606). RJ, "Suggested is good" (Q56 to Q58, SPEC-020 0.4.2): a late sure read adds its card (SCAN-112 (h)); with every reader busy the gate looks at no more than `heldHz` (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d)). [[API Contracts]] v1.87 to v1.89.
+- Battlefields (RJ: "battlefields are a little harder to scan? maybe loosen up the areas again there too"): a larger name area (*default, proposed*). On Riot's images of 10 Battlefields the name is found in 338 of 360 crops (288 before), 72 of 80 when 6 % off to one side (22 before), no wrong name.
+- The lighter reader model stays out: one "sure" read of a wrong card in 564 code crops (the current one: none).
+- RJ on the stand (readout of `574bde4e`): "it's good now. i like it. lets make a pr and get ready for a release".
+- Heat against dev `5ff9d17c` (PC, fake camera, two 5 min runs each; main thread plus readers, ms a second): a card lying 157 and 173 on dev, 100 and 97 here (reads a minute 0 on dev, about 25 here); **nothing in view 124 and 141 on dev, 158 and 183 here, so AC 166 (c) is not met on the PC**; a stack 308 and 362 on dev, 570 and 690 here, with 36 cards laid on dev and 76 to 77 here. No phone comparison with dev.
+- Quality against dev, 20 cards twice: not added 7 and 6 on dev, 0 here; at 1.4 s a read 11 and 8 on dev, 0 here. No wrong card, wrong version or double add in either.
+- Known, RJ: "Ship, fix later" (H-1607): a misread code can open "Is this the right card?" over a card already added. Found after RJ's decision: it also happens with a correctly printed code (OGN-265/298 read as "DGN 2 56/29", asked as OGN-002/298), 2 of 30 runs of the AC 121 guide box test, 0 of 30 on dev.
+- Checks: all 311 camera-scan e2e: 303 passed at once, 8 failed on rules 0.4.2 had changed and pass after test-only changes (`d27bcb24`); the 3 s a read case of AC 161 stays an expected failure. Lint, build and 3911 unit tests pass on the same app code.
+- Next: the PR into `dev` (RJ merges), then H-1607 and H-1606.
+
+## 2026-12-16/17: Scanning a pile, JOB 2: light countdown, full scan at zero (builder, H-1600)
+- Did: built [[Camera Card Scan]] SPEC-020 0.4.1 SCAN-158/159 with RJ's stand findings. In the 3 s one read at a time on the newest still frame; at zero a full scan with both workers that assumes a new card; "Card already scanned." only after a read of a frame taken after zero (or the last movement) reads the card's own name. The picture check compares 45 x 63 tiles (`changedTiles`) and never takes a card back; one grab per look (`lookAt`); a read over 1.5 s no longer blocks (spare worker); the bar and the pill run on one clock. RJ 2026-12-16: the last card's code alone never takes it back, reads of frames from before a swap or zero never do either (hold, lock or picker), its code no longer steers the next reads, and while a card is held the gate looks at most 8 times a second (`heldHz`). [[API Contracts]] v1.87.
+- Figures (PC, fake camera with real card images, RJ-like scene, 120 swaps): new median 0.70 s, 95th percentile 3.7 s, 1 notice over a new card (143 ms); the old build in the same scene 1.05 s, 6.7 s, 30 notices over a new card (up to 9 s).
+- Not done: the e2e of heat, strip and H-1229 still assume the old pace; the 3 s a read e2e case misses its own limit; the lighter reader model.
+- RJ to look at: the readout build on the phone (cam0 / cam, copy ms, main-thread ms per second).
+
+## 2026-12-18: Release 0.0.8 to production (/release)
+- Did: released `dev` to `main`, "Faster stack scanning". Scanner PR #254 (H-1600: a stack without taps, less heat, larger Battlefield name area), board PR #255, changelog PR #256, release PR #257, merge fa55a9a6. RJ's scope: "Scanner only"; no price code.
+- RJ's stand OK on the app code: "it's good now. i like it. lets make a pr and get ready for a release". Changelog: "Ship with changelog". Known problems shipped on RJ's "Log it, put on the board": H-1607 (a question over an added card can add a second copy), H-1608 (idle heat above the old build on the PC).
+- Checks: lint, build, 3,911 unit tests pass on `dev`; no rules or index changes; deploy succeeded; the live /changelog shows 0.0.8, December 18, 2026; `origin/dev` still exists; `dev` 6c752479 on `sync-test`.
+- Not checked: the web-prod version string (not in the page text), the What's new dialog signed in on production, the sign-out emulator e2e.
+
+## 2026-12-15: Release 0.0.7 to production (/release)
+- Did: released `dev` to `main`, "Better scanning and card details". Prep PR #251 (changelog 0.0.7, privacy notice 0.11), release PR #252, merge 935ffa90. Ships the scan card strip, card details on friends' cards, Legend names, the What's new dialog and the UI sweep fixes. No prices (RJ: "we dont release prices this time"); `dev` had no price code.
+- RJ approved the privacy line and the What's new text ("Yes, use both").
+- Checks: lint, build, 3,845 unit and 122 rules tests pass; deploy succeeded; the live site runs `web-prod-935ffa9`, /changelog and /privacy show December 15, 2026; `origin/dev` still exists. Rules (deployed 2026-12-15 from 83428c18) and the trades index (H-1230) were already live; functions source unchanged.
+- Not checked: emulator e2e, and the What's new dialog with a signed-in account in production.
+- Seen: `deck-detail.spec.ts` OWN-110 ("without scrollend") failed in 2 full unit runs and passed in 3 others and alone; `rules-tests/auth.test.ts` and `email-link-return.test.ts` hard-code port 9099, so they fail on other emulator ports.
+
 ## 2026-12-15: Marks next to older app versions, the price chip in the strip, the release order (builder, H-1559, H-1553, H-1588, H-1586, H-1557)
 - H-1559, H-1553: the app's own placing and cleaning of foil and promo marks keeps every change time, so a real edit from another device wins; marks that can't be true are ignored per copy key and cleaned in storage and cloud, in the app and the functions; a refused change is tried again on Sync now and once per page load, with its status; a missing price document is remembered for 1 hour. The runs 1e, 1f, 1g (also after a rollback), 3d and 3e of [[Validation H-1539]] are emulator tests now (`web/e2e/marks-compat-h1559.emu.ts`); each failed on the code from before and passes now.
 - As specified, and seen: on a first sign-in the placed marks wait ("3 changes not synced yet") until the first regular push (SYNC-050).

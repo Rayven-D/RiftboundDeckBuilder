@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.0.8",
+    "date": "2026-12-18",
+    "title": "Faster stack scanning",
+    "bullets": [
+      "Scan a stack without tapping: put the next card down and it's picked up after the countdown.",
+      "Scanning keeps your phone cooler.",
+      "Battlefields are easier to scan."
+    ]
+  },
+  {
+    "version": "0.0.7",
+    "date": "2026-12-15",
+    "title": "Better scanning and card details",
+    "bullets": [
+      "The last card you scanned stays on screen. Tap Not right? to fix it, or Scan anyway to add another copy.",
+      "Open card details on your friends' cards too, and move between cards with Previous and Next.",
+      "Legends now show their champion's name with their title.",
+      "What's new now pops up once after each update.",
+      "The privacy notice now covers the latest update you've seen."
+    ]
+  },
+  {
     "version": "0.0.6",
     "date": "2026-12-13",
     "title": "Sign in with a password",

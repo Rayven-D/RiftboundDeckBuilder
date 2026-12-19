@@ -7,7 +7,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  max-height: 40dvh;
+  align-self: end; // SCAN-157: grows up over the stage
+  max-height: var(--tray-max);
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--color-border-dialog);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -24,6 +25,7 @@
 }
 
 :host(.desktop) .tray {
+  align-self: stretch;
   max-height: none;
   padding-bottom: 0;
   border-top: 0;
@@ -73,6 +75,15 @@
 
 .kept {
   padding: var(--space-2) var(--space-4) 0;
+}
+
+// SCAN-157: its line takes 56 px of the open list; at least 1.4 rows stay, over the bottom of the box on a small screen.
+.tray:has(.kept) {
+  max-height: max(var(--tray-max), var(--tray-row) + 146px);
+}
+// With the list closed it never covers the card strip ("Not right?"): then it shows in the open list only.
+.stage:has(.strip) ~ .tray:not(.tray--open) .kept:not(:focus-within) {
+  display: none;
 }
 
 .kept-text {
