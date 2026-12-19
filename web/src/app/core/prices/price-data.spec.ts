@@ -316,7 +316,7 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
     read.mockRejectedValue(new Error('offline'));
     const p = setup();
     p.want({ scanScreen: true });
-    expect(p.pending()).toBe(true); // the room is reserved while the first read runs
+    expect(p.pending()).toBe(true); // the placeholders show while the first read runs
     await p.settled();
     expect(p.shown()).toBe(false);
     expect(p.pending()).toBe(false);

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.95
+version: 1.96
 ---
 # API Contracts
 
@@ -1157,7 +1157,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559; v1.86, v1.90)
+## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559; v1.91, v1.94)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1723,7 +1723,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.6.0 SCAN-001…132, 150…159; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602)
+## Camera card scan (as built: SPEC-020 0.6.0 SCAN-001…132, 150…159, with the prices of SCAN-108; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1900,10 +1900,14 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `ScanPickerResult = ScanPrinting | 'remove'`, or nothing (the card is kept). `swapOne(list, from, to)` (`scan-list.ts`)
     changes one copy, or nothing at 99. None of these and the row's Remove share one notice with Undo (`sayRemoved`).
   - `app-count-badge`: new input `topLeft` (default false: every other host is unchanged).
-  - **Price chip (SCAN-108, v1.95, H-1588):** the strip's third line is always `app-card-price` for the printing it shows, with no
-    room to decide and no empty line; the strip and its slot keep one height (80 px). The list's chips and attribution still need
-    `priceRoom` (decided each time the scanner becomes ready). Two CSS hooks of `app-price-chip` for its host: `--price-chip-icon`
-    (`none` hides both icons, the strip at 22.5rem and narrower) and `--price-chip-hit` (the touch area's inset).
+  - **Price chip (SCAN-108, v1.95, H-1588; v1.96, H-1610):** the strip's third line is always `app-card-price` for the printing it shows, with no
+    empty line; the strip and its slot keep one height (80 px). Every list row has the same `app-card-price`, right after its
+    Change printing button and drawn as the third line of its text, inside the row's 64 px; `app-price-attribution` is the last
+    thing inside `#scan-rows`. Nothing is reserved for prices: chips and attribution come and go with `PriceData.shown()`, in
+    the strip and the list together (`priceRoom` and the attribution's `reserve` input are gone). CSS hooks of `app-price-chip`
+    for its host: `--price-chip-icon` (`none` hides both icons: the list, and the strip at 22.5rem and narrower),
+    `--price-chip-hit` (the touch area's inset; never under 44 px wide), `--price-chip-size` and `--price-chip-pad` (the
+    list's chip at 22.5rem and narrower: 12 px text, 4 px side padding).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
@@ -1923,7 +1927,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.5 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.6 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * 1` in `UTC` (PRICE-010), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
@@ -1931,7 +1935,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
 - **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
-- **Browser (v1.92, H-1513; v1.93, H-1541):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.90; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.91, H-1586); chips, also on that screen, call plain `want()` and wait. The scan list settles its room for prices when the scanner becomes ready (`priceRoom`) and keeps it, so a read never moves the guide box; the card strip shows its chip at once. Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Browser (v1.92, H-1513; v1.93, H-1541; v1.96, H-1610):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.94; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.95, H-1586); chips, also on that screen, call plain `want()` and wait. The scan screen reserves no room for prices: the strip and the list show them as soon as they are there (SPEC-020 0.6.0 SCAN-108 (h), v1.96). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
 - **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
 ## Changelog
@@ -2242,3 +2246,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.95 (2026-12-15, H-1588, H-1586): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.5.0: the price chip is the strip's
   third line at the strip's one height; `priceRoom` is the list's only. "TCGplayer prices" says that opening the scan screen reads inside
   the 5-minute wait (`want({ scanScreen: true })`).
+- v1.96 (2026-12-18, H-1610): no endpoint or shape change. "Camera card scan" pins SPEC-020 0.6.0 and "TCGplayer prices" SPEC-021
+  0.2.6: no price room in the scan list, `priceRoom` and `app-price-attribution`'s `reserve` removed, the row's chip inside the 64 px
+  row, new `--price-chip-size` / `--price-chip-pad`. Version labels left over from the prices branch's own numbering corrected.

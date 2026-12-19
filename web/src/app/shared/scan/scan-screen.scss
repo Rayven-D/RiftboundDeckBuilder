@@ -307,7 +307,7 @@
 }
 
 // SCAN-116 to SCAN-130 / Brief §13: the card strip. Only "Not right?" takes taps. One height in every state: the text column
-// (20 + 16 px) has room for one more 16 px line under the code (SCAN-130).
+// (20 + 16 px) has room for the price chip under the code (SCAN-130).
 .strip {
   position: relative;
   display: flex;
@@ -356,13 +356,11 @@
 .strip-art,
 .row-art {
   flex: none;
-  width: 40px;
 }
 .strip-art {
   width: 48px; // 67 px tall: the badge at the top and the variant chip at the bottom leave its picture free (SCAN-129 (h))
 }
-.strip-art--wide,
-.row-art--wide {
+.strip-art--wide {
   width: 56px;
 }
 // SCAN-123 (d): the art's variant chip (AA, ON, ...) sits at the art's bottom edge, clear of the count badge at its top.

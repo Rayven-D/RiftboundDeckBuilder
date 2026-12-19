@@ -1,8 +1,9 @@
 /**
  * H-1541 (SPEC-020 SCAN-108 (g) "scanning never waits", SCAN-028, SCAN-112; SPEC-021 PRICE-101, PRICE-112): the guide
  * box stays where it is when a price read starts, ends or fails during a countdown, and a card swapped in then is still
- * read. The price read is held and settled by the test, through the dev build's `ng` debug API; nothing is fetched.
- * Prices are invented.
+ * read. H-1610 (SPEC-020 0.6.0 SCAN-108 (h), AC 141): nothing is reserved for prices; chips and attribution come and go in
+ * the strip and the list together, inside rows of one height. The price read is held and settled by the test, through the
+ * dev build's `ng` debug API; nothing is fetched. Prices are invented.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
@@ -127,8 +128,7 @@ for (const tray of [false, true]) {
       await countdown(page);
       // AC 141 (b): while the first read runs, the strip's third line is a placeholder of the chip's size; after a failure there is none.
       await expect(page.locator('app-scan-screen .strip .chip--skeleton')).toHaveCount(before ? 1 : 0);
-      // With the tray open A's new row itself moves the box, prices or not; a swap counts once that move is 1.5 s old (SCAN-028).
-      await page.waitForTimeout(tray ? 1900 : 400);
+      await page.waitForTimeout(400);
       await watchGuide(page);
       await showCard(page, B);
       await page.waitForTimeout(200);
@@ -146,9 +146,9 @@ for (const tray of [false, true]) {
       await countdown(page);
       expect(await guidePlaces(page)).toHaveLength(1);
       await expect.poll(() => list(page), { timeout: 15_000 }).toEqual(['OGN-247/298 x1', 'OGN-265/298 x1']);
-      // SCAN-108 (g): a card read before the prices arrived gets its chip, where the screen kept room for it.
+      // SCAN-108 (g), (h): a card read before the prices arrived gets its chip.
       const chips = page.locator('app-scan-screen app-price-chip');
-      if (how === 'end') await expect(chips.first()).toContainText('$'); // the room was kept (AC 141 (b), (d)), the document fills it
+      if (how === 'end') await expect(chips.first()).toContainText('$');
       else await expect(chips).toHaveCount(0);
       expect(await page.evaluate(() => (window as unknown as Win).__price.reads)).toBe(before ? 1 : 2); // new chips read nothing again (AC 141 (e)): the opening read, and the one the test starts
     });
@@ -168,14 +168,17 @@ const closeScan = async (page: Page) => {
   if (await ask.isVisible({ timeout: 1000 }).catch(() => false)) await ask.getByRole('button', { name: 'Discard' }).click(); // a non-empty list asks first (SCAN-062)
   await expect(page.locator('app-scan-screen')).toHaveCount(0);
 };
-/** SCAN-108 (h): the list's room for prices: every row's chip spot and the foot of the list (the strip has none to decide). */
-const listRoom = (page: Page) =>
-  page.evaluate(() => {
-    const q = (s: string) => document.querySelectorAll(`app-scan-screen ${s}`).length;
-    return { spots: q('.row app-card-price') === q('.row') && q('.row') > 0, foot: q('app-price-attribution') === 1 };
-  });
-const ROOM = { spots: true, foot: true };
-const NO_ROOM = { spots: false, foot: false };
+const screen = (page: Page) => page.locator('app-scan-screen');
+const strip = (page: Page) => screen(page).locator('.strip');
+const row = (page: Page, code: string) => screen(page).locator('.row').filter({ hasText: code });
+const attribution = (page: Page) => screen(page).locator('#scan-rows app-price-attribution');
+const height = async (page: Page, q: string) => screen(page).locator(q).first().evaluate((e) => e.getBoundingClientRect().height);
+/** SCAN-108 (h): nothing of prices is drawn or takes room in the strip or the list: no chip, placeholder, attribution or line kept free. */
+async function noPrices(page: Page): Promise<void> {
+  await expect(screen(page).locator('app-price-chip')).toHaveCount(0);
+  for (const host of await screen(page).locator('app-card-price, app-price-attribution').all()) await expect(host).toHaveCSS('display', 'none');
+  for (const text of await screen(page).locator('.row-text').all()) await expect(text).toHaveCSS('padding-bottom', '0px');
+}
 const toggle = (page: Page) => page.locator('app-scan-screen .toggle').click();
 const guideTop = (page: Page) => page.evaluate(() => document.querySelector('app-scan-screen .guide')!.getBoundingClientRect().toJSON());
 
@@ -198,58 +201,6 @@ test('SCAN-108 (g) / PRICE-112 / SPEC-020 AC 141 (a), SPEC-021 AC 35 (390): a do
   expect(await reads(page)).toBe(0);
 });
 
-test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (c), (f) (390): a 30 h old document with enabled false, the new one arrives after the scanner is ready: the strip shows "$5.57" at once at its one height, the list gets no chip, no attribution and no room, the guide box does not move; opened again, the list has both', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openCollection(page, { hoursOld: 30, enabled: false });
-  await openScan(page, false);
-  expect(await reads(page)).toBe(1);
-  await showCard(page, A);
-  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']); // scanning works
-  const strip = page.locator('app-scan-screen .strip');
-  await expect(strip.locator('app-price-chip')).toHaveCount(0);
-  const before = [await guideTop(page), await strip.boundingBox()];
-  await settle(page, 'end');
-  await expect(strip.locator('app-card-price a')).toHaveText(/\$5\.57/);
-  await page.waitForTimeout(400);
-  expect([await guideTop(page), await strip.boundingBox()]).toEqual(before);
-  await toggle(page);
-  expect(await listRoom(page)).toEqual(NO_ROOM);
-  await toggle(page);
-  await page.waitForTimeout(2000);
-  await closeScan(page);
-  await openScan(page, true);
-  await showCard(page, B);
-  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-265/298 x1']);
-  expect(await listRoom(page)).toEqual(ROOM);
-  await expect(page.locator('app-scan-screen .row app-card-price a')).toHaveText(/\$0\.12/);
-});
-
-test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (d), (f) (390): no cached document and the read fails: no chip, no notice, no empty line in the strip; the list keeps its empty room while it scans and the box does not move; closed and opened again, 1 read is made at once and the chips show', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openCollection(page); // the Collection page's own read failed a moment ago
-  await openScan(page, true);
-  expect(await reads(page)).toBe(1);
-  await showCard(page, A);
-  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
-  await page.waitForTimeout(500);
-  expect(await listRoom(page)).toEqual(ROOM);
-  const before = await guideTop(page);
-  const notices = await page.locator('.mat-mdc-snack-bar-container').count(); // other notices may be up; the failed read adds none
-  await settle(page, 'fail');
-  await page.waitForTimeout(400);
-  expect(await guideTop(page)).toEqual(before);
-  expect(await listRoom(page)).toEqual(ROOM); // kept, empty, while the scanner scans
-  await expect(page.locator('app-scan-screen app-price-chip')).toHaveCount(0);
-  await expect(page.locator('app-scan-screen .strip app-card-price')).toHaveCSS('display', 'none'); // no empty third line
-  await expect(page.locator('.mat-mdc-snack-bar-container')).toHaveCount(notices);
-  await closeScan(page);
-  await openScan(page, false);
-  expect(await reads(page)).toBe(2);
-  await settle(page, 'end');
-  await showCard(page, B);
-  await expect(page.locator('app-scan-screen .strip app-card-price a')).toHaveText(/\$0\.12/, { timeout: 30_000 });
-});
-
 const hidePage = (page: Page, hidden: boolean) =>
   page.evaluate((hidden) => {
     Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
@@ -263,63 +214,136 @@ async function hideAndShow(page: Page): Promise<void> {
   await expect(page.locator('app-scan-screen .pause')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(300);
 }
-/** The guide box's top stays what it is now for `ms`. */
-async function guideStays(page: Page, ms: number): Promise<void> {
-  await watchGuide(page);
-  await page.waitForTimeout(ms);
-  expect(await guidePlaces(page)).toHaveLength(1);
-}
-
-test('SCAN-108 (h) / SPEC-020 AC 141 (g) (390): the page hidden and shown decides the list\'s room again: late prices get their room; a pause or "Not right?" does not decide it; with room it is kept', async ({ page }) => {
-  test.setTimeout(150_000);
-  await openCollection(page, { hoursOld: 30, enabled: false });
-  await openScan(page, true);
-  await showCard(page, A);
-  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
-  await settle(page, 'end');
-  await page.waitForTimeout(300);
-  expect(await listRoom(page)).toEqual(NO_ROOM);
-  // The user pauses and resumes, then opens and closes "Not right?".
-  const pause = page.locator('app-scan-screen .pause');
-  await pause.click();
-  await expect(pause).toHaveAccessibleName('Resume scanning');
-  expect(await listRoom(page)).toEqual(NO_ROOM);
-  await pause.click();
-  await toggle(page);
-  await page.locator('app-scan-screen .not-right').click();
-  await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await toggle(page);
-  expect(await listRoom(page)).toEqual(NO_ROOM);
-  // Hidden and shown, without closing the scanner.
-  await hideAndShow(page);
-  await page.waitForTimeout(1900); // the room that came moved the box; a swap counts once that is 1.5 s old (SCAN-028; H-1552)
-  await showCard(page, B);
-  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1', 'OGN-265/298 x1']);
-  expect(await listRoom(page)).toEqual(ROOM);
-  const row = page.locator('app-scan-screen .row').filter({ hasText: 'OGN-265/298' });
-  await expect(row.locator('app-card-price a')).toHaveText(/\$0\.12/);
-  await expect(page.locator('app-scan-screen app-price-attribution')).toContainText('Prices from TCGplayer, updated');
-  // With room: decided again, the same.
-  await hideAndShow(page);
-  expect(await listRoom(page)).toEqual(ROOM);
-  expect(await reads(page)).toBe(1);
-});
-
-test('SCAN-108 (h) / SPEC-020 AC 141 (g), (d) (390): after a failed first read, the page hidden and shown takes the list\'s empty room away with no read, and the guide box then stays', async ({ page }) => {
-  test.setTimeout(150_000);
+test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (b), (f) (390): no cached document and the read still running: the strip and the row show a placeholder and no attribution; the document arrives: both show "$5.57" at once, the attribution ends the list, the row is as tall as before and the guide box stays', async ({ page }) => {
+  test.setTimeout(120_000);
   await openCollection(page);
   await openScan(page, true);
+  await watchGuide(page);
   await showCard(page, A);
   await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
-  await settle(page, 'fail');
-  await page.waitForTimeout(300);
-  expect(await listRoom(page)).toEqual(ROOM);
-  const tall = (await page.locator('app-scan-screen .row').boundingBox())!.height;
-  await hideAndShow(page);
-  expect(await listRoom(page)).toEqual(NO_ROOM);
-  const plain = (await page.locator('app-scan-screen .row').boundingBox())!.height;
-  expect(tall - plain).toBeGreaterThanOrEqual(24); // the chip's spot is gone: a row as with prices off
-  await guideStays(page, 3000);
+  await expect(strip(page).locator('.chip--skeleton')).toHaveCount(1);
+  await expect(row(page, 'OGN-247/298').locator('.chip--skeleton')).toBeVisible();
+  await expect(screen(page).locator('app-card-price a')).toHaveCount(0);
+  await expect(attribution(page)).toBeHidden();
+  const before = [await height(page, '.row'), await height(page, '.strip'), await height(page, '.slot')];
+  expect(before[0]).toBeCloseTo(64, 0);
+  await settle(page, 'end');
+  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(attribution(page)).toContainText('Prices from TCGplayer, updated Dec 14, 2026');
+  await expect(attribution(page)).toContainText('This product uses TCGplayer data but is not endorsed or certified by TCGplayer.');
+  expect(await attribution(page).evaluate((e) => e.previousElementSibling?.className === 'rows' && e.nextElementSibling === null)).toBe(true);
+  await page.waitForTimeout(400);
+  expect([await height(page, '.row'), await height(page, '.strip'), await height(page, '.slot')]).toEqual(before);
+  expect(await guidePlaces(page)).toHaveLength(1);
+});
+
+test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (c), (f) (390): a 30 h old document with enabled false, the new one arrives while it scans: the strip\'s and the row\'s chip "$5.57" and the attribution show at once, with no restart; the strip, the row and the guide box keep their size and place', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page, { hoursOld: 30, enabled: false });
+  await openScan(page, true);
+  expect(await reads(page)).toBe(1);
+  await showCard(page, A);
+  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']); // scanning works
+  await expect(row(page, 'OGN-247/298')).toBeVisible();
+  await noPrices(page);
+  const at = async () => [await guideTop(page), await strip(page).boundingBox(), await height(page, '.row'), await height(page, '.slot')];
+  const before = await at();
+  expect(before[2]).toBeCloseTo(64, 0);
+  await settle(page, 'end');
+  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(attribution(page)).toContainText('Prices from TCGplayer, updated');
+  await page.waitForTimeout(400);
+  expect(await at()).toEqual(before);
+  await toggle(page);
+  await expect(strip(page).locator('app-card-price a')).toBeVisible();
   expect(await reads(page)).toBe(1);
 });
+
+test('SCAN-108 (g), (h) / PRICE-101 / SPEC-020 AC 141 (d), (f), SPEC-021 AC 35 (390): no cached document and the read fails: the placeholders go at once and nothing of prices is left, no notice; the page hidden and shown makes no read; closed and opened again, 1 read is made at once and the chips show', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page); // the Collection page's own read failed a moment ago
+  await openScan(page, true);
+  expect(await reads(page)).toBe(1);
+  await showCard(page, A);
+  await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
+  await expect(row(page, 'OGN-247/298').locator('.chip--skeleton')).toBeVisible();
+  await page.waitForTimeout(400);
+  const before = [await guideTop(page), await height(page, '.row'), await height(page, '.slot')];
+  const notices = await page.locator('.mat-mdc-snack-bar-container').count(); // other notices may be up; the failed read adds none
+  await settle(page, 'fail');
+  await page.waitForTimeout(400);
+  await noPrices(page);
+  expect([await guideTop(page), await height(page, '.row'), await height(page, '.slot')]).toEqual(before);
+  expect(await screen(page).locator('#scan-rows').evaluate((e) => e.scrollHeight - e.querySelector('.rows')!.getBoundingClientRect().height)).toBeLessThanOrEqual(Math.max(0, (await height(page, '#scan-rows')) - before[1]!) + 1); // nothing under the last row
+  await expect(page.locator('.mat-mdc-snack-bar-container')).toHaveCount(notices);
+  await hideAndShow(page);
+  expect(await reads(page)).toBe(1);
+  await noPrices(page);
+  await closeScan(page);
+  await openScan(page, false);
+  expect(await reads(page)).toBe(2);
+  await settle(page, 'end');
+  await showCard(page, B);
+  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$0\.12/, { timeout: 30_000 });
+});
+
+test('SCAN-108 (g) / SPEC-020 AC 141 (d) (390): with prices shown, the page hidden and shown makes no read and the chips stay', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openCollection(page, { hoursOld: 30, enabled: true });
+  await openScan(page, true);
+  await settle(page, 'end');
+  await showCard(page, A);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+  await hideAndShow(page);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(attribution(page)).toContainText('Prices from TCGplayer, updated');
+  expect(await reads(page)).toBe(1);
+});
+
+/** One-line names and codes, a landscape Battlefield (OGN-275) second. */
+const ROWS = ['OGN-247/298', 'OGN-275/298', 'OGN-265/298', 'OGN-280/298', 'OGN-281/298', 'OGN-277/298', 'OGN-288/298', 'OGN-015/298', 'OGN-012/298', 'OGN-030/298', 'OGN-001/298', 'OGN-002/298'];
+for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height: 640, rows: 1.5 }, { width: 320, height: 640, rows: 1.5 }, { width: 844, height: 390, rows: 1.5 }, { width: 1440, height: 900, rows: 0 }]) {
+  for (const how of ['end', 'fail'] as const)
+    test(`SCAN-108 (e), (h), SCAN-157 (b) / SPEC-020 AC 140 (f), AC 141 (b), (d), (f), AC 159 (${size.width} x ${size.height}): 12 rows while the first read runs and after it ${how === 'end' ? 'ends with prices' : 'fails'}: every row keeps its height, the open list shows as many rows, and the guide box is not covered and does not move`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const desktop = size.width === 1440;
+      await openCollection(page);
+      await page.setViewportSize(size);
+      await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [KEPT_KEY, JSON.stringify({ v: 1, lines: ROWS.map((p) => ({ p, n: 1 })) })] as const);
+      await openScan(page, !desktop);
+      await expect(screen(page).locator('.row')).toHaveCount(12);
+      await page.evaluate(() => {
+        const w = window as unknown as { ng: { getComponent(e: Element | null): { keptCards: { set(v: null): void } }; applyChanges(c: unknown): void } };
+        const c = w.ng.getComponent(document.querySelector('app-scan-screen'));
+        c.keptCards.set(null); // no kept-cards banner
+        w.ng.applyChanges(c);
+      });
+      await expect(screen(page).locator('.kept')).toHaveCount(0);
+      await page.waitForTimeout(400);
+      const look = () =>
+        page.evaluate(() => {
+          const r = (q: string) => document.querySelector(`app-scan-screen ${q}`)!.getBoundingClientRect();
+          const [guide, tray, wrap] = [r('.guide'), r('.tray'), r('#scan-rows')];
+          const rows = [...document.querySelectorAll('app-scan-screen .row')].map((e) => Math.round(e.getBoundingClientRect().height * 100) / 100);
+          const over = Math.min(guide.right, tray.right) > Math.max(guide.left, tray.left) ? Math.max(0, guide.bottom - tray.top) : 0;
+          return { guide: [guide.x, guide.y, guide.width, guide.height], rows, list: wrap.height, over };
+        });
+      await expect(screen(page).locator('.row .chip--skeleton')).toHaveCount(12);
+      const before = await look();
+      await settle(page, how);
+      if (how === 'end') await expect(screen(page).locator('.row app-price-chip .chip:not(.chip--skeleton)')).toHaveCount(12);
+      else await noPrices(page);
+      await page.waitForTimeout(300);
+      const after = await look();
+      console.log(`AC 140 (f) ${size.width}x${size.height} reading: rows ${Math.min(...before.rows)} to ${Math.max(...before.rows)}, ${(before.list / 64).toFixed(2)} shown, covers ${before.over}; ${how === 'end' ? 'prices came' : 'read failed'}: rows ${Math.min(...after.rows)} to ${Math.max(...after.rows)}, ${(after.list / 64).toFixed(2)} shown, covers ${after.over}`);
+      expect(after.guide).toEqual(before.guide);
+      expect(before.over).toBe(0);
+      expect(after.over).toBe(0);
+      if (desktop) return; // names wrap in the side panel (H-1255), so a row may be taller there
+      for (const h of [...before.rows, ...after.rows]) expect(Math.abs(h - 64)).toBeLessThanOrEqual(1);
+      expect(after.list).toBe(before.list);
+      expect(after.list / 64).toBeGreaterThanOrEqual(size.rows - 0.11);
+    });
+}

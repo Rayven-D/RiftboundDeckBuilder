@@ -12,7 +12,6 @@ import {
   computed,
   effect,
   inject,
-  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -334,16 +333,6 @@ export class ScanScreen {
   private result: ScanScreenResult | undefined;
   private readonly sheet: CardSheet;
   private readonly prices = inject(PriceData);
-  /**
-   * SCAN-108 (h) (H-1513, H-1588): the list's room for the price chips and the attribution (the strip needs none: its
-   * height never changes). Settled when the scanner becomes ready (prices
-   * shown, or their first read still running) and then kept: a read that starts, ends or fails while cards are scanned
-   * would move the guide box, and a moved box drops the read of a card swapped in (SCAN-028, SCAN-112; H-1541).
-   */
-  protected readonly priceRoom = linkedSignal<{ ready: boolean; prices: boolean }, boolean>({
-    source: () => ({ ready: this.ready(), prices: this.prices.shown() || this.prices.pending() }),
-    computation: (now, before) => (now.ready && before?.source.ready ? before.value : now.prices),
-  });
 
   constructor() {
     this.prices.want({ scanScreen: true }); // SCAN-108 (g) / PRICE-112: one read when the screen opens, even just after a failed one; scanning never waits

@@ -53,8 +53,7 @@ export class CardPrice {
 
 /**
  * PRICE-090 (H-1513, Brief H-1511 §6): at the foot of a page that shows prices, "Prices from TCGplayer, updated <date>"
- * and TCGplayer's notice; nothing (no gap either, PRICE-101) when prices are not shown. `reserve` (the scan list) keeps
- * the two lines' room, unseen, so prices that arrive or go do not move the page around it (H-1541).
+ * and TCGplayer's notice; nothing (no gap either, PRICE-101) when prices are not shown.
  */
 @Component({
   selector: 'app-price-attribution',
@@ -62,12 +61,9 @@ export class CardPrice {
     @if (prices.shown() && prices.doc(); as doc) {
       <p class="line">{{ line(doc.buildAt) }}</p>
       <p class="line">{{ notice }}</p>
-    } @else if (reserve()) {
-      <p class="line line--unseen" aria-hidden="true">{{ line(today) }}</p>
-      <p class="line line--unseen" aria-hidden="true">{{ notice }}</p>
     }
   `,
-  host: { '[class.attribution-host]': 'prices.shown() || reserve()' },
+  host: { '[class.attribution-host]': 'prices.shown()' },
   styles: `
     :host {
       display: none;
@@ -81,15 +77,10 @@ export class CardPrice {
       font-size: var(--font-size-xs);
       overflow-wrap: anywhere;
     }
-    .line--unseen {
-      visibility: hidden;
-    }
   `,
 })
 export class PriceAttribution {
   protected readonly prices = inject(PriceData);
-  readonly reserve = input(false);
-  protected readonly today = new Date().toISOString();
   protected readonly notice = TCGPLAYER_NOTICE;
   protected readonly line = attributionLine;
 }

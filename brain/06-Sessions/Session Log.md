@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-18: Scan list with prices: no price room, the chip inside the row (builder, H-1610, `loop/board-2026-12-14-1656`)
+- Built SPEC-020 0.6.0 SCAN-108 (e), (f), (h), SCAN-157 (b); PRICE-061, PRICE-090, PRICE-101 on the merged scanner (dev 0.0.8). `priceRoom` and the attribution's `reserve` are gone; the row's chip is the third line of its text; the TCGplayer lines scroll after the last row. How scanning works is unchanged. [[API Contracts]] v1.96 (leftover version labels from the merge corrected).
+- Measured in a browser, prices on, late, off and failed alike: rows 64 px; 2.24, 1.52, 1.52 and 1.50 rows at 390 x 844, 360 x 640, 320 x 640 and 844 x 390, the box covered by 0 px. At 320 "No Price Info" is 81 px (12 px text) in 90 px beside a Battlefield. At 1440 a name on two lines makes its row 84 px with prices (64 without).
+- Found while measuring: a Battlefield's row was 79 px without prices (the bars above and below its picture); the row now shows only the picture, as the strip does (*default, proposed*).
+
 ## 2026-12-17/18: Scanning a pile: less heat, Battlefields, the last checks (builder, H-1600)
 - Did: the app code of the PR is `574bde4e`. A frame is copied out of the video as a bitmap and drawn from there; the full scan starts 1 s before zero (RJ Q53, Q55). RJ's words: the 2 s target "can come later when we brainstorm more. Not for this release. We just need to fix the phone heating up while keeping the scan quality" (Q54, H-1606). RJ, "Suggested is good" (Q56 to Q58, SPEC-020 0.4.2): a late sure read adds its card (SCAN-112 (h)); with every reader busy the gate looks at no more than `heldHz` (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d)). [[API Contracts]] v1.87 to v1.89.
 - Battlefields (RJ: "battlefields are a little harder to scan? maybe loosen up the areas again there too"): a larger name area (*default, proposed*). On Riot's images of 10 Battlefields the name is found in 338 of 360 crops (288 before), 72 of 80 when 6 % off to one side (22 before), no wrong name.

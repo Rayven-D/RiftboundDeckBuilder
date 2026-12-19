@@ -48,13 +48,13 @@ import { productUrl } from './prices';
       gap: 4px;
       box-sizing: border-box;
       height: 24px;
-      padding: 0 var(--space-2);
+      padding: 0 var(--price-chip-pad, var(--space-2));
       border: 1px solid var(--color-border-strong);
       border-radius: var(--radius-pill);
       background: transparent;
       color: var(--color-text);
       font: inherit;
-      font-size: var(--font-size-sm);
+      font-size: var(--price-chip-size, var(--font-size-sm));
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: 1;
@@ -82,7 +82,7 @@ import { productUrl } from './prices';
     }
     .lead,
     .trail {
-      /* A host may hide both (the scan strip on a narrow phone, SCAN-108 (f)). */
+      /* A host may hide both (the scan list, and the scan strip on a narrow phone, SCAN-108 (f)). */
       display: var(--price-chip-icon, inline-flex);
       font-size: 14px;
       color: var(--color-text-muted);
@@ -113,6 +113,7 @@ import { productUrl } from './prices';
         content: '';
         position: absolute;
         inset: var(--price-chip-hit, -11px -5px);
+        min-width: 44px;
       }
     }
     .chip--skeleton {

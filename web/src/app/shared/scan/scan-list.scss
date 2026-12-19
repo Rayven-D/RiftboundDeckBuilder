@@ -133,12 +133,17 @@
 }
 
 .row {
+  --row-side: var(--space-4);
+  --row-art: 40px;
+  --row-art-gap: var(--space-2);
+
+  position: relative;
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--space-1);
   min-height: 64px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--row-side);
   border-top: 1px solid var(--color-border);
   transition: background-color var(--dur-med) var(--ease-out);
 
@@ -151,19 +156,36 @@
   }
 }
 
+.row:has(.row-art--wide) {
+  --row-art: 56px;
+}
+.row-art {
+  width: var(--row-art);
+}
+// Only the landscape picture itself, as in the strip (SCAN-129 (f)): the bars above and below made the row 79 px (SCAN-108 (h)).
+.row-art--wide {
+  display: flex;
+  align-items: center;
+  height: calc(var(--row-art) * 63 / 88);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
 .row-change {
-  gap: var(--space-2);
+  gap: var(--row-art-gap);
   min-height: 44px;
-  padding: var(--space-1) 0;
+  padding: 0;
 }
 
 .row-name {
   font-size: 15px;
   font-weight: 600;
+  line-height: 20px;
 }
 
 .row-code {
   font-size: 13px;
+  line-height: 16px;
   color: var(--color-text-muted);
   // SCAN-096 (b): the code and the variant label are never cut; a long label wraps (the name shortens first).
   white-space: normal;
@@ -174,17 +196,14 @@
 // SCAN-096 (b): at 320 wide the row gives its text the room (smaller art and gaps; the buttons keep 44 px).
 @media (max-width: 22.5rem) {
   .row {
+    --row-side: var(--space-2);
+    --row-art: 32px;
+    --row-art-gap: var(--space-1);
+
     gap: 2px;
-    padding: 0 var(--space-2);
   }
-  .row-art {
-    width: 32px;
-  }
-  .row-art--wide {
-    width: 44px;
-  }
-  .row-change {
-    gap: var(--space-1);
+  .row:has(.row-art--wide) {
+    --row-art: 44px;
   }
   .count {
     width: 24px;
@@ -262,24 +281,27 @@
   }
 }
 
-// SCAN-108 (H-1513, H-1588, Brief H-1511 §4): the row's chip is a second line under its text (art 40 + gap 8) and keeps
-// that line while it is empty (H-1541: the guide box must not move); the strip's chip is the third line of its text
-// column, inside the strip's one height, with no empty line. The parent class outranks the chip host's own margins. The
-// strip is dark in both themes, so its chip takes the on-video colours.
-.row {
-  flex-wrap: wrap;
-}
-.row-change {
-  min-width: 0;
+// SCAN-108 (f), (h) (Brief H-1511 §4): the row's chip is the third line of its text (20 + 16 + 2 + 24 px), inside the row's
+// 64 px and outside the Change printing button; the text keeps that line free only while a chip or its placeholder shows.
+.row:has(.price-host) .row-text {
+  padding-bottom: 27px;
 }
 .row .row-price {
-  display: flex;
-  flex: 0 0 100%;
-  box-sizing: border-box;
-  min-height: calc(24px + var(--space-2));
+  --price-chip-icon: none;
+  --price-chip-hit: -20px -1px -2px; // 44 px, up over the code line, inside the row, never over the steppers
+
+  position: absolute;
+  bottom: 1px;
+  left: calc(var(--row-side) + var(--row-art) + var(--row-art-gap));
   margin: 0;
-  padding: 0 0 var(--space-2) 48px;
+
+  @media (max-width: 22.5rem) {
+    --price-chip-size: 12px;
+    --price-chip-pad: 4px;
+  }
 }
+// The strip's chip is the third line of its text column, inside the strip's one height, with no empty line. The parent class
+// outranks the chip host's own margins. The strip is dark in both themes, so its chip takes the on-video colours.
 .strip .strip-price {
   --color-text: var(--scan-on-video);
   --color-text-muted: rgb(255 255 255 / 75%);
