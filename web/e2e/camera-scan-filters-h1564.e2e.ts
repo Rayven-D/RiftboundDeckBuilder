@@ -44,7 +44,7 @@ const script = (page: Page, s: Script): Promise<void> =>
     (window as unknown as { __script: unknown }).__script = q;
   }, s);
 
-/** Puts the script between the loop and its reader: `readBand` and `readTight` say which filter the next read has. */
+/** Puts the script between the loop and its reader: `readBand` says which filter the next read has. */
 async function scriptReads(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,7 +58,7 @@ async function scriptReads(page: Page): Promise<void> {
         const q = queues[next.bin];
         const answer = next.o !== 'up' ? null : q.length > 1 ? q.shift()! : q[0];
         await new Promise((r) => setTimeout(r, (window as unknown as { __readMs?: number }).__readMs ?? 40));
-        return { text: answer?.[0] ?? '', confidence: answer?.[1] ?? 0, lines: null };
+        return { text: answer?.[0] ?? '', confidence: answer?.[1] ?? 0, lines: [] };
       };
       slot['ocr'].readName = async () => ({ text: '', confidence: 0 });
     }
@@ -66,11 +66,6 @@ async function scriptReads(page: Page): Promise<void> {
     loop['readBand'] = function (this: unknown, slot: Any, g: unknown, o: string, bin: string) {
       Object.assign(slot['next'], { bin, o });
       return band.call(this, slot, g, o, bin);
-    };
-    const tight = loop['readTight'];
-    loop['readTight'] = function (this: Any, slot: Any, g: unknown, o: string) {
-      Object.assign(slot['next'], { bin: this['tracked'][o].bin, o });
-      return tight.call(this, slot, g, o);
     };
   });
 }
@@ -184,7 +179,7 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
     expect((await log(page)).filter((e) => e.m === 'lock').at(-1)!.t - t0).toBeGreaterThanOrEqual(2950);
   });
 
-  test('SCAN-111, SCAN-132 / SPEC-020 AC 122: a known limit, two printings with one art: the plain one swapped in for the star is taken for the same card; "Scan anyway" adds it', async ({ page }) => {
+  test('SCAN-111, SCAN-151 / SPEC-020 AC 122: two printings with one art, which the picture check can\'t tell apart: the plain one swapped in for the star is told by its code and added by itself (SCAN-151 (b))', async ({ page }) => {
     test.setTimeout(90_000);
     const star: Answer = ['OGN 299*/298', 93];
     const plain: Answer = ['OGN 299/298', 93];
@@ -193,11 +188,9 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
     await expect.poll(() => list(page), { timeout: 15_000 }).toBe('OGN-299*/298 x1');
     await script(page, { adapt: [plain], otsu: [plain] });
     await showCard(page, { code: 'OGN • 299/298', name: ['Daughter of the Void'], art: 'one art' });
+    await expect.poll(() => list(page), { timeout: 6000 }).toBe('OGN-299*/298 x1, OGN-299/298 x1');
     await page.waitForTimeout(6000);
-    await expect(page.locator('app-scan-screen .pill')).toHaveText('Card already scanned.');
-    expect(await list(page)).toBe('OGN-299*/298 x1');
-    await page.locator('app-scan-screen .anyway').click();
-    await expect.poll(() => list(page), { timeout: 5000 }).toBe('OGN-299*/298 x1, OGN-299/298 x1');
+    expect(await list(page)).toBe('OGN-299*/298 x1, OGN-299/298 x1');
   });
 
   for (const both of [false, true]) {

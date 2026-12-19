@@ -32,7 +32,7 @@ export function printing(code: string): ScanPrinting {
 
 /** A code read of `text`, snapped as the loop snaps it, at `confidence`, made with filter `bin` (SCAN-022, 0.3.1). */
 export function codeRead(text: string, confidence = 80, orient: Orientation = 'up', bin: Binarisation = 'adapt'): CodeRead {
-  return { orient, snap: snapFor(text, orient, realScan().index), confidence, how: 'band', raw: text, bin };
+  return { orient, snap: snapFor(text, orient, realScan().index), confidence, raw: text, bin };
 }
 
 /** A name read of `text`, matched as the loop matches it. */

@@ -4,8 +4,16 @@
   --slot-h: 80px; // the hint and the card strip (SCAN-129 (h), RJ Q33: a little taller)
   --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --scan-accent: #14b8a6;
+  // SCAN-157 (RJ: "Treat the card list as an overlay, not affecting the scan box"): the stage keeps room for the closed tray
+  // only; the list grows up over it, to 8 px under the guide box (the same sums as .band and .guide), then its rows scroll.
+  --pill-h: 48px;
+  --tray-row: calc(65px + env(safe-area-inset-bottom));
+  --under-band: calc(var(--slot-h) + var(--space-3) + var(--tray-row));
+  --band-h: calc(100dvh - env(safe-area-inset-top) - var(--bar-h) - var(--pill-h) - var(--under-band));
+  --box-h: min(55dvh, var(--band-h) - 2 * var(--space-3), (100vw - 2 * var(--space-3)) * 88 / 63);
+  --tray-max: calc(var(--under-band) + (var(--band-h) - var(--box-h)) / 2 - var(--space-2));
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) var(--tray-row);
   grid-template-columns: minmax(0, 1fr); // H-1250: long names never widen the view
   width: 100%;
   height: 100%;
@@ -186,7 +194,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 48px; // fixed: the guide box below must not move when "Scan anyway" comes (SCAN-132)
+  height: var(--pill-h); // fixed: the guide box below must not move when "Scan anyway" comes (SCAN-132)
   padding: 0 var(--side);
 }
 .pill-box--anyway {
@@ -278,10 +286,13 @@
   max-width: 420px; // H-1255 #10: Brief §1.2's 420 px desktop slot, two lines at most
 }
 
-// Out of the layout, not out of the render tree: the strip's bar would start again when the tray closes (SCAN-116).
+// Under the open list, not out of the render tree: the strip's bar would start again when the tray closes (SCAN-116).
 :host(.expanded) .slot {
-  position: absolute;
   visibility: hidden;
+}
+// The kept-list banner lies over the slot's lower part (SCAN-157): the hint moves up, clear of it.
+.stage:has(~ .tray:not(.tray--open) .kept) .hint {
+  transform: translateY(-32px);
 }
 
 .hint {

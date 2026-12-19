@@ -1920,7 +1920,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     expect(await rows(page)).toEqual([...one(1), 'OGN-030/298 x1']);
   });
 
-  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message stays 2 s after the card leaves, focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
+  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message goes at once when the card leaves (SCAN-154), focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
     await scanned(page);
     await anyway(page).focus();
     await page.evaluate(() => {
@@ -1934,8 +1934,11 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
       }, 20);
       (window as unknown as { __cam: { card: unknown } }).__cam.card = null;
     });
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(1900);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(0);
+    // SCAN-154 (0.4.1): no linger (was: 2 s).
+    expect(await page.evaluate(() => (window as unknown as { __gone: number }).__gone)).toBeLessThanOrEqual(500);
     await expect(screen(page).locator('#scan-title')).toBeFocused();
+    await page.waitForTimeout(1000); // taken away: 0.8 s of an empty table (SCAN-156); the 2 s linger covered it before
     await showCard(page, ALT);
     await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 30_000 });
     expect(await rows(page)).toEqual(one(2));
@@ -1951,13 +1954,11 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(pill(page)).toHaveText(/^Next card in/);
   });
 
-  test('SCAN-028, SCAN-132 (b) / SPEC-020 AC 118 (390): a press while the next copy is being read adds one, not two: the read in flight counts for nothing', async ({ page }) => {
+  test('SCAN-028, SCAN-132 (b) / SPEC-020 AC 118 (390): a press while the card is being read adds one, not two: the read in flight counts for nothing', async ({ page }) => {
     await scanned(page);
-    // The card is taken away and the next copy shown; its read is held while the message still shows.
-    await showCard(page, null);
-    await page.waitForTimeout(1000);
+    // A light check of the held card (SCAN-150) is on its way at the press. (Was: the next copy laid while the message still
+    // showed; since 0.4.1 the message goes at once with the card, SCAN-154.)
     await page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
-    await showCard(page, ALT);
     await expect.poll(async () => (await readerState(page)).held, { intervals: [20] }).toBeGreaterThan(0);
     await anyway(page).click({ timeout: 500 });
     await releaseReader(page);
