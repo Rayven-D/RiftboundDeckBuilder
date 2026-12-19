@@ -437,7 +437,9 @@ test('SPEC-020 AC 140 / SCAN-108 (390): with the price switch off the scan shows
   await expect(screen.locator('.strip')).toBeVisible({ timeout: 30_000 });
   await screen.locator('.toggle').click();
   await expect(screen.locator('.row')).toHaveCount(1);
-  await expect(screen.locator('app-price-chip, app-price-attribution')).toHaveCount(0);
+  await expect(screen.locator('app-price-chip')).toHaveCount(0);
+  await expect(screen.locator('app-price-attribution')).toBeHidden(); // its host stays, with no box and no text (H-1610)
+  await expect(screen.locator('app-price-attribution')).toHaveText('');
 });
 
 test('SPEC-010 AC 132 / SYNC-125 and PRICE-112 (1440): a signed-out visitor on Home and Tournaments causes no Firestore request', async ({ page, context }) => {
