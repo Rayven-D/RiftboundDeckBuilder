@@ -2,9 +2,9 @@
 tags: [ui, brief, prices]
 board: H-1511
 for: H-1513, H-1514
-specs: SPEC-021 0.2.5 (PRICE-050 to PRICE-090), SPEC-007 COLL-135/137/138, SPEC-015 COPY-075/108, SPEC-016 WISH-033, SPEC-020 0.5.0 SCAN-108, SPEC-003 DECK-150, SPEC-005 OWN-172, SPEC-010 SYNC-187, SPEC-017 HOME-005
+specs: SPEC-021 0.2.6 (PRICE-050 to PRICE-090), SPEC-007 COLL-135/137/138, SPEC-015 COPY-075/108, SPEC-016 WISH-033, SPEC-020 0.6.0 SCAN-108, SPEC-003 DECK-150, SPEC-005 OWN-172, SPEC-010 SYNC-187, SPEC-017 HOME-005
 status: ready for builder; every choice not in a spec is default, proposed
-updated: 2026-12-15 (section 4, the scan strip, H-1587)
+updated: 2026-12-18 (section 4, the scan list's rows and attribution, H-1609)
 ---
 # Brief H-1511: Price chips, FOIL / PROMO chips, mark tiles
 
@@ -105,12 +105,12 @@ OGN-... , set name, collector number ...         the existing details lines foll
 
 ## 4. Scan screen (SCAN-108, PRICE-061)
 Colours here are on-video tokens (`--scan-*`), so the chip needs a scan variant. **Do not** put it on the video itself: it sits only in the **strip** at the bottom of the stage (Brief H-1229 §13, the card view that stays after a read) and in **list rows**, both opaque surfaces (`--scan-strip-bg` is 92 % opaque and dark in both themes, so the strip's chip uses the dark theme's chip colours).
-- **Strip (every width; SPEC-020 0.5.0 SCAN-108, SCAN-130; *default, proposed*):** the link chip is the strip's third line, left aligned under the code, 4 px below it. **The strip never grows:** name 20, code 16, gap 4 and chip 24 are 64 px of the 70 px inside an 80 px strip. With no chip there is no empty line. **At 360 px and narrower the chip drops both icons** (text only), because the text column is only about 120 px wide at 320 (estimate, measure it); its text is never cut. It prices the printing the strip shows, also after a "Not right?" swap, and stays while scanning is paused. It takes taps (the rest of the strip does not): hit area 44 px high, kept inside the strip by reaching further up (over the name and code) than down, never over "Not right?".
-- **List rows:** at the **right end of the row**, vertically centred, before the row's Change printing control; row text ellipsizes, never the chip. At 390 a row that cannot hold name + chip puts the chip on a second line under the printing label, left aligned.
+- **Strip (every width; SPEC-020 0.6.0 SCAN-108, SCAN-130; *default, proposed*):** the link chip is the strip's third line, left aligned under the code, 4 px below it. **The strip never grows:** name 20, code 16, gap 4 and chip 24 are 64 px of the 70 px inside an 80 px strip. With no chip there is no empty line. **At 360 px and narrower the chip drops both icons** (text only), because the text column is only about 120 px wide at 320 (estimate, measure it); its text is never cut. It prices the printing the strip shows, also after a "Not right?" swap, and stays while scanning is paused. It takes taps (the rest of the strip does not): hit area 44 px high, kept inside the strip by reaching further up (over the name and code) than down, never over "Not right?".
+- **List rows (0.6.0; every width):** the chip is the **third line of the row's text column**, left aligned under the code, 2 px below it; **the row stays 64 px** (name line 20, code line 16, gap 2, chip 24 is 62 px), so the phone's open list still shows about 1.5 rows (SCAN-157). It starts where the row's text starts (after the art, also a landscape card's wider art). No icons at any width (the text column is too narrow, in the desktop panel too); at 360 px and narrower the chip's text may go to 12 px with 4 px side padding so that "No Price Info" fits (the text column is an estimated 92 to 104 px wide at 320: measure it). If it still does not fit beside a landscape card at 320, that art gets narrower there, never the text cut. The name shortens, the chip never does. With no price, the name and the code sit in the row's middle as today.
 - Kind `link`; "$5.57" or "No Price Info" (PRICE-040: plain; PRICE-041: link). No marks, so no FOIL/PROMO and no list total, no price in the picker (SCAN-108 (c)). Change printing updates the row's chip; a card read before the price document arrives shows the skeleton, then the price (SCAN-108 (g)); scanning never waits.
-- A press opens TCGplayer in a new tab; the scan screen pauses while hidden (SCAN-017), the list is kept. The chip's 44 px hit area must not overlap the row's own controls (8 px clear).
+- A press opens TCGplayer in a new tab; the scan screen pauses while hidden (SCAN-017), the list is kept. In a row the chip's 44 px hit area reaches up over the code line, stays in its own row and ends before −, + and Remove (here the 8 px of section 1 does not apply); it may lie over the lower part of the Change printing button, whose art and name line stay free.
 - Contrast: rows are `--color-surface-raised` / `--color-surface`, numbers as section 1; the strip is dark in both themes: check text at least 4.5:1 and the border at least 3:1 there. Never place the chip on the camera preview.
-- **Attribution** at the foot of the list panel (section 6).
+- **Attribution** (section 6): the last thing inside the list's scrolling area, after the last row, so it takes no room from the rows. No room is reserved for prices anywhere on this screen.
 
 ## 5. FOIL and PROMO printing chips and the mark tiles (COLL-135 (l), COLL-137)
 **Chip:** the existing ribbon (`app-card-art`), same position, size (18 px tall, 6 px padding, `--font-size-xs`, weight 700, 0.02em tracking), `aria-hidden`, forced colours as the others. Precedence (spec): SIG > ULT > SP > AA > ON > **PROMO > FOIL**. A foil + promo tile shows PROMO.
@@ -133,7 +133,7 @@ Tokens to add (builder): `--color-variant-foil: #fbbf24`, `--color-variant-foil-
 - Tile names use the existing pattern + ", foil" etc.; the ribbon stays `aria-hidden`.
 
 ## 6. Attribution: the footer notice (PRICE-090)
-- **On every page that shows a price chip**, at the foot of the page content, above the app footer (scan: foot of the list panel): two lines, muted, `--font-size-xs`, centred or left aligned to the page column (match each page's content alignment):
+- **On every page that shows a price chip**, at the foot of the page content, above the app footer (scan: the end of the list, section 4): two lines, muted, `--font-size-xs`, centred or left aligned to the page column (match each page's content alignment):
   1. "Prices from TCGplayer, updated Dec 14, 2026" (the document's `buildAt`, the app's long date form)
   2. "This product uses TCGplayer data but is not endorsed or certified by TCGplayer."
 - Colours `--color-text-muted`: 5.72 to 7.14:1 in dark (raised to bg), 5.44 to 6.40:1 in light; never smaller than 12 px; wraps freely at 390, no truncation. Not a link and not a chip (the only link is the single card chip, PRICE-052).
@@ -162,7 +162,7 @@ Tokens to add (builder): `--color-variant-foil: #fbbf24`, `--color-variant-foil-
 4. Deck chip cycles Deck total, Collected total, Missing total, Deck total; focus stays; polite announcement; resets on reload; plain with no cycling when ownership is unavailable; absent from the Decks list, editor and a friend's deck.
 5. Rail items at 1440 show total chips; item names read "Name, N copies, total $X" (+ no-price part last); below 64rem the selected place's header shows "Total: $X"; both ignore search and filters; Card Inbox + folders + In decks = Master to the cent.
 6. Wishlist shows "Wishlist total: $X" beside the title (1440) / under it (390) only when there are entries.
-7. Scan: chip in the strip (its height unchanged) and each row, never over the guide box, the status row, "Scan anyway" or "Not right?"; no icons at 360 and narrower; no total.
+7. Scan: chip in the strip and in each row (the height of both unchanged), never over the guide box, the status row, "Scan anyway" or "Not right?"; no icons at 360 and narrower; no total.
 8. FOIL (gold) and PROMO (slate) chips on the right edge above the count, contrast at least 4.5:1 text, differ from the other five; foil, promo and promo-foil tiles order as COLL-137 (b), each with its own `×N`.
 9. Switch off or site switch off: no chip, no "No Price Info", no total, no deck chip, no attribution, no empty gaps, no price request; on again: all return without a reload.
 10. Footer: attribution and notice on pages with prices, notice only on Home, nothing when off; muted text at least 4.5:1.
