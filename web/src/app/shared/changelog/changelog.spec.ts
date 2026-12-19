@@ -28,8 +28,18 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.7 release (2026-12-15) on top, word for word, then the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.8 release (2026-12-18) on top, word for word, then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
+      {
+        version: '0.0.8',
+        date: '2026-12-18',
+        title: 'Faster stack scanning',
+        bullets: [
+          "Scan a stack without tapping: put the next card down and it's picked up after the countdown.",
+          'Scanning keeps your phone cooler.',
+          'Battlefields are easier to scan.',
+        ],
+      },
       {
         version: '0.0.7',
         date: '2026-12-15',
