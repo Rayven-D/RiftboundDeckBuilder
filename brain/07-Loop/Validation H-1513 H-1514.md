@@ -125,3 +125,15 @@ Checked at HEAD af014a69 (code 34f2562a / f5d8b8b6, specs 1a048755) on `loop/boa
 **Notes:** H-1576 (todo) and H-1570 (needs-RJ) name "SPEC-020 0.4.0" as where their gaps were found, not as pins. H-1559's row cites PRICE-112 at 0.2.3 and SCAN-108 (g) at 0.3.4, which 0.2.4 to 0.2.6 and 0.6.0 did not change.
 
 **Lessons used:** L-001 (H-1612), L-002, L-003, L-007, L-019, L-020 (base full run, isolated runs on both), L-027 (one AC 61 batch: lock files unchanged), L-030 (14 PNGs restored), L-033, L-034 (repeat 10), L-035. Held: L-011 (no new RJ words; every new clause *default, proposed*), L-014, L-024 (the removed attribution input was used only by the scan list), L-031, L-032.
+
+## Retry 4
+
+2026-12-22 · H-1609 (try 2), H-1612 · PASS · pin/spec checks only (no code, tests, config or packages changed since af014a69; code checks stand from Retry 3)
+
+- L-001 scripted scan (SPEC-020 now 0.6.0, SPEC-021 now 0.2.6): every live spec Depends-on line (wrapped lines joined), Spec Index cells, and board rows (Current pins blocks of H-1523, H-1516, H-1484, H-640 cite neither spec). 0 pins below current in any spec Depends-on. Remaining older versions are history text only: Spec Index SPEC-021 cell (names SPEC-020 0.5.0 in a changelog entry), board done/needs-RJ/todo row prose (H-1570, H-1576, H-1559, H-1584, H-1585, H-1587, H-1533, H-1531, H-1102, H-1612 description of the old state).
+- Word-diff of the five edited specs: only version tokens and added 0.2.6 history text changed; no history line rewritten.
+- Brackets: () and [[ ]] balanced on all five edited lines; Deck Import 26/26 to 27/27 (added parenthetical).
+- Line endings: Handoff Board 127 CRLF, 0 bare LF; the five specs have no new bare LF (word-diff clean).
+- Row statuses untouched; H-1612 shows verify as set by the caller.
+
+New rows: none.
