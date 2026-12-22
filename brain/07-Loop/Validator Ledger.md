@@ -741,3 +741,20 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-16 | H-1601 | spec-writer | opus | FAIL | try 1 | spec-drift | L-033 |
 | 2026-12-16 | H-1602 | builder | opus | PASS | try 1 | — | — |
 | 2026-12-16 | H-1575 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1513 | builder | opus | PASS | try 4 | — | L-034, L-035 |
+| 2026-12-22 | H-1548 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1549 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1553 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1554 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1555 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1556 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1557 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1558 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1559 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1584 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1585 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1586 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1587 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1588 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-22 | H-1609 | spec-writer | opus | FAIL | try 1 | pins | L-001 |
+| 2026-12-22 | H-1610 | builder | opus | PASS | try 1 | — | — |

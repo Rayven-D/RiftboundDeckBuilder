@@ -89,3 +89,39 @@ Checked at HEAD 54eb1801 (specs f1ce80ec, code 54eb1801), fake camera and a held
 - **H-1585:** SCAN-140 (b) adds the card "at once ... no countdown is left to wait for". In its own main case (A's new row moves the box) the box moves as the 3.5 s countdown starts, so about 2 s are left when the 1.5 s is over (measured). SCAN-112 (b), (c) hold such a lock until the countdown ends. SCAN-110 still says "the one exception" is the name check.
 
 **Lessons used:** L-035 and L-032 (H-1584, H-1585), L-033 (H-1586). Held: L-001, L-002, L-003, L-007, L-011, L-014, L-019, L-020, L-030.
+
+## Retry 3
+Checked at HEAD af014a69 (code 34f2562a / f5d8b8b6, specs 1a048755) on `loop/board-2026-12-14-1656`, after the merge of origin/dev acb3dcfc (#254, release 0.0.8). H-1513 is at 3 of 3 tries; RJ resumed it and this is its one extra run. Raw outputs: scratchpad `final-run\val-*`.
+
+2026-12-22 · H-1513 · **PASS** · lint, typecheck, build, `ng test`, `test:rules`, `test:functions`, full e2e, emulator e2e, own probes · none
+2026-12-22 · H-1548 · **PASS** · spec check against the build · none (SCAN-108 (g), PRICE-101, PRICE-112 say when it reads, that late prices show at once, that there is no room, and the 5-minute wait; each *default, proposed*, Open questions 40 and 28; tests named AC 141 (a) to (f), SPEC-021 AC 35)
+2026-12-22 · H-1549 · **PASS** · supersession check, e2e · none (SCAN-157: the open list is an overlay and never moves the box; AC 159; AC 153's e2e adds a card laid on 0.4 s and 1.9 s after the add with the list open, passed in the full run; Open question 41 closed with the reason)
+2026-12-22 · H-1584 · **PASS** · spec check · none (superseded by 0.6.0's "nothing is reserved and nothing is decided"; the hide / show test is named AC 141 (d))
+2026-12-22 · H-1585 · **PASS** · supersession check · none (the box-move rule is withdrawn; nothing left to contradict SCAN-112)
+2026-12-22 · H-1586 · **PASS** · read [[API Contracts]] · none (Browser bullet names `want({ scanScreen: true })` inside the 5-minute wait; header 1.96, labels and changelog agree)
+2026-12-22 · H-1587 · **PASS** · scripted ID check · none (one SPEC-020: 106 SCAN rows, 141 ACs, 41 Open questions, no duplicates)
+2026-12-22 · H-1588 · **PASS** · e2e, own probes · none
+2026-12-22 · H-1609 · **FAIL** · scripted pin scan (L-001) · H-1612 (SPEC-021 Depends-on pins left at v0.2.3 / v0.2.5 in five specs)
+2026-12-22 · H-1610 · **PASS** · e2e, own probes in both themes, L-034 repeat run · none (follow-up rows H-1613 flaky test, H-1614 test title)
+
+**Checks run (all my own runs, nothing reused)**
+- Lint clean; `tsc` app, spec and functions clean; build (initial 600.00 kB); `ng test` 4,041 of 4,041 in 242 files, no `NG0`, no unhandled error; `test:rules` 138 of 138 (AC 129: a create with `lastSeenRelease` is allowed; `showPrices` is written only by `update()`, never at sign-up, `firebase-adapters.ts`); `test:functions` 154 of 154; `e2e:emulators` 40 of 40 (sign-up and What's new included).
+- **Full `npx playwright test` on HEAD** (757): 755 passed, 1 skipped, 1 failed: `camera-scan-stack-h1600.e2e.ts:366` (AC 160, AC 162; at t0 + 2 s to 2.2 s no full scan in flight, 0, expected 2). It passed 4 of 4 alone on HEAD and on origin/dev, and in both of the builder's full runs. Scanner lock and count files are identical to dev. Load flake, row H-1613. (`:223` at 3 s a read is marked `test.fail`, an expected failure, on both.)
+- **Full run on origin/dev acb3dcfc**, same machine, alone, in a scratch worktree (removed): 695 passed, 1 skipped, 0 failed.
+- **Builder's two failures:** `notice-dialog.e2e.ts:69` (1440x800) passed in my full run on HEAD and on dev, and 4 of 4 alone on both: not reproduced, nothing points at this branch; it stays with H-1493. `camera-scan-heat-h1561.e2e.ts:262` (AC 70) passed in my full run and 4 of 4 alone on HEAD and on dev: H-1611 stands as filed.
+- **AC 61:** `scan-decider`, `scan-loop`, `scan-watch`, `scan-tuning`, `scan-jobs` and `scan-reader` are identical to origin/dev (only `scan-list.scss`, `scan-screen.html/.scss/.ts` differ), so one batch as a check that the price UI does not disturb scanning: `AC61_ALL=1`, `camera-scan-left -g "AC 61" --repeat-each=4`: 84 of 84.
+- **L-034:** `camera-scan-prices-h1588.e2e.ts:239` and `camera-scan-prices-h1541.e2e.ts:309` (they measure rows and the guide box; reduced motion and a 400 ms wait) `--repeat-each=10`: 200 of 200.
+- **Both themes (own probe, 320 x 640, 390 x 844, 1440 x 900, light and dark, prices on, 12 rows, newest row open):** every row chip whole and touching nothing (art, name, code, −, +, Remove); row text on the row 13.4:1 (dark) and 17.5:1 (light), the plain "No Price Info" 6.5:1 and 6.4:1, the attribution 6.5:1 and 6.4:1, the strip chip 18.6:1. One reading of 1.2:1 at 390 light was my script taking an 8 % hover layer as an opaque fill; the screenshot shows dark text on white. At 1440 rows whose name wraps are 84 px with prices and 64 px without (SCAN-108 (h): "taller by its extra lines"); one-line rows are 64 px. Screenshots: `final-run\val-shots\`.
+- **No real data in the diff:** no e-mail address, no 28-character account id, no TCGplayer price beyond the invented fixture values and the format examples already cleared (H-1545).
+- **Pins and labels after the two merges:** [[API Contracts]] 1.96 (header, v1.96 entry, the scan section on SPEC-020 0.6.0 and the price section on SPEC-021 0.2.6 agree); [[Spec Index]] and [[Current State]] versions match every spec's frontmatter; Depends-on brackets balanced on every edited line (L-019). **Failure:** see H-1612.
+
+**Failures**
+- **H-1612 (pins, spec-writer, not user-visible):** the Depends-on lines of [[Accounts and Sync]], [[Collection Import]], [[Deck Import]] and [[My Collection]] pin `[[TCGplayer Prices]] v0.2.3`, and [[Physical Copies and Folders]] pins `SPEC-021 v0.2.5`; the spec is 0.2.6, and the [[Spec Index]] Depends-on cells of the same five specs already say 0.2.6. H-1609's Accept asks "pins moved".
+
+**Follow-up rows (not failures of these items)**
+- **H-1613 (test-fail, P3, not user-visible):** the `:366` load flake above.
+- **H-1614 (over-claim, P3, not user-visible):** the 1440 cases of `camera-scan-prices-h1588.e2e.ts:239` are titled "12 rows of one height", but at 1440 the rows are 64 to 84 px with prices on (the test skips the height check on desktop). The build follows SCAN-108 (h); the title does not.
+
+**Notes:** H-1576 (todo) and H-1570 (needs-RJ) name "SPEC-020 0.4.0" as where their gaps were found, not as pins. H-1559's row cites PRICE-112 at 0.2.3 and SCAN-108 (g) at 0.3.4, which 0.2.4 to 0.2.6 and 0.6.0 did not change.
+
+**Lessons used:** L-001 (H-1612), L-002, L-003, L-007, L-019, L-020 (base full run, isolated runs on both), L-027 (one AC 61 batch: lock files unchanged), L-030 (14 PNGs restored), L-033, L-034 (repeat 10), L-035. Held: L-011 (no new RJ words; every new clause *default, proposed*), L-014, L-024 (the removed attribution input was used only by the scan list), L-031, L-032.
