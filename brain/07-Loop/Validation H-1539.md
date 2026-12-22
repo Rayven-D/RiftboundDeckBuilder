@@ -1,6 +1,6 @@
 ---
 tags: [loop, validation]
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 # Validation H-1539
 
@@ -93,3 +93,62 @@ The scratch clones and scripts were deleted after the run.
 - Accounts in OLD's shape were seeded as documents, not built up by hand in OLD.
 - Phone width; locked decks; tags; signing out while a deck is rejected (3a); what an edit of the broken placement (1g) on the second device does to it.
 - Counter and decline in trades between OLD and NEW (propose, accept and cancel were run).
+
+## Retry 1
+2026-12-22 · H-1539 Retry 1 · **FAIL** (questions 1 to 4 observed again, 5 checked; the four blockers of the first run are gone, but a new one in the trade function: H-1615, P0) · real OLD and NEW browser clients on the emulators · H-1615 (P0)
+
+No owned copy and no count of copies was lost in any run. What is lost is **foil and promo marks in a trade** (H-1615).
+
+### How it was run
+- **OLD** = `origin/main` fa55a9a6 (0.0.8, the live hosting deploy), with its own `firestore.rules` and functions, in a scratch worktree with its own `npm ci` (removed afterwards). **NEW** = HEAD 928e61ad. "Production rules and functions = fa55a9a6's" is still an **assumption**, not read from production. fa55a9a6's rules already have `lastSeenRelease`, so they are the first run's "DEV rules".
+- Both clients built with `ng build --configuration emulators`, `appVersion` set to `web-prod-fa55a9a` / `web-prod-928e61a` (the HEAD edit was reverted at once; `git status` clean). One small server on `localhost:4330` served OLD or NEW by cookie, so one profile could move between builds.
+- Emulators `auth,firestore,functions`, `demo-rift-builder`, JDK 21, `FUNCTIONS_DISCOVERY_TIMEOUT=60`: first HEAD's rules and functions, then fa55a9a6's. Rules swapped live as in the first run. Playwright, full Chromium, 1440 wide, throwaway accounts with passwords made at run time.
+- Same fixture as the first run (A: Gust ×10 f5 p1 fp2, "all marked" f5 p1 fp4; Folder A 3, Folder B 2, Compat Deck 3, Card Inbox 2; Charm ×4, 2 in the deck. B: Void Seeker ×3, Charm ×2). Seeded in OLD's shape, then loaded by the real OLD client first. Moves, deck edits, friend requests, trades, accept and decline were done in each client's own UI. After each step the script read the documents as admin and checked the COPY-108 (b) invariant.
+
+### Results
+| # | Setup | Observed | Verdict |
+|---|---|---|---|
+| 1a | NEW converts (A 3[f3], B 2[f2], deck 3[p1]) and sets `showPrices: false`; fresh OLD signs in | "Synced", no error, no "newer data" block; `showPrices` and `lastSeenRelease` kept | PASS |
+| 1b | OLD: move 1 A → Card Inbox, deck +1 Charm and Save, move 1 B → A | All accepted, counts right (Gust 10, Charm in deck 3); OLD drops `m` of the placements it writes and the deck's `copyMarks`; totals f5 p1 fp2 kept | PASS (as COPY-109 (b)) |
+| 1c | NEW opens again | Invariant true, counts unchanged; marks placed again by mark order | PASS |
+| 1d | OLD and NEW open, alternating moves and a deck edit | End: A 2[f2], B 1[f1], deck Charm 4; both rails "Folder A 2, Folder B 1"; all "Synced" | PASS |
+| 1e | OLD offline moves 1 A → B; NEW converts; OLD online after 61 s | Cloud and all three devices (fresh one too): **A 2[f2], B 3[f3]**; the move stays | **PASS** (was FAIL) |
+| 1f | OLD offline adds 1 Charm to the deck, Save; NEW converts; OLD online after 61 s | Deck Charm **3** in the cloud and in both browsers, `copyMarks` p1 back | **PASS** (was FAIL, P0) |
+| 1g | One browser: OLD tab, NEW tab converts, OLD tab moves 2 A → B, NEW tab reloads | A **1[f1]**, B 4[f4] in storage and cloud; fresh NEW device shows Folder A 1, Folder B 4, no "couldn't be read" | **PASS** (was FAIL, P0) |
+| 1g rollback | NEW converts; same profile to OLD (hosting rollback), move 2 A → B, Sync; back to NEW | OLD loads cleanly; then A 1[f1], B 4[f4]; fresh device right | **PASS** |
+| 2a | OLD with HEAD rules and functions | Sign-in, Sync now, moves, deck saves, friend requests all work (1a, 1b, 2b). Email-link sign-up in OLD not rerun | PASS |
+| 2b | HEAD functions, "all marked" giver, 9 Gust for 1 Void Seeker, accepted | **Giver not converted (OLD proposes, NEW accepts): giver's card written `{q: 1, m: {f: 5, p: 1, fp: 2}}`, receiver `{q: 9, m: {fp: 2}}`; the next load drops the impossible marks, so 10 marks end as 2.** Giver converted (NEW → OLD, NEW → NEW): B 9[f5 p1 fp3], A 1[fp1], deck 1[fp1], right. Copies right in all (1 and 9; Void Seeker 1 and 2). Same unconverted trade with the **fa55a9a6** `acceptTrade`: B 9[f5 p1 fp3], A 1[fp1], right | **FAIL, P0** H-1615 |
+| 2b decline | NEW proposes, OLD declines | `declined`, nothing moves | PASS |
+| 2c | Offline move of the traded card | Not rerun (time; passed in the first run, the trade function is being fixed) | not tested |
+| 3a | NEW client, fa55a9a6 rules | Folders with `m` accepted; the converted deck denied, "Some data couldn't be synced: decks (Compat Deck). 1 change not synced yet"; a deck edit waits too, nothing lost. The `showPrices` switch: not written, and the status does not mention it (it went through once the rules allowed it) | as expected before step 3 |
+| 3b | NEW sign-up by email link, fa55a9a6 rules | Works: account document with `lastSeenRelease`, username, "Synced" | **PASS** (was blocked: production rules now have `lastSeenRelease`) |
+| 3c | Same as 3a (fa55a9a6 rules = the first run's DEV rules) | As 3a | as 3a |
+| 3d | HEAD rules arrive; one Sync now | "Synced", deck goes through with `copyMarks` p1 **and** the deck edit (Charm 3); `showPrices` false arrives too. Reload variant: goes through on the next load | **PASS** (was FAIL, P0) |
+| 3e | fa55a9a6 `acceptTrade`, HEAD rules; NEW converted giver proposes 9 Gust, closes; friend accepts | The old function leaves deck `copyMarks` p1 fp2 beside 1 copy; a fresh NEW device shows the deck, no "couldn't be read", and after one sync the deck is 1[fp1], invariant true | **PASS** (was FAIL, P0) |
+| 4a | Hosting rollback over converted data | OLD loads and edits cleanly, fresh (1a) and same profile (1g rollback); rolling forward again in the same browser is clean now | Enough to run; not an undo |
+| 4b | fa55a9a6 rules back, account has `showPrices` | Fresh OLD sign-in: **"Couldn't load your account. Try again."**, status "Some data couldn't be synced: account." HEAD rules back + Try again: loads | **Never roll the rules back** (unchanged) |
+| 4c | Admin undo of one account (below), then OLD under fa55a9a6 rules, then NEW | OLD: "Synced", a move works; NEW opens it again and converts to the same places (A 2[f2], B 3[f3], deck p1); invariant true | Works |
+
+**(4) Can COPY-109 be undone for an account?** Yes, by one admin commit while OLD hosting is live (observed again): remove `m` from every placement and set its `t` and the document's `updatedAt` to now, `syncedAt` to server time; delete each deck's `copyMarks`, set `copiesUpdatedAt` to now; delete `showPrices` from `users/{uid}` (keep `lastSeenRelease`, which fa55a9a6's rules accept). Counts and card totals are kept. If the new app opens the account again it converts it again. No tool for it in the repo. Rolling the rules back is not an undo (4b).
+
+### Production deploy list, checked for HEAD against fa55a9a6
+The order in [[Cloud Functions]] "Release order" is still right. Changes since the first run:
+- **Blocked by H-1615.** Step 4 deploys the new `acceptTrade` before hosting, so every trade by an account the new app has not opened yet loses marks. Fix it first.
+- **Rules (step 3):** the diff only adds: `showPrices` (optional bool) in `validAccountUpdate`, **with `lastSeenRelease` kept beside it**; `copyMarks` on decks (a map of 1 to 150 entries, only with `copies`); `prices/tcgplayer` get for anyone, no writes. Create rules unchanged. Still before hosting (3a); never rolled back (4b).
+- **Indexes (steps 1, 2):** the only change against fa55a9a6 is the `decks.copyMarks` field override (no indexing). The `trades` index is already in fa55a9a6's file, so "until then only the open-trades queries fail" applies only if production never got it. Still before hosting; short wait.
+- **Functions (step 4):** all of them: `acceptTrade` changed (`trade-data.ts`, `trades.ts`) and `syncTcgPrices` is new (scheduled `0 21 * * 1` UTC, us-south1, 512 MiB, 300 s, calls tcgcsv.com). `npm run build` also writes `lib/price-printings.json` from `data/cards.json`; the `predeploy` runs it. Never roll back functions after an account converted.
+- **First price run (step 5):** still needed, or no prices until the next Monday 21:00 UTC. A browser that found no document now looks again after 1 hour (PRICE-112 0.2.3), no longer 24 hours.
+- **Hosting (step 6):** last, by RJ's merge; the workflow still deploys hosting only and stops on an undated changelog or the privacy placeholder.
+- **Secrets and config:** none (no `defineSecret`, `defineString` or `process.env` in `functions/src`). Cloud Scheduler API needed for `syncTcgPrices`.
+- **Cost:** as in the first run. The relabel pull before a relabel push (SYNC-189) adds one read per such push, on first load only.
+
+### Key steps
+As the first run (cookie per build, rules swapped live), plus: 1e and 1f wait 61 s offline; 1g uses two tabs of one context; 2b proposes at `/friends/trades/new?with=<uid>&card=void%20seeker&ask=OGN-024/298`, adds 9 Gust in "Add your cards", Review trade, Send trade, and the friend accepts at `/friends/trades/<id>`; 3e and the fa55a9a6 trade ran on emulators started from the fa55a9a6 worktree. The script was deleted with the worktree.
+
+### Not tested
+- Production or `sync-test`: which rules, functions and indexes are live; the Scheduler API; backups.
+- 2c; a trade cancel (my script failed to send the second trade; cancel moves no copies); counter; email-link sign-up in OLD; phone width; locked decks; tags.
+- The real `syncTcgPrices` run and "Force run" (the emulator has no tcgcsv.com run here).
+- 2b with a giver whose places an older client rewrote after a conversion (1b shape): likely the same as H-1615, not run.
+
+**Lessons used:** L-030 (no PNG changed; the HEAD environment edit reverted). Others not in scope (no spec, UI or test-code change).
