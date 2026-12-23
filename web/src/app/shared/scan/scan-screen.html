@@ -105,7 +105,6 @@
               class="foil-tab"
               [class.strip--in]="entrance() === 1"
               [class.strip--in-again]="entrance() === 2"
-              animate.enter="foil-tab--in"
               animate.leave="foil-tab--out"
             >
               <mat-checkbox class="foil-check" [checked]="ft.checked" aria-describedby="scan-foil-desc" (change)="toggleFoil($event)">{{ words.foilTab }}</mat-checkbox>

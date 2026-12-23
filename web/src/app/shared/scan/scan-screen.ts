@@ -184,7 +184,7 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
   selector: 'app-scan-screen',
   imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, CountBadge, PriceAttribution],
   templateUrl: './scan-screen.html',
-  styleUrls: ['./scan-screen.scss', './scan-list.scss'],
+  styleUrls: ['./scan-screen.scss', './scan-list.scss', './scan-foil-tab.scss'],
   host: {
     '[class.desktop]': 'desktop()',
     '[class.expanded]': 'expanded() && !desktop()',
