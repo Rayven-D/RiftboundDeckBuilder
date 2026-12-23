@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -55,6 +55,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-021 [[TCGplayer Prices]] | 0.2.6 draft | Weekly TCGCSV market prices in `prices/tcgplayer`, chips only, totals (H-1510); validation fixes and marks per place, places add up to Master (H-1515 to H-1520); builders H-1512 to H-1514, H-1521 |
 
 ## Waiting on RJ
+- **Board run 2026-12-14-1656 (TCGplayer prices and marks per place), one PR into `dev`:** merge it, then approve the production steps in the order in [[Cloud Functions]] (rules keep `lastSeenRelease` beside `showPrices`; `decks.copyMarks` index; all functions incl. `syncTcgPrices`, then one Force run; hosting last). Confirm the 0.0.8 mark rule for trades by an unconverted giver (H-1616, *default, proposed*). Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
 - **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
@@ -78,7 +79,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-14-1040 (one PR, code):** H-1230, spec text pass, flaky tests, sign-in polish, H-1322 done. Next: H-1221 (spec nits, redo from scratch), H-1503, H-1504, H-1505.
+**Board run 2026-12-14-1656 (prices and marks, one PR):** all items validated, H-1539 passes. Next: H-1616 (spec), H-1611, H-1613, H-1614, H-1618 (P3 tests), then H-1221, H-1503 to H-1505.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
