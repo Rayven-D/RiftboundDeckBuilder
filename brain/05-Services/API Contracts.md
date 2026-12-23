@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.99
+version: 1.100
 ---
 # API Contracts
 
@@ -1778,6 +1778,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop
   compares the guide box in stream pixels, `guideSlack` 1 %): what was read before is dropped, and for 1.5 s (`layoutSettleMs`)
   no frame counts as movement or as the card leaving. `PickerRequest.otherName?`: the other card a name check read.
+  **v1.100 (H-1607, SCAN-028):** while the last card lies unmoved (`unmoved`: nothing moved since it was added, skipped or
+  chosen), a partial code (SCAN-052 (c)) opens no question and counts for nothing: it is taken for a misread of that card
+  (`UNL 132/21` for `UNL-113a/219`). A full code read surely, and anything laid on top (movement), go on as before. A question
+  that opened while the last card lay unmoved and is left by Skip keeps that card the last card beside the skipped guess, so
+  the card still lying there is not added again.
   A read counts for what its own frame showed (`frameAt`, taken before the preprocessing; `evidenceFloor`).
   H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
   ("Skipped. Show the next card.") in place of `sameCard`, with Scan anyway (SCAN-053, RJ Q32); Undo of a Remove announces
@@ -2268,3 +2273,4 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   and COPY-109 (SPEC-015 0.12): case (1), the 0.0.8 rule for an unconverted giver, is RJ's decision (2026-12-22, "Confirm"); cases (2)
   and (3) stay *default, proposed*. Marks section pins moved to SPEC-015 0.12 and SPEC-019 0.1.25.
 - v1.99 (2026-12-22, H-1620): `syncTcgPrices` runs every day at 21:00 UTC (cron `0 21 * * *`, time zone `UTC`; was `0 21 * * 1`, Mondays), SPEC-021 0.2.7 PRICE-010 (RJ: "let's do daily at 21:00 UTC"). The "not newer" skip, the document shape and the rules are unchanged. H-1623: "Camera card scan" and the browser prices line pin SPEC-020 0.6.1 (RJ's three scan-screen choices, text only, no code change).
+- v1.100 (2026-12-23, H-1607): "The last card": no partial-code question over the last card lying unmoved, and a Skip of a question that opened over it keeps it the last card (SCAN-028; SPEC-020 0.6.1 unchanged).

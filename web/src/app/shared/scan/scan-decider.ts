@@ -164,8 +164,13 @@ export function snapOnTop(text: string, o: Orientation, index: CodeIndex, old: (
   const other = snapFor(rest.join('\n'), o, index);
   if (other.printing && !other.partial && !old(other.printing)) return other;
   // Only codes of the pile: the held card's own, if it is one of them.
-  const own = text.split('\n').map((line) => snapFor(line, o, index)).find((x) => x.printing && !x.partial && held(x.printing));
-  return own ?? snap;
+  const lines = text.split('\n').map((line) => snapFor(line, o, index));
+  const own = lines.find((x) => x.printing && !x.partial && held(x.printing));
+  if (!own) return snap;
+  // H-1607 (SCAN-025, SCAN-152 "A, B, A"): another pile card's full code beside it may be the card laid back on top. It stays a
+  // candidate, so that card's own name can still add it by code and name; alone it adds nothing.
+  const others = lines.filter((x) => x !== own && x.printing && !x.partial && !held(x.printing)).map((x) => ({ printing: x.printing!, dist: x.dist ?? 0 }));
+  return others.length ? { ...own, top: [...own.top, ...others] } : own;
 }
 
 /**
@@ -258,6 +263,11 @@ export class ScanDecider {
   private noticeFrom = -Infinity;
   /** SCAN-154: nothing moved since the last card was added, skipped or chosen. */
   private still = false;
+  /**
+   * H-1607 (SCAN-028): the last cards when a picker opened over them as they lay unmoved; a Skip keeps them the last cards too, so
+   * the card still lying there is not new. Null when the picker opened over nothing that lay still.
+   */
+  private askedOver: { readonly ids: ReadonlySet<string>; readonly names: ReadonlySet<string> } | null = null;
   /** SCAN-153: what is known of the box now was read from frames since then (zero, a move, a resume). */
   private lookFrom = -Infinity;
   /** When the last card's own code was read in a frame since `lookFrom`. */
@@ -787,6 +797,10 @@ export class ScanDecider {
     const named = this.strongName(now);
     // SCAN-155: its code is looked for first.
     if (named && this.noLockMs(now) >= this.t.namePickerMs) return this.picker(this.namePicker(named, now), named.pic);
+    // H-1607 (SCAN-028, SCAN-052 (c)): while the card just added lies as it was, a partial code is far likelier a misread of its
+    // code (an alt art's small `a` read as a digit, `UNE 132/21`) than another card: no question opens that could add it again.
+    // Anything laid on it moves the picture, and a full code read surely still adds another card.
+    if (p && read && this.unmoved) return looking;
     if (p && read && !this.inPile(p) && !this.doubted(p)) {
       this.pushRecent(read);
       const n = this.recent.filter((x) => x.read?.snap.printing?.printingId === p.printingId).length;
@@ -1116,6 +1130,7 @@ export class ScanDecider {
     // SCAN-112 (g): reached in the pause, it opens when the pause ends.
     if (this.phase === 'paused') return this.wait({ kind: 'picker', picker }, pic);
     this.phase = 'picker';
+    this.askedOver = this.unmoved ? { ids: this.lastAdded, names: this.lastAddedName } : null;
     this.pace.reset();
     return { kind: 'picker', picker };
   }
@@ -1212,6 +1227,7 @@ export class ScanDecider {
       quiet: sure,
     };
     this.phase = 'picker';
+    this.askedOver = null;
     return request;
   }
 
@@ -1228,8 +1244,15 @@ export class ScanDecider {
       this.lastLockAt = now;
       this.addToPile(choice);
     }
+    const over = this.askedOver;
+    this.askedOver = null;
     this.added(cards, now);
     if (request.otherName) this.lastAddedName.add(request.otherName);
+    // H-1607 (SCAN-028): skipped over a card that lay unmoved: that card is still there, and still not new.
+    if (!choice && over) {
+      this.lastAdded = new Set([...this.lastAdded, ...over.ids]);
+      this.lastAddedName = new Set([...this.lastAddedName, ...over.names]);
+    }
   }
 }
 
