@@ -21,7 +21,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | Area | State |
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, last release 0.0.8 (2026-12-18). |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, last release 0.0.9 (2026-12-23, PR #261). |
 | Staging | The `sync-test` preview channel is staging: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (RJ 2026-12-14), the only preview channel kept. Deploy `dev` from an up-to-date `origin/dev` checkout with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
 | Friends and trades | In production: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
@@ -55,7 +55,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
 
 ## Waiting on RJ
-- **Board run 2026-12-14-1656 (TCGplayer prices and marks per place), one PR into `dev`:** merge it, then approve the production steps in the order in [[Cloud Functions]] (rules keep `lastSeenRelease` beside `showPrices`; `decks.copyMarks` index; all functions incl. `syncTcgPrices`, then one Force run; hosting last). RJ confirmed the 0.0.8 mark rule for trades by an unconverted giver (H-1616, 2026-12-22).
+- **TCGplayer prices and marks per place: released in 0.0.9 (2026-12-23).** Left: Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
