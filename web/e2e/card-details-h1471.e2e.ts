@@ -328,7 +328,10 @@ for (const size of [
         await expect(tile.nth(i)).toHaveAttribute('aria-current', 'true');
       } else if (i > 0) {
         if (!(await next.isEnabled())) break;
+        const shown = await details.innerText();
         await next.click();
+        // The sheet shows the next card: wait for the swap, or the previous card's sections are read (H-1618).
+        await expect.poll(() => details.innerText()).not.toBe(shown);
       }
       await expect(details.locator('app-card-facts')).toBeVisible();
       const headings = (await details.locator('h3').allTextContents()).map((t) => t.trim());
