@@ -259,19 +259,18 @@ async function settled(page: Page): Promise<void> {
   await page.waitForTimeout(100);
 }
 
-// H-1651: SCAN-160 (c) measured at the four sizes it names.
+// H-1651: SCAN-160 (c) (amended H-1656) measured at the four sizes it names.
 for (const size of [
   { width: 320, height: 568 },
   { width: 390, height: 667 },
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ] as const) {
-  test(`SCAN-160 (c) / SPEC-020 (${size.width} x ${size.height}): the Foil tab overlaps the guide box's lower edge by at most 16 px, never in the box's left 60 %, and the strip, slot and guide do not move`, async ({ page }) => {
+  test(`SCAN-160 (c) / SPEC-020 (${size.width} x ${size.height}): the Foil tab overlaps the guide box's lower edge by at most 28 px, in the box's right 30 % only (never the left 60 %), and the strip, slot and guide do not move`, async ({ page }) => {
     test.setTimeout(150_000);
-    // H-1651: SCAN-160 (b)'s 40 px drawn tab cannot meet (c)'s 16 px here: the guide box ends 12 px (320 x 568) and
-    // 19.6 px (390 x 667) above the strip, not the 24 px the brief assumed (brief H-1640 1.2). Measured 27.0 px and
-    // 19.4 px. Kept failing on purpose, the limit unchanged, until the spec settles which rule gives (spec-writer row).
-    test.fail(size.height < 700, 'SCAN-160 (b) 40 px drawn vs (c) at most 16 px: spec conflict, H-1651');
+    // SCAN-160 (c) as amended by H-1656 (0.7.0): the 40 px tab of (b) is kept and may overlap the guide box's lower
+    // edge by up to 28 px, in the box's right 30 % only, never the left 60 % (measured 27.0 px from 75 % at 320 x 568,
+    // 19.4 px from 83 % at 390 x 667, none at 390 x 844 and 1440 x 900; Open question 49 (u)).
     await openScan(page, size);
     await settled(page);
     const guide0 = await rect(screen(page).locator('.guide'));
@@ -285,8 +284,9 @@ for (const size of [
     const overlap = Math.max(0, g.y + g.height - t.y);
     const leftShare = (t.x - g.x) / g.width;
     test.info().annotations.push({ type: 'SCAN-160 (c)', description: `overlap ${overlap.toFixed(1)} px, from ${(leftShare * 100).toFixed(0)} % of the box` });
-    expect(overlap).toBeLessThanOrEqual(16);
-    if (overlap > 0) expect(t.x).toBeGreaterThanOrEqual(g.x + g.width * 0.6);
+    expect(overlap).toBeLessThanOrEqual(28);
+    // Right 30 % only: any overlap starts at or after 70 % of the box's width (so never in its left 60 %).
+    if (overlap > 0) expect(t.x).toBeGreaterThanOrEqual(g.x + g.width * 0.7);
     // The tab takes no room: the strip, slot and guide are where they were (within 1 px).
     await box(page).check();
     await settled(page);
