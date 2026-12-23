@@ -266,7 +266,8 @@ describe('App', () => {
     ]);
     // the rendered legal wording is byte-identical to before H-247 (Riot's required notice; Angular collapses the
     // template's line break and indent to one space, so the surrounding spaces are part of the rendered text)
-    expect(row.querySelector('.legal-block')!.children).toHaveLength(2);
+    // HOME-005 v0.2.2 (H-1513): Riot's two paragraphs, then TCGplayer's notice (no price document read yet).
+    expect(row.querySelector('.legal-block')!.children).toHaveLength(3);
     expect(row.querySelector('.legal')!.textContent).toBe(
       ` Rift Builder was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project. `,
     );
@@ -276,12 +277,13 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const lines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('footer .legal'));
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(3); // HOME-005 v0.2.2 (H-1513): TCGplayer's notice is the third line
     expect(lines[0].textContent).toContain('"Legal Jibber Jabber"');
     expect(lines[1].textContent?.replace(/\s+/g, ' ').trim()).toBe(
       `Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`,
     );
     expect(lines[0].parentElement).toBe(lines[1].parentElement);
+    expect(lines[2].textContent?.trim()).toBe('This product uses TCGplayer data but is not endorsed or certified by TCGplayer.');
   });
 
   it('SYNC-104 (e) / AC 118 / AC 116 Home shows both full paragraphs and no short line; every other page only the short link to /privacy#who-we-are', async () => {
@@ -290,7 +292,7 @@ describe('App', () => {
     const footer = () => (fixture.nativeElement as HTMLElement).querySelector('footer')!;
     await router.navigateByUrl('/?x=1#top');
     await fixture.whenStable();
-    expect(footer().querySelectorAll('.legal')).toHaveLength(2);
+    expect(footer().querySelectorAll('.legal')).toHaveLength(3); // HOME-005 v0.2.2: + TCGplayer's notice
     expect(footer().querySelector('.legal-short')).toBeNull();
     for (const path of ['/decks', '/collection', '/wishlist', '/friends', '/tournaments', '/changelog', '/styleguide', '/privacy']) {
       await router.navigateByUrl(path);
@@ -302,6 +304,7 @@ describe('App', () => {
       expect(lines[0].getAttribute('href'), path).toBe('/privacy#who-we-are');
       expect(footer().textContent).not.toContain('Legal Jibber Jabber');
       expect(footer().textContent).not.toContain('trademarks or registered trademarks');
+      expect(footer().textContent, path).not.toContain('TCGplayer'); // PRICE-090: only Home's footer carries it
       expect(Array.from(footer().querySelectorAll('.footer-links a')).map((a) => a.textContent?.trim())).toEqual([
         'Privacy notice',
         "What's new",
@@ -310,7 +313,10 @@ describe('App', () => {
     }
     await router.navigateByUrl('/');
     await fixture.whenStable();
+    // Collection and the Wishlist read the price document; the stub adapters have none, so this browser's last read
+    // is "no document" (PRICE-101: prices off) and Home's footer drops TCGplayer's notice (HOME-005 v0.2.2).
     expect(footer().querySelectorAll('.legal')).toHaveLength(2);
+    expect(footer().textContent).not.toContain('TCGplayer');
   });
 
   it('should show the Legal Jibber Jabber notice in the footer', async () => {

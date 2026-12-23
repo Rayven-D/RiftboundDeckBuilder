@@ -15,9 +15,13 @@ for (const vp of [
       await blockFirebase(page.context());
     });
 
-    test('AC 116 Home shows both full paragraphs and no short link', async ({ page }) => {
+    test('AC 116 / HOME-005 AC 13: Home shows both full paragraphs, then the TCGplayer notice (H-1513), and no short link', async ({ page }) => {
       await page.goto('/');
-      await expect(page.locator('footer .legal')).toHaveCount(2);
+      const legal = page.locator('footer .legal');
+      await expect(legal).toHaveCount(3);
+      await expect(legal.nth(0)).toContainText('Legal Jibber Jabber');
+      await expect(legal.nth(1)).toContainText('Riot Games');
+      await expect(legal.nth(2)).toHaveText('This product uses TCGplayer data but is not endorsed or certified by TCGplayer.');
       await expect(page.locator('footer .legal-short')).toHaveCount(0);
     });
 

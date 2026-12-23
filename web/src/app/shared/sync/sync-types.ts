@@ -27,7 +27,7 @@ import type {
   TagTarget,
   WishlistEntryId,
 } from '../storage/records';
-import { type CopyMarks, copyMarks } from '@shared/marks';
+import { type CopyMarks, type PlaceMarks, copyMarks } from '@shared/marks';
 import type { HiddenEntry } from '@shared/sharing';
 import type { TradeReceipt } from '@shared/trades';
 
@@ -57,6 +57,8 @@ export interface AccountDoc extends DocMeta {
    * `claimUsername`). With no `username` it opens the "Choose a new username" prompt at the account check.
    */
   usernameReleased?: string;
+  /** SPEC-010 SYNC-187 (H-1513): the "Show TCGplayer prices" switch; absent or true = on, false = off. */
+  showPrices?: boolean;
   /**
    * v0.39 (SYNC-188): the newest dated release the user dismissed the What's new dialog for, or the one the account was
    * created at (`0.0.X`, LOG-031 form, <= 16 characters). Absent on accounts created before it shipped.
@@ -130,6 +132,8 @@ export const isFolderTombstone = (f: CloudFolder): f is CloudFolderTombstone => 
 export interface CloudPlacement {
   c: Record<CopyKey, number>;
   t: Ms;
+  /** SYNC-020 v0.40 (SPEC-015 COPY-108, H-1521): the folder's marked copies of this card; absent = all unmarked, never `{}`. */
+  m?: CopyMarks;
 }
 export interface FoldersDoc extends DocMeta {
   folders: Record<FolderId, CloudFolder>;
@@ -183,6 +187,8 @@ export interface DeckDocLive extends DocMeta {
   importRemovedLines?: string[];
   /** SYNC-018 (a) v0.22: SPEC-015 COPY-101, the copies this deck holds. */
   copies?: CopyCounts;
+  /** SYNC-018 (h) v0.40 (SPEC-015 COPY-108, H-1521): the marked copies among `copies`; absent = none, never `{}`. */
+  copyMarks?: PlaceMarks;
   /** SYNC-018 (a) v0.22: the last copies-only change, a timestamp in Firestore. */
   copiesUpdatedAt?: Ms;
   legend: DeckCard | null;
@@ -226,6 +232,8 @@ export interface DeckTombstoneEntry {
   createdAt: Ms;
   /** Whether the deck was pending before the delete, so an Undo restores that (SYNC-035). */
   wasPending: boolean;
+  /** SYNC-189 (H-1559): that waiting was only a mark relabel, so an Undo restores it as one. Absent = no. */
+  wasRelabel?: boolean;
 }
 /**
  * SPEC-018 FRND-040 / SYNC-172 (H-833): `state/sharing`. Each map entry is `{ h, t }` (`h: false` = shown again, a
@@ -253,6 +261,18 @@ export interface StoredSyncLog {
   };
   knownDecks: Record<string, Ms>;
   rejected: string[];
+  /**
+   * SYNC-124 (H-1559): the `rejected` items whose document was too large, so the status keeps "This data is too large to
+   * sync." after a reload. Read only together with `rejected`. Absent = none.
+   */
+  rejectedTooLarge?: string[];
+  /**
+   * SYNC-189 (H-1559): the pending items that wait only because the app placed, repaired or cleaned their foil and promo
+   * marks, each as `<item ref>@<change time>`. The time is kept so that an edit by an older build, which doesn't know this
+   * list, is never read as a relabel: an entry counts only while the item is pending with that very time. Device-local,
+   * never synced. Absent in an older log = none.
+   */
+  relabels?: string[];
   /**
    * SYNC-040 cursors. SPEC-019 TRADE-105 (H-881): `receipts`, the third cursor, for `users/{uid}/tradeReceipts`
    * (absent in a log written before it: the next receipts query reads every receipt).
@@ -342,6 +362,12 @@ export interface StoredSyncLog {
    * `null` (or absent) = no username.
    */
   username?: string | null;
+  /**
+   * SYNC-187 (c) (H-1513): cache of `users/{uid}.showPrices` (absent or true = on), refreshed with the account check;
+   * `showPricesPending` = a change made on this device not written yet (pushed at the next sync). Cleared with the log.
+   */
+  showPrices?: boolean;
+  showPricesPending?: boolean;
   /**
    * v0.39 (SYNC-188 (b)): cache of `users/{uid}.lastSeenRelease` (What's new, SPEC-012 LOG-083). Read with the account
    * check and the first-sign-in read, set at once on a dismissal; cleared with the log. `null` (or absent) = none.
@@ -569,6 +595,8 @@ export interface RemoteStore {
    * network: not a pending item. Never throws: failures come back as a code.
    */
   setUsername(uid: string, username: string): Promise<'ok' | 'name-taken' | RemoteErrorCode>;
+  /** SYNC-187 (b) (H-1513): one `update()` of `users/{uid}.showPrices` (with the meta fields). Never throws. */
+  setShowPrices?(uid: string, on: boolean): Promise<'ok' | RemoteErrorCode>;
   /** Never throws for a single document: each document's result is in the outcome (SYNC-043, SYNC-118). */
   push(uid: string, changes: PushChanges): Promise<PushOutcome>;
   /** SYNC-096 step 2: account document first, then every deck, then the state documents (v0.22: `folders`; v0.23: `wishlist`). */
@@ -576,13 +604,14 @@ export interface RemoteStore {
 }
 
 // ---- Status (SYNC-084) ----
+/** `refused` (SYNC-118): the error is only that refused changes wait, so Offline comes before it. */
 export type SyncStatus =
   | { kind: 'signed-out' }
   | { kind: 'synced'; at: Ms; pendingCount: number }
   | { kind: 'syncing'; pendingCount: number }
   | { kind: 'offline'; pendingCount: number }
   | { kind: 'paused'; pendingCount: number }
-  | { kind: 'error'; message: string; pendingCount: number };
+  | { kind: 'error'; message: string; pendingCount: number; refused?: true };
 
 /** SYNC-013: a live cloud card `{ q, p, m? }` as the local `CollectionCard` (`marks` only when `m` is there). */
 export function cardFromCloud(c: Pick<CloudCard, 'q' | 'p' | 'm'>): CollectionCard {

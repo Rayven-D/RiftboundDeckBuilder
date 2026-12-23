@@ -148,6 +148,10 @@
         <app-friend-wishlist [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
       }
     }
+    @if (section() !== 'decks') {
+      <!-- PRICE-090 / FRND-071 (g) (H-1513): the card details of these three pages show a price; the deck list doesn't. -->
+      <app-price-attribution class="price-attribution" />
+    }
   }
 }
 }

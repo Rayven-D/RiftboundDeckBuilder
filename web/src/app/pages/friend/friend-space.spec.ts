@@ -804,6 +804,34 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(viewCalls()).toBe(calls);
   });
 
+  it('FRND-071 (g) / SPEC-021 PRICE-060, PRICE-033, PRICE-067, PRICE-090 (H-1513): the details on all three pages carry the shown printing\'s link chip with no marks; no total or other price on a friend\'s pages', async () => {
+    // Invented prices; the friend's marks never reach the page, so the Normal price shows.
+    const doc = { schemaVersion: 1, enabled: true, buildAt: '2026-12-14T20:06:31.000Z', p: Object.fromEntries([pA, pB, pC].map((id, i) => [id, { id: 900101 + i, n: 1.5, f: 9 }])) };
+    localStorage.setItem('riftPrices.tcgplayer', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      for (const [path, tile] of [
+        ['/friends/uB/collection', 'app-collection-tile button'],
+        [`/friends/uB/decks/${DECK}`, 'button.card-press'],
+        ['/friends/uB/wishlist', '.wish-cell app-wishlist-tile button'],
+      ] as const) {
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+        const h = await setup(path, { mine: true });
+        expect(el(h).querySelector('app-price-chip'), path).toBeNull();
+        expect(txt(el(h).querySelector('app-price-attribution')), path).toContain('Prices from TCGplayer, updated Dec 14, 2026');
+        await press(h, el(h).querySelector<HTMLButtonElement>(tile)!);
+        const links = overlay()!.querySelectorAll<HTMLAnchorElement>('app-card-price a');
+        expect(links, path).toHaveLength(1);
+        expect(links[0].getAttribute('aria-label'), path).toMatch(/: \$1\.50 on TCGplayer, opens in a new tab$/);
+      }
+      TestBed.resetTestingModule();
+      const list = await setup('/friends/uB/decks');
+      expect(el(list).querySelector('app-price-attribution, app-price-chip')).toBeNull();
+    } finally {
+      localStorage.removeItem('riftPrices.tcgplayer');
+    }
+  });
+
   it('FRND-071 AC 27: the friend deck list keeps opening the deck (deck tiles are links, no card details)', async () => {
     const h = await setup('/friends/uB/decks');
     expect(el(h).querySelector('button.card-press')).toBeNull();

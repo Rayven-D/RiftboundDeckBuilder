@@ -17,9 +17,7 @@ import { rebaseUnlockedLine } from './rebase';
 import type { NoticeKind } from './notice';
 import { COLLECTION_WARN_BYTES, PushPlan, applyPushSuccess, planAccountPush, planPush } from './push-plan';
 import {
-  reconcileCollection,
   reconcileDecks,
-  reconcileFolders,
   reconcileLocks,
   reconcileTags,
   reconcileWishlist,
@@ -28,7 +26,8 @@ import {
   stampFolders,
   stampLocks,
 } from './stamp';
-import { DAY_MS, cloneLog, emptySyncLog, itemRef, pendingCount } from './sync-log';
+import { type MarkRelabels, relabelRecords, settleCollection, settleDecks, settleFolders } from './relabel';
+import { DAY_MS, type PendingList, cloneLog, emptySyncLog, hasRelabels, itemRef, itemTime, pendingCount, waitingRejected } from './sync-log';
 import { isNewerRelease, mergeSeenRelease, seenRelease } from '../changelog/whats-new';
 import {
   AccountDoc,
@@ -150,6 +149,11 @@ export interface RepairOutput {
   folders?: StoredFolders | null;
   decks?: readonly UserDeck[];
   locks?: StoredDeckLocks | null;
+  /**
+   * SPEC-015 COPY-109 / SYNC-189 (H-1559): marks the repair placed, on top of the records above. Only marks are taken from
+   * them; they are saved without a new change time and wait as relabels.
+   */
+  relabels?: MarkRelabels | null;
   notice?: string | null;
 }
 
@@ -213,7 +217,20 @@ export interface EngineDeps {
   repairAfterPull?: (input: RepairInput) => RepairOutput | null | Promise<RepairOutput | null>;
 }
 
-type Problem = 'start' | 'unreadable' | 'invalid' | 'write' | 'too-large' | 'rejected' | 'read-denied';
+/** Rejected items are no `Problem`: their status comes from the stored log (SYNC-118). `too-large`: over a SYNC-119 cap. */
+type Problem = 'start' | 'unreadable' | 'invalid' | 'write' | 'too-large' | 'read-denied';
+
+/** The status name of a list's document (SYNC-118). */
+const LIST_LABEL: Record<Exclude<PendingList, 'decks'>, string> = {
+  cards: 'collection',
+  tags: 'tags',
+  assignments: 'tags',
+  locks: 'locked decks',
+  folders: 'folders',
+  placements: 'folders',
+  wishlist: 'wishlist',
+  sharing: 'sharing',
+};
 
 export class SyncEngine {
   private auth: AuthService | null = null;
@@ -231,6 +248,12 @@ export class SyncEngine {
   private paused = false;
   private syncing = false;
   private problem: { kind: Problem; message: string } | null = null;
+  /** SYNC-118 (H-1554): this page load still owes the rejected items one try, with the first push that gets through. */
+  private loadRetryOwed = true;
+  /** SYNC-118: the last account document write was refused (it is no item of `rejected`; every push sends it again). */
+  private accountDenied = false;
+  /** Deck names for the SYNC-118 status text, as of the last snapshot. */
+  private deckNames = new Map<string, string>();
   private lastPullAt: Ms | null = null;
   /** SYNC-123: the size warning is logged once per page load. */
   private warnedCollectionSize = false;
@@ -291,6 +314,46 @@ export class SyncEngine {
    */
   username(): string | null {
     return this.lastLog.username ?? null;
+  }
+
+  /** SYNC-187 (c) (H-1513): the cached "Show TCGplayer prices" switch (absent = on). */
+  showPrices(): boolean {
+    return this.lastLog.showPrices !== false;
+  }
+
+  /**
+   * SYNC-187 (b), (d), (e) (H-1513): the switch applies at once on this device (the log) and is written to
+   * `users/{uid}.showPrices`; offline or before the first sync it stays pending and is written at the next sync.
+   */
+  async setShowPrices(on: boolean): Promise<void> {
+    if (!this.uid || this.stopped) return;
+    const gen = this.generation;
+    await this.updateLog((l) => {
+      l.showPrices = on;
+      l.showPricesPending = true;
+    }, gen);
+    this.emit();
+    await this.flushShowPrices(gen);
+  }
+
+  /** Writes a pending switch change (SYNC-187 (e)); keeps it pending when the write fails. */
+  private async flushShowPrices(gen = this.generation): Promise<void> {
+    if (!this.lastLog.showPricesPending || !this.uid || this.stopped || !this.remote?.setShowPrices) return;
+    if (!this.deps.isOnline() || this.gate() !== 'open') return;
+    const on = this.lastLog.showPrices !== false;
+    const r = await this.remote.setShowPrices(this.uid, on);
+    if (this.stale(gen) || r !== 'ok') return;
+    await this.updateLog((l) => {
+      // A newer change made while this write ran stays pending.
+      if ((l.showPrices !== false) === on) delete l.showPricesPending;
+    }, gen);
+  }
+
+  /** SYNC-187 (c): the account document's switch into the log, unless this device has a change not written yet. */
+  private static readShowPrices(l: StoredSyncLog, account: AccountDoc | null): void {
+    if (l.showPricesPending) return;
+    if (account?.showPrices === false) l.showPrices = false;
+    else delete l.showPrices;
   }
 
   /**
@@ -384,7 +447,24 @@ export class SyncEngine {
     if (this.paused) return { kind: 'paused', pendingCount: pending };
     if (this.problem) return { kind: 'error', message: this.problem.message, pendingCount: pending };
     if (this.syncing) return { kind: 'syncing', pendingCount: pending };
+    const rejected = this.rejectedMessage();
+    if (rejected) return { kind: 'error', message: rejected, pendingCount: pending, refused: true };
     return { kind: 'synced', at: this.lastLog.lastSyncAt ?? this.deps.now(), pendingCount: pending };
+  }
+
+  /**
+   * SYNC-118 / SYNC-124 (H-1554): what the status says while a refused change waits; worked out from the stored log, so it
+   * stays after a reload and after other documents sync. Null when nothing waits.
+   */
+  private rejectedMessage(): string | null {
+    const waiting = waitingRejected(this.lastLog);
+    if (waiting.some((r) => r.tooLarge)) return MESSAGES.tooLarge;
+    const labels = [
+      ...waiting.flatMap((r) => (r.list === 'decks' ? [`decks (${this.deckNames.get(r.key) ?? 'a deck'})`] : [])),
+      ...waiting.flatMap((r) => (r.list === 'decks' ? [] : [LIST_LABEL[r.list]])),
+      ...(this.accountDenied ? ['account'] : []),
+    ];
+    return labels.length ? `Some data couldn't be synced: ${[...new Set(labels)].join(', ')}.` : null;
   }
 
   /**
@@ -508,13 +588,16 @@ export class SyncEngine {
     }
   }
 
-  /** Sync now (SYNC-040, SYNC-043): pull, merge, push. */
-  async syncNow(): Promise<void> {
+  /**
+   * Sync now (SYNC-040, SYNC-043): pull, merge, push. `retryRejected` only when the user pressed Sync now (account menu or
+   * Sign out dialog): rejected items are sent again (SYNC-118). Every other caller leaves them waiting.
+   */
+  async syncNow(opts: { retryRejected?: boolean } = {}): Promise<void> {
     if (!this.uid || this.stopped || this.deleting || this.deletionPending) return;
     await this.guard(async () => {
       if (await this.firstSyncIncomplete()) return this.firstSignIn(this.uid!);
       const ok = await this.pullAndMerge();
-      if (ok) await this.pushPending();
+      if (ok) await this.pushPending({ pulled: true, retryRejected: opts.retryRejected });
     });
     // SPEC-012 LOG-084 (b): the account check is done (or failed: the cached value counts).
     if (this.uid && !this.stopped) this.deps.onSessionSynced?.();
@@ -563,20 +646,23 @@ export class SyncEngine {
   private majorSync(): Promise<void> {
     return this.guard(async () => {
       if (await this.firstSyncIncomplete()) return;
-      if (await this.pullAndMerge()) await this.pushPending();
+      if (await this.pullAndMerge()) await this.pushPending({ pulled: true });
     });
   }
 
-  /** Push now (tab hidden, SYNC-043), preceded by a pull when the last one is older than 60 s. */
+  /**
+   * Push now (tab hidden, SYNC-043), preceded by a pull when the last one is older than 60 s, and always when the push
+   * would carry a mark relabel (SYNC-189 (b)): a relabel has no new change time, so it must never go out blind.
+   */
   async flush(): Promise<void> {
     if (!this.uid || this.stopped || this.deleting || this.deletionPending) return;
     this.cancelPushTimer();
     await this.guard(async () => {
       if (await this.firstSyncIncomplete()) return this.firstSignIn(this.uid!);
-      if (this.lastPullAt === null || this.deps.now() - this.lastPullAt > PULL_BEFORE_PUSH_MS) {
-        if (!(await this.pullAndMerge())) return;
-      }
-      await this.pushPending();
+      const due = this.lastPullAt === null || this.deps.now() - this.lastPullAt > PULL_BEFORE_PUSH_MS;
+      const pulled = due || hasRelabels((await this.deps.queue.run(() => this.snapshot())).log, this.loadRetryOwed);
+      if (pulled && !(await this.pullAndMerge())) return;
+      await this.pushPending({ pulled });
     });
   }
 
@@ -772,6 +858,7 @@ export class SyncEngine {
     // SYNC-156: the header shows the name as soon as the account document has been read (SYNC-150 e).
     await this.updateLog((l) => {
       l.username = account?.username ?? null;
+      SyncEngine.readShowPrices(l, account);
     }, gen);
     if (this.stale(gen)) return;
     this.emit();
@@ -886,9 +973,10 @@ export class SyncEngine {
       this.accountChecked = true;
       const acct = pulled.account as AccountDoc;
       // SYNC-156: the account check refreshes the cached username (another device may have changed it).
-      if ((log.username ?? null) !== (acct.username ?? null)) {
+      if ((log.username ?? null) !== (acct.username ?? null) || (!log.showPricesPending && (log.showPrices !== false) !== (acct.showPrices !== false))) {
         await this.updateLog((l) => {
           l.username = acct.username ?? null;
+          SyncEngine.readShowPrices(l, acct); // SYNC-187 (c)
         }, gen);
       }
       this.checkReleased(uid, acct);
@@ -904,11 +992,15 @@ export class SyncEngine {
         // account once (SYNC-012), unless another device already wrote this same build.
         await this.updateLog((l) => {
           l.rejected = [];
+          delete l.rejectedTooLarge;
           l.pending.account = acct.lastClientVersion !== this.deps.appVersion;
           l.lastBuild = this.deps.appVersion;
         }, gen);
       }
     }
+    // SYNC-187 (e) (H-1513): a switch change made offline (or before the account check) is written at the next sync.
+    if (this.accountChecked) await this.flushShowPrices(gen);
+    if (this.stale(gen)) return false;
     this.clockCheck(pulled);
     const merged = await this.deps.queue.run(async () => {
       if (this.stale(gen)) return null;
@@ -948,7 +1040,9 @@ export class SyncEngine {
   }
 
   /** Push (SYNC-043). Returns true when every planned document was written. */
-  private async pushPending(extra: { accountOnly?: NonNullable<PushChanges['account']> } = {}): Promise<boolean> {
+  private async pushPending(
+    extra: { accountOnly?: NonNullable<PushChanges['account']>; pulled?: boolean; retryRejected?: boolean } = {},
+  ): Promise<boolean> {
     if (this.deletionPending) return false;
     const uid = this.uid!;
     const gen = this.generation;
@@ -970,12 +1064,20 @@ export class SyncEngine {
                   ...(seen ? { lastSeenRelease: seen } : {}),
                 }
               : undefined;
-          return planPush(snap.local, log, { now, readOnly: [...this.readOnlyAreas], account });
+          return planPush(snap.local, log, {
+            now,
+            readOnly: [...this.readOnlyAreas],
+            account,
+            retryRejected: extra.retryRejected || this.loadRetryOwed,
+            skipRelabels: !extra.pulled,
+          });
         });
     this.scheduleUndoWindow();
     this.warnCollectionSize(plan);
     if (plan.tooLarge.length) this.setProblem('too-large', MESSAGES.tooLarge);
+    else if (this.problem?.kind === 'too-large' && !extra.accountOnly) this.problem = null;
     if (plan.empty) {
+      if (!extra.accountOnly) this.loadRetryOwed = false; // nothing was waiting
       this.emit();
       return plan.tooLarge.length === 0;
     }
@@ -991,17 +1093,20 @@ export class SyncEngine {
     for (const [ref, r] of Object.entries(outcome)) if (r === 'ok') this.writeTimes.set(ref, now);
     await this.deps.queue.run(async () => {
       if (this.stale(gen)) return;
-      const log = await this.loadLog();
-      await this.saveLog(applyPushSuccess(log, plan, outcome));
+      const { local, log } = await this.snapshot();
+      await this.saveLog(applyPushSuccess(log, plan, outcome, local));
     });
     if (this.stale(gen)) return false;
+    const notReached: RemoteErrorCode[] = ['offline', 'quota', 'unconfirmed', 'unauthenticated'];
+    if (!extra.accountOnly && !Object.values(outcome).some((r) => r !== 'ok' && notReached.includes(r))) this.loadRetryOwed = false;
+    if (outcome['account'] !== undefined) this.accountDenied = outcome['account'] === 'permission-denied';
     return this.handleFailures(plan, outcome);
   }
 
   private async handleFailures(plan: PushPlan, outcome: PushOutcome): Promise<boolean> {
     const failed = Object.entries(outcome).filter(([, r]) => r !== 'ok') as [string, RemoteErrorCode][];
     if (!failed.length) {
-      if (this.problem?.kind === 'write' || this.problem?.kind === 'rejected') this.problem = null;
+      if (this.problem?.kind === 'write') this.problem = null;
       this.emit();
       return true;
     }
@@ -1038,6 +1143,7 @@ export class SyncEngine {
       }
       await this.updateLog((l) => {
         l.username = account.username ?? null; // SYNC-156: every read of the account document refreshes it
+        SyncEngine.readShowPrices(l, account); // SYNC-187 (c)
       });
       await this.refreshSeenRelease(account);
       // The account is there: a not-found document is simply gone, so the next write creates it.
@@ -1055,13 +1161,14 @@ export class SyncEngine {
       await this.updateLog((l) => {
         for (const ref of toReject) {
           for (const item of plan.items[ref] ?? []) {
+            if (itemTime(l, item.list, item.key) !== item.t) continue; // changed during the push: a new try (SYNC-118)
             const r = itemRef(item.list, item.key);
             if (!l.rejected.includes(r)) l.rejected.push(r);
+            const large = (l.rejectedTooLarge ?? []).filter((x) => x !== r);
+            l.rejectedTooLarge = outcome[ref] === 'too-large' ? [...large, r] : large;
           }
         }
       });
-      if (failed.some(([, c]) => c === 'too-large')) this.setProblem('too-large', MESSAGES.tooLarge);
-      else this.setProblem('rejected', `Some data couldn't be synced: ${await this.areaLabel(toReject)}.`);
     } else if (codes.has('unknown')) {
       this.setProblem('write', MESSAGES.writeFailed);
     }
@@ -1170,6 +1277,7 @@ export class SyncEngine {
     this.offline = false;
     this.paused = false;
     this.problem = null;
+    this.accountDenied = false;
     this.lastPullAt = null;
     this.deletionPending = false;
     this.firstSyncFailed = false;
@@ -1212,7 +1320,10 @@ export class SyncEngine {
     this.emit();
   }
 
-  /** Reads every local area and reconciles the log (SYNC-032, SYNC-033). Call inside the queue. */
+  /**
+   * Reads every local area and reconciles the log (SYNC-032, SYNC-033). Marks that can't be true are left out of the stored
+   * records too, the log first (SYNC-189 (a), SYNC-190). Call inside the queue.
+   */
   private async snapshot(): Promise<{ local: LocalSnapshot; log: StoredSyncLog }> {
     const read = async <T>(load: () => Promise<T | null>): Promise<T | null | 'unreadable'> => {
       try {
@@ -1221,24 +1332,35 @@ export class SyncEngine {
         return 'unreadable';
       }
     };
-    const collection = await read<StoredCollection>(() => this.deps.local.collection.load());
+    const rawCollection = await read<StoredCollection>(() => this.deps.local.collection.load());
     const tags = await read<StoredTags>(() => this.deps.local.tags.load());
     const locks = await read<AnyStoredLocks>(() => this.deps.local.locks.loadRaw());
-    const folders = await read<StoredFolders>(() => this.deps.local.folders.load());
+    const rawFolders = await read<StoredFolders>(() => this.deps.local.folders.load());
     const wishlist = await read<StoredWishlist>(() => this.deps.local.wishlist.load());
     const sharing = await read<StoredSharing>(() => this.deps.local.sharing.load());
-    const decks: UserDeck[] = await this.deps.local.decks.list();
+    const rawDecks: UserDeck[] = await this.deps.local.decks.list();
     const unreadableDecks = await this.deps.local.decks.unreadableIds();
     let log = await this.loadLog();
     const before = log;
-    if (collection !== 'unreadable') log = reconcileCollection(log, collection);
+    let collection = rawCollection;
+    if (rawCollection && rawCollection !== 'unreadable') ({ log, record: collection } = settleCollection(log, rawCollection));
     if (tags !== 'unreadable') log = reconcileTags(log, tags);
     if (locks !== 'unreadable') log = reconcileLocks(log, locks);
-    if (folders !== 'unreadable') log = reconcileFolders(log, folders);
+    let folders = rawFolders;
+    if (rawFolders && rawFolders !== 'unreadable') ({ log, record: folders } = settleFolders(log, rawFolders));
     if (wishlist !== 'unreadable') log = reconcileWishlist(log, wishlist);
     if (sharing !== 'unreadable') log = reconcileSharing(log, sharing);
-    log = reconcileDecks(log, decks, unreadableDecks, this.deps.now());
+    const settled = settleDecks(reconcileDecks(log, rawDecks, unreadableDecks, this.deps.now()), rawDecks);
+    const decks = settled.decks;
+    log = settled.log;
+    this.deckNames = new Map(decks.map((d) => [d.id, d.name]));
     if (log !== before) await this.saveLog(log);
+    const write = (area: string) => !this.readOnlyAreas.has(area);
+    if (collection && collection !== 'unreadable' && collection !== rawCollection && write('collection')) {
+      await this.deps.local.collection.save(collection);
+    }
+    if (folders && folders !== 'unreadable' && folders !== rawFolders && write('folders')) await this.deps.local.folders.save(folders);
+    for (const d of settled.cleaned) if (write(`deck:${d.id}`)) await this.deps.local.decks.put(d);
     const anyUnreadable =
       collection === 'unreadable' ||
       tags === 'unreadable' ||
@@ -1303,7 +1425,7 @@ export class SyncEngine {
     }
     const out = await hook(input);
     if (!out) return null;
-    if ((out.decks ?? []).some((d) => readOnly.has(`deck:${d.id}`))) return null;
+    if ([...(out.decks ?? []), ...(out.relabels?.decks ?? [])].some((d) => readOnly.has(`deck:${d.id}`))) return null;
     let log = await this.loadLog();
     if (out.folders) {
       log = stampFolders(log, out.folders, now);
@@ -1319,6 +1441,15 @@ export class SyncEngine {
       await this.deps.local.locks.putRaw(out.locks);
     }
     await this.saveLog(log);
+    if (out.relabels) {
+      const stored = { folders: await this.deps.local.folders.load(), decks: await this.deps.local.decks.list() };
+      const r = relabelRecords(log, stored, out.relabels);
+      if (r) {
+        await this.saveLog(r.log); // SYNC-189 (a): the log first
+        if (r.folders) await this.deps.local.folders.save(r.folders);
+        for (const d of r.decks) await this.deps.local.decks.put(d);
+      }
+    }
     return out.notice ?? null;
   }
 
@@ -1360,17 +1491,6 @@ export class SyncEngine {
         );
       }
     }
-  }
-
-  private async areaLabel(refs: string[]): Promise<string> {
-    const labels: string[] = [];
-    for (const ref of refs) {
-      if (ref.startsWith('deck:')) {
-        const deck = await this.deps.local.decks.get(ref.slice(5)).catch(() => null);
-        labels.push(`decks (${deck?.name ?? 'a deck'})`);
-      } else labels.push(ref === 'locks' ? 'locked decks' : ref);
-    }
-    return [...new Set(labels)].join(', ');
   }
 
   private schedulePush(ms: number): void {

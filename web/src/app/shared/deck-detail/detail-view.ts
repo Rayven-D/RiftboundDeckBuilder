@@ -456,6 +456,10 @@ export function duplicateDeck(deck: UserDeck, id: string, nowIso: string): UserD
     history: initialHistory('duplicated', nowIso, deck.name),
   };
   delete copy.forkedFrom; // DECK-143: a deck has at most one of duplicatedFrom / forkedFrom
+  // COPY-038 / COPY-108 (H-1521): the copy holds no copies of its own yet (and so no marked ones); it fills itself.
+  delete copy.copies;
+  delete copy.copyMarks;
+  delete copy.copiesUpdatedAt;
   return copy;
 }
 

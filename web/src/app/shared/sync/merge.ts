@@ -21,6 +21,7 @@ import {
 import {
   FullSyncLog,
   addPending,
+  addRelabel,
   canonicalJson,
   cloneLog,
   hashAssignment,
@@ -31,6 +32,7 @@ import {
   hashWishlistEntry,
   SHARING_HIDDEN_HASH,
   isoToMs,
+  keepPending,
   parseSharingLogKey,
   sharingLogKey,
   msToIso,
@@ -76,7 +78,9 @@ import {
   validWishlistEntryId,
 } from './validate';
 import { combineDuplicates } from '../storage/wishlist-entries';
+import { type CopyMarks, copyMarks, copyPlaceMarks } from '@shared/marks';
 import { finishRebase, rebasePulled } from './rebase';
+import { type DirtyMarks, cleanPulled } from './relabel';
 
 /**
  * SYNC-041…047, SYNC-060…077: merge pulled documents into the local records. Pure function of
@@ -178,6 +182,9 @@ export const deckFromDoc = (id: string, d: DeckDocLive): UserDeck => {
   if (d.history !== undefined) deck.history = d.history;
   if (d.importRemovedLines !== undefined) deck.importRemovedLines = d.importRemovedLines;
   if (d.copies !== undefined) deck.copies = structuredClone(d.copies);
+  // SYNC-018 (h) v0.40 (H-1521): the deck's marked copies; never `{}`.
+  const marks = copyPlaceMarks(d.copyMarks);
+  if (marks) deck.copyMarks = marks;
   if (d.copiesUpdatedAt !== undefined) deck.copiesUpdatedAt = msToIso(d.copiesUpdatedAt);
   return deck;
 };
@@ -209,6 +216,9 @@ export const deckToDoc = (d: UserDeck): DeckDocLive => {
   if (d.importRemovedLines !== undefined) doc.importRemovedLines = d.importRemovedLines;
   // SYNC-018 (a) v0.22: an empty `copies` is the same as none (COPY-101: absent = holds nothing).
   if (d.copies !== undefined && Object.keys(d.copies).length) doc.copies = structuredClone(d.copies);
+  // SYNC-018 (h) v0.40 (H-1521): written with `copies` in the same set(); absent when no copy is marked.
+  const marks = doc.copies ? copyPlaceMarks(d.copyMarks) : undefined;
+  if (marks) doc.copyMarks = marks;
   if (d.copiesUpdatedAt !== undefined) doc.copiesUpdatedAt = isoToMs(d.copiesUpdatedAt);
   return doc;
 };
@@ -220,7 +230,11 @@ const addCloudDoc = (log: StoredSyncLog, ref: string) => {
 };
 /** An empty `copies` and a missing one are the same deck (COPY-101). */
 const sameDeck = (a: UserDeck, b: UserDeck) => {
-  const norm = (d: UserDeck) => (d.copies && !Object.keys(d.copies).length ? { ...d, copies: undefined } : d);
+  const norm = (d: UserDeck) => ({
+    ...d,
+    copies: d.copies && !Object.keys(d.copies).length ? undefined : d.copies,
+    copyMarks: copyPlaceMarks(d.copyMarks),
+  });
   return canonicalJson(norm(a)) === canonicalJson(norm(b));
 };
 
@@ -228,16 +242,19 @@ const sameDeck = (a: UserDeck, b: UserDeck) => {
  * SPEC-019 TRADE-106 / TRADE-107 (H-881): the trade receipts are rebased first (`rebasePulled`: the device's value plus
  * the trade's delta, stamped and pending, for every item a trade wrote that this device also changed), then the normal
  * per-item merge runs on the rebased records, then the rebased records are written and the locked decks a trade left
- * short are unlocked (`finishRebase`).
+ * short are unlocked (`finishRebase`). Marks that can't be true are left out of the pulled items first (`cleanPulled`,
+ * SYNC-190): they never make an item invalid.
  */
-export function mergePulled(input: MergeInput): MergeResult {
+export function mergePulled(raw: MergeInput): MergeResult {
+  const { pulled, dirty } = cleanPulled(raw.pulled);
+  const input: MergeInput = { ...raw, pulled };
   const pre = rebasePulled(input);
-  const result = mergeDocs({ ...input, local: pre.local, log: pre.log });
+  const result = mergeDocs({ ...input, local: pre.local, log: pre.log }, dirty);
   finishRebase(result, pre, input);
   return result;
 }
 
-function mergeDocs(input: MergeInput): MergeResult {
+function mergeDocs(input: MergeInput, dirty: DirtyMarks): MergeResult {
   const { local, pulled, now, absentMeansDeleted } = input;
   const log = cloneLog(input.log);
   const result: MergeResult = { decksPut: [], decksDelete: [], log, notices: [], invalid: false, newerSchema: [] };
@@ -265,7 +282,7 @@ function mergeDocs(input: MergeInput): MergeResult {
     const localT = mine ? deckChangeTime(mine) : tomb ? tomb.deletedAt : -Infinity;
     const docT = docChangeTime(doc);
     if (docT < localT) {
-      addPending(log, 'decks', id); // local won (SYNC-042)
+      keepPending(log, 'decks', id); // local won (SYNC-042)
       continue;
     }
     removePending(log, 'decks', id);
@@ -287,6 +304,7 @@ function mergeDocs(input: MergeInput): MergeResult {
       }
       delete log.deckTombstones[id];
       log.knownDecks[id] = docT;
+      if (dirty.decks.has(id)) addRelabel(log, 'decks', id); // SYNC-190 (c): the cloud gets the cleaned deck
     }
   }
   if (pulled.fullRead && absentMeansDeleted) {
@@ -321,7 +339,7 @@ function mergeDocs(input: MergeInput): MergeResult {
         }
         const e = log.cards[k];
         if (c.t < (e?.t ?? -Infinity)) {
-          addPending(log, 'cards', k);
+          keepPending(log, 'cards', k);
           continue;
         }
         const value = c.q > 0 ? cardFromCloud(c) : undefined;
@@ -333,6 +351,7 @@ function mergeDocs(input: MergeInput): MergeResult {
         log.cards[k] = { t: c.t, deleted: !value, h: value ? hashCard(value) : '' };
         removePending(log, 'cards', k);
         unreject(log, 'cards', k);
+        if (dirty.cards.has(k)) addRelabel(log, 'cards', k); // SYNC-190 (c)
       }
       if (absentMeansDeleted) {
         for (const k of Object.keys(log.cards)) {
@@ -375,7 +394,7 @@ function mergeDocs(input: MergeInput): MergeResult {
     const doc = pulled.folders;
     if (doc.schemaVersion > KNOWN_DOC_SCHEMA) result.newerSchema.push('folders');
     else {
-      const merged = mergeFolders(localFolders, doc, log, absentMeansDeleted, now, result);
+      const merged = mergeFolders(localFolders, doc, log, absentMeansDeleted, now, result, dirty);
       if (merged) {
         result.folders = { ...merged, updatedAt: iso };
         log.recordUpdatedAt.folders = iso;
@@ -598,11 +617,17 @@ function mergeFolders(
   absentMeansDeleted: boolean,
   now: Ms,
   result: MergeResult,
+  dirty: DirtyMarks,
 ): StoredFolders | null {
   const folders = new Map<string, Folder>((local?.folders ?? []).map((f) => [f.id, f]));
-  const places = new Map<string, Record<CopyKey, number>>();
+  // SYNC-020 v0.40 (H-1521): a placement's value is its counts and its marks.
+  const places = new Map<string, { c: Record<CopyKey, number>; m?: CopyMarks }>();
   for (const [folderId, cards] of Object.entries(local?.placements ?? {})) {
-    for (const [cardKey, c] of Object.entries(cards)) if (Object.keys(c).length) places.set(placementKey(folderId, cardKey), c);
+    for (const [cardKey, c] of Object.entries(cards)) {
+      if (!Object.keys(c).length) continue;
+      const m = copyMarks(local?.placementMarks?.[folderId]?.[cardKey]);
+      places.set(placementKey(folderId, cardKey), m ? { c, m } : { c });
+    }
   }
   let changed = false;
   addCloudDoc(log, 'folders');
@@ -646,18 +671,20 @@ function mergeFolders(
     }
     const e = log.placements[key];
     if (cp.t < (e?.t ?? -Infinity)) {
-      addPending(log, 'placements', key);
+      keepPending(log, 'placements', key);
       continue;
     }
-    const value = Object.keys(cp.c).length ? { ...cp.c } : undefined;
+    const m = copyMarks(cp.m);
+    const value = Object.keys(cp.c).length ? (m ? { c: { ...cp.c }, m } : { c: { ...cp.c } }) : undefined;
     if (canonicalJson(places.get(key)) !== canonicalJson(value)) {
       if (value) places.set(key, value);
       else places.delete(key);
       changed = true;
     }
-    log.placements[key] = { t: cp.t, deleted: !value, h: value ? hashPlacement(value) : '' };
+    log.placements[key] = { t: cp.t, deleted: !value, h: value ? hashPlacement(value.c, value.m) : '' };
     removePending(log, 'placements', key);
     unreject(log, 'placements', key);
+    if (dirty.placements.has(key)) addRelabel(log, 'placements', key); // SYNC-190 (c)
   }
 
   if (absentMeansDeleted) {
@@ -695,15 +722,18 @@ function mergeFolders(
 
   if (!changed && local) return null;
   const placements: StoredFolders['placements'] = {};
-  for (const [key, c] of places) {
+  const placementMarks: NonNullable<StoredFolders['placementMarks']> = {};
+  for (const [key, v] of places) {
     const { folderId, cardKey } = parsePlacementKey(key);
-    (placements[folderId] ??= {})[cardKey] = c;
+    (placements[folderId] ??= {})[cardKey] = v.c;
+    if (v.m) (placementMarks[folderId] ??= {})[cardKey] = v.m;
   }
   return {
     schemaVersion: 1,
     updatedAt: local?.updatedAt ?? msToIso(now),
     folders: [...folders.values()],
     placements,
+    ...(Object.keys(placementMarks).length ? { placementMarks } : {}),
     copiesMigratedAt,
   };
 }

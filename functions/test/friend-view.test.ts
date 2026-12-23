@@ -177,6 +177,28 @@ describe('FRND-050…057 / FRND-062 what a friend sees', () => {
     }
   });
 
+  it('FRND-062 v0.3.4 / AC 29 (H-1521) no marks: the collection m, a placement m and a deck copyMarks never reach the friend', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid);
+    const state = db().collection('users').doc(b.uid).collection('state');
+    // 1 foil Ion Arc in Card Inbox and 1 in Jinx Aggro; 2 foil Gust in the Trade binder (SPEC-015 COPY-108).
+    await state.doc('collection').update({
+      'cards.ion arc': { q: 3, t: 2, p: { 'OGN-012': 3 }, m: { 'OGN-012': { f: 2 } } },
+      'cards.gust': { q: 5, t: 2, p: { 'OGN-020': 5 }, m: { 'OGN-020': { f: 1, p: 1 } } },
+    });
+    await state.doc('folders').update({ [`placements.${BINDER}|gust`]: { c: { 'OGN-020': 4 }, t: 2, m: { 'OGN-020': { f: 1, p: 1 } } } });
+    await db().collection('users').doc(b.uid).collection('decks').doc(JINX).update({ copyMarks: { 'ion arc': { 'OGN-012': { f: 1 } } } });
+    const r = await view(a, b.uid);
+    expect(r.status).toBe(200);
+    const json = JSON.stringify(r.body.result);
+    expect(json).not.toMatch(/"m":|"copyMarks"|"marks"|"placementMarks"|"f":|"fp":/);
+    // The counts are unchanged by the marks (FRND-050).
+    const v = r.body.result!;
+    expect(v.collection['ion arc']).toEqual({ 'OGN-012': 3 });
+    expect(v.folders[0].placements).toEqual({ gust: { 'OGN-020': 4 } });
+    expect(v.decks[0].copies['ion arc']).toEqual({ 'OGN-012': 2 });
+  });
+
   it('FRND-041 / FRND-050 / FRND-052 / AC 9 hidden deck: Ion Arc ×1 (Card Inbox), the deck id and name are nowhere in the response', async () => {
     const { a, b } = await pair();
     await seedB(b.uid, { decks: [JINX] });

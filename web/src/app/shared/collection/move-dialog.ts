@@ -5,7 +5,8 @@ import { MatOption, MatSelect, MatSelectTrigger } from '@angular/material/select
 import type { CopyMove, PlaceRef } from '../../core/copies/types';
 import type { CardKey, CopyKey } from '../storage/records';
 import { Icon } from '../icon';
-import { copiesText } from './collection-view';
+import { MARK_WORD, copiesText } from './collection-view';
+import { type PlaceMark, PLACE_MARK_ORDER, kindCount, markedCount } from '@shared/marks';
 import type { MoveDestination, MoveSource } from './places-view';
 import { DialogShell } from '../dialog/dialog-shell';
 
@@ -19,6 +20,32 @@ export interface MoveItem {
   readonly name?: string;
   readonly code?: string;
   readonly max: number;
+  /** COPY-108 (c) (H-1514): the tile's kind; the move takes only copies of it. Absent = not split by marks. */
+  readonly mark?: PlaceMark;
+}
+
+/** COPY-108 (c) (H-1536): one Printing option, a (copy key, mark kind) pair the From place holds. */
+export interface MovePick {
+  /** The copy key for unmarked copies, else `<copy key>~<kind>`. */
+  readonly id: string;
+  readonly copyKey: CopyKey;
+  readonly mark: PlaceMark;
+  readonly count: number;
+}
+
+const pickId = (ck: CopyKey, mark: PlaceMark): string => (mark === 'n' ? ck : `${ck}~${mark}`);
+
+/** COPY-108 (c): the (copy key, mark kind) pairs a From place holds, each printing's kinds in the order n, f, p, fp. */
+export function movePicks(source: MoveSource | null): MovePick[] {
+  const out: MovePick[] = [];
+  for (const [ck, total] of source?.byKey ?? []) {
+    const m = source?.marks?.get(ck);
+    for (const mark of PLACE_MARK_ORDER) {
+      const count = kindCount(total, m, mark);
+      if (count > 0) out.push({ id: pickId(ck, mark), copyKey: ck, mark, count });
+    }
+  }
+  return out;
 }
 
 export interface MoveDialogData {
@@ -31,6 +58,8 @@ export interface MoveDialogData {
   readonly from: PlaceRef | null;
   /** The printing opened, preselected when the From place holds it. */
   readonly copyKey: CopyKey | null;
+  /** COPY-108 (c) (H-1536): the kind of the tile opened (`n` unmarked), preselected with `copyKey`; absent = `n`. */
+  readonly mark?: PlaceMark;
   printingLabel(ck: CopyKey): string;
   destinations(from: PlaceRef | null, picks: readonly { cardKey: CardKey; copyKey: CopyKey }[]): MoveDestination[];
   /** Select mode (COPY-024): several printings from one place; `cardName` is then unused. */
@@ -71,18 +100,19 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
               </mat-select>
             }
           </div>
-          @if (keys().length > 1) {
+          @if (picks().length > 1) {
+            <!-- COPY-108 (c) (H-1536): one option per (printing, mark kind) the From place holds. -->
             <div class="row">
               <span class="label" id="move-printing-label">Printing</span>
-              <mat-select class="select" aria-labelledby="move-printing-label" [value]="key()" (valueChange)="pickKey($event)">
-                @if (key(); as sk) {
+              <mat-select class="select" aria-labelledby="move-printing-label" [value]="current()?.id" (valueChange)="pickKey($event)">
+                @if (current(); as sk) {
                   <mat-select-trigger
-                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(sk) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(source()?.byKey?.get(sk) ?? 0) }}</span></span></mat-select-trigger
+                    ><span class="opt-row"><span class="opt-name">{{ pickLabel(sk) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(sk.count) }}</span></span></mat-select-trigger
                   >
                 }
-                @for (k of keys(); track k) {
-                  <mat-option [value]="k"
-                    ><span class="opt-row"><span class="opt-name">{{ data.printingLabel(k) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(source()?.byKey?.get(k) ?? 0) }}</span></span></mat-option
+                @for (k of picks(); track k.id) {
+                  <mat-option [value]="k.id"
+                    ><span class="opt-row"><span class="opt-name">{{ pickLabel(k) }}<span class="visually-hidden sr-zero">, </span></span><span class="opt-attr">{{ copies(k.count) }}</span></span></mat-option
                   >
                 }
               </mat-select>
@@ -332,22 +362,30 @@ export class MoveDialog {
 
   protected readonly sourceIndex = signal(this.initialSource());
   protected readonly source = computed(() => this.data.sources[this.sourceIndex()] ?? null);
-  protected readonly keys = computed(() => [...(this.source()?.byKey.keys() ?? [])]);
-  protected readonly key = signal<CopyKey | null>(null);
+  protected readonly picks = computed(() => movePicks(this.source()));
+  /** The picked option id (null = the opened tile's printing and kind). */
+  protected readonly key = signal<string | null>(null);
   protected readonly count = signal(1);
   protected readonly counts = signal<number[]>(this.data.items?.map((i) => i.max) ?? []);
   protected readonly to = signal<string | null>(null);
   protected readonly status = signal('');
 
-  protected readonly fromCount = computed(() => {
-    const k = this.currentKey();
-    return k ? (this.source()?.byKey.get(k) ?? 0) : 0;
-  });
-  private readonly currentKey = computed(() => {
+  /** COPY-108 (c): the stepper's maximum is the copies of the picked kind in From. */
+  protected readonly fromCount = computed(() => this.current()?.count ?? 0);
+  /** The picked (copy key, kind): the user's pick, else the opened tile's printing and kind, else its printing, else the first. */
+  protected readonly current = computed((): MovePick | null => {
+    const picks = this.picks();
     const k = this.key();
-    const keys = this.keys();
-    return k && keys.includes(k) ? k : (keys.includes(this.data.copyKey ?? '') ? this.data.copyKey : keys[0]) ?? null;
+    const ck = this.data.copyKey ?? '';
+    return (
+      (k ? picks.find((p) => p.id === k) : undefined) ??
+      picks.find((p) => p.id === pickId(ck, this.data.mark ?? 'n')) ??
+      picks.find((p) => p.copyKey === ck) ??
+      picks[0] ??
+      null
+    );
   });
+  private readonly currentKey = computed(() => this.current()?.copyKey ?? null);
   protected readonly dests = computed(() => {
     const from = this.multi ? this.data.from : (this.source()?.place ?? null);
     const picks = this.multi
@@ -387,7 +425,13 @@ export class MoveDialog {
     this.count.set(1);
   }
 
-  protected pickKey(k: CopyKey): void {
+  /** "OGN-007a Alt art Foil" (COPY-108 (c): the printing label plus "Foil", "Promo" or "Promo foil"). */
+  protected pickLabel(p: MovePick): string {
+    const label = this.data.printingLabel(p.copyKey);
+    return p.mark === 'n' ? label : `${label} ${MARK_WORD[p.mark]}`;
+  }
+
+  protected pickKey(k: string): void {
     this.key.set(k);
     this.to.set(null);
     this.count.set(1);
@@ -427,13 +471,17 @@ export class MoveDialog {
       // RJ 2026-12-10: null From (Master, In decks): the page takes the copies from where they are (spreadMoves).
       const from: PlaceRef = this.data.from ?? { kind: 'none' };
       this.ref.close(
-        this.data.items!.map((it, i) => ({ cardKey: it.cardKey, copyKey: it.copyKey, count: this.counts()[i], from, to: d.place })).filter((m) => m.count > 0),
+        this.data.items!
+          .map((it, i): CopyMove => ({ cardKey: it.cardKey, copyKey: it.copyKey, ...(it.mark ? { mark: it.mark } : {}), count: this.counts()[i], from, to: d.place }))
+          .filter((m) => m.count > 0),
       );
       return;
     }
     const src = this.source();
-    const k = this.currentKey();
-    if (!src || !k) return;
-    this.ref.close([{ cardKey: this.data.cardKey, copyKey: k, count: Math.min(this.count(), this.max()), from: src.place, to: d.place }]);
+    const p = this.current();
+    if (!src || !p) return;
+    // COPY-108 (c): the move carries its kind when From holds marked copies of that printing (else every copy is unmarked).
+    const mark = p.mark !== 'n' || markedCount(src.marks?.get(p.copyKey)) > 0 ? { mark: p.mark } : {};
+    this.ref.close([{ cardKey: this.data.cardKey, copyKey: p.copyKey, ...mark, count: Math.min(this.count(), this.max()), from: src.place, to: d.place }]);
   }
 }

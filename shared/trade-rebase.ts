@@ -7,7 +7,7 @@
 // Values are in the stored (cloud) shapes of SPEC-010, times in ms: a card `{ q, p }` (SYNC-013), a placement's copy
 // counts `c` (SYNC-020), a deck's `copies` (SYNC-018 (a), COPY-101) and a live wishlist entry (SYNC-021). `null` is
 // "no live value" (absent, or a tombstone). This file never reads a clock: the caller passes `now`.
-import { type CopyMarks, type MarkCounts, applyMarksDelta, clampMarks } from './marks';
+import { type CopyMarks, type MarkCounts, type PlaceMarks, applyMarksDelta, clampMarks, clampToCounts } from './marks';
 import { capFromDecks, ownedCopies, type PlanWishLive } from './trade-plan';
 import type { TradeDeltas, TradeReceipt } from './trades';
 
@@ -17,7 +17,7 @@ export const REBASE_KINDS: readonly RebaseKind[] = ['cards', 'placements', 'deck
 
 /**
  * TRADE-106's cases: (a) pending on this device → rebase; (b) the cloud carries the receipt's stamp S → normal merge;
- * (c) the cloud holds this device's own last push (a blind push over the trade) → rebase; (d) another device wrote the
+ * (c) the cloud holds this device's own last push (a blind push over the trade; same change time) → rebase; (d) another device wrote the
  * item after S → normal merge (that device rebases).
  */
 export type RebaseCase = 'a' | 'b' | 'c' | 'd';
@@ -59,11 +59,18 @@ export interface RebaseLocal {
   wishlist: Record<string, WishValue>;
   /** SPEC-005 OWN-005 Decks list order (most recent first), for the WISH-043 cap. */
   deckOrder: readonly string[];
+  /** v0.1.22 (SPEC-015 COPY-108, H-1521): each placement's marks (`m`), per placement key; absent = none. */
+  placementMarks?: Record<string, CopyMarks>;
+  /** v0.1.22 (H-1521): each live deck's `copyMarks`; absent = none. */
+  deckMarks?: Record<string, PlaceMarks>;
 }
 
 /** The device's sync log, as the rule needs it (SYNC-030…035). */
 export interface RebaseLog {
-  /** Keys pending on this device, per kind (decks: deck ids, tombstones included). */
+  /**
+   * Keys pending on this device, per kind (decks: deck ids, tombstones included). Without the items that wait only as a
+   * mark relabel (SYNC-189 (e), v0.1.24): a relabel is not an edit.
+   */
   pending: Record<RebaseKind, readonly string[]>;
   /**
    * The log's stamp per key (cards, placements, wishlist: `{ t, h }`; decks: `{ t: knownDecks[id], h: '' }`). After a
@@ -87,6 +94,11 @@ export type RebaseReceipt = Pick<TradeReceipt<number>, 'tradeId' | 'stamp' | 'do
 export interface Rebased<V> {
   value: V | null;
   t: number;
+  /**
+   * v0.1.22 (H-1521): for a placement, its marks after the delta (`CopyMarks`); for a deck, its `copyMarks`
+   * (`PlaceMarks`); absent = none marked. Clamped to the rebased counts (TRADE-106).
+   */
+  marks?: CopyMarks | PlaceMarks;
 }
 
 export interface RebaseResult {
@@ -106,13 +118,14 @@ const nextStamp = (now: number, previous: number | undefined): number =>
 
 /**
  * TRADE-106 (a) to (d) for one item. `pending` wins first; then the receipt's stamp in the cloud; then the cloud being
- * this device's own last push (same stamp and hash as the log's entry); otherwise another device wrote it after S.
+ * this device's own last push (the log's change time; v0.1.24: the hash is not compared, because a mark relabel keeps the
+ * time, SYNC-189); otherwise another device wrote it after S.
  */
 export function rebaseCase(item: { pending: boolean; cloud: Stamp | undefined; log: Stamp | undefined }, stamp: number): RebaseCase {
   if (item.pending) return 'a';
   if (item.cloud === undefined) return 'd';
   if (item.cloud.t === stamp) return 'b';
-  if (item.log !== undefined && item.log.t === item.cloud.t && item.log.h === item.cloud.h) return 'c';
+  if (item.log !== undefined && item.log.t === item.cloud.t) return 'c';
   return 'd';
 }
 
@@ -163,6 +176,32 @@ export function applyDeckCopiesDelta(v: DeckCopiesValue | null, d: Record<string
 }
 
 /**
+ * TRADE-106 v0.1.22 (H-1521): a placement's marks plus the signed mark delta, kept within the rebased counts `c` (a
+ * mark count ≤ 0 is removed; where f + p + fp is above the count, `f`, then `p`, then `fp` are lowered).
+ */
+export function applyPlacementMarksDelta(
+  m: CopyMarks | undefined,
+  d: Record<string, MarkCounts> | undefined,
+  c: CopiesValue | null,
+): CopyMarks | undefined {
+  return c ? clampToCounts(applyMarksDelta(m, d), c) : undefined;
+}
+
+/** TRADE-106 v0.1.22 (H-1521): a deck's `copyMarks` plus the signed delta, per card, kept within the rebased `copies`. */
+export function applyDeckMarksDelta(
+  m: PlaceMarks | undefined,
+  d: Record<string, Record<string, MarkCounts>> | undefined,
+  copies: DeckCopiesValue,
+): PlaceMarks | undefined {
+  const out: PlaceMarks = {};
+  for (const k of new Set([...Object.keys(m ?? {}), ...Object.keys(d ?? {})])) {
+    const v = clampToCounts(applyMarksDelta(m?.[k], d?.[k]), copies[k] ?? {});
+    if (v) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
  * TRADE-106: a wishlist entry's `want` plus the signed delta (the `removed` flag is display data only); `want` ≤ 0 is the
  * tombstone (`null`); `fromDecks` is capped by WISH-043 (decks gone from `deckOrder` dropped, then lowered from the
  * least recently updated deck). A local tombstone (`null`) stays deleted.
@@ -198,10 +237,14 @@ export function rebaseOnReceipt(local: RebaseLocal, cloud: RebaseCloud, log: Reb
       if (kind === 'cards') {
         result.rebased.cards[key] = { value: applyCardDelta(local.cards[key] ?? null, deltas.cards[key]), t };
       } else if (kind === 'placements') {
-        result.rebased.placements[key] = { value: applyCopiesDelta(local.placements[key] ?? null, deltas.placements[key]), t };
+        const value = applyCopiesDelta(local.placements[key] ?? null, deltas.placements[key]);
+        const marks = applyPlacementMarksDelta(local.placementMarks?.[key], deltas.placementMarks?.[key], value);
+        result.rebased.placements[key] = { value, t, ...(marks ? { marks } : {}) };
       } else if (kind === 'decks') {
         const mine = local.decks[key];
-        result.rebased.decks[key] = { value: mine ? applyDeckCopiesDelta(mine, deltas.decks[key]) : null, t };
+        const value = mine ? applyDeckCopiesDelta(mine, deltas.decks[key]) : null;
+        const marks = value ? applyDeckMarksDelta(local.deckMarks?.[key], deltas.deckMarks?.[key], value) : undefined;
+        result.rebased.decks[key] = { value, t, ...(marks ? { marks } : {}) };
       } else {
         result.rebased.wishlist[key] = { value: applyWishDelta(local.wishlist[key] ?? null, deltas.wishlist[key], local.deckOrder), t };
       }

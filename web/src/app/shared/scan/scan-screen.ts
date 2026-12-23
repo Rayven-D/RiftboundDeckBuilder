@@ -1,4 +1,6 @@
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
+import { CardPrice, PriceAttribution } from '../prices/card-price';
+import { PriceData } from '../../core/prices/price-data';
 import { injectNotices } from '../notice/notice-snack-bar';
 import { NOTICE_POSITION } from '../sync/notice';
 import {
@@ -150,7 +152,7 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CountBadge],
+  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, CountBadge, PriceAttribution],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss'],
   host: {
@@ -330,8 +332,10 @@ export class ScanScreen {
   private ringTimer: ReturnType<typeof setTimeout> | undefined;
   private result: ScanScreenResult | undefined;
   private readonly sheet: CardSheet;
+  private readonly prices = inject(PriceData);
 
   constructor() {
+    this.prices.want({ scanScreen: true }); // SCAN-108 (g) / PRICE-112: one read when the screen opens, even just after a failed one; scanning never waits
     // SCAN-062: Close, Escape and Back ask "Discard your list?" on a non-empty list (Keep adding focused).
     this.sheet = new CardSheet(this.ref as MatDialogRef<unknown, unknown>, () => this.ref.close(this.result), {}, () => this.canClose());
     this.ref.disableClose = true;

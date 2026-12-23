@@ -8,7 +8,7 @@
  *
  * Pure types and small guards only: no Angular, no storage access.
  */
-import type { CopyMarks } from '@shared/marks';
+import type { CopyMarks, PlaceMarks } from '@shared/marks';
 import type { SharingMaps } from '@shared/sharing';
 
 export type CardKey = string;
@@ -193,6 +193,11 @@ export interface UserDeck {
   importRemovedLines?: string[];
   /** SPEC-015 COPY-101: the physical copies this deck holds, per card and copy key; absent = holds nothing. */
   copies?: CopyCounts;
+  /**
+   * SPEC-015 0.10 COPY-108 / SYNC-018 (h) (H-1521): the marked copies among `copies` (cardKey → copy key → f / p / fp);
+   * absent = every held copy unmarked. Decks ignore it for every count and view (COPY-108 (d)).
+   */
+  copyMarks?: PlaceMarks;
   /** SPEC-015 COPY-101: the last copies-only change (a move, an auto-fill release); never moves `updatedAt`. */
   copiesUpdatedAt?: IsoDateTime;
   legend: DeckCard | null;
@@ -282,6 +287,11 @@ export interface StoredFolders {
   /** At most 100 (COPY-016). */
   folders: Folder[];
   placements: Record<FolderId, CopyCounts>;
+  /**
+   * SPEC-015 0.10 COPY-108 / SYNC-020 `m` (H-1521): each folder's marked copies (cardKey → copy key → f / p / fp);
+   * absent = none marked. Card Inbox's marks are the remainder, never stored.
+   */
+  placementMarks?: Record<FolderId, PlaceMarks>;
   /** COPY-090: set once by the copies migration; a device that sees it set never migrates. */
   copiesMigratedAt: IsoDateTime | null;
 }

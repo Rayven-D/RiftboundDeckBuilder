@@ -17,6 +17,8 @@ describe('statusText (SPEC-010 SYNC-084, SYNC-090)', () => {
     expect(statusText(withConnection({ kind: 'synced', at: 5, pendingCount: 0 }, false))).not.toMatch(/Synced/);
     const err = { kind: 'error', message: MESSAGES.deleteIncomplete, pendingCount: 0 } as const;
     expect(withConnection(err, false)).toBe(err);
+    const refused = { kind: 'error', message: "Some data couldn't be synced: folders.", pendingCount: 1, refused: true } as const;
+    expect(withConnection(refused, false)).toEqual({ kind: 'offline', pendingCount: 1 }); // SYNC-118: Offline comes first
     const paused = { kind: 'paused', pendingCount: 0 } as const;
     expect(withConnection(paused, false)).toBe(paused);
     const synced = { kind: 'synced', at: 5, pendingCount: 0 } as const;

@@ -471,6 +471,57 @@ describe('SYNC-112 field validation', () => {
     await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), copies }));
   });
 
+  it('SYNC-018 (h) / SYNC-112 v0.40 AC 130 (H-1521) a deck with copyMarks (a map beside copies) is allowed; other shapes are denied', async () => {
+    const a = db('uA');
+    const copies = { 'ion arc': { 'OGN-012/298': 2 } };
+    const copyMarks = { 'ion arc': { 'OGN-012/298': { f: 1 } } };
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks, copiesUpdatedAt: T })));
+    // Not a map, empty (SYNC-018 (h): an empty copyMarks is left out), or without copies.
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks: [] })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies, copyMarks: {} })));
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copyMarks })));
+    // A tombstone carries no copyMarks (SYNC-018).
+    await assertFails(setDoc(ref(a, `users/uA/decks/${DECK}`), { ...deckTombstone(), copyMarks }));
+  });
+
+  // SPEC-010 AC 131 (SYNC-112; H-1543), under the names the AC gives. Its own data: OGN-007 ×3 of printing OGN-007a, 1 foil.
+  const AC131 = { copies: { 'OGN-007': { 'OGN-007a': 3 } }, copyMarks: { 'OGN-007': { 'OGN-007a': { f: 1 } } } };
+  const many = <V>(n: number, v: V) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`card ${i}`, v]));
+  const writeDeck = (fields: Record<string, unknown>) => setDoc(ref(db('uA'), `users/uA/decks/${DECK}`), liveDeck(fields));
+
+  it('SPEC-010 AC 131 / SYNC-112 rules: live deck accepts copyMarks beside copies', async () => {
+    await assertSucceeds(writeDeck({ ...AC131, copiesUpdatedAt: T }));
+  });
+
+  it('SPEC-010 AC 134 / SYNC-189 (b) rules (H-1559): a mark relabel, an update of state/folders and a set() of the deck with unchanged change times, is allowed', async () => {
+    const a = db('uA');
+    const key = 'f_Bnd001|gust';
+    await assertSucceeds(setDoc(ref(a, 'users/uA/state/folders'), { ...foldersDoc(), placements: { [key]: { c: { 'OGN-169/298': 3 }, t: 1000 } } }));
+    await assertSucceeds(
+      updateDoc(ref(a, 'users/uA/state/folders'), 'updatedAt', T, 'syncedAt', serverTimestamp(), new FieldPath('placements', key), {
+        c: { 'OGN-169/298': 3 },
+        t: 1000,
+        m: { 'OGN-169/298': { f: 3 } },
+      }),
+    );
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ copies: AC131.copies, copiesUpdatedAt: T })));
+    await assertSucceeds(setDoc(ref(a, `users/uA/decks/${DECK}`), liveDeck({ ...AC131, copiesUpdatedAt: T })));
+  });
+
+  it('SPEC-010 AC 131 / SYNC-112 rules: live deck rejects copyMarks without copies', async () => {
+    await assertFails(writeDeck({ copyMarks: AC131.copyMarks }));
+  });
+
+  it('SPEC-010 AC 131 / SYNC-112 rules: live deck rejects an empty copyMarks', async () => {
+    await assertFails(writeDeck({ copies: AC131.copies, copyMarks: {}, copiesUpdatedAt: T }));
+  });
+
+  it('SPEC-010 AC 131 / SYNC-112 rules: live deck rejects copyMarks over 150 entries', async () => {
+    const copies = many(150, { 'OGN-007a': 1 });
+    await assertSucceeds(writeDeck({ copies, copyMarks: many(150, { 'OGN-007a': { f: 1 } }), copiesUpdatedAt: T }));
+    await assertFails(writeDeck({ copies, copyMarks: many(151, { 'OGN-007a': { f: 1 } }), copiesUpdatedAt: T }));
+  });
+
   it('SYNC-014 / SYNC-034 a FieldPath update with deleteField() is allowed', async () => {
     const a = db('uA');
     await assertSucceeds(
@@ -518,6 +569,40 @@ describe('SYNC-112 field validation', () => {
     const a = db('uA');
     await assertSucceeds(updateDoc(ref(a, 'users/uA'), { lastClientVersion: 'web-0.0.1', updatedAt: T, syncedAt: serverTimestamp() }));
     await assertFails(updateDoc(ref(a, 'users/uA'), { createdAt: Timestamp.now(), updatedAt: T, syncedAt: serverTimestamp() }));
+  });
+});
+
+describe('SYNC-187 (b) the account showPrices switch (H-1513; SPEC-021 PRICE-080)', () => {
+  const upd = (f: Firestore, fields: Record<string, unknown>) =>
+    updateDoc(ref(f, 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });
+
+  it('SYNC-187 (b) / PRICE-080: the owner may set showPrices to false or true, and remove it', async () => {
+    const a = db('uA');
+    await assertSucceeds(upd(a, { showPrices: false }));
+    await assertSucceeds(upd(a, { showPrices: true }));
+    await assertSucceeds(upd(a, { showPrices: deleteField() }));
+  });
+
+  it('SPEC-010 AC 132 / SYNC-187 (b): a non-bool showPrices ("no", "off", 0), another user writing it, and a create carrying it are denied', async () => {
+    await assertFails(upd(db('uA'), { showPrices: 'no' }));
+    await assertFails(upd(db('uA'), { showPrices: 'off' }));
+    await assertFails(upd(db('uA'), { showPrices: 0 }));
+    await assertFails(upd(db('uB'), { showPrices: false }));
+    await assertFails(
+      setDoc(ref(db('uC'), 'users/uC'), { schemaVersion: 1, createdAt: T, updatedAt: T, syncedAt: serverTimestamp(), lastClientVersion: 'web-1', showPrices: false }),
+    );
+  });
+});
+
+describe('SYNC-187 (b) with SYNC-188: both optional account fields in one update (H-1543)', () => {
+  const upd = (fields: Record<string, unknown>) =>
+    updateDoc(ref(db('uA'), 'users/uA'), { ...fields, updatedAt: T, syncedAt: serverTimestamp() });
+
+  it('SPEC-010 AC 129, AC 132: lastSeenRelease and showPrices in one update() are allowed and stored; a wrong type of either denies both', async () => {
+    await assertFails(upd({ lastSeenRelease: '1.0.0', showPrices: false }));
+    await assertFails(upd({ lastSeenRelease: '0.0.12', showPrices: 'no' }));
+    await assertSucceeds(upd({ lastSeenRelease: '0.0.12', showPrices: false }));
+    expect((await getDoc(ref(db('uA'), 'users/uA'))).data()).toMatchObject({ lastSeenRelease: '0.0.12', showPrices: false });
   });
 });
 

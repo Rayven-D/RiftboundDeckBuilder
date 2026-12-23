@@ -25,6 +25,7 @@ import {
   type WishValue,
 } from '@shared/trade-rebase';
 import { TRADE_RETENTION_MS } from '@shared/trades';
+import { type CopyMarks, type PlaceMarks, copyMarks, copyPlaceMarks } from '@shared/marks';
 import {
   StoredCollection,
   StoredDeckLocks,
@@ -45,6 +46,7 @@ import {
   hashCard,
   hashPlacement,
   hashWishlistEntry,
+  isRelabel,
   isoToMs,
   msToIso,
   unreject,
@@ -218,15 +220,30 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
     const { q, p, m } = cardToCloud(c, 0);
     rl.cards[k] = { q, p, ...(m ? { m } : {}) };
   }
+  rl.placementMarks = {};
+  rl.deckMarks = {};
   for (const [folderId, cards] of Object.entries(folders?.placements ?? {})) {
-    for (const [cardKey, c] of Object.entries(cards)) if (Object.keys(c).length) rl.placements[placementKey(folderId, cardKey)] = { ...c };
+    for (const [cardKey, c] of Object.entries(cards)) {
+      if (!Object.keys(c).length) continue;
+      const key = placementKey(folderId, cardKey);
+      rl.placements[key] = { ...c };
+      // TRADE-106 v0.1.22 (H-1521): the placement's marks rebase with it.
+      const m = copyMarks(folders?.placementMarks?.[folderId]?.[cardKey]);
+      if (m) rl.placementMarks[key] = m;
+    }
   }
-  for (const d of local.decks) rl.decks[d.id] = structuredClone(d.copies ?? {});
+  for (const d of local.decks) {
+    rl.decks[d.id] = structuredClone(d.copies ?? {});
+    const m = copyPlaceMarks(d.copyMarks);
+    if (m) rl.deckMarks[d.id] = m;
+  }
   for (const e of wishlist?.entries ?? []) rl.wishlist[e.id] = toWishValue(e);
   const stampsOf = (m: Record<string, { t: Ms; h: string; deleted: boolean }>) =>
     Object.fromEntries(Object.entries(m).map(([k, e]) => [k, logStamp(e)!]));
+  // SYNC-189 (e) / TRADE-106 (H-1559): an item that waits only as a mark relabel is not this device's edit.
+  const edits = (list: 'cards' | 'placements' | 'decks') => log.pending[list].filter((k) => !isRelabel(log, list, k));
   const rlog: RebaseLog = {
-    pending: { cards: log.pending.cards, placements: log.pending.placements, decks: log.pending.decks, wishlist: log.pending.wishlist },
+    pending: { cards: edits('cards'), placements: edits('placements'), decks: edits('decks'), wishlist: log.pending.wishlist },
     stamps: {
       cards: stampsOf(log.cards),
       placements: stampsOf(log.placements),
@@ -249,7 +266,7 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
     for (const key of wanted('placements')) {
       const p = pulled.folders?.placements?.[key];
       if (!validPlacement(key, p)) continue;
-      cloud.stamps.placements[key] = { t: p.t, h: Object.keys(p.c).length ? hashPlacement(p.c) : '' };
+      cloud.stamps.placements[key] = { t: p.t, h: Object.keys(p.c).length ? hashPlacement(p.c, p.m) : '' };
     }
   }
   if (refs.includes('wishlist')) {
@@ -304,29 +321,41 @@ function applyReceipt(input: MergeInput, pre: RebasePre, r: PendingReceipt, refs
   const placements = Object.entries(out.rebased.placements);
   if (placements.length && folders) {
     const next: StoredFolders = { ...folders, placements: structuredClone(folders.placements) };
-    for (const [key, { value, t }] of placements) {
+    const pm: NonNullable<StoredFolders['placementMarks']> = structuredClone(folders.placementMarks ?? {});
+    for (const [key, { value, t, marks }] of placements) {
       const { folderId, cardKey } = parsePlacementKey(key);
       if (value) (next.placements[folderId] ??= {})[cardKey] = value as CopiesValue;
       else if (next.placements[folderId]) {
         delete next.placements[folderId][cardKey];
         if (!Object.keys(next.placements[folderId]).length) delete next.placements[folderId];
       }
-      log.placements[key] = { t, deleted: !value, h: value ? hashPlacement(value) : '' };
+      // TRADE-106 v0.1.22 (H-1521): the rebased placement's marks.
+      const m = value ? (marks as CopyMarks | undefined) : undefined;
+      if (m) (pm[folderId] ??= {})[cardKey] = m;
+      else if (pm[folderId]) {
+        delete pm[folderId][cardKey];
+        if (!Object.keys(pm[folderId]).length) delete pm[folderId];
+      }
+      log.placements[key] = { t, deleted: !value, h: value ? hashPlacement(value, m) : '' };
       addPending(log, 'placements', key);
       unreject(log, 'placements', key);
     }
-    local.folders = next;
+    local.folders = { ...next, ...(Object.keys(pm).length ? { placementMarks: pm } : {}) };
+    if (!Object.keys(pm).length) delete (local.folders as StoredFolders).placementMarks;
     pre.touched.folders = true;
   }
 
   const decks = Object.entries(out.rebased.decks);
   if (decks.length) {
     const byId = new Map(local.decks.map((d) => [d.id, d]));
-    for (const [id, { value, t }] of decks) {
+    for (const [id, { value, t, marks }] of decks) {
       const mine = byId.get(id);
       if (mine && value) {
         const copiesUpdatedAt = msToIso(Math.max(t, deckChangeTime(mine) + 1));
-        byId.set(id, { ...mine, copies: value as DeckCopiesValue, copiesUpdatedAt });
+        const { copyMarks: _old, ...rest } = mine;
+        void _old;
+        const m = marks as PlaceMarks | undefined;
+        byId.set(id, { ...rest, copies: value as DeckCopiesValue, ...(m ? { copyMarks: m } : {}), copiesUpdatedAt });
         log.knownDecks[id] = isoToMs(copiesUpdatedAt);
         pre.touched.decks.add(id);
       } else if (!mine && log.deckTombstones[id] && out.cases[`decks:${id}`] === 'a') {

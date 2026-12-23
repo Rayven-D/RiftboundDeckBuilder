@@ -88,8 +88,8 @@ describe('H-960 SPEC-015 COPY-067 planImportFill (import fill, v0.4)', () => {
       ['Kennen Tempo', 1],
     ]); // Rakan Midrange takes 0 and isn't listed
     expect(plan.taken).toBe(3);
-    expect(plan.decks[0].moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 2, from: NONE, to: deckPlace(JINX) }]);
-    expect(plan.decks[1].moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: NONE, to: deckPlace(KENNEN) }]);
+    expect(plan.decks[0].moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 2, from: NONE, to: deckPlace(JINX) }]);
+    expect(plan.decks[1].moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: NONE, to: deckPlace(KENNEN) }]);
   });
 
   it('COPY-067 (b): equal createdAt falls back to id; never ordered by updatedAt', () => {
@@ -114,8 +114,8 @@ describe('H-960 SPEC-015 COPY-067 planImportFill (import fill, v0.4)', () => {
         deckName: 'Kennen Tempo',
         taken: 2,
         moves: [
-          { cardKey: ION, copyKey: 'OGN-012', count: 1, from: NONE, to: deckPlace(KENNEN) },
-          { cardKey: ION, copyKey: 'OGN-012', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(KENNEN) },
+          { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: NONE, to: deckPlace(KENNEN) },
+          { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(KENNEN) },
         ],
       },
     ]);
@@ -176,7 +176,7 @@ describe('H-960 SPEC-015 COPY-067 planImportFill (import fill, v0.4)', () => {
       }),
       ADDED_ION,
     );
-    expect(plan.decks.flatMap((d) => d.moves)).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: NONE, to: deckPlace(KENNEN) }]);
+    expect(plan.decks.flatMap((d) => d.moves)).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: NONE, to: deckPlace(KENNEN) }]);
   });
 
   it('COPY-067 AC 31 (i): no deck short, or no free copy of an added card, gives an empty plan', () => {

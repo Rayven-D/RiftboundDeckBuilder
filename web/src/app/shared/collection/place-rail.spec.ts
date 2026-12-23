@@ -19,7 +19,7 @@ const ROWS = [row('Master collection', { kind: 'master' }), row('Card Inbox', { 
   template: `<app-place-rail [rows]="rows" [active]="active()" [loading]="loading()" />`,
 })
 class Host {
-  rows = ROWS;
+  rows: RailRow[] = ROWS;
   active = signal<PlaceSel>({ kind: 'master' });
   loading = signal(false);
 }
@@ -49,5 +49,14 @@ describe('H-753 Collection rail motion and loading (Brief H-707 section 13)', ()
     expect(el.querySelectorAll('.place-link').length).toBe(2);
     expect(el.querySelectorAll('.bar').length).toBe(1);
     expect(el.querySelector('nav')!.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('PRICE-071 / AC 15 / COLL-138 (b): a total that includes copies with no price has the tooltip "2 copies with no price info"; another total has none', () => {
+    const f = TestBed.createComponent(Host);
+    f.componentInstance.rows = [{ ...ROWS[0], total: '$4.40' }, { ...ROWS[1], total: '$0.00', totalTooltip: '2 copies with no price info' }];
+    f.detectChanges();
+    const chips = [...(f.nativeElement as HTMLElement).querySelectorAll('.row-total .chip')];
+    expect(chips.map((c) => c.textContent!.trim())).toEqual(['$4.40', '$0.00']);
+    expect(chips.map((c) => c.getAttribute('title'))).toEqual([null, '2 copies with no price info']);
   });
 });

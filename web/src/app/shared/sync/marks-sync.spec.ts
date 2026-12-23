@@ -8,7 +8,7 @@ import type { StoredCollection } from '../storage/records';
 import { type LocalSnapshot, type MergeInput, mergePulled } from './merge';
 import { planPush } from './push-plan';
 import { stampCollection } from './stamp';
-import { emptySyncLog, hashCard } from './sync-log';
+import { emptySyncLog, hashCard, isRelabel } from './sync-log';
 import type { CollectionDoc } from './sync-types';
 import { validCard } from './validate';
 
@@ -82,29 +82,30 @@ describe('SPEC-010 AC 115: foil and promo marks sync with the card (SYNC-013, SY
     expect(r.collection!.cards['gust']).toStrictEqual(A_CARDS.gust);
   });
 
-  it('AC 115 / SYNC-047: a pulled card whose m is above its count is skipped with "Some account data couldn\'t be read."; the local card is unchanged', () => {
+  it('AC 115 / SYNC-190: a pulled card whose m is above its count is merged with its copies and no marks, is not invalid, and waits as a relabel with the same t', () => {
     const a = coll({ 'fury rune': { quantity: 1, byPrinting: { [P]: 1 } } });
     const log = stampCollection(emptySyncLog(), a, 10);
     const r = merge({
       local: snap({ collection: a }),
       log,
-      pulled: { decks: {}, fullRead: false, collection: cdoc({ 'fury rune': { q: 1, t: 20, p: { [P]: 1 }, m: { [P]: { f: 2 } } } }) },
+      pulled: { decks: {}, fullRead: false, collection: cdoc({ 'fury rune': { q: 2, t: 20, p: { [P]: 2 }, m: { [P]: { f: 3 } } } }) },
       absentMeansDeleted: false,
     });
-    expect(r.invalid).toBe(true);
-    expect(r.collection?.cards['fury rune'] ?? a.cards['fury rune']).toStrictEqual({ quantity: 1, byPrinting: { [P]: 1 } });
+    expect(r.invalid).toBe(false);
+    expect(r.collection!.cards['fury rune']).toStrictEqual({ quantity: 2, byPrinting: { [P]: 2 } });
+    expect(r.log.cards['fury rune']).toEqual({ t: 20, deleted: false, h: hashCard({ quantity: 2, byPrinting: { [P]: 2 } }) });
+    expect(r.log.pending.cards).toEqual(['fury rune']);
+    expect(isRelabel(r.log, 'cards', 'fury rune')).toBe(true);
   });
 
-  it('SYNC-047 v0.31: m with an unknown key, a count outside 1–9999, a printing key missing from p, or on a tombstone is invalid', () => {
+  it('SYNC-047 / SYNC-190 (b): marks alone never make a card invalid; a bad count still does', () => {
     const card = (m: unknown, q = 3, p: Record<string, number> = { [P]: 3 }) => ({ q, t: 1, p, m });
-    expect(validCard(card({ [P]: { f: 1 } }))).toBe(true);
-    expect(validCard(card(undefined))).toBe(true);
-    expect(validCard(card({ [P]: { g: 1 } }))).toBe(false);
-    expect(validCard(card({ [P]: { f: 0 } }))).toBe(false);
-    expect(validCard(card({ [P]: { f: 10000 } }, 9999, { [P]: 9999 }))).toBe(false);
-    expect(validCard(card({ 'OGN-007/298': { f: 1 } }))).toBe(false);
-    expect(validCard(card({}))).toBe(false);
-    expect(validCard(card({ u: { p: 1 } }, 0, {}))).toBe(false);
+    for (const m of [undefined, 'x', {}, { [P]: { f: 1 } }, { [P]: { g: 1 } }, { [P]: { f: 0 } }, { [P]: { f: 4 } }, { 'OGN-007/298': { f: 1 } }]) {
+      expect(validCard(card(m))).toBe(true);
+    }
+    expect(validCard(card({ u: { p: 1 } }, 0, {}))).toBe(true); // a tombstone
+    expect(validCard(card(undefined, 2))).toBe(false); // more in p than q
+    expect(validCard(card(undefined, 3, { [P]: -1 }))).toBe(false);
   });
 
   it('AC 115: a cloud card written before v0.31 (no m) is read as all unmarked, and its hash is the pre-v0.31 hash, so nothing is rewritten', () => {

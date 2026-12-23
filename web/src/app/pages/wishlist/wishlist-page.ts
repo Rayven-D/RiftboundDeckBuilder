@@ -1,4 +1,8 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { PriceData } from '../../core/prices/price-data';
+import { PriceChip } from '../../shared/prices/price-chip';
+import { PriceAttribution } from '../../shared/prices/card-price';
+import { formatUsd, noPricePart, noPriceText, wishlistTotal } from '../../shared/prices/prices';
 import { Location } from '@angular/common';
 import {
   Component,
@@ -108,7 +112,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-wishlist-page',
-  imports: [CardSearchBar, EmptyState, Icon, MetaChip, WishlistDetails, WishlistTile],
+  imports: [CardSearchBar, EmptyState, Icon, MetaChip, WishlistDetails, WishlistTile, PriceChip, PriceAttribution],
   templateUrl: './wishlist-page.html',
   styleUrl: './wishlist-page.scss',
   // WISH-032 (e): `[` / `]` anywhere on the page except while typing (the grid and the sidebar).
@@ -140,6 +144,18 @@ export class WishlistPage {
   protected readonly phase = signal<Phase>('loading');
   protected readonly skeleton = skeletonSlots(8);
   private readonly loaded = signal<Loaded | null>(null);
+  /** SPEC-021 (H-1513). */
+  protected readonly prices = inject(PriceData);
+  /**
+   * PRICE-066 (Brief H-1511 §3.3): "Wishlist total: $23.08" over every entry, whatever the search and filters; shown
+   * only with at least one entry; the no-price part is in its accessible text (PRICE-071).
+   */
+  protected readonly wishTotal = computed(() => {
+    const entries = this.loaded()?.wishlist.entries ?? [];
+    if (!entries.length || !this.prices.shown()) return null;
+    const t = wishlistTotal(this.prices.doc(), entries);
+    return { text: `Wishlist total: ${formatUsd(t.cents)}`, extra: noPricePart(t.noPrice), tooltip: noPriceText(t.noPrice) || null };
+  });
 
   protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
   protected readonly isDesktop = toSignal(this.breakpoints.observe(DESKTOP).pipe(map((s) => s.matches)), { initialValue: false });
@@ -242,6 +258,7 @@ export class WishlistPage {
   private readonly catalogMissing = signal(false);
 
   constructor() {
+    this.prices.want(); // PRICE-112: the Wishlist shows its total and card prices
     // URL → query (SEARCH-070 keys; `sort` per WISH-006).
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((p) => {
       this.query.set(p.get('q') ?? '');

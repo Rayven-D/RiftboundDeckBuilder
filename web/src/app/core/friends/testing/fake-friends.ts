@@ -89,6 +89,10 @@ export function fakeSync(remote: FakeFriendsRemote, opts: { username?: string | 
     accountReady: signal(true),
     friendsRemote: async () => remote,
     openAddUsername: async () => undefined,
+    // SYNC-187 / PRICE-080 (H-1513): signed in, prices on; no price document (PRICE-101: prices stay off, no read error).
+    signedIn: signal(true),
+    showPrices: signal(true),
+    readPriceDoc: async (): Promise<unknown> => null,
   };
 }
 

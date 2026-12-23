@@ -56,6 +56,7 @@ import {
   type ClaimUsernameRequest,
 } from '@shared/username';
 import { DELETE_SOCIAL_DATA } from '@shared/friends';
+import { TCG_PRICE_DOC_PATH } from '@shared/tcg-prices';
 import type { FriendsRemote } from '../../../shared/friends/friends';
 import { FirestoreFriendsRemote } from './friends-adapter';
 // H-880 (SPEC-019): the trades port.
@@ -118,7 +119,7 @@ const RECENT_SIGN_IN_MS = 5 * 60_000;
 export function createFirebaseAdapters(
   config: FirebaseWebConfig,
   providers: readonly AuthProviderId[],
-): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote } {
+): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote; prices: PriceReader } {
   const app = initializeApp({
     apiKey: config.apiKey,
     authDomain: config.authDomain,
@@ -162,7 +163,17 @@ export function createFirebaseAdapters(
     remote: new FirestoreRemoteStore(db, claim, deleteSocial),
     friends: new FirestoreFriendsRemote(db, functions),
     trades: new FirestoreTradesRemote(db, functions), // H-880
+    // SPEC-021 PRICE-111, PRICE-112 (H-1513): one `get` of the public price document; null when it does not exist.
+    prices: { read: async () => {
+      const snap = await getDoc(doc(db, TCG_PRICE_DOC_PATH));
+      return snap.exists() ? snap.data() : null;
+    } },
   };
+}
+
+/** SPEC-021 PRICE-112 (H-1513): reads `prices/tcgplayer` (public, signed in or not). Throws when the read fails. */
+export interface PriceReader {
+  read(): Promise<unknown>;
 }
 
 /** SYNC-173 step 2b: one `deleteSocialData` call; throws on failure. */
@@ -600,11 +611,23 @@ export class FirestoreRemoteStore implements RemoteStore {
       if (typeof d['username'] === 'string') account.username = d['username'];
       // SYNC-170 (g): the name the migration released (opens "Choose a new username" while there is no username).
       if (typeof d['usernameReleased'] === 'string') account.usernameReleased = d['usernameReleased'];
+      // SYNC-187 (b) (H-1513): only `false` turns prices off; anything else is on.
+      if (d['showPrices'] === false) account.showPrices = false;
       // SYNC-188 (v0.39): the What's new release; anything that isn't a string is treated as missing.
       if (typeof d['lastSeenRelease'] === 'string') account.lastSeenRelease = d['lastSeenRelease'];
       return account;
     } catch (e) {
       throw new RemoteError(remoteCode(e));
+    }
+  }
+
+  /** SYNC-187 (b) (H-1513): `users/{uid}.showPrices` with an `update()` (never `set()`, SYNC-012). Never throws. */
+  async setShowPrices(uid: string, on: boolean): Promise<'ok' | RemoteErrorCode> {
+    try {
+      await updateDoc(doc(this.db, 'users', uid), { showPrices: on, updatedAt: Timestamp.now(), syncedAt: serverTimestamp() });
+      return 'ok';
+    } catch (e) {
+      return remoteCode(e);
     }
   }
 

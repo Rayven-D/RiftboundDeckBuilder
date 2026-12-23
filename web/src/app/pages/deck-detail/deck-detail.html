@@ -165,6 +165,23 @@
                   <span class="cards">{{ h.cards }}</span>
                 }
               </p>
+              @if (deckChip(); as dc) {
+                <!-- PRICE-062 / OWN-172 (b) (H-1513, Brief H-1511 §3.1): after the counts, before Edit cards. -->
+                <app-price-chip
+                  class="deck-chip"
+                  [kind]="dc.cycles ? 'button' : 'plain'"
+                  [text]="dc.text"
+                  [label]="dc.label"
+                  [tooltip]="dc.tooltip"
+                  [reserve]="dc.reserve"
+                  (pressed)="cycleDeckChip()"
+                />
+                @if (!dc.cycles && dc.label !== dc.text) {
+                  <span class="visually-hidden">{{ dc.label.slice(dc.text.length) }}</span>
+                }
+              } @else if (prices.pending()) {
+                <app-price-chip class="deck-chip" text="" [loading]="true" />
+              }
               <button
                 type="button"
                 class="button button--outlined edit-cards"
@@ -310,6 +327,8 @@
               }
             </section>
           }
+          <!-- PRICE-090 (H-1513): the attribution at the foot of the page's content. -->
+          <app-price-attribution class="price-attribution" />
         </div>
 
         @if (isDesktop()) {

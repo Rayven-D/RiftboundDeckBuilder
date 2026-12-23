@@ -1,7 +1,7 @@
 // SPEC-019 Trades (H-880): one user's stored documents → the shared plan's `TradeUserData` (TRADE-080, TRADE-084,
 // TRADE-090). Reads only, inside the caller's transaction. Times become ms; nothing is logged.
 import { Timestamp, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { type CopyMarks, copyMarks, validMarks } from '../../shared/marks';
+import { readCardMarks, readMarks, readPlaceMarks } from '../../shared/marks';
 import type { SharingMaps } from '../../shared/sharing';
 import type { PlanCard, PlanDeck, PlanFolder, PlanPlacement, PlanWish, TradeUserData } from '../../shared/trade-plan';
 
@@ -30,8 +30,8 @@ function copyCounts(v: unknown): Record<string, number> | null {
 }
 
 /**
- * SYNC-013: `{ q, t, p, m? }` with Σ p ≤ q and (v0.31) a valid `m` (SPEC-003 IMP-083 marks); null when invalid
- * (skipped, as SYNC-047 skips it).
+ * SYNC-013: `{ q, t, p, m? }` with Σ p ≤ q; null when invalid (skipped, as SYNC-047 skips it). Marks that can't be true
+ * are ignored and the copies stay (SYNC-190, TRADE-090, H-1559).
  */
 function card(v: unknown): PlanCard | null {
   if (!isObj(v) || typeof v['q'] !== 'number' || !Number.isInteger(v['q']) || v['q'] < 0) return null;
@@ -40,8 +40,7 @@ function card(v: unknown): PlanCard | null {
   if (t === null || !p) return null;
   if (Object.values(p).reduce((s, n) => s + n, 0) > v['q']) return null;
   if (v['q'] === 0) return { q: 0, t, p }; // a tombstone keeps no marks
-  if (!validMarks(v['m'], v['q'], p)) return null;
-  const m = copyMarks(v['m'] as CopyMarks | undefined);
+  const m = readCardMarks(v['m'], v['q'], p).marks;
   return m ? { q: v['q'], t, p, m } : { q: v['q'], t, p };
 }
 
@@ -57,7 +56,10 @@ function placement(v: unknown): PlanPlacement | null {
   if (!isObj(v)) return null;
   const t = toMs(v['t']);
   const c = copyCounts(v['c']);
-  return t === null || !c ? null : { c, t };
+  if (t === null || !c) return null;
+  // SYNC-020 v0.40 (COPY-108, H-1521): the folder's marked copies, read by the shared rule (SYNC-190).
+  const m = readMarks(v['m'], c).marks;
+  return m ? { c, t, m } : { c, t };
 }
 
 function wish(v: unknown): PlanWish | null {
@@ -109,6 +111,8 @@ export function readDeck(snap: DocumentSnapshot): PlanDeck {
   const updatedAt = toMs(d['updatedAt']);
   const copiesUpdatedAt = d['copiesUpdatedAt'] === undefined || d['copiesUpdatedAt'] === null ? null : toMs(d['copiesUpdatedAt']);
   const copies = deckCopies(d['copies']);
+  // SYNC-018 (h), SYNC-190 (H-1559): `copyMarks` over `copies`; entries that can't be true are ignored, the deck stays readable.
+  const copyMarks = copies === null ? undefined : readPlaceMarks(d['copyMarks'], copies).marks;
   const need: Record<string, number> = {};
   let listsOk = true;
   const count = (e: unknown) => {
@@ -145,6 +149,7 @@ export function readDeck(snap: DocumentSnapshot): PlanDeck {
     updatedAt: updatedAt ?? 0,
     copiesUpdatedAt,
     copies: copies ?? {},
+    ...(copyMarks ? { copyMarks } : {}),
     need,
   };
 }
