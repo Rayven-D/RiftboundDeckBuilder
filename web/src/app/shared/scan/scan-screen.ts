@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
+import { MatCheckbox, type MatCheckboxChange } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -31,7 +32,8 @@ import { CardArt } from '../deck/card-art';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
-import { ADD_LIST_MAX, ADD_LIST_TEXT, listCount, listTotals, removeLine, removeOne } from '../import/add-list';
+import { ADD_LIST_MAX, ADD_LIST_TEXT, listTotals } from '../import/add-list';
+import { hasNonFoilVersion } from '../collection/foil-option';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
 import {
@@ -60,7 +62,29 @@ import {
 } from './scan-camera';
 import { ScanDecider, type IdleStatus, type Lock, type LockEvidence, type NameRead, type PickerRequest } from './scan-decider';
 import { guideInStream } from './scan-geometry';
-import { ScanListStore, addScanned, applyPickerChoice, changePrinting, restoreLine, sessionStore, stepDown, stepUp, swapOne, type ScanLine, type ScanList } from './scan-list';
+import {
+  ScanListStore,
+  addScanned,
+  applyPickerChoice,
+  changePrinting,
+  keyFoil,
+  keyOfLine,
+  keyPrinting,
+  moveFoil,
+  printingListed,
+  removeOneOf,
+  removeRow,
+  restoreLine,
+  rowCount,
+  rowKey,
+  sessionStore,
+  stepDown,
+  stepUp,
+  swapOne,
+  type RowKey,
+  type ScanLine,
+  type ScanList,
+} from './scan-list';
 import { ScanLoop } from './scan-loop';
 import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPickerData, type ScanPickerResult } from './scan-picker';
 import { loadReader, type OcrWorker } from './scan-reader';
@@ -110,17 +134,23 @@ export function scanErrorOf(c: CameraPart, reader: Part, data: Part) {
   return null;
 }
 
-/** The card strip: a printing on the list, and how many of it are there now. */
+/** The card strip: a row on the list (a printing and its kind, SCAN-161 (c)), and how many of it are there now. */
 interface Strip {
   readonly p: ScanPrinting;
+  readonly key: RowKey;
+  readonly foil: boolean;
   readonly count: number;
   readonly notRightName: string;
 }
 
 interface Row {
+  readonly key: RowKey;
   readonly printingId: string;
+  readonly foil: boolean;
   readonly p: ScanPrinting | undefined;
   readonly name: string;
+  /** SCAN-161 (a): the name in the row's control names, ", foil" after it on a foil row. */
+  readonly controlName: string;
   readonly label: string;
   readonly count: number;
   readonly atMax: boolean;
@@ -152,7 +182,7 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, CountBadge, PriceAttribution],
+  imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, CountBadge, PriceAttribution],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss'],
   host: {
@@ -219,9 +249,22 @@ export class ScanScreen {
   /** SCAN-117: what was added on this opening, the newest last (memory only); the strip shows the newest one on the list. */
   private readonly order = signal<AddedOrder>([]);
   protected readonly strip = computed<Strip | null>(() => {
-    const id = stripPrinting(this.order(), this.list());
-    const p = id === null ? undefined : this.scanData?.scan.byId.get(id);
-    return p ? { p, count: listCount(this.list(), p.printingId), notRightName: SCAN_TEXT.notRightName(p.name, printingText(p)) } : null;
+    const key = stripPrinting(this.order(), this.list());
+    const p = key === null ? undefined : this.scanData?.scan.byId.get(keyPrinting(key));
+    if (!p || key === null) return null;
+    const foil = keyFoil(key);
+    // SCAN-161 (c): the badge counts the row's kind; "Not right?" of a foil row ends ", foil".
+    return { p, key, foil, count: rowCount(this.list(), key), notRightName: SCAN_TEXT.notRightName(p.name, printingText(p) + (foil ? SCAN_TEXT.foilSuffix : '')) };
+  });
+  /**
+   * SPEC-020 0.7.0 SCAN-160 (a) (H-1641; RJ Q59, Q62): the Foil tab, shown with the strip while its printing has a
+   * non-foil version (COLL-140), never without a strip (the hint, the warm-up, an error, the review, a phone's open list).
+   * No timer of any kind (RJ Q62): it stays as long as the strip shows that printing.
+   */
+  protected readonly foilTab = computed(() => {
+    const s = this.strip();
+    if (!s || !this.ready() || (this.expanded() && !this.desktop()) || !this.nonFoil(s.p)) return null;
+    return { checked: s.foil, describe: SCAN_TEXT.foilDescribe(s.p.name, printingText(s.p)) };
   });
   /** SCAN-116 (a), (e): the strip's entrance: none (0), or one of two equal animations in turn, so it starts again. */
   protected readonly entrance = signal<0 | 1 | 2>(0);
@@ -232,7 +275,7 @@ export class ScanScreen {
   private readonly still = signal(globalThis.matchMedia?.(STILL).matches ?? false);
   protected readonly bar = computed(() => {
     const c = this.counting();
-    return c && !this.still() && c.id === this.strip()?.p.printingId ? c : null;
+    return c && !this.still() && c.id === this.strip()?.key ? c : null;
   });
   /** SCAN-119 (c): what the lock of the strip's card read, for "Not right?" (memory only, gone with the card). */
   private evidence: { readonly id: string; readonly at: number; readonly e: LockEvidence } | null = null;
@@ -274,10 +317,14 @@ export class ScanScreen {
     const scan = this.scanData?.scan;
     return this.list().map((l) => {
       const p = scan?.byId.get(l.printingId);
+      const name = p?.name ?? l.printingId;
       return {
+        key: keyOfLine(l),
         printingId: l.printingId,
+        foil: !!l.foil,
         p,
-        name: p?.name ?? l.printingId,
+        name,
+        controlName: l.foil ? `${name}${SCAN_TEXT.foilSuffix}` : name,
         label: p ? printingText(p) : l.printingId,
         count: l.count,
         atMax: l.count >= ADD_LIST_MAX,
@@ -377,6 +424,11 @@ export class ScanScreen {
         if (!this.covered) this.focusError();
       });
     });
+    // SCAN-160 (f): focus on the Foil tab moves to "Not right?" when the tab goes and the strip stays, else to the title.
+    effect(() => {
+      if (this.foilTab() || !this.host.querySelector('.foil-tab input')?.matches(':focus')) return;
+      untracked(() => this.focusTitleIfLost('.not-right'));
+    });
     // SCAN-118 (e): focus on "Not right?" is not lost when the strip has no card left.
     effect(() => {
       if (this.strip() || !this.host.querySelector('.not-right')?.matches(':focus')) return;
@@ -386,10 +438,10 @@ export class ScanScreen {
     let before: { id: string; count: number } | null = null;
     effect(() => {
       const s = this.strip();
-      const now = s && { id: s.p.printingId, count: s.count };
+      const now = s && { id: s.key, count: s.count };
       if (now && before?.id === now.id && now.count > before.count) untracked(() => this.bump.set(true));
       before = now;
-      if (this.evidence && this.evidence.id !== now?.id) this.evidence = null;
+      if (this.evidence && this.evidence.id !== s?.p.printingId) this.evidence = null;
     });
     // SCAN-116 (e): after a warm-up, an error or the review the strip is back as it was, with no entrance.
     effect(() => {
@@ -723,7 +775,7 @@ export class ScanScreen {
         picker: (r) => this.onPicker(r),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
-        listed: (id) => listCount(this.list(), id) > 0,
+        listed: (id) => printingListed(this.list(), id), // SCAN-162 (e): printings, not kinds
       },
       workers,
       this.decider,
@@ -877,7 +929,7 @@ export class ScanScreen {
    * two-note played when the picker opened; *default, proposed*). `atMax`: the list had 99 of it, so nothing was added.
    */
   private signalAdded(p: ScanPrinting, signal: boolean, triad = false, atMax = false): void {
-    const count = listCount(this.list(), p.printingId);
+    const count = rowCount(this.list(), p.printingId);
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
     this.toStrip(p);
@@ -886,14 +938,50 @@ export class ScanScreen {
     this.counting.set({ key: ++this.countKey, id: p.printingId });
     this.locked.set(true);
     this.note.set('');
-    this.announce(atMax ? ADD_LIST_TEXT.atMax : SCAN_TEXT.addedAnnounce(p.name, p.code, count));
+    // SCAN-165 (b): " Foil box available." when the tab shows for the new card.
+    const tab = this.nonFoil(p) && !(this.expanded() && !this.desktop());
+    this.announce(atMax ? ADD_LIST_TEXT.atMax : SCAN_TEXT.addedAnnounce(p.name, p.code, count) + (tab ? SCAN_TEXT.foilAvailable : ''));
     this.startCountdown();
   }
 
-  /** SCAN-116: the strip shows `p` now, with its entrance. */
-  private toStrip(p: ScanPrinting): void {
-    this.order.update((o) => markAdded(o, p.printingId));
+  /** SCAN-116: the strip shows the row `key` now (a printing's unmarked row by default), with its entrance. */
+  private toStrip(p: ScanPrinting | RowKey): void {
+    const key = typeof p === 'string' ? p : p.printingId;
+    this.order.update((o) => markAdded(o, key));
     this.entrance.update((n) => (n === 1 ? 2 : 1));
+  }
+
+  /** SCAN-116 (a): the entrance is over (the strip's own animation, not the badge's): a later tab fades in on its own. */
+  protected onStripAnimationEnd(e: AnimationEvent): void {
+    if (e.target === e.currentTarget && /strip-in/.test(e.animationName)) this.entrance.set(0);
+  }
+
+  /** COLL-140 on a scanned printing: the held price document while prices are shown, else the variant kind. */
+  private nonFoil(p: ScanPrinting): boolean {
+    return hasNonFoilVersion({ printingId: p.printingId, variant: { kind: p.variant } }, this.prices.shown() ? this.prices.doc() : null);
+  }
+
+  /**
+   * SPEC-020 0.7.0 SCAN-160 (d), SCAN-162 (f), SCAN-165 (b) (H-1641; RJ Q59): the box moves one copy of the strip's
+   * printing between its unmarked and foil rows, and the strip shows the row the copy went to. It works while paused and
+   * never touches the countdown, a sound, a buzz or a read. At 99 the toggle is refused and the box keeps its state.
+   */
+  protected toggleFoil(e: MatCheckboxChange): void {
+    const s = this.strip();
+    if (!s) return;
+    const toFoil = !s.foil;
+    const next = moveFoil(this.list(), s.p.printingId, toFoil);
+    if (next === 'full') {
+      e.source.checked = s.foil;
+      this.announce(ADD_LIST_TEXT.atMax);
+      return;
+    }
+    const key = rowKey(s.p.printingId, toFoil);
+    this.list.set(next);
+    this.order.update((o) => markAdded(o, key));
+    const c = this.counting();
+    if (c && c.id === s.key) this.counting.set({ ...c, id: key }); // the same run of the bar, not a new one
+    this.announce((toFoil ? SCAN_TEXT.foilOn : SCAN_TEXT.foilOff)(s.p.name, s.p.code, rowCount(next, key)));
   }
 
   /** SCAN-030: "Next card in 2.8 s", every 0.1 s, as text (not announced). */
@@ -958,7 +1046,7 @@ export class ScanScreen {
 
   /** SCAN-053: the picker that opened by itself closed, with a choice or none (Skip). */
   private picked(request: PickerRequest, choice: ScanPrinting | null): void {
-    const before = listCount(this.list(), choice?.printingId ?? '');
+    const before = rowCount(this.list(), choice?.printingId ?? '');
     const out = applyPickerChoice(this.list(), request, choice);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
@@ -966,11 +1054,11 @@ export class ScanScreen {
     if (!choice) {
       this.last.set(null);
       // An Undo of an older Remove does not bring the skipped guess back to the strip.
-      if (!listCount(this.list(), request.best.printingId)) this.order.update((o) => o.filter((id) => id !== request.best.printingId));
+      if (!printingListed(this.list(), request.best.printingId)) this.order.update((o) => o.filter((id) => keyPrinting(id) !== request.best.printingId));
     } else this.evidence = null; // SCAN-119 (c): a choice has none
     this.decider.chosen(request, choice, performance.now());
     const kept = request.mode === 'confirm' && out.shown?.printingId === request.best.printingId;
-    if (out.shown) this.signalAdded(out.shown, out.signal, false, !kept && listCount(this.list(), out.shown.printingId) === before);
+    if (out.shown) this.signalAdded(out.shown, out.signal, false, !kept && rowCount(this.list(), out.shown.printingId) === before);
     else this.startCountdown();
   }
 
@@ -995,13 +1083,20 @@ export class ScanScreen {
         best: p,
         options: notRightOptions(p, evidence, d.index, (k) => d.scan.printingsOf(k)),
         search: d.search,
-        full: new Set(this.list().flatMap((l) => (l.count >= ADD_LIST_MAX ? [l.printingId] : []))),
+        // SCAN-162 (b): a swap keeps the kind, so a choice is full when the row of that kind is at 99.
+        full: new Set(
+          this.list().flatMap((l) => {
+            const q = d.scan.byId.get(l.printingId);
+            const kind = s.foil && !!q && this.nonFoil(q);
+            return l.count >= ADD_LIST_MAX && !!l.foil === kind ? [l.printingId] : [];
+          }),
+        ),
       },
       (choice) => {
         // The card in view is the one last added; the strip may show an older one (its row was removed since).
         const inView = this.last()?.printingId === p.printingId;
-        if (choice === 'remove') this.removeCopy(p, inView);
-        else if (choice && choice.printingId !== p.printingId) this.swap(p, choice, inView);
+        if (choice === 'remove') this.removeCopy(s, inView);
+        else if (choice && choice.printingId !== p.printingId) this.swap(s, choice, inView);
       },
       '.not-right',
     );
@@ -1009,25 +1104,31 @@ export class ScanScreen {
     this.focusTitleIfLost('.not-right'); // the strip was made anew under the sheet (a camera restart), or has no card left
   }
 
-  /** SCAN-120 (a), (b): one copy of `from` becomes one of `to`: one change to the list, one buzz, no sound. */
-  private swap(from: ScanPrinting, to: ScanPrinting, inView: boolean): void {
+  /**
+   * SCAN-120 (a), (b), SCAN-162 (b): one copy of the strip's row becomes one of `to` with the same kind (a foil copy
+   * swapped to a printing with no non-foil version becomes unmarked there): one change to the list, one buzz, no sound.
+   */
+  private swap(from: Strip, to: ScanPrinting, inView: boolean): void {
     this.evidence = null;
-    this.list.update((l) => swapOne(l, from.printingId, to));
-    this.toStrip(to);
+    const foil = from.foil && this.nonFoil(to);
+    const key = rowKey(to.printingId, foil);
+    this.list.update((l) => swapOne(l, from.key, to, foil));
+    this.toStrip(key);
     if (inView) {
       this.last.set(to);
       this.decider.alsoCard(to);
     }
     buzz();
-    this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, listCount(this.list(), to.printingId)));
+    this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, rowCount(this.list(), key)));
   }
 
-  /** SCAN-120 (e) (RJ Q28, Q30): one copy leaves the list, with the row Remove's notice and Undo. */
-  private removeCopy(p: ScanPrinting, inView: boolean): void {
-    const index = this.list().findIndex((l) => l.printingId === p.printingId);
+  /** SCAN-120 (e) (RJ Q28, Q30), SCAN-162 (a): one copy of the strip's row leaves the list, with Remove's notice and Undo. */
+  private removeCopy(s: Strip, inView: boolean): void {
+    const p = s.p;
+    const index = this.list().findIndex((l) => keyOfLine(l) === s.key);
     if (index < 0) return;
     const line = { ...this.list()[index], count: 1 };
-    this.list.update((l) => removeOne(l, p.printingId));
+    this.list.update((l) => removeOneOf(l, s.key));
     if (inView) {
       this.last.set(null);
       this.gone = SCAN_TEXT.removedPill;
@@ -1148,18 +1249,18 @@ export class ScanScreen {
 
   protected more(row: Row): void {
     if (row.atMax) return this.announce(ADD_LIST_TEXT.atMax);
-    this.list.update((l) => stepUp(l, row.printingId));
+    this.list.update((l) => stepUp(l, row.key));
   }
 
   protected fewer(row: Row): void {
     if (row.count <= 1) return;
-    this.list.update((l) => stepDown(l, row.printingId));
+    this.list.update((l) => stepDown(l, row.key));
   }
 
   /** SCAN-060 Remove; focus to the next row's change button, else the previous, else the toggle (desktop: Add). */
   protected remove(row: Row, index: number): void {
     const line = this.list()[index];
-    this.list.update((l) => removeLine(l, row.printingId));
+    this.list.update((l) => removeRow(l, row.key));
     this.sayRemoved(row.name, row.p?.code ?? row.printingId, line, index);
     afterNextRender(
       () => {
@@ -1186,7 +1287,7 @@ export class ScanScreen {
       if (this.destroyed || !line) return;
       this.list.update((l) => restoreLine(l, line, index));
       undone?.();
-      this.announce(SCAN_TEXT.putBackAnnounce(name, code, listCount(this.list(), line.printingId)));
+      this.announce(SCAN_TEXT.putBackAnnounce(name, code, rowCount(this.list(), keyOfLine(line))));
     });
     ref.afterDismissed().subscribe(() => {
       if (this.removeNotice === ref) this.removeNotice = null;
@@ -1208,8 +1309,11 @@ export class ScanScreen {
     };
     await this.openPicker(data, (choice) => {
       if (!choice || choice === 'remove') return;
-      this.order.update((o) => renameAdded(o, p.printingId, choice.printingId, listCount(this.list(), choice.printingId) > 0));
-      this.list.update((l) => changePrinting(l, p.printingId, choice));
+      // SCAN-161 (e): the row keeps its kind, except foil to a printing with no non-foil version.
+      const foil = row.foil && this.nonFoil(choice);
+      const key = rowKey(choice.printingId, foil);
+      this.order.update((o) => renameAdded(o, row.key, key, rowCount(this.list(), key) > 0));
+      this.list.update((l) => changePrinting(l, row.key, choice, foil));
       if (this.last()?.printingId === p.printingId) this.last.set(choice);
     });
   }
@@ -1233,7 +1337,16 @@ export class ScanScreen {
     this.stopCamera();
     this.decider.warmUp();
     this.clearLockView();
-    const rows: ScannedRow[] = this.rows().map((r) => ({ printingId: r.printingId, name: r.name, label: r.label, count: r.count }));
+    // IMP-084 (d) (H-1641): in the list's order, a printing's unmarked row then its foil row.
+    const all = this.rows();
+    const firsts = all.filter((r, i) => all.findIndex((x) => x.printingId === r.printingId) === i);
+    const rows: ScannedRow[] = firsts.flatMap((f) =>
+      [false, true].flatMap((foil) =>
+        all
+          .filter((r) => r.printingId === f.printingId && r.foil === foil)
+          .map((r) => ({ printingId: r.printingId, name: r.name, label: r.label, count: r.count, ...(foil ? { foil: true as const } : {}) })),
+      ),
+    );
     let result: 'committed' | 'back' = 'back';
     try {
       result = await this.data.review(list, d.catalog, rows);

@@ -262,7 +262,7 @@ Riot id format is unknown until H-020), `deckId` UUID 36, tag id 8. Nested maps 
 | Worst case the specs allow | 10,000 | 3,000 | 200 | 3,000 (20) | 200 | 200 |
 
 ### Bytes per item
-- Collection card entry: `cardKey` 19 + map 32 + `q` 10 + `t` 10 + `p` 34 = **105 B**, plus **17 B** per printing (8 + 1 + 8). H-1168 (SYNC-013 v0.31): a card with marked copies adds `m` (2 + 32) plus, per marked copy key, its key (≈ 13 B) + map 32 + 10 B per kind (≈ 55 B for one kind); unmarked cards add nothing. Not re-measured: marks come only from imports with `-Foil` or promo codes and trades, and the 1 MiB check (SYNC-123) still counts the real document.
+- Collection card entry: `cardKey` 19 + map 32 + `q` 10 + `t` 10 + `p` 34 = **105 B**, plus **17 B** per printing (8 + 1 + 8). H-1168 (SYNC-013 v0.31): a card with marked copies adds `m` (2 + 32) plus, per marked copy key, its key (≈ 13 B) + map 32 + 10 B per kind (≈ 55 B for one kind); unmarked cards add nothing. Not re-measured: marks come from imports with `-Foil` or promo codes, trades, and (H-1641, SPEC-003 0.38 IMP-083 (m)) the in-app foil change (the Collection card dialog's Foil copies control and the scan screen's Foil box), which raises `f` on copies the card already has (at most one `f` per copy, so never more bytes than one kind per marked copy key); the 1 MiB check (SYNC-123) still counts the real document.
 - Tag: id 9 + map 32 + label 22 + key 20 + colour 14 + flag 18 + 2 timestamps 36 ≈ **153 B**.
   Assignment: target ≈ 15 B + 9 B per tag id.
 - Deck card `{cardKey, name, qty}`: 32 + 27 + 24 + 12 = **95 B**. A legal deck (66 cards ≈ 30 entries: 1 + 1 + ~18 main + 2 runes +

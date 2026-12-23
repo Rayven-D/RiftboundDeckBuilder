@@ -1121,3 +1121,53 @@ describe('UI sweep 2026-12-13 Paste dialog (H-1421 findings 14 and 15)', () => {
     expect(items[1]).toBe('Line 3: No card named "Nothing Like It" in the card data.');
   });
 });
+
+describe('ImportDialog scan review with foil rows (SPEC-003 0.38 IMP-084 (c), (d), AC 81; H-1641)', () => {
+  const catalog = makeCatalog(['Wielder of Water']);
+  const w = Object.values(catalog.printings)[0];
+  const list = [
+    { printingId: w.printingId, cardKey: w.cardKey, count: 1 },
+    { printingId: w.printingId, cardKey: w.cardKey, count: 1, foil: true as const },
+  ];
+  const rows = [
+    { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1 },
+    { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1, foil: true as const },
+  ];
+  function open(commit: ImportCommitter['commit']) {
+    const close = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(list, catalog), rows } } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close };
+  }
+
+  it('IMP-084 (d) / AC 81: two rows, the foil one with the FOIL chip after the code and named "…, 1 copy, foil"; the heading and the summary are unchanged ("2 cards ready.")', async () => {
+    const { f } = open(vi.fn());
+    await settle(f);
+    const items = Array.from(el(f).querySelectorAll('.scanned-row'));
+    expect(items.map((r) => r.getAttribute('aria-label'))).toEqual(['Wielder of Water, OGN-055/298, 1 copy', 'Wielder of Water, OGN-055/298, 1 copy, foil']);
+    expect(items[0].querySelector('.foil-chip')).toBeNull();
+    const chip = items[1].querySelector('.scanned-code .foil-chip')!;
+    expect(chip.textContent!.trim()).toBe('FOIL');
+    expect(el(f).querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
+    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('2 cards ready.');
+  });
+
+  it('IMP-084 (c) / AC 81: Add cards writes byPrinting x2 and marks f 1 (promo never set)', async () => {
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const { f, close } = open(commit);
+    await settle(f);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    expect(close).toHaveBeenCalledWith('committed');
+    const [prepared, mode] = commit.mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.status === 'ok' && prepared.resolved.cards[w.cardKey]).toEqual({ quantity: 2, byPrinting: { [w.printingId]: 2 }, marks: { [w.printingId]: { f: 1 } } });
+  });
+});

@@ -150,6 +150,39 @@ describe('SYNC-020 / SYNC-018 / SYNC-017 v0.22 FirestoreRemoteStore against the 
     expect(d.copyMarks).toEqual({ 'ion arc': { 'OGN-012/298': { f: 1 } } });
   });
 
+  it('SPEC-003 0.38 IMP-083 (m3), (m4) (H-1641) the in-app foil change: updates of a collection card (m raised, new t), a placement (m, new t) and a deck (copyMarks, new copiesUpdatedAt) are accepted and read back', async () => {
+    const remote = new FirestoreRemoteStore(db('uA'));
+    await remote.push('uA', { account: { create: true, createdAt: T, updatedAt: T, lastClientVersion: 'test' } });
+    const P = 'OGN-012/298';
+    const base: PushChanges = {
+      collection: { replace: true, updatedAt: T, cards: { 'ion arc': { q: 4, t: T, p: { [P]: 4 } } }, purge: [], catalogVersion: 'cv' },
+      decks: { [DECK]: { ...deck(), main: [{ cardKey: 'ion arc', name: 'Ion Arc', qty: 1 }], copies: { 'ion arc': { [P]: 1 } } } },
+      folders: {
+        replace: true,
+        updatedAt: T,
+        folders: { f_ab12cd: { name: 'Binder', icon: 'binder', useForDecks: true, createdAt: T, updatedAt: T } },
+        placements: { 'f_ab12cd|ion arc': { c: { [P]: 2 }, t: T } },
+        purgeFolders: [],
+        purgePlacements: [],
+        copiesMigratedAt: T,
+      },
+    };
+    expect(await remote.push('uA', base)).toEqual({ collection: 'ok', [`deck:${DECK}`]: 'ok', folders: 'ok' });
+    // Foil copies set to 4 in Master: Card Inbox's 1, Binder's 2, then the deck's 1 (IMP-083 (m2)), each with new times.
+    const t2 = T + 60_000;
+    const foil: PushChanges = {
+      collection: { replace: false, updatedAt: t2, cards: { 'ion arc': { q: 4, t: t2, p: { [P]: 4 }, m: { [P]: { f: 4 } } } }, purge: [], catalogVersion: 'cv' },
+      decks: { [DECK]: { ...(base.decks![DECK] as DeckDocLive), copiesUpdatedAt: t2, copyMarks: { 'ion arc': { [P]: { f: 1 } } } } },
+      folders: { replace: false, updatedAt: t2, folders: {}, placements: { 'f_ab12cd|ion arc': { c: { [P]: 2 }, t: t2, m: { [P]: { f: 2 } } } }, purgeFolders: [], purgePlacements: [] },
+    };
+    expect(await remote.push('uA', foil)).toEqual({ collection: 'ok', [`deck:${DECK}`]: 'ok', folders: 'ok' });
+    const pulled = await remote.pull('uA', null);
+    expect(pulled.collection!.cards['ion arc']).toEqual({ q: 4, t: t2, p: { [P]: 4 }, m: { [P]: { f: 4 } } });
+    expect(pulled.folders!.placements['f_ab12cd|ion arc']).toEqual({ c: { [P]: 2 }, t: t2, m: { [P]: { f: 2 } } });
+    const d = pulled.decks[DECK] as DeckDocLive;
+    expect([d.copiesUpdatedAt, d.copyMarks, d.updatedAt]).toEqual([t2, { 'ion arc': { [P]: { f: 1 } } }, T]);
+  });
+
   it('SYNC-110 another user cannot read or write state/folders', async () => {
     const owner = new FirestoreRemoteStore(db('uA'));
     await owner.push('uA', { account: { create: true, createdAt: T, updatedAt: T, lastClientVersion: 'test' } });

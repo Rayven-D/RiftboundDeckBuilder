@@ -111,6 +111,20 @@ export const SCAN_TEXT = {
   oneMore: (name: string) => `One more ${name}`,
   remove: (name: string) => `Remove ${name}`,
   changeOf: (name: string) => `Change printing of ${name}`,
+  /**
+   * SPEC-020 0.7.0 SCAN-160, SCAN-161, SCAN-165 (H-1641; RJ Q59: the label "Foil"; the rest *default, proposed*, Open
+   * question 49): the Foil tab and the foil rows.
+   */
+  foilTab: 'Foil',
+  /** SCAN-160 (f): the tab's description (the label with the variant for a non-base printing, as SCAN-118 (b)). */
+  foilDescribe: (name: string, label: string) => `Mark ${name}, ${label} as foil`,
+  /** SCAN-165 (b): `n` is the new row's count. */
+  foilOn: (name: string, code: string, count: number) => `Foil. ${name}, ${code}, now ${n(count)} foil.`,
+  foilOff: (name: string, code: string, count: number) => `Not foil. ${name}, ${code}, now ${n(count)}.`,
+  /** SCAN-165 (b): added to the add announcement when the tab shows for the new card. */
+  foilAvailable: ' Foil box available.',
+  /** SCAN-161 (a), (c): a foil row's control names end ", foil" ("One more Wielder of Water, foil"). */
+  foilSuffix: ', foil',
   /** *Default, proposed* (Brief §9): the desktop panel's heading. */
   yourList: 'Your list',
   /** *Default, proposed* (Brief §9): the list toggle's hidden suffix. */

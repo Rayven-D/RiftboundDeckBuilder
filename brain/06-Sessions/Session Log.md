@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-23: In-app foil marking (builder, H-1641, `loop/H-1640-foil-marking`)
+- Built from [[Collection Import]] 0.38 IMP-083 (m), IMP-084 (c), (d); [[My Collection]] 0.47 COLL-139, COLL-140; [[Camera Card Scan]] 0.7.0 SCAN-160 to SCAN-166; [[Your Decks Ownership View]] 0.49 OWN-173; [[TCGplayer Prices]] 0.2.8; brief [[H-1640 Foil Marking Brief]] (spec wins: fade 120 ms). `Copies.setFoil` / `planSetFoil` (a user relabel with new change times, never COPY-109's relabel); the card dialog's Foil copies row; the scan Foil tab (design C with B's shimmer on the outside edges, no timer), rows keyed by (printing, kind), FOIL rows in the list and the review; `listToImport` writes the foil count as marks.
+- No `firestore.rules` change: a new emulator rules test shows the foil push (card `m` with new `t`, placement `m`, deck `copyMarks`) is accepted. API Contracts v1.100, Firestore Data Shape, Collection Components, UI Sweep Coverage updated. Screenshots: `brain/04-UI/screenshots/H-1640/build/`.
+- Builder choices listed in the H-1641 report (COLL-140 kinds it doesn't name hide the control; control hidden while folders are unreadable; the tab rises with the strip on each entrance).
+
 ## 2026-12-23: Release 0.0.9 to production (/release)
 - Prices PR #259 merged into `dev` (99d3fdea) by RJ; `sync-test` redeployed from it and checked (main-RTHGGFTO.js, authorized domains unchanged). RJ approved the privacy notice 0.12 lines: "As written. I'll approve it soon after the fix is in"; kept the TCGplayer attribution on price pages ("Keep it there, ship the release as is").
 - `check`: READY after prep (73 commits; no open PRs into `dev`; H-1607 open, RJ "Ship, fix later"; lint, build pass; one flaky decks-list AC 26 unit test once, 4042/4042 on rerun). Rules, indexes and functions were already in production since 2026-12-22 (e9d8d569, syncTcgPrices from 26b210bf) and equal `dev`.

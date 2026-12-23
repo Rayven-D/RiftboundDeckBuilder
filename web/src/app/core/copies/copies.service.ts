@@ -10,6 +10,7 @@ import { CardData } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
 import { CopiesLedger, NONE, applyMoves, autoFill, deckPlace, excludingTags, folderOrder, folderPlace, lockedDecks, planUndo, pushMove, samePlace, takeOrder } from './copies';
 import { placeMarksStored } from './place-marks';
+import { type FoilCount, type FoilScope, foilCount, planSetFoil } from './set-foil';
 import { autoFillNotice, copiesWord, fillSources } from './notices';
 import { deckNeeds } from '../decks/shared-pool';
 import { migrateToCopies } from './migrate';
@@ -411,6 +412,44 @@ export class Copies {
       if (miss > 0) short.push({ deckId: id, deckName: deck.name, missing: miss });
     }
     return { moves, short };
+  }
+
+  /**
+   * SPEC-003 0.38 IMP-083 (m) (H-1641): sets the foil-only copies of (card, copy key) in `scope` to `n` by relabelling
+   * copies (`planSetFoil`), one write set (COPY-105) through the stores' own saves: a **user change**, so the changed
+   * collection, folders record and decks get new change times (IMP-083 (m3), unlike COPY-109's silent repair). No notice
+   * (m4). `'unavailable'` when the data can't be read (COPY-026); `'refused'` outside 0…maximum. A write that fails puts
+   * back what it had written and rethrows.
+   */
+  async setFoil(cardKey: CardKey, ck: CopyKey, scope: FoilScope, n: number): Promise<FoilCount | 'unavailable' | 'refused'> {
+    const input = await this.input();
+    if (!input) return 'unavailable';
+    const plan = planSetFoil(input, cardKey, ck, scope, n, this.now());
+    if (plan === 'refused') return plan;
+    if (!plan) return foilCount(input, cardKey, ck, scope);
+    const s = this.app.stores;
+    await this.whileHeld(async () => {
+      const before = new Map(input.decks.map((d) => [d.id, d] as const));
+      const done: UserDeck[] = [];
+      let foldersSaved = false;
+      try {
+        for (const d of plan.decks) {
+          if ((await s.decks.update(d, d.updatedAt)) === 'conflict') throw new Error('conflict');
+          done.push(d);
+        }
+        if (plan.folders) {
+          await s.folders.save(plan.folders);
+          foldersSaved = true;
+        }
+        await s.collection.save(plan.collection);
+      } catch (e) {
+        for (const d of done) await s.decks.update(before.get(d.id)!, d.updatedAt).catch(() => undefined);
+        if (foldersSaved) await s.folders.save(input.folders).catch(() => undefined);
+        throw e;
+      }
+    });
+    this.changed.next();
+    return { foil: plan.after, max: plan.max };
   }
 
   /** The folders record to change (an empty one before the first folder, COPY-100). Throws when unreadable (COPY-026). */

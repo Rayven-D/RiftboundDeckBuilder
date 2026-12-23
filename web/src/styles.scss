@@ -382,6 +382,9 @@ html {
   --scan-halo: rgb(0 0 0 / 70%);
   --scan-locked: #2dd4bf;
   --scan-strip-bg: rgb(16 19 22 / 92%);
+  /* H-1641 (SPEC-020 SCAN-160 (b), brief H-1640 §1.4; RJ Q61: B's shimmer): the Foil tab's border, from the FOIL chip's
+   * gold through peach, lilac and sky back to gold (the loop has no jump); the same in both themes. */
+  --foil-shimmer: linear-gradient(100deg, var(--color-variant-foil) 0%, #f39f86 25%, #c39bd3 50%, #7fd8f0 75%, var(--color-variant-foil) 100%);
   /* H-788 (R-06): skeleton blocks get a hairline edge in light mode only (raised on bg is 1.09:1 there). */
   --skeleton-edge: transparent;
   /* Decks (Decks Components §0, H-060): list grid minimum (3 / 2 / 1 columns) and a fill change while a view is open
@@ -1851,6 +1854,40 @@ html:has(.scan-screen-panel) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-cont
 .scan-screen-panel .mat-mdc-dialog-inner-container,
 .scan-screen-panel .mat-mdc-dialog-container {
   height: 100%;
+}
+/* SPEC-003 IMP-084 (d) v0.38 (H-1641, brief H-1640 §2.4): the FOIL chip inline after a code (rows with no art), the look of
+ * COLL-135 (l)'s chip on the art (`app-card-art` .ribbon--foil): 18 px, 12 px text, the same tokens. */
+.foil-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-variant-foil);
+  color: var(--color-variant-foil-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+@media (forced-colors: active) {
+  .foil-chip {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+/* SPEC-020 SCAN-160 (b) (H-1641, brief H-1640 §1.5): the Foil tab's checkbox label fills the tab, so the whole tab is its
+ * hit area. */
+.foil-check .mdc-form-field {
+  height: 100%;
+}
+.foil-check .mdc-label {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-right: var(--space-3);
+  cursor: pointer;
 }
 /* SCAN-018, SCAN-094 (Brief §2): under reduced motion the Material spinner rests as a still ring segment (the global
  * block would stop it on an arbitrary frame); the status text carries the state. */

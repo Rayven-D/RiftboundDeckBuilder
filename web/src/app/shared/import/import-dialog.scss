@@ -687,6 +687,10 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+.scanned-foil {
+  margin-left: var(--space-1);
+  vertical-align: 1px;
+}
 .scanned-count {
   flex: none;
   font-variant-numeric: tabular-nums;
