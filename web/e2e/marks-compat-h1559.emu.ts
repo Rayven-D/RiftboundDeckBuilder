@@ -102,7 +102,7 @@ const oldDeck = (at: number, charm: number, gustCopies = 3): Record<string, Json
   copiesUpdatedAt: new Date(at),
 });
 
-interface User { uid: string; email: string; password: string }
+interface User { uid: string; email: string; password: string; idToken: string; username: string }
 
 /** An account with a password, a username and the older app's documents. */
 async function oldAccount(tag: string): Promise<User> {
@@ -116,11 +116,8 @@ async function oldAccount(tag: string): Promise<User> {
   expect(r.ok, await r.clone().text()).toBe(true);
   const { localId: uid, idToken } = (await r.json()) as { localId: string; idToken: string };
   await write(`users/${uid}`, { ...meta(T0), createdAt: new Date(T0), lastClientVersion: 'web-dev', ...(SEEN_RELEASE ? { lastSeenRelease: SEEN_RELEASE } : {}) });
-  const claimed = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-south1/claimUsername`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-    body: JSON.stringify({ data: { username: `Mk${tag}${RUN}`.slice(0, 20) } }),
-  });
+  const username = `Mk${tag}${RUN}`.slice(0, 20);
+  const claimed = await callable('claimUsername', idToken, { username });
   expect(claimed.ok, await claimed.clone().text()).toBe(true);
   await write(`users/${uid}/state/collection`, {
     ...meta(T0),
@@ -138,8 +135,16 @@ async function oldAccount(tag: string): Promise<User> {
     copiesMigratedAt: new Date(T0),
   });
   await write(`users/${uid}/decks/${DECK}`, oldDeck(T0, 2));
-  return { uid, email, password };
+  return { uid, email, password, idToken, username };
 }
+
+/** A callable of the functions emulator, as any client calls it. */
+const callable = (name: string, idToken: string, data: Record<string, Json>) =>
+  fetch(`http://127.0.0.1:5001/${PROJECT}/us-south1/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ data }),
+  });
 
 /** The older app's push of two folder entries: whole entries, without `m`. */
 async function oldFolderPush(uid: string, at: number, a: number, b: number): Promise<void> {
@@ -372,4 +377,36 @@ test('SPEC-010 AC 134: two open browsers convert the same account and settle; fu
   await one.waitForTimeout(5_000); // past the push debounce
   expect(await written()).toEqual(before);
   for (const p of [one, two]) expect((await log(p)).relabels ?? []).toEqual([]);
+});
+
+test('Run 2b (H-1615; SPEC-019 TRADE-090 to TRADE-092, SPEC-015 COPY-109): a giver still in the older shape gives 9 Gust; the marks travel as with the older acceptTrade and no card holds more marks than copies', async ({ browser }) => {
+  const giver = await oldAccount('2g');
+  const taker = await oldAccount('2t');
+  // Validation H-1539 run 2b: Gust 10 marked f 5, p 1, fp 4; Folder A 3, Folder B 2, the deck 3, Card Inbox 2; no mark per place.
+  const cards = (await read(`users/${giver.uid}/state/collection`)).cards;
+  await write(`users/${giver.uid}/state/collection`, { ...meta(T0), catalogVersion: 'v', cards: { ...cards, gust: { q: 10, t: T0, p: { [GUST]: 10 }, m: { [GUST]: { f: 5, p: 1, fp: 4 } } } } });
+  await write(`users/${taker.uid}/state/collection`, { ...meta(T0), catalogVersion: 'v', cards: { charm: { q: 4, t: T0, p: { [CHARM]: 4 } } } });
+  await write(`users/${giver.uid}/friends/${taker.uid}`, { username: taker.username, since: new Date(T0) });
+  await write(`users/${taker.uid}/friends/${giver.uid}`, { username: giver.username, since: new Date(T0) });
+
+  const tradeId = `T2b${RUN}`.padEnd(20, '0').slice(0, 20);
+  const proposed = await callable('proposeTrade', giver.idToken, { tradeId, friendUid: taker.uid, sending: [{ cardKey: 'gust', copyKey: GUST, count: 9 }], receiving: [], emptySide: 'receiving' });
+  expect(proposed.ok, await proposed.clone().text()).toBe(true);
+  const accepted = await callable('acceptTrade', taker.idToken, { tradeId, expectedRevision: 1 });
+  expect(accepted.ok, await accepted.clone().text()).toBe(true);
+
+  // As the older acceptTrade (fa55a9a6): B 9 [f5 p1 fp3], A 1 [fp1]; no place mark written.
+  const gave = (await read(`users/${giver.uid}/state/collection`)).cards.gust;
+  expect({ q: gave.q, m: gave.m }).toEqual({ q: 1, m: { [GUST]: { fp: 1 } } });
+  const got = (await read(`users/${taker.uid}/state/collection`)).cards.gust;
+  expect({ q: got.q, m: got.m }).toEqual({ q: 9, m: { [GUST]: { f: 5, p: 1, fp: 3 } } });
+  const deck = await read(`users/${giver.uid}/decks/${DECK}`);
+  expect([deck.copies.gust, deck.copyMarks]).toEqual([{ [GUST]: 1 }, undefined]);
+
+  // The giver opens this build: the last copy (in the deck) gets its fp mark, and nothing is unreadable.
+  const page = await device(browser, giver);
+  await syncNow(page);
+  await expect.poll(async () => (await read(`users/${giver.uid}/decks/${DECK}`)).copyMarks).toEqual({ gust: { [GUST]: { fp: 1 } } });
+  expect((await read(`users/${giver.uid}/state/collection`)).cards.gust.m).toEqual({ [GUST]: { fp: 1 } });
+  await expect(page.getByText(UNREADABLE)).toHaveCount(0);
 });

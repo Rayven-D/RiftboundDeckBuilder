@@ -7,6 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-22: Trades from a giver the new app hasn't converted (builder, H-1615, `loop/board-2026-12-14-1656`)
+- Cause: `take()` in `shared/trade-plan.ts` read Card Inbox's marks as the remainder and the places as unmarked, so with no place marks (the 0.0.8 shape) only Card Inbox's share left, and the card kept more marks than copies (Validation H-1539 run 2b: giver `{q:1, m:{f5,p1,fp2}}`, receiver `{q:9, m:{fp2}}`).
+- Fix (*default, proposed*, not in the specs): the whole 0.0.8 shape takes marks as the fa55a9a6 `acceptTrade` did (whole card, unmarked first); half-placed marks run COPY-109's steps in the trade's work first; a written card is clamped to its copies. 2b now gives B 9 [f5 p1 fp3], A 1 [fp1]. API Contracts v1.97.
+- Tests: 5 new functions tests (H-1615), 1 new emulator e2e (run 2b in `marks-compat-h1559.emu.ts`).
+
 ## 2026-12-18: Scan list with prices: no price room, the chip inside the row (builder, H-1610, `loop/board-2026-12-14-1656`)
 - Built SPEC-020 0.6.0 SCAN-108 (e), (f), (h), SCAN-157 (b); PRICE-061, PRICE-090, PRICE-101 on the merged scanner (dev 0.0.8). `priceRoom` and the attribution's `reserve` are gone; the row's chip is the third line of its text; the TCGplayer lines scroll after the last row. How scanning works is unchanged. [[API Contracts]] v1.96 (leftover version labels from the merge corrected).
 - Measured in a browser, prices on, late, off and failed alike: rows 64 px; 2.24, 1.52, 1.52 and 1.50 rows at 390 x 844, 360 x 640, 320 x 640 and 844 x 390, the box covered by 0 px. At 320 "No Price Info" is 81 px (12 px text) in 90 px beside a Battlefield. At 1440 a name on two lines makes its row 84 px with prices (64 without).

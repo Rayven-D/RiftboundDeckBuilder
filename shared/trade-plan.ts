@@ -14,14 +14,19 @@ import {
   PLACE_MARK_ORDER,
   type CopyMarks,
   type MarkCounts,
+  type MarkKind,
+  type PlaceMark,
   type PlaceMarks,
   addMarks,
   cleanMarks,
+  clampMarks,
   clampToCounts,
   copyMarks,
   copyPlaceMarks,
   kindCount,
+  markedCount,
   marksDelta,
+  takeMarks,
 } from './marks';
 import { hiddenSets, type SharingMaps } from './sharing';
 import type { PlaceRef, TradeDeltas, TradeLine, TradeReceiptSummary, TradeShortLine } from './trades';
@@ -308,6 +313,12 @@ interface Work {
   placementMarks: Map<string, CopyMarks | undefined>;
   decks: Map<string, Record<string, Record<string, number>>>;
   deckMarks: Map<string, PlaceMarks | undefined>;
+  /**
+   * H-1615: the marks of places that `placeTradeMarks` relabelled, before the trade took anything (the TRADE-104 deltas
+   * count from these, so a receipt shows only what the trade took).
+   */
+  placementMarksBase: Map<string, CopyMarks | undefined>;
+  deckMarksBase: Map<string, PlaceMarks | undefined>;
   deckDelta: Map<string, Record<string, Record<string, number>>>;
   taken: TradeReceiptSummary['taken'];
   wishlist: Map<string, PlanWish>;
@@ -332,6 +343,8 @@ function work(): Work {
     placementMarks: new Map(),
     decks: new Map(),
     deckMarks: new Map(),
+    placementMarksBase: new Map(),
+    deckMarksBase: new Map(),
     deckDelta: new Map(),
     taken: [],
     wishlist: new Map(),
@@ -382,6 +395,93 @@ const placementMarksNow = (u: TradeUserData, w: Work, key: string): CopyMarks | 
 const deckMarksNow = (w: Work, d: PlanDeck): PlaceMarks | undefined =>
   w.deckMarks.has(d.id) ? w.deckMarks.get(d.id) : copyPlaceMarks(d.copyMarks);
 
+/** One copy key's marks with `t` copies relabelled `from` → `to` (`n` = unmarked); undefined when none is left. */
+function relabelled(m: MarkCounts | undefined, from: PlaceMark, to: PlaceMark, t: number): MarkCounts | undefined {
+  const e: MarkCounts = { ...(m ?? {}) };
+  if (from !== 'n') e[from] = Math.max(0, (e[from] ?? 0) - t);
+  if (to !== 'n') e[to] = (e[to] ?? 0) + t;
+  return cleanMarks({ x: e })?.['x'];
+}
+const withEntry = <T>(marks: Record<string, T> | undefined, key: string, v: T | undefined): Record<string, T> | undefined => {
+  const out = { ...(marks ?? {}) };
+  if (v === undefined) delete out[key];
+  else out[key] = v;
+  return Object.keys(out).length ? out : undefined;
+};
+
+/**
+ * H-1615 (*default, proposed*: the specs don't say what a trade does with a giver whose place marks don't match the card's):
+ * SPEC-015 COPY-109's steps for the giver's (k, c), in this trade's work only, before TRADE-091 takes its copies, so data
+ * an older app left half placed (a place rewritten without its marks, a card whose marks an older app changed) is read
+ * as the new app's repair would leave it, and no write holds more marks than copies. (The whole 0.0.8 shape, with no
+ * place mark at all, takes the fa55a9a6 path in `take` instead.) Step 1: each marked kind x with I(x) < 0 has −I(x) copies of x in the places become
+ * unmarked; step 2: while I(unmarked) < 0, an unmarked copy in a place becomes the first kind x (f, p, fp) with I(x) > 0.
+ * Mark order: folders in folder order (COPY-014: `createdAt`, then id), then live decks in Decks list order (OWN-005),
+ * locked and unreadable decks included. Nothing is written for a place the trade doesn't change (TRADE-090: the owner's
+ * app places them, COPY-109). No-op on converted data.
+ */
+function placeTradeMarks(u: TradeUserData, w: Work, k: string, c: string, inboxCount: number): void {
+  const total = cardNow(u, w, k).m?.[c];
+  type Place = { count: number; get: () => MarkCounts | undefined; relabel: (from: PlaceMark, to: PlaceMark, t: number) => void };
+  const places: Place[] = [];
+  const folderIds = [...folderHolds(u, k, c).keys()].sort(
+    (a, b) => (u.folders[a]?.createdAt ?? 0) - (u.folders[b]?.createdAt ?? 0) || cmp(a, b),
+  );
+  for (const id of folderIds) {
+    const key = `${id}|${k}`;
+    const count = (w.placements.get(key) ?? u.placements[key]?.c ?? {})[c] ?? 0;
+    if (count < 1) continue;
+    places.push({
+      count,
+      get: () => placementMarksNow(u, w, key)?.[c],
+      relabel: (from, to, t) => {
+        const base = w.placementMarksBase.has(key) ? w.placementMarksBase.get(key) : copyMarks(u.placements[key]?.m);
+        w.placementMarksBase.set(key, withEntry(base, c, relabelled(base?.[c], from, to, t)));
+        const now = placementMarksNow(u, w, key);
+        w.placementMarks.set(key, withEntry(now, c, relabelled(now?.[c], from, to, t)));
+      },
+    });
+  }
+  const decks = u.decks
+    .filter((d) => d.live)
+    .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || cmp(a.id, b.id));
+  for (const d of decks) {
+    const count = held(w.decks.get(d.id) ?? d.copies, k, c);
+    if (count < 1) continue;
+    const step = (marks: PlaceMarks | undefined, from: PlaceMark, to: PlaceMark, t: number) =>
+      withEntry(marks, k, withEntry(marks?.[k], c, relabelled(marks?.[k]?.[c], from, to, t)));
+    places.push({
+      count,
+      get: () => deckMarksNow(w, d)?.[k]?.[c],
+      relabel: (from, to, t) => {
+        const base = w.deckMarksBase.has(d.id) ? w.deckMarksBase.get(d.id) : copyPlaceMarks(d.copyMarks);
+        w.deckMarksBase.set(d.id, step(base, from, to, t));
+        w.deckMarks.set(d.id, step(deckMarksNow(w, d), from, to, t));
+      },
+    });
+  }
+  const I = (x: MarkKind) => (total?.[x] ?? 0) - places.reduce((s, pl) => s + (pl.get()?.[x] ?? 0), 0);
+  const unmarked = () => inboxCount - MARK_KINDS.reduce((s, x) => s + I(x), 0);
+  // Step 1: Card Inbox can't hold fewer than 0 copies of a marked kind.
+  for (const x of MARK_KINDS) {
+    for (const pl of places) {
+      const need = -I(x);
+      if (need <= 0) break;
+      const t = Math.min(need, pl.get()?.[x] ?? 0);
+      if (t > 0) pl.relabel(x, 'n', t);
+    }
+  }
+  // Step 2: Card Inbox can't hold fewer than 0 unmarked copies.
+  for (const x of MARK_KINDS) {
+    for (const pl of places) {
+      const short = -unmarked();
+      if (short <= 0) break;
+      const t = Math.min(short, I(x), kindCount(pl.count, pl.get(), 'n'));
+      if (t > 0) pl.relabel('n', x, t);
+    }
+  }
+}
+
 /**
  * TRADE-091: takes `n` copies of (k, c) from the giver's places (Card Inbox, folders, unlocked decks) and the collection.
  * v0.1.22 (SPEC-015 COPY-108 (g), H-1521): within each place, unmarked copies first, then foil only, promo only, foil
@@ -398,8 +498,17 @@ function take(u: TradeUserData, w: Work, k: string, c: string, n: number): MarkC
   for (const d of u.decks) if (d.live) placed += held(d.copies, k, c);
   const taken: MarkCounts = {};
   let left = n;
-  // (1) Card Inbox: its marks are the remainder (COPY-108 (a)).
+  // (1) Card Inbox: its marks are the remainder (COPY-108 (a)), once COPY-109 has placed what it can't hold (H-1615).
   const inboxCount = Math.max(0, owned - placed);
+  // H-1615 (*default, proposed*): the 0.0.8 shape (no place records a mark of (k, c), and Card Inbox holds fewer copies
+  // than the card's marks): the marked copies leave as with the 0.0.8 acceptTrade (fa55a9a6, SPEC-019 v0.1.15 TRADE-091):
+  // unmarked first, then f, p, fp, over the whole card. No place mark is written; the owner's app places the rest (COPY-109).
+  const legacy =
+    markedCount(card.m?.[c]) > inboxCount &&
+    [...inFolders.keys()].every((id) => !markedCount(placementMarksNow(u, w, `${id}|${k}`)?.[c])) &&
+    u.decks.every((d) => !d.live || !markedCount(deckMarksNow(w, d)?.[k]?.[c]));
+  const legacyTaken = legacy ? takeMarks(card.m, c, ownedCopies(card).get(c) ?? 0, n).taken : null;
+  if (!legacy) placeTradeMarks(u, w, k, c, inboxCount);
   const inbox = Math.min(left, inboxCount);
   if (inbox > 0) {
     const raw: MarkCounts = {};
@@ -463,6 +572,10 @@ function take(u: TradeUserData, w: Work, k: string, c: string, n: number): MarkC
   // The collection drops (TRADE-091): p[c] − n (only q for `u`), q − n, marks by the marked copies taken; 0 = the tombstone.
   const delta = cardDelta(w, k);
   const ownedNow = ownedCopies(card).get(c) ?? 0;
+  if (legacyTaken) {
+    for (const x of MARK_KINDS) delete taken[x];
+    Object.assign(taken, legacyTaken);
+  }
   const m = lowerBy(card.m, c, taken);
   const kept = ownedNow - n > 0 ? m : cleanMarks(Object.fromEntries(Object.entries(m ?? {}).filter(([ck]) => ck !== c)));
   if (kept) card.m = kept;
@@ -478,6 +591,11 @@ function take(u: TradeUserData, w: Work, k: string, c: string, n: number): MarkC
     card.q = 0;
     card.p = {};
     delete card.m; // SYNC-013: a tombstone has no `m`
+  } else {
+    // TRADE-090 (H-1615): a write never leaves more marks than copies on the card.
+    const safe = clampMarks(card.m, ownedCopies(card));
+    if (safe) card.m = safe;
+    else delete card.m;
   }
   w.cards.set(k, card);
   return copyMarks({ [c]: taken })?.[c] ?? {};
@@ -614,12 +732,13 @@ function arrivals(
 function placeMarkDeltas(u: TradeUserData, w: Work): Pick<TradeDeltas, 'placementMarks' | 'deckMarks'> {
   const placementMarks: NonNullable<TradeDeltas['placementMarks']> = {};
   for (const key of w.placements.keys()) {
-    const d = marksDelta(copyMarks(u.placements[key]?.m), w.placementMarks.get(key));
+    const before = w.placementMarksBase.has(key) ? w.placementMarksBase.get(key) : copyMarks(u.placements[key]?.m);
+    const d = marksDelta(before, w.placementMarks.get(key));
     if (d) placementMarks[key] = d;
   }
   const deckMarks: NonNullable<TradeDeltas['deckMarks']> = {};
   for (const id of w.decks.keys()) {
-    const before = copyPlaceMarks(u.decks.find((d) => d.id === id)?.copyMarks);
+    const before = w.deckMarksBase.has(id) ? w.deckMarksBase.get(id) : copyPlaceMarks(u.decks.find((d) => d.id === id)?.copyMarks);
     const after = w.deckMarks.get(id);
     const out: Record<string, Record<string, MarkCounts>> = {};
     for (const k of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {

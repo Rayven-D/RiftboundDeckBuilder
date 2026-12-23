@@ -671,6 +671,114 @@ describe('SPEC-019 ACs 29, 30: receipt mark deltas, marks that can\'t be true (T
   });
 });
 
+describe('H-1615: a giver still in the 0.0.8 mark shape (TRADE-090, TRADE-091, TRADE-092, TRADE-104; SPEC-015 COPY-108, COPY-109; SPEC-010 SYNC-189, SYNC-190)', () => {
+  // Validation H-1539 run 2b: Ion Arc ×10 marked f 5, p 1, fp 4 on the card; Main binder 3, Trade binder 2, Jinx Aggro 3,
+  // Card Inbox 2. Ari gives 9. The 0.0.8 acceptTrade (fa55a9a6) and HEAD's on converted data: Bea 9 [f5 p1 fp3], Ari 1 [fp1].
+  const MAIN = `f_mainbd|${ION}`;
+  const TRADE = `f_trade1|${ION}`;
+  const receiptOf = async (uid: string, id: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).data()!;
+  const sum = (m: Record<string, number> | undefined) => (m?.['f'] ?? 0) + (m?.['p'] ?? 0) + (m?.['fp'] ?? 0);
+
+  async function seed(a: User, cardMarks: Record<string, number>, placed?: { main?: object; trade?: object; deck?: object }): Promise<void> {
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 10, t: T0, p: { 'OGN-012': 10 }, m: { 'OGN-012': cardMarks } });
+    const pl = (n: number, m?: object) => ({ c: { 'OGN-012': n }, t: T0, ...(m ? { m: { 'OGN-012': m } } : {}) });
+    await state(a.uid, 'folders').update(new FieldPath('placements', MAIN), pl(3, placed?.main), new FieldPath('placements', TRADE), pl(2, placed?.trade));
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({ ...deckDoc('Jinx Aggro', 3, 3), ...(placed?.deck ? { copyMarks: { [ION]: { 'OGN-012': placed.deck } } } : {}) });
+  }
+
+  async function give9(a: User, b: User): Promise<string> {
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', 9)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    return id;
+  }
+
+  /** TRADE-090 (H-1615): no card, placement or deck the trade wrote holds more marks than copies of a copy key. */
+  async function noOverflow(uid: string): Promise<void> {
+    for (const card of Object.values((await state(uid, 'collection').get()).get('cards') as Record<string, { q: number; p: Record<string, number>; m?: Record<string, Record<string, number>> }>)) {
+      const u = card.q - Object.values(card.p).reduce((s, n) => s + n, 0);
+      for (const [ck, m] of Object.entries(card.m ?? {})) expect(sum(m)).toBeLessThanOrEqual(ck === 'u' ? u : card.p[ck] ?? 0);
+    }
+    const placements = ((await state(uid, 'folders').get()).get('placements') ?? {}) as Record<string, { c: Record<string, number>; m?: Record<string, Record<string, number>> }>;
+    for (const p of Object.values(placements)) for (const [ck, m] of Object.entries(p.m ?? {})) expect(sum(m)).toBeLessThanOrEqual(p.c[ck] ?? 0);
+    for (const d of (await db().collection('users').doc(uid).collection('decks').get()).docs) {
+      const copies = (d.get('copies') ?? {}) as Record<string, Record<string, number>>;
+      const marks = (d.get('copyMarks') ?? {}) as Record<string, Record<string, Record<string, number>>>;
+      for (const [k, byKey] of Object.entries(marks)) for (const [ck, m] of Object.entries(byKey)) expect(sum(m)).toBeLessThanOrEqual(copies[k]?.[ck] ?? 0);
+    }
+  }
+
+  async function expect2b(a: User, b: User, id: string, deckMarks: unknown): Promise<void> {
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { 'OGN-012': 1 }, m: { 'OGN-012': { fp: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 9, p: { 'OGN-012': 9 }, m: { 'OGN-012': { f: 5, p: 1, fp: 3 } } });
+    const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1 } });
+    expect(jinx['copyMarks']).toEqual(deckMarks);
+    const placements = (await state(a.uid, 'folders').get()).get('placements');
+    expect([placements[MAIN].c, placements[MAIN].m, placements[TRADE].c, placements[TRADE].m]).toEqual([{}, undefined, {}, undefined]);
+    expect((await receiptOf(a.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: -5, p: -1, fp: -3 } });
+    expect((await receiptOf(b.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: 5, p: 1, fp: 3 } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
+  }
+
+  it('H-1615 / TRADE-091 / TRADE-092 / COPY-109: an unconverted giver (card m f5 p1 fp4, no place marks) gives 9 as with fa55a9a6: Bea 9 [f5 p1 fp3], Ari 1 [fp1], no card holds more marks than copies', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 });
+    const id = await give9(a, b);
+    // No place mark is written (the owner's app places Ari's last fp copy in the deck, COPY-109).
+    await expect2b(a, b, id, undefined);
+    const deltas = (await receiptOf(a.uid, id))['deltas'];
+    expect('placementMarks' in deltas || 'deckMarks' in deltas).toBe(false);
+  });
+
+  it('H-1615 / TRADE-091 (fa55a9a6 rule): an unconverted giver (card m f5 p1 fp2) gives its 2 unmarked copies first, wherever they are, then f, p, fp: Bea 9 [f5 p1 fp1], Ari 1 [fp1]', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 2 }); // 2 unmarked of 10, Card Inbox holds 2 (fewer than the 8 marked)
+    await give9(a, b);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, m: ari.m }).toEqual({ q: 1, m: { 'OGN-012': { fp: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 9, m: { 'OGN-012': { f: 5, p: 1, fp: 1 } } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
+  });
+
+  it('H-1615 / COPY-109 / SYNC-189: the converted giver (the places hold the marks the new app placed) gives the same result', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 }, { main: { f: 3 }, trade: { f: 2 }, deck: { p: 1, fp: 2 } });
+    const id = await give9(a, b);
+    await expect2b(a, b, id, { [ION]: { 'OGN-012': { fp: 1 } } });
+    // TRADE-104: only what the trade took from each place.
+    const deltas = (await receiptOf(a.uid, id))['deltas'];
+    expect(deltas.placementMarks).toEqual({ [MAIN]: { 'OGN-012': { f: -3 } }, [TRADE]: { 'OGN-012': { f: -2 } } });
+    expect(deltas.deckMarks).toEqual({ [JINX]: { [ION]: { 'OGN-012': { p: -1, fp: -1 } } } });
+  });
+
+  it('H-1615 / COPY-109 / SYNC-190: half-placed marks (an older app rewrote both binders without m after the conversion) are placed again first: the 2b result, no overflow', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 }, { deck: { p: 1, fp: 2 } });
+    const id = await give9(a, b);
+    await expect2b(a, b, id, { [ION]: { 'OGN-012': { fp: 1 } } });
+  });
+
+  it('H-1615 / COPY-109 step 1 / SYNC-190: places marked beyond the card (an older client lowered the card to f 2) become unmarked first (Main binder f 3 → f 1), the deck keeps its foil: Bea 9 [f1], Ari 1 [f1], no overflow', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 2 }, { main: { f: 3 }, deck: { f: 1 } });
+    await give9(a, b);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, m: ari.m }).toEqual({ q: 1, m: { 'OGN-012': { f: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 9, m: { 'OGN-012': { f: 1 } } });
+    expect((await deckRef(a.uid, JINX).get()).get('copyMarks')).toEqual({ [ION]: { 'OGN-012': { f: 1 } } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
+  });
+});
+
 describe('TRADE-093 removals before additions', () => {
   it('TRADE-093 copies received in a trade cannot be sent in the same trade: Bea owns 0 Ion Arc, sends ×1 and receives ×1, ACCEPT_UNAVAILABLE, nothing changes', async () => {
     const { a, b } = await example();

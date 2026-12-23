@@ -152,3 +152,36 @@ As the first run (cookie per build, rules swapped live), plus: 1e and 1f wait 61
 - 2b with a giver whose places an older client rewrote after a conversion (1b shape): likely the same as H-1615, not run.
 
 **Lessons used:** L-030 (no PNG changed; the HEAD environment edit reverted). Others not in scope (no spec, UI or test-code change).
+
+## Retry 2
+2026-12-22 · H-1539 try 3 · **PASS** (2b with an unconverted giver now right; 2a spot-checked, 2c, cancel, counter, OLD email-link sign-up and phone width run; (1), (3), (4) stand from Retry 1, the code changed only in `shared/trade-plan.ts`; (5) checked) · real OLD and NEW browser clients on the emulators · none
+
+No owned copy, count or mark was lost in any run, and no sync was blocked.
+
+### How it was run
+- **OLD** = `origin/main` fa55a9a6 (fetched again: still the live hosting commit), in a scratch worktree with its own `npm ci`. **NEW** = 62935672 plus the uncommitted H-1615 change (patch applied in a second scratch worktree with its own `npm ci`; `shared/trade-plan.ts` byte-identical to the branch). `appVersion` set to `web-prod-fa55a9a` / `web-prod-6293567` in the scratch copies only; the branch's worktree was never edited. Both built with `ng build --configuration emulators`, served by cookie on `localhost:4330` as in Retry 1. Both scratch worktrees removed afterwards.
+- Emulators `auth,firestore,functions`, `demo-rift-builder`, JDK 21, `FUNCTIONS_DISCOVERY_TIMEOUT=60`, with the branch's `firestore.rules` and functions (built from the working tree, so with the fix). Production rules and functions = fa55a9a6's is still an assumption.
+- Playwright, full Chromium, 1440 wide (390 where said), throwaway accounts with passwords made at run time. Fixture as Retry 1, "all marked": giver Gust ×10 f5 p1 fp4, Folder A 3, Folder B 2, Compat Deck 3, Card Inbox 2, no mark per place; Charm 4 (2 in the deck). Receiver Void Seeker ×3 (f1), Charm 2. Trades proposed, countered, cancelled and accepted in each client's own UI; after each step a script read both accounts as admin and checked that no card, placement or deck holds more marks than copies.
+
+### Results
+| # | Setup | Observed | Verdict |
+|---|---|---|---|
+| 2b unconverted | OLD giver (never opened NEW) proposes 9 Gust for 1 Void Seeker; NEW receiver accepts | Giver `{q: 1, m: {fp: 1}}`, deck 1, folders 0; receiver `{q: 9, m: {f: 5, p: 1, fp: 3}}`; Void Seeker 1 and 2[f1]. No overflow. Giver's OLD: "Synced", unchanged. Giver opens NEW (fresh device): deck `copyMarks` fp 1, "Synced", nothing unreadable; receiver's NEW "Synced" | **PASS** (was FAIL, P0; = fa55a9a6's result in Retry 1) |
+| 2b unconverted, OLD-OLD, 390 | Same; the receiver accepts in OLD at 390 x 844 (both clients 390 after the proposal) | Same result; both OLD clients "Synced", nothing unreadable | PASS |
+| 2b converted | NEW converts (A 3[f3], B 2[f2], deck 3[p1 fp2]), proposes in NEW; OLD accepts | B 9[f5 p1 fp3], A 1[fp1] in the deck; NEW and OLD "Synced" | PASS |
+| 2b half placed | NEW converts; OLD moves 1 A → Inbox and 1 B → Inbox (drops both folders' `m`); OLD proposes 9; NEW accepts | B 9[f5 p1 fp3], A 1[fp1], deck `copyMarks` fp 1; no overflow; NEW "Synced" | PASS (Retry 1's "not run" shape) |
+| 2a spot check | OLD with HEAD rules and functions: sign-in, Sync now, a move A → Card Inbox, a friend request accepted in NEW | "Synced" each time; Folder A 3 → 2, Gust still 10 [f5 p1 fp4]; the friendship exists | PASS |
+| 2a email-link sign-up in OLD | Fresh email, OLD client, HEAD rules | No crash; Set a password, username saved, "Synced" | PASS (not rerun in Retry 1) |
+| 2c | OLD giver proposes 7; goes offline and moves 1 B → Card Inbox ("Moved 1 Gust to Card Inbox."); NEW receiver accepts; giver back online | Cloud while offline: giver 3[fp3] all in the deck, receiver 7[f5 p1 fp1]. Online: "… accepted your trade." (the first run's "Some copies were no longer in your collection" notice did not show in 6 s of sampling), "Synced", nothing changed; NEW then places fp3 in the deck. No overflow, 10 − 7 = 3 | PASS |
+| Cancel | Giver proposes 9 and cancels from Waiting for friends, once in OLD, once in NEW | Both `cancelled`, `byProposer`, "Trade cancelled."; no copy moved (only NEW's conversion relabelled the places) | PASS |
+| Counter | OLD proposes 9; NEW counters adding 1 Charm ("Counter-offer sent"); OLD accepts | Gust B 9[f5 p1 fp3], A 1[fp1]; Charm A 5, B 1; no overflow; NEW places fp 1 in the deck | PASS |
+| (1), (3), (4) | Not rerun | The only code change since Retry 1 is `shared/trade-plan.ts` (trades): `git diff 928e61ad` shows no change to rules, indexes, other functions, the web app or `firebase.json`. Retry 1's results stand (1a to 1g, 3a to 3e, 4a to 4c) | as Retry 1 |
+
+**(5) Deploy list:** [[Cloud Functions]] "Release order" is still right: steps 0 to 7 unchanged; step 4 deploys all functions, which now carries the fixed `acceptTrade` (the H-1615 blocker of Retry 1 is gone). No rules, index, config or secret change since Retry 1 (`git diff 928e61ad` and the working tree: only `shared/trade-plan.ts`).
+
+### Not tested
+- Production and `sync-test` (what is live, the Scheduler API, backups); the real `syncTcgPrices` run.
+- The fa55a9a6 `acceptTrade` was not run again (Retry 1 observed B 9[f5 p1 fp3], A 1[fp1]; this run matches it).
+- Decline (passed in Retry 1, unchanged code path); locked decks; tags; NEW at 390 (only OLD at 390).
+
+**Lessons used:** L-030 (PNGs the full e2e run rewrote restored; no tracked file left changed by this run). L-020 (load flakes of the full run rerun alone; see [[Validation H-1615]]).

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.96
+version: 1.97
 ---
 # API Contracts
 
@@ -1157,7 +1157,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559; v1.91, v1.94)
+## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559, H-1615; v1.91, v1.94, v1.97)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1227,6 +1227,17 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   Record<copyKey, MarkCounts>>>` (signed, absent when no place mark changed; separate fields so older receipts still
   read). Rebase: `RebaseLocal.placementMarks?` / `deckMarks?`, `Rebased.marks?`, `applyPlacementMarksDelta`,
   `applyDeckMarksDelta` (add, then clamp to the rebased counts); COPY-065 then COPY-109 run after the merge.
+- **Trades with marks not (yet) placed (v1.97, H-1615; *default, proposed*, not in the specs):** `take()` in
+  `shared/trade-plan.ts`, per giver line (k, c). **(1) The 0.0.8 shape** (no folder or deck records a mark of (k, c),
+  and Card Inbox holds fewer copies than the card's marks): the marked copies leave as with the 0.0.8 `acceptTrade`
+  (fa55a9a6): over the whole card, unmarked first, then f, p, fp (`takeMarks`); no place mark is written and the
+  receipts carry no place mark deltas; the owner's app places the rest (COPY-109). **(2) Half-placed marks** (some
+  place marks, but Card Inbox's remainder below 0 for a kind): COPY-109's steps run on the giver's (k, c) in the
+  trade's work only (mark order: folders by `createdAt`, then id; live decks in OWN-005 order), then the per-place
+  take; places the trade doesn't change are not written; receipt deltas count from the placed marks. **(3) Always:**
+  a written card never holds more marks than copies of a copy key (clamped after the take). Example (Validation
+  H-1539 run 2b): Gust x10, card `m` f5 p1 fp4, no place marks, 9 given: giver `{ q: 1, m: { fp: 1 } }`, receiver
+  `{ q: 9, m: { f: 5, p: 1, fp: 3 } }`.
 - **Friend view:** `readFriendViewInput` builds counts only, so `m`, a placement's `m` and a deck's `copyMarks` never
   reach `getFriendView`'s response (FRND-062; emulator test `FRND-062 v0.3.4 / AC 29`).
 
@@ -2249,3 +2260,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.96 (2026-12-18, H-1610): no endpoint or shape change. "Camera card scan" pins SPEC-020 0.6.0 and "TCGplayer prices" SPEC-021
   0.2.6: no price room in the scan list, `priceRoom` and `app-price-attribution`'s `reserve` removed, the row's chip inside the 64 px
   row, new `--price-chip-size` / `--price-chip-pad`. Version labels left over from the prices branch's own numbering corrected.
+- v1.97 (2026-12-22, H-1615): no endpoint or document shape change. "Marks per place" says how `acceptTrade` (`take()` in
+  `shared/trade-plan.ts`) moves marks when the giver's places carry none (the 0.0.8 shape: over the whole card, unmarked first, then
+  f, p, fp) or only some (COPY-109's steps inside the trade only), and that a card the trade writes never holds more marks than copies.
+  *Default, proposed*: the specs do not say this yet (H-1616).
