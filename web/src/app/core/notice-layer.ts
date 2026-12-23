@@ -91,6 +91,7 @@ export function placeNotices(doc: Document): void {
   if (dialog?.classList.contains('mdc-dialog--opening')) return;
   const wrapper = dialog?.closest<HTMLElement>('.cdk-global-overlay-wrapper');
   const roomed = Array.from(doc.querySelectorAll<HTMLElement>(`.${NOTICE_CLEAR_CLASS}`));
+  const scrolled = dialog ? scrollPositions(dialog) : [];
   withoutTransitions([...new Set([...roomed, ...(wrapper ? [wrapper] : [])])], () => {
     roomed.forEach((w) => {
       w.classList.remove(NOTICE_CLEAR_CLASS);
@@ -107,6 +108,14 @@ export function placeNotices(doc: Document): void {
     wrapper.style.setProperty(NOTICE_CLEAR_VAR, `${Math.ceil(y)}px`);
     wrapper.classList.add(NOTICE_CLEAR_CLASS);
   });
+  // H-1493 / H-1509: taking the room away to measure made the dialog taller for a moment, and the browser clamped the
+  // body's scroll position to that shorter scroll range (a focused last control slipped 58 px below the window). Put it back.
+  for (const [el, top] of scrolled) if (el.isConnected && el.scrollTop !== top) el.scrollTop = top;
+}
+
+/** The scroll position of every scrolled box in the dialog (the surface, the body): a re-measure must not move them. */
+function scrollPositions(dialog: HTMLElement): [HTMLElement, number][] {
+  return [dialog, ...Array.from(dialog.querySelectorAll<HTMLElement>('*'))].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop]);
 }
 
 /**

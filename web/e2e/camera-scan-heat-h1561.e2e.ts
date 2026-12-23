@@ -273,11 +273,12 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     // SCAN-155 (d) (0.4.2, RJ Q58 "Suggested is good"): the 6 s count from zero (t0 + 3 s; was: from the swap). The margin is as before.
     const end = t0 + 3000 + 6000;
     const openedAt = first(r.dialog, t0, (v) => v === 'picker')!.t;
-    expect(openedAt).toBeGreaterThanOrEqual(end);
+    // 50 ms of measuring error: the test samples the lock time (t0) outside the app's own clock (H-1611).
+    expect(openedAt).toBeGreaterThanOrEqual(end - 50);
     expect(openedAt).toBeLessThanOrEqual(end + 1000 + 500);
     const twoAt = cam.notesAt.filter((t, i) => cam.notes[i] === TWO_NOTE && t > t0 + 500);
     expect(twoAt).toHaveLength(1);
-    expect(twoAt[0]).toBeGreaterThanOrEqual(end);
+    expect(twoAt[0]).toBeGreaterThanOrEqual(end - 50);
     expect(Math.abs(twoAt[0] - openedAt)).toBeLessThanOrEqual(300);
   });
 
