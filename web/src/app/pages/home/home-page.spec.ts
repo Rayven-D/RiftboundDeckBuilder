@@ -148,7 +148,7 @@ describe('HomePage (SPEC-017)', () => {
     const panel = el.querySelector('#deck-building .panel')!;
     const tile = panel.querySelector('app-deck-tile')!;
     expect(text(tile.querySelector('.name'))).toBe('Storm Control (example)');
-    expect(text(tile.querySelector('.copies'))).toBe('55 of 66 copies available');
+    expect(text(tile.querySelector('.copies'))).toBe('55 of 66 available');
     expect(text(tile.querySelector('.percent'))).toBe('83%');
     // H-1420 HOME-C1 / HOME-C2 / HOME-C3: no "Example deck" source line, no legality or "Updated" line, no ownership chip.
     expect(tile.querySelector('.source')).toBeNull();
