@@ -96,3 +96,26 @@ Nothing was reused from the builder (no full browser run in its brief); every ru
 - `decks-list.spec.ts` AC 26 failed 3 times in 5 runs here (H-1625 has it once on dev); COPY-107's 1 s limit failed once under the browser run's load.
 - With SCAN-052 (e) a card read only at low confidence before its first add can now be asked about (1 in 40 at 1.4 s a read): the right card was first. On the stand this is the case RJ chose with option B.
 - The SPEC-020 0.6.4 changelog's "[[API Contracts]] still says 0.6.3 as built" was true when written; the contract now says 0.6.4.
+
+## Retry 2
+
+2026-12-23 � H-1710, H-1711 � FAIL (H-1711 PASS; H-1710 FAIL on one test title) � commit 77d0b7a1 (only brain/ changed since e3c90f65: `git diff e3c90f65..HEAD --stat` = Camera Card Scan, Spec Index, TCGplayer Prices, API Contracts, this note; no PNG; `git status` clean) � spec-text check only
+
+### Checks run
+- **Code results (lint, build, unit, full browser run, AC 61 x 168, misread, low-confidence e2e):** reused from retry 1 (e3c90f65); no code, test, config or package changed since. Not my run now.
+- **Guard vs text:** `lowConfidence()` conditions each compared with SCAN-052 (e): `this.unmoved` (new 0.6.5 clause, SCAN-052 (e) + Open question 34 (h) + AC 170 line, all say default, proposed, builder choice), `noLockMs < partialPickerMs` (2.5 s), `nameRead(now)` (no name in 5 s), same plain code, distance <= `exactDist` 0.3, confidence < 60, at least 2 fits of the last 3, one filter. All present in the spec. Call-site exclusions (last card, pile, `doubted`) are not in SCAN-052 (e) text, only in [[API Contracts]] v1.102; they follow SCAN-028 / SCAN-151, so a NOTE, not a failure.
+- **AC 170 / AC 171 tests:** AC 170 has named tests (`scan-decider.spec.ts` :151, :173, :181, :187, :192, :199; e2e `camera-scan-low-confidence-h1710.e2e.ts` :58, :93); AC 171 :244, :253. The test for the unmoved line (:214) is titled "H-1607 / SCAN-028 (c) to (e), SCAN-052 (e) ..." and does not name AC 170. AC 61: unchanged (retry 1).
+- **L-001 pins:** PASS. SPEC-020 0.6.5 in frontmatter, its Spec Index cell, SPEC-021 `pins:` (Spec Index Depends-on cell for SPEC-021 says 0.6.5), API Contracts "Camera card scan" heading; no other live spec Depends-on or board "Current pins" pins a stale 0.6.x (hits left are history lines, 0.4.0 and 0.5.0 board prose about those versions). History lines untouched in the diff (additions only on the 0.6.5 lines).
+- **L-011:** PASS. The new clause is marked default, proposed, builder choice, in SCAN-052 Source cell, Open question 34 (h) (says RJ's words were only "option B, add the picker case", same text as 0.6.4), the Summary bullet, changelog and Spec Index cell; no RJ-labelled Summary bullet carries it.
+- **L-025:** PASS. API Contracts header 1.102, v1.102 section and changelog line share one number; the v1.102 label still says SPEC-020 0.6.4 (describes when built; heading is 0.6.5), a NOTE.
+- **L-019:** PASS (SPEC-021 `pins:` has no brackets). **L-030:** PASS (no PNG in diff). **V-009 frontmatter/changelog:** PASS (version 0.6.5, as_of 2026-12-23, 0.6.5 changelog line, Summary bullet). **CRLF:** PASS (Camera Card Scan 0 of 670 lines LF-only; this note).
+
+### Failures
+1. **traceability (L-003), builder:** `scan-decider.spec.ts:214` tests the AC 170 unmoved line (SPEC-020 0.6.5) but its title does not contain "AC 170"; expected: title names AC 170 (try 1 failed on the same kind of title). Row **H-1713** (P1, builder, from validator, depends none): rename the title to start "AC 170 / SCAN-052 (e) ...".
+
+### Notes
+- Retry 1's other results stand (H-1712 pre-existing failing tests, row proposed there).
+
+## Retry 3 (caller check, 2026-12-23)
+
+H-1713 fixed at 02667bd9: the unmoved-line test in `scan-decider.spec.ts` now starts "AC 170 / SCAN-052 (e)" (one-line title change, nothing else). `scan-decider.spec.ts` 81/81, eslint clean. Retry 2's only failure is closed, so H-1710 and H-1711 **PASS**; code results reused from Retry 1 (e3c90f65), unchanged since apart from this title.
