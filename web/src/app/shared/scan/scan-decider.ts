@@ -9,7 +9,8 @@
  *  2. a full code read that is not the last card's nor near it (`doubted`) -> "exact code" (SCAN-021) or "2 of 3" (SCAN-022);
  *  3. a strong name (0.8 or more) with no agreeing code -> the picker, name only (SCAN-026, SCAN-052 (b));
  *  4. a partial code never locks alone: 2 of the last 3 and 2.5 s after the sharp stretch began -> the picker
- *     (SCAN-023, SCAN-052 (c)).
+ *     (SCAN-023, SCAN-052 (c)); so does a full code read only in one filter, below confidence 60, with no name read
+ *     (SCAN-052 (e), H-1710).
  *
  * 0.4.1 (H-1600, SCAN-150 to SCAN-158): cards are scanned as a pile, each one laid on the last, and the app always takes it
  * that a new one was laid (RJ 2026-12-16). After an add only the last card and the pile are remembered: in the 3 s one read runs
@@ -131,6 +132,8 @@ export const PICKER_REASONS = {
   confirmNone: "The name didn't match (name not found)",
   name: "Read by name only (the code wasn't readable). Tap the right printing.",
   partial: (code: string) => `Only part of the code was readable (${code}). Tap the right card.`,
+  /** SCAN-052 (e) (0.6.4, H-1710, Open question 34 (h), *default, proposed*). */
+  lowConfidence: (code: string) => `Read with low confidence (${code}). Tap the right card.`,
 } as const;
 
 /** "SFD-203/2" as printed, "SFD 203/2". */
@@ -790,6 +793,7 @@ export class ScanDecider {
       this.pushRecent(read);
       const rule = this.lockRule(read);
       if (rule) return this.lock({ printing: print, rule, orient: read.orient, snapTop: read.snap.top, nameCheck: true }, now);
+      if (this.lowConfidence(print, now)) return this.picker(this.partialPicker(read, now, print, PICKER_REASONS.lowConfidence(print.code)));
       return reading;
     }
     // SCAN-025 (H-1604): the card is known, its printing is not yet: another read of its code.
@@ -930,6 +934,21 @@ export class ScanDecider {
   private lockRule(read: CodeRead): LockRule | null {
     if (this.sure(read)) return 'exact code';
     return this.agreeing(read) ? '2 of 3' : null;
+  }
+
+  /**
+   * SCAN-052 (e) (0.6.4, H-1710; RJ Q60 "option B, add the picker case"): the case SCAN-021, SCAN-022 and SCAN-025 leave open. The
+   * full code of `p` at distance 0.3 or less on 2 of the last 3 reads, all of one filter and each below confidence 60, no name read
+   * in the last 5 s, and 2.5 s since the sharp stretch began: the app asks, adding nothing until a choice. Not while the card just
+   * added lies unmoved (H-1607, SCAN-028 (c) to (e)): a misread of its code is likelier than another card. A skipped guess is the
+   * last card (SCAN-028), so it is not asked about again until it has left (Open question 34 (h), *default, proposed*).
+   */
+  private lowConfidence(p: ScanPrinting, now: number): boolean {
+    if (this.unmoved || this.noLockMs(now) < this.t.partialPickerMs || this.nameRead(now)) return false;
+    const plain = plainCode(p.code);
+    const reads = this.recent.flatMap((x) => (x.read?.snap.printing && !x.read.snap.partial && plainCode(x.read.snap.printing.code) === plain ? [x.read] : []));
+    const fits = reads.filter((r) => (r.snap.dist ?? Infinity) <= this.t.exactDist && (r.confidence ?? 0) < this.t.minCodeConfidence);
+    return fits.length >= this.t.readsToLock && new Set(fits.map((r) => filterOf(r.bin))).size === 1;
   }
 
   private agreeing(read: CodeRead): boolean {
@@ -1117,12 +1136,15 @@ export class ScanDecider {
     return { mode: 'name', best, options: optionList(best, [...others, codes], this.printingsOf), reason: PICKER_REASONS.name };
   }
 
-  /** SCAN-052 (c): the card it most likely is, its printings, the other cards whose codes start the same way, and names read. */
-  private partialPicker(read: CodeRead, now: number, best = read.snap.printing!): PickerRequest {
+  /**
+   * SCAN-052 (c): the card it most likely is, its printings, the other cards whose codes start the same way, and names read. The
+   * sheet of SCAN-052 (d) and (e) too, with their own reason (`reason`).
+   */
+  private partialPicker(read: CodeRead, now: number, best = read.snap.printing!, reason?: string): PickerRequest {
     const near = read.snap.top.filter((t) => t.dist <= this.t.maxDist).map((t) => t.printing);
     const names = this.fresh(now).flatMap((e) => (e.kind === 'name' ? e.names.map((m) => m.card.printings) : []));
     const options = optionList(best, [near, ...near.map((p) => this.printingsOf(p.cardKey)), ...names], this.printingsOf);
-    return { mode: 'partial', best, options, reason: PICKER_REASONS.partial(printedCode(read.snap.parsed?.code ?? best.code)) };
+    return { mode: 'partial', best, options, reason: reason ?? PICKER_REASONS.partial(printedCode(read.snap.parsed?.code ?? best.code)) };
   }
 
   /** `pic`: of the frame that asks (null: the read being decided, `readFrom`). */
