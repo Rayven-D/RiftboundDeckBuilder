@@ -4,7 +4,7 @@ updated: 2026-12-23
 ---
 # Validation Flaky Tests 2026-12-23
 
-2026-12-23 · H-1675, H-1611, H-1614, H-1493, H-1509, H-1625, H-1613, H-1618 · PASS (H-1618 partial) · lint, build, unit x2, full e2e, targeted repeats · no failure caused by the change
+2026-12-23 Â· H-1675, H-1611, H-1614, H-1493, H-1509, H-1625, H-1613, H-1618 Â· PASS (H-1618 partial) Â· lint, build, unit x2, full e2e, targeted repeats Â· no failure caused by the change
 
 ## Checks
 - Lint: pass. Build: pass. Unit: 242 files, 4042/4042, twice; no NG0 codes.
@@ -17,5 +17,5 @@ updated: 2026-12-23
 - H-1618 stays partial: `camera-scan-prices-h1541.e2e.ts:264` and `camera-scan-strip-h1569.e2e.ts:1657` (failed again in this full run, with `:741` and `:1048`).
 
 ## Proposed rows
-- H-1690 · P3 · builder · camera-scan-strip-h1569 flakes under a full run: `:741`, `:1048`, `:1657` failed in one full run at this branch (3 of 757); 32 of 32 pass alone with `--repeat-each=4`. Accept: passes in two full runs, or waits for what it measures.
-- H-1691 · P3 · builder · camera-scan-stack-h1600 `:223` (320 x 640, 3 s a read) failed once in the full run, passed on retry. Same Accept.
+- H-1690 Â· P3 Â· builder Â· camera-scan-strip-h1569 flakes under a full run: `:741`, `:1048`, `:1657` failed in one full run at this branch (3 of 757); 32 of 32 pass alone with `--repeat-each=4`. Accept: passes in two full runs, or waits for what it measures.
+- H-1691 Â· P3 Â· builder Â· camera-scan-stack-h1600 `:223` (320 x 640, 3 s a read) failed once in the full run, passed on retry. Same Accept.
