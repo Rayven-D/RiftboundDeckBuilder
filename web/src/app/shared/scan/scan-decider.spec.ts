@@ -211,7 +211,7 @@ describe('SPEC-020 AC 170 / SCAN-052 (e) (H-1710): a full code in one filter, be
     expect(pickerOf(d.handle(tick(low()), 5100))?.best.code).toBe('VEN-177/166');
   });
 
-  it('H-1607 / SCAN-028 (c) to (e), SCAN-052 (e): never over the card just added while it lies unmoved; once it has left, it asks', () => {
+  it('AC 170 / SCAN-052 (e), H-1607 / SCAN-028 (c) to (e): never over the card just added while it lies unmoved; once it has left, it asks', () => {
     const d = decider();
     expect(lockOf(d.handle(tick(codeRead('OGN 247/298', 90)), 0))?.printing.code).toBe('OGN-247/298');
     d.endPauseIfDue(3000);
