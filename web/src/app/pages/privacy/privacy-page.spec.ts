@@ -7,13 +7,12 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; SPEC-021 / SYNC-187 (H-1622, privacy notice 0.12): the price text waits for its release date. */
-const PRICES_MARKER = '[set on release: date dev → main ships prices]';
+/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-23 release date of the 0.12 price text (SPEC-021 / SYNC-187, H-1622). */
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = `Last updated ${PRICES_MARKER}`;
+const UPDATED = 'Last updated December 23, 2026';
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships prices\]/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-23/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -48,11 +47,12 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style); "Last updated" shows the prices release marker as written (the release step dates it)', async () => {
+  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style) and shows the last-updated date 2026-12-23 as "December 23, 2026", with no release marker left', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('November 25, 2026')).toHaveLength(2); // effective date
-    expect(text(el).split('[set on release')).toHaveLength(2); // only the last-updated marker
+    expect(text(el).split('December 23, 2026')).toHaveLength(2); // last-updated date
+    expect(text(el)).not.toContain('[set on release');
     expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
   });
 
