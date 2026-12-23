@@ -780,3 +780,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 1 | pins, spec-drift, docs, over-claim | L-001, L-011 |
 | 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 2 | spec-drift, docs, over-claim | L-011 |
 | 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 4 | docs | L-011 |

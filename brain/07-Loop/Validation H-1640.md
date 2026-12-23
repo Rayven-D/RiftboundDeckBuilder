@@ -85,3 +85,25 @@ date: 2026-12-23
 - H-1642 to H-1645 stay passed from retry 1; H-1644's Accept is not fully met while SCAN-160 (d) is open (H-1649 carries it). H-1641 (builder, doing) should take in H-1649 (text only).
 
 **Gate 4 waived (2026-12-23):** after try 3 (retry 2) failed on two missing Open question mentions (H-1649, text only), the orchestrator session waived the 3-attempt gate and told this session to carry on. If spec validation fails a 4th time on anything other than a one-line text slip, H-1640 is parked as needs-RJ.
+
+## Retry 3
+
+2026-12-23 · H-1640, H-1647, H-1649 (retry 3, the 4th try of the spec stage) · **FAIL** (1 failure, text only) · branch `loop/H-1640-foil-marking` at c1cabf43, diff `f2c289ff..c1cabf43` = 3 specs + Handoff Board; whole change `origin/dev...c1cabf43` `brain/` only (the H-1641 builder's `web/` and `brain/05-Services/` commits are out of scope).
+
+### Checks run
+- **L-011 clause by clause (by hand over every lettered clause, each Source letter checked against the Open question text):** SCAN-160 (a) to (h) (Source letters (j), (n); (b), (j), (o); (j), (p); (c), (j), (t); (a); (h), (q); (j); (q) each name their clause), SCAN-161 (a) to (e) ((r), (j), (r), (r), (j)), SCAN-162 (49 (j)), SCAN-163 (49 (k), (m)), SCAN-164 (49 (f), [[TCGplayer Prices]] 30), SCAN-165 (49 (h), (l) now with `--ease-out`, (s)), SCAN-166 (49 (d), (m)); COLL-139 (a) to (g) and COLL-140 against My Collection Open question 32 (b) to (s) (now with COLL-139 letters inside the question and the `<m>` definition in (s)); IMP-083 (m), (m1) to (m8) and IMP-084 (c), (d) against Collection Import Open question H-1640 (a) to (o); OWN-173 (a) to (c) against Open question 46 (a) to (e); PRICE-033, PRICE-061 against TCGplayer Prices Open question 30. Every clause is RJ-quoted or named in an open Open question. **H-1649 PASS** (49 (t) names works-while-paused; 46 (e) names never-reads-`marks`, and OWN-173's Source cites it). **H-1647 PASS** (its Accept clauses all named). Failure 1 is the changelog / Spec Index / Source-cell half of L-011.
+- **L-011 quote diff (scripted, case-sensitive):** Q59 (the full H-1640 row quote, two spaces in "5 seconds  at most") in Camera Card Scan and the brief; Q60 to Q63, "But they'll still count as the named card in decks" (6 in Your Decks Ownership View, 1 in Spec Index) and W13 (Camera Card Scan, TCGplayer Prices) found character for character; "5 seconds at most" (one space) only in the H-1645 row text, which quotes the old misquote.
+- **L-001 pins (scripted; `pins:`, Depends-on blocks, "pinned at" prose, Spec Index version cells):** SPEC-003 0.38, SPEC-005 0.49, SPEC-007 0.47, SPEC-020 0.7.0, SPEC-021 0.2.8 match front matter, Spec Index and every live `pins:` (Camera Card Scan, Collection Import, Home Page, TCGplayer Prices, Your Decks Ownership View); other hits are history lines, the superseded Shared Cards and Lock-in, and the H-1642 row text. No pin moved since retry 2.
+- **L-019:** no Depends-on or `pins:` line edited since retry 2.
+- **L-014:** no Impacts lists; no new storage rule.
+- **V-009:** every wikilink on added lines resolves; CRLF kept in every changed file.
+- **V-010:** no metagame words in the added text.
+- **V-008 lint, build, unit; e2e:** SKIPPED (spec stage, `brain/02-Specs` only in scope; no builder run to reuse).
+- **API Contracts, Firestore Data Shape, `web/`:** out of scope (builder-owned, H-1641).
+
+### Failures
+1. docs · L-011 (H-1420 retry 5 and H-1640 try 3 additions) · the clauses H-1649 added are not named where the lesson asks: Your Decks Ownership View v0.49 Summary bullet and 0.49 history line state "`deckOwnership()` never reads `marks`" before "RJ's words give the rule" and their default lists omit Open question 46 (c), (e); Spec Index SPEC-005 cell omits the same; Spec Index SPEC-020 cell and the Camera Card Scan v0.7.0 Summary bullet omit 49 (t) (no catch-all); IMP-084's Source cites Open question H-1102 for the v0.38 foil sentences named in Open question H-1640 (d), (j), (o). One-line text slips (six lines or cells in four files). → **H-1650** (spec-writer)
+
+### Notes
+- Wording nits, no check broken: PRICE-061's Source still says "no marks ... *default, proposed*" though the clause now prices foil rows (the clause itself cites Open question 30); SCAN-163 (d) "promo is never set by a scan" cites 49 (m) "no promo box" (Collection Import Open question H-1640 (o) names it exactly); SCAN-160 (d)'s "the unmarked row goes at 0" and SCAN-161 (a)'s "the row stays 64 px" are consequences not named word for word; brief section 7 (5) still says "SCAN-165 (e) gives a 150 ms fade" (history of the brief's spec points; brief 1.7 now says 120 ms).
+- Under the gate 4 waiver, this 4th failure is text only, so H-1640 is not parked. H-1641 (builder, doing) is unaffected.
