@@ -425,6 +425,16 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(e.textContent).not.toContain(nameOf(kD));
   });
 
+  it('FRND-C8 (H-1463, Copy Review D13 / D9): friend deck tiles read "N of M available" / "N of M locked in", never "copies" or "as of"', async () => {
+    const h = await setup('/friends/uB/decks');
+    const tiles = Array.from(el(h).querySelectorAll('app-deck-tile'));
+    for (const t of tiles) {
+      expect(txt(t.querySelector('.copies'))).toMatch(/^\d+ of \d+ (available|locked in)$/);
+      expect(txt(t)).not.toContain(' as of ');
+    }
+    expect(txt(tiles[1].querySelector('.copies'))).toMatch(/ locked in$/);
+  });
+
   it('FRND-052 / FRND-053 / AC 15 a deck: name, the friend own copies line, hidden line, card tiles; no Edit cards or lock toggle', async () => {
     const h = await setup(`/friends/uB/decks/${DECK}`);
     const e = el(h);

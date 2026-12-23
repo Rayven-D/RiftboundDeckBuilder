@@ -108,7 +108,8 @@ test('H-1420 Home finding 5 / 6: /privacy dates read like What\'s new; following
   await page.locator('footer a.legal-short').click();
   await expect(page).toHaveURL(/\/privacy#who-we-are$/);
   await expect(page.locator('#who-we-are')).toBeFocused();
-  await expect(page.locator('p.dates')).toHaveText(['Effective November 25, 2026', 'Last updated [set on release: date dev → main ships prices]']);
+  // "Last updated" holds the release placeholder on dev and a date like What's new's once `/release prep` has dated it (SYNC-101, SYNC-174 (c)).
+  await expect(page.locator('p.dates')).toHaveText(['Effective November 25, 2026', /^Last updated (\[set on release: [^\]]+\]|[A-Z][a-z]+ \d{1,2}, \d{4})$/]);
 });
 
 test('H-1420 Shell finding 3 / 5 / 6 (S4): sign-in panel line; invalid email error on the email link way; dialog content clears the action bar', async ({ page }) => {

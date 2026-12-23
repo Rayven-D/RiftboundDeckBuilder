@@ -453,4 +453,19 @@ describe('SPEC-005 OWN-170 (a) breadcrumbs read the piped title (H-1212)', () =>
     expect(crumbs).toEqual(['Home', 'Decks', 'Kennen Tempo']);
     expect(el.querySelector('nav.breadcrumbs')!.textContent).not.toMatch(/[·|]/);
   });
+
+  it('EDIT-C11 (H-1451): on /decks/:id/edit the last crumb reads "Edit", not "Edit <name>"', async () => {
+    const fixture = TestBed.createComponent(App);
+    const el = fixture.nativeElement as HTMLElement;
+    await TestBed.inject(Router).navigateByUrl('/decks/some-deck/edit');
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      await fixture.whenStable();
+    }
+    document.title = 'Edit Kennen Tempo | Rift Builder';
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const crumbs = Array.from(el.querySelectorAll('nav.breadcrumbs li')).map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(crumbs).toEqual(['Home', 'Decks', 'Edit']);
+  });
 });

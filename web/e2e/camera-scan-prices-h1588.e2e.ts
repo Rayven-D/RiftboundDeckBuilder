@@ -236,7 +236,7 @@ const openList = async (page: Page) => {
 
 for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height: 640, rows: 1.5 }, { width: 320, height: 640, rows: 1.5 }, { width: 844, height: 390, rows: 1.5 }, { width: 1440, height: 900, rows: 0 }]) {
   for (const prices of [true, false])
-    test(`SCAN-108 (b), (e), (f), (h), SCAN-157 (b) / SPEC-020 AC 140 (${prices ? 'a' : 'e'}), (f), AC 159, SPEC-021 AC 18, AC 21, AC 22 (${size.width} x ${size.height}, prices ${prices ? 'on' : 'off'}): 12 rows of one height; ${prices ? 'each chip is whole under its code and touches nothing, and the attribution ends the list' : 'no chip, no attribution, no empty line'}; the guide box is not covered and has not moved`, async ({ page }) => {
+    test(`SCAN-108 (b), (e), (f), (h), SCAN-157 (b) / SPEC-020 AC 140 (${prices ? 'a' : 'e'}), (f), AC 159, SPEC-021 AC 18, AC 21, AC 22 (${size.width} x ${size.height}, prices ${prices ? 'on' : 'off'}): 12 rows, ${size.width === 1440 ? 'one line 64 px and a wrapped name taller' : 'all one height'}; ${prices ? 'each chip is whole under its code and touches nothing, and the attribution ends the list' : 'no chip, no attribution, no empty line'}; the guide box is not covered and has not moved`, async ({ page }) => {
       test.setTimeout(120_000);
       const desktop = size.width === 1440;
       await openScan(page, size, prices, ROWS);
@@ -250,6 +250,7 @@ for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height
       expect(await box(screen(page).locator('.guide'))).toEqual(guide);
       expect(overlaps(guide, tray)).toBe(false);
       console.log(`AC 140 (f) ${size.width}x${size.height} prices ${prices ? 'on' : 'off'}: rows ${Math.min(...tall)} to ${Math.max(...tall)}, ${(shown.height / 64).toFixed(2)} shown, box ends ${guide.y + guide.height}, list from ${tray.y}`);
+      if (desktop) for (const h of tall) expect(h).toBeGreaterThanOrEqual(63); // SCAN-108 (h): a wrapped name takes a line more
       if (!desktop) {
         for (const h of tall) expect(Math.abs(h - 64)).toBeLessThanOrEqual(1);
         expect(shown.height / 64).toBeGreaterThanOrEqual(size.rows - 0.11);

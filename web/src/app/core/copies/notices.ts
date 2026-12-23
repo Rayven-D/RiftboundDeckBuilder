@@ -25,18 +25,16 @@ export function fillSources(moves: readonly CopyMove[], placeName: (p: PlaceRef)
 /**
  * COPY-035 auto-fill notice text: `<first sentence>` (e.g. "Deck saved.", "Restored version 3.") then, when copies
  * moved in, " <n> moved in." and, when copies were released, " <r> back to Card Inbox." (H-1421, Copy Review S23:
- * the places are no longer named; the place arguments are kept for callers.)
+ * the places are no longer named).
  */
 export function autoFillNotice(
   first: string,
   result: Pick<AutoFillResult, 'moves' | 'taken' | 'released'>,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _placeName?: (p: PlaceRef) => string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _folderOrder?: readonly string[],
+  /** H-1462 (FRND-C6): "42 copies moved in." (a friend deck's Add to my decks) instead of "42 moved in.". */
+  withCopiesWord?: boolean,
 ): string {
   let text = first;
-  if (result.taken > 0) text += ` ${result.taken} moved in.`;
-  if (result.released > 0) text += ` ${result.released} back to Card Inbox.`;
+  if (result.taken) text += ` ${withCopiesWord ? copiesWord(result.taken) : result.taken} moved in.`;
+  if (result.released) text += ` ${result.released} back to Card Inbox.`;
   return text;
 }
