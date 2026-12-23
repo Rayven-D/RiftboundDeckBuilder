@@ -734,6 +734,14 @@ describe('SPEC-020 the picker (SCAN-051, SCAN-053)', () => {
     expect(applyPickerChoice(list, confirm(), printing('OGN-030a/298')).list).toEqual(list);
   });
 
+  it('H-1577 / SCAN-053 (a) the lock found the guess at 99 and added nothing: Skip leaves x99, the guess keeps x99, another card adds one and takes none back', () => {
+    const list = [{ printingId: 'OGN-030a/298', cardKey: 'jinx demolitionist', count: 99 }];
+    expect(applyPickerChoice(list, confirm(), null, false).list).toEqual(list);
+    expect(applyPickerChoice(list, confirm(), printing('OGN-030a/298'), false).list).toEqual(list);
+    const other = applyPickerChoice(list, confirm(), printing('OGN-265/298'), false);
+    expect(other.list.map((l) => [l.printingId, l.count])).toEqual([['OGN-265/298', 1], ['OGN-030a/298', 99]]);
+  });
+
   it('SCAN-053 (b) / SCAN-043 a choice after a name-only picker adds one copy with one buzz and chime; Skip adds nothing and plays nothing', () => {
     const out = applyPickerChoice([], named(), printing('OGN-030a/298'));
     expect(out.list).toEqual([{ printingId: 'OGN-030a/298', cardKey: 'jinx demolitionist', count: 1 }]);

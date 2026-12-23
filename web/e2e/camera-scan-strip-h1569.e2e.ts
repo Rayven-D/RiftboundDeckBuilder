@@ -1791,3 +1791,78 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
     expect(opened - line).toBeLessThanOrEqual(500);
   });
 });
+
+test.describe('H-1577 the picker after a lock at 99, and Change printing in the countdown (SCAN-053, SCAN-121 (f3), AC 167)', () => {
+  for (const way of ['the best guess', 'Skip', 'another card'] as const)
+    test(`H-1577 / SCAN-053 (a), SCAN-091, Open question 35 (r6) (390): OGN-265/298 already x99, a confident lock of it with Jinx's name asks; ${way}: the list keeps x99${way === 'the best guess' ? ' and the limit is announced, not "Added ... Now 99."' : ''}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { confidence: 75, kept: [{ p: VIKTOR_ROW, n: 99 }] });
+      const t = await show(page, MIXED);
+      await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+      expect(await list(page)).toBe(`${VIKTOR_ROW} x99`);
+      const chose = await pageNow(page);
+      // The raw live text: the same words said again differ by a trailing zero-width space.
+      const raw = () => page.evaluate(() => document.querySelector('app-scan-screen p[role="status"]')?.textContent ?? '');
+      const before = await raw();
+      if (way === 'the best guess') await sheet(page).locator('.opt-best').click();
+      else if (way === 'Skip') await sheet(page).getByRole('button', { name: 'Skip' }).click();
+      else await sheet(page).getByRole('button', { name: /OGN-030a\/298/ }).click();
+      await expect(sheet(page)).toHaveCount(0);
+      if (way === 'the best guess') {
+        const now = await raw();
+        expect(now.replace(/\u200b/g, '').trim()).toBe(MAX);
+        expect(now, 'said again').not.toBe(before);
+      }
+      await page.waitForTimeout(6000);
+      expect(await list(page)).toBe(way === 'another card' ? `${JINX_ROW} x1, ${VIKTOR_ROW} x99` : `${VIKTOR_ROW} x99`);
+      const live = await said(page, 'live', t);
+      expect(live.filter((v) => /Now 99\./.test(v))).toEqual([]);
+      if (way === 'another card') expect(await said(page, 'live', chose)).toContain('Added Jinx, Demolitionist, OGN-030a/298. Now 1.');
+    });
+
+  for (const how of ['Escape', 'a choice', 'paused first'] as const)
+    test(`H-1577 / SCAN-121 (f3), SCAN-061, SPEC-020 AC 167 (390): Change printing opened 1 s into the countdown, closed by ${how}: scanning paused while it is open, the countdown abandoned and not resumed, the card in view not added again; ${how === 'paused first' ? 'the user\'s own pause stays on' : 'a card put in after the close is read at once'}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openScan(page);
+      const t0 = await lock(page, JINX, `${JINX_ROW} x1`);
+      await expect(pill(page)).toHaveText(/^Next card in 2\.\d s$/);
+      if (how === 'paused first') {
+        await pause(page).click();
+        await expect(pill(page)).toHaveText(PAUSED);
+      }
+      await until(page, t0 + 1000);
+      await toggleList(page, true);
+      const change = page.getByRole('dialog', { name: 'Change printing' });
+      await row(page, JINX_ROW).locator('.row-change').click();
+      await expect(change).toBeVisible();
+      const opened = await pageNow(page);
+      await expect(pill(page)).toHaveText(PAUSED);
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+      await quiet(page, opened + 300, 5000);
+      expect(await said(page, 'bar', opened + 300)).toEqual([]);
+      expect(await list(page)).toBe(`${JINX_ROW} x1`);
+      expect((await said(page, 'live', opened)).filter((v) => v === 'Scanning paused.' || v === 'Next card')).toEqual([]);
+      const closed = await pageNow(page);
+      if (how === 'a choice') await change.getByRole('button', { name: /OGN-030\/298/ }).first().click();
+      else await page.keyboard.press('Escape');
+      await expect(change).toHaveCount(0);
+      await toggleList(page, false);
+      const want = how === 'a choice' ? `${BASE_ROW} x1` : `${JINX_ROW} x1`;
+      if (how === 'paused first') {
+        await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
+        await expect(pill(page)).toHaveText(PAUSED);
+        await page.waitForTimeout(3000);
+        expect(await list(page)).toBe(want);
+        return;
+      }
+      await expect(pause(page)).toHaveAttribute('aria-label', 'Pause scanning');
+      await page.waitForTimeout(15_000);
+      expect(await list(page)).toBe(want);
+      expect((await said(page, 'pill', closed)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
+      expect(await said(page, 'bar', closed)).toEqual([]);
+      const shown = await show(page, KAISA);
+      await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${KAISA_ROW} x1`);
+      const added = (await rec(page)).list.find((x) => x.t >= shown && x.v.includes(KAISA_ROW))!.t;
+      expect(added - shown).toBeLessThan(4000);
+    });
+});

@@ -82,12 +82,14 @@ export interface PickerOutcome {
  * guess itself adds nothing, Skip removes one copy of the guess. In (b) and (c) nothing is on the list yet: a choice
  * adds one copy (buzz and chime), Skip adds nothing.
  */
-export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null): PickerOutcome {
+export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null, guessAdded = true): PickerOutcome {
   const guess = request.best;
   if (request.mode === 'confirm') {
-    if (!choice) return { list: removeOne(list, guess.printingId), shown: null, signal: false };
+    // H-1577: the lock found the guess at 99 and added nothing, so no copy of it is taken back (Skip or another choice).
+    const without = guessAdded ? removeOne(list, guess.printingId) : list;
+    if (!choice) return { list: without, shown: null, signal: false };
     if (choice.printingId === guess.printingId) return { list, shown: choice, signal: false };
-    return { list: addScanned(removeOne(list, guess.printingId), choice), shown: choice, signal: false };
+    return { list: addScanned(without, choice), shown: choice, signal: false };
   }
   if (!choice) return { list, shown: null, signal: false };
   return { list: addScanned(list, choice), shown: choice, signal: true };
