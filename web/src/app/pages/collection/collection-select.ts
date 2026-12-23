@@ -54,9 +54,10 @@ export function spreadMoves(picked: readonly CopyMove[], sources: readonly CopyM
     let want = p.count;
     for (const s of sources) {
       if (want < 1) break;
-      if (s.cardKey !== p.cardKey || s.copyKey !== p.copyKey || placeKey(s.from) === placeKey(p.to)) continue;
+      // COPY-108 (c) (H-1514): a tile's kind moves only copies of that kind (no kind = unmarked).
+      if (s.cardKey !== p.cardKey || s.copyKey !== p.copyKey || (s.mark ?? 'n') !== (p.mark ?? 'n') || placeKey(s.from) === placeKey(p.to)) continue;
       const n = Math.min(want, s.count);
-      out.push({ cardKey: p.cardKey, copyKey: p.copyKey, count: n, from: s.from, to: p.to });
+      out.push({ cardKey: p.cardKey, copyKey: p.copyKey, ...(s.mark ? { mark: s.mark } : {}), count: n, from: s.from, to: p.to });
       want -= n;
     }
   }

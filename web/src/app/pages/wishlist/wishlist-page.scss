@@ -251,3 +251,18 @@
 .blank {
   min-height: 12rem;
 }
+
+// PRICE-066 (H-1513, Brief H-1511 §3.3): the total stays next to the title on wide screens, on its own line on phones.
+.wish-total {
+  display: inline-flex;
+  margin-right: auto;
+}
+@media (max-width: 39.99rem) {
+  .wish-total {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+.price-attribution {
+  margin-top: var(--space-5, 1.5rem);
+}

@@ -23,6 +23,7 @@ import { AppStores } from '../../core/storage/app-stores';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { computeWishlistView } from '../../core/wishlist/wishlist';
 import { CardArt } from '../../shared/deck/card-art';
+import { CardPrice } from '../../shared/prices/card-price';
 import { CardFactsSection } from '../../shared/card-facts/card-facts-section';
 import { CardSheet, PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from '../../shared/collection/keyword-list';
@@ -86,7 +87,7 @@ export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
  */
 @Component({
   selector: 'app-friend-wish-dialog',
-  imports: [CardArt, CardFactsSection, KeywordList, MatButton, MatIconButton, RouterLink, Icon],
+  imports: [CardArt, CardFactsSection, KeywordList, MatButton, MatIconButton, RouterLink, Icon, CardPrice],
   template: `
     @if (row(); as r) {
       <div class="head" [class.head--scrolled]="sheet.scrolled()" (pointerdown)="sheet.onPointerDown($event)">
@@ -114,6 +115,8 @@ export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
             <div class="section">
               <p class="strong">{{ r.wants }}</p>
               <p class="muted">{{ r.view.entry.anyPrinting ? 'Any printing' : r.view.printingLabel }}</p>
+              <!-- FRND-071 (g) (H-1513): the entry's printing's link chip (Any: the default printing), no marks. -->
+              <app-card-price [cardName]="r.name" [printingLabel]="r.view.printingLabel" [printingId]="r.view.entry.printingId" />
               <p>{{ r.owned ?? youOwnNone }}</p>
               @if (r.allLocked) {
                 <p class="muted"><app-icon name="lock" class="inline-icon" />{{ allLocked }}</p>

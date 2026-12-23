@@ -181,8 +181,8 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     const input = ac1();
     const r = autoFill(input, JINX);
     expect(r.moves).toEqual([
-      { cardKey: ION, copyKey: 'OGN-012', count: 1, from: NONE, to: deckPlace(JINX) },
-      { cardKey: ION, copyKey: 'OGN-012', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(JINX) },
+      { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: NONE, to: deckPlace(JINX) },
+      { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(JINX) },
     ]);
     expect(r.taken).toBe(2);
     expect(r.released).toBe(0);
@@ -207,7 +207,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
   it('SPEC-015 AC 3 (COPY-002, 031, 079): two decks each needing 2 need 4; never takes from another deck', () => {
     const one = after(ac1(), autoFill(ac1(), JINX).moves);
     const r = autoFill(one, KENNEN);
-    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(KENNEN) }]);
+    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: folderPlace(MAIN_BINDER), to: deckPlace(KENNEN) }]);
     expect(r.shortBy).toEqual({ [ION]: 1 });
     const v = computePlaces(after(one, r.moves));
     const h = v.byDeck[KENNEN].cards[ION];
@@ -249,7 +249,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     };
     const r = autoFill(edited, JINX);
     expect(r.released).toBe(1);
-    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 1, from: deckPlace(JINX), to: NONE }]);
+    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: deckPlace(JINX), to: NONE }]);
     expect(autoFillNotice('Deck saved.', r, name, [])).toBe('Deck saved. 1 back to Card Inbox.');
     const released = after(edited, r.moves);
     const undo = planUndo(released, r.moves);
@@ -365,8 +365,8 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     };
     const r = repairPlacements(input);
     expect(r.moves).toEqual([
-      { cardKey: ION, copyKey: 'OGN-012', count: 1, from: folderPlace(MAIN_BINDER), to: NONE },
-      { cardKey: ION, copyKey: 'OGN-012', count: 1, from: deckPlace(JINX), to: NONE },
+      { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: folderPlace(MAIN_BINDER), to: NONE },
+      { cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: deckPlace(JINX), to: NONE },
     ]);
     expect(r.unlockedDeckIds).toEqual([JINX]);
     const stored = repairStored({ collection: input.collection, folders: input.folders, decks: input.decks, locks: input.locks, now: NOW })!;
@@ -401,7 +401,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
       locks: { ...NO_LOCKS, locks: [{ deckId: riven, lockedAt: NOW }] },
     };
     const r = repairPlacements(input);
-    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', count: 2, from: deckPlace(KENNEN), to: NONE }]);
+    expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 2, from: deckPlace(KENNEN), to: NONE }]);
     expect(r.unlockedDeckIds).toEqual([]);
   });
 

@@ -1,4 +1,5 @@
 import type { StoredFolders } from '../storage/records';
+import { MARK_KINDS, type MarkKind, markedCount } from '@shared/marks';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
  * brain/04-UI/Collection.md rev 3; SPEC-008 holds and availability). Pure functions of the stored
@@ -65,6 +66,11 @@ export interface CollectionTile {
   readonly variantRecordTypes?: readonly string[] | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
+  /**
+   * SPEC-007 COLL-137 (H-1514): a mark tile's kind (`f` FOIL, `p` PROMO, `fp` PROMO foil); absent = the unmarked copies.
+   * A mark tile's `entryId` is the entry's id plus `~<kind>` (`markEntryId`); `printingLabel` stays the printing's.
+   */
+  readonly mark?: MarkKind;
   /** Position in the default order (COLL-031/033); the tie-breaker of every sort. */
   readonly order: number;
 }
@@ -109,6 +115,8 @@ export interface CollectionView {
   readonly decksUnreadable: boolean;
   readonly banUnknown: boolean;
   readonly pool: SharedPool;
+  /** COLL-137 (H-1514): foil and promo copies have their own tiles (Collection); absent = not split. */
+  readonly splitMarks?: boolean;
 }
 
 export interface CollectionViewInput {
@@ -119,6 +127,8 @@ export interface CollectionViewInput {
   readonly locks: readonly AnyLock[] | null;
   /** SPEC-015 folders record (null / absent = none yet or unreadable). */
   readonly folders?: StoredFolders | null;
+  /** COLL-137 (h) (H-1514): foil and promo copies get their own tiles (Collection only; a friend's collection: off). */
+  readonly splitMarks?: boolean;
   /** null = ban data couldn't be loaded (COLL-008). */
   readonly banData: BanListFile | null;
   readonly today: IsoDate;
@@ -127,6 +137,29 @@ export interface CollectionViewInput {
 // ---------------------------------------------------------------- building
 
 const KIND_ORDER: Record<EntryKind, number> = { printing: 0, unassigned: 1, 'missing-printing': 2 };
+
+// ---------------------------------------------------------------- marks (COLL-137, H-1514)
+
+/** COLL-137 (b): unmarked, FOIL, PROMO, PROMO foil. */
+const MARK_RANK: Record<MarkKind | 'n', number> = { n: 0, f: 1, p: 2, fp: 3 };
+/** COLL-137 (c): the dialog heading's word after the printing label. */
+export const MARK_WORD: Record<MarkKind, string> = { f: 'Foil', p: 'Promo', fp: 'Promo foil' };
+/** COLL-137 (c): ", foil" / ", promo" / ", promo foil" after the printing label in a tile's name; '' when unmarked. */
+export const markNameSuffix = (mark: MarkKind | null | undefined): string => (mark ? `, ${MARK_WORD[mark].toLowerCase()}` : '');
+/** The printing label with the mark word: "OGN-012 Foil" (COLL-137 (c)); the label alone when unmarked. */
+export const markedLabel = (label: string, mark: MarkKind | null | undefined): string => (mark ? `${label} ${MARK_WORD[mark]}` : label);
+/** A mark tile's id: the SPEC-007 entry id plus `~f` / `~p` / `~fp`; the entry id itself for unmarked copies. */
+export const markEntryId = (entryId: string, mark: MarkKind | null | undefined): string => (mark ? `${entryId}~${mark}` : entryId);
+/** The SPEC-007 entry id (TagTarget) of a tile id: the `~kind` suffix dropped. */
+export const baseEntryId = (tileId: string): string => {
+  const i = tileId.lastIndexOf('~');
+  return i > 0 && MARK_KINDS.includes(tileId.slice(i + 1) as MarkKind) ? tileId.slice(0, i) : tileId;
+};
+/** The mark kind of a tile id, or null for the unmarked copies. */
+export const markOfEntryId = (tileId: string): MarkKind | null => {
+  const base = baseEntryId(tileId);
+  return base === tileId ? null : (tileId.slice(base.length + 1) as MarkKind);
+};
 
 /**
  * COLL-004: the variant label when `variant.kind` is not base / unknown: the printing's own `variant.label` ("Alt Art"),
@@ -152,6 +185,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
     tile: Omit<CollectionTile, 'order'>;
     rank: number;
     kind: number;
+    markRank: number;
   }
   const ranked: Ranked[] = [];
   const unresolved: UnresolvedCard[] = [];
@@ -179,6 +213,10 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
     cards++;
     const def = catalog.printings[card.defaultPrintingId] ?? null;
     for (const e of o.entries) {
+      // COLL-137 (a): the entry's copies split by mark kind (Collection only); a kind with 0 copies has no tile.
+      const marks = input.splitMarks ? record.marks?.[e.kind === 'unassigned' ? 'u' : (e.printingId ?? '')] : undefined;
+      const parts: { mark: MarkKind | null; count: number }[] = [{ mark: null, count: Math.max(0, e.count - markedCount(marks)) }];
+      for (const k of MARK_KINDS) if (marks?.[k]) parts.push({ mark: k, count: Math.min(marks[k]!, e.count) });
       const printing =
         e.kind === 'printing' && e.printingId ? catalog.printings[e.printingId] : null;
       const shown = printing ?? def;
@@ -207,11 +245,14 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
             .join(' ') // no dot between the set and the number
         : null;
       const rarityLine = printing?.rarity ? slugDisplayName(printing.rarity) : null; // CARD-058 (d2), COLL-004: "Epic"
+      for (const part of parts) {
+      if (part.count < 1) continue;
       ranked.push({
         rank: ranks.get(shown?.printingId ?? '') ?? Number.MAX_SAFE_INTEGER,
         kind: KIND_ORDER[e.kind],
+        markRank: MARK_RANK[part.mark ?? 'n'],
         tile: {
-          entryId: e.entryId,
+          entryId: markEntryId(e.entryId, part.mark),
           kind: e.kind,
           cardKey,
           name: displayName(card),
@@ -219,15 +260,17 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           printingLabel: label,
           details,
           rarityLine,
-          count: e.count,
+          count: part.count,
           excluded: e.excluded,
           thumbnailUrl: shown?.art.thumbnailUrl ?? null,
           fullUrl: shown?.art.fullUrl ?? shown?.art.thumbnailUrl ?? null,
           variantKind: shown?.variant.kind ?? null,
           variantRecordTypes: shown?.recordTypes ?? null,
           standIn: e.kind !== 'printing',
+          ...(part.mark ? { mark: part.mark } : {}),
         },
       });
+      }
     }
 
     const cardPool = pool.byCard[cardKey];
@@ -258,7 +301,8 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       a.rank - b.rank ||
       a.kind - b.kind ||
       cmp(a.tile.cardKey, b.tile.cardKey) ||
-      cmp(a.tile.printingId ?? '', b.tile.printingId ?? ''),
+      cmp(a.tile.printingId ?? '', b.tile.printingId ?? '') ||
+      a.markRank - b.markRank,
   );
   const tiles = ranked.map((r, order): CollectionTile => ({ ...r.tile, order }));
   for (const t of tiles) summaries.get(t.cardKey)?.tiles.push(t);
@@ -273,6 +317,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
     decksUnreadable: input.decks === null,
     banUnknown: input.banData === null,
     pool,
+    ...(input.splitMarks ? { splitMarks: true } : {}),
   };
 }
 
@@ -314,7 +359,13 @@ export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort
   const out = [...tiles];
   if (sort === 'name')
     out.sort((a, b) => nameCollator.compare(a.name, b.name) || a.order - b.order);
-  else if (sort === 'copies') out.sort((a, b) => b.count - a.count || a.order - b.order);
+  else if (sort === 'copies') {
+    // COLL-137 (b): a printing's tiles share its sort key (all its copies here) and stay together.
+    const group = new Map<string, number>();
+    for (const t of tiles) group.set(baseEntryId(t.entryId), (group.get(baseEntryId(t.entryId)) ?? 0) + t.count);
+    const key = (t: CollectionTile) => group.get(baseEntryId(t.entryId)) ?? t.count;
+    out.sort((a, b) => key(b) - key(a) || a.order - b.order);
+  }
   return out;
 }
 
@@ -451,7 +502,8 @@ export function tileAccessibleName(
   card: CardSummary | undefined,
   band?: { copies: number; decks: readonly string[] } | null,
 ): string {
-  const parts = [tile.name, tile.printingLabel, copiesText(tile.count)];
+  // COLL-137 (c): ", foil" / ", promo" / ", promo foil" after the printing label.
+  const parts = [tile.name, tile.printingLabel + markNameSuffix(tile.mark), copiesText(tile.count)];
   if (band !== undefined) {
     // COLL-115: ", 2 in Jinx Aggro" with every deck name.
     if (band && band.copies > 0) parts.push(`${n(band.copies)} in ${joinAnd(band.decks)}`);
@@ -530,7 +582,16 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
   const tile = view.tiles.find((t) => t.entryId === entryId);
   const card = tile ? view.cards.get(tile.cardKey) : undefined;
   if (!tile || !card) return null;
-  const many = card.tiles.length > 1;
+  // COLL-104 / COLL-137 (c): one "You own" line per printing, its copies counted together (marks not split).
+  const groups: { entryId: string; label: string; count: number }[] = [];
+  for (const t of card.tiles) {
+    const id = baseEntryId(t.entryId);
+    const g = groups.find((x) => x.entryId === id);
+    if (g) g.count += t.count;
+    else groups.push({ entryId: id, label: t.printingLabel, count: t.count });
+  }
+  const many = groups.length > 1;
+  const shownBase = baseEntryId(tile.entryId);
 
   // Runes are cards (COLL-089): Locked in and Could fit in cover them like any card.
   const couldFit: FitRow[] = [];
@@ -551,18 +612,19 @@ export function cardDetail(view: CollectionView, entryId: string): CardDetail | 
   return {
     tile,
     card,
-    printingLabel: tile.printingLabel,
+    printingLabel: markedLabel(tile.printingLabel, tile.mark),
     printingCount: copiesText(tile.count),
     details: tile.details,
     rarityLine: tile.rarityLine ?? null,
     excludedLine: tile.excluded ? `${n(tile.count)} not counted in your decks` : null,
     ownedHeading: many ? `You own ${n(card.owned)} across all printings` : null,
     printings: many
-      ? card.tiles.map((t) => ({
-          entryId: t.entryId,
-          text: `${n(t.count)} × ${t.printingLabel}`,
-          current: t.entryId === tile.entryId,
-          ariaLabel: `Show ${t.printingLabel}, ${copiesText(t.count)}`,
+      ? groups.map((g) => ({
+          // A printing with only marked copies opens its first mark tile.
+          entryId: card.tiles.find((t) => t.entryId === g.entryId)?.entryId ?? card.tiles.find((t) => baseEntryId(t.entryId) === g.entryId)!.entryId,
+          text: `${n(g.count)} × ${g.label}`,
+          current: g.entryId === shownBase,
+          ariaLabel: `Show ${g.label}, ${copiesText(g.count)}`,
         }))
       : [],
     lockedIn: card.locked.map((u) => ({

@@ -2,7 +2,7 @@
 // Example data of the spec's ACs: Ari (a) and Bea (b) are friends with usernames. Ari owns 5 Ion Arc OGN-012: 1 in
 // Card Inbox, 1 in Main binder (used for decks), 1 in Trade binder (not used for decks), 1 in Jinx Aggro (unlocked,
 // needs 2) and 1 in Kennen Tempo (locked). Bea owns 2 Lightning Rush OGN-030 in Card Inbox and wants 2 Ion Arc (Any).
-import { FieldPath, Timestamp, type DocumentData } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
@@ -457,6 +457,325 @@ describe('SPEC-019 0.1.15 AC 27: a traded copy keeps its marks (TRADE-091, TRADE
     expect((await receipt(b.uid)).m).toEqual({ [P]: { f: 1 } });
     // An unmarked card still carries no m (Ion Arc and Lightning Rush unchanged in shape).
     expect((await state(a.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
+  });
+});
+
+describe('SPEC-019 0.1.22 AC 28: marks per place in a trade (TRADE-090, TRADE-091, TRADE-092, TRADE-104; SPEC-015 COPY-108; H-1521)', () => {
+  const receiptOf = async (uid: string, id: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).data()!;
+
+  it('AC 28 / TRADE-091: Card Inbox first (its foil copy), then Trade binder unmarked first; the binder keeps 1 with m f 1; marks travel; receipts carry the card m and placement deltas', async () => {
+    const { a, b } = await example();
+    // Ion Arc OGN-012 ×3, 2 foil: Card Inbox 1 foil; Trade binder (not used for decks) 1 unmarked + 1 foil.
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 3, t: T0, p: { 'OGN-012': 3 }, m: { 'OGN-012': { f: 2 } } });
+    await state(a.uid, 'folders').update(
+      new FieldPath('placements', `f_mainbd|${ION}`),
+      FieldValue.delete(),
+      new FieldPath('placements', `f_trade1|${ION}`),
+      { c: { 'OGN-012': 2 }, t: T0, m: { 'OGN-012': { f: 1 } } },
+    );
+    await deckRef(a.uid, JINX).delete();
+    await deckRef(a.uid, KENNEN).delete();
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', 2)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, id, 1)).status).toBe(200);
+
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { 'OGN-012': 1 }, m: { 'OGN-012': { f: 1 } } });
+    const placement = (await state(a.uid, 'folders').get()).get('placements')[`f_trade1|${ION}`];
+    expect({ c: placement.c, m: placement.m }).toEqual({ c: { 'OGN-012': 1 }, m: { 'OGN-012': { f: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 2, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 1 } } });
+    // TRADE-092: Bea's copies land in Card Inbox; no placement is written.
+    expect((await state(b.uid, 'folders').get()).get('placements')).toEqual({});
+
+    const ra = await receiptOf(a.uid, id);
+    expect(ra['taken']).toEqual([
+      { place: { kind: 'none' }, cardKey: ION, copyKey: 'OGN-012', count: 1 },
+      { place: { kind: 'folder', folderId: 'f_trade1' }, cardKey: ION, copyKey: 'OGN-012', count: 1 },
+    ]);
+    expect(ra['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: -1 } });
+    expect(ra['deltas'].placements).toEqual({ [`f_trade1|${ION}`]: { 'OGN-012': -1 } });
+    expect(ra['deltas'].placementMarks).toBeUndefined(); // the binder's marks did not change
+    expect((await receiptOf(b.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: 1 } });
+  });
+
+  it('AC 28 / TRADE-090 / TRADE-095: a deck that loses copies writes copies and copyMarks together; copyMarks is deleted when no marked copy is left', async () => {
+    const { a, b } = await example();
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 2, t: T0, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 1 } } });
+    await state(a.uid, 'folders').update(new FieldPath('placements', `f_mainbd|${ION}`), FieldValue.delete(), new FieldPath('placements', `f_trade1|${ION}`), FieldValue.delete());
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({ ...deckDoc('Jinx Aggro', 2, 2), copyMarks: { [ION]: { 'OGN-012': { f: 1 } } } });
+
+    // First trade: Jinx Aggro gives its unmarked copy first; its foil copy stays marked.
+    const one = tid();
+    expect((await propose(a, { tradeId: one, friendUid: b.uid, sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, one, 1)).status).toBe(200);
+    let jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1 } });
+    expect(jinx['copyMarks']).toEqual({ [ION]: { 'OGN-012': { f: 1 } } });
+    expect(jinx['notes']).toBe('keep me');
+    expect((await receiptOf(a.uid, one))['deltas'].deckMarks).toBeUndefined();
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined(); // an unmarked copy arrives unmarked
+
+    // Second trade: the foil copy leaves; copyMarks is a field delete.
+    const two = tid();
+    expect((await propose(a, { tradeId: two, friendUid: b.uid, sending: [line(ION, 'OGN-012', 1)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, two, 1)).status).toBe(200);
+    jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({});
+    expect('copyMarks' in jinx).toBe(false);
+    expect((await receiptOf(a.uid, two))['deltas'].deckMarks).toEqual({ [JINX]: { [ION]: { 'OGN-012': { f: -1 } } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 2, m: { 'OGN-012': { f: 1 } } });
+  });
+});
+
+describe('SPEC-019 ACs 29, 30: receipt mark deltas, marks that can\'t be true (TRADE-084, TRADE-090, TRADE-104; H-1543, H-1559)', () => {
+  const BINDER = `f_mainbd|${ION}`;
+  const deltasOf = async (uid: string, id: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).get('deltas');
+  const give = async (a: User, b: User, count: number): Promise<string> => {
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', count)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    return id;
+  };
+
+  it('AC 29 acceptTrade: receipt carries placementMarks and deckMarks', async () => {
+    const { a, b } = await example();
+    // Ion Arc ×2, both foil: 1 in Main binder, 1 in Jinx Aggro.
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 2, t: T0, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 2 } } });
+    await state(a.uid, 'folders').update(
+      new FieldPath('placements', BINDER),
+      { c: { 'OGN-012': 1 }, t: T0, m: { 'OGN-012': { f: 1 } } },
+      new FieldPath('placements', `f_trade1|${ION}`),
+      FieldValue.delete(),
+    );
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).update({ copyMarks: { [ION]: { 'OGN-012': { f: 1 } } } });
+    // The folder copy first (TRADE-090): only the placement's marks change.
+    const one = await give(a, b, 1);
+    expect((await accept(b, one, 1)).status).toBe(200);
+    expect((await deltasOf(a.uid, one)).placementMarks).toEqual({ [BINDER]: { 'OGN-012': { f: -1 } } });
+    expect((await deltasOf(a.uid, one)).deckMarks).toBeUndefined();
+    // Then the deck's copy: only the deck's marks change.
+    const two = await give(a, b, 1);
+    expect((await accept(b, two, 1)).status).toBe(200);
+    expect((await deltasOf(a.uid, two)).deckMarks).toEqual({ [JINX]: { [ION]: { 'OGN-012': { f: -1 } } } });
+    expect((await deltasOf(a.uid, two)).placementMarks).toBeUndefined();
+  });
+
+  it('AC 29 acceptTrade: receipt without marks omits placementMarks and deckMarks', async () => {
+    const { a, b } = await example();
+    const id = await give(a, b, 3); // Card Inbox, Main binder and Trade binder or Jinx Aggro, nothing marked
+    expect((await accept(b, id, 1)).status).toBe(200);
+    for (const uid of [a.uid, b.uid]) {
+      const deltas = await deltasOf(uid, id);
+      expect(deltas.cards[ION]).toBeDefined();
+      expect('placementMarks' in deltas).toBe(false);
+      expect('deckMarks' in deltas).toBe(false);
+    }
+  });
+
+  it('AC 29 acceptTrade: placement with invalid m counts as unmarked', async () => {
+    const { a, b } = await example();
+    // Only Main binder holds copies: 2, with an m of 3 foil (more than its copies, SYNC-020).
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 2, t: T0, p: { 'OGN-012': 2 } });
+    await state(a.uid, 'folders').update(
+      new FieldPath('placements', BINDER),
+      { c: { 'OGN-012': 2 }, t: T0, m: { 'OGN-012': { f: 3 } } },
+      new FieldPath('placements', `f_trade1|${ION}`),
+      FieldValue.delete(),
+    );
+    await deckRef(a.uid, JINX).delete();
+    await deckRef(a.uid, KENNEN).delete();
+    const id = await give(a, b, 1);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    const left = (await state(a.uid, 'folders').get()).get('placements')[BINDER];
+    expect(left.c).toEqual({ 'OGN-012': 1 });
+    expect(left.m).toBeUndefined();
+    expect((await deltasOf(a.uid, id)).placementMarks).toBeUndefined();
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
+  });
+
+  // AC 30 (v0.1.24, H-1556, H-1559): marks that can't be true are ignored per copy key; the copies stay tradable.
+  it('AC 30 acceptTrade: deck with invalid copyMarks stays available', async () => {
+    const { a, b } = await example();
+    const four = await give(a, b, 4); // Card Inbox 1, Main binder 1, Trade binder 1, Jinx Aggro 1 (Kennen Tempo is locked)
+    await deckRef(a.uid, JINX).update({ copyMarks: { [ION]: { 'OGN-012': { f: 2 } } } }); // it holds 1 (SYNC-018 (h))
+    expect((await accept(b, four, 1)).status).toBe(200);
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].q).toBe(4);
+    const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({});
+    expect('copyMarks' in jinx).toBe(false);
+    expect((await deltasOf(a.uid, four)).deckMarks).toBeUndefined();
+  });
+
+  it('AC 30 acceptTrade: card with invalid m stays owned', async () => {
+    const { a, b } = await example();
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 5, t: T0, p: { 'OGN-012': 5 }, m: { 'OGN-012': { f: 9 } } });
+    const id = await give(a, b, 1);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 4, p: { 'OGN-012': 4 }, m: undefined });
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
+    expect((await deltasOf(a.uid, id)).cards[ION].m).toBeUndefined();
+  });
+
+  it('AC 30 acceptTrade: writes cleaned marks only on what it changes', async () => {
+    const { a, b } = await example();
+    const OTHER = `f_mainbd|${RUSH}`;
+    // He owns 2, both in Jinx Aggro (f 3 of 2), the card says f 5 of 2; a placement of another card is wrong too.
+    const bad = { c: { 'OGN-030': 1 }, t: T0, m: { 'OGN-030': { f: 4 } } };
+    await state(a.uid, 'collection').update(
+      new FieldPath('cards', ION), { q: 2, t: T0, p: { 'OGN-012': 2 }, m: { 'OGN-012': { f: 5 } } },
+      new FieldPath('cards', RUSH), { q: 1, t: T0, p: { 'OGN-030': 1 } },
+    );
+    await state(a.uid, 'folders').update(
+      new FieldPath('placements', BINDER), FieldValue.delete(),
+      new FieldPath('placements', `f_trade1|${ION}`), FieldValue.delete(),
+      new FieldPath('placements', OTHER), bad,
+    );
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({ ...deckDoc('Jinx Aggro', 2, 2), copyMarks: { [ION]: { 'OGN-012': { f: 3 } } } });
+    const foldersBefore = (await state(a.uid, 'folders').get()).data();
+    const id = await give(a, b, 1);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { 'OGN-012': 1 }, m: undefined });
+    const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1 } });
+    expect('copyMarks' in jinx).toBe(false);
+    expect((await state(b.uid, 'collection').get()).get('cards')[ION].m).toBeUndefined();
+    expect((await state(a.uid, 'folders').get()).data()).toEqual(foldersBefore); // not written: the owner's app cleans it
+    for (const uid of [a.uid, b.uid]) {
+      const deltas = await deltasOf(uid, id);
+      expect(deltas.cards[ION].m).toBeUndefined();
+      expect('placementMarks' in deltas || 'deckMarks' in deltas).toBe(false);
+    }
+  });
+
+  it('AC 30 acceptTrade: a deck keeps its good marks when another copy key has bad ones', async () => {
+    const { a, b } = await example();
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 3, t: T0, p: { 'OGN-012': 2, 'OGN-012b': 1 }, m: { 'OGN-012b': { p: 1 } } });
+    await state(a.uid, 'folders').update(new FieldPath('placements', BINDER), FieldValue.delete(), new FieldPath('placements', `f_trade1|${ION}`), FieldValue.delete());
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({
+      ...deckDoc('Jinx Aggro', 3, 0),
+      copies: { [ION]: { 'OGN-012': 2, 'OGN-012b': 1 } },
+      copyMarks: { [ION]: { 'OGN-012': { f: 3 }, 'OGN-012b': { p: 1 } } },
+    });
+    const id = await give(a, b, 1);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1, 'OGN-012b': 1 } });
+    expect(jinx['copyMarks']).toEqual({ [ION]: { 'OGN-012b': { p: 1 } } });
+  });
+});
+
+describe('H-1615: a giver still in the 0.0.8 mark shape (TRADE-090, TRADE-091, TRADE-092, TRADE-104; SPEC-015 COPY-108, COPY-109; SPEC-010 SYNC-189, SYNC-190)', () => {
+  // Validation H-1539 run 2b: Ion Arc ×10 marked f 5, p 1, fp 4 on the card; Main binder 3, Trade binder 2, Jinx Aggro 3,
+  // Card Inbox 2. Ari gives 9. The 0.0.8 acceptTrade (fa55a9a6) and HEAD's on converted data: Bea 9 [f5 p1 fp3], Ari 1 [fp1].
+  const MAIN = `f_mainbd|${ION}`;
+  const TRADE = `f_trade1|${ION}`;
+  const receiptOf = async (uid: string, id: string) => (await db().collection('users').doc(uid).collection('tradeReceipts').doc(id).get()).data()!;
+  const sum = (m: Record<string, number> | undefined) => (m?.['f'] ?? 0) + (m?.['p'] ?? 0) + (m?.['fp'] ?? 0);
+
+  async function seed(a: User, cardMarks: Record<string, number>, placed?: { main?: object; trade?: object; deck?: object }): Promise<void> {
+    await state(a.uid, 'collection').update(new FieldPath('cards', ION), { q: 10, t: T0, p: { 'OGN-012': 10 }, m: { 'OGN-012': cardMarks } });
+    const pl = (n: number, m?: object) => ({ c: { 'OGN-012': n }, t: T0, ...(m ? { m: { 'OGN-012': m } } : {}) });
+    await state(a.uid, 'folders').update(new FieldPath('placements', MAIN), pl(3, placed?.main), new FieldPath('placements', TRADE), pl(2, placed?.trade));
+    await deckRef(a.uid, KENNEN).delete();
+    await deckRef(a.uid, JINX).set({ ...deckDoc('Jinx Aggro', 3, 3), ...(placed?.deck ? { copyMarks: { [ION]: { 'OGN-012': placed.deck } } } : {}) });
+  }
+
+  async function give9(a: User, b: User): Promise<string> {
+    const id = tid();
+    expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(ION, 'OGN-012', 9)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+    expect((await accept(b, id, 1)).status).toBe(200);
+    return id;
+  }
+
+  /** TRADE-090 (H-1615): no card, placement or deck the trade wrote holds more marks than copies of a copy key. */
+  async function noOverflow(uid: string): Promise<void> {
+    for (const card of Object.values((await state(uid, 'collection').get()).get('cards') as Record<string, { q: number; p: Record<string, number>; m?: Record<string, Record<string, number>> }>)) {
+      const u = card.q - Object.values(card.p).reduce((s, n) => s + n, 0);
+      for (const [ck, m] of Object.entries(card.m ?? {})) expect(sum(m)).toBeLessThanOrEqual(ck === 'u' ? u : card.p[ck] ?? 0);
+    }
+    const placements = ((await state(uid, 'folders').get()).get('placements') ?? {}) as Record<string, { c: Record<string, number>; m?: Record<string, Record<string, number>> }>;
+    for (const p of Object.values(placements)) for (const [ck, m] of Object.entries(p.m ?? {})) expect(sum(m)).toBeLessThanOrEqual(p.c[ck] ?? 0);
+    for (const d of (await db().collection('users').doc(uid).collection('decks').get()).docs) {
+      const copies = (d.get('copies') ?? {}) as Record<string, Record<string, number>>;
+      const marks = (d.get('copyMarks') ?? {}) as Record<string, Record<string, Record<string, number>>>;
+      for (const [k, byKey] of Object.entries(marks)) for (const [ck, m] of Object.entries(byKey)) expect(sum(m)).toBeLessThanOrEqual(copies[k]?.[ck] ?? 0);
+    }
+  }
+
+  async function expect2b(a: User, b: User, id: string, deckMarks: unknown): Promise<void> {
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { 'OGN-012': 1 }, m: { 'OGN-012': { fp: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 9, p: { 'OGN-012': 9 }, m: { 'OGN-012': { f: 5, p: 1, fp: 3 } } });
+    const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+    expect(jinx['copies']).toEqual({ [ION]: { 'OGN-012': 1 } });
+    expect(jinx['copyMarks']).toEqual(deckMarks);
+    const placements = (await state(a.uid, 'folders').get()).get('placements');
+    expect([placements[MAIN].c, placements[MAIN].m, placements[TRADE].c, placements[TRADE].m]).toEqual([{}, undefined, {}, undefined]);
+    expect((await receiptOf(a.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: -5, p: -1, fp: -3 } });
+    expect((await receiptOf(b.uid, id))['deltas'].cards[ION].m).toEqual({ 'OGN-012': { f: 5, p: 1, fp: 3 } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
+  }
+
+  it('H-1615 / TRADE-091 / TRADE-092 / COPY-109: an unconverted giver (card m f5 p1 fp4, no place marks) gives 9 as with fa55a9a6: Bea 9 [f5 p1 fp3], Ari 1 [fp1], no card holds more marks than copies', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 });
+    const id = await give9(a, b);
+    // No place mark is written (the owner's app places Ari's last fp copy in the deck, COPY-109).
+    await expect2b(a, b, id, undefined);
+    const deltas = (await receiptOf(a.uid, id))['deltas'];
+    expect('placementMarks' in deltas || 'deckMarks' in deltas).toBe(false);
+  });
+
+  it('H-1615 / TRADE-091 (fa55a9a6 rule): an unconverted giver (card m f5 p1 fp2) gives its 2 unmarked copies first, wherever they are, then f, p, fp: Bea 9 [f5 p1 fp1], Ari 1 [fp1]', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 2 }); // 2 unmarked of 10, Card Inbox holds 2 (fewer than the 8 marked)
+    await give9(a, b);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, m: ari.m }).toEqual({ q: 1, m: { 'OGN-012': { fp: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 9, m: { 'OGN-012': { f: 5, p: 1, fp: 1 } } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
+  });
+
+  it('H-1615 / COPY-109 / SYNC-189: the converted giver (the places hold the marks the new app placed) gives the same result', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 }, { main: { f: 3 }, trade: { f: 2 }, deck: { p: 1, fp: 2 } });
+    const id = await give9(a, b);
+    await expect2b(a, b, id, { [ION]: { 'OGN-012': { fp: 1 } } });
+    // TRADE-104: only what the trade took from each place.
+    const deltas = (await receiptOf(a.uid, id))['deltas'];
+    expect(deltas.placementMarks).toEqual({ [MAIN]: { 'OGN-012': { f: -3 } }, [TRADE]: { 'OGN-012': { f: -2 } } });
+    expect(deltas.deckMarks).toEqual({ [JINX]: { [ION]: { 'OGN-012': { p: -1, fp: -1 } } } });
+  });
+
+  it('H-1615 / COPY-109 / SYNC-190: half-placed marks (an older app rewrote both binders without m after the conversion) are placed again first: the 2b result, no overflow', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 5, p: 1, fp: 4 }, { deck: { p: 1, fp: 2 } });
+    const id = await give9(a, b);
+    await expect2b(a, b, id, { [ION]: { 'OGN-012': { fp: 1 } } });
+  });
+
+  it('H-1615 / COPY-109 step 1 / SYNC-190: places marked beyond the card (an older client lowered the card to f 2) become unmarked first (Main binder f 3 → f 1), the deck keeps its foil: Bea 9 [f1], Ari 1 [f1], no overflow', async () => {
+    const { a, b } = await example();
+    await seed(a, { f: 2 }, { main: { f: 3 }, deck: { f: 1 } });
+    await give9(a, b);
+    const ari = (await state(a.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: ari.q, m: ari.m }).toEqual({ q: 1, m: { 'OGN-012': { f: 1 } } });
+    const bea = (await state(b.uid, 'collection').get()).get('cards')[ION];
+    expect({ q: bea.q, m: bea.m }).toEqual({ q: 9, m: { 'OGN-012': { f: 1 } } });
+    expect((await deckRef(a.uid, JINX).get()).get('copyMarks')).toEqual({ [ION]: { 'OGN-012': { f: 1 } } });
+    await noOverflow(a.uid);
+    await noOverflow(b.uid);
   });
 });
 

@@ -3,6 +3,7 @@ import { deckCards as deckEntries } from '../../shared/storage/records';
 import type { UserDeck } from '../../shared/storage/records';
 import type { LocalAdapters } from '../../shared/sync/sync-engine';
 import {
+  MarkRelabeler,
   SerialQueue,
   TrackedCollectionStore,
   TrackedDeckLockStore,
@@ -66,6 +67,8 @@ export interface BrowserStores {
   wishlist: TrackedWishlistStore;
   /** SPEC-018 FRND-040 / SYNC-172 (H-833): the hide settings (`state/sharing`). */
   sharing: TrackedSharingStore;
+  /** SPEC-015 COPY-109 / SYNC-189 (H-1559): the app's own placing and repairing of marks; never a user change. */
+  relabel: MarkRelabeler;
   printingCodes: LocalPrintingCodeStore;
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
@@ -135,6 +138,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     folders: new TrackedFolderStore(rawFolders, ctx),
     wishlist: new TrackedWishlistStore(rawWishlist, ctx),
     sharing: new TrackedSharingStore(rawSharing, ctx),
+    relabel: new MarkRelabeler({ collection: rawCollection, folders: rawFolders, decks: rawDecks }, ctx),
     printingCodes: new LocalPrintingCodeStore(backend),
     viewState,
     log,

@@ -83,7 +83,9 @@ service cloud.firestore {
     }
 
     function validAccountUpdate(d, before) {
-      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased', 'lastSeenRelease'])
+      // SYNC-187 (b) (H-1513): the optional `showPrices` switch, a bool, written by the client.
+      return exactKeys(d, ['schemaVersion', 'createdAt', 'updatedAt', 'syncedAt', 'lastClientVersion'], ['username', 'usernameReleased', 'lastSeenRelease', 'showPrices'])
+        && d.get('showPrices', true) is bool
         && validMeta(d)
         && d.createdAt is timestamp
         && shortString(d.lastClientVersion, 40)
@@ -149,7 +151,8 @@ service cloud.firestore {
           ['schemaVersion', 'updatedAt', 'syncedAt', 'deletedAt', 'createdAt', 'name', 'format', 'source',
            'sourceFormat', 'notes', 'catalogVersion', 'legend', 'champion', 'main', 'sideboard', 'runes',
            'battlefields'],
-          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt'])
+          ['duplicatedFrom', 'importRemovedLines', 'cardsEditedAt', 'forkedFrom', 'history', 'copies', 'copiesUpdatedAt',
+           'copyMarks'])
         && d.deletedAt == null
         && d.createdAt is timestamp
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
@@ -171,7 +174,11 @@ service cloud.firestore {
         // SYNC-018 (a) v0.22, COPY-101: the copies the deck holds (entries checked by the client, SYNC-047) and the
         // time of the last copies-only change.
         && (!('copies' in d) || d.copies is map)
-        && (!('copiesUpdatedAt' in d) || d.copiesUpdatedAt is timestamp);
+        && (!('copiesUpdatedAt' in d) || d.copiesUpdatedAt is timestamp)
+        // SYNC-018 (h) v0.40, COPY-108 (H-1521): the marked copies among `copies` (one entry per held card, so at most
+        // 150, DECK-092; the counts within `copies` are checked by the client, SYNC-047); only beside `copies`.
+        && (!('copyMarks' in d) || (d.copyMarks is map && d.copyMarks.size() >= 1 && d.copyMarks.size() <= 150
+            && 'copies' in d));
     }
 
     function validForkedFrom(f) {
@@ -277,6 +284,15 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
     // ---- end H-880 ----
+
+    // ---- H-1512 TCGplayer prices (SPEC-021 PRICE-110, PRICE-111) ----
+    // prices/tcgplayer: public price data, read by anyone, signed in or not (one get per browser per day, PRICE-112).
+    // Written only by the weekly `syncTcgPrices` function (Admin SDK). No list, and no other document under prices/.
+    match /prices/tcgplayer {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+    // ---- end H-1512 ----
 
     // Every other path is denied (no rule matches).
   }

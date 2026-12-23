@@ -17,10 +17,10 @@ export const OFFLINE_STATUS = 'Offline. Changes are saved on this device.';
 /**
  * H-1420 Shell finding 1: the status as shown while the browser is offline. "Synced" or "Syncing…" never shows offline:
  * they become the Offline status (pending count kept). Paused and error statuses keep their own text (an unfinished
- * deletion's "Try again" line, SYNC-096, must stay).
+ * deletion's "Try again" line, SYNC-096, must stay), except the line about refused changes: Offline comes first (SYNC-118).
  */
 export function withConnection(s: SyncStatus, online: boolean): SyncStatus {
-  if (online || (s.kind !== 'synced' && s.kind !== 'syncing')) return s;
+  if (online || (s.kind !== 'synced' && s.kind !== 'syncing' && !(s.kind === 'error' && s.refused))) return s;
   return { kind: 'offline', pendingCount: s.pendingCount };
 }
 

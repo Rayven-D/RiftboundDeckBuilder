@@ -315,6 +315,21 @@ export class FakeRemote implements RemoteStore {
     return 'ok';
   }
 
+  /** SYNC-187 (b) (H-1513): every `showPrices` update this device made (the value sent). */
+  readonly showPricesCalls: boolean[] = [];
+
+  /** SYNC-187 (b): an `update()` of `showPrices` (with `updatedAt`, `syncedAt`) on an existing account document. */
+  async setShowPrices(uid: string, on: boolean): Promise<'ok' | RemoteErrorCode> {
+    if (this.offline) return 'offline';
+    if (this.quota) return 'quota';
+    this.showPricesCalls.push(on);
+    const account = this.db.docs.get(`users/${uid}`);
+    if (!account) return 'not-found';
+    const t = this.db.serverTime;
+    this.db.docs.set(`users/${uid}`, { ...account, showPrices: on, updatedAt: t, syncedAt: t });
+    return 'ok';
+  }
+
   async deleteAll(uid: string): Promise<DeleteAllResult> {
     this.checkUp();
     if (this.failDeckList) {

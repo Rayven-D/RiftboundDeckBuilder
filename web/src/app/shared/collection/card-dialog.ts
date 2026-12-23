@@ -20,7 +20,9 @@ import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
-import { CardDetail, DECKS_UNREADABLE, landscapeFor } from './collection-view';
+import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor, markNameSuffix } from './collection-view';
+import { CardPrice } from '../prices/card-price';
+import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { playEnter } from '../motion';
@@ -96,7 +98,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection, CardPrice],
   template: `
     @if (detail(); as d) {
       <div
@@ -162,6 +164,14 @@ export const CARD_DIALOG_KIND = 'collection-card';
           <div class="section">
             <!-- COLL-103 (c) v0.40 (H-1212): the printing label with the copies chip, no "·". -->
             <p #printingLine class="printing chip-row" tabindex="-1">{{ d.printingLabel }}<app-meta-chip [text]="d.printingCount" /></p>
+            <!-- SPEC-021 PRICE-060 / COLL-138 (a) (H-1513, Brief H-1511 §2): the price link chip on its own line; a mark
+                 tile's copy price (PRICE-031); a friend's view has no marks. -->
+            <app-card-price
+              [cardName]="d.card.name"
+              [printingLabel]="d.tile.printingLabel + markSuffix(d.tile.mark)"
+              [printingId]="d.tile.printingId ?? d.card.card.defaultPrintingId"
+              [mark]="d.tile.mark ?? null"
+            />
             @if (cardHidden()) {
               <!-- H-833 FRND-043 (brief H-830 §6.4): the mark shows without scrolling. -->
               <p class="hidden-mark"><app-hidden-badge /></p>
@@ -263,7 +273,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (data.tags && data.tags.tags()) {
             <!-- SPEC-007 0.28 COLL-128 (H-1029): the Tags section, Collection only (COLL-126 (b): no other host passes
                  tags); after the Card section, before the places (*default, proposed*). -->
-            <app-card-tags class="section" [target]="entryId()" [api]="data.tags" />
+            <app-card-tags class="section" [target]="tagTarget()" [api]="data.tags" />
           }
           @if (placeDetail(); as p) {
             @if (p.where.length > 0) {
@@ -397,6 +407,9 @@ export class CardDialog {
   protected readonly decksUnreadableText = DECKS_UNREADABLE;
   readonly entryId = signal(this.data.entryId);
   protected readonly detail = computed(() => this.data.detail(this.entryId()));
+  protected readonly markSuffix = markNameSuffix;
+  /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
+  protected readonly tagTarget = computed(() => baseEntryId(this.entryId()) as TagTarget);
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));
   /** SPEC-011 KW-030…053: rows from the card text's reminders (or `keywords[]`); none hides the section and its heading. */
   protected readonly keywordIndex = inject(KEYWORD_INDEX);

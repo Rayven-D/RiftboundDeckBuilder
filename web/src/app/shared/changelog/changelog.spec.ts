@@ -28,8 +28,19 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.8 release (2026-12-18) on top, word for word, then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.9 release (2026-12-23) on top, word for word, then the 0.0.8 release (2026-12-18), then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
     expect(changelog).toEqual([
+      {
+        version: '0.0.9',
+        date: '2026-12-23',
+        title: 'TCGplayer prices',
+        bullets: [
+          'See TCGplayer prices on your cards, decks, folders and Wishlist. Turn them on or off with Show TCGplayer prices.',
+          'Prices update once a day.',
+          "Foil and promo copies now remember which folder or deck they're in.",
+          'The privacy notice now covers prices.',
+        ],
+      },
       {
         version: '0.0.8',
         date: '2026-12-18',

@@ -574,3 +574,15 @@ cdk-virtual-scroll-viewport {
   visibility: hidden;
 }
 
+
+/* PRICE-090 (H-1513, Brief H-1511 §6): the attribution at the foot of the page content, above the footer. */
+.price-attribution {
+  margin-top: var(--space-6, 2rem);
+  padding-bottom: var(--space-3);
+}
+
+/* COLL-138 (b) (H-1513): the header total sits after the count chips with the chips' gap. */
+.header-total {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}

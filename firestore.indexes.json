@@ -204,6 +204,12 @@
     },
     {
       "collectionGroup": "decks",
+      "fieldPath": "copyMarks",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "decks",
       "fieldPath": "copiesUpdatedAt",
       "ttl": false,
       "indexes": []

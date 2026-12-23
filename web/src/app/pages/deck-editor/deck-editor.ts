@@ -102,6 +102,8 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { GuestBanner } from '../collection/guest-banner';
 import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
+import { PriceAttribution } from '../../shared/prices/card-price';
+import { printingLabelOf } from '../../core/wishlist/wishlist';
 
 /** DECK-117: the legality re-run waits this long after the last draft change. Replaceable in tests. */
 export const EDITOR_DEBOUNCE_MS = new InjectionToken<number>('EDITOR_DEBOUNCE_MS', { providedIn: 'root', factory: () => 150 });
@@ -144,7 +146,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection],
+  imports: [BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection, PriceAttribution],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -657,6 +659,12 @@ export class DeckEditor {
       imageUrl: () => {
         const c = card();
         return c ? (this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.fullUrl ?? this.loaded()?.catalog?.printings[c.defaultPrintingId]?.art.thumbnailUrl ?? null) : null;
+      },
+      printingId: () => card()?.defaultPrintingId ?? null,
+      printingLabel: () => {
+        const id = card()?.defaultPrintingId;
+        const cat = this.loaded()?.catalog;
+        return (id && cat ? printingLabelOf(cat, id) : null) ?? id ?? '';
       },
       inZones: () => zonesOf(this.draft(), cardKey).map((zone) => ({ zone, qty: entryOf(this.draft(), zone, cardKey)!.qty })),
       addable: () => {

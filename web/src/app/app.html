@@ -129,6 +129,10 @@
           <p class="legal">
             Rift Builder isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
           </p>
+          @if (prices.homeNotice()) {
+            <!-- HOME-005 v0.2.2 / SYNC-104 (e) / PRICE-090 (H-1513): TCGplayer's notice word for word; no price read here. -->
+            <p class="legal">{{ tcgNotice }}</p>
+          }
         </div>
       } @else {
         <!-- SYNC-104 (e) / AC 118 (H-1187): off Home one short line, linking to the full text in the privacy notice. -->

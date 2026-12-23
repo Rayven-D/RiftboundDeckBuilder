@@ -10,7 +10,6 @@ import {
   WISHLIST_ENTRY_ID_PATTERN,
   deckCards,
 } from '../storage/records';
-import { validMarks } from '@shared/marks';
 import { validForkedFrom, validHistory } from '../deck-history/history-shape';
 import type {
   CloudAssignment,
@@ -25,7 +24,8 @@ import type {
 
 /**
  * SYNC-047: the client checks each pulled item against SYNC-013…018 and the SPEC-003/006/007 limits,
- * because the rules cannot check map entries (SYNC-112). Invalid items are skipped by the merge.
+ * because the rules cannot check map entries (SYNC-112). Invalid items are skipped by the merge. Foil and promo marks are
+ * not checked here: marks never make an item invalid (SYNC-190, H-1559); `cleanPulled` leaves out what can't be true.
  */
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -40,9 +40,7 @@ export function validCard(v: unknown): v is CloudCard {
   const counts = Object.values(v['p']);
   if (!counts.every((n) => isInt(n, 1, LIMITS.maxCardQuantity))) return false;
   const sum = (counts as number[]).reduce((s, n) => s + n, 0);
-  if (v['q'] === 0) return counts.length === 0 && v['m'] === undefined; // a tombstone has no `m`
-  // SYNC-013 / SYNC-047 v0.31: `m` (SPEC-003 IMP-083 marks) has only f / p / fp of 1…9999 per copy key, within its count.
-  return sum <= v['q'] && validMarks(v['m'], v['q'], v['p'] as Record<string, number>, LIMITS.maxCardQuantity); // COLL-002
+  return sum <= v['q']; // COLL-002; a tombstone (`q: 0`) has no printings
 }
 
 export function validTag(v: unknown): v is CloudTag {

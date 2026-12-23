@@ -107,6 +107,8 @@
             <span class="strip-text">
               <span class="strip-name">{{ s.p.name }}</span>
               <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
+              <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
+              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
             </span>
             <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
             <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
@@ -205,6 +207,8 @@
                   <span class="row-code">{{ row.label }}</span>
                 </span>
               </button>
+              <!-- SCAN-108 (b), (f) (H-1610): the row's printing's link chip, drawn as the third line of its text; next in the Tab order. -->
+              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label" [printingId]="row.printingId" />
               <button
                 type="button"
                 class="step fewer"
@@ -232,6 +236,8 @@
             </li>
           }
         </ul>
+        <!-- SCAN-108 (e), (h) (H-1610): scrolls with the rows, so it takes no room from them. -->
+        <app-price-attribution class="scan-attribution" />
       } @else {
         <div class="empty">
           <!-- SCAN-060: on a phone the tray's button above says it already. -->

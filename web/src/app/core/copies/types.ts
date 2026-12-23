@@ -2,6 +2,7 @@
  * SPEC-015 (Physical Copies and Folders) data contract: the computed shapes. The stored shapes (`CopyKey`,
  * `CopyCounts`, `Folder`, `StoredFolders`, `DeckLock`, `StoredDeckLocks` v3) live in `shared/storage/records`.
  */
+import type { MarkCounts, PlaceMark } from '@shared/marks';
 import type {
   CardKey,
   CopyKey,
@@ -29,6 +30,12 @@ export type PlaceRef =
 export interface CopyMove {
   cardKey: CardKey;
   copyKey: CopyKey;
+  /**
+   * SPEC-015 0.10 COPY-108 (c) (H-1521): the mark kind of the copies that move (`n` = unmarked). Absent = taken from the
+   * From place unmarked first, then foil only, promo only, foil and promo (COPY-108 (d), (f)); the engine resolves it.
+   * Every move the engine returns carries one.
+   */
+  mark?: PlaceMark;
   count: number;
   from: PlaceRef;
   to: PlaceRef;
@@ -54,6 +61,8 @@ export interface CardPlaceRow {
   place: PlaceRef;
   copyKey: CopyKey;
   count: number;
+  /** COPY-108 (a) (H-1521): the row's marked copies (Card Inbox: the remainder); absent = all unmarked. */
+  marks?: MarkCounts;
   excluded: boolean;
   excludedByTagIds: TagId[];
 }
@@ -138,6 +147,16 @@ export interface RemovalLine {
   copyKey: CopyKey;
   toRemove: number;
   options: RemovalOption[];
+}
+
+/** COPY-109 (H-1521): copies of one kind in one place relabelled as another kind; no copy moves. */
+export interface MarkRelabel {
+  cardKey: CardKey;
+  copyKey: CopyKey;
+  place: PlaceRef;
+  from: PlaceMark;
+  to: PlaceMark;
+  count: number;
 }
 
 export interface RemovalPlan {

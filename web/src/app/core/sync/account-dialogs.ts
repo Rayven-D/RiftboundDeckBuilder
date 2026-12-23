@@ -1,4 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import {
   Component,
   ElementRef,
@@ -282,6 +283,9 @@ export interface AccountInfoDialogData {
    * shows. Absent when `password` is not an enabled provider (then the row is left out).
    */
   sendPasswordReset?: () => Promise<void>;
+  /** SYNC-187 (a) (H-1513): the "Show TCGplayer prices" switch (absent: the row is left out). */
+  showPrices?: Signal<boolean>;
+  setShowPrices?: (on: boolean) => void;
 }
 
 /** SYNC-181 (v0.37) strings, *default, proposed* (Open question 33). */
@@ -299,6 +303,8 @@ export const ACCOUNT_INFO_TEXT = {
   noUsername: 'No username yet.',
   /** v0.27 (SYNC-152, SYNC-169 (c)): replaces "Shown at the top right. Only you can see it." */
   usernameHint: 'Your friends see this name.',
+  /** SYNC-187 (a). */
+  showPrices: 'Show TCGplayer prices',
 } as const;
 
 let accountInfoSeq = 0;
@@ -309,7 +315,7 @@ let accountInfoSeq = 0;
  */
 @Component({
   selector: 'app-account-info-dialog',
-  imports: [DialogShell, MatDialogClose, MatButton, Icon],
+  imports: [DialogShell, MatDialogClose, MatButton, Icon, MatSlideToggle],
   template: `
     <app-dialog-shell [title]="text.title">
       <section class="row" [attr.aria-labelledby]="usernameHeadingId">
@@ -353,6 +359,13 @@ let accountInfoSeq = 0;
           </button>
         </section>
       }
+      @if (data.showPrices; as on) {
+        <!-- SYNC-187 (a) (H-1513): the app's switch (mat-slide-toggle: a button with role="switch"), 44 px row; works
+             offline (the change is pushed later, SYNC-187 (e)). -->
+        <section class="row prices-row">
+          <mat-slide-toggle class="prices-switch" [checked]="on()" (change)="data.setShowPrices?.($event.checked)">{{ text.showPrices }}</mat-slide-toggle>
+        </section>
+      }
       <hr class="rule" />
       <section class="row">
         @if (data.deletionError(); as err) {
@@ -390,6 +403,8 @@ let accountInfoSeq = 0;
     /* UI Sweep 2026-12-13: the Password row starts clear of the username hint, and its text button's label lines up
        with the text above it (the button's own side padding pulled back). */
     .password-row { margin-top: var(--space-5); }
+    .prices-row { margin-top: var(--space-5); }
+    .prices-switch { display: inline-flex; align-items: center; min-height: 44px; }
     .set-password { margin-inline-start: calc(-1 * var(--mat-button-text-horizontal-padding, 12px)); }
     .rule { width: 100%; margin: var(--space-5) 0; border: 0; border-top: 1px solid var(--color-border); }
     .error {

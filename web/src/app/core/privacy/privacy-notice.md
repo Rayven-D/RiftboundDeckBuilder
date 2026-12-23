@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated 2026-12-15
+Last updated 2026-12-23
 
 ## Who we are
 
@@ -22,6 +22,7 @@ you send a friend request to or who sends you one;
 - your friends list and your friend requests (who you asked, and who asked you);
 - what you chose to hide from friends (decks, folders and cards);
 - trades you propose, receive, accept or decline with a friend: the cards in them and their status.
+- your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;
 - the times you locked decks, timestamps of changes, the version of the app that last wrote your data, and the latest What's new update you've seen.
 
 Your username, tag labels, deck names and notes are free text that you control. Please do not put personal information in them.
@@ -52,7 +53,7 @@ We use your data to give you the service you ask for, and, for security logs, be
 
 ## Who receives it
 
-Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.
 
 ## Where it is stored
 
@@ -64,7 +65,7 @@ You can read all of your data through the app. **Your friends can see your colle
 
 ## What your browser keeps
 
-While you are signed in, your browser keeps a copy of your account's data (so pages load quickly and work offline), your view settings, the email address you typed while signing in by email link (removed when sign-in finishes), and your sign-in session, all in the browser's own storage on your device. Your browser also remembers your light or dark theme on that device; it is not part of your account, so signing out or deleting your account does not clear it. Rift Builder sets no cookies. We keep only what the features you asked for need, so there is no cookie banner. Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out. If you choose a camera for Scan cards, that choice (the browser's ID for the camera, nothing else) is kept in your browser's local storage on this device and stays when you sign out.
+While you are signed in, your browser keeps a copy of your account's data (so pages load quickly and work offline), your view settings, the email address you typed while signing in by email link (removed when sign-in finishes), and your sign-in session, all in the browser's own storage on your device. Your browser also remembers your light or dark theme on that device; it is not part of your account, so signing out or deleting your account does not clear it. Rift Builder sets no cookies. We keep only what the features you asked for need, so there is no cookie banner. Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out. If you choose a camera for Scan cards, that choice (the browser's ID for the camera, nothing else) is kept in your browser's local storage on this device and stays when you sign out. When prices are shown, your browser also keeps a copy of the public price list (no personal data) in its local storage on this device; it stays when you sign out.
 
 ## Do Not Track and Global Privacy Control
 

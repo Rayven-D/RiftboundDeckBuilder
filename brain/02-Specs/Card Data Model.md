@@ -1,17 +1,19 @@
 ---
 tags: [spec]
 id: SPEC-001
-version: 0.7.3
+version: 0.8.0
 status: review
 depends_on: []
-research: ["[[Riot Content API Live Shape]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Collection Import Formats]]", "[[Riot Developer Rules]]", "[[Riot App Application]]", "[[Ban List]]"]
-decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0008 Keyword Glossary Source]]"]
+research: ["[[Riot Content API Live Shape]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Collection Import Formats]]", "[[Riot Developer Rules]]", "[[Riot App Application]]", "[[Ban List]]", "[[TCGplayer Card Prices 2026-12-14]]"]
+decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0008 Keyword Glossary Source]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]
 as_of: 2026-12-14
 ---
 # SPEC-001: Card Data Model
 
 ## Summary
 > Read this first. Full detail below only if needed.
+
+**0.8.0 (H-1510, 2026-12-14; rule change, no snapshot change; RJ, chat, 2026-12-14, verbatim, [[ADR-0016 TCGplayer Prices via TCGCSV]] W1: "Let's plan to use the tcgcsv."):** CARD-050 is no longer BLOCKED for one id: the **TCGplayer `productId`** of each printing comes from TCGCSV, linked by set code and collector number with a name check, and lives only in the price document `prices/tcgplayer` ([[TCGplayer Prices]] SPEC-021), outside `data/cards.json` (CARD-051), used only for the price link. Riot stays the only source of card data. The storage and use rules are *default, proposed*; the App Note question to Riot (Open question 8) stays open.
 
 **0.7.3 (H-1482, 2026-12-14; text only, *default, proposed*, no RJ words):** the Summary's and Open question 20's lists of *default, proposed* Legend choices now name the CARD-032 clause that a Legend's `nameKey(friendlyName)` must not equal another card's key. The clause itself is unchanged since H-1416. No data or behaviour change.
 
@@ -61,7 +63,7 @@ as_of: 2026-12-14
 
 **Shared types:** `CardSnapshot` (the file) · `CardSet` (code, title, `size`, `setOrder`) · `PlayableCard` (one card, gameplay fields) · `Printing` (one physical version) · `CardCategory`, `VariantKind` (enums) · `CardLookup` (lookup result) · `cardKey` / `catalogVersion`.
 **Consumers:** [[Deck Legality]], [[Collection Import]], [[Tournament Deck Catalog]], [[Your Decks Ownership View]], [[Deck Import]], [[My Collection]], [[Card Search and Filters]], [[Keyword Explanations]]; delivery to the web app: [[API Contracts]] "Card snapshot in the web app".
-**Still BLOCKED or open:** preview flags (CARD-006, CARD-008: nothing in the payload marks preview); promo sets and `ARC` (not in the payload as of 2026-12-08, CARD-023, CARD-023a); SAMPLE marker (CARD-044: none in the payload, rule conditional); external IDs (CARD-050, H-011).
+**Still BLOCKED or open:** preview flags (CARD-006, CARD-008: nothing in the payload marks preview); promo sets and `ARC` (not in the payload as of 2026-12-08, CARD-023, CARD-023a); SAMPLE marker (CARD-044: none in the payload, rule conditional); external IDs (CARD-050, H-011; v0.8.0: the TCGplayer `productId` is allowed, from TCGCSV, outside the snapshot).
 
 ## Purpose
 Define how Riftbound cards are represented in the app: the **printing** (one physical card version
@@ -209,7 +211,7 @@ data only**: no hand-curated alias, release-date or external-ID tables.
 ### External IDs
 | ID | Level | Requirement | Source |
 |---|---|---|---|
-| CARD-050 | MAY | Printings MAY carry `externalIds` only if Riot permits a source. The live payload has no external id (L3). **BLOCKED: open question to Riot in the App Note (H-011 (d)).** Until answered, `externalIds` is absent. | L3; [[Card Data & Images]] #9, #11; [[ADR-0005 MVP Product Defaults]] #4 |
+| CARD-050 | MAY | ~~Printings MAY carry `externalIds` only if Riot permits a source. The live payload has no external id (L3). **BLOCKED: open question to Riot in the App Note (H-011 (d)).** Until answered, `externalIds` is absent.~~ **v0.8.0 (H-1510): one external id is allowed, the TCGplayer `productId`, from TCGCSV ([[ADR-0016 TCGplayer Prices via TCGCSV]], accepted by RJ 2026-12-14; RJ's words, verbatim, W1: "Let's plan to use the tcgcsv.").** (a) It is linked per printing by set code and collector number with a name check ([[TCGplayer Prices]] PRICE-020 to PRICE-025) and stored only in the price document `prices/tcgplayer` with the prices (PRICE-110), keyed by `printingId`, never in `data/cards.json` (CARD-051); `Printing` gains no field. (b) It is used only to build the TCGplayer link (PRICE-052). (c) Card names, text, rarity, types and images still come only from Riot; nothing else from TCGplayer is stored or shown (PRICE-002). The live payload still has no external id (L3, research as of 2026-12-08). (d) The App Note question to Riot (H-011 (d)) is not answered; this spec does not claim Riot has approved the source. | L3; [[Card Data & Images]] #9, #11; [[ADR-0005 MVP Product Defaults]] #4; v0.8.0: [[ADR-0016 TCGplayer Prices via TCGCSV]] (RJ W1 for the source); [[TCGplayer Card Prices 2026-12-14]] facts 3.4, 7.5 (as of 2026-12-14: 1,401 of 1,415 printings link: 1,394 + 7 name mismatches, per [[TCGplayer Prices]] PRICE-022/023); the storage and use rules (a) to (d) *default, proposed* |
 | CARD-051 | MUST | If CARD-050 is ever unblocked, external IDs are stored outside the Riot-sourced snapshot (keyed by `printingId`) and joined at load time, so CARD-007 still holds. | [[Card Data & Images]] #7 |
 
 ### Ingestion, snapshot and updates
@@ -401,7 +403,7 @@ names below come from the 2026-12-08 payload.
 - Deck legality, ban list, format/set legality, whether tokens or overnumbered printings may be played (SPEC-002).
 - Parsing import formats, fuzzy matching, deck codes (SPEC-003).
 - Tournament events and decklists (SPEC-004); completion % and substitutions (SPEC-005).
-- Prices, foil finishes (not in the payload, L18), non-English locales, image caching/CDN.
+- Prices (v0.8.0: owned by [[TCGplayer Prices]] SPEC-021, outside the card snapshot), foil finishes (not in the payload, L18), non-English locales, image caching/CDN.
 
 ## Open questions / BLOCKED
 Items for **RJ** are marked **(RJ)**; every rule they name is *default, proposed* until RJ answers.
@@ -412,7 +414,7 @@ Items for **RJ** are marked **(RJ)**; every rule they name is *default, proposed
 5. **Previewed cards and sets** (CARD-006, CARD-008): no flag in the payload. Stays BLOCKED.
 6. **Promo sets and `ARC`** (CARD-023, CARD-023a): not in the 2026-12-08 payload. Recheck each refresh.
 7. ~~Token cards~~ **closed 0.5:** 21 tokens, `superTypeIds` `token` (CARD-046). Deck legality of tokens is SPEC-002's question.
-8. **TCGplayer IDs** (CARD-050): ask Riot (H-011 (d)).
+8. **TCGplayer IDs** (CARD-050): ask Riot (H-011 (d)). **v0.8.0:** the source is decided by RJ ([[ADR-0016 TCGplayer Prices via TCGCSV]], TCGCSV, stored outside the snapshot); the question to Riot stays open, and *default, proposed* are CARD-050 (a) to (d).
 9. **Image caching / hotlinking** policy: ask Riot (H-011).
 10. ~~Set release dates table~~: resolved by ADR-0005.
 11. **Gameplay field conflicts across printings** (CARD-015): 111 identity groups have reworded text (reprints in later sets). The latest-set rule depends on set order (13). → RJ / researcher: confirm reprint wording is errata to follow.
@@ -435,7 +437,8 @@ Items for **RJ** are marked **(RJ)**; every rule they name is *default, proposed
 28. **(RJ) Type from `altText`, domains from `colors` (0.6.11, H-1260; *default, proposed*).** RJ said "Yes, fix it" (chat, 2026-12-11) about the blank and wrong Radiance values; the exact rules are ours: `altText` and `colors` win whenever they are usable, not only when Riot's own field is blank (CARD-024, CARD-025). Riot documents neither field for this (research L29). Risk: if Riot ever gets `altText` or `colors` wrong, the app follows it; the report's `source-override` list shows every such card (CARD-065). → RJ: confirm, or fill blanks only (Supernova and the other 25 wrong cards would then stay wrong).
 
 ## Changelog
-- Current: 0.7.3 (H-1482, 2026-12-14; text only, *default, proposed*, no RJ words): the Summary's default list (new item 6) and Open question 20's default list name the CARD-032 clause on a Legend's `nameKey(friendlyName)` colliding with another card's key. No requirement text changed. Builder: none.
+- Current: 0.8.0 (H-1510, 2026-12-14; rule change, no snapshot change; RJ, chat, 2026-12-14, verbatim, [[ADR-0016 TCGplayer Prices via TCGCSV]] W1: "Let's plan to use the tcgcsv."): CARD-050 unblocked for one external id, the TCGplayer `productId` from TCGCSV, stored in `prices/tcgplayer` outside the snapshot (CARD-051 holds) and used only for the price link ([[TCGplayer Prices]] SPEC-021); Out of scope and Open question 8 follow. RJ's words give the source; the storage and use rules are *default, proposed*. No `Printing` field added. Builder: H-1512 (the sync writes it).
+- 0.7.3 (H-1482, 2026-12-14; text only, *default, proposed*, no RJ words): the Summary's default list (new item 6) and Open question 20's default list name the CARD-032 clause on a Legend's `nameKey(friendlyName)` colliding with another card's key. No requirement text changed. Builder: none.
 - 0.7.2 (2026-12-14; text only, no data change; RJ, chat, 2026-12-14, verbatim: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"; reverts v0.44's K2 one-line facts (SPEC-005 0.46, this spec 0.7.1)): CARD-058 (b) states the labelled card-facts rows of OWN-014a again. Builder: card-facts revert, loop/card-facts-revert.
 - 0.7.1 (2026-12-13, H-1421; built as 0.6.13 on the H-1421 branch, renumbered at the merge onto 0.7.0 (H-1412); RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; text only, no data change): the "Card data as of" line is removed (My Collection 0.44 removes COLL-124), so the notes in the Summary of 0.5.x, the `source.lastUpdated` row (CARD-062) and the AC 368 example no longer say a screen shows the date, while `source.lastUpdated` and `catalogVersion` stay; CARD-058 (b) gains the one-line card facts "Unit · Fury · 6 energy · 6 might" without labels and without an Unknown domain (K2). The omit rule for missing parts is *default, proposed*. **Builder's choice (H-1421, *default, proposed*):** the line also leaves out an unknown type, an empty or null domain and any missing value, and power shows as "N power" (CARD-058 (b)). Builder: H-1421.
 - 0.7.0 (2026-12-14; RJ, chat, 2026-12-14, verbatim: "for legend cards, it's not just the name of the card, it's also the name of the Champ. Like Agony's Embrace will be Evelynn, Agony's Embrace" and "or like for master yi's legend its \"Master Yi, <Legend card name>\""; Open question 20 answered; then, RJ, chat, 2026-12-14, verbatim: "in our in house json forr the card information, why dont we modify it with a \"friendlyName\" and if it's empty, just use the cards actual name. It'll only be used for \"Legend\" cards and when we pull the information from riot ever so often, we create the legend friendlyName that has that <Champ name, legend name> style"): new `PlayableCard.friendlyName: string | null` (CARD-019): Legends only, `"<N>, <name>"`, `null` otherwise; display name = `friendlyName` if not empty, else `name`. **`name` and `cardKey` are never changed for a Legend** (CARD-018 and CARD-012 are back to 0.6.12; the first draft of 0.7.0, a long `name` with a `cardKey` exception, was replaced before release). *N* is CARD-039's (one shared function); a Legend with no *N* gets `null` and is reported (`legend-no-champion`); lookup (CARD-039) and search (CARD-038) match either field; CARD-031, data contract, AC 11 follow (all *default, proposed* beyond RJ's words). **Deck export (RJ, chat, 2026-12-14, verbatim: "when we export a deck as well, for the legend we'll use the friendlyName too"):** the Legend line of a deck export is the display name ([[Deck Import]] DECK-085; the CARD-039 lookup reads it back, DECK-086). *Default, proposed* (RJ's words cover export, not naming): an imported deck's default name (DECK-070) is the Legend's display name too, e.g. `Kai'Sa, Daughter of the Void`. Payload count, 2026-12-14: 58 of 58 Legends resolve. `data/cards.json` is re-derived and gains `friendlyName`; `schemaVersion` stays `'0.3'` (*default, proposed*; the builder may bump it). Builder: H-1412. Pins for consumers. **CARD-032 (H-1416, *default, proposed*, part of 0.7.0, which is unreleased):** a Legend's `nameKey(friendlyName)` must also not equal another card's key (the code already does). The AC literals in SPEC-003 (AC 7, 35, 71, 0.32), SPEC-002 (AC 29, 0.8.11) and SPEC-020 (AC 25, 0.2.13) show the display name; those specs carry their own bumps (H-1481).

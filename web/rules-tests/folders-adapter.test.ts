@@ -121,6 +121,35 @@ describe('SYNC-020 / SYNC-018 / SYNC-017 v0.22 FirestoreRemoteStore against the 
     expect(after.folders!.copiesMigratedAt).toBe(T + 600);
   });
 
+  it('SPEC-010 AC 130 / SYNC-020 / SYNC-018 (h) v0.40 (H-1521) a placement with m and a deck with copyMarks are written and read back', async () => {
+    const remote = new FirestoreRemoteStore(db('uA'));
+    await remote.push('uA', { account: { create: true, createdAt: T, updatedAt: T, lastClientVersion: 'test' } });
+    const marked: DeckDocLive = {
+      ...deck(),
+      main: [{ cardKey: 'ion arc', name: 'Ion Arc', qty: 2 }],
+      copies: { 'ion arc': { 'OGN-012/298': 2 } },
+      copyMarks: { 'ion arc': { 'OGN-012/298': { f: 1 } } },
+    };
+    const push: PushChanges = {
+      decks: { [DECK]: marked },
+      folders: {
+        replace: true,
+        updatedAt: T + 600,
+        folders: { f_ab12cd: { name: 'Binder', icon: 'binder', useForDecks: true, createdAt: T, updatedAt: T + 600 } },
+        placements: { 'f_ab12cd|ion arc': { c: { 'OGN-012/298': 1 }, t: T + 600, m: { 'OGN-012/298': { f: 1 } } } },
+        purgeFolders: [],
+        purgePlacements: [],
+        copiesMigratedAt: T + 600,
+      },
+    };
+    expect(await remote.push('uA', push)).toEqual({ [`deck:${DECK}`]: 'ok', folders: 'ok' });
+    const pulled = await remote.pull('uA', null);
+    expect(pulled.folders!.placements).toEqual({ 'f_ab12cd|ion arc': { c: { 'OGN-012/298': 1 }, t: T + 600, m: { 'OGN-012/298': { f: 1 } } } });
+    const d = pulled.decks[DECK] as DeckDocLive;
+    expect(d.copies).toEqual({ 'ion arc': { 'OGN-012/298': 2 } });
+    expect(d.copyMarks).toEqual({ 'ion arc': { 'OGN-012/298': { f: 1 } } });
+  });
+
   it('SYNC-110 another user cannot read or write state/folders', async () => {
     const owner = new FirestoreRemoteStore(db('uA'));
     await owner.push('uA', { account: { create: true, createdAt: T, updatedAt: T, lastClientVersion: 'test' } });

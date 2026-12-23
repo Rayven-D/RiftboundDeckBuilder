@@ -6,9 +6,9 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node lib/functions/src/tools/price-printings.js",
     "test:indexes": "vitest run test/firestore-indexes.test.ts",
-    "test:functions": "npm run build && firebase --config ../firebase.json emulators:exec --only functions,firestore,auth --project demo-rift-builder \"npx vitest run\"",
+    "test:functions": "npm run build && node test/run-with-emulators.mjs",
     "migrate:usernames": "npm run build && node lib/functions/src/tools/migrate-usernames.js"
   },
   "dependencies": {

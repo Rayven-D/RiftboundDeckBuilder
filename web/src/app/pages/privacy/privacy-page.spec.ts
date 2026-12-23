@@ -7,12 +7,12 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; SCAN-084 (H-1229): "Last updated" is the 2026-12-15 release date (the What's new line). */
+/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-23 release date of the 0.12 price text (SPEC-021 / SYNC-187, H-1622). */
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = 'Last updated December 15, 2026';
+const UPDATED = 'Last updated December 23, 2026';
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-15/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-23/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -47,13 +47,20 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / SCAN-084 (H-1229) / H-1420 Home finding 5 the page keeps the effective date 2026-11-25 and shows the last-updated date 2026-12-15, both as "November 25, 2026" (What\'s new\'s style), with no release marker left', async () => {
+  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style) and shows the last-updated date 2026-12-23 as "December 23, 2026", with no release marker left', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('November 25, 2026')).toHaveLength(2); // effective date
-    expect(text(el).split('December 15, 2026')).toHaveLength(2); // last-updated date
-    expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
+    expect(text(el).split('December 23, 2026')).toHaveLength(2); // last-updated date
     expect(text(el)).not.toContain('[set on release');
+    expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
+  });
+
+  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12 word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copy of the public price list', async () => {
+    const all = text(await render());
+    expect(all).toContain('your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;');
+    expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
+    expect(all).toContain('When prices are shown, your browser also keeps a copy of the public price list (no personal data) in its local storage on this device; it stays when you sign out.');
   });
 
   it('SPEC-020 AC 28 / SCAN-084 (H-1229) the page carries Privacy Notice 0.9 word for word: the "no pictures" bullet, "Your camera" after "What we do not collect", the session-storage, chime and chosen-camera (SCAN-107, H-1266) sentences, and the "Who receives it" sentence', async () => {

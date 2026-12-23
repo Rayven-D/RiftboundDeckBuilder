@@ -22,7 +22,9 @@ const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
 const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
 /** SPEC-020 SCAN-084 (H-1229): the 0.8 camera text shipped with the 2026-12-13 release; the 2026-12-15 release (What's new line) dated "Last updated". */
 const SCAN_MARKER = '[set on release: date dev → main ships camera scan]';
-const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-15/;
+/** SPEC-021 / SYNC-187 (H-1622): privacy notice 0.12 (the price lines) is in, so "Last updated" waits for the release that ships it. */
+const PRICES_MARKER = '[set on release: date dev → main ships prices]';
+const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-23/;
 /** The notice text with both release-day markers, as it was before a release step. */
 const unreleased = () => {
   const text = notice();
@@ -84,12 +86,12 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-174 (c) / SYNC-101 / AC 66 / SCAN-084 (H-1229) effective stays 2026-11-25; "Last updated" is the 2026-12-15 release date, so check 2 passes, and either marker put back fails it', () => {
+  it('SYNC-174 (c) / SYNC-101 / AC 66 / H-1622 effective stays 2026-11-25; "Last updated" is the 2026-12-23 release date of the 0.12 price text, so check 2 passes, and any marker put back fails it', () => {
     expect(notice()).toMatch(SHIPPED_LINE);
-    expect(notice()).not.toContain(RELEASE_MARKER);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: true });
-    expect(checkPrivacyRelease(notice().replace('2026-12-15', SCAN_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
-    expect(checkPrivacyRelease(notice().replace('2026-12-15', FRIENDS_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
+    expect(checkPrivacyRelease(notice().replace('2026-12-23', PRICES_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
+    expect(checkPrivacyRelease(notice().replace('2026-12-23', SCAN_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
+    expect(checkPrivacyRelease(notice().replace('2026-12-23', FRIENDS_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
   });
 
   it('SYNC-101 check 2 is an npm script run by the main deploy workflow and the firebase.json hosting predeploy, never by build, test, lint or the preview deploy', () => {

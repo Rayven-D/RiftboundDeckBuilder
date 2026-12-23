@@ -23,6 +23,14 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/**
+ * H-1513 (SPEC-021 PRICE-112): Collection and the styleguide's card details ask for the price document, which loads the
+ * Firebase code that `blockFirebase` aborts (a console error). A read from just now ("no document") means no request.
+ */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => localStorage.setItem('riftPrices.tcgplayer', JSON.stringify({ readAt: Date.now(), doc: null }))),
+);
+
 test('H-710 desktop: group buttons with data only, a menu applies at once, chips and Clear all', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);

@@ -37,6 +37,8 @@ test('finding 4: desktop card dialog: title, Previous, Next and Close stay at th
   expect(scrollable).toBe(true); // 700 px tall: the dialog has to scroll
   await surface.evaluate((s) => s.scrollTo({ top: s.scrollHeight }));
   await expect(head).toHaveClass(/head--scrolled/);
+  // The dialog's opening move has to be over, or `top` is read on the way (H-1513: 35 px instead of 130).
+  await page.locator('.card-dialog-panel').evaluate((p) => Promise.allSettled(p.getAnimations({ subtree: true }).map((a) => a.finished)));
   const top = (await surface.boundingBox())!.y;
   for (const name of ['Previous card', 'Next card', 'Close']) {
     const box = (await dialog.getByRole('button', { name, exact: true }).boundingBox())!;

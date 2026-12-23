@@ -8,7 +8,8 @@ import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types
 import { deckListOrder, folderOrder } from '../../core/copies/copies';
 import type { CardKey, CopyKey, Folder, FolderIcon, StoredTags, UserDeck } from '../storage/records';
 import type { IconName } from '../icon';
-import { type CollectionTile, type CollectionView, copiesText, countLine } from './collection-view';
+import { type CollectionTile, type CollectionView, baseEntryId, copiesText, countLine } from './collection-view';
+import { type MarkCounts, type PlaceMark, kindCount, markedCount } from '@shared/marks';
 
 // ---------------------------------------------------------------- places and the URL (COPY-075, COLL-112)
 
@@ -68,7 +69,10 @@ export function placeRefOf(p: PlaceSel): PlaceRef | null {
 // ---------------------------------------------------------------- tiles per place (COPY-076, COLL-115)
 
 /** SPEC-007 entry id → SPEC-015 copy key: `p:<printingId>` → the printing id, `u:<cardKey>` → `u`. */
-export const copyKeyOf = (entryId: string): CopyKey => (entryId.startsWith('p:') ? entryId.slice(2) : 'u');
+export const copyKeyOf = (entryId: string): CopyKey => {
+  const id = baseEntryId(entryId); // H-1514: a mark tile's `~kind` is not part of the copy key
+  return id.startsWith('p:') ? id.slice(2) : 'u';
+};
 /** The SPEC-007 entry id of a copy key of a card. */
 export const entryIdOf = (cardKey: CardKey, ck: CopyKey): string => (ck === 'u' ? `u:${cardKey}` : `p:${ck}`);
 
@@ -79,10 +83,28 @@ const rowIn = (r: CardPlaceRow, sel: PlaceSel): boolean =>
       ? r.place.kind === 'deck'
       : sel.kind === 'folder' && r.place.kind === 'folder' && r.place.folderId === sel.folderId;
 
-/** Copies of (card, copy key) in a place (Card Inbox, a folder, all decks); Master = owned. */
-export function countIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey): number {
+/**
+ * Copies of (card, copy key) in a place (Card Inbox, a folder, all decks); Master = owned. With `mark` (COPY-108,
+ * COLL-137 (e), H-1514), only the copies of that kind there (`n` = the unmarked ones).
+ */
+export function countIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey, mark?: PlaceMark): number {
   const rows = places.byCard[cardKey]?.rows ?? [];
-  return rows.filter((r) => r.copyKey === ck && rowIn(r, sel)).reduce((s, r) => s + r.count, 0);
+  return rows
+    .filter((r) => r.copyKey === ck && rowIn(r, sel))
+    .reduce((s, r) => s + (mark ? kindCount(r.count, r.marks, mark) : r.count), 0);
+}
+
+/** A tile's kind in a view that splits marks (COLL-137): its mark, or `n` for the unmarked copies; undefined otherwise. */
+export const tileKind = (view: Pick<CollectionView, 'splitMarks'>, t: Pick<CollectionTile, 'mark'>): PlaceMark | undefined =>
+  view.splitMarks ? (t.mark ?? 'n') : undefined;
+
+/**
+ * The `mark` an action on a tile passes to the engine (COLL-137 (f)): a mark tile's kind; for an unmarked tile `n` only
+ * when the place holds marked copies of that copy key (else absent, which is the same copies).
+ */
+export function actionMark(kind: PlaceMark | undefined, rowMarks: MarkCounts | undefined): PlaceMark | undefined {
+  if (!kind) return undefined;
+  return kind !== 'n' || markedCount(rowMarks) > 0 ? kind : undefined;
 }
 
 /** COPY-076 deck band: the decks holding this printing, Decks list order (the rows already are). */
@@ -91,12 +113,14 @@ export interface DeckBand {
   readonly decks: readonly string[];
 }
 
-export function deckBandOf(places: PlacesView, deckNames: ReadonlyMap<string, string>, cardKey: CardKey, ck: CopyKey): DeckBand {
+export function deckBandOf(places: PlacesView, deckNames: ReadonlyMap<string, string>, cardKey: CardKey, ck: CopyKey, mark?: PlaceMark): DeckBand {
   let copies = 0;
   const decks: string[] = [];
   for (const r of places.byCard[cardKey]?.rows ?? []) {
     if (r.place.kind !== 'deck' || r.copyKey !== ck) continue;
-    copies += r.count;
+    const n = mark ? kindCount(r.count, r.marks, mark) : r.count;
+    if (n < 1) continue;
+    copies += n;
     const name = deckNames.get(r.place.deckId) ?? '';
     if (!decks.includes(name)) decks.push(name);
   }
@@ -117,7 +141,8 @@ export function placeTiles(view: CollectionView, places: PlacesView | null, sel:
   if (sel.kind === 'master' || !places) return view.tiles;
   const out: CollectionTile[] = [];
   for (const t of view.tiles) {
-    const n = countIn(places, sel, t.cardKey, copyKeyOf(t.entryId));
+    // COLL-137 (e): a mark tile shows the copies of its kind this place holds.
+    const n = countIn(places, sel, t.cardKey, copyKeyOf(t.entryId), tileKind(view, t));
     if (n > 0) out.push(n === t.count ? t : { ...t, count: n });
   }
   return out;
@@ -146,6 +171,10 @@ export interface RailRow {
   readonly hidden?: boolean;
   /** Accessible name: "Main binder, 612 copies" (+ ", not used for decks") (+ ", hidden from friends", H-833). */
   readonly label: string;
+  /** SPEC-021 PRICE-064 (a) / COLL-138 (b) (H-1513): the place's total chip text ("$4.40"); '' = still loading; absent = prices not shown. */
+  readonly total?: string;
+  /** PRICE-071: the total chip's tooltip, "2 copies with no price info"; absent = every copy has a price. */
+  readonly totalTooltip?: string;
 }
 
 const railLabel = (name: string, count: number, notForDecks: boolean, hidden = false): string =>
@@ -239,6 +268,8 @@ export interface WhereRow {
   /** The printing label when the card has more than one copy key in this place (COPY-070). */
   readonly printing: string | null;
   readonly count: number;
+  /** COPY-108 (a): the row's marked copies (absent = all unmarked). */
+  readonly marks?: MarkCounts;
   /** `/decks/:id` for a deck row. */
   readonly deckId: string | null;
   readonly locked: boolean;
@@ -284,6 +315,7 @@ export function whereRows(places: PlacesView, cardKey: CardKey, names: PlaceName
       name: r.place.kind === 'none' ? CARD_INBOX : (folder?.name ?? deck?.name ?? ''),
       printing: (perPlace.get(k) ?? 0) > 1 ? names.printingLabel(cardKey, r.copyKey) : null,
       count: r.count,
+      ...(r.marks ? { marks: r.marks } : {}),
       deckId: r.place.kind === 'deck' ? r.place.deckId : null,
       locked,
       readOnly,
@@ -336,13 +368,15 @@ export function cardPlaceDetail(
   sel: PlaceSel,
   cardKey: CardKey,
   ck: CopyKey,
+  /** COLL-137 (f) (H-1514): a mark tile's kind (or `n`): the counts and actions are that kind's. */
+  mark?: PlaceMark,
 ): CardPlaceDetail {
-  const here = sel.kind === 'none' || sel.kind === 'folder' ? countIn(places, sel, cardKey, ck) : 0;
+  const here = sel.kind === 'none' || sel.kind === 'folder' ? countIn(places, sel, cardKey, ck, mark) : 0;
   const lead =
     sel.kind === 'folder' ? `In this folder: ${copiesText(here)}` : sel.kind === 'none' ? `${CARD_INBOX}: ${copiesText(here)}` : null;
   const where = whereRows(places, cardKey, names);
   const sources = moveSources(places, cardKey, names);
-  const deletable = where.some((r) => r.place.kind !== 'deck' && r.copyKey === ck);
+  const deletable = where.some((r) => r.place.kind !== 'deck' && r.copyKey === ck && (!mark || kindCount(r.count, r.marks, mark) > 0));
   return {
     lead,
     canMove: sources.length > 0,
@@ -370,17 +404,20 @@ export interface MoveSource {
   readonly name: string;
   /** Copies of this card there, per copy key (only keys with ≥ 1). */
   readonly byKey: ReadonlyMap<CopyKey, number>;
+  /** COPY-108 (c) (H-1536): the marked copies there per copy key (absent = all unmarked). */
+  readonly marks?: ReadonlyMap<CopyKey, MarkCounts>;
 }
 
 /** Places holding copies of the card that a move can leave (never a locked or read-only deck, COPY-022). */
 export function moveSources(places: PlacesView, cardKey: CardKey, names: PlaceNames): MoveSource[] {
-  const out = new Map<string, { place: PlaceRef; name: string; byKey: Map<CopyKey, number> }>();
+  const out = new Map<string, { place: PlaceRef; name: string; byKey: Map<CopyKey, number>; marks?: Map<CopyKey, MarkCounts> }>();
   for (const r of whereRows(places, cardKey, names)) {
     if (!r.canMove) continue;
     const k = r.key.slice(0, r.key.lastIndexOf(':'));
     let s = out.get(k);
     if (!s) out.set(k, (s = { place: r.place, name: r.name, byKey: new Map() }));
     s.byKey.set(r.copyKey, (s.byKey.get(r.copyKey) ?? 0) + r.count);
+    if (markedCount(r.marks) > 0) (s.marks ??= new Map()).set(r.copyKey, r.marks!);
   }
   return [...out.values()];
 }

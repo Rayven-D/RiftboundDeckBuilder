@@ -17,9 +17,7 @@ import type {
 } from '../storage/records';
 import {
   cancelDeckDelete,
-  reconcileCollection,
   reconcileDecks,
-  reconcileFolders,
   reconcileLocks,
   reconcileTags,
   reconcileWishlist,
@@ -33,7 +31,8 @@ import {
   stampWishlist,
   stampSharing,
 } from './stamp';
-import { emptySyncLog } from './sync-log';
+import { type MarkRelabels, cleanCollection, cleanDeck, cleanFolders, relabelRecords, settleCollection, settleDecks, settleFolders } from './relabel';
+import { emptySyncLog, hasRelabels } from './sync-log';
 import type { AnyStoredLocks, Ms, StoredSyncLog, SyncLogStore } from './sync-types';
 
 /** Runs async jobs one at a time, so a save and its stamps are never interleaved with another. */
@@ -98,6 +97,95 @@ async function withLog(ctx: TrackingContext, fn: (log: StoredSyncLog) => Promise
 }
 
 /**
+ * SYNC-190 (c) (H-1559): loads a record with its marks settled: what can't be true is left out of the stored record too,
+ * the log first (SYNC-189 (a)), and waits as a relabel. Nothing is written in a read-only area (SYNC-046); the caller
+ * then still gets the cleaned record. Call inside the queue. Returns whether a relabel was added.
+ */
+async function loadSettled<T>(
+  ctx: TrackingContext,
+  area: string,
+  store: { load(): Promise<T | null>; save(r: T): Promise<void> },
+  settle: (log: StoredSyncLog, raw: T) => { log: StoredSyncLog; record: T },
+): Promise<{ record: T | null; relabelled: boolean }> {
+  const raw = await store.load();
+  if (!raw) return { record: null, relabelled: false };
+  const log = (await ctx.log.load()) ?? emptySyncLog();
+  const s = settle(log, raw);
+  const relabelled = newRelabels(log, s.log);
+  if (s.log !== log) await ctx.log.save(s.log);
+  if (s.record !== raw && !ctx.readOnly(area)) await store.save(s.record);
+  return { record: s.record, relabelled };
+}
+
+const newRelabels = (before: StoredSyncLog, after: StoredSyncLog): boolean =>
+  after !== before && hasRelabels(after) && JSON.stringify(after.relabels) !== JSON.stringify(before.relabels);
+
+/** The log a user save is stamped against, with the stored record's marks in line first (SYNC-189 (a)). */
+async function settledLog<T>(
+  log: StoredSyncLog,
+  load: () => Promise<T | null>,
+  settle: (log: StoredSyncLog, raw: T) => { log: StoredSyncLog },
+): Promise<StoredSyncLog> {
+  const raw = await load();
+  return raw ? settle(log, raw).log : log;
+}
+
+/** The raw stores whose records carry foil and promo marks. */
+export interface MarkedStores {
+  collection: RawCollectionStore;
+  folders: FolderStore;
+  decks: RawDeckStore;
+}
+
+/**
+ * SPEC-015 COPY-109 / SYNC-189 (H-1559): the app's own placing and repairing of marks, the only way it is written. In one
+ * queue job the records are read fresh, `place` says which marks belong where, and only marks are written: log first, then
+ * the records, every change time as it was. So a change saved meanwhile (another tab, a pull) is never overwritten.
+ * Nothing is written when an area is unreadable or read-only. Returns whether something was relabelled.
+ */
+export class MarkRelabeler {
+  constructor(
+    private readonly raw: MarkedStores,
+    private readonly ctx: TrackingContext,
+  ) {}
+
+  async run(
+    place: (r: { collection: StoredCollection | null; folders: StoredFolders | null; decks: UserDeck[] }) => MarkRelabels | null,
+  ): Promise<boolean> {
+    const { ctx, raw } = this;
+    const done = await ctx.queue.run(async () => {
+      if (ctx.readOnly('collection') || ctx.readOnly('folders')) return false;
+      const collection = await loadSettled(ctx, 'collection', raw.collection, settleCollection);
+      const folders = await loadSettled(ctx, 'folders', raw.folders, settleFolders);
+      const decks = await loadDecksSettled(ctx, raw.decks);
+      const marks = place({ collection: collection.record, folders: folders.record, decks: decks.decks });
+      const healed = collection.relabelled || folders.relabelled || decks.relabelled;
+      if (!marks || (marks.decks ?? []).some((d) => ctx.readOnly(`deck:${d.id}`))) return healed;
+      const log = (await ctx.log.load()) ?? emptySyncLog();
+      const r = relabelRecords(log, { folders: folders.record, decks: decks.decks }, marks);
+      if (!r) return healed;
+      await ctx.log.save(r.log);
+      if (r.folders) await raw.folders.save(r.folders);
+      for (const d of r.decks) await raw.decks.put(d);
+      return true;
+    });
+    if (done) ctx.changed();
+    return done;
+  }
+}
+
+/** `loadSettled` for the decks. Call inside the queue. */
+async function loadDecksSettled(ctx: TrackingContext, store: RawDeckStore): Promise<{ decks: UserDeck[]; relabelled: boolean }> {
+  const raw = await store.list();
+  const unreadable = await store.unreadableIds();
+  const log = (await ctx.log.load()) ?? emptySyncLog();
+  const s = settleDecks(reconcileDecks(log, raw, unreadable, ctx.now()), raw);
+  if (s.log !== log) await ctx.log.save(s.log);
+  for (const d of s.cleaned) if (!ctx.readOnly(`deck:${d.id}`)) await store.put(d);
+  return { decks: s.decks, relabelled: newRelabels(log, s.log) };
+}
+
+/**
  * The stores features use (SYNC-130: same `CollectionStore` / `TagStore` / `DeckStore` /
  * `DeckLockStore` interfaces). Each user save stamps changed items in the sync log, signed in or not
  * (SYNC-031): the record is written first, then the log; a lost log write is repaired by reconcile
@@ -109,16 +197,15 @@ export class TrackedCollectionStore implements CollectionStore {
     private readonly ctx: TrackingContext,
   ) {}
 
-  load(): Promise<StoredCollection | null> {
-    return this.ctx.queue.run(async () => {
-      const rec = await this.inner.load();
-      await withLog(this.ctx, async (log) => reconcileCollection(log, rec));
-      return rec;
-    });
+  async load(): Promise<StoredCollection | null> {
+    const r = await this.ctx.queue.run(() => loadSettled(this.ctx, 'collection', this.inner, settleCollection));
+    if (r.relabelled) this.ctx.changed();
+    return r.record;
   }
 
-  loadPrevious(): Promise<StoredCollection | null> {
-    return this.inner.loadPrevious();
+  async loadPrevious(): Promise<StoredCollection | null> {
+    const p = await this.inner.loadPrevious();
+    return p && cleanCollection(p);
   }
 
   /** IMP-075 (b): spends the Undo snapshot. The snapshot is a local cache record, not a synced item, so nothing is stamped. */
@@ -127,10 +214,12 @@ export class TrackedCollectionStore implements CollectionStore {
   }
 
   /** `replace` marks an Owned Cards Import in Replace mode: one `set()` of the whole document (SYNC-014). */
-  async save(c: StoredCollection, opts: { snapshotPrevious?: boolean; replace?: boolean } = {}): Promise<void> {
+  async save(rec: StoredCollection, opts: { snapshotPrevious?: boolean; replace?: boolean } = {}): Promise<void> {
     if (this.ctx.readOnly('collection')) throw new ReadOnlyAreaError('collection');
+    const c = cleanCollection(rec);
     await this.ctx.queue.run(() =>
-      withLog(this.ctx, async (log) => {
+      withLog(this.ctx, async (stored) => {
+        const log = await settledLog(stored, () => this.inner.load(), settleCollection);
         const next = stampCollection(log, c, this.ctx.now());
         if (opts.replace) next.pending.collectionReplace = true;
         await this.inner.save(c, { snapshotPrevious: opts.snapshotPrevious });
@@ -222,18 +311,18 @@ export class TrackedFolderStore implements FolderStore {
     private readonly ctx: TrackingContext,
   ) {}
 
-  load(): Promise<StoredFolders | null> {
-    return this.ctx.queue.run(async () => {
-      const rec = await this.inner.load();
-      await withLog(this.ctx, async (log) => reconcileFolders(log, rec));
-      return rec;
-    });
+  async load(): Promise<StoredFolders | null> {
+    const r = await this.ctx.queue.run(() => loadSettled(this.ctx, 'folders', this.inner, settleFolders));
+    if (r.relabelled) this.ctx.changed();
+    return r.record;
   }
 
-  async save(f: StoredFolders): Promise<void> {
+  async save(rec: StoredFolders): Promise<void> {
     if (this.ctx.readOnly('folders')) throw new ReadOnlyAreaError('folders');
+    const f = cleanFolders(rec);
     await this.ctx.queue.run(() =>
-      withLog(this.ctx, async (log) => {
+      withLog(this.ctx, async (stored) => {
+        const log = await settledLog(stored, () => this.inner.load(), settleFolders);
         const next = stampFolders(log, f, this.ctx.now());
         await this.inner.save(f);
         return next;
@@ -319,17 +408,16 @@ export class TrackedDeckStore implements DeckStore {
     private readonly ctx: TrackingContext,
   ) {}
 
-  list(): Promise<UserDeck[]> {
-    return this.ctx.queue.run(async () => {
-      const decks = await this.inner.list();
-      const unreadable = await this.inner.unreadableIds();
-      await withLog(this.ctx, async (log) => reconcileDecks(log, decks, unreadable, this.ctx.now()));
-      return decks;
-    });
+  async list(): Promise<UserDeck[]> {
+    const r = await this.ctx.queue.run(() => loadDecksSettled(this.ctx, this.inner));
+    if (r.relabelled) this.ctx.changed();
+    return r.decks;
   }
 
-  get(id: string): Promise<UserDeck | null> {
-    return this.inner.get(id);
+  /** SYNC-190: without marks that can't be true (`list()` also cleans the stored record). */
+  async get(id: string): Promise<UserDeck | null> {
+    const d = await this.inner.get(id);
+    return d && cleanDeck(d);
   }
 
   /** Records that exist but can't be read (newer or damaged); `list()` leaves them out (H-758). */
@@ -338,11 +426,12 @@ export class TrackedDeckStore implements DeckStore {
   }
 
   /** DECK-091 / OWN-064: newer-schema decks to show read-only; never written or synced (SYNC-033). */
-  newerDecks(): Promise<UserDeck[]> {
-    return this.inner.newerDecks?.() ?? Promise.resolve([]);
+  async newerDecks(): Promise<UserDeck[]> {
+    return ((await this.inner.newerDecks?.()) ?? []).map(cleanDeck);
   }
 
-  async create(deck: UserDeck): Promise<void> {
+  async create(rec: UserDeck): Promise<void> {
+    const deck = cleanDeck(rec);
     if (this.ctx.readOnly(`deck:${deck.id}`)) throw new ReadOnlyAreaError(`deck:${deck.id}`);
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (log) => {
@@ -359,12 +448,13 @@ export class TrackedDeckStore implements DeckStore {
     this.ctx.changed();
   }
 
-  async update(deck: UserDeck, basedOnUpdatedAt: IsoDateTime): Promise<'ok' | 'conflict'> {
+  async update(rec: UserDeck, basedOnUpdatedAt: IsoDateTime): Promise<'ok' | 'conflict'> {
+    const deck = cleanDeck(rec);
     if (this.ctx.readOnly(`deck:${deck.id}`)) throw new ReadOnlyAreaError(`deck:${deck.id}`);
     let result: 'ok' | 'conflict' = 'ok';
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (log) => {
-        const previous = await this.inner.get(deck.id);
+        const previous = await this.get(deck.id);
         const s = stampDeckSave(log, deck, previous, this.ctx.now());
         result = await this.inner.update(s.deck, basedOnUpdatedAt);
         return result === 'ok' ? s.log : null;

@@ -11,6 +11,7 @@ import type {
 import {
   PendingList,
   addPending,
+  addRelabel,
   canonicalJson,
   cloneLog,
   hashAssignment,
@@ -19,6 +20,7 @@ import {
   hashPlacement,
   hashTag,
   hashWishlistEntry,
+  isRelabel,
   isoToMs,
   msToIso,
   rememberCreated,
@@ -123,7 +125,8 @@ const placementHashes = (f: StoredFolders) => {
   const out: Record<string, string> = {};
   for (const [folderId, cards] of Object.entries(f.placements)) {
     for (const [cardKey, counts] of Object.entries(cards)) {
-      if (Object.keys(counts).length) out[placementKey(folderId, cardKey)] = hashPlacement(counts);
+      // SYNC-020 v0.40 (H-1521): a change to `m` alone is a placement change.
+      if (Object.keys(counts).length) out[placementKey(folderId, cardKey)] = hashPlacement(counts, f.placementMarks?.[folderId]?.[cardKey]);
     }
   }
   return out;
@@ -222,7 +225,7 @@ export function deckChangeTime(d: UserDeck): Ms {
   return Number.isFinite(c) ? Math.max(u, c) : u;
 }
 
-const withoutCopies = (d: UserDeck) => ({ ...d, updatedAt: undefined, copies: undefined, copiesUpdatedAt: undefined });
+const withoutCopies = (d: UserDeck) => ({ ...d, updatedAt: undefined, copies: undefined, copyMarks: undefined, copiesUpdatedAt: undefined });
 
 /**
  * SYNC-018 (d) / COPY-101: a save that changes only `copies` (and `copiesUpdatedAt`) of a stored deck: every other
@@ -233,6 +236,8 @@ export function isCopiesOnlyChange(deck: UserDeck, previous: UserDeck | null): b
   if (canonicalJson(withoutCopies(deck)) !== canonicalJson(withoutCopies(previous))) return false;
   return (
     canonicalJson(deck.copies ?? {}) !== canonicalJson(previous.copies ?? {}) ||
+    // SYNC-018 (h) v0.40 (H-1521): a change to `copyMarks` alone is a copies-only change.
+    canonicalJson(deck.copyMarks ?? {}) !== canonicalJson(previous.copyMarks ?? {}) ||
     deck.copiesUpdatedAt !== previous.copiesUpdatedAt
   );
 }
@@ -256,6 +261,7 @@ export function reconcileDecks(
     next.knownDecks[d.id] = ms;
     delete next.deckTombstones[d.id];
     addPending(next, 'decks', d.id);
+    unreject(next, 'decks', d.id); // SYNC-118: its content changed
   }
   for (const [id, known] of Object.entries(next.knownDecks)) {
     if (present.has(id) || unreadable.includes(id) || next.deckTombstones[id]) continue;
@@ -313,6 +319,7 @@ export function stampDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): St
     pushAfter: now + DECK_UNDO_MS,
     createdAt: isoToMs(deck.createdAt),
     wasPending: next.pending.decks.includes(deck.id),
+    ...(isRelabel(next, 'decks', deck.id) ? { wasRelabel: true } : {}),
   };
   next.knownDecks[deck.id] = deletedAt;
   addPending(next, 'decks', deck.id);
@@ -330,6 +337,7 @@ export function cancelDeckDelete(log: StoredSyncLog, deck: UserDeck, now: Ms): S
   const next = cloneLog(log);
   delete next.deckTombstones[deck.id];
   next.knownDecks[deck.id] = deckChangeTime(deck);
-  if (!tomb.wasPending) removePending(next, 'decks', deck.id);
+  if (!tomb.wasPending || tomb.wasRelabel) removePending(next, 'decks', deck.id);
+  if (tomb.wasRelabel) addRelabel(next, 'decks', deck.id); // SYNC-189: it waits as what it was
   return next;
 }

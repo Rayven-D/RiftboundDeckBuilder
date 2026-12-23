@@ -97,10 +97,8 @@ export function planRemoval(input: PlacesInput, after: StoredCollection): Remova
           if (n < 1) continue;
           const out = { cardKey: k, copyKey: ck, count: n, from: place, to: NONE };
           const back = { cardKey: k, copyKey: gk, count: n, from: NONE, to: place };
-          L.move(out);
-          L.move(back);
-          pushMove(plan.reKeyed, out);
-          pushMove(plan.reKeyed, back);
+          for (const r of L.move(out)) pushMove(plan.reKeyed, r);
+          for (const r of L.move(back)) pushMove(plan.reKeyed, r);
           gain.set(gk, g - n);
           h -= n;
           r -= n;
@@ -190,8 +188,7 @@ export function repairPlacements(input: PlacesInput): { moves: CopyMove[]; unloc
         const n = Math.min(excess, L.placed(place, k, ck));
         if (n < 1) continue;
         const mv = { cardKey: k, copyKey: ck, count: n, from: place, to: NONE };
-        L.move(mv);
-        pushMove(moves, mv);
+        for (const r of L.move(mv)) pushMove(moves, r); // COPY-108 (f): unmarked copies first, then f, p, fp
         excess -= n;
         if (place.kind === 'deck' && src.locked.has(place.deckId)) unlocked.add(place.deckId);
       }
@@ -230,7 +227,7 @@ export function repairStored(args: {
   };
   const r = repairPlacements(input);
   if (r.moves.length === 0) return null;
-  const applied = applyMoves({ folders, decks: args.decks }, r.moves, now);
+  const applied = applyMoves({ folders, decks: args.decks, collection: args.collection }, r.moves, now);
   const gone = new Set(r.unlockedDeckIds);
   const locks =
     gone.size && args.locks

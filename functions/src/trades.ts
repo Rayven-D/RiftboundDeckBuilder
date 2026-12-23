@@ -315,7 +315,7 @@ const wishValue = (e: PlanWish) =>
 
 /**
  * TRADE-095: one user's writes. State documents: one `FieldPath` per changed item, `updatedAt` = S, `syncedAt` = server
- * time (a missing `state/collection` is created whole). Decks: one `update()` of `copies`, `copiesUpdatedAt` = S and
+ * time (a missing `state/collection` is created whole). Decks: one `update()` of `copies`, `copyMarks`, `copiesUpdatedAt` = S and
  * `syncedAt` only (TRADE-090). `state/locks`, `state/tags` and `users/{uid}` are never written.
  */
 function writeUser(tx: Transaction, db: Firestore, uid: string, w: UserWrites, stamp: number, exists: ReadUser['exists']): void {
@@ -338,7 +338,9 @@ function writeUser(tx: Transaction, db: Firestore, uid: string, w: UserWrites, s
     mapUpdate(r.wishlist, 'entries', Object.fromEntries(Object.entries(w.wishlist).map(([id, e]) => [id, wishValue(e)])));
   }
   for (const [id, copies] of Object.entries(w.decks)) {
-    tx.update(r.decks.doc(id), { copies, copiesUpdatedAt: S, syncedAt: synced });
+    // TRADE-090 / SYNC-018 (g), (h) v0.40 (H-1521): `copyMarks` with `copies`, deleted when no marked copy is left.
+    const marks = w.deckMarks[id] ?? null;
+    tx.update(r.decks.doc(id), { copies, copyMarks: marks ?? FieldValue.delete(), copiesUpdatedAt: S, syncedAt: synced });
   }
 }
 

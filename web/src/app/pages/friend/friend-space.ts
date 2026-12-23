@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { PriceAttribution } from '../../shared/prices/card-price';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -60,6 +61,7 @@ import { FriendWishlist } from './friend-wishlist';
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    PriceAttribution,
     RouterLink,
     SignInPanel,
   ],
