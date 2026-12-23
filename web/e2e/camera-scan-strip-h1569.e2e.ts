@@ -1792,9 +1792,9 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
   });
 });
 
-test.describe('H-1577 the picker after a lock at 99, and Change printing in the countdown (SCAN-053, SCAN-121 (f3), AC 167)', () => {
+test.describe('H-1577 the picker after a lock at 99, and Change printing in the countdown (SCAN-053, SCAN-121 (f3), AC 167, AC 169)', () => {
   for (const way of ['the best guess', 'Skip', 'another card'] as const)
-    test(`H-1577 / SCAN-053 (a), SCAN-091, Open question 35 (r6) (390): OGN-265/298 already x99, a confident lock of it with Jinx's name asks; ${way}: the list keeps x99${way === 'the best guess' ? ' and the limit is announced, not "Added ... Now 99."' : ''}`, async ({ page }) => {
+    test(`AC 169 / H-1577 / SCAN-053 (a), SCAN-091, Open question 35 (r6) (390): OGN-265/298 already x99, a confident lock of it with Jinx's name asks; ${way}: the list keeps x99${way === 'the best guess' ? ' and the limit is announced, not "Added ... Now 99."' : ''}`, async ({ page }) => {
       test.setTimeout(90_000);
       await openScan(page, { confidence: 75, kept: [{ p: VIKTOR_ROW, n: 99 }] });
       const t = await show(page, MIXED);

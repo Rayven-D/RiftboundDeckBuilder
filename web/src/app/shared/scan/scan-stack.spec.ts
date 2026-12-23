@@ -1143,12 +1143,12 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
 });
 
 
-describe('H-1607 a question over a card already added and still lying there (SCAN-028, SCAN-052 (c), SCAN-152, AC 157)', () => {
+describe('H-1607 a question over a card already added and still lying there (SCAN-028, SCAN-052 (c), SCAN-152, AC 157, AC 168)', () => {
   const YI = { code: 'UNL-113a/219', name: 'Master Yi\nTEMPERED', pic: cardPicture(4) };
   /** Its small `a` read as a digit and the size cut short (the fake camera's misread, H-1607). */
   const misread = (confidence = 70, bin: 'adapt' | 'otsu' = 'adapt') => codeRead('UNE 132/21', confidence, 'up', bin);
 
-  it('H-1607 / SCAN-028, SCAN-052 (c) the alt art added lies still and its code reads partly as another card (UNE 132/21), in the countdown and for 20 s after: no question, nothing added', () => {
+  it('AC 168 / H-1607 / SCAN-028, SCAN-052 (c) the alt art added lies still and its code reads partly as another card (UNE 132/21), in the countdown and for 20 s after: no question, nothing added', () => {
     expect(misread().snap).toMatchObject({ partial: true, printing: { code: 'UNL-132/219' } });
     for (const confidence of [70, 20]) {
       const d = locked(YI, 1000, false);
@@ -1163,7 +1163,7 @@ describe('H-1607 a question over a card already added and still lying there (SCA
     }
   });
 
-  it('H-1607 / SCAN-028, SCAN-052 (c) also with its own name read now and then: held, never asked about, never added again', () => {
+  it('AC 168 / H-1607 / SCAN-028, SCAN-052 (c) also with its own name read now and then: held, never asked about, never added again', () => {
     const d = locked(YI, 1000);
     for (let t = 4100; t < 20_000; t += 500) {
       d.picture(YI.pic, t);
@@ -1172,7 +1172,7 @@ describe('H-1607 a question over a card already added and still lying there (SCA
     }
   });
 
-  it('H-1607 / SCAN-052 (c), SCAN-151 a different card laid on it is still asked about by its partial code, and one read surely is still added', () => {
+  it('AC 168 / H-1607 / SCAN-052 (c), SCAN-151 a different card laid on it is still asked about by its partial code, and one read surely is still added', () => {
     const d = locked(YI, 1000);
     expect(look(d, B.pic, 5000, 4)[0]).toBe('another');
     let asked = null;
@@ -1183,7 +1183,7 @@ describe('H-1607 a question over a card already added and still lying there (SCA
     expect(lockOf(e.handle(tick(sure(B)), 5000))).toBe(B.code);
   });
 
-  it('H-1607 / SCAN-028, SCAN-053 Skip on a question that opened over the unmoved last card leaves that card the last one: lying there, it is not added again', () => {
+  it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip on a question that opened over the unmoved last card leaves that card the last one: lying there, it is not added again', () => {
     // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first.
     const plain = { code: 'UNL-113/219', name: 'Master Yi\nTEMPERED', pic: YI.pic };
     const d = locked(plain, 1000);
@@ -1204,7 +1204,7 @@ describe('H-1607 a question over a card already added and still lying there (SCA
     }
   });
 
-  it('H-1607 / SCAN-152, SCAN-025 A, B, A with B\'s code showing below A in the same band (both pile codes, B the last card): A\'s code stays a candidate, so its name adds it by code and name', () => {
+  it('AC 168 / H-1607 / SCAN-152, SCAN-025 A, B, A with B\'s code showing below A in the same band (both pile codes, B the last card): A\'s code stays a candidate, so its name adds it by code and name', () => {
     const d = locked(A, 1000);
     next(d, B, 6000);
     const text = `OGN • 247/298\n\nOGN • 265/298`;
@@ -1222,7 +1222,7 @@ describe('H-1607 a question over a card already added and still lying there (SCA
     for (let t = 12_000; t < 20_000; t += 400) expect(e.handle({ code: alone(), codes: [] }, t).kind).toBe('idle');
   });
 
-  it('H-1607 / SCAN-028, SCAN-053 Skip once the last card was moved away keeps the old rule: the skipped guess alone is the last card', () => {
+  it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip once the last card was moved away keeps the old rule: the skipped guess alone is the last card', () => {
     const d = locked(A, 1000);
     expect(look(d, B.pic, 5000, 4)[0]).toBe('another');
     let asked = null;

@@ -1,5 +1,5 @@
 /**
- * H-1607 (SPEC-020 SCAN-028, SCAN-052 (c), SCAN-152, AC 157): an alt art whose small `a` is misread as a digit (`UNL 132/21`
+ * H-1607 (SPEC-020 SCAN-028 (c) to (e), SCAN-052 (c), SCAN-152, AC 157, AC 168): an alt art whose small `a` is misread as a digit (`UNL 132/21`
  * for UNL-113a/219), on the fake camera with the real reader. It is added, then every read of it comes back misread while it lies
  * still: no question may open that could add it again (by a pick or by Skip); a different card laid on it is still added or asked
  * about. With the misread printed on the card from the start it is never added (a question for an unreadable card, as before).
@@ -85,7 +85,7 @@ test.describe('H-1607 no question over a card already added and still lying ther
     ['normal speed', {}],
     ['1.4 s a read, confidence 20', { readMs: 1400, confidence: 20 }],
   ] as const)
-    test(`H-1607 / SCAN-028, SCAN-052 (c), AC 157 (390, on a stand, ${speed}): ${TRIES} times the alt art, added, then read as UNL 132/21, lies 8 s after its add: no question, never a second copy; the card laid on it is added or asked about`, async ({ page }) => {
+    test(`AC 168 / H-1607 / SCAN-028 (c) to (e), SCAN-052 (c), AC 157 (390, on a stand, ${speed}): ${TRIES} times the alt art, added, then read as UNL 132/21, lies 8 s after its add: no question, never a second copy; the card laid on it is added or asked about`, async ({ page }) => {
       test.setTimeout(60_000 + TRIES * 50_000);
       await openScan(page, o);
       const n = { yiAdded: 0, askedBefore: 0, askedOver: 0, yiMissed: 0, otherAdded: 0, otherAsked: 0, otherMissed: 0 };
