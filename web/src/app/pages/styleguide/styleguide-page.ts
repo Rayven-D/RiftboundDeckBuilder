@@ -74,7 +74,7 @@ interface SampleCard {
         dates="Nov 6, 2026 – Nov 8, 2026"
       />
       <p class="summary fact-row">
-        <span>21 of 40 available</span><span>9 of 18 cards fully available</span><span>Not fully checked</span>
+        <span>21 of 40 copies available</span><span>9 of 18 cards fully available</span><span>Not fully checked</span>
       </p>
       <div class="actions">
         <button matButton="filled">

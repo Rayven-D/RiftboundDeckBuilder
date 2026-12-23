@@ -192,7 +192,7 @@ function outcome(input: PlacesInput, result: AutoFillResult): FillOutcome {
   return {
     result,
     moves: result.moves,
-    text: (first, withCopiesWord) => autoFillNotice(first, result, name, order, withCopiesWord),
+    text: (first, withCopiesWord) => autoFillNotice(first, result, withCopiesWord),
     places: () => fillSources(result.moves, name, order),
   };
 }
