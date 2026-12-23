@@ -71,10 +71,11 @@ describe('H-722 auto-fill notices with Undo (SPEC-015 COPY-035, COPY-080; SPEC-0
 
   it('FRND-C6 (H-1462): a friend deck\'s Add to my decks reads "Added to your decks. 2 copies moved in." with Undo (copiesWord); other notices keep "2 moved in."', async () => {
     const fills = await setup({ placements: AC1, decks: [ionDeck(JINX, 'Jinx Aggro', 2), ionDeck(KENNEN, 'Kennen Tempo', 2)] });
-    await fills.afterWrite(JINX, 'Added to your decks.', undefined, { copiesWord: true });
+    await fills.afterWrite(JINX, 'Added to your decks.', { label: 'Open', run: () => undefined }, { copiesWord: true });
     await flush();
     expect(snackText()).toBe('Added to your decks. 2 copies moved in.');
-    expect(labels()).toEqual(['Undo']);
+    expect(labels()).toEqual(expect.arrayContaining(['Undo', 'Open']));
+    expect(labels()).toHaveLength(2);
   });
 
   it('SPEC-015 AC 21 / COPY-035 (e): a copy moved again before Undo → the rest goes back, "Partly undone."', async () => {
