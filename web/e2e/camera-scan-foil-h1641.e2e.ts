@@ -40,19 +40,42 @@ const kept = (page: Page) =>
   page.evaluate((k) => (JSON.parse(sessionStorage.getItem(k) ?? '{}') as { lines?: unknown[] }).lines ?? [], KEPT_KEY);
 const rect = async (l: Locator) => (await l.boundingBox())!;
 
-async function openScan(page: Page, size: { width: number; height: number }, scheme: 'dark' | 'light' = 'dark'): Promise<void> {
+async function openScan(
+  page: Page,
+  size: { width: number; height: number },
+  scheme: 'dark' | 'light' = 'dark',
+  opts: {
+    motion?: 'reduce' | 'no-preference';
+    doc?: object | null;
+    /** The user's price switch off (the sync log's `showPrices`, SYNC-187 (c)). */
+    pricesOff?: boolean;
+    /** The fake camera's failure (`fail`, `hang`); then the screen is not waited for. */
+    cam?: { fail?: string; hang?: boolean };
+    /** A list kept from an earlier visit (SCAN-063), put in session storage before the app loads. */
+    keptLines?: object[];
+  } = {},
+): Promise<void> {
   await blockFirebase(page.context());
   await page.context().route('https://www.tcgplayer.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>TCGplayer</title>' }));
   await installHeldReader(page, { hold: 'none', confidence: 90 });
-  await installFakeCamera(page, { fixed: true });
+  await installFakeCamera(page, { fixed: true, ...opts.cam });
+  if (opts.keptLines) await page.addInitScript(([k, lines]) => sessionStorage.setItem(k, JSON.stringify({ v: 1, lines })), [KEPT_KEY, opts.keptLines] as const);
   await page.setViewportSize(size);
-  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: opts.motion ?? 'reduce' });
   await seedStorage(page, seed);
-  await page.evaluate((v) => localStorage.setItem('riftPrices.tcgplayer', v), JSON.stringify({ readAt: Date.now(), doc: DOC }));
+  const doc = opts.doc === undefined ? DOC : opts.doc;
+  if (doc) await page.evaluate((v) => localStorage.setItem('riftPrices.tcgplayer', v), JSON.stringify({ readAt: Date.now(), doc }));
+  if (opts.pricesOff) {
+    await page.evaluate(() => {
+      const log = JSON.parse(localStorage.getItem('rift.syncLog')!);
+      localStorage.setItem('rift.syncLog', JSON.stringify({ ...log, showPrices: false }));
+    });
+  }
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
   await page.locator('app-page-fab button').click();
   await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
+  if (opts.cam) return;
   await expect(pill(page)).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
   await page.waitForTimeout(400);
 }
@@ -227,3 +250,52 @@ test('SCAN-162 (f), SCAN-165 (a), (b) / SPEC-020 AC 171 (390): at 99 foil a Spac
   await expect(live).toHaveText(new RegExp(`^Foil\\. Wielder of Water, ${W.replace('/', '\\/')}, now 99 foil\\.`));
   expect(await kept(page)).toEqual([{ p: W, n: 99, f: 1 }]);
 });
+
+/** L-034: wait until every finite animation (the guide's and the strip's entrance, the tab's fade) has ended. */
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running' || (a.effect?.getComputedTiming().iterations ?? 1) === Infinity),
+  );
+  await page.waitForTimeout(100);
+}
+
+// H-1651: SCAN-160 (c) measured at the four sizes it names.
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 390, height: 667 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+] as const) {
+  test(`SCAN-160 (c) / SPEC-020 (${size.width} x ${size.height}): the Foil tab overlaps the guide box's lower edge by at most 16 px, never in the box's left 60 %, and the strip, slot and guide do not move`, async ({ page }) => {
+    test.setTimeout(150_000);
+    // H-1651: SCAN-160 (b)'s 40 px drawn tab cannot meet (c)'s 16 px here: the guide box ends 12 px (320 x 568) and
+    // 19.6 px (390 x 667) above the strip, not the 24 px the brief assumed (brief H-1640 1.2). Measured 27.0 px and
+    // 19.4 px. Kept failing on purpose, the limit unchanged, until the spec settles which rule gives (spec-writer row).
+    test.fail(size.height < 700, 'SCAN-160 (b) 40 px drawn vs (c) at most 16 px: spec conflict, H-1651');
+    await openScan(page, size);
+    await settled(page);
+    const guide0 = await rect(screen(page).locator('.guide'));
+    const slot0 = await rect(screen(page).locator('.slot'));
+    await lock(page, WIELDER, W);
+    await expect(tab(page)).toBeVisible();
+    await settled(page);
+    const s0 = await rect(strip(page));
+    const g = await rect(screen(page).locator('.guide'));
+    const t = await rect(tab(page));
+    const overlap = Math.max(0, g.y + g.height - t.y);
+    const leftShare = (t.x - g.x) / g.width;
+    test.info().annotations.push({ type: 'SCAN-160 (c)', description: `overlap ${overlap.toFixed(1)} px, from ${(leftShare * 100).toFixed(0)} % of the box` });
+    expect(overlap).toBeLessThanOrEqual(16);
+    if (overlap > 0) expect(t.x).toBeGreaterThanOrEqual(g.x + g.width * 0.6);
+    // The tab takes no room: the strip, slot and guide are where they were (within 1 px).
+    await box(page).check();
+    await settled(page);
+    for (const [a, b] of [
+      [guide0, await rect(screen(page).locator('.guide'))],
+      [slot0, await rect(screen(page).locator('.slot'))],
+      [s0, await rect(strip(page))],
+    ] as const) {
+      for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThanOrEqual(1);
+    }
+  });
+}
