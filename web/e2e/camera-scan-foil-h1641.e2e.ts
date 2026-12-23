@@ -299,3 +299,217 @@ for (const size of [
     }
   });
 }
+
+// ---------------------------------------------------------------- H-1652: the MUSTs and AC parts no test named or asserted
+
+const KAISA_P = 'OGN-247/298';
+/** The chip of the strip and of the list row of `code` (foil or not). */
+const stripChip = (page: Page) => strip(page).locator('app-card-price a');
+const rowOf = (page: Page, code: string, foil: boolean) =>
+  rows(page).filter({ hasText: code }).filter(foil ? { has: page.locator('app-card-art .ribbon', { hasText: 'FOIL' }) } : { hasNot: page.locator('app-card-art .ribbon', { hasText: 'FOIL' }) });
+
+test('SCAN-164 / SPEC-021 0.2.8 PRICE-033, PRICE-061 (1440): a scan\'s unmarked row is price(p) and its foil row the Foil price (Normal when the product has none), in the strip and the list, following the tab', async ({ page }) => {
+  test.setTimeout(150_000);
+  // Kai'Sa's entry has a Normal price only: its foil row falls back to it (PRICE-031).
+  await openScan(page, { width: 1440, height: 900 }, 'dark', { doc: { ...DOC, p: { ...DOC.p, [KAISA_P]: { id: 900247, n: 0.3 } } } });
+  await lock(page, WIELDER, W);
+  // PRICE-061: the unmarked row is price(p), the Normal price.
+  await expect(stripChip(page)).toHaveText('$0.25');
+  await expect(rowOf(page, W, false).locator('app-card-price a')).toHaveText('$0.25');
+  // SCAN-164: checked, the strip's and the row's chips are the Foil price; the chip's name says ", foil".
+  await box(page).check();
+  await expect(stripChip(page)).toHaveText('$1.50');
+  await expect(stripChip(page)).toHaveAccessibleName(`Wielder of Water, ${W}, foil: $1.50 on TCGplayer, opens in a new tab`);
+  await expect(rowOf(page, W, true).locator('app-card-price a')).toHaveText('$1.50');
+  // SCAN-164: it updates when the tab is unchecked again.
+  await box(page).uncheck();
+  await expect(stripChip(page)).toHaveText('$0.25');
+  await expect(rowOf(page, W, false).locator('app-card-price a')).toHaveText('$0.25');
+  await expect(rowOf(page, W, true)).toHaveCount(0);
+  // PRICE-031 fallback: a foil row of a product with no Foil price shows its Normal price.
+  await lock(page, KAISA, KAISA_P);
+  await expect(stripChip(page)).toHaveText('$0.30');
+  await box(page).check();
+  await expect(stripChip(page)).toHaveText('$0.30');
+  await expect(rowOf(page, KAISA_P, true).locator('app-card-price a')).toHaveText('$0.30');
+});
+
+test('SCAN-166 / SPEC-020 (1440): no promo box, no per-row foil toggle in the list, and no foil control in the "Not right?" sheet, Change printing or the picker', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openScan(page, { width: 1440, height: 900 });
+  await lock(page, WIELDER, W);
+  await box(page).check();
+  await expect(rowOf(page, W, true)).toHaveCount(1);
+  /** No checkbox, switch or radio at all, and no control named foil or promo. */
+  const noFoilControl = async (where: Locator, label: string) => {
+    for (const role of ['checkbox', 'switch', 'radio'] as const) await expect(where.getByRole(role), `${label}: ${role}`).toHaveCount(0);
+    await expect(where.locator('[aria-pressed]'), `${label}: toggle button`).toHaveCount(0);
+    await expect(where.getByRole('button', { name: /promo|^(un)?mark\b|^(not )?foil\b/i }), label).toHaveCount(0);
+    await expect(where.getByRole('textbox', { name: /foil|promo/i }), label).toHaveCount(0);
+  };
+  // The screen: the tab is the one checkbox; nothing says promo; the foil row's controls are only its own four (SCAN-161 (a)).
+  await expect(screen(page).getByRole('checkbox')).toHaveCount(1);
+  await expect(screen(page)).not.toContainText(/promo/i);
+  await noFoilControl(rows(page).first(), 'list row');
+  expect(await rowOf(page, W, true).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual([
+    'Change printing of Wielder of Water, foil',
+    'One fewer Wielder of Water, foil',
+    'One more Wielder of Water, foil',
+    'Remove Wielder of Water, foil',
+  ]);
+  // "Not right?" sheet.
+  await strip(page).locator('.not-right').click();
+  const sheet = page.getByRole('dialog', { name: 'Is this the right card?' });
+  await expect(sheet).toBeVisible();
+  await noFoilControl(sheet, '"Not right?" sheet');
+  await expect(sheet).not.toContainText(/promo/i);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // Change printing of the foil row.
+  await rowOf(page, W, true).locator('.row-change').click();
+  const change = page.getByRole('dialog', { name: 'Change printing' });
+  await expect(change).toBeVisible();
+  await noFoilControl(change, 'Change printing');
+  await expect(change).not.toContainText(/promo/i);
+  await page.keyboard.press('Escape');
+  await expect(change).toHaveCount(0);
+  // The picker: a name with no code.
+  await showCard(page, { code: null, name: ['Jinx', 'DEMOLITIONIST'] });
+  const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await noFoilControl(picker, 'picker');
+  await expect(picker).not.toContainText(/promo/i);
+});
+
+/** The tab's look: fill, the label's contrast on it, and its animations (the shimmer is on `::before`). */
+async function tabLook(page: Page) {
+  return tab(page).evaluate((el) => {
+    const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const fill = rgb(getComputedStyle(el).backgroundColor);
+    const label = rgb(getComputedStyle(el.querySelector('.mdc-label')!).color);
+    // The fill is translucent over the video: the worst case is over a white frame.
+    const a = fill[3] ?? 1;
+    const over = fill.slice(0, 3).map((v) => v * a + 255 * (1 - a));
+    const [l1, l2] = [lum(label), lum(over)].sort((x, y) => y - x);
+    const mine = document.getAnimations().filter((x) => (x.effect as KeyframeEffect | null)?.target === el);
+    return {
+      fill: getComputedStyle(el).backgroundColor,
+      stripFill: getComputedStyle(document.querySelector('app-scan-screen .strip')!).backgroundColor,
+      label: getComputedStyle(el.querySelector('.mdc-label')!).color,
+      contrast: (l1 + 0.05) / (l2 + 0.05),
+      shimmer: mine.filter((x) => (x.effect as KeyframeEffect).pseudoElement === '::before' && (x as CSSAnimation).animationName.endsWith('foil-shimmer') && x.playState === 'running').length,
+      position: getComputedStyle(el, '::before').backgroundPosition,
+    };
+  });
+}
+
+test('SPEC-020 AC 169 / SCAN-160 (b), SCAN-165 (a), (e) (390, light theme, motion on): the fill is the strip\'s, the label black or white at 4.5:1 or more, and the border\'s shimmer animates', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openScan(page, { width: 390, height: 844 }, 'light', { motion: 'no-preference' });
+  expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(true);
+  // The tab's own animations as they start (not the shimmer on its ::before).
+  await page.evaluate(() => {
+    const w = window as unknown as { __tabAnims: string[] };
+    w.__tabAnims = [];
+    document.addEventListener('animationstart', (e) => {
+      if ((e.target as Element).classList?.contains('foil-tab') && !e.pseudoElement) w.__tabAnims.push(e.animationName.replace(/^.*_/, ''));
+    }, true);
+  });
+  const anims = () => page.evaluate(() => (window as unknown as { __tabAnims: string[] }).__tabAnims);
+  await lock(page, WIELDER, W);
+  await expect(tab(page)).toBeVisible();
+  // SCAN-160 (h): it rises with the strip's entrance (its fade runs too, inside the entrance's own fade).
+  await expect.poll(anims).toEqual(['foil-tab-fade', 'strip-in']);
+  const a = await tabLook(page);
+  expect(a.fill).toBe(a.stripFill);
+  expect(['rgb(255, 255, 255)', 'rgb(0, 0, 0)']).toContain(a.label);
+  expect(a.contrast).toBeGreaterThanOrEqual(4.5);
+  // With motion on the border animates: one running foil-shimmer on the ring, and its colour band moves.
+  expect(a.shimmer).toBe(1);
+  await page.waitForTimeout(700);
+  const b = await tabLook(page);
+  expect(b.shimmer).toBe(1);
+  expect(b.position).not.toBe(a.position);
+  // The dark theme gives the label the same contrast (the camera chrome is dark in both themes).
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const d = await tabLook(page);
+  expect(d.contrast).toBeGreaterThanOrEqual(4.5);
+  expect(d.fill).toBe(d.stripFill);
+
+  // SCAN-165 (e), SCAN-160 (h) (H-1655: the fade is a CSS animation now): once the entrance is over nothing on the tab
+  // plays again; when the tab comes back without a strip entrance (the phone's list closed) it fades in, 120 ms.
+  await page.waitForTimeout(1000);
+  expect(await anims()).toEqual(['foil-tab-fade', 'strip-in']); // nothing plays again when the entrance's class goes
+  await page.evaluate(() => ((window as unknown as { __tabAnims: string[] }).__tabAnims = []));
+  await screen(page).locator('.tray-row .toggle').click();
+  await expect(tab(page)).toHaveCount(0);
+  await screen(page).locator('.tray-row .toggle').click();
+  await expect(tab(page)).toBeVisible();
+  await expect.poll(anims).toEqual(['foil-tab-fade']);
+  expect(await tab(page).evaluate((el) => getComputedStyle(el).animationDuration)).toBe('0.12s');
+  await page.waitForTimeout(1000);
+  expect(await anims()).toEqual(['foil-tab-fade']);
+  expect(await tab(page).evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+});
+
+for (const [label, opts] of [
+  ['prices off', { pricesOff: true }],
+  ['the document enabled: false', { doc: { ...DOC, enabled: false } }],
+] as const) {
+  test(`SPEC-020 AC 170 / SCAN-160 (a), COLL-140 (2) (390, ${label}): no tab on the alt-art OGN-030a/298, the tab on the base OGN-055/298 (by kind)`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await openScan(page, { width: 390, height: 844 }, 'dark', opts);
+    await lock(page, JINX, 'OGN-030a/298');
+    await expect(strip(page).locator('app-card-price a')).toHaveCount(0); // prices are not shown
+    await page.waitForTimeout(400);
+    await expect(tab(page)).toHaveCount(0);
+    await lock(page, WIELDER, W);
+    await expect(tab(page)).toBeVisible();
+    await expect(box(page)).not.toBeChecked();
+  });
+}
+
+/** No Foil tab, and nothing named Foil that can take focus. */
+async function noTab(page: Page): Promise<void> {
+  await expect(tab(page)).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: 'Foil' })).toHaveCount(0);
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.foil-tab input')].filter((i) => i.checkVisibility() && !i.closest('[inert]')).length)).toBe(0);
+}
+const KEPT = [{ p: W, n: 1 }, { p: W, n: 1, f: 1 }];
+
+test('SPEC-020 AC 170 / SCAN-160 (a) (390): with a kept list holding a foil row, no tab shows during the warm-up', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openScan(page, { width: 390, height: 844 }, 'dark', { cam: { hang: true }, keptLines: KEPT });
+  await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…', { timeout: 30_000 });
+  await noTab(page);
+  await expect(screen(page).locator('.waiting-text')).toHaveText('Waiting for the camera. Allow access.', { timeout: 15_000 });
+  await noTab(page);
+  expect(await kept(page)).toEqual(KEPT); // the list is there; only the tab is not
+});
+
+test('SPEC-020 AC 170 / SCAN-160 (a) (390): no tab on a camera error with a kept foil row', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openScan(page, { width: 390, height: 844 }, 'dark', { cam: { fail: 'NotAllowedError' }, keptLines: KEPT });
+  await expect(screen(page).locator('.error-message')).toHaveText('Camera blocked. Allow it in browser settings.', { timeout: 30_000 });
+  await noTab(page);
+});
+
+test('SPEC-020 AC 170 / SCAN-160 (a) (1440): no tab while the import review shows, and Tab never reaches one', async ({ page }) => {
+  test.setTimeout(150_000);
+  await openScan(page, { width: 1440, height: 900 });
+  await lock(page, WIELDER, W);
+  await expect(tab(page)).toBeVisible();
+  await screen(page).getByRole('button', { name: /^Add 1 cop(y|ies)$/ }).click();
+  const review = page.getByRole('dialog', { name: 'Add to your collection' });
+  await expect(review.locator('.review-heading')).toHaveText('Check the cards');
+  await noTab(page);
+  // Tab through the review: focus never reaches a Foil box.
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.foil-tab'))).toBe(false);
+  }
+});

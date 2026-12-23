@@ -110,3 +110,23 @@ describe('SPEC-005 0.49 OWN-173 / AC 99: a foil copy fills a deck slot like any 
     expect(marked.missing).toBe(1);
   });
 });
+
+describe('SPEC-003 0.38 IMP-083 (m7): decks and counts are unchanged by an in-app foil mark (H-1652)', () => {
+  it('IMP-083 (m7): with 0, 1, 2 and 3 of 3 copies set foil by setFoil, the owned count and every deck figure equal the unmarked data (a foil copy is the same card); the deck\'s copies are untouched', () => {
+    const folders = ionFolders({});
+    const deck = { ...ionDeck(JINX, 'Jinx Aggro', 3), copies: { [ION]: { [P]: 3 } } };
+    const plain = figures(card(), folders, [deck]);
+    for (const n of [0, 1, 2, 3]) {
+      const input = { collection: coll(card()), tags: NO_TAGS, folders, decks: [deck], locks: NO_LOCKS, catalog: ION_CATALOG };
+      const plan = planSetFoil(input, ION, P, { kind: 'master' }, n, '2026-12-23T12:00:00.000Z');
+      if (plan === 'refused') throw new Error('refused');
+      const c = plan ? plan.collection.cards[ION] : card();
+      const decks = plan ? [plan.decks.find((d) => d.id === JINX) ?? deck] : [deck];
+      expect(c.quantity).toBe(3); // the Collection's owned count
+      expect(c.byPrinting).toEqual({ [P]: 3 });
+      expect(n === 0 ? c.marks : c.marks?.[P]?.f).toEqual(n === 0 ? undefined : n);
+      expect(decks[0].copies).toEqual(deck.copies);
+      expect(figures(c, folders, decks)).toEqual(plain);
+    }
+  });
+});

@@ -7,6 +7,7 @@ import { type DeckImportCommitter, prepareDeckImport } from './deck-import';
 import { IMPORT_DISCARD_KEEP, ImportDialog, REVIEW_TEXT } from './import-dialog';
 import { preparedFromList } from './add-list';
 import { sourceLines } from './parse-card-list';
+import { fixtureF1 } from './testing/fixture-f1';
 
 type Fixture = ComponentFixture<ImportDialog>;
 
@@ -1169,5 +1170,59 @@ describe('ImportDialog scan review with foil rows (SPEC-003 0.38 IMP-084 (c), (d
     const [prepared, mode] = commit.mock.calls[0];
     expect(mode).toBe('add');
     expect(prepared.status === 'ok' && prepared.resolved.cards[w.cardKey]).toEqual({ quantity: 2, byPrinting: { [w.printingId]: 2 }, marks: { [w.printingId]: { f: 1 } } });
+  });
+});
+
+describe('SPEC-003 0.38 IMP-083 (m8): the review step for a scan shows the foil word; a text import\'s review still does not ((j); H-1652)', () => {
+  const button = (f: Fixture, label: string) => Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label)!;
+
+  it('IMP-083 (m8): the scan list\'s foil line shows the FOIL chip and ", foil" in its name; the same copy typed as "-Foil" reviews with no foil word anywhere in the step', async () => {
+    const catalog = fixtureF1();
+    const fury = catalog.printings['OGN-007a/298'];
+    // A scan list line with a foil count: the review names the foil (IMP-084 (d)).
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            kind: 'collection',
+            committer: { prepare: vi.fn(), commit: vi.fn() },
+            scan: {
+              prepared: preparedFromList([{ printingId: fury.printingId, cardKey: fury.cardKey, count: 1, foil: true }], catalog),
+              rows: [{ printingId: fury.printingId, name: 'Fury Rune', label: 'OGN-007a/298', count: 1, foil: true }],
+            },
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const scan = TestBed.createComponent(ImportDialog);
+    scan.detectChanges();
+    await settle(scan);
+    const row = el(scan).querySelector('.scanned-row')!;
+    expect(row.getAttribute('aria-label')).toBe('Fury Rune, OGN-007a/298, 1 copy, foil');
+    expect(row.querySelector('.foil-chip')!.textContent!.trim()).toBe('FOIL');
+    TestBed.resetTestingModule();
+
+    // The same foil copy from typed text (IMP-083 (f)): its review step shows no mark, as (j) says outside Collection.
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: async (r: Parameters<ImportCommitter['prepare']>[0]) => ({ status: 'ok', resolved: resolveCollectionImport(r, catalog), catalog }), commit: vi.fn() } } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const text = TestBed.createComponent(ImportDialog);
+    text.detectChanges();
+    type(text, '1 Fury Rune OGN-007a-Foil');
+    button(text, 'Continue').click();
+    await settle(text);
+    const review = el(text).querySelector('.cards-review-content')!;
+    expect(review.querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
+    expect(review.querySelector('.totals')!.textContent!.trim()).toBe('1 card ready.');
+    expect(review.querySelector('.foil-chip')).toBeNull();
+    expect(review.textContent).not.toMatch(/foil/i);
+    expect(Array.from(review.querySelectorAll('[aria-label]')).map((x) => x.getAttribute('aria-label')).join(' ')).not.toMatch(/foil/i);
   });
 });

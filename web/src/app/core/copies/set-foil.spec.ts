@@ -18,6 +18,8 @@ import { Copies } from './copies.service';
 import { computePlaces, deckPlace, folderPlace } from './copies';
 import { foilCount, planSetFoil, type FoilPlan } from './set-foil';
 import type { PlacesInput } from './types';
+import { formatUsd, placeTotal } from '../../shared/prices/prices';
+import type { TcgPriceDoc } from '@shared/tcg-prices';
 
 const P = 'OGN-012';
 const NOW = '2026-12-23T12:00:00.000Z';
@@ -184,6 +186,28 @@ describe('SPEC-007 0.47 COLL-139 (e) / AC 97, IMP-083 (m3): marking keeps everyt
       // COPY-108 (b): no place holds more marks than copies, and Card Inbox's foil count is never below 0.
       for (const r of computePlaces(i).byCard[ION].rows) expect((r.marks?.f ?? 0) <= r.count).toBe(true);
     }
+  });
+});
+
+describe('SPEC-007 0.47 AC 97 / PRICE-031: the rail\'s Master total follows the foil marks (H-1652)', () => {
+  it('AC 97: OGN-012 x3 (Main binder 1, tagged Binder), Normal $0.40, Foil $1.10: Master $1.20 at 0 foil, $1.90 at 1, $3.30 at 3, $1.20 back at 0; the places always add up to Master', () => {
+    const doc = { p: { [P]: { id: 12, n: 0.4, f: 1.1 } } } as unknown as TcgPriceDoc;
+    const tags = { schemaVersion: 3 as const, updatedAt: AT, tags: [], assignments: { [`p:${P}`]: ['t_binder'] } };
+    let i: PlacesInput = { ...input({ quantity: 3, byPrinting: { [P]: 3 } }, ionFolders({ [MAIN_BINDER]: { [ION]: { [P]: 1 } } })), tags };
+    const total = (x: PlacesInput, place: Parameters<typeof placeTotal>[2]) => placeTotal(doc, computePlaces(x), place, () => P);
+    const seen: string[] = [];
+    for (const n of [0, 1, 3, 0]) {
+      const p = planSetFoil(i, ION, P, MASTER, n, NOW);
+      if (p && p !== 'refused') i = after(i, p);
+      const master = total(i, MASTER);
+      seen.push(formatUsd(master.cents));
+      expect(master.noPrice).toBe(0);
+      const parts = [total(i, INBOX), total(i, DECKS), total(i, { kind: 'folder', folderId: MAIN_BINDER })];
+      expect(parts.reduce((a, b) => a + b.cents, 0)).toBe(master.cents);
+      expect(i.collection.cards[ION].quantity).toBe(3);
+      expect(i.tags).toBe(tags);
+    }
+    expect(seen).toEqual(['$1.20', '$1.90', '$3.30', '$1.20']);
   });
 });
 
