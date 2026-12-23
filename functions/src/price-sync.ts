@@ -1,4 +1,4 @@
-// SPEC-021 section B (H-1512): the weekly TCGCSV price sync, PRICE-010 to PRICE-014, writing `prices/tcgplayer`
+// SPEC-021 section B (H-1512, H-1620): the daily TCGCSV price sync, PRICE-010 to PRICE-014, writing `prices/tcgplayer`
 // (PRICE-110). `runPriceSync` takes every outside effect as a dependency so the tests run it on fixture JSON with
 // no network (no live call to tcgcsv.com in tests); `syncTcgPrices` is the scheduled function that wires the real ones.
 import { readFileSync } from 'node:fs';
@@ -16,8 +16,8 @@ export const PRICE_SYNC_VERSION = '1.0.0';
 export const PRICE_SYNC_USER_AGENT = `RiftBuilder/${PRICE_SYNC_VERSION}`;
 /** PRICE-012: at least this long between the starts of two requests. */
 export const PRICE_SYNC_PACE_MS = 150;
-/** PRICE-010: Mondays 21:00 UTC, about an hour after TCGCSV's daily build. Daily later = change this line only. */
-export const PRICE_SYNC_SCHEDULE = '0 21 * * 1';
+/** PRICE-010: every day at 21:00 UTC, about an hour after TCGCSV's daily build (RJ 2026-12-22: "let's do daily at 21:00 UTC"). */
+export const PRICE_SYNC_SCHEDULE = '0 21 * * *';
 export const PRICE_SYNC_TIME_ZONE = 'UTC';
 
 export interface FetchReply {
@@ -188,7 +188,7 @@ export function liveDeps(): PriceSyncDeps {
   };
 }
 
-/** PRICE-010: the weekly scheduled function. No retries: a failed run waits for next week (PRICE-013). */
+/** PRICE-010: the daily scheduled function. No retries: a failed run waits for the next day's run (PRICE-013). */
 export const syncTcgPrices = onSchedule(
   {
     schedule: PRICE_SYNC_SCHEDULE,

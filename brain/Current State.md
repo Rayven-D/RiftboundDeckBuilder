@@ -15,7 +15,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
   Runes are cards like any other (SPEC-009 withdrawn). Available cards are full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
 - **Tournaments:** recent events, Top 8 with published placings. Its job is a source of winning constructed decks to add as a goal (RJ, 2026-11-23), not a feature of its own. No meta statistics, ever (ADR-0003).
 - **Accounts:** importing needs an account; Tournaments and Home need none (signed out, Tournaments shows no "Add to your decks"). Sign-out clears the device; first sign-in clears old browser data, then downloads. Data lives in the account (Firestore), which the browser only caches; deleting the account deletes everything. Email link only, no Google OAuth for now; local-only mode dropped.
-- **Constraints:** free; Riot API is the only card data source (exception: TCGplayer prices and product IDs from TCGCSV, weekly, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021), no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
+- **Constraints:** free; Riot API is the only card data source (exception: TCGplayer prices and product IDs from TCGCSV, daily at 21:00 UTC since 2026-12-22, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021), no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
 
 ## Built
 | Area | State |
@@ -51,8 +51,8 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-017 [[Home Page]] | 0.2.2 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
 | SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.24 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.6.0 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker, list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
-| SPEC-021 [[TCGplayer Prices]] | 0.2.6 draft | Weekly TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
+| SPEC-020 [[Camera Card Scan]] | 0.6.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker, list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
+| SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
 
 ## Waiting on RJ
 - **Board run 2026-12-14-1656 (TCGplayer prices and marks per place), one PR into `dev`:** merge it, then approve the production steps in the order in [[Cloud Functions]] (rules keep `lastSeenRelease` beside `showPrices`; `decks.copyMarks` index; all functions incl. `syncTcgPrices`, then one Force run; hosting last). RJ confirmed the 0.0.8 mark rule for trades by an unconverted giver (H-1616, 2026-12-22).

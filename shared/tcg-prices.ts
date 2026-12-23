@@ -1,5 +1,5 @@
 // SPEC-021 TCGplayer Prices, Data contract (H-1512): the one price document `prices/tcgplayer` (PRICE-110).
-// Written whole by the weekly `syncTcgPrices` function (functions/src/price-sync.ts, Admin SDK, set()); read by anyone
+// Written whole by the daily `syncTcgPrices` function (functions/src/price-sync.ts, Admin SDK, set()); read by anyone
 // (firestore.rules, PRICE-111). Shared so the browser (H-1513) reads the same shape the function writes.
 
 /** Firestore path of the price document (PRICE-110). */

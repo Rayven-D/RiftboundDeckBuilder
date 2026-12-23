@@ -396,7 +396,7 @@ prices/tcgplayer                      TCGplayer prices            1 for the whol
 ```
 
 ### `prices/tcgplayer` (SPEC-021 PRICE-110, PRICE-111; H-1512, H-1513)
-`TcgPriceDoc` (`shared/tcg-prices.ts`; [[API Contracts]], "TCGplayer prices"): `{ schemaVersion: 1, enabled, source, categoryId, currency, buildAt, syncedAt, p: printingId → { id, n?, f? }, stats }`. Written only by the weekly `syncTcgPrices` function; anyone may `get` it, nobody may list or write it (rules). `enabled: false`, set by hand, hides every price (PRICE-100). The app reads it at most once per 24 h per browser, only for a page that shows prices (PRICE-112).
+`TcgPriceDoc` (`shared/tcg-prices.ts`; [[API Contracts]], "TCGplayer prices"): `{ schemaVersion: 1, enabled, source, categoryId, currency, buildAt, syncedAt, p: printingId → { id, n?, f? }, stats }`. Written only by the daily `syncTcgPrices` function (21:00 UTC); anyone may `get` it, nobody may list or write it (rules). `enabled: false`, set by hand, hides every price (PRICE-100). The app reads it at most once per 24 h per browser, only for a page that shows prices (PRICE-112).
 
 ### `usernames/{normalizedName}`
 The document id is the **username key** of SPEC-010 SYNC-167 (the display name after SYNC-153, lower-cased, NFC again, `’` as

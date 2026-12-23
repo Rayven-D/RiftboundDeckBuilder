@@ -36,9 +36,9 @@ async function writtenRun(stored: { buildAt: unknown; enabled: unknown } | null 
 }
 
 describe('SPEC-021 sync: schedule and check (PRICE-010, PRICE-011)', () => {
-  it('PRICE-010 AC 25: the deployed definition fires every Monday at 21:00 UTC and at no other time, no retries', () => {
+  it('PRICE-010 AC 25: the deployed definition fires every day at 21:00 UTC and at no other time, no retries', () => {
     const trigger = (syncTcgPrices as unknown as { __endpoint: { scheduleTrigger: Record<string, unknown>; region: string[] } }).__endpoint;
-    expect(trigger.scheduleTrigger['schedule']).toBe('0 21 * * 1');
+    expect(trigger.scheduleTrigger['schedule']).toBe('0 21 * * *');
     expect(trigger.scheduleTrigger['timeZone']).toBe('UTC');
     expect(trigger.scheduleTrigger['retryConfig']).toEqual({ retryCount: 0 });
     expect(trigger.region).toEqual(['us-south1']);

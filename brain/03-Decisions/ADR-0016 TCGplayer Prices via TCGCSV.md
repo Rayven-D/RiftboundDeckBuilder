@@ -26,7 +26,7 @@ RJ's words (chat, 2026-12-14, verbatim, typos kept):
 15. "And we're reversing it now. Foil and promo marks will be shown with FOIL and PROMO" (answering that IMP-083 (j) hides both marks)
 
 **In short:**
-- A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a week** and links them to our printings by set code and collector number.
+- A scheduled Cloud Function pulls Riftbound's TCGplayer products and prices from TCGCSV **once a day at 21:00 UTC** (weekly until the 2026-12-22 amendment below) and links them to our printings by set code and collector number.
 - Each printing shows one **market price**: Normal when there is one, else Foil. The price is the **only link to TCGplayer**.
 - Printings with no match show **"No Price Info"** and no link, and count as 0.00.
 - Each user can turn prices off in account settings; they are **on by default**. Signed-out visitors see prices.
@@ -64,11 +64,12 @@ Research: [[TCGplayer Card Prices 2026-12-14]].
 - **D. Cardmarket price guide.** Official EUR prices, for approved apps only.
 
 ## Decision
-RJ's words decide the source, the weekly sync, the price chosen, the link, the no-match display, the user switch and where prices appear. Each point below says which parts are RJ's and which are *default, proposed*.
+RJ's words decide the source, the weekly sync (daily since the 2026-12-22 amendment), the price chosen, the link, the no-match display, the user switch and where prices appear. Each point below says which parts are RJ's and which are *default, proposed*.
 
 1. **Scope** (*default, proposed*). TCGCSV gives only, per printing: the TCGplayer `productId`, the product link, and the Normal and Foil market prices. Card names, text, rarity and images still come from Riot only, and TCGplayer images are not used.
 2. **Sync.** RJ: "Only sync once a week for now."
    - *Default, proposed:* a scheduled Cloud Function runs Mondays at 21:00 UTC, about an hour after TCGCSV's daily build.
+   - **Amended 2026-12-22 (RJ):** "let's do daily at 21:00 UTC". The function runs every day at 21:00 UTC; see Amendments.
    - It reads `last-updated.txt` first and skips the run if the build is not newer than the last one saved.
    - It fetches category 89's `groups`, then `products` and `prices` for each group: about 33 requests, 150 ms apart.
    - User-Agent `RiftBuilder/<app version>`, as TCGCSV asks.
@@ -158,7 +159,7 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
    - Anyone can read it; only the function writes it.
    - The app reads it at most once a day and caches it like the card snapshot. TCGCSV is never called from the browser.
 11. **Site-wide off switch** (*default, proposed*; RJ's switch in 7 is per user). An `enabled` flag in the price document hides prices and links for everyone if TCGplayer objects. The app must work fully with no price document.
-12. **Freshness** (*default, proposed*). Prices are up to 8 days old: weekly sync plus TCGCSV's daily lag, and each price line shows its date. Moving to daily later is a one-line schedule change (TCGCSV allows daily).
+12. **Freshness** (*default, proposed*). Prices were up to 8 days old with the weekly sync; since the 2026-12-22 amendment, up to about 3 days (TCGCSV's daily lag, the daily sync and a browser's 24-hour re-read). Each price line shows its date.
 
 ## Consequences
 - **Risk.** TCGplayer could ask us to stop at any time (API Terms 1.4 (c)). The exit is decision 11.
@@ -166,10 +167,13 @@ RJ's words decide the source, the weekly sync, the price chosen, the link, the n
   - RJ chose not to ask TCGplayer for approval (words 13: "3no").
 - **Riot-only rule.** It gains one exception: third-party **prices and product IDs**, never card data. After acceptance, update [[Current State]] Constraints and [[Card Data Model]] CARD-050.
 - **Totals understate.** No-match cards count as 0.00 (RJ). Today that affects only the 16 tokens, which are rarely bought.
-- **Cost.** About 33 HTTP requests and one Firestore write a week, plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
+- **Cost.** About 33 HTTP requests and one Firestore write a day since 2026-12-22 (a week before), plus one small read per user per day. Expected to stay in the free quotas; not measured against current Firebase pricing (`unverified`).
 - **Maintenance.** New sets need no code when TCGplayer's group abbreviation equals Riot's set code, which held for all 6 main sets. If one differs, the run log shows a set with no links.
-- **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. No affiliate links (RJ), so the privacy notice needs no change for prices.
+- **Privacy.** No personal data goes to TCGCSV or TCGplayer. The price setting is account data like the other settings. Product links leave the site. No affiliate links (RJ). **Amended 2026-12-22:** RJ, "yes mention it in the privacy notice": [[Privacy Notice Draft]] 0.12 (H-1622) names the stored price choice and says prices come from our own database with nothing personal sent to TCGplayer.
 - **Follow-up after acceptance.** A prices spec (data shape, sync, linking, which price, no-match, user switch, attribution, site-wide switch), plus changes to [[My Collection]] (card info dialog, FOIL tag, foil tiles), [[Collection Import]] (IMP-083 (j), both marks shown), [[Your Decks Ownership View]] (Deck detail chip), [[Physical Copies and Folders]] (folder totals), [[Wishlist]] (grand total and card details), [[Camera Card Scan]] (pop-up and scan list) and [[Accounts and Sync]] (the setting). Then builder items, with a ui-engineer brief for the chip. Accepted 2026-12-14; next is the spec.
+
+## Amendments
+- **2026-12-22, daily sync.** Asked "Should the price fetch run daily at 21:00 UTC, or stay weekly for now?", RJ answered (chat, relayed by the coordinator session, verbatim): "let's do daily at 21:00 UTC". This replaces word 2's "Only sync once a week for now." for decision 2: `syncTcgPrices` runs every day at 21:00 UTC (cron `0 21 * * *`, time zone `UTC`), and still skips a day whose TCGCSV build is not newer than the stored one. TCGCSV allows at most daily (research 7.3). [[TCGplayer Prices]] 0.2.7, H-1620.
 
 ## Open questions for RJ
 None left: RJ answered all four (words 13) and accepted the ADR on 2026-12-14 ("I accept").

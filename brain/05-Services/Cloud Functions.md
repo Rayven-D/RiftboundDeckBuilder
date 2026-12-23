@@ -58,7 +58,7 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Deploy order:** `firebase deploy --only functions,firestore` (rules, indexes and TTL), then the web build.
 
 ## TCGplayer prices (H-1512, SPEC-021 PRICE-010…025, PRICE-110, PRICE-111)
-- **Scheduled function** `syncTcgPrices` in `functions/src/price-sync.ts` (`onSchedule`, Mondays 21:00 UTC), linking in `functions/src/price-link.ts`, the document type in `shared/tcg-prices.ts`. Contract: [[API Contracts]] "TCGplayer prices".
+- **Scheduled function** `syncTcgPrices` in `functions/src/price-sync.ts` (`onSchedule`, every day at 21:00 UTC, `0 21 * * *`, time zone `UTC`; daily since 2026-12-22, RJ, H-1620), linking in `functions/src/price-link.ts`, the document type in `shared/tcg-prices.ts`. Contract: [[API Contracts]] "TCGplayer prices".
 - **Build step:** `npm run build` = `tsc` then `node lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` from `data/cards.json`. Redeploy functions after a new card snapshot so the sync links the new printings.
 - **Tests:** `functions/test/price-sync.test.ts` (pure, fixture JSON in `test/price-fixtures.ts`, invented ids and prices; runs without emulators: `npx vitest run test/price-sync.test.ts`), `price-sync-firestore.test.ts` (emulator), `price-link-cache.test.ts` (AC 6 on the local git-ignored TCGCSV cache, skips without it). Rules: `web/rules-tests/prices.test.ts`. Never call tcgcsv.com from tests; never commit TCGplayer JSON (public repo).
 - **Emulator:** the functions emulator ignores the schedule ("pubsub emulator does not exist"), so `test:functions` never fetches TCGCSV.
@@ -81,10 +81,10 @@ For the release with foil and promo marks per place (H-1521, H-1559) and TCGplay
 | 7. One test account | Sign in on production | The account converts, its deck syncs (the menu reads "Synced", no waiting changes), prices show, a trade works | |
 
 - **Why this order:** the older web app works with the new indexes, rules and functions; the new web app does not work fully with the older ones (a deck with marks is refused by the older rules, and the older `acceptTrade` leaves more marks than copies on a deck). Since H-1559 the new app recovers from both, but the user would see "Some data couldn't be synced" until the rules are there.
-- **Without step 5** the first document comes on the next Monday, 21:00 UTC. Until then no chip, total, notice or error shows. A browser that looked and found no document looks again after 1 hour (PRICE-112, since H-1559).
+- **Without step 5** the first document comes at the next 21:00 UTC. Until then no chip, total, notice or error shows. A browser that looked and found no document looks again after 1 hour (PRICE-112, since H-1559).
 - **After a hosting rollback** the older app ignores the marks (`m`, `copyMarks`) and the two new account fields. Rolling forward again in the same browser is safe since H-1559 (SYNC-190).
 - **Secrets and APIs:** no secret and no new environment value. `syncTcgPrices` needs the Cloud Scheduler API (the CLI offers to turn it on); whether it is on already was not checked.
-- **Costs** (estimates from the code and Google's price page, 2026-12-15): the first load of each account writes `state/folders` once plus one write per deck that gets a mark; prices cost one read per browser per 24 hours; the price run is one write a week. All well inside the free tier at the current size. The Scheduler job is free within 3 jobs per billing account. Step 0 costs extra (not estimated).
+- **Costs** (estimates from the code and Google's price page, 2026-12-15): the first load of each account writes `state/folders` once plus one write per deck that gets a mark; prices cost one read per browser per 24 hours; the price run is about 33 TCGCSV requests and one write a day (daily since 2026-12-22). All well inside the free tier at the current size. The Scheduler job is free within 3 jobs per billing account. Step 0 costs extra (not estimated).
 
 **Undo for one account** (only with the **older** hosting live; if the new app opens the account again, it converts again to the same result). There is no tool for it in the repo. One admin commit:
 - `state/folders`: remove `m` from every placement that has it and set that placement's `t` to now; set the document's `updatedAt` to now and `syncedAt` to the server time.
