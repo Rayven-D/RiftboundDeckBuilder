@@ -34,9 +34,11 @@ export function autoFillNotice(
   _placeName?: (p: PlaceRef) => string,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _folderOrder?: readonly string[],
+  /** H-1462 (FRND-C6): "42 copies moved in." (a friend deck's Add to my decks) instead of "42 moved in.". */
+  withCopiesWord = false,
 ): string {
   let text = first;
-  if (result.taken > 0) text += ` ${result.taken} moved in.`;
+  if (result.taken > 0) text += ` ${withCopiesWord ? copiesWord(result.taken) : result.taken} moved in.`;
   if (result.released > 0) text += ` ${result.released} back to Card Inbox.`;
   return text;
 }

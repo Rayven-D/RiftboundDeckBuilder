@@ -259,7 +259,7 @@ export class FriendDeck {
     }
     try {
       const open = { label: 'Open', run: () => void this.router.navigate(['/decks', deck.id]) };
-      await this.fillNotices.afterWrite(deck.id, addedToMyDecksText(d.hiddenCount), open);
+      await this.fillNotices.afterWrite(deck.id, addedToMyDecksText(d.hiddenCount), open, { copiesWord: true });
       this.app.majorAction(); // DECK-148 (h): synced at once like a Duplicate (SYNC-126 (a))
     } finally {
       this.adding.set(false);

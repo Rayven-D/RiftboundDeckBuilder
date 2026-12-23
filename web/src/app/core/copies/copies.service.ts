@@ -163,7 +163,7 @@ export interface FillOutcome {
   result: AutoFillResult;
   moves: CopyMove[];
   /** COPY-035 notice text: `first` ("Deck saved.", "Restored version 3.") followed by the copy sentences. */
-  text(first: string): string;
+  text(first: string, withCopiesWord?: boolean): string;
   /** The source places of the copies taken, in take order (COPY-035 `<places>`): "Card Inbox and Main binder". */
   places(): string;
 }
@@ -192,7 +192,7 @@ function outcome(input: PlacesInput, result: AutoFillResult): FillOutcome {
   return {
     result,
     moves: result.moves,
-    text: (first) => autoFillNotice(first, result, name, order),
+    text: (first, withCopiesWord) => autoFillNotice(first, result, name, order, withCopiesWord),
     places: () => fillSources(result.moves, name, order),
   };
 }
