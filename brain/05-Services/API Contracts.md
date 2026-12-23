@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.97
+version: 1.98
 ---
 # API Contracts
 
@@ -1114,7 +1114,7 @@ Not an endpoint. Pure, no catalog in the parser.
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
 
-## Foil and promo marks (SPEC-003 0.37 IMP-083, SPEC-015 0.11 COPY-108, SPEC-010 0.44, SPEC-019 0.1.24; H-1168, H-1559)
+## Foil and promo marks (SPEC-003 0.37 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
 
 RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
 it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
@@ -1157,7 +1157,7 @@ H-1167). **Nothing in the app shows a mark**: no screen, notice, review line, co
   the signed change per copy key and kind (absent when no mark changed). `applyCardDelta` adds `d.m` and clamps
   (`clampMarks`) after the `q`/`p` arithmetic.
 
-## Marks per place (SPEC-015 0.11 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.24 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559, H-1615; v1.91, v1.94, v1.97)
+## Marks per place (SPEC-015 0.12 COPY-108, COPY-109; SPEC-010 0.44 SYNC-018 (h), SYNC-020, SYNC-115, SYNC-118, SYNC-189, SYNC-190; SPEC-019 0.1.25 TRADE-084…106; SPEC-018 0.3.4 FRND-062; H-1521, H-1559, H-1615, H-1616; v1.91, v1.94, v1.97, v1.98)
 
 RJ 2026-12-14, chat: "B. Track where the foils are". The shapes, orders and the silent repair are *default, proposed*
 (SPEC-015 Open question 30, SPEC-010 Open question 38). Supersedes the "no place record has a mark field" line of the
@@ -1227,7 +1227,7 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   Record<copyKey, MarkCounts>>>` (signed, absent when no place mark changed; separate fields so older receipts still
   read). Rebase: `RebaseLocal.placementMarks?` / `deckMarks?`, `Rebased.marks?`, `applyPlacementMarksDelta`,
   `applyDeckMarksDelta` (add, then clamp to the rebased counts); COPY-065 then COPY-109 run after the merge.
-- **Trades with marks not (yet) placed (v1.97, H-1615; *default, proposed*, not in the specs):** `take()` in
+- **Trades with marks not (yet) placed (v1.97, H-1615; v1.98, H-1616: TRADE-091 and COPY-109 "In a trade"; (1) is RJ's decision, 2026-12-22, "Confirm"; (2) and (3) *default, proposed*):** `take()` in
   `shared/trade-plan.ts`, per giver line (k, c). **(1) The 0.0.8 shape** (no folder or deck records a mark of (k, c),
   and Card Inbox holds fewer copies than the card's marks): the marked copies leave as with the 0.0.8 `acceptTrade`
   (fa55a9a6): over the whole card, unmarked first, then f, p, fp (`takeMarks`); no place mark is written and the
@@ -2264,3 +2264,6 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `shared/trade-plan.ts`) moves marks when the giver's places carry none (the 0.0.8 shape: over the whole card, unmarked first, then
   f, p, fp) or only some (COPY-109's steps inside the trade only), and that a card the trade writes never holds more marks than copies.
   *Default, proposed*: the specs do not say this yet (H-1616).
+- v1.98 (2026-12-22, H-1616): no endpoint or shape change. "Trades with marks not (yet) placed" now cites TRADE-091 (SPEC-019 0.1.25)
+  and COPY-109 (SPEC-015 0.12): case (1), the 0.0.8 rule for an unconverted giver, is RJ's decision (2026-12-22, "Confirm"); cases (2)
+  and (3) stay *default, proposed*. Marks section pins moved to SPEC-015 0.12 and SPEC-019 0.1.25.

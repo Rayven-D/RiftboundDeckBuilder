@@ -363,7 +363,7 @@ The indexing page (https://firebase.google.com/docs/firestore/query-data/indexin
 above (my assumptions where marked); the share of accounts that will actually carry a full 15-version history.
 
 ### Marks per place (H-1520, 2026-12-14)
-RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.44 and [[Physical Copies and Folders]] 0.11 COPY-108 (*default, proposed* there; trades: [[Trades]] 0.1.24). **H-1559 (2026-12-15) changed no shape, rule or index:**
+RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are". The shape is [[Accounts and Sync]] 0.44 and [[Physical Copies and Folders]] 0.12 COPY-108 (*default, proposed* there; trades: [[Trades]] 0.1.24). **H-1559 (2026-12-15) changed no shape, rule or index:**
 - `state/collection` keeps `cards[k].m` as the collection's total (SYNC-013, unchanged).
 - `state/folders`: a placement `<folderId>|<cardKey>` becomes `{ c, t, m? }`, where `m` is `CopyKey` → `{ f?, p?, fp? }`, the folder's marked copies (SYNC-020). Covered by the existing `placements` exemption.
 - `decks/{deckId}`: an optional `copyMarks` field, `cardKey` → `CopyKey` → `{ f?, p?, fp? }` (SYNC-018 (h)), written with `copies` and exempt from single-field indexing like it.
