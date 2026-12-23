@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -34,10 +34,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 |---|---|---|
 | SPEC-001 [[Card Data Model]] | 0.8.0 `review` | TCGplayer `productId` allowed; Legend display name is "<champion>, <title>"; set order and identity wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
-| SPEC-003 [[Collection Import]] | 0.37 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
+| SPEC-003 [[Collection Import]] | 0.38 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.48 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
-| SPEC-006 [[Deck Import]] | 0.39 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
+| SPEC-006 [[Deck Import]] | 0.40 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
 | SPEC-007 [[My Collection]] | 0.46 `review` | FOIL / PROMO chips and mark tiles; price chip and place totals; Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
@@ -48,13 +48,14 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-014 [[Card Search and Filters]] | 0.8.2 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.11 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.3.0 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
-| SPEC-017 [[Home Page]] | 0.2.2 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
+| SPEC-017 [[Home Page]] | 0.2.3 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
 | SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.24 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.6.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker, list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
+| SPEC-020 [[Camera Card Scan]] | 0.6.5 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
 
 ## Waiting on RJ
+- **Board run 2026-12-23:** merge PRs #267 (copy wording), #268 (flaky tests) and #269 (scan), then the bookkeeping PR. Try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand. Decide H-1715 (scan idle heat, SCAN-114) and H-1717 (builder.md sentence). Still parked: H-1606, H-1570.
 - **TCGplayer prices and marks per place: released in 0.0.9 (2026-12-23).** Left: Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
@@ -80,7 +81,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-14-1656 (prices and marks, one PR):** all items validated, H-1539 passes. Next: H-1611, H-1613, H-1614, H-1618 (P3 tests), then H-1221, H-1503 to H-1505.
+**Board run 2026-12-23 (four groups, PRs #263, #267, #268, #269):** all validated. Next: H-1690, H-1691, H-1712, H-1714, H-1716 (test fixes), then H-1221, H-1503 to H-1505.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
