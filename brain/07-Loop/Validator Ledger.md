@@ -804,3 +804,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-23 | H-1711 | spec-writer | sonnet | PASS | try 1 | — | — |
 | 2026-12-23 | H-1710 | builder | sonnet | FAIL | try 2 | traceability | L-003 |
 | 2026-12-23 | H-1710 | builder | caller | PASS | try 3 | — | — |
+| 2026-12-23 | H-1720 | spec-writer | sonnet | FAIL | try 1 | docs | L-011 |
+| 2026-12-23 | H-1720 | spec-writer | sonnet | PASS | try 2 | — | — |
