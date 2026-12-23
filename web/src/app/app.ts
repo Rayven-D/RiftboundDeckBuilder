@@ -203,7 +203,9 @@ export class App {
       crumbs.push({ label: 'Trades', path: '/friends/trades' });
     }
     if (segments.length > 1) {
-      const page = titleParts(this.docTitle()).join(TITLE_SEP);
+      // H-1451 (Copy Review EDIT-C11): the editor's last crumb is just "Edit"; the deck's name is already on the page.
+      const editing = segments[0] === 'decks' && segments.length === 3 && segments[2] === 'edit';
+      const page = editing ? 'Edit' : titleParts(this.docTitle()).join(TITLE_SEP);
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });
     }
     return crumbs;
