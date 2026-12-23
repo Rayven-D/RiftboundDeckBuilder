@@ -52,11 +52,11 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-017 [[Home Page]] | 0.2.3 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
 | SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.24 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.6.5 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
+| SPEC-020 [[Camera Card Scan]] | 0.6.6 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
 
 ## Waiting on RJ
-- **Board run 2026-12-23:** merge PRs #267 (copy wording), #268 (flaky tests) and #269 (scan), then the bookkeeping PR. Try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand. Decide H-1715 (scan idle heat, SCAN-114) and H-1717 (builder.md sentence). Still parked: H-1606, H-1570.
+- **Board run 2026-12-23 (PRs #263, #267 to #270 merged):** try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). H-1715 answered (option A, SPEC-020 0.6.6). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
