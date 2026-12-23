@@ -14,15 +14,16 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards group by name and expand to owned printings. Decks and folders hold **physical copies** (SPEC-015); a per-deck lock freezes a deck's cards.
   Runes are cards like any other (SPEC-009 withdrawn). Available cards are full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
 - **Tournaments:** recent events, Top 8 with published placings. Its job is a source of winning constructed decks to add as a goal (RJ, 2026-11-23), not a feature of its own. No meta statistics, ever (ADR-0003).
-- **Accounts:** importing needs an account; Tournaments and Home need none (signed out, Tournaments shows no "Add to your decks"). Sign-out clears the device; first sign-in clears old browser data, then downloads. Data lives in the account (Firestore), which the browser only caches; deleting the account deletes everything. Email link only, no Google OAuth for now; local-only mode dropped.
-- **Constraints:** free; Riot API is the only card data source (exception: TCGplayer prices and product IDs from TCGCSV, daily at 21:00 UTC since 2026-12-22, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021), no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
+- **Accounts:** importing needs an account; Tournaments and Home need none (signed out, Tournaments shows no "Add to your decks"). Email link only, no Google OAuth for now; local-only mode dropped.
+- **Data:** lives in the account (Firestore), which the browser only caches; deleting the account deletes everything. Sign-out clears the device; first sign-in clears old browser data, then downloads.
+- **Constraints:** free; Riot API is the only card data source, except TCGplayer prices and product IDs from TCGCSV (daily at 21:00 UTC since 2026-12-22, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021); no Riot logos; key server-side only; Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
 
 ## Built
 | Area | State |
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, last release 0.0.9 (2026-12-23, PR #261). |
-| Staging | The `sync-test` preview channel is staging: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (RJ 2026-12-14), the only preview channel kept. Deploy `dev` from an up-to-date `origin/dev` checkout with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, at 0.0.9 (released 2026-12-23). |
+| Staging | The `sync-test` preview channel is staging (RJ 2026-12-14), the only preview channel kept: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app. Deploy `dev` from an up-to-date `origin/dev` with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
 | Friends and trades | In production: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
@@ -33,7 +34,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | Spec | Ver | Notes |
 |---|---|---|
 | SPEC-001 [[Card Data Model]] | 0.8.0 `review` | TCGplayer `productId` allowed; Legend display name is "<champion>, <title>"; set order and identity wait on RJ |
-| SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
+| SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines |
 | SPEC-003 [[Collection Import]] | 0.38 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.48 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
@@ -56,7 +57,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 
 ## Waiting on RJ
 - **Board run 2026-12-23:** merge PRs #267 (copy wording), #268 (flaky tests) and #269 (scan), then the bookkeeping PR. Try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand. Decide H-1715 (scan idle heat, SCAN-114) and H-1717 (builder.md sentence). Still parked: H-1606, H-1570.
-- **TCGplayer prices and marks per place: released in 0.0.9 (2026-12-23).** Left: Cloud Functions release step 7 (one test account on production) and the open questions below.
+- **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
