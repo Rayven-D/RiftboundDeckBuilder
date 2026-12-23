@@ -26,10 +26,10 @@ export const EXAMPLE_DECK_TILE: DeckTileSummary = {
   sourceTitle: 'Example deck',
   sourceDates: null,
   legalityVerdict: 'legal',
-  legalityLabel: 'Legal in Standard as of Dec 1, 2026',
+  legalityLabel: 'Legal in Standard',
   // H-1420 HOME-C2: the example tile shows no legality line.
   legalityShown: false,
-  ownershipLine: '55 of 66 copies available',
+  ownershipLine: '55 of 66 available',
   // H-1420 HOME-C3: no "Partly available" chip (the copies line and 83% say it); 'unavailable' renders no chip
   // (OWN-102) and changes nothing else on the tile.
   ownershipFilter: 'unavailable',

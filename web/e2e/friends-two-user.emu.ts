@@ -533,6 +533,19 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
   await a.setViewportSize({ width: 1440, height: 900 });
 });
 
+test('2c. FRND-070 (e) / FRND-C6 (H-1462): Add to my decks on a friend deck reads "Added to your decks. N copies moved in." with Open and Undo', async () => {
+  test.setTimeout(240_000);
+  await spa(a, `/friends/${uidB}/decks`);
+  await a.locator('app-deck-tile a').first().click();
+  await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/decks/[^/]+$`));
+  await a.getByRole('button', { name: 'More actions' }).first().click();
+  await a.getByRole('menuitem', { name: 'Add to my decks' }).click();
+  const snack = a.locator('mat-snack-bar-container');
+  await expect(snack).toContainText(/Added to your decks\.( \d+ hidden cards? weren't copied\.)? \d+ cop(y|ies) moved in\./);
+  await expect(snack.getByRole('button', { name: 'Open' })).toBeVisible();
+  await expect(snack.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
 test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A cancels; nothing moves', async () => {
   test.setTimeout(300_000);
   const before = await counts(uidA, uidB);

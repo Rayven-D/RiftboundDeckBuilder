@@ -7,6 +7,7 @@ import { type DeckImportCommitter, prepareDeckImport } from './deck-import';
 import { IMPORT_DISCARD_KEEP, ImportDialog, REVIEW_TEXT } from './import-dialog';
 import { preparedFromList } from './add-list';
 import { sourceLines } from './parse-card-list';
+import { encodeTestDeckCode } from './testing/deck-code';
 
 type Fixture = ComponentFixture<ImportDialog>;
 
@@ -1119,5 +1120,68 @@ describe('UI sweep 2026-12-13 Paste dialog (H-1421 findings 14 and 15)', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toMatch(/^Line 2: .*foo bar baz$/);
     expect(items[1]).toBe('Line 3: No card named "Nothing Like It" in the card data.');
+  });
+});
+
+describe('SPEC-006 AC 70 short strings of the Import deck dialog (DECK-001; H-1453)', () => {
+  const README =
+    'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE';
+  const line = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const issues = (f: Fixture) => [...el(f).querySelectorAll('.summary .issues li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+  const clickContinue = (f: Fixture) => {
+    [...el(f).querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Continue')!.click();
+    f.detectChanges();
+  };
+
+  it('AC 70 (1): "Main Deck:" / "3 Ion Arc" reads "Read as Section list." (no reason) with Change', () => {
+    const f = setup('deck');
+    type(f, 'Main Deck:\n3 Ion Arc');
+    expect(line(f)).toBe('Read as Section list.');
+    expect(el(f).querySelector('.format-change')!.textContent!.trim()).toBe('Change');
+  });
+
+  it('AC 70 (2): an empty box and Continue reads "Add a card line first."', () => {
+    const f = setup('deck');
+    clickContinue(f);
+    expect(alert(f)).toBe('Add a card line first.');
+  });
+
+  it('AC 70 (3): "Ashen Hauler 21" on line 4 reads "Line 4: needs a number. Ashen Hauler 21"', () => {
+    const f = setup('deck');
+    type(f, '1 Gust\n1 Gust\n1 Gust\nAshen Hauler 21');
+    expect(issues(f)).toEqual(['Line 4: needs a number. Ashen Hauler 21']);
+  });
+
+  it('AC 70 (4): a deck code whose group 2 names an unknown set reads "Group 2 skipped: unknown set."', () => {
+    const f = setup('deck');
+    const code = encodeTestDeckCode({ version: 2, main: [{ set: 0, number: '169', count: 2 }, { set: 9, number: '1', count: 1 }] });
+    type(f, code, 'insertFromPaste', true);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Group 2 skipped: unknown set.');
+  });
+
+  it('AC 70 (5): a one-word input that looks like a deck code but does not decode reads "Read as plain text."', () => {
+    const f = setup('deck');
+    type(f, README.slice(0, 20), 'insertFromPaste', true);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Read as plain text.');
+  });
+
+  it('AC 70 (6): uploading deck.xls reads "Use .xlsx or .csv." and the upload hint reads "CSV, .xlsx or text."', async () => {
+    const f = setup('deck');
+    expect(hint(f)).toBe('CSV, .xlsx or text.');
+    await pick(f, new File(['x'], 'deck.xls'));
+    expect(alert(f)).toBe('Use .xlsx or .csv.');
+  });
+
+  it('AC 70 (7): the same texts in Add to your collection show the long forms of IMP-012 and IMP-021', () => {
+    const f = setup('collection');
+    type(f, 'Main Deck:\n3 Ion Arc\nAshen Hauler 21');
+    expect(line(f)).toMatch(/^Read as Section list: .+\.$/);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Start the line with a number, like "1 Card name" or "1x Card name".');
+  });
+
+  it('AC 70 (7): in Add to your collection an empty box and Continue keeps the long form', () => {
+    const g = setup('collection');
+    clickContinue(g);
+    expect(alert(g)).toBe('Add at least one line with a number and a card name first.');
   });
 });

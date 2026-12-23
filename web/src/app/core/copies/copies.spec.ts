@@ -186,7 +186,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     ]);
     expect(r.taken).toBe(2);
     expect(r.released).toBe(0);
-    expect(autoFillNotice('Deck saved.', r, name, [MAIN_BINDER, SHOWCASE])).toBe(
+    expect(autoFillNotice('Deck saved.', r)).toBe(
       'Deck saved. 2 moved in.',
     );
     const next = after(input, r.moves);
@@ -250,7 +250,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     const r = autoFill(edited, JINX);
     expect(r.released).toBe(1);
     expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: deckPlace(JINX), to: NONE }]);
-    expect(autoFillNotice('Deck saved.', r, name, [])).toBe('Deck saved. 1 back to Card Inbox.');
+    expect(autoFillNotice('Deck saved.', r)).toBe('Deck saved. 1 back to Card Inbox.');
     const released = after(edited, r.moves);
     const undo = planUndo(released, r.moves);
     expect(undo.partial).toBe(false);
