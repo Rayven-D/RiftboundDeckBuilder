@@ -777,3 +777,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-22 | H-1624 | spec-writer | sonnet | PASS | try 1 | — | — |
 | 2026-12-23 | H-1576 | spec-writer | sonnet | FAIL | try 1 | docs | L-011, L-001 |
 | 2026-12-23 | H-1576 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-23 | H-1450 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1451 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1463 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1453 | builder | opus | FAIL | try 1 | traceability, pins | L-007, L-001 |
+| 2026-12-23 | H-1454 | builder | opus | FAIL | try 1 | strings, test-fail | — |
+| 2026-12-23 | H-1462 | builder | opus | FAIL | try 1 | traceability | L-020 |
+| 2026-12-23 | H-1453 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1454 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1462 | builder | opus | PASS | try 2 | — | — |
