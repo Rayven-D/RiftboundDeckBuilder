@@ -107,3 +107,5 @@ date: 2026-12-23
 ### Notes
 - Wording nits, no check broken: PRICE-061's Source still says "no marks ... *default, proposed*" though the clause now prices foil rows (the clause itself cites Open question 30); SCAN-163 (d) "promo is never set by a scan" cites 49 (m) "no promo box" (Collection Import Open question H-1640 (o) names it exactly); SCAN-160 (d)'s "the unmarked row goes at 0" and SCAN-161 (a)'s "the row stays 64 px" are consequences not named word for word; brief section 7 (5) still says "SCAN-165 (e) gives a 150 ms fade" (history of the brief's spec points; brief 1.7 now says 120 ms).
 - Under the gate 4 waiver, this 4th failure is text only, so H-1640 is not parked. H-1641 (builder, doing) is unaffected.
+
+**Gate 4 waived again (2026-12-23):** after try 4 (retry 3) failed on six one-line cross-reference edits (H-1650, no behaviour), the orchestrator session waived the gate a second time. The 5th spec validation is the last: if it fails on anything, H-1640 is parked as needs-RJ.
