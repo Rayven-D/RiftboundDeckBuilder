@@ -31,3 +31,30 @@ date: 2026-12-23
 ## Notes
 - During this run an untracked `brain/04-UI/H-1640 Foil Marking Brief.md` and a [[UI Index]] row appeared in the worktree, written by another session. H-1641 cites that brief. It is not in HEAD; the caller should commit it. Its section 7 lists spec points that conflict with SCAN-160 (for example the right edge inset by `--radius-lg`, a 40 px tab against SCAN-160's 44 px, and a 120 ms fade against SCAN-165's 150 ms). Those points need spec-writer rows when the brief lands. The mockups RJ approved are in the git-ignored `.claude/mockups/`.
 - H-1641 is already `doing`; it should take in H-1642 to H-1645 (all text only).
+
+## Retry 1
+
+2026-12-23 · H-1640, H-1642, H-1643, H-1644, H-1645 (retry 1 of the spec stage) · **FAIL** (3 failures) · branch `loop/H-1640-foil-marking` at cc947343, diff `61cf7388..HEAD` = 7 specs + Handoff Board; whole change `origin/dev...HEAD` `brain/` only.
+
+### Checks run
+- **H-1642 (L-001 pins, scripted; wrapped Depends-on lines joined, `pins:`, "pinned at" prose, Spec Index version cells, open board rows' Current pins):** SPEC-003 0.38, SPEC-005 0.49, SPEC-007 0.47, SPEC-020 0.7.0, SPEC-021 0.2.8 everywhere they are cited; Accounts and Sync and Wishlist now 0.49. Only hits: superseded SPEC-008 and Deck Import's history "pinned at 0.28 since v0.33". Changelog pin claims checked: Camera Card Scan "Pins SPEC-003 0.38, SPEC-007 0.47" and TCGplayer Prices "Pin SPEC-020 0.7.0" are in `pins:`; My Collection "Pin SPEC-003 0.38 (in `depends_on`)" is in its Depends-on; Collection Import and My Collection now call Camera Card Scan a cross-reference, not a pin. **PASS.**
+- **H-1643:** TCGplayer Prices Summary and Open question 18 now say a scan's foil row is priced at the Foil price (PRICE-061); new open Open question 30 holds the 0.2.8 default; W13 quote matches [[ADR-0016 TCGplayer Prices via TCGCSV]] line 86. **PASS.**
+- **H-1645 (L-011 quote diff, scripted, case-sensitive, over Camera Card Scan, My Collection, Collection Import, Your Decks Ownership View, TCGplayer Prices, Spec Index and the brief):** Q59 (two spaces kept), Q60 to Q63, "But they'll still count as the named card in decks" and W13 found character for character; no "5 seconds at most" left. SCAN-160 (a), (d), (g) and COLL-139 (d), (e), (g) now default in their Source columns; Spec Index SPEC-020 and SPEC-007 cells mark the defaults. **PASS**, but see failure 3 (SPEC-003 cell, not in H-1645's list).
+- **H-1644 (L-011, clause by clause over each Source column against its Open question):** the clauses try 1 named are now in Open questions 49, 32 and H-1640; further default clauses are not (failure 2). **FAIL.**
+- **Brief and specs (the caller's check):** brief 7 (1) inset 14 px, (2) compact chip, (3) typable box, (4) above the place block, (5) 120 ms, (6) 40 px drawn with a 44 px hit area are all in SCAN-160 (b), (c), SCAN-161 (a), SCAN-165 (e), COLL-139 (a), (b), each *default, proposed*. Strings of brief 4 match SCAN-160 (f), SCAN-165 (b), COLL-139 (b), (f). Disagreements: corner radius and the compact chip's width condition (failure 1).
+- **H-1640 Accept:** RJ's words verbatim (above); builder row H-1641 filed. Held back by failures 1 to 3.
+- **L-019:** "(" and ")" balanced on every edited Depends-on and `pins:` line (scripted, HEAD and `origin/dev` both 0).
+- **L-014:** no Impacts lists in the changed specs; no new storage rule.
+- **V-009:** every new wikilink resolves (scripted); CRLF kept in every changed file; the brief is now in HEAD with a [[UI Index]] row.
+- **V-010:** no metagame words in the new text.
+- **V-008 lint, build, unit; e2e:** SKIPPED (diff is `brain/` only). No builder run to reuse.
+- **L-025 / API Contracts, Firestore Data Shape:** out of scope at the spec stage (builder-owned, H-1641).
+
+### Failures
+1. spec-drift · brief vs spec · SCAN-160 (b) "8 px of corner radius" vs brief 1.2 14 px (`--radius-lg`); SCAN-161 (a) compact chip 16 px / 10 px on every list thumbnail vs brief 2.3, 7 (2) and Open question 49 (j) "at 22.5rem and narrower"; Open question 49 (b) "the 44 px size" vs SCAN-160 (b) 40 px drawn, 44 px hit. → **H-1646** (spec-writer)
+2. docs · L-011 · default clauses in no Open question: SCAN-160 (c) no-cover and no-move, (f) description; SCAN-161 (a) key, (c) badge, (d) scans add unmarked; SCAN-165 (a), (c), (f); COLL-139 (e) and (b)'s label; IMP-083 (m1), (m5). Also "Builder: filed by the orchestrator." left in 5 places (Camera Card Scan Summary and changelog, My Collection Summary, Your Decks Ownership View Summary and changelog) and the Spec Index SPEC-020 cell, while H-1641 exists. → **H-1647** (spec-writer)
+3. over-claim · L-011 · Spec Index SPEC-003 cell and Collection Import v0.38 Summary give the `setFoil` relabel and "no second storage" after RJ's quote with no *default, proposed*. → **H-1648** (spec-writer)
+
+### Notes
+- Try 1 missed failure 2's extra clauses (it listed a subset) and failure 3.
+- H-1642 and H-1643 pass on their own; H-1645 passes on its listed points. H-1641 (builder, doing) should take in H-1646 to H-1648 (text only, plus the radius choice).
