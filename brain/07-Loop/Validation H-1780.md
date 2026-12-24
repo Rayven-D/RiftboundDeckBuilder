@@ -40,3 +40,22 @@ updated: 2026-12-24
 - The stale `sameCardStayMs` row is corrected. SCAN-171 (e) now links the W3C draft (not re-read by the validator).
 - Pre-check: PASS, 0 fail (WARNs as before). Build, unit and browser tests: SKIPPED (spec only).
 - Note: SCAN-168 (a) still says "added at once"; SCAN-170 (c) is the exception for a blur and SCAN-168 does not point to it.
+
+## Retry 2
+
+**Verdict: FAIL** (three gaps). Commits `3fc9dccc` and `4e5be31a`; only SCAN-172 and what it touches.
+
+- Pre-check: PASS, 0 fail (WARNs as before). Build, unit and browser tests: SKIPPED (spec only).
+- RJ Q71 to Q75 match the wording relayed by the coordinator. RJ's part and default, proposed are kept apart (SCAN-172 Source, Summary, section T, Open question 51 (a)).
+- Arithmetic of ACs 190, 193 and 194 against SCAN-172 (c), worked by hand: correct (x4, x3, x1; foil rows x3 and x1, x2; x13, x1, x6; foil x3 and x3; top 6 from x93, giving x99).
+- Scanning staying paused, the typed field, focus and 320 wide are specified. Agrees with SCAN-117, 126, 127, 160 to 163 and 169.
+
+### Failures
+1. **99 limit, SCAN-171 (a) against SCAN-167 (d).** Input: an unmarked row at 96, the card left in the box, so the third extra copy makes 99. Expected: the spec says whether scanning pauses and the dialog asks. Actual: the pause is tied to the moment SCAN-167's message "would show again", which at 99 it does not; SCAN-171 and 172 say nothing about it and AC 194 starts at x93. Read one way, the 3 copies stay with no question.
+2. **Never without an answer, SCAN-172 (d) and AC 191.** Input: the dialog open, then a reload. Expected: copies are not added without the user's choice (ask again, or name the exception in Open question 51 for RJ). Actual: the kept list holds x4 and nothing asks again, under a clause saying copies are never added or discarded without a choice.
+3. **Live region, SCAN-172 (c).** Input: Undo pressed on "Added `<n>` copies of `<name>`.". Expected: the line the live region says, as for a row's Undo (SCAN-091). Actual: none is specified and AC 193 checks none.
+
+### Notes
+- No AC checks that the tooltip covers neither the pill nor an Undo notice (SCAN-169 (c)), or that SCAN-169 (e)'s line follows the answer. At 320 wide the room beside the pill is small.
+- SCAN-062, 092 and 126 (f) still describe Escape, Back, Close and Add as usual; SCAN-172 (d) is a narrower exception they do not point to.
+- The question's wording while the number field is empty is not given.
