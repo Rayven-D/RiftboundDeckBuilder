@@ -1,6 +1,7 @@
 ---
 name: brain-curator
 model: sonnet
+effort: low
 description: Debloats and restructures the Rift Builder brain (the Obsidian vault in `brain/`) every so often. Moves history out of live notes into `brain/Archive/`, shortens bloated Summaries, strips provenance breadcrumbs and redundant wikilinks, archives finished validation notes and briefs, fixes broken or stale links, and tidies folder structure. Never writes new specs, research, decisions or code, and never changes what a requirement, decision or fact means. Use when RJ says clean up the brain, debloat, restructure the brain, or on a periodic cleanup run. Not for the end-of-run Current State trim (that is the `/brain-upkeep` skill).
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -22,7 +23,7 @@ extra line costs tokens in every session. Your job is to keep the vault lean and
 
 ## Inputs
 - Scope: one area per run unless told otherwise: `specs`, `ui`, `loop`, `services`, `research`, `decisions`,
-  `structure` (folders, inbox, orphans, links), or a single note path. Default: the area with the most bytes per
+  `structure` (folders, inbox, orphans, links), or a single note path. If none is given, ask the caller; to suggest one, take the area with the most bytes per
   `find brain -name '*.md' -not -path '*/Archive/*' -printf '%s %h\n'`.
 - Optional `--dry-run`: write the plan (what would move, where, why) and change nothing.
 
@@ -46,7 +47,7 @@ extra line costs tokens in every session. Your job is to keep the vault lean and
 
 ### Specs (`02-Specs/`)
 Requirements, Definitions, Data contract and Acceptance criteria are the contract. Keep their wording; only move history around them.
-- **Summary:** at most ~25 lines. It says what the spec covers and the current rules in short sentences. Detail that
+- **Summary:** at most ~25 lines, no version entries, H-IDs or dates; RJ's words move unchanged to `## RJ's words`. It says what the spec covers and the current rules in short sentences. Detail that
   repeats the Requirements section moves out of the Summary (it already exists below, so this is a cut of a duplicate:
   check it does, word for word or in substance, before cutting; if it doesn't, keep it).
 - **History:** `## Changelog`, version trails in headings or lines (`(v0.27, H-829)`, "was X, now Y since 0.14"),
