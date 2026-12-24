@@ -19,15 +19,15 @@ sources:
   - url: https://assetcdn.rgpub.io/public/live/riot-shared/player-experiences/riot-glyphs/rb/latest/
     tier: live-observation  # Riot's own host; plain GETs of single files; not named in any Riot developer document
   - url: https://map.rgpub.io/public/riftbound/1.5.23/
-    tier: live-observation  # 29 card images looked at, colours sampled
+    tier: live-observation  # about 115 card images fetched; colours sampled and checked by script, part by eye
   - url: https://piltoverarchive.com/cards
     tier: community-db
 ---
 # Riot Card Design Elements 2026-12-24
 
 ## Summary
-RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags and type icons can be
-done now in our own drawing. The real rune icons should wait for Riot's answer.** Riot does host clean icon files, but
+RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags, type icons and rune
+icons can be done in our own drawing (RJ 2026-12-24). The real rune icons would need Riot's permission.** Riot does host clean icon files, but
 its Riftbound policy allows only assets "provided by the Riot API", and the API has no icons. Card images we may show
 don't settle whether parts of them may be cut out: the policy doesn't say. No Riot page read forbids or permits
 slanted, coloured tags; making them in our own colours and font is the lowest-risk reading, not a confirmed permission.
@@ -38,6 +38,12 @@ On the cards, keyword tags come in **four** colours, not only green.
 keywords are in that parallelogram green on cards, or have icons for the runes that are actually the icons for the runes
 instead of the colors. The card type (unit, spell, etc) also have icons we should use in our filtering. We should be able
 to do that right? Since we're just getting it from riot pictures itself"
+
+RJ's answer the same day, relayed, verbatim: "We can create our own replica of the card icons. I also like the coloring
+for the keywords too". Read by the orchestrator as: keyword tags in four colours with a small hand-kept list, and type
+icons in our own drawings. On the rune icons RJ then said, verbatim:
+"Draw our own rune icons too". This replaces "Color swatches only" (RJ 2026-12-09, H-965).
+"Replica" here means our own shapes in a similar spirit, never traced, cropped or exact.
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -90,7 +96,7 @@ has a category of Riftbound icon files. None of the pages read states that Riot 
 TCGplayer were not checked.
 
 ## What the cards show
-29 official images looked at (OGN, SFD, UNL, VEN, RAD); colours are the most common pixel value inside the shape, so
+Official base-printing images (OGN, OGS, SFD, UNL, VEN, RAD); colours are the most common pixel value inside the shape, so
 they vary by a few units between sets.
 
 **Keyword tags:** a parallelogram leaning right, capitals in a slanted condensed font. When `[>]` follows, the right end
@@ -103,10 +109,16 @@ is an arrow point (seen on Reaction, Action, Empowered, Level, Deathknell).
 | Lime `#94b42a` | black | Deathknell, Deflect, Empowered, Ganking, Hunt, Level, Temporary |
 | Grey `#717171` | white | Add, Buff, Burn, Empower, Equip, Mighty, Predict, Stun, Unique, Vision, Weaponmaster |
 
-All 34 bracketed terms in the data were seen on at least one card; most on only one. The groups look like timing,
+**Checked on three cards each (2026-12-24):** all 34 bracketed terms in the data, 102 cards, up to three sets per
+keyword. A script looked for solid runs of each tag colour in the rules box and compared them with the keywords in the
+card's text. All 102 showed the expected colour. 95 showed nothing else; the other 7 were checked by eye. The extra colour was a second tag in the
+equipment bar (RAD-150, SFD-064, SFD-192) or the art or a coloured bar (UNL-117, OGN-279, SFD-190, SFD-191).
+**None differ and none could not be checked.** Unique exists on exactly 3 cards, Backline on 4.
+The printed shade varies a little: the Reaction tag on the Gold token (SFD-T03) is a lighter green. Alternate-art
+printings were not checked. The groups look like timing,
 combat, ongoing or triggered, and actions; that naming is an inference. **The colour is not in the API**, so the app
 would need its own keyword-to-colour list. That conflicts with the "Riot data only, no curated tables" rule in
-[[Current State]] and needs RJ.
+[[Current State]]; RJ allowed this one list on 2026-12-24.
 
 **Domains:** the symbol sits in a coloured disc at the bottom right, and large on the rune card.
 
@@ -123,7 +135,8 @@ No domain has no symbol (battlefields are grey). Two-domain cards show both disc
 
 **Card types:** a small capsule left of the type line. Unit is a hooded head, Champion Unit a helmet, Legend its own
 helmet-like crest, Spell a swirl, Gear a cog, Rune a two-part swirl, Battlefield a banner. Signature spells and gear
-keep the plain type's icon. Tokens were not looked at.
+keep the plain type's icon. Token units, gear and battlefields also keep their type's icon, with "TOKEN" added to the
+word. The Buff and Empowered marker cards show no type icon.
 
 ## Where each would go in the app
 | Place | Today | With the change |
@@ -155,12 +168,12 @@ stays beside the icon. Tag colour is extra: the keyword is written in the tag. I
 All *default, proposed* until RJ decides.
 1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
    unknown keyword gets grey. Leave out the arrow end at first.
-2. **Domain icons: ask Riot, keep the dots meanwhile.** If Riot agrees, use its SVG symbols. Don't trace them. Invented
-   stand-ins are possible (the sample shows a set) but players don't know them, so they help less than the name does.
+2. **Domain icons: our own drawings (RJ 2026-12-24).** Each suggests the domain without copying Riot's symbol, with the
+   name always beside it. Until the build, the dots stay. Riot's real symbols would still need its permission.
 3. **Card type icons: do it with our own generic drawings** (person, star, crown, sparkle, tool, stone, hills, coin),
    always beside the word. Swap to Riot's if it agrees.
 
-**Question for Riot (draft, for RJ to send through the developer portal):**
+**Question for Riot (not needed now; kept in case RJ wants Riot's real icons later):**
 > Our registered app shows card images from riftbound-content-v1. May we also show the domain (rune) symbols and card type
 > symbols next to their names in filters and card details? If yes, may we use the SVG files your card gallery uses, or
 > crop them from the API's card images? Are slanted, coloured keyword tags in our own style fine?
@@ -168,19 +181,17 @@ All *default, proposed* until RJ decides.
 **Needs RJ**
 - Reverse two earlier choices: "Color swatches only" (RJ 2026-12-09, H-965) and the spec lines behind it that bar domain
   symbols and look-alikes ([[Card Search and Filters]] SEARCH-054, SEARCH-056; [[Your Decks Ownership View]] OWN-136 (a)).
-  Only item 2 needs this.
-- Allow one small hand-kept list of keyword colours (item 1).
-- Send the question to Riot, or accept the risk of using the icons without an answer.
+  Answered 2026-12-24: "Draw our own rune icons too".
+- ~~Allow one small hand-kept list of keyword colours (item 1).~~ Answered 2026-12-24, see RJ's words.
 
 **Rough board items (no IDs; the orchestrator files them)**
 | Owner | Item | Waits on |
 |---|---|---|
-| RJ | Send the question to Riot; record the answer here | — |
-| spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | RJ: colour list |
+| spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | — (answered) |
 | builder | Build the tags in the shared keyword list; measure contrast in both themes | the spec |
-| spec-writer | Type icons in filter options, chips and card details ([[Card Search and Filters]]) | RJ: go-ahead |
+| spec-writer | Type icons in filter options, chips and card details ([[Card Search and Filters]]) | — (answered) |
 | builder | Add our type icons to `app-icon`; use them in the filters and card details | the spec |
-| spec-writer, builder | Domain symbols replace the dots | Riot's answer |
+| spec-writer, builder | Our own domain icons replace the dots | RJ's look at the sample |
 | spec-writer, builder | Later: icons for the bracket tokens in rules text | after the above |
 
 ## Conflicts / uncertainties
@@ -188,7 +199,8 @@ All *default, proposed* until RJ decides.
   for its controls. Riot's answer would settle it.
 - Whether Riot's glyph host may be linked from other sites is not stated; the folder is named `latest`, so files can
   change without notice.
-- One or two cards per keyword were checked, so a keyword printed in another colour elsewhere would be missed.
+- Three base printings per keyword were checked, so a one-off in another colour elsewhere would be missed. A keyword
+  from a new set has no colour until someone adds it; it shows grey.
 
 ## Impacts
 [[Keyword Explanations]], [[Card Search and Filters]], [[Your Decks Ownership View]], [[Design Direction]],
