@@ -1711,14 +1711,38 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
         expect(await ids(page)).toEqual(['default']);
         await page.keyboard.press('Escape');
       } else {
-        // Added just before the switch is due: its pause (3 s, RJ Q27) runs past it.
+        // Added just before the switch is due: its pause (3 s, RJ Q27) runs past it. H-1712: the switch comes due 2 s after the
+        // camera opened (the late capabilities), and on a loaded machine the card was added only after that, so the switch was
+        // made before there was anything to wait for. Here it comes due at the later of the two: the app's 2 s, then the add
+        // (its own wait for the added card is untouched).
+        await page.evaluate(() => {
+          type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+          const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __dueAt?: number };
+          const c = w.ng.getComponent(document.querySelector('app-scan-screen'));
+          const seek = c['seekFocus'] as (...a: unknown[]) => Promise<void>;
+          c['seekFocus'] = function (this: unknown, ...a: unknown[]) {
+            return new Promise<void>((done) => {
+              const t = setInterval(() => {
+                if (!(c['locked'] as () => boolean)()) return;
+                clearInterval(t);
+                w.__dueAt = performance.now();
+                void seek.apply(this, a).then(done);
+              }, 10);
+            });
+          };
+        });
         await page.waitForTimeout(500);
         await showCard(page, DAUGHTER);
         await expect(strip(page)).toBeVisible({ timeout: 10_000 });
         expect(await ids(page)).toEqual(['default']);
-        await page.waitForTimeout(2300);
-        expect(await ids(page)).toEqual(['default']);
-        await expect(pill(page)).toHaveText(/^Next card in 0\./, { timeout: 600 }); // still in the pause
+        await expect.poll(() => page.evaluate(() => (window as unknown as { __dueAt?: number }).__dueAt), { timeout: 10_000 }).toBeDefined();
+        // The pause's last second (2 s or more after the switch came due): the cameras opened, read in the same moment.
+        const inPause = await page.waitForFunction(() => {
+          if (!/^Next card in 0\./.test(document.querySelector('app-scan-screen .pill')?.textContent?.trim() ?? '')) return false;
+          const cam = (window as unknown as { __cam: { constraints: { video?: { deviceId?: { exact: string } } }[] } }).__cam;
+          return cam.constraints.map((c) => c.video?.deviceId?.exact ?? 'default');
+        }, null, { polling: 50, timeout: 5000 });
+        expect(await inPause.jsonValue()).toEqual(['default']);
       }
       await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
     });

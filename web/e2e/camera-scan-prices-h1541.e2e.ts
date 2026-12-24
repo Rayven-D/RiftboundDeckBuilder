@@ -165,7 +165,10 @@ const settle = (page: Page, how: 'end' | 'fail') =>
 const closeScan = async (page: Page) => {
   await page.keyboard.press('Escape');
   const ask = page.getByRole('alertdialog');
-  if (await ask.isVisible({ timeout: 1000 }).catch(() => false)) await ask.getByRole('button', { name: 'Discard' }).click(); // a non-empty list asks first (SCAN-062)
+  // A non-empty list asks first (SCAN-062). H-1690: `isVisible` does not wait (its timeout is ignored), so a question that
+  // opened a moment later was missed; wait for one of the two outcomes.
+  await expect.poll(async () => (await ask.count()) > 0 || (await page.locator('app-scan-screen').count()) === 0).toBe(true);
+  if (await ask.count()) await ask.getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator('app-scan-screen')).toHaveCount(0);
 };
 const screen = (page: Page) => page.locator('app-scan-screen');
