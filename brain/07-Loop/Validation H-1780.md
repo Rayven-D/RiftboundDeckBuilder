@@ -59,3 +59,14 @@ updated: 2026-12-24
 - No AC checks that the tooltip covers neither the pill nor an Undo notice (SCAN-169 (c)), or that SCAN-169 (e)'s line follows the answer. At 320 wide the room beside the pill is small.
 - SCAN-062, 092 and 126 (f) still describe Escape, Back, Close and Add as usual; SCAN-172 (d) is a narrower exception they do not point to.
 - The question's wording while the number field is empty is not given.
+
+## Retry 3
+
+**Verdict: PASS.** Commit `bcfa1c0b`; only the fixes.
+
+- 99, fixed: SCAN-171 (a) puts the pause before SCAN-167 (d). AC 194 covers x93, x96 and x97 before the run; the figures agree with SCAN-172 (b) and (c).
+- Reload, settled: SCAN-172 (d) and Open question 51 (a) name it as the one case where the copies stay without an answer. It is default, proposed, so RJ can change it.
+- Undo, fixed: SCAN-172 (c) gives the live line and AC 193 checks it.
+- Earlier notes, fixed: the empty field (SCAN-172 (b)), the no-cover clause (AC 180), the line after the answer (AC 192).
+- Pre-check: PASS, 0 fail (WARNs as before). Build, unit and browser tests: SKIPPED (spec only).
+- Note: AC 191 does not check that the dialog stays closed after the reload.
