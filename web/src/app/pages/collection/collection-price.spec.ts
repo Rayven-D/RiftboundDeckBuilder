@@ -50,6 +50,9 @@ const CATALOG: CollectionCatalogView = {
 };
 
 const DOC: TcgPriceDoc = {
+  schemaVersion: 1,
+  enabled: true,
+  source: 'tcgcsv',
   categoryId: 89,
   currency: 'USD',
   buildAt: '2026-12-14T20:06:31+0000',
