@@ -121,6 +121,7 @@ Keep every label the spec gives. One addition: with one end open the panel and s
 **Needs eyes after the build:** chip legibility over busy art at 11 px, text widths on a real iPhone and Android phone, the slider under a real thumb at 320, and mis-taps between chip and card.
 
 ## 7. Spec points for spec-writer
+**The spec has since adopted all six points below, so build them, the toggle's muted line included.**
 Re-read on 2026-12-24 after the amendment: PRICE-131, PRICE-052, COLL-141 (e) and AC 37 and AC 98 now say the tile chip is a link, and this brief agrees with them. None of these points blocks the build.
 1. **COLL-142 (a), one open end:** the spec gives the range text only for two ends and for the full range. Add "Up to $5.00" and "$1.00 or more" (section 5).
 2. **COLL-142 (a), the text's place:** "beside the slider" is drawn here on the line above it, at the right.
