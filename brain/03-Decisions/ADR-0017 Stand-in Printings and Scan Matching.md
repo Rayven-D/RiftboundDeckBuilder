@@ -14,9 +14,18 @@ RJ's words (chat, 2026-12-24, verbatim):
 3. "Use TCGplayer names / Same PR and PROMO answers, but go ahead with TCGplayer names plus an off switch" (2026-12-24, relayed by the coordinator session: RJ pressed this button, whose text that session wrote. "Same" refers to its other option: "PR after a clean test run, PROMO mark for shared codes, ask Riot before TCGplayer names.")
 4. "Accept, add promo / Accept the plan as written, and add a promo control beside the foil one" (2026-12-24, relayed by the coordinator session: a button whose text that session wrote, answering "Accept the stand-in card plan (ADR-0017)?")
 
+Later the same day (2026-12-24) RJ answered five more questions, relayed verbatim by the Session Orchestrator:
+
+5. "Row under. Only show the row if there is a promo version of that card" (asked about the promo control in the card details)
+6. "Yes. But promo cards should have the word promo or something on it right? Can we run the resesrcher agent on that but not stop the work, like in a subsession to report back to this session?" (asked about the Promo tab when scanning)
+7. "We have a tier list for what to show. Promo will be one of the labels, but it can get overshadowed right?" (asked about the PROMO label on special cards)
+8. "One stand in" (asked about one stand-in for a normal and oversized pair)
+9. "Yes" (asked about a price and link on stand-ins)
+10. "Yes same rule, only show if that card has a promo version" (asked about the scan screen's Promo tab)
+
 Before answering, RJ was shown the main proposals: the stand-in label, what the off switch does, Riot's printing replacing the stand-in, the Firestore list, and what is left out. Three points are covered by "as written" but **were not shown to RJ separately**: which Riot image a stand-in uses, a Riot printing winning when both lists have the code, and the name deciding when one code has two products.
 
-Points marked *default, proposed* below are not RJ's words. RJ accepted them as part of the plan, except two that came later: the place and look of the promo control (decision 4), and the one stand-in for a normal and oversized pair (last bullet of decision 5).
+Points marked *default, proposed* below are not RJ's words. RJ accepted them as part of the plan, except two that came later and were put to him afterwards: the place and look of the promo control (decision 4; words 5), and the one stand-in for a normal and oversized pair (last bullet of decision 5; words 8).
 
 ## Context
 - Riot 1.5.23 has 1,415 printings. TCGplayer lists 412 singles that match none of them; only the Bomb token is a card Riot lacks entirely ([[Riot API Gaps and Fallback Sources 2026-12-24]]).
@@ -61,4 +70,4 @@ For the 256 that share a code with a Riot printing:
 - If the Firestore list can't be read, the app works as it does today, on Riot's printings only. Copies already owned of a stand-in must still show.
 
 ## Open questions for RJ
-None on the plan itself. Two later details go to RJ with their specs: the promo control's place and look (decision 4), and one stand-in for a normal and oversized pair (decision 5).
+None on the plan itself. The two later details were answered: the promo control in the card details (words 5) and one stand-in for a normal and oversized pair (words 8). The scan screen's Promo tab follows the same rule as the card details row (words 10).
