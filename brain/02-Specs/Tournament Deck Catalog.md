@@ -4,6 +4,7 @@ id: SPEC-004
 version: 0.9.2
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-006]
+pins: "SPEC-001 0.8.0, SPEC-002 0.8.12, SPEC-006 0.40"
 research: ["[[Tournament Results]]", "[[Ban List]]", "[[Formats]]", "[[Riot Developer Rules]]", "[[Collection Import Formats]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0001 Tech Stack]]", "[[ADR-0004 Hosting (Deferred)]]"]
 as_of: 2026-11-24
@@ -11,39 +12,31 @@ as_of: 2026-11-24
 # SPEC-004: Tournament Deck Catalog
 
 ## Summary
+
 > Read this first. Full detail below only if needed.
 
-**Purpose:** store and show published tournament results (events and their full Top 8, placings as published) on the Tournaments screen. Legality is computed by [[Deck Legality]]; no metagame statistics (ADR-0003).
+- **What:** the public Tournaments screen stores and shows published tournament results: each event with all its published decklists and placings. No metagame statistics, bracket, match results or player ratings (CAT-006, CAT-033, CAT-060 to CAT-064; [[ADR-0003 Tournament Results Only]]).
+- **Event data:** name, placing label and pilot are copied exactly as published; a player count is stored only when the organizer prints one (CAT-001, CAT-002, CAT-011, CAT-012).
+- **Decklists:** card entries are card key, published name and quantity; the main deck is stored without the Chosen Champion; no card images or text are copied into event files (CAT-010, CAT-013 to CAT-015, CAT-024).
+- **Storage:** one `data/events/<event-id>.json` per event, validated on load (CAT-020 to CAT-023).
+- **Import:** a curated manual step that converts pasted Riot decklist text, with exact name lookup; no automated scraping (CAT-025 to CAT-029).
+- **Display:** events newest first, lists in published order, dates as `Nov 23, 2026`, neutral wording about players, and a source link per event (CAT-030 to CAT-037).
+- **Legality:** computed by [[Deck Legality]], never stored as source data. Historical lists stay shown, labelled `Contains cards banned since <date>` (CAT-016 to CAT-018, CAT-040 to CAT-046).
+- **Identical lists** are all kept and marked with a neutral notice (CAT-050 to CAT-053).
+- **Add to your decks:** one click creates an independent copy in the user's account, as a Deck Import would; an already added list reads `In your decks` with `Add another copy` (CAT-070 to CAT-076).
+- **Account gate:** the copy is saved only to the signed-in account and these controls are hidden when signed out; the page itself stays public (CAT-077, CAT-078).
+- **Scrolling:** the event list and decklist rows scroll continuously, with no pagination (CAT-079).
+- **No real events yet:** the page shows Home's inert example Top 8 panel, captioned "Rift Builder / Tournaments" with an "Example" chip, until the first event loads (CAT-080).
+- **Consumers:** the Tournaments screen; copies land in [[Your Decks Ownership View]].
+- **Blocked:** a verbatim copy of Riot's decklist text layout is needed to finalise the parser (CAT-026), and whether copying decklists from Riot articles is allowed is unanswered, so import stays manual (CAT-025).
+- **Depends on:** the specs and versions in the frontmatter `pins:` line.
+- **Sources:** each requirement's Source column says what is RJ's decision and what is *default, proposed*; open points are in Open questions.
 
-**v0.9.2 (H-1226, 2026-12-14; text only; *default, proposed*, none is RJ's decision):** CAT-080 gets one line for the caption's capitals: the caption is typeset in capitals by CSS (`.panel-bar` `text-transform`), and Chrome's computed accessible name and the copied text are upper case ("RIFT BUILDER / TOURNAMENTS"), measured on Home at 1440 and 390 on 2026-12-11 (H-1221). The H-1221 WIP's claim that a screen reader and copy-paste read the mixed case is not written, because Chrome does not do it. No behaviour change. Home's captions follow ([[Home Page]] 0.2.1).
+## RJ's words
 
-**v0.9.1 (H-1420, 2026-12-13; copy and layout; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"):** CAT-080 drops the line "Winning decks will appear here.", the page lede, the "Example " event-name prefix and the per-row "Top 8" chip ([[Copy Review]] H10, H11, HOME-C4). *Default, proposed* (operator, H-1420), not RJ's words (Open question "CAT-080 defaults"): the 390 bug fix, all eight placings of the example Top 8 visible at 390 wide, wrapping onto more lines, with no horizontal scroll in the panel (Home finding 2 offered "All eight placings reachable, or a clear cue that it is cut"; the default takes "reachable"); the caption chip form, the panel being inert and the replacement rule stay defaults too. Home's copy of the panel follows ([[Home Page]] 0.2.0).
-
-**v0.9 (H-1211, 2026-12-11; text only; RJ, chat, 2026-12-11, verbatim: "Go with idea B (layout does the separating) i like those chips too"):** CAT-080's caption no longer quotes a middle dot: "Rift Builder / Tournaments" with an "Example" chip. RJ's words give the direction (chips and layout instead of the `·`); the caption wording is *default, proposed* ([[Brief No Middle Dot]]). Builder row H-1212.
-
-**v0.8 (H-785, RJ 2026-12-01, chat, R-27 "27 - yes"):** new CAT-080: until real events are loaded, Tournaments shows Home's example Top 8 panel labelled "example" (inert, no deck controls) with the line "Winning decks will appear here." (removed in v0.9.1), and the real list replaces it as soon as one event exists. Builder item to follow (Handoff Board).
-
-**Key requirements**
-- CAT-001/010: event and decklist models; placing label and pilot copied verbatim (CAT-011/012).
-- CAT-001 / CAT-002 / CAT-006 (v0.7, H-167, from [[Tournament Results]] facts 7 to 9, as of 2026-11-24; the note's status is `unverified`): the RC Europe event `name` is **"Riftbound Regional Championship: Europe"** (Riot's name); Riot published **no bracket or match results** for it (only the Top 8 order and the winner), so the catalog has **no bracket model** (CAT-006); Riot printed **no player total**, so `playerCount` is `null` and derived counts are not data (CAT-002).
-- CAT-013/014: card entries `{ cardKey, name, qty }`; main deck stored without the Chosen Champion.
-- CAT-016/017: legality is never stored as source data; computed with `asOf` = the check date.
-- CAT-020/021: one `data/events/<event-id>.json` per event; ids `<YYYY-MM>-<slug>` and `<event-id>-<rank>`.
-- CAT-025/028: curated manual import; exact `nameKey` lookup, unknown names block the import.
-- CAT-037: shared display rules (dates `Nov 23, 2026`, `incomplete` = "Not fully checked").
-- CAT-040/041: historical lists shown by default, labelled `Contains cards banned since <date>`.
-- CAT-045: legality label mapping (historical, illegal, incomplete, legal).
-- CAT-070…074: one-click "Add to your decks" via SPEC-006 (DECK-060…065); default name trimmed to 80; "In your decks" / "Add another copy".
-- CAT-077/078 (v0.6, account-only): the copy is saved in the signed-in user's account (the browser only caches it, SPEC-010 SYNC-140…); the deck controls are hidden while the SYNC-009 gate is not open (Tournaments stays public).
-- CAT-079 (v0.6): smooth scrolling: the event list and decklist rows scroll continuously with no pagination, no page numbers (rule: SPEC-007 COLL-093).
-- CAT-060…064 (MUST NOT): no play/win rates, tiers, shares, aggregates or player ratings.
-
-**Shared types:** `TournamentEvent` · `CatalogDecklist` · `CardEntry` · `EventFile` (one file) · `DecklistLegality` (computed legality view) · `BannedCardRef` · `TournamentDeckSource` (defined in SPEC-006, mirrored here).
-**Depends on:** [[Card Data Model]], [[Deck Legality]], [[Deck Import]]. **Consumers:** Tournaments screen; copies land in [[Your Decks Ownership View]].
-**BLOCKED:**
-- Needs research: verbatim Riot decklist text layout (CAT-026).
-- Resolved in 0.7 (H-167, [[Tournament Results]] facts 7 to 9): the official event name, that no bracket was published, and that no player total was printed (see CAT-001, CAT-002, CAT-006, CAT-011).
-- Policy: whether copying decklists from Riot articles is allowed (H-011); CAT-025 stays manual.
+- 2026-12-01, H-785: "27 - yes"
+- 2026-12-11, H-1211: "Go with idea B (layout does the separating) i like those chips too"
+- 2026-12-13, H-1420: "Bugs + all copy as proposed"
 
 ## Purpose
 Store and show **published tournament results**: each premier event and the **full Top 8 (or
@@ -497,5 +490,5 @@ Data below is the RC Europe Top 8 from [[Tournament Results]] and the 8 notes in
 - 0.9.2 (H-1226, 2026-12-14; text only; *default, proposed*, none is RJ's decision; listed in Open questions as "CAT-080 caption capitals"): CAT-080 says the caption's capitals are CSS and that Chrome's computed name and the copied text are upper case (probe on Home, 2026-12-11, 1440 and 390); the WIP wording on `loop/H-1221-sr-nits` (screen reader and copy-paste read the mixed case) is not used. No behaviour change. Builder: none new.
 - 0.9.1 (H-1420, 2026-12-13; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"): CAT-080 and the Summary as above; no data, model or other requirement changed. CAT-080's Source cell, the Summary and the new Open question "CAT-080 defaults" mark the RJ copy and the remaining defaults (390 wrap checks, chip form, inert, replacement rule) the same way (H-1434). Labels (H-1435, no new bump): all eight placings visible at 390 is no longer under RJ's label: it is the operator's *default, proposed* fix of Home finding 2 in CAT-080, its Source, the Summary, Open question "CAT-080 defaults" and the Spec Index cell; CAT-080 says the list replaces the panel (the line is gone). Also (from H-1422 D10): CAT-045 (2) label `Not legal in Standard today` becomes `Not legal in Standard` (RJ, same words); `Legal in Standard as of <asOf>` unchanged. Builder: H-1420.
 - 0.9 (H-1211, 2026-12-11; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): CAT-080's caption, which joined its two parts with a `·`, is now "Rift Builder / Tournaments" plus an "Example" chip (one requirement; no AC quoted it). No data, model or other requirement changed. Mapping *default, proposed*.
-- 0.8 (H-785, 2026-12-01; RJ 2026-12-01, chat, R-27): new CAT-080 (example Top 8 panel on Tournaments until real data, labelled "example", inert, replaced by the CAT-030 list). No data, model or other requirement changed.
-Note (2026-11-25, H-291, no version bump, no requirement change): RJ closed the two 0.7 open questions with the 0.7 defaults (official name everywhere; no event structure in the header); see Open questions. Current: 0.7 (2026-11-25, H-167, from [[Tournament Results]] facts 7 to 9: RC Europe `name` is `Riftbound Regional Championship: Europe` (CAT-001, examples, ACs 1, 2, 16, 17, `TournamentDeckSource.eventName`); new CAT-006 no bracket or match model; CAT-002 no official player total and derived counts are not data; CAT-011 source note; ACs 25, 26; three BLOCKED items resolved; pins SPEC-006 examples only). Previous: 0.6 (2026-11-24, H-171, ADR-0007 amendment 2, account-only: CAT-077 and CAT-078 without modes; new CAT-079 smooth scrolling, no pagination; ACs 23, 24). Earlier: 0.5.1 (2026-11-25, H-160). Earlier: 0.5 (2026-11-23). Full history: [[Tournament Deck Catalog changelog]] (archived). New entries go in the archive note.
+
+History: [[Tournament Deck Catalog changelog]]
