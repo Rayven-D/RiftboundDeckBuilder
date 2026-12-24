@@ -77,3 +77,32 @@ none for the six items. Follow-ups that no Accept covers:
 
 ### Rows
 - H-1641, H-1652, H-1655 set to `done`; H-1651, H-1656, H-1658 stay `done`. Filed H-1659 (P1 ui-engineer), H-1660 (P3 builder).
+
+## Retry 2 (after merging dev)
+2026-12-23 · H-1640, H-1641 retry 2 (re-validation of the merge of `origin/dev` into `loop/H-1640-foil-marking`) · **FAIL** (2 rows: stale references the renumbering missed, and a race in the item's own e2e) · HEAD ea96a9f3 (merge of origin/dev into fd341db4). `firestore.rules`, `web/package.json`, `package-lock.json` and `angular.json` unchanged vs origin/dev (empty diff).
+
+### Checks run
+- **V-008 lint:** all files pass. **Build:** exit 0, no warning; initial total **599.99 kB** (at or below 600 kB). **Unit (L-002):** 247 files, 4130 tests passed; no `NG0` code and no unhandled error in the output. **Rules:** `npm run test:rules` (JDK 21.0.13 first on PATH) 14 files, 139 tests passed.
+- **e2e full run (my own at ea96a9f3; the builder ran only a focused set after the merge, so nothing to reuse):** `npx playwright test`: **787 passed, 1 failed, 2 skipped** (1.8 h). The second skip is dev's report-only `test.skip(!SECONDS, …)` (H-1715, H-1608), not ours.
+  - **Failed:** `camera-scan-foil-h1641.e2e.ts:104` (390), line 171: after `box.uncheck()` the kept list read `[{ p: "OGN-055/298", n: 1, f: 1 }]` where `[{ p: W, n: 1 }]` was expected. Rerun `--repeat-each=4` at HEAD: 8 of 8 passed (both sizes). Cause, read from the test and code: the test reads `sessionStorage` with a one-shot `expect(await kept(page))` right after the click, while `scan-screen.ts` saves the list in an `effect()`; `uncheck()` returns once the DOM box is unchecked, which can be before the effect runs. Lines 157, 202, 240, 251 have the same one-shot read (183 already uses `expect.poll`). A race in the item's own new test. → **H-1726**.
+  - The five known pre-merge failures all **passed**: `camera-scan-h1229.e2e.ts:1699` (H-1657), `camera-scan-heat-h1561.e2e.ts:262` (H-1611), `camera-scan-strip-h1569.e2e.ts:1657` (H-1618), `:1048` (H-1660), `shell-home-h1420.e2e.ts:106`. The last is fixed by dev's H-1675 (821ab571, the test accepts a placeholder or a date) → **H-1653 set to `done`**.
+- **AC 61 wrong-card batches (both):** `AC61_ALL=1 npx playwright test e2e/camera-scan-left.e2e.ts -g "AC 61" --repeat-each=4`, twice: 84 of 84, then 84 of 84 (168 runs, no wrong card).
+- **Merge conflict code read:** `applyPickerChoice` takes dev's `guessAdded` (H-1577) and applies it to our foil-aware `removeOneOf(list, guessKey)`; `picked()` keeps dev's `fullLock` / `full` with our `rowCount` and `printingListed` / `keyPrinting`. Same behaviour as each side; the unit and e2e runs above cover both.
+- **L-001 pins (scripted, every live spec's joined Depends-on, `pins:`, Spec Index cells and board rows, HEAD against origin/dev):** every current pin is SPEC-003 0.39, SPEC-005 0.49, SPEC-006 0.40, SPEC-007 0.47, SPEC-020 0.7.0, SPEC-021 0.2.8; each spec's own Spec Index version cell matches its `version:`; H-640's "Current pins" are current. HEAD has no mismatch that dev does not have (the rest are history lines, and the superseded Shared Cards and Lock-in). Changelog "Pins" claims checked (My Collection 0.47, Camera Card Scan 0.7.0): the pins exist. **But the old-value grep found three stale references from the renumbering** (see Failures).
+- **L-019:** every edited Depends-on and `pins:` line has balanced parentheses (scripted against origin/dev).
+- **L-011:** the Q63 to Q67 quotes in [[Camera Card Scan]] section S and in [[H-1640 Foil Marking Brief]] equal the pre-merge Q59 to Q63 text character for character once renumbered (scripted diff on fd341db4); every foil citation now says Q63 to Q67 in specs, code comments and test titles; dev's Q59 to Q62 rows are other decisions. No new default written as RJ's.
+- **L-025:** [[API Contracts]] header `version: 1.103`, the section label "v1.103" and the changelog line "v1.103 (2026-12-23, H-1641)" agree; v1.100 to v1.102 are dev's H-1607, H-1577, H-1710. **"Foil and promo marks" heading at SPEC-003 0.39:** right, the section covers IMP-083 including the built (m), which is 0.39; dev's 0.38 was text only (IMP-012, AC 22), not cited there (L-033).
+- **L-003 / L-007:** test titles name ACs 172 to 176 (Camera Card Scan), 80, 81 (Collection Import), 95 to 97 (My Collection), 99 (Your Decks Ownership View) and SCAN-160 to SCAN-166, COLL-139, COLL-140, IMP-083 (m), IMP-084, OWN-173, PRICE-033, PRICE-061. No old AC 168 to 171 or Q59 to Q62 foil cite in the tests.
+- **L-030:** my runs rewrote 14 tracked PNGs under `brain/07-Loop/` (H-1106, H-1229, H-1250, H-1252, H-1266 sets); all restored with `git checkout`. `git status` clean afterwards.
+- No server or emulator left running.
+
+### Failures
+1. pins · L-001 old-value grep after the merge renumbering · expected SPEC-003 0.39 and RJ Q63 to Q67 · actual: [[UI Index]] line 28 (the H-1640 brief's entry) says "SPEC-003 0.38 IMP-084" and "RJ Q59 to Q63"; [[Firestore Data Shape]] line 265 says "(H-1641, SPEC-003 0.38 IMP-083 (m))". → **H-1725** (builder)
+2. test-fail · full e2e · `camera-scan-foil-h1641.e2e.ts:104` (390) failed at line 171 in the full run (kept list still `f: 1` after uncheck), 8 of 8 alone: a one-shot `sessionStorage` read races the save `effect()`. → **H-1726** (builder)
+
+### Notes
+- Done board rows still carry the pre-merge numbers in their text (H-1641 "RJ Q59 to Q63", "[[Collection Import]] 0.38 IMP-083 (m)"; H-1652 "AC 169", "AC 170"): records of what was asked then, not failed.
+- [[Current State]]'s spec table still shows SPEC-003 0.38, SPEC-005 0.48, SPEC-007 0.46, SPEC-020 0.6.6, SPEC-021 0.2.7 (not changed by this branch; for /brain-upkeep).
+
+### Rows
+- Filed H-1725 (P1 builder), H-1726 (P2 builder); `next_id` 1725 → 1727 (the reserved H-1641 to H-1660 range is used up). H-1653 set to `done`.

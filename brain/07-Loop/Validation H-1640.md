@@ -128,3 +128,6 @@ date: 2026-12-23
 ### Notes
 - Wording nits, no check broken: PRICE-033's Source cites only "ADR decision 8; decks ignoring marks after RJ H-1520" and not Open question 30 for dropping the scan from the no-marks hosts (Open question 30's heading names PRICE-033); IMP-084's "(o) for (c), (d) and (j) for (d)" reads ambiguously (meant: (o) for (c); (d) and (j) for (d)); the Your Decks and My Collection Summary bullets describe the figure list and "uses the existing marks" before the RJ sentence, though both are then named *default, proposed*.
 - The earlier notes (SCAN-160 (d) "unmarked row at 0", brief section 7 (5) "150 ms") still stand as nits.
+
+## Retry 2 note (after merging dev)
+2026-12-23 · spec checks re-run on ea96a9f3 with H-1641 retry 2 ([[Validation H-1641]]): L-001 pins (scripted, all live specs, Spec Index, board) current for SPEC-003 0.39, SPEC-005 0.49, SPEC-006 0.40, SPEC-007 0.47, SPEC-020 0.7.0, SPEC-021 0.2.8; L-019 parentheses balanced; L-011 Q63 to Q67 quotes equal the pre-merge Q59 to Q63 text; L-025 API Contracts v1.103 in header, section and changelog. The specs themselves pass. Two stale references outside the specs ([[UI Index]], [[Firestore Data Shape]]) → H-1725.
