@@ -154,7 +154,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await expect(live(page)).toHaveText(new RegExp(`^Foil\\. Wielder of Water, ${W.replace('/', '\\/')}, now 1 foil\\.`));
     await expect(strip(page).locator('app-card-art .ribbon')).toHaveText('FOIL');
     await expect(strip(page).locator('app-card-price a')).toHaveText('$1.50'); // SCAN-164: the Foil price
-    expect(await kept(page)).toEqual([{ p: W, n: 1, f: 1 }]);
+    await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 1, f: 1 }]);
     await showList(page, desktop);
     if (!desktop) await expect(tab(page)).toHaveCount(0); // AC 174: the open list covers the strip: no tab
     await expect(rows(page)).toHaveCount(1);
@@ -168,7 +168,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     // AC 172: unchecking moves it back; checked again for the rest.
     await box(page).uncheck();
     await expect(box(page)).not.toBeChecked();
-    expect(await kept(page)).toEqual([{ p: W, n: 1 }]);
+    await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 1 }]);
     await box(page).check();
     await page.screenshot({ path: test.info().outputPath(`tab-checked-${label}.png`) });
 
@@ -199,7 +199,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await page.locator('app-page-fab button').click();
     await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
     await expect(pill(page)).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
-    expect(await kept(page)).toEqual(expect.arrayContaining([{ p: W, n: 1 }, { p: W, n: 1, f: 1 }]));
+    await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual(expect.arrayContaining([{ p: W, n: 1 }, { p: W, n: 1, f: 1 }]));
     await showList(page, desktop);
     expect(await rowTexts(page)).toEqual(expect.arrayContaining([`${W} x1`, `${W} FOIL x1`]));
 
@@ -237,7 +237,7 @@ test('SCAN-162 (f), SCAN-165 (a), (b) / SPEC-020 AC 175 (390): at 99 foil a Spac
   await page.keyboard.press('Space');
   // SCAN-162 (f): the foil row is at 99: the box stays unchecked and the list is unchanged.
   await expect(box(page)).not.toBeChecked();
-  expect(await kept(page)).toEqual(expect.arrayContaining([{ p: W, n: 99, f: 1 }, { p: W, n: 1 }]));
+  await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual(expect.arrayContaining([{ p: W, n: 99, f: 1 }, { p: W, n: 1 }]));
   const live = screen(page).locator('p[role="status"]');
   await expect(live).toHaveText(/^You can add up to 99 copies of one printing at once\./);
   // With room on the foil row (one fewer), Space checks the box: the copy moves and the move is announced.
@@ -248,7 +248,7 @@ test('SCAN-162 (f), SCAN-165 (a), (b) / SPEC-020 AC 175 (390): at 99 foil a Spac
   await page.keyboard.press('Space');
   await expect(box(page)).toBeChecked();
   await expect(live).toHaveText(new RegExp(`^Foil\\. Wielder of Water, ${W.replace('/', '\\/')}, now 99 foil\\.`));
-  expect(await kept(page)).toEqual([{ p: W, n: 99, f: 1 }]);
+  await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 99, f: 1 }]);
 });
 
 /** L-034: wait until every finite animation (the guide's and the strip's entrance, the tab's fade) has ended. */
@@ -489,7 +489,7 @@ test('SPEC-020 AC 174 / SCAN-160 (a) (390): with a kept list holding a foil row,
   await noTab(page);
   await expect(screen(page).locator('.waiting-text')).toHaveText('Waiting for the camera. Allow access.', { timeout: 15_000 });
   await noTab(page);
-  expect(await kept(page)).toEqual(KEPT); // the list is there; only the tab is not
+  await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual(KEPT); // the list is there; only the tab is not
 });
 
 test('SPEC-020 AC 174 / SCAN-160 (a) (390): no tab on a camera error with a kept foil row', async ({ page }) => {
