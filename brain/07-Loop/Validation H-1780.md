@@ -29,3 +29,14 @@ updated: 2026-12-24
 - SCAN-100 keeps an old `sameCardStayMs` 2000 row ("the message stays 2 s") beside the new one; already stale before this change.
 - [[Brief H-1229 Camera Scan]] still shows "Card already scanned." with "Scan anyway".
 - For the builder: the message's "Pause" and the top bar button are both named "Pause scanning".
+
+## Retry 1
+
+**Verdict: PASS.** Commit `ab07a4ed`; only the three failures and what their fixes touch.
+
+- Failure 1, fixed: SCAN-170 (c) says soft frames neither stop nor restart the 2 s, that no copy is added on one, and what happens when the 2 s end during the blur. AC 184 covers all three cases. Agrees with SCAN-156 and SCAN-171 (e).
+- Failure 2, fixed: SCAN-117 (b) lists SCAN-168's extra copy.
+- Failure 3, fixed: AC 189 names the simulated camera, run by the builder; a phone try is RJ's and only reported.
+- The stale `sameCardStayMs` row is corrected. SCAN-171 (e) now links the W3C draft (not re-read by the validator).
+- Pre-check: PASS, 0 fail (WARNs as before). Build, unit and browser tests: SKIPPED (spec only).
+- Note: SCAN-168 (a) still says "added at once"; SCAN-170 (c) is the exception for a blur and SCAN-168 does not point to it.
