@@ -18,6 +18,10 @@
  * last card is held, at a light pace and with "Card already scanned.", only once its own name was read in a frame taken after
  * that (`sameCard`); movement, another picture or a check that misses it starts the full scan again (`look`). A lower card's
  * code line may peek out, its name never does: a code of the pile counts only with its own name (`pileCode`).
+ *
+ * 0.8.0 (H-1780, SCAN-167 to SCAN-171): while that message shows its 2 s run (`extraFrom`), then the screen adds one more copy
+ * (`extraDue`, `extraAdded`). Movement or another card stops them; a missed check or a blur does not. After 3 copies in a row
+ * with no movement (`extras`) scanning pauses instead.
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
@@ -338,6 +342,12 @@ export class ScanDecider {
   /** The time of the tick being handled. */
   private clock = 0;
   private readonly another = new PictureStreak();
+  /** SCAN-167: since when the same-card message shows (null: it does not); its 2 s end in an extra copy. */
+  private extraFrom: number | null = null;
+  /** SCAN-171: the extra copies added in a row with no movement, and the picture of when the last one was. */
+  private extras = 0;
+  private extraPic: Picture | null = null;
+  private readonly stirred = new PictureStreak();
   /** SCAN-113: burst, then rest; the picture when the rest began. */
   readonly pace: ReadPace;
   private restRef: Picture | null = null;
@@ -403,7 +413,58 @@ export class ScanDecider {
   /** The status while nothing locks: the notice only for a card positively read, by its name (SCAN-154): its code alone may be an edge. */
   heldStatus(now = this.clock): IdleStatus {
     if (this.phase === 'paused') return 'paused';
-    return this.held && now >= this.noticeFrom ? 'same-card' : 'looking';
+    return this.extraFrom !== null || (this.held && now >= this.noticeFrom) ? 'same-card' : 'looking';
+  }
+
+  /** SCAN-171 (a): how many extra copies were added in a row with no movement; `extrasFull`: enough for the pause. */
+  get extraCopies(): number {
+    return this.extras;
+  }
+
+  get extrasFull(): boolean {
+    return this.extras >= this.t.extraCopiesMax;
+  }
+
+  /**
+   * SCAN-167, SCAN-171 (a): the same-card message is to show. `starts`: its 2 s start now; `runs`: they run already; `pause`:
+   * enough copies were added with no movement, scanning pauses instead; `wait`: a move still has to be acted on (`moveDue`).
+   */
+  extraCopy(now: number): 'starts' | 'runs' | 'pause' | 'wait' {
+    if (this.extraFrom !== null) return 'runs';
+    if (this.phase !== 'scanning' || this.moveDue) return 'wait';
+    if (this.extrasFull) return 'pause';
+    this.extraFrom = now;
+    return 'starts';
+  }
+
+  /** SCAN-168 (a), SCAN-170 (c): the 2 s are over, and the last look was sharp. */
+  extraDue(now: number): boolean {
+    return this.phase === 'scanning' && this.extraFrom !== null && this.softFrames === 0 && now - this.extraFrom >= this.t.extraCopyMs;
+  }
+
+  /** SCAN-170 (d): the user is there (a sheet, a menu, a pause, the last row removed): no copy, and the count is 0. */
+  stopExtra(): void {
+    this.extraFrom = null;
+    this.extras = 0;
+  }
+
+  /** SCAN-171 (c): the user changed a row of the card: the count is 0, a running 2 s goes on. */
+  resetExtras(): void {
+    this.extras = 0;
+  }
+
+  /**
+   * SCAN-168: the extra copy was added: the 3 s run as after a lock, and the card in view stays the last card. No name check
+   * follows, and one still running asks nothing (SCAN-027).
+   */
+  extraAdded(now: number): void {
+    const extras = this.extras + 1;
+    this.clock = now;
+    this.lastLockAt = now;
+    this.startPause(now);
+    this.extras = extras;
+    this.extraPic = this.lastPic;
+    this.stirred.reset();
   }
 
   /** SCAN-152: a card scanned earlier in this pile. */
@@ -456,7 +517,7 @@ export class ScanDecider {
     if (!this.held) return;
     const h = this.t.held;
     const quiet = this.checkKind === 'band' && !this.otherSeen;
-    if (!this.ownSeen && !quiet) return this.look(now, true);
+    if (!this.ownSeen && !quiet) return this.lookBeside(now, true);
     this.checkAt = now + (now - this.heldAt < h.slowAfterMs ? h.everyMs : h.slowMs);
   }
 
@@ -501,6 +562,12 @@ export class ScanDecider {
     const jitter = this.jitter();
     const step = before ? changedTiles(before, pic) : 0;
     this.steps = [...this.steps, step].slice(-o.jitterOver);
+    if (this.extras) {
+      // SCAN-171 (c), (d): seen on every look, also while the reads wait for their turn (`moveDue`) and in the countdown.
+      const least = jitter + o.resetTiles;
+      const other = this.stirred.see(changedTiles((this.extraPic ??= pic), pic) >= least);
+      if (other || step >= least) this.extras = 0;
+    }
     if (this.movingSince !== null) {
       if (step > jitter + 1) this.stillSince = null;
       else this.stillSince ??= beforeAt;
@@ -510,12 +577,12 @@ export class ScanDecider {
     } else if (step >= jitter + o.otherTiles || this.moveDue) {
       if (this.mayMove(now)) return this.moved(now);
       this.moveDue = true;
-      if (this.held) {
+      if (this.held || this.extraFrom !== null) {
         this.look(now);
         return 'another';
       }
     }
-    const ref = this.held ? (this.ref ??= pic) : this.pending ? (this.pendingRef ??= pic) : this.pace.resting ? (this.restRef ??= pic) : null;
+    const ref = this.held || this.extraFrom !== null ? (this.ref ??= pic) : this.pending ? (this.pendingRef ??= pic) : this.pace.resting ? (this.restRef ??= pic) : null;
     if (!ref) return null;
     const changed = changedTiles(ref, pic);
     if (this.held && changed >= jitter + h.stirTiles) this.checkAt = Math.min(this.checkAt, now);
@@ -564,6 +631,7 @@ export class ScanDecider {
    * last card and the pile are remembered. `keep`: what was read lately still counts (not as the last card lying there).
    */
   private look(now: number, keep = false): void {
+    if (!keep) this.extraFrom = null;
     this.held = false;
     this.ref = null;
     this.lookFrom = now;
@@ -583,6 +651,15 @@ export class ScanDecider {
     this.twin = null;
     this.named = false;
     this.heard = null;
+  }
+
+  /** SCAN-170 (c): the full scan starts (a missed check, a blur) beside the same-card message, whose 2 s and picture stay. */
+  private lookBeside(now: number, keep = false): void {
+    const { extraFrom, ref } = this;
+    this.look(now, keep);
+    if (extraFrom === null) return;
+    this.extraFrom = extraFrom;
+    this.ref = ref;
   }
 
   /** SCAN-153, SCAN-154: the last card was positively read in a frame since `lookFrom`: nothing is added, the light pace starts. */
@@ -609,7 +686,9 @@ export class ScanDecider {
   interrupted(now: number): void {
     this.pace.pause();
     this.lastPic = null;
-    if (!this.pending && !this.held) return;
+    const nothing = !this.pending && !this.held && this.extraFrom === null;
+    this.stopExtra();
+    if (nothing) return;
     this.pending = null;
     this.pendingRef = null;
     this.look(now);
@@ -620,6 +699,7 @@ export class ScanDecider {
    * decision and a pending name check are dropped, and reads in flight count for nothing.
    */
   halt(now: number): void {
+    this.stopExtra();
     if (this.phase === 'warming' || this.phase === 'picker') return;
     this.phase = 'scanning';
     this.pauseUntil = 0;
@@ -665,6 +745,7 @@ export class ScanDecider {
   }
 
   private resetReads(): void {
+    this.stopExtra();
     this.look(-Infinity);
     this.noLockSince = null;
     this.softSince = null;
@@ -712,6 +793,7 @@ export class ScanDecider {
    * 1.5 s no frame counts as movement or as the card leaving.
    */
   guideMoved(now: number): void {
+    this.stopExtra();
     this.gapHoldUntil = now + this.t.layoutSettleMs;
     this.softSince = null;
     this.movingSince = null;
@@ -736,6 +818,7 @@ export class ScanDecider {
    */
   scanAnyway(now: number): void {
     if (this.phase !== 'scanning') return;
+    this.stopExtra();
     this.clock = now;
     this.pile = this.pile.filter((p) => !this.lastAdded.has(p.printingId));
     this.lastAdded = new Set();
@@ -755,6 +838,8 @@ export class ScanDecider {
     this.softSince = null;
     if (this.pending) return { kind: 'idle', status: 'paused' };
     this.note(tick, now);
+    // SCAN-170 (a): another card was read: no extra copy of the one before.
+    if (this.otherSeen) this.extraFrom = null;
     if (this.held) {
       // SCAN-151: the held card's checks add nothing. One that read something else: it is looked at as a new card.
       if (!this.otherSeen) return { kind: 'idle', status: this.heldStatus(now) };
@@ -762,7 +847,9 @@ export class ScanDecider {
     }
     this.noLockSince ??= now;
     const decision = this.decide(tick.code, now);
-    return decision.kind === 'idle' && this.phase === 'paused' ? { kind: 'idle', status: 'paused' } : decision;
+    if (decision.kind !== 'idle') return decision;
+    // SCAN-170 (c): the message stays while a full scan runs beside it.
+    return this.phase === 'paused' || this.extraFrom !== null ? { kind: 'idle', status: this.heldStatus(now) } : decision;
   }
 
   private decide(code: CodeRead | null | undefined, now: number): Decision {
@@ -895,17 +982,18 @@ export class ScanDecider {
   /**
    * SCAN-029, SCAN-156: a soft frame keeps what was read. Two in a row over a held card: it is looked at again (a hand, a card
    * being laid). Frames that show no card at all for 0.8 s: it was taken away, so the same card shown again is another copy.
+   * SCAN-170 (c): only that stops the same-card message; else it stays, and its copy waits for a sharp look (`extraDue`).
    */
   private handleSoft(now: number, pic: Picture | null): Decision {
-    const idle: Decision = { kind: 'idle', status: this.phase === 'paused' ? 'paused' : 'steady' };
+    const idle = (): Decision => ({ kind: 'idle', status: this.phase === 'paused' ? 'paused' : this.extraFrom !== null ? 'same-card' : 'steady' });
     this.pace.pause();
-    if (now < this.gapHoldUntil) return idle;
+    if (now < this.gapHoldUntil) return idle();
     this.softSince ??= now;
     this.softFrames++;
     this.another.reset();
     if (this.held && this.softFrames >= this.t.picture.checks) {
-      this.still = false;
-      this.look(now);
+      if (this.extraFrom === null) this.still = false;
+      this.lookBeside(now);
     }
     const none = !pic || this.empty.see(detailOf(pic) < this.t.emptyBelow);
     if (none && now - this.softSince >= this.t.softGapMs) {
@@ -915,10 +1003,11 @@ export class ScanDecider {
       this.pendingRef = null;
       this.lastPic = null;
       this.movingSince = null;
+      this.stopExtra();
       this.look(now);
       this.noLockSince = null;
     }
-    return idle;
+    return idle();
   }
 
   private pushRecent(read: CodeRead | null): void {
@@ -1196,6 +1285,12 @@ export class ScanDecider {
   private added(cards: readonly ScanPrinting[], now: number): void {
     this.lastAdded = new Set(cards.map((p) => p.printingId));
     this.lastAddedName = new Set(cards.map((p) => p.name));
+    this.startPause(now);
+  }
+
+  /** SCAN-030: a card was added (or skipped): it is the last card, and the 3 s start. */
+  private startPause(now: number): void {
+    this.stopExtra();
     this.remembered = true;
     this.still = true;
     this.phase = 'paused';

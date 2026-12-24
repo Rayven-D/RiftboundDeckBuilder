@@ -65,23 +65,33 @@
           class="round pause"
           [class.on]="scanPaused()"
           [attr.aria-label]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [attr.aria-describedby]="readyTip() ? 'scan-pause-tip' : null"
           [matTooltip]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltipDisabled]="readyTip()"
           [matTooltipShowDelay]="300"
           (click)="togglePause()"
         >
           <app-icon [name]="scanPaused() ? 'play_arrow' : 'pause'" />
         </button>
+        @if (readyTip()) {
+          <!-- SCAN-169 (b), (c) (H-1780, RJ Q68): in the status row, its arrow on the button; it takes no focus and no presses. -->
+          <span class="pause-tip" id="scan-pause-tip" role="tooltip">{{ words.whenReady }}</span>
+        }
       }
     </header>
 
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
     <div class="pill-row">
       @if (ready()) {
-        <div class="pill-box" [class.pill-box--anyway]="anyway()">
+        <div class="pill-box" [class.pill-box--anyway]="anyway()" [class.pill-box--extra]="extra()">
           <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ pillText() }}</p>
           @if (anyway()) {
             <!-- SCAN-132: a press never moves focus here (mousedown). -->
             <button matButton="outlined" type="button" class="anyway" (mousedown)="$event.preventDefault()" (click)="scanAnyway()">{{ words.scanAnyway }}</button>
+          }
+          @if (extra()) {
+            <!-- SCAN-167 (H-1780, RJ Q68): the 2 s of an extra copy run while this shows. -->
+            <button matButton="outlined" type="button" class="extra-pause" [attr.aria-label]="words.pauseScanning" (mousedown)="$event.preventDefault()" (click)="pauseExtra()">{{ words.extraPause }}</button>
           }
         </div>
       }

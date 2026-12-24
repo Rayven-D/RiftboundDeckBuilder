@@ -125,6 +125,37 @@ export function moveFoil(list: ScanList, printingId: PrintingId, toFoil: boolean
   return addScanned(removeOneOf(list, from), src, toFoil);
 }
 
+/** SCAN-172 (H-1780): extra copies by the row each one is on, the earliest added first. */
+export type ExtraRun = readonly RowKey[];
+
+/** SCAN-172 (a), (c): the list without the copies of `run`, each taken from its own row (one no longer there: nothing). */
+export function takeRun(list: ScanList, run: ExtraRun): ScanList {
+  return run.reduce(removeOneOf, list);
+}
+
+/** SCAN-172 (b): the most copies the dialog can add: up to 99 on the row of the newest. `list` has the run on it. */
+export function runTop(list: ScanList, run: ExtraRun): number {
+  return run.length + ADD_LIST_MAX - rowCount(list, run[run.length - 1]);
+}
+
+/** SCAN-172 (c): the rows `count` copies go to: the run's own first, those above it on the row of the newest. */
+export function answeredRun(run: ExtraRun, count: number): ExtraRun {
+  return Array.from({ length: count }, (_, i) => run[Math.min(i, run.length - 1)]);
+}
+
+/** SCAN-172 (c): `list` (with the run on it) after Add with `count`, or after Discard (0). Every row keeps its place. */
+export function answerRun(list: ScanList, run: ExtraRun, count: number): ScanList {
+  return answeredRun(run, count)
+    .slice(run.length)
+    .reduce(stepUp, takeRun(list, run.slice(count)));
+}
+
+/** SCAN-160 (d), SCAN-172 (a): the Foil tab moved one copy from row `from` to `to`: the last copy of the run on that row. */
+export function moveInRun(run: ExtraRun, from: RowKey, to: RowKey): ExtraRun {
+  const at = run.lastIndexOf(from);
+  return at < 0 ? run : run.map((k, i) => (i === at ? to : k));
+}
+
 /** What a picker answer does to the list (SCAN-053, SCAN-054). */
 export interface PickerOutcome {
   readonly list: ScanList;

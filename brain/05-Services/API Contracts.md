@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.103
+version: 1.104
 ---
 # API Contracts
 
@@ -1769,7 +1769,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.7.0 SCAN-001…132, 150…166, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610)
+## Camera card scan (as built: SPEC-020 0.8.0 SCAN-001…132, 150…172, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1807,7 +1807,20 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
   `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
-  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row.
+  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.104 only
+  with "Skipped." and "Removed."; the latter also when the list's Remove took the last row of the card in view.
+- **The same card back to back (SCAN-167 to SCAN-172, H-1780, v1.104):** no new storage or request. `SCAN_TUNING.extraCopyMs` 2000,
+  `extraCopiesMax` 3, `picture.resetTiles` 2 (*default, proposed*, not measured yet), read through the decider's `t` each time.
+  - `ScanDecider.extraCopy(now)` → `'starts' | 'runs' | 'pause' | 'wait'`: the screen asks it on every 'same-card' status; `starts`
+    begins the 2 s. `extraDue(now)`: they are over and the last look was sharp; `ScanLoop` asks after each look's picture check and
+    calls `ScanLoopHost.extraCopy()`. The screen adds one unmarked copy and calls `extraAdded(now)` (3 s, last card kept, no name
+    check). `stopExtra()`: no copy, count 0; `resetExtras()`: count 0 only; `extraCopies`, `extrasFull`: the count.
+  - A missed check or a blur starts the full scan beside the message (`lookBeside`); movement, another card read, or 0.8 s with no
+    card stop it. The count goes to 0 on `resetTiles` changed tiles over the hand's own, from look to look or twice from the
+    picture of the last extra copy.
+  - The pause after 3: `scan-extra-dialog.ts` `openExtraDialog(dialog, { name, count, max })` closes with the number to add (0:
+    Discard). `scan-list.ts`: `ExtraRun` = the copies' row keys, earliest first; `takeRun`, `runTop`, `answeredRun`, `answerRun`,
+    `moveInRun`. While it is open the kept list (SCAN-063) is not saved, so it still holds the copies.
 - **The last card (SCAN-028, SCAN-156, SCAN-158; v1.87):** `ScanDecider` remembers the last card (locked, chosen, or skipped in
   the picker) until 0.8 s of soft frames that show no card (`detailOf` under `emptyBelow`), another card is added, or Scan
   anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop
@@ -2001,5 +2014,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
+- v1.104 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
 
 History: [[API Contracts changelog]]
