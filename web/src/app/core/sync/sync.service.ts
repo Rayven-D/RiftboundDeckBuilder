@@ -48,6 +48,8 @@ export type AdapterLoader = () => Promise<{
   trades?: TradesRemote;
   /** SPEC-021 PRICE-112 (H-1513): the public price document's reader. */
   prices?: { read(): Promise<unknown> };
+  /** SPEC-021 PRICE-145 (H-1765): the stand-in list's reader. */
+  standIns?: { read(): Promise<unknown> };
 }>;
 
 /**
@@ -271,6 +273,12 @@ export class SyncService {
    */
   async readPriceDoc(): Promise<unknown> {
     const reader = (await this.adapters()).prices;
+    return reader ? reader.read() : null;
+  }
+
+  /** SPEC-021 PRICE-145 (H-1765): one read of `prices/standins`, for a signed-in user only; throws when it fails. */
+  async readStandInDoc(): Promise<unknown> {
+    const reader = (await this.adapters()).standIns;
     return reader ? reader.read() : null;
   }
 

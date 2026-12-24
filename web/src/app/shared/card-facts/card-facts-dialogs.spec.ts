@@ -232,6 +232,22 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     for (const r of results) expect(r).toEqual(BODY_LINES);
   });
 
+  it('SPEC-007 COLL-143 (a) / AC 105 (H-1765): the deck view, deck editor and Wishlist details have no Foil copies or Promo copies row, for a printing on the promo list', () => {
+    const doc = { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: ['OGN-001', 'OGN-012'] };
+    localStorage.setItem('riftPrices.standins', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      for (const render of [renderDeckView, renderEditor, renderWishlist]) {
+        const el = render(BODY_SPELL);
+        expect(factLines(el)).toEqual(BODY_LINES); // the details are there
+        expect(el.querySelector('.mark-row')).toBeNull();
+        expect(text(el)).not.toMatch(/Promo copies|Foil copies/);
+        TestBed.resetTestingModule();
+      }
+    } finally {
+      localStorage.removeItem('riftPrices.standins');
+    }
+  });
+
   it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (Deck detail, deck editor) shows no Keywords section', () => {
     const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
     for (const render of [renderDeckView, renderEditor]) {

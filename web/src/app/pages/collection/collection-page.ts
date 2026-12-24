@@ -193,7 +193,7 @@ import {
 } from '../../shared/collection/places-view';
 import { hasNonFoilVersion, hasPromoVersion, markCopiesIn } from '../../shared/collection/foil-option';
 import type { MarkName, MarkScope } from '../../core/copies/set-mark';
-import { PROMO_PRINTINGS } from '../../core/prices/promo-printings';
+import { StandInData } from '../../core/prices/stand-in-data';
 import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../shared/collection/place-rail';
 import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
@@ -508,8 +508,8 @@ export class CollectionPage {
   });
   /** SPEC-021 (H-1513): prices for this page (PRICE-112: asked for once the page shows). */
   protected readonly prices = inject(PriceData);
-  /** COLL-143: the printings that have a promo version (null = no list held). */
-  private readonly promoPrintings = inject(PROMO_PRINTINGS);
+  /** COLL-143, PRICE-146: holds the list of printings that have a promo version. */
+  private readonly standIns = inject(StandInData);
   // ---- COLL-141, COLL-142 (H-1733): with prices not shown (COLL-142 (g)) there are no price sorts, filter or chips.
   /** The Sort control's options. */
   protected readonly sorts = computed(() => (this.prices.shown() ? [...SORTS, ...PRICE_SORTS] : SORTS));
@@ -1366,6 +1366,7 @@ export class CollectionPage {
 
   protected openCard(entryId: string, historyToken: string | null = null): void {
     const promoShown = { base: '' };
+    this.standIns.want(); // PRICE-145: the card details need to know whether the Promo row shows
     const data: CardDialogData = {
       entryId,
       historyToken,
@@ -1776,7 +1777,7 @@ export class CollectionPage {
     if (shown.base !== base) shown.base = '';
     return this.markControl(entryId, 'promo', (p, cardKey, ck) => {
       const marks = this.loaded()?.ownership.collection?.cards[cardKey]?.marks?.[ck];
-      if (hasPromoVersion(p.printingId, this.promoPrintings()) || marks?.p || marks?.fp) shown.base = base;
+      if (hasPromoVersion(p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
       return shown.base === base;
     });
   }

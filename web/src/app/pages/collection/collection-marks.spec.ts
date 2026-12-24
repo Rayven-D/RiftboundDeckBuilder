@@ -1,18 +1,26 @@
 /**
  * SPEC-007 0.49 COLL-139, COLL-140, COLL-143, COLL-144, ACs 96, 104 to 106 (H-1765; RJ 2026-12-24: a promo control beside
  * the foil one, shown only for a printing that has a promo version or of which the user has a promo copy, and staying
- * while the dialog is open) on the rendered Collection page with the app's own stores. The list of printings with a promo
- * version is given here; the app has none yet.
+ * while the dialog is open) on the rendered Collection page with the app's own stores. A signed-in user; the stand-in
+ * list (`prices/standins`, PRICE-145, PRICE-146) is what `listed` gives its reader.
  */
-import { signal } from '@angular/core';
-import { PROMO_PRINTINGS } from '../../core/prices/promo-printings';
-import { ION, JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
-import { ALT, P, clearOverlays, markPage } from './testing/mark-page';
+import { TestBed } from '@angular/core/testing';
+import { StandInData } from '../../core/prices/stand-in-data';
+import { STAND_IN_READER } from '../../core/prices/stand-in-reader';
+import type { PlayableCard, Printing } from '../../core/decks/types';
+import { ION, ION_CATALOG, JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { ALT, P, clearOverlays, markPage as page } from './testing/mark-page';
 
-const listed = (...ids: string[]) => [{ provide: PROMO_PRINTINGS, useValue: signal(ids) }];
+const LIST = (...promo: string[]) => ({ schemaVersion: 1, enabled: true, s: {}, was: {}, promo });
+const reader = (read: () => Promise<unknown>) => [{ provide: STAND_IN_READER, useValue: read }];
+const listed = (...ids: string[]) => reader(async () => LIST(...ids));
 const BASE = `p:${P}`;
+const markPage = (o: Parameters<typeof page>[0]) => page({ signedIn: { showPrices: true }, ...o });
 
-afterEach(clearOverlays);
+afterEach(() => {
+  clearOverlays();
+  vi.restoreAllMocks();
+});
 
 describe('CollectionPage: which tiles show the mark controls (H-1765)', () => {
   it('COLL-139 (a), (b) / AC 96 (0.49): the Foil row shows on all four tiles of a printing, with the same numbers: f + fp of all copies', async () => {
@@ -94,18 +102,182 @@ describe('CollectionPage: the Promo row while the dialog is open (H-1765, COLL-1
     expect(t.reads('promo')).toBeNull();
   });
 
-  it('COLL-143 (b): a list that arrives while the dialog is open adds the row under the Foil row; one that goes again does not take it away', async () => {
-    const list = signal<readonly string[] | null>(null);
-    const t = await markPage({ card: { quantity: 1, byPrinting: { [P]: 1 } }, providers: [{ provide: PROMO_PRINTINGS, useValue: list }] });
+  it('COLL-143 (b) / AC 105: a list that arrives while the dialog is open adds the row under the Foil row and focus does not move; the list switched off does not take the row away', async () => {
+    let arrive: (doc: unknown) => void = () => undefined;
+    const t = await markPage({ card: { quantity: 1, byPrinting: { [P]: 1 } }, providers: reader(() => new Promise((r) => (arrive = r))) });
     await t.open(BASE);
     expect(t.reads('promo')).toBeNull();
-    list.set([P]);
+    t.q('.foil-more')!.focus();
+    arrive(LIST(P));
     await t.settle();
     expect(t.reads('promo')).toBe('0 of 1');
     expect(t.q('.foil-row')!.nextElementSibling).toBe(t.q('.promo-row'));
-    list.set(null);
+    expect(document.activeElement).toBe(t.q('.foil-more'));
+
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now + 25 * 60 * 60 * 1000);
+    TestBed.inject(StandInData).want();
+    arrive({ ...LIST(P), enabled: false });
     await t.settle();
+    expect(TestBed.inject(StandInData).promo()).toBeNull();
     expect(t.reads('promo')).toBe('0 of 1');
+    await t.close();
+    await t.open(BASE);
+    expect(t.reads('promo')).toBeNull();
+  });
+});
+
+describe('CollectionPage: the read of the stand-in list (H-1765, PRICE-145)', () => {
+  const one = { quantity: 1, byPrinting: { [P]: 1 } };
+
+  it('PRICE-145 / SPEC-021 AC 42: nothing is read until card details open; then once, also with the price switch off, and not again for the next dialogs', async () => {
+    const read = vi.fn(async () => LIST(P));
+    const t = await markPage({ card: one, signedIn: { showPrices: false }, providers: reader(read) });
+    expect(read).not.toHaveBeenCalled();
+    await t.open(BASE);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(t.reads('promo')).toBe('0 of 1');
+    expect(t.q('app-card-price')?.textContent ?? '').not.toContain('$');
+    await t.close();
+    await t.open(BASE);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('PRICE-145: a signed-out visitor\'s card details read nothing', async () => {
+    const read = vi.fn(async () => LIST(P));
+    const t = await page({ card: one, providers: reader(read) });
+    await t.open(BASE);
+    expect(read).not.toHaveBeenCalled();
+    expect(t.reads('promo')).toBeNull();
+  });
+});
+
+describe('CollectionPage: AC 105, which prints show the Promo row (H-1765, COLL-143 (b))', () => {
+  const TOKEN = 'baron pit';
+  const token: Pick<typeof ION_CATALOG, 'cards' | 'printings'> = {
+    cards: { [TOKEN]: { ...(ION_CATALOG.cards[ION] as PlayableCard), cardKey: TOKEN, name: 'Baron Pit', printingIds: ['UNL-T01'], defaultPrintingId: 'UNL-T01' } },
+    printings: { 'UNL-T01': { ...ION_CATALOG.printings[P], printingId: 'UNL-T01', cardKey: TOKEN, setCode: 'UNL', collectorNumber: 'T01', publicCode: 'UNL-T01' } },
+  };
+  const three = { quantity: 3, byPrinting: { [P]: 3 } };
+
+  it('AC 105: listed OGN-012 reads "0 of 3"; OGN-012a, not listed, has neither row; UNL-T01 (no price entry) has a Foil row only', async () => {
+    const t = await markPage({
+      card: { quantity: 4, byPrinting: { [P]: 3, [ALT]: 1 } },
+      cards: { [TOKEN]: { quantity: 1, byPrinting: { 'UNL-T01': 1 } } },
+      catalog: token,
+      providers: listed(P),
+    });
+    const rows = async (id: string) => {
+      await t.open(id);
+      const r = [t.reads('foil'), t.reads('promo'), document.querySelectorAll('mat-dialog-container .mark-row').length];
+      await t.close();
+      return r;
+    };
+    expect(await rows(BASE)).toEqual(['0 of 3', '0 of 3', 2]);
+    expect(await rows(`p:${ALT}`)).toEqual([null, null, 0]);
+    expect(await rows('p:UNL-T01')).toEqual(['0 of 1', null, 1]);
+  });
+
+  it('AC 105 / COLL-135 (l): OGN-012a not listed but marked promo: "1 of 1", $2.50, the tile\'s chip still "AA", told apart by the heading and the tile\'s name', async () => {
+    const t = await markPage({ card: { quantity: 1, byPrinting: { [ALT]: 1 }, marks: { [ALT]: { p: 1 } } }, providers: listed(P) });
+    const tile = t.page().querySelector<HTMLElement>(`[data-entry="p:${ALT}~p"]`)!;
+    expect(tile.closest('app-collection-tile')!.textContent).toContain('AA');
+    expect(tile.getAttribute('aria-label')).toContain(', promo');
+    await t.open(`p:${ALT}~p`);
+    expect([t.reads('foil'), t.reads('promo')]).toEqual([null, '1 of 1']);
+    expect(t.heading()).toMatch(/Promo/);
+    expect(t.q('app-card-price')!.textContent).toContain('$2.50');
+  });
+
+  it('AC 105 / PRICE-146, SPEC-021 AC 43: the list off, missing, unusable or failed: no Promo row, the Foil row as before; a promo mark the user has stays visible and editable', async () => {
+    const lists: (() => Promise<unknown>)[] = [
+      async () => ({ ...LIST(P), enabled: false }),
+      async () => null,
+      async () => ({ ...LIST(P), schemaVersion: 2 }),
+      async () => Promise.reject(new Error('offline')),
+    ];
+    for (const read of lists) {
+      const t = await markPage({ card: three, providers: reader(read) });
+      await t.open(BASE);
+      expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 3', null]);
+      TestBed.resetTestingModule();
+      clearOverlays();
+      const m = await markPage({ card: { ...three, marks: { [P]: { p: 1 } } }, providers: reader(read) });
+      expect(m.tiles()).toEqual([BASE, `${BASE}~p`]);
+      await m.open(`${BASE}~p`);
+      expect(m.reads('promo')).toBe('1 of 3');
+      m.press('promo', 1);
+      await m.settle();
+      expect(await m.marks()).toEqual({ [P]: { p: 2 } });
+      TestBed.resetTestingModule();
+      clearOverlays();
+    }
+  });
+
+  it('AC 105: a stand-in printing has the row only with a promo copy', async () => {
+    const id = 'SFD-R01';
+    const standIn = { ...ION_CATALOG.printings[P], printingId: id, setCode: 'SFD', collectorNumber: 'R01', publicCode: id, variant: { kind: 'promo', label: null, evidence: null } } as unknown as Printing;
+    for (const [marks, reads] of [[undefined, null], [{ [id]: { p: 1 } }, '1 of 1']] as const) {
+      const t = await markPage({ card: { quantity: 1, byPrinting: { [id]: 1 }, ...(marks ? { marks } : {}) }, catalog: { cards: {}, printings: { [id]: standIn } }, providers: listed(P) });
+      await t.open(t.tiles()[0]);
+      expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 1', reads]);
+      TestBed.resetTestingModule();
+      clearOverlays();
+    }
+  });
+
+  it('AC 105: copies with no printing follow the default printing: the row shows when OGN-012 is listed, and marks key u', async () => {
+    const t = await markPage({ card: { quantity: 1, byPrinting: {} }, providers: listed(P) });
+    await t.open(`u:${ION}`);
+    expect(t.reads('promo')).toBe('0 of 1');
+    t.press('promo', 1);
+    await t.settle();
+    expect(await t.marks()).toEqual({ u: { p: 1 } });
+  });
+
+  it('AC 105 (price): Master stays $3.70 with one OGN-012 copy marked promo; Foil + on its PROMO tile makes $4.40', async () => {
+    const t = await markPage({
+      card: { quantity: 4, byPrinting: { [P]: 3, [ALT]: 1 } },
+      cards: { [TOKEN]: { quantity: 1, byPrinting: { 'UNL-T01': 1 } } },
+      catalog: token,
+      providers: listed(P),
+    });
+    const total = () => t.page().querySelector('.header-total')!.textContent;
+    expect(total()).toContain('$3.70');
+    await t.open(BASE);
+    t.press('promo', 1);
+    await t.settle();
+    expect(total()).toContain('$3.70');
+    await t.close();
+    await t.open(`${BASE}~p`);
+    expect(t.q('app-card-price')!.textContent).toContain('$0.40');
+    t.press('foil', 1);
+    await t.settle();
+    expect(t.heading()).toContain('Promo foil');
+    expect(t.q('app-card-price')!.textContent).toContain('$1.10');
+    expect(total()).toContain('$4.40');
+  });
+
+  it('AC 105 / COLL-143 (a): no row for a missing printing or with unreadable folders, though listed and marked; in Select mode no dialog opens', async () => {
+    const gone = await markPage({ card: { quantity: 1, byPrinting: { 'OGN-005': 1 }, marks: { 'OGN-005': { p: 1 } } }, providers: listed('OGN-005') });
+    await gone.open(gone.tiles()[0]);
+    expect(gone.heading()).toContain('no longer found');
+    expect(gone.q('.mark-row')).toBeNull();
+    TestBed.resetTestingModule();
+    clearOverlays();
+
+    const unreadable = await markPage({ card: { ...three, marks: { [P]: { p: 1 } } }, foldersUnreadable: true, providers: listed(P) });
+    await unreadable.open(BASE);
+    expect(unreadable.heading()).toContain(P);
+    expect(unreadable.q('.mark-row')).toBeNull();
+    TestBed.resetTestingModule();
+    clearOverlays();
+
+    const select = await markPage({ card: three, providers: listed(P) });
+    select.page().querySelector<HTMLElement>('.select-button')!.click();
+    await select.settle();
+    await select.open(BASE);
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
   });
 });
 

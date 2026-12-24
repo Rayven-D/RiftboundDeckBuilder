@@ -842,6 +842,28 @@ describe('Friend space (SPEC-018, H-860)', () => {
     }
   });
 
+  it('SPEC-007 COLL-143 (a) / AC 105 (H-1765): the details on a friend\'s collection, deck and wishlist have no Foil copies or Promo copies row, for printings on the promo list', async () => {
+    const doc = { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: [pA, pB, pC] };
+    localStorage.setItem('riftPrices.standins', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      for (const [path, tile] of [
+        ['/friends/uB/collection', 'app-collection-tile button'],
+        [`/friends/uB/decks/${DECK}`, 'button.card-press'],
+        ['/friends/uB/wishlist', '.wish-cell app-wishlist-tile button'],
+      ] as const) {
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+        const h = await setup(path, { mine: true });
+        await press(h, el(h).querySelector<HTMLButtonElement>(tile)!);
+        expect(dlgTitle(), path).not.toBe('');
+        expect(overlay()!.querySelector('.mark-row'), path).toBeNull();
+        expect(txt(overlay()), path).not.toMatch(/Promo copies|Foil copies/);
+      }
+    } finally {
+      localStorage.removeItem('riftPrices.standins');
+    }
+  });
+
   it('FRND-071 AC 27: the friend deck list keeps opening the deck (deck tiles are links, no card details)', async () => {
     const h = await setup('/friends/uB/decks');
     expect(el(h).querySelector('button.card-press')).toBeNull();

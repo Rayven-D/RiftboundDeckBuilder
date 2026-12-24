@@ -1,5 +1,5 @@
 /** Tests only: the rendered Collection page with Ion Arc copies, for the Foil copies and Promo copies controls (H-1765). */
-import type { Provider } from '@angular/core';
+import { type Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -13,6 +13,7 @@ import { PRICE_ENV, PRICE_READER } from '../../../core/prices/price-notice';
 import { createBrowserStores } from '../../../core/storage/browser-stores';
 import { MemoryBackend } from '../../../core/storage/kv-backend';
 import { provideTestStores } from '../../../core/storage/testing/test-stores';
+import { SyncService } from '../../../core/sync/sync.service';
 import { provideOpenGate } from '../../../core/sync/testing/open-gate';
 import { ION, ION_CATALOG, ionFolders } from '../../../shared/deck-detail/copies-fixtures';
 import type { CollectionCard, StoredFolders, UserDeck } from '../../../shared/storage/records';
@@ -34,12 +35,29 @@ const DOC: TcgPriceDoc = {
   stats: { linked: 2, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
 };
 
-export async function markPage(o: { card: CollectionCard; url?: string; folders?: StoredFolders; decks?: UserDeck[]; providers?: Provider[] }) {
+interface MarkPage {
+  /** The Ion Arc copies. */
+  card: CollectionCard;
+  /** Other cards, with the catalog's extra cards and printings they need. */
+  cards?: Record<string, CollectionCard>;
+  catalog?: Pick<CollectionCatalogView, 'cards' | 'printings'>;
+  url?: string;
+  folders?: StoredFolders;
+  foldersUnreadable?: boolean;
+  decks?: UserDeck[];
+  /** A signed-in user with "Show TCGplayer prices" on (default) or off; absent = signed out. */
+  signedIn?: { showPrices: boolean };
+  providers?: Provider[];
+}
+
+export async function markPage(o: MarkPage) {
   const stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
-  await stores.raw.collection.save({ schemaVersion: 1, updatedAt: '2026-11-20T10:00:00.000Z', catalogVersion: 'test', cards: { [ION]: o.card } });
+  await stores.raw.collection.save({ schemaVersion: 1, updatedAt: '2026-11-20T10:00:00.000Z', catalogVersion: 'test', cards: { [ION]: o.card, ...o.cards } });
   await stores.raw.folders.save(o.folders ?? ionFolders({}));
   for (const d of o.decks ?? []) await stores.raw.decks.put(d);
-  const catalog = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }) as CatalogResult;
+  if (o.foldersUnreadable) stores.folders.load = () => Promise.reject(new Error('unreadable'));
+  const whole = { ...CATALOG, cards: { ...CATALOG.cards, ...o.catalog?.cards }, printings: { ...CATALOG.printings, ...o.catalog?.printings } };
+  const catalog = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: whole }) as CatalogResult;
   const kept = new Map<string, string>();
   TestBed.configureTestingModule({
     providers: [
@@ -53,6 +71,7 @@ export async function markPage(o: { card: CollectionCard; url?: string; folders?
       ...(o.providers ?? []),
     ],
   });
+  if (o.signedIn) Object.assign(TestBed.inject(SyncService), { signedIn: signal(true), showPrices: signal(o.signedIn.showPrices) });
   const h = await RouterTestingHarness.create(o.url ?? '/collection');
   const settle = async () => {
     for (let i = 0; i < 8; i++) {
@@ -67,6 +86,7 @@ export async function markPage(o: { card: CollectionCard; url?: string; folders?
     stores,
     settle,
     q,
+    page: () => h.routeNativeElement!,
     tiles: () => [...h.routeNativeElement!.querySelectorAll<HTMLElement>('[data-entry]')].map((t) => t.dataset['entry']!),
     open: async (entryId: string) => {
       h.routeNativeElement!.querySelector<HTMLElement>(`[data-entry="${entryId}"]`)!.click();

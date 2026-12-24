@@ -1,8 +1,8 @@
 /**
  * H-1765 (SPEC-007 0.49 COLL-143, COLL-144, AC 106): the Promo copies row in the Collection card dialog in a real browser,
  * on the real card snapshot, at 1440 and 390, dark and light. Data (invented counts): Wielder of Water OGN-055/298 (base)
- * ×3 with one promo copy, all in Card Inbox. The row shows because of that copy: the app holds no list of printings with
- * a promo version yet. Firebase blocked.
+ * ×3 with one promo copy, or unmarked and on the list of printings with a promo version (a cached `prices/standins`,
+ * SPEC-021 PRICE-145, PRICE-146), all in Card Inbox. Firebase blocked.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,7 +16,7 @@ const WATER = 'wielder of water';
 const W = 'OGN-055/298';
 const T = '2026-12-14T12:00:00.000Z';
 
-async function promoSeed(): Promise<Seed> {
+async function promoSeed(marked: boolean): Promise<Seed> {
   const snap = JSON.parse(readFileSync(resolve(__dirname, '../../data/cards.json'), 'utf8')) as { catalogVersion: string };
   const backend = new MemoryBackend();
   const now = Date.now();
@@ -26,19 +26,37 @@ async function promoSeed(): Promise<Seed> {
     schemaVersion: 1 as const,
     updatedAt: T,
     catalogVersion: snap.catalogVersion,
-    cards: { [WATER]: { quantity: 3, byPrinting: { [W]: 3 }, marks: { [W]: { p: 1 } } } },
+    cards: { [WATER]: { quantity: 3, byPrinting: { [W]: 3 }, ...(marked ? { marks: { [W]: { p: 1 } } } : {}) } },
   };
   await stores.raw.collection.save(collection);
   await stores.raw.folders.save({ schemaVersion: 1, updatedAt: T, folders: [], placements: {}, copiesMigratedAt: T });
-  return { entries: Object.fromEntries(backend.data), collection, decks: [] };
+  // The cached list: W is on it only when no copy is marked, so each test sees one reason for the row.
+  const list = { readAt: now, doc: { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: marked ? [] : [W] } };
+  return { entries: { ...Object.fromEntries(backend.data), 'riftPrices.standins': JSON.stringify(list) }, collection, decks: [] };
 }
 
 let seed: Seed;
+let listedSeed: Seed;
 test.beforeAll(async () => {
-  seed = await promoSeed();
+  seed = await promoSeed(true);
+  listedSeed = await promoSeed(false);
 });
 
 const marks = (page: Page) => page.evaluate(([k, c]) => JSON.parse(localStorage.getItem(k) ?? 'null').cards[c].marks ?? null, [COLLECTION_KEY, WATER] as const);
+
+test('SPEC-007 COLL-143 (b), AC 105 / SPEC-021 PRICE-145 (1440): a printing on the cached list has the row with no promo copy; + marks one', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedStorage(page, listedSeed);
+  await page.goto('/collection');
+  await page.locator(`button.tile[data-entry="p:${W}"]`).click({ timeout: 20_000 });
+  const promo = page.locator('mat-dialog-container').getByRole('group', { name: `Promo copies of ${W}` });
+  await expect(promo.getByRole('textbox')).toHaveValue('0');
+  await promo.getByRole('button', { name: 'More promo copies' }).click();
+  await expect.poll(() => marks(page)).toEqual({ [W]: { p: 1 } });
+});
 
 for (const [label, size] of [['1440', { width: 1440, height: 900 }], ['390', { width: 390, height: 844 }]] as const) {
   for (const colorScheme of ['dark', 'light'] as const) {

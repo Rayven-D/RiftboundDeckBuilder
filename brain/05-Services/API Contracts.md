@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.106
+version: 1.107
 ---
 # API Contracts
 
@@ -1297,8 +1297,14 @@ independent marks set by one operation, `setMark` (was `setFoil`, foil only).
   promo)` (COLL-143: on the list; false without one; for the row and the scan screen), `markCopiesIn(places, selection,
   cardKey, ck, mark, readOnlyDeck?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
   `doc` only while prices are shown (`PriceData.shown()`).
-- **List of printings with a promo version:** the token `PROMO_PRINTINGS` (`core/prices/promo-printings.ts`), a
-  `Signal<readonly string[] | null>`; null for now. Its source, `prices/standins` field `promo`, is not read yet.
+- **The stand-in list in the browser (v1.107; SPEC-021 PRICE-145, PRICE-146, SPEC-001 CARD-092):** `StandInData`
+  (`core/prices/stand-in-data.ts`), one for the whole app. `want()`: reads `prices/standins` through
+  `SyncService.readStandInDoc()` for a signed-in user only, whatever the price switch says: at most once per 24 hours per
+  browser, 1 hour after a missing document, 5 minutes after a failed read (the cached list stays). `doc()`: the
+  `StandInDoc | null` (`readStandInDoc`, null when missing or unusable; `enabled` false when off). `promo()`: the ids
+  for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
+  `{ readAt, doc }`, kept through sign-out as the price document's. Asked for only when a Collection card dialog opens;
+  the early re-read and the other screens are H-1764. Tests replace the read with `STAND_IN_READER`.
 - **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
   `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
   row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
@@ -2044,7 +2050,8 @@ Oldest first; the 3 newest entries stay here.
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
 - v1.104 (2026-12-24, H-1733): no endpoint, document or rules change. New subsection "Collection price sorts and price filter" under "Card search and filters": two price sorts, the price range and toggle with their URL keys, `app-card-search` inputs `price` / outputs `priceChange`, `cleared`, the price chip on Collection tiles (SPEC-007 0.48, SPEC-021 0.2.9).
-- v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`, `PROMO_PRINTINGS`; `hasNonFoilVersion` by SPEC-007 0.49.
+- v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`; `hasNonFoilVersion` by SPEC-007 0.49.
 - v1.106 (2026-12-24, H-1763): new document `prices/standins` (`StandInDoc`, `shared/stand-ins.ts`) written by `syncTcgPrices` in one transaction with `prices/tcgplayer`, whose shape and content do not change; signed-in `get` only. New section "Stand-in list". The run skips only when both documents are current; a fault in the stand-in step leaves the list as stored and never stops the prices.
+- v1.107 (2026-12-24, H-1765): no document or rules change. The app reads `prices/standins`: `StandInData`, `SyncService.readStandInDoc`, browser cache `riftPrices.standins` (section "In-app foil marking").
 
 History: [[API Contracts changelog]]

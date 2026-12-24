@@ -56,6 +56,7 @@ import {
   type ClaimUsernameRequest,
 } from '@shared/username';
 import { DELETE_SOCIAL_DATA } from '@shared/friends';
+import { STAND_IN_DOC_PATH } from '@shared/stand-ins';
 import { TCG_PRICE_DOC_PATH } from '@shared/tcg-prices';
 import type { FriendsRemote } from '../../../shared/friends/friends';
 import { FirestoreFriendsRemote } from './friends-adapter';
@@ -119,7 +120,7 @@ const RECENT_SIGN_IN_MS = 5 * 60_000;
 export function createFirebaseAdapters(
   config: FirebaseWebConfig,
   providers: readonly AuthProviderId[],
-): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote; prices: PriceReader } {
+): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote; prices: PriceReader; standIns: PriceReader } {
   const app = initializeApp({
     apiKey: config.apiKey,
     authDomain: config.authDomain,
@@ -168,10 +169,15 @@ export function createFirebaseAdapters(
       const snap = await getDoc(doc(db, TCG_PRICE_DOC_PATH));
       return snap.exists() ? snap.data() : null;
     } },
+    // SPEC-021 PRICE-143, PRICE-145 (H-1765): one `get` of the stand-in list (the rules want a signed-in user).
+    standIns: { read: async () => {
+      const snap = await getDoc(doc(db, STAND_IN_DOC_PATH));
+      return snap.exists() ? snap.data() : null;
+    } },
   };
 }
 
-/** SPEC-021 PRICE-112 (H-1513): reads `prices/tcgplayer` (public, signed in or not). Throws when the read fails. */
+/** SPEC-021 PRICE-112, PRICE-145: reads one document under `prices/`; null when there is none. Throws when the read fails. */
 export interface PriceReader {
   read(): Promise<unknown>;
 }
