@@ -835,3 +835,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | ADR-0017 + Riot API gaps note (PR #275) | riftbound-researcher, main session | Sonnet, by Opus 5.6 | PASS | try 3 | docs, over-claim | L-001, L-011, L-014 |
 | 2026-12-24 | H-1780 (spec) | spec-writer | Sonnet, by Opus 5.6 | FAIL | try 1 | spec-drift, traceability | L-001, L-003, L-011, L-014, L-033 |
 | 2026-12-24 | H-1780 (spec) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 2 | — | L-001, L-003, L-011 |
+| 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | FAIL | try 3 | spec-drift, a11y | L-001, L-003, L-011 |
+| 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 4 | — | L-001, L-003, L-011 |
