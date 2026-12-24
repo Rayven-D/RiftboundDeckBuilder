@@ -806,3 +806,19 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-23 | H-1710 | builder | caller | PASS | try 3 | — | — |
 | 2026-12-23 | H-1720 | spec-writer | sonnet | FAIL | try 1 | docs | L-011 |
 | 2026-12-23 | H-1720 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 1 | pins, spec-drift, docs, over-claim | L-001, L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 2 | spec-drift, docs, over-claim | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 4 | docs | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | PASS | try 5 | — | — |
+| 2026-12-23 | H-1641 | builder | opus | FAIL | try 1 | spec-drift, traceability, test-fail | L-007, L-020, L-002 |
+| 2026-12-23 | H-1641 | builder | opus | PASS | try 2 | — | L-033, L-020 |
+| 2026-12-23 | H-1651 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1652 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1655 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1656 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1658 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1641 | builder | opus | FAIL | try 3 | pins, test-fail | L-001 |
+| 2026-12-23 | H-1641 | builder | opus | PASS | try 4 | — | L-001, L-020, L-035 |
+| 2026-12-23 | H-1725 | builder | opus | PASS | try 1 | — | L-001 |
+| 2026-12-23 | H-1726 | builder | opus | PASS | try 1 | — | L-020, L-035 |

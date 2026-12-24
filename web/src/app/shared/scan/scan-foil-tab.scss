@@ -1,0 +1,185 @@
+// SPEC-020 0.7.0 SCAN-160, SCAN-165 (H-1641): the scan screen's Foil tab, a part of the scan screen's styles kept in its
+// own sheet so each stays under the component style budget (H-1655, as scan-list.scss).
+// ---------------------------------------------------------------- the Foil tab (SPEC-020 0.7.0 SCAN-160, SCAN-165; H-1641)
+// Brief H-1640 §1 (RJ Q65): the tab grows out of the strip's top edge at its right end, in the strip's own fill; the
+// rainbow shimmer runs on its outside edges (top, left, right) only; the edge on the strip has no border. Out of flow: the
+// strip, the slot and the guide box never move (SCAN-160 (c)).
+.strip-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+}
+
+.foil-tab {
+  // RJ Q65 (brief H-1640 §1.4): the border's shimmer, from the FOIL chip's gold through peach, lilac and sky back to gold
+  // (the loop has no jump); the same in both themes.
+  --foil-shimmer: linear-gradient(100deg, var(--color-variant-foil) 0%, #f39f86 25%, #c39bd3 50%, #7fd8f0 75%, var(--color-variant-foil) 100%);
+  position: absolute;
+  right: var(--radius-lg); // on the strip's straight top edge, not its rounded corner (brief §1.2, SCAN-160 (c))
+  bottom: calc(100% - 1px); // over the strip's 1 px top border
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 2px 2px 0; // the 2 px border, drawn by ::before (no border at the bottom)
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--scan-strip-bg);
+  box-shadow: 0 1px 0 rgb(16 19 22); // the 1 px over the strip's top line: no seam
+  white-space: nowrap;
+  pointer-events: auto; // the strip and the slot take no taps (SCAN-160 (c): the tab's whole area is its hit area)
+
+  // The 2 px shimmer: a gradient cut to a ring by a mask, so it never sits under the translucent fill (brief §1.4).
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px 2px 0;
+    border-radius: inherit;
+    background: var(--foil-shimmer) 0 0 / 300% 100%;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: foil-shimmer 3s linear infinite; // a slow drift, far under 3 changes a second (SCAN-165 (e))
+    pointer-events: none;
+  }
+
+  // The hit area reaches 4 px into the strip's top edge: 44 px high (SCAN-160 (c), SCAN-165 (a)).
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none; // the same colours, still (SCAN-160 (b))
+    }
+  }
+
+  @media (forced-colors: active) {
+    padding: 1px 1px 0;
+    background: Canvas;
+    box-shadow: 0 1px 0 Canvas;
+    border: 1px solid CanvasText;
+    border-bottom: 0;
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+@keyframes foil-shimmer {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+// SCAN-165 (e): a short fade when the tab comes without a strip entrance; with one it rises with the strip. The fade is the
+// tab's own first animation, so it runs once as the tab is made; the entrance is added after it in the list, so a strip
+// entrance ending (its class removed) leaves the finished fade as it is and nothing plays again. (A CSS animation, not
+// `animate.enter`: that instruction would add about 1 kB to the initial bundle, H-1655.)
+.foil-tab {
+  animation: foil-tab-fade var(--dur-fast) var(--ease-out) backwards;
+}
+.foil-tab.strip--in {
+  animation:
+    foil-tab-fade var(--dur-fast) var(--ease-out) backwards,
+    strip-in var(--dur-med) var(--ease-enter) backwards;
+}
+.foil-tab.strip--in-again {
+  animation:
+    foil-tab-fade var(--dur-fast) var(--ease-out) backwards,
+    strip-in-again var(--dur-med) var(--ease-enter) backwards;
+}
+.foil-tab--out {
+  animation: foil-tab-fade var(--dur-fast) var(--ease-out) reverse both;
+}
+@keyframes foil-tab-fade {
+  from {
+    opacity: 0;
+  }
+}
+// The strip's entrance frames (scan-screen.scss) again: Angular scopes a keyframes name to the sheet that defines it.
+@keyframes strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+@keyframes strip-in-again {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .foil-tab,
+  .foil-tab.strip--in,
+  .foil-tab.strip--in-again,
+  .foil-tab--out {
+    animation: none;
+  }
+}
+
+// The app's checkbox, coloured for the dark camera chrome in both themes (brief §1.5); the whole tab is its hit area.
+.foil-check {
+  --mat-checkbox-label-text-color: var(--scan-on-video);
+  --mat-checkbox-label-text-size: 16px;
+  --mat-checkbox-label-text-weight: 600;
+  --mat-checkbox-label-text-line-height: 20px;
+  --mat-checkbox-unselected-icon-color: var(--scan-on-video);
+  --mat-checkbox-unselected-hover-icon-color: var(--scan-on-video);
+  --mat-checkbox-unselected-focus-icon-color: var(--scan-on-video);
+  --mat-checkbox-unselected-pressed-icon-color: var(--scan-on-video);
+  --mat-checkbox-selected-icon-color: var(--scan-accent);
+  --mat-checkbox-selected-hover-icon-color: var(--scan-accent);
+  --mat-checkbox-selected-focus-icon-color: var(--scan-accent);
+  --mat-checkbox-selected-pressed-icon-color: var(--scan-accent);
+  --mat-checkbox-selected-checkmark-color: #042f2e;
+  --mat-checkbox-unselected-hover-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-unselected-focus-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-unselected-pressed-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-selected-hover-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-selected-focus-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-selected-pressed-state-layer-color: var(--scan-on-video);
+  --mat-checkbox-state-layer-size: 36px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100%;
+  padding: 0 var(--space-3) 0 0;
+  border-radius: 9px;
+
+  // SCAN-165 (a): the focus ring inside the tab (2 px white, offset −5 px, 9 px radius), never on the shimmer.
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--scan-on-video);
+    outline-offset: -3px;
+  }
+
+  @media (forced-colors: active) {
+    &:has(input:focus-visible) {
+      outline-color: Highlight;
+    }
+  }
+}
+
+// SCAN-160 (b) (brief H-1640 §1.5): the checkbox's label fills the tab, so the whole tab is its hit area. The label is
+// Material's own markup, so it is reached with ::ng-deep (moved here from styles.scss, H-1655).
+.foil-check ::ng-deep {
+  .mdc-form-field {
+    height: 100%;
+  }
+  .mdc-label {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-right: var(--space-3);
+    cursor: pointer;
+  }
+}

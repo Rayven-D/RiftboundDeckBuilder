@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.102
+version: 1.103
 ---
 # API Contracts
 
@@ -1114,7 +1114,7 @@ Not an endpoint. Pure, no catalog in the parser.
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
 
-## Foil and promo marks (SPEC-003 0.38 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
+## Foil and promo marks (SPEC-003 0.39 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
 
 RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
 it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
@@ -1240,6 +1240,41 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
   `{ q: 9, m: { f: 5, p: 1, fp: 3 } }`.
 - **Friend view:** `readFriendViewInput` builds counts only, so `m`, a placement's `m` and a deck's `copyMarks` never
   reach `getFriendView`'s response (FRND-062; emulator test `FRND-062 v0.3.4 / AC 29`).
+
+## In-app foil marking (SPEC-003 0.39 IMP-083 (m), IMP-084 (c), (d); SPEC-007 0.47 COLL-139, COLL-140; SPEC-020 0.7.0 SCAN-160…166; SPEC-005 0.49 OWN-173; SPEC-021 0.2.8 PRICE-031, PRICE-033, PRICE-061; H-1640, H-1641; v1.103)
+
+RJ 2026-12-23: "Yes, add a foil option to the card dialog. A user can mark any number of their copies of a card as
+foiled."; "Only show it if that specific card print has a non foil version"; "But they'll still count as the named card
+in decks"; scan Q63 to Q67 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
+*default, proposed* (the specs' Open questions). No endpoint, no new document, no new field, no `firestore.rules` change.
+
+- **Engine (`core/copies/set-foil.ts`, pure):** `FoilScope = { kind: 'master' } | { kind: 'decks' } | PlaceRef`.
+  `foilPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox, folders in folder order, then
+  writable decks in Decks list order; In decks: those decks; a place: itself). A deck the app can only read
+  (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count. `foilCount(input, cardKey, ck,
+  scope) → { foil, max }` (`max` = unmarked + foil copies; promo `p` / `fp` never counted). `planSetFoil(input,
+  cardKey, ck, scope, n, now) → FoilPlan | null | 'refused'`: refused for a non-integer, `n < 0` or `n > max`; null when
+  `n` = foil now; else `{ collection, folders | null, decks[], before, after, max }`. A raise marks unmarked copies in
+  place order, a lowering unmarks foil copies in reverse order (IMP-083 (m2)); no copy moves; the collection's
+  `marks[ck].f` changes by the total (Card Inbox's marks are the remainder, COPY-108); folder placements change
+  `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks included).
+- **Service:** `Copies.setFoil(cardKey, ck, scope, n) → Promise<{ foil, max } | 'unavailable' | 'refused'>`. One write
+  set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every changed card,
+  placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never through
+  `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
+  `'unavailable'` when the folders record can't be read (COPY-026).
+- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` adds `foil?(entryId) → FoilControl | null`
+  (`{ count, max, printingLabel }`, null = no control), `onSetFoil?(entryId, n) → Promise<void>` and
+  `shownHere?(entryId) → boolean` (the dialog switches in place between `p:<id>` and `p:<id>~f` when its tile goes).
+  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry decides by `n`;
+  else base only), `foilCopiesIn(places, selection, cardKey, ck, readOnlyDeck?)`, `typedFoil(text, max)`, `FOIL_TEXT`.
+  The Collection page passes `doc` only while prices are shown (`PriceData.shown()`).
+- **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
+  `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
+  row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
+  read as before). `ScannedRow.foil?` for the review; `listToImport` adds `marks[id].f = n` for a foil line.
+- **Deck figures:** `deckOwnership`, the pools, availability, tiles, Fill and every deck price ignore marks (OWN-173);
+  a test proves `deckOwnership` never reads `marks`.
 
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
@@ -1734,7 +1769,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.6.5 SCAN-001…132, 150…159, with the prices of SCAN-108; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610)
+## Camera card scan (as built: SPEC-020 0.7.0 SCAN-001…132, 150…166, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1950,7 +1985,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.7 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.8 PRICE-001…025, PRICE-031, PRICE-033, PRICE-061, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * *` in `UTC`, every day at 21:00 UTC (PRICE-010; daily since v1.99, H-1620), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
 - **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
@@ -2283,3 +2318,4 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - v1.100 (2026-12-23, H-1607): "The last card": no partial-code question over the last card lying unmoved, and a Skip of a question that opened over it keeps it the last card (SPEC-020 0.6.3 SCAN-028 (c) to (e), AC 168; "Camera card scan" moves from SPEC-020 0.6.2 to 0.6.3, which describes this build).
 - v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
+- v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).

@@ -50,6 +50,7 @@ import {
   CardDialog,
   CardDialogData,
   CardDialogResult,
+  FoilControl,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
@@ -168,6 +169,8 @@ import {
   useForDecksNotice,
   type DeckBand,
 } from '../../shared/collection/places-view';
+import { foilCopiesIn, hasNonFoilVersion } from '../../shared/collection/foil-option';
+import type { FoilScope } from '../../core/copies/set-foil';
 import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../shared/collection/place-rail';
 import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
@@ -1283,6 +1286,10 @@ export class CollectionPage {
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
       // SPEC-007 0.28 COLL-128 (H-1029): the Tags section, for the clicked entry's own tag target.
       tags: this.cardTags,
+      // SPEC-007 0.47 COLL-139, COLL-140 (H-1641): the Foil copies control.
+      foil: (id) => this.foilControl(id),
+      onSetFoil: (id, n) => this.setFoil(id, n),
+      shownHere: (id) => this.placeTilesAll().some((t) => t.entryId === id),
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
       data,
@@ -1642,6 +1649,43 @@ export class CollectionPage {
         this.unavailable();
       }
     });
+  }
+
+  /**
+   * SPEC-007 0.47 COLL-139 (a), (b), (g), COLL-140 (H-1641): the Foil copies control for a tile, or null where it is
+   * hidden: a PROMO or PROMO foil tile, a print with no non-foil version (the held price document's Normal price while
+   * prices are shown, else the variant kind), or the data unreadable (the collection, or the folders: nothing can be
+   * written then, COPY-026; builder reading). Copy key `u` follows the card's default printing (IMP-083 (m6)).
+   */
+  private foilControl(entryId: string): FoilControl | null {
+    const loaded = this.loaded();
+    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    if (!loaded || !tile || loaded.folders === null || this.phase() !== 'ready') return null;
+    if (tile.mark === 'p' || tile.mark === 'fp') return null;
+    const catalog = loaded.ownership.catalog;
+    const ck = copyKeyOf(entryId);
+    const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
+    if (!hasNonFoilVersion(printing, this.prices.shown() ? this.prices.doc() : null)) return null;
+    const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
+    const c = foilCopiesIn(loaded.places, this.place(), tile.cardKey, ck, readOnly);
+    if (c.max < 1) return null;
+    return { count: c.count, max: c.max, printingLabel: tile.printingLabel };
+  }
+
+  /** COLL-139 (c), (d): one `setFoil` over the place in view (Master: every place), saved at once, no notice. */
+  private async setFoil(entryId: string, n: number): Promise<void> {
+    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    if (!tile) return;
+    const sel = this.place();
+    const scope: FoilScope = sel.kind === 'master' || sel.kind === 'decks' ? sel : sel.kind === 'none' ? NONE : { kind: 'folder', folderId: sel.folderId };
+    let r;
+    try {
+      r = await this.copies.setFoil(tile.cardKey, copyKeyOf(entryId), scope, n);
+    } catch {
+      r = 'unavailable' as const;
+    }
+    if (r === 'unavailable') return this.unavailable();
+    await this.load(false); // the dialog follows the new tiles before it reads them again
   }
 
   /** COLL-116: the card dialog's place block and sections for an entry. */

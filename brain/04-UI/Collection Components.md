@@ -190,6 +190,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 `--font-size-sm`, weight 600, `--color-text-muted`, margin-bottom `--space-2`):
 
 1. **Printing line** (no heading): `<p class="printing">` at `--font-size-lg`, weight 600, `--color-text`.
+   - **Foil copies row (H-1641, [[My Collection]] 0.47 COLL-139, [[H-1640 Foil Marking Brief]] §3):** the last row of the heading block, above the place block: label "Foil copies", then `−` / a 5ch digits-only box / `+` and "of <m>" (group "Foil copies of <printing>"; buttons "Fewer foil copies" / "More foil copies", `disabledInteractive` at the ends). Hidden (not rendered) on a promo tile, a print with no non-foil version (COLL-140) or with nothing to mark. A change saves at once and announces "Foil copies: n of m"; the dialog switches in place between the unmarked and the FOIL tile when the one shown goes.
    - Copy: `OGN-007a Showcase · 3 copies` · `OGN-007 · 1 copy` · `Printing not specified · 3 copies` · `Printing no longer found: OGN-005 · 1 copy`.
    - Excluded copies: no line (removed in v0.44, H-1421; the tag chip and the Where row say it).
 2. **All printings** (only when the card has ≥ 2 entries): heading `You own 6 across all printings`, then `<ul>` of rows in set order.

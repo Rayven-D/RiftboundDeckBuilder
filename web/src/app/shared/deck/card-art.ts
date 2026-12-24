@@ -31,7 +31,7 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
     >
       @if (ribbon(); as r) {
         <!-- COLL-135: AA / ON / SIG / ULT / SP chip, decorative; the accessible name of the host keeps "Alt art" / "Overnumbered". -->
-        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" aria-hidden="true">{{ r.text }}</span>
+        <span class="ribbon" [class]="'ribbon ribbon--' + r.kind" [class.ribbon--badge]="badge()" [class.ribbon--compact]="compact()" aria-hidden="true">{{ r.text }}</span>
       }
       @if (shownUrl(); as url) {
         <img
@@ -127,6 +127,22 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
       }
       .ribbon--badge {
         bottom: calc(var(--count-badge-lift, 0px) + 34px);
+      }
+    }
+    /* SPEC-020 0.7.0 SCAN-161 (a) (H-1641, brief H-1640 §2.3): on the scan list's small thumbnails (40 px, 32 px at
+       22.5rem and narrower) the chip is centred, 2 px above the art's bottom edge (no badge on that art). */
+    .ribbon.ribbon--compact {
+      right: auto;
+      bottom: 2px;
+      left: 50%;
+      padding: 0 4px;
+      transform: translateX(-50%);
+    }
+    @media (max-width: 22.5rem) {
+      .ribbon.ribbon--compact {
+        height: 16px;
+        padding: 0 3px;
+        font-size: 10px;
       }
     }
     .ribbon--aa {
@@ -256,6 +272,8 @@ export class CardArt {
   readonly badge = input(false, { transform: booleanAttribute });
   /** COLL-135 (l) (H-1514): a Collection mark tile's kind (FOIL / PROMO chip, last in the precedence); null elsewhere. */
   readonly mark = input<'f' | 'p' | 'fp' | null | undefined>(null);
+  /** SCAN-161 (a) (H-1641): the scan list's compact chip placement (small thumbnails, no badge on the art). */
+  readonly compact = input(false, { transform: booleanAttribute });
   protected readonly ribbon = computed(() => {
     const key = variantChipKey(this.recordTypes(), this.variant(), this.mark());
     return key ? { kind: key, text: VARIANT_CHIP_TEXT[key] } : null;

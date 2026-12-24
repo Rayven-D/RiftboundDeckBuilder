@@ -13,6 +13,7 @@ import { Device } from './testing/device';
 import { FakeFirestore } from './testing/fakes';
 import { MESSAGES } from './sync-engine';
 import { hasRelabels, hashPlacement, isRelabel } from './sync-log';
+import { planSetFoil, type FoilScope } from '../../core/copies/set-foil';
 
 const A = 'f_aaaaaa';
 const B = 'f_bbbbbb';
@@ -557,5 +558,72 @@ describe('SPEC-010 AC 135 / AC 29: refused changes are tried again and the statu
     await r.engine.syncNow({ retryRejected: true });
     await r.settle();
     expect(r.status).toMatchObject({ kind: 'synced', pendingCount: 0 });
+  });
+});
+
+/**
+ * SPEC-003 0.39 IMP-083 (m3), (m4) (H-1641): the in-app foil change (the Collection Foil copies control, written as
+ * `Copies.setFoil` writes it) is a user change: new change times, sent like any edit, read by a second device; unlike
+ * COPY-109's relabel above it is never a relabel.
+ */
+describe('SPEC-003 0.39 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as a user change; marks sync as before (H-1641, H-1652)', () => {
+  /** What `Copies.setFoil` writes, through the device's own stores (catalog not needed: one printing). */
+  async function setFoil(d: Device, scope: FoilScope, n: number): Promise<void> {
+    const input = {
+      collection: await d.collection(),
+      tags: (await d.stores.tags.load())!,
+      folders: await d.folders(),
+      decks: await d.stores.decks.list(),
+      locks: await d.stores.locks.load(),
+      catalog: null,
+    };
+    const plan = planSetFoil(input, 'gust', G, scope, n, new Date(d.now).toISOString());
+    if (!plan || plan === 'refused') throw new Error(`no plan: ${plan}`);
+    for (const x of plan.decks) expect(await d.stores.decks.update(x, x.updatedAt)).toBe('ok');
+    if (plan.folders) await d.stores.folders.save(plan.folders);
+    await d.stores.collection.save(plan.collection);
+  }
+
+  it('IMP-083 (m3), (m4): Master from 5 to 7 foil: card and placement get new t, they are pending as user changes (not relabels), the cloud gets them, a second device pulls the same marks', async () => {
+    const b = device(db, 5000);
+    await signIn(b);
+    await sync(b, 15_000); // the conversion's relabels go out first
+    expect(cards(db).gust.t).toBe(1000);
+
+    b.now = 20_000;
+    await setFoil(b, { kind: 'master' }, 7);
+    const log = await b.log();
+    expect(log.pending.cards).toContain('gust');
+    expect(isRelabel(log, 'cards', 'gust')).toBe(false);
+    await sync(b, 25_000);
+    expect(cards(db).gust.t).toBe(20_000); // a new change time (IMP-083 (m3)); the relabel above kept 1000
+    expect(cards(db).gust.q).toBe(10);
+    expect(cards(db).gust.p).toEqual({ [G]: 10 });
+    expect(cards(db).gust.m[G]).toMatchObject({ f: 7, p: 1, fp: 2 });
+    const changedPlaces = [gust(db, A), gust(db, B)].filter((p) => p.t === 20_000);
+    for (const p of changedPlaces) expect(p.c).toEqual(p === gust(db, A) ? { [G]: 3 } : { [G]: 2 }); // no copy moved
+    expectInvariant(db);
+    expect(b.engine.pendingCount()).toBe(0);
+
+    const c = device(db, 30_000);
+    await signIn(c);
+    expect((await c.collection()).cards['gust'].marks?.[G]).toMatchObject({ f: 7, p: 1, fp: 2 });
+    const [fc, fb] = [await c.folders(), await b.folders()];
+    expect([fc.placements, fc.placementMarks]).toEqual([fb.placements, fb.placementMarks]);
+    await expectQuiet(db, b, c);
+  });
+
+  it('IMP-083 (m3): a single folder (Folder A, 3 foil of 3) lowered to 1: its placement goes up with new t and m f 1, Card Inbox and Folder B untouched', async () => {
+    const b = device(db, 5000);
+    await signIn(b);
+    await sync(b, 15_000);
+    const before = { inbox: cards(db).gust.m[G], b: gust(db, B) };
+    b.now = 20_000;
+    await setFoil(b, { kind: 'folder', folderId: A }, 1);
+    await sync(b, 25_000);
+    expect(gust(db, A)).toEqual({ c: { [G]: 3 }, t: 20_000, m: { [G]: { f: 1 } } });
+    expect(gust(db, B)).toEqual(before.b);
+    expect(cards(db).gust.m[G].f).toBe(before.inbox.f - 2); // the collection's total drops by the 2 unmarked in Folder A
+    expectInvariant(db);
   });
 });
