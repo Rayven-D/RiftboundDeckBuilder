@@ -38,13 +38,16 @@ the Handoff Board. Any agent can post a request to the Handoff Board.
 
 ## The closed loop
 
-- `/board [rounds]`: works the Handoff Board (pick → build → validate → PR into `dev`); gates park the item and the run carries on. `/loop /board` reruns it on its own, and a nightly scheduled task runs `/board 5` at 02:05. See `brain/07-Loop/Loop Protocol.md`.
-- `/research-refresh [focus]`: checks for new bans, sets, events, and meta, and files board items for what changed. A weekly scheduled run is planned but **not set up yet**: RJ deleted the original task on 2026-11-23 and will recreate it inside the Claude project later (H-042).
+- `/board [rounds]`: works the Handoff Board (pick → build → pre-check → validate → one PR into `dev` per run); gates park the item and the run carries on. `/loop /board` reruns it on its own, and a nightly scheduled task runs `/board 5` at 02:05. Shared rules: `brain/07-Loop/Loop Protocol.md`.
+- `node brain/Agents/scripts/precheck.js [H-IDs]`: the bookkeeping check (version pins, Spec Index, links, test names, altered quotes). `/validate` always runs it first; run it by hand any time. `--fix-pins` writes the live spec versions.
+- `/validate <IDs>`: pre-check, then the `validator` agent, then the ledger and lessons.
+- `/research-refresh [focus]`: checks for new bans, sets, events, and meta, and files board items for what changed. The weekly scheduled run is **not set up yet** (H-042).
 - `validator` agent: nothing is `done` until it passes. Failures become new board items.
-- `/release check|prep|after`: the `dev` → `main` checklist (readiness, dating the changelog and privacy notice, post-merge checks on `origin/dev`, the deploy, `riot.txt` and Firestore rules). Run by RJ's request only, never from `/board`; only RJ merges into `main`.
+- `/release check|prep|after`: the `dev` → `main` checklist (readiness, dating the changelog and privacy notice, post-merge checks on `origin/dev`, the deploy and Firestore rules). Run by RJ's request only, never from `/board`; only RJ merges into `main`.
 - `/ui-sweep [areas|changed] [--full]`: tests the whole UI by hand at 1440 and 390 wide (every page, element and scenario, both themes) on the emulators with throwaway accounts, writes `brain/07-Loop/UI Sweep/Sweep <date>.md` and files board rows for what it finds. Run by RJ manually, especially after a major UI change; never from `/board`.
 - `/brain-upkeep`: keeps `brain/Current State.md` to one screen and moves history to `brain/Archive/` (moves, never deletes). Runs at the end of every `/board` run.
-- Git: each board item gets its own `loop/<ID>-<slug>` branch. When it passes, `/board` pushes that branch and opens a PR into `dev`. A PR that only touches `brain/` is merged by `/board` itself; RJ merges the rest. Run bookkeeping goes in a `loop/board-<date>` PR. Only RJ merges `dev` → `main`. Never push `dev` or `main`.
+- Git: each `/board` run has one `loop/board-<date>` branch and one PR into `dev`; other work uses `loop/<ID>-<slug>`. A PR that only touches `brain/` is merged by `/board` itself; RJ merges the rest. Only RJ merges `dev` → `main`. Never push `dev` or `main`.
+- `.claude/` is not in git. Its agents, commands and project skills are tracked in `brain/Agents/`: after editing one, run `node brain/Agents/scripts/sync-agents.js --save`.
 
 ## Ground rules
 
