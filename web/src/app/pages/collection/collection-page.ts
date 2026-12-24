@@ -35,7 +35,7 @@ import {
 } from '../../shared/import/collection-add-dialog';
 import { COMMIT_TEXT } from '../../core/import/collection-import';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { firstValueFrom, map, merge, take } from 'rxjs';
+import { firstValueFrom, map, merge } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -65,7 +65,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { routeTransitionDone } from '../../shared/route-transition';
+import { readyForDialog, routeTransitionDone } from '../../shared/route-transition';
 import {
   CollectionSort,
   CollectionView,
@@ -766,7 +766,7 @@ export class CollectionPage {
       this.addHandled = true;
       untracked(() => {
         this.mirrorUrl();
-        if (decision === 'open') afterNextRender(() => this.openWhenFree(), { injector: this.injector });
+        if (decision === 'open') afterNextRender(() => void this.openWhenFree(), { injector: this.injector });
       });
     });
     // COLL-133 (a): the Add menu closes when the page stops being importable (sign-out, a banner, Select mode) or the
@@ -1961,15 +1961,12 @@ export class CollectionPage {
 
   /**
    * `?add=1` (COLL-132 (c)): the Add menu, focus on its first pill. Waits for a dialog already open (e.g. the SYNC-154
-   * username prompt) to close, so they never stack.
+   * username prompt) to close, so they never stack, and (H-1505) for the view transition of the navigation that led here
+   * (Home's Add to your collection). `openAddMenu` checks the page again: left or no longer importable opens nothing.
    */
-  private openWhenFree(): void {
-    if (this.destroyed) return;
-    const open = () => this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
-    if (this.dialog.openDialogs.length === 0) return open();
-    this.dialog.afterAllClosed.pipe(take(1)).subscribe(() => {
-      if (!this.destroyed) afterNextRender(open, { injector: this.injector });
-    });
+  private async openWhenFree(): Promise<void> {
+    if (!(await readyForDialog(this.dialog, this.router))) return;
+    this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
   }
 
   // ---------------------------------------------------------------- the Add menu (SPEC-007 COLL-131 to COLL-134)
