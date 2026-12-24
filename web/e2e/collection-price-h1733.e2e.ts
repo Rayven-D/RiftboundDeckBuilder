@@ -215,7 +215,7 @@ for (const [label, size, scheme] of [
       await expect(tile(page, T_BASE)).toHaveAttribute('aria-label', /, price \$0\.40$/);
       const plain = (await chip(page, T_BASE).boundingBox())!;
       await page.mouse.click(plain.x + plain.width / 2, plain.y + plain.height / 2);
-      await expect(tile(page, T_BASE)).toHaveAttribute('aria-pressed', 'true');
+      await expect(tile(page, T_BASE)).toHaveAttribute('aria-checked', 'true');
       await page.locator('.select-button').first().click();
 
       await sortBy(page, 'Name', phone);
