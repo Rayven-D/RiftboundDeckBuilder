@@ -4,7 +4,7 @@ id: SPEC-003
 version: 0.39
 status: review
 depends_on: [SPEC-001, SPEC-010, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.8.0, SPEC-010 0.44, SPEC-015 0.12, SPEC-021 0.2.9"
+pins: "SPEC-001 0.9.0, SPEC-010 0.44, SPEC-015 0.12, SPEC-021 0.3.0"
 related: ["[[Deck Import]]", "[[My Collection]]", "[[Card Search and Filters]]", "[[Wishlist]]", "[[Your Decks Ownership View]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]"]
 research: ["[[Collection Import Formats]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]"]
 as_of: 2026-12-11
