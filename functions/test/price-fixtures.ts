@@ -2,8 +2,9 @@
 // (SPEC-021 AC fixture values), not copied from TCGplayer, and so are product ids 900xxx and group ids 1001-1003.
 // The one real row is Darius: product 652799, "Darius, Trifarian (Alternate Art)" and number 099a/298 are the
 // real SPEC-021 AC 3 example (research 7.9); only its price (2.35) is made up. Nothing from the real pull is committed.
-import type { PrintingRef, TcgGroup, TcgPriceRow, TcgProduct } from '../src/price-link';
+import type { PrintingRef, SetSize, TcgGroup, TcgPriceRow, TcgProduct } from '../src/price-link';
 import type { FetchReply, PriceSyncDeps } from '../src/price-sync';
+import type { StandInDoc } from '../../shared/stand-ins';
 import type { TcgPriceDoc } from '../../shared/tcg-prices';
 
 export const BUILD_1 = '2026-12-14T20:06:31+0000';
@@ -27,7 +28,23 @@ export function price(productId: number, subTypeName: string, marketPrice: numbe
 
 export function ref(printingId: string, ...names: string[]): PrintingRef {
   const [setCode, collectorNumber] = [printingId.slice(0, printingId.indexOf('-')), printingId.slice(printingId.indexOf('-') + 1)];
-  return { printingId, setCode, collectorNumber, names };
+  // The cardKey as SPEC-001 CARD-030 makes it, for the plain names used here: lower case, letters, digits and spaces.
+  const cardKey = (names[0] ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
+  return { printingId, cardKey, setCode, collectorNumber, names };
+}
+
+/** Riot's set sizes as in the SPEC-001 stand-in fixture snapshot (acceptance criteria, 0.9.0). */
+export const FIXTURE_SETS: SetSize[] = [
+  { code: 'OGN', size: 298 },
+  { code: 'OGS', size: 24 },
+  { code: 'RAD', size: 167 },
+  { code: 'SFD', size: 221 },
+  { code: 'UNL', size: 219 },
+];
+
+/** A stored stand-in list with no entries. */
+export function emptyStandIns(buildAt: string): Record<string, unknown> {
+  return { schemaVersion: 1, enabled: true, source: 'tcgcsv', categoryId: 89, buildAt, syncedAt: buildAt, s: {}, was: {}, promo: [] };
 }
 
 export interface FixtureGroup {
@@ -105,24 +122,30 @@ export function fixtureRoutes(groups: FixtureGroup[], lastUpdated: string): Rout
 export interface Recorder {
   deps: PriceSyncDeps;
   requests: { url: string; at: number; headers: Record<string, string> }[];
+  /** The price documents and the stand-in lists written; one `write` adds one to each. */
   writes: TcgPriceDoc[];
+  standInWrites: StandInDoc[];
   sleeps: number[];
   logs: { level: 'info' | 'error'; msg: string; data?: object }[];
 }
 
 /**
  * Fake dependencies: a fake clock that only moves when `sleep` is called (plus 7 ms per request, so the pacing is
- * measured against real elapsed time), an in-memory stored document, and the fixture routes.
+ * measured against real elapsed time), the stored documents, and the fixture routes. Unless `standIns` is given, a
+ * stored price document comes with an empty stand-in list of the same build.
  */
 export function recorder(
   routes: Routes,
   stored: { buildAt: unknown; enabled: unknown } | null,
   printings: PrintingRef[] = fixturePrintings(),
+  standIns: Record<string, unknown> | null = stored ? emptyStandIns(String(stored.buildAt)) : null,
+  sets: SetSize[] = FIXTURE_SETS,
 ): Recorder {
   let clock = Date.parse('2026-12-21T21:00:00Z');
   const r: Recorder = {
     requests: [],
     writes: [],
+    standInWrites: [],
     sleeps: [],
     logs: [],
     deps: {
@@ -138,11 +161,12 @@ export function recorder(
         clock += ms;
       },
       now: () => clock,
-      readStored: async () => stored,
-      write: async (doc) => {
-        r.writes.push(structuredClone(doc));
+      readStored: async () => ({ price: stored, standIns }),
+      write: async (price, list) => {
+        r.writes.push(structuredClone(price));
+        r.standInWrites.push(structuredClone(list));
       },
-      printings: () => printings,
+      snapshot: () => ({ sets, printings }),
       log: {
         info: (msg, data) => r.logs.push({ level: 'info', msg, data }),
         error: (msg, data) => r.logs.push({ level: 'error', msg, data }),
