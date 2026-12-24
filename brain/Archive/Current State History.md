@@ -315,3 +315,9 @@ Header decision (RJ 2026-11-24, [[ADR-0006 Two Imports - Collection and Decks]])
 | Staging | The `sync-test` preview channel is staging: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (RJ 2026-12-14), the only preview channel kept. Deploy `dev` from an up-to-date `origin/dev` checkout with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
 | SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
 - **TCGplayer prices and marks per place: released in 0.0.9 (2026-12-23).** Left: Cloud Functions release step 7 (one test account on production) and the open questions below.
+
+## Moved 2026-12-24
+
+### Waiting on RJ (shortened lines; originals verbatim)
+- **Board run 2026-12-23, second part (PR #273, yours to merge after H-1730 passes):** test fixes H-1691, H-1712, H-1714, H-1716 and the scanner read fix H-1690/H-1730. Price sort and filter (H-1725) defaults beyond your four answers will come as *default, proposed*.
+- **Board run 2026-12-23 (PRs #263, #267 to #270 merged):** try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). H-1715 answered (option A, SPEC-020 0.6.6). Still parked: H-1606, H-1570.

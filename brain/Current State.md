@@ -56,8 +56,8 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
 
 ## Waiting on RJ
-- **Board run 2026-12-23, second part (PR #273, yours to merge after H-1730 passes):** test fixes H-1691, H-1712, H-1714, H-1716 and the scanner read fix H-1690/H-1730. Price sort and filter (H-1725) defaults beyond your four answers will come as *default, proposed*.
-- **Board run 2026-12-23 (PRs #263, #267 to #270 merged):** try H-1607 and the new low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). H-1715 answered (option A, SPEC-020 0.6.6). Still parked: H-1606, H-1570.
+- **Board run 2026-12-23, second part (PR #273, yours to merge after H-1730 passes):** H-1690 and H-1730 are still in validation. Price sort and filter (H-1725) defaults beyond your four answers will come as *default, proposed*.
+- **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
