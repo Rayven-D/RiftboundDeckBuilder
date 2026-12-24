@@ -270,7 +270,6 @@ export const CARD_DIALOG_KIND = 'collection-card';
               </div>
             }
             @if (data.friend; as f) {
-            @if (data.friend; as f) {
               <!-- H-860 (brief H-830 §5.2): your own count, then Ask for this card (SPEC-019; the dialog only, §11.24). -->
               <p class="muted own-line">{{ f.ownLine(d.tile.cardKey) }}</p>
               @if (askFor(); as a) {

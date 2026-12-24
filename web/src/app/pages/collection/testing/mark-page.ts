@@ -74,7 +74,8 @@ export async function markPage(o: MarkPage) {
       ...(o.providers ?? []),
     ],
   });
-  if (o.signedIn) Object.assign(TestBed.inject(SyncService), { signedIn: signal(true), showPrices: signal(o.signedIn.showPrices) });
+  // Set both ways: the open gate alone counts as signed in.
+  Object.assign(TestBed.inject(SyncService), o.signedIn ? { signedIn: signal(true), showPrices: signal(o.signedIn.showPrices) } : { signedIn: signal(false) });
   const h = await RouterTestingHarness.create(o.url ?? '/collection');
   const settle = async () => {
     for (let i = 0; i < 8; i++) {

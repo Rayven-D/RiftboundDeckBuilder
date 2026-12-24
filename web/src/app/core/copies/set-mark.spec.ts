@@ -366,6 +366,7 @@ describe('SPEC-003 0.40 IMP-083 (m3), (m4) / COLL-139 (d), COLL-143 (d): Copies.
   let now = Date.parse(AT);
 
   async function setup(card: CollectionCard, folders: StoredFolders): Promise<Copies> {
+    now = Date.parse(AT); // a test before this one may have moved it
     const backend = new MemoryBackend();
     stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
     const cardData: Partial<CardData> = {
