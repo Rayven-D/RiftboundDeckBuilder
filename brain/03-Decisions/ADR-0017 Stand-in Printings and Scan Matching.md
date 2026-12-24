@@ -6,7 +6,7 @@ date: 2026-12-24
 # ADR-0017: Stand-in Printings and Scan Matching
 
 ## Summary
-**Accepted 2026-12-24 (RJ, words 4).** Printings that Riot's API lacks become entries in the app, listed from TCGplayer's product list (through TCGCSV) and shown with **Riot's own image of the same card**, labelled as a stand-in. The scanner matches against both lists. **Amended the same day:** four special sets come in with their code on the ribbon (words 11), and the scanner is to tick the promo box for a card marked promo, once a real-frame check passes (words 12).
+**Accepted 2026-12-24 (RJ, words 4).** Printings that Riot's API lacks become entries in the app, listed from TCGplayer's product list (through TCGCSV) and shown with **Riot's own image of the same card**, labelled as a stand-in. The scanner matches against both lists. **Amended the same day:** four special sets come in with their code on the ribbon (words 11), and the scanner is to tick the promo box for a card marked promo (words 12). The tick stays off until a real-frame check passes (*default, proposed*, decision 3). Three follow-ups are RJ's too (words 15).
 
 RJ's words (chat, 2026-12-24, verbatim):
 1. "There's a lot of missing data from the official riot api, with missing art, cards and such. THere's a comprehensive list from the new tcgplayer json that we get about all the cards."
@@ -26,9 +26,15 @@ Later the same day (2026-12-24) RJ answered six more questions, relayed verbatim
 Still later the same day (2026-12-24), after the plan was accepted, relayed verbatim by the Session Orchestrator (these amend it):
 
 11. "For the ones with their own special set codes, use the set codes on the collections ribbon to notate that specific card if to that set. It'll look like foil/promo but have that specific set name." (**H-1767**; reopens part of decision 9)
-12. "And for promo, if it has that promo marked, auto select promo on the checkbox" (**H-1768**; answers a question about the extra "P" printed in the code line; RJ had been told that the user can untick it, that a missing P proves nothing, and that a test on real phone frames was recommended first; amends decision 3)
-13. "I don't have any cards on hand." (about filming cards for that test)
+12. "And for promo, if it has that promo marked, auto select promo on the checkbox" (**H-1768**; amends decision 3). *Context, not his words:* it answers a question about the extra "P" printed in the code line, and RJ had been told that the user can untick it, that a missing P proves nothing, and that a test on real phone frames was recommended first.
+13. "I don't have any cards on hand." *Context, not his words:* it answers a request to film cards for that test.
 14. "Some battlefields also are prome, let's remember that too" ("prome" is promo)
+15. "Yes, because all special sets are foiled actually / 2. Yes / 3. Yes". *The three questions as put, not his words, each recommended yes:*
+    - When someone marks one of these cards as foil or promo, the collection keeps showing the set code, and the mark shows when you open the card.
+    - The set label also shows on the Wishlist and in decks.
+    - The five serial-numbered T1 cards are added as the ordinary T1S card, at that card's price. (RJ was told the value shown would probably be too low.)
+
+    RJ was also told about the Jinx, Rebel correction and the 13 PROMO labels and did not object; both stay *default, proposed*.
 
 Before answering, RJ was shown the main proposals: the stand-in label, what the off switch does, Riot's printing replacing the stand-in, the Firestore list, and what is left out. Three points are covered by "as written" but **were not shown to RJ separately**: which Riot image a stand-in uses, a Riot printing winning when both lists have the code, and the name deciding when one code has two products.
 
@@ -78,8 +84,8 @@ For the 256 that share a code with a Riot printing:
 7. **When Riot adds a printing (*default, proposed*).** The Riot printing replaces the stand-in with the same code, and owned copies carry over.
 8. **Off switch (RJ, words 3: "plus an off switch"; the details *default, proposed*).** One site-wide switch, set by hand in Firestore like `enabled` on `prices/tcgplayer` (PRICE-100), with no deploy. When off, stand-ins can't be scanned, searched or added. Copies already owned are kept and still count for their card, shown as Riot's default printing.
 9. **Left out for now (*default, proposed*).** The Bomb token, token pairs, and the products with an unknown set code. An unmatched name is never guessed.
-   - **Reopened in part (H-1767).** It first left out all 29 of them. 18 are now stand-ins in four **special sets**: `SGN` (3), `T1A` (5), `T1S` (5) and `KDA` (5), codes read off listing pictures ([[Promo Card Markings 2026-12-24]]). Still out: the 5 serial-numbered `T1S` products and the 6 Gift of the Rift runes. Two listed numbers are corrected (K/DA Packed Amphitheater, and Jinx, Rebel `202b`, which becomes one more stand-in). Which products, the corrections and the rules are *default, proposed* ([[Card Data Model]] CARD-093, CARD-094).
-10. **Special-set ribbon (H-1767; RJ, words 11).** The collection shows the set's code (`SGN`, `T1A`, `T1S`, `KDA`) on a ribbon like FOIL and PROMO ([[My Collection]] COLL-135 (m); colour, order and other screens *default, proposed*).
+   - **Reopened in part (H-1767).** It first left out all 29 of them. 18 are now stand-ins in four **special sets**: `SGN` (3), `T1A` (5), `T1S` (5) and `KDA` (5), codes read off listing pictures ([[Promo Card Markings 2026-12-24]]). Still out: the 5 serial-numbered `T1S` products and the 6 Gift of the Rift runes. Two listed numbers are corrected (K/DA Packed Amphitheater, and Jinx, Rebel `202b`, which becomes one more stand-in). RJ, words 15: a serial-numbered copy is added as the ordinary `T1S` card at its price. Which products, the corrections and the other rules are *default, proposed* ([[Card Data Model]] CARD-093, CARD-094).
+10. **Special-set ribbon (H-1767; RJ, words 11).** The collection shows the set's code (`SGN`, `T1A`, `T1S`, `KDA`) on a ribbon like FOIL and PROMO, also on the Wishlist and in decks, and a copy marked foil or promo keeps the set code, with the mark shown when the card is opened (both RJ, words 15; [[My Collection]] COLL-135 (m); colour and order *default, proposed*).
 
 ## Consequences
 - Amends ADR-0016 decision 1 (TCGplayer gives prices and product IDs only) and SPEC-001 CARD-001 (Riot is the only card source): names and numbers of printings Riot lacks may come from TCGCSV.
@@ -89,4 +95,4 @@ For the 256 that share a code with a Riot printing:
 ## Open questions for RJ
 None on the plan itself. The two later details were answered: the promo control in the card details (words 5) and one stand-in for a normal and oversized pair (words 8). The scan screen's Promo tab follows the same rule as the card details row (words 10).
 
-Open from the amendments of words 11 to 14: [[Card Data Model]] Open questions 34 and 35, [[My Collection]] Open question 35, and the H-1768 defaults in decision 3.
+Words 15 answered the three follow-ups of the amendments. Still *default, proposed*: what is left of [[Card Data Model]] Open questions 34 and 35 and [[My Collection]] Open question 35, and the H-1768 defaults in decision 3.
