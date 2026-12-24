@@ -22,6 +22,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { spokenText } from '../../shared/spoken-text';
+import { trackRouteTransition } from '../../shared/route-transition';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -721,6 +722,27 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     expect(document.querySelectorAll('app-add-menu')).toHaveLength(1);
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('paste'));
     expect(TestBed.inject(Location).path()).toBe('/collection');
+  });
+
+  it('H-1505 /collection?add=1: the Add menu waits for the running route view transition, then opens once', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      const h = await setup('/collection?add=1');
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(TestBed.inject(Location).path()).toBe('/collection'); // the launch was handled
+      });
+      await settle(h);
+      expect(document.querySelector('app-add-menu')).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(document.querySelectorAll('app-add-menu')).toHaveLength(1);
+      });
+    } finally {
+      finish();
+    }
   });
 
   it('SYNC-159 (c) / COLL-132 (b), (c): /collection?add=1 on an empty collection opens the menu too, over the empty state button', async () => {
