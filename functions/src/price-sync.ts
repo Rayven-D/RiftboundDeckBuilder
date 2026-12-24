@@ -11,7 +11,7 @@ import { STAND_IN_DOC_PATH, STAND_IN_SCHEMA_VERSION, type StandInDoc } from '../
 import { TCG_CATEGORY_ID, TCG_PRICE_DOC_PATH, TCG_PRICE_SCHEMA_VERSION, type TcgPriceDoc } from '../../shared/tcg-prices';
 import { REGION } from './config';
 import { linkPrices, type GroupData, type SnapshotRefs, type TcgGroup, type TcgPriceRow, type TcgProduct } from './price-link';
-import { buildStandIns, readStandInList, type StandInList } from './stand-ins';
+import { buildStandIns, readStandInList, type StandInList, type StandInStats } from './stand-ins';
 
 /** PRICE-012: TCGCSV's base and our User-Agent version (TCGCSV asks for `App/X.Y.Z`, research 7.3). */
 export const TCGCSV_BASE = 'https://tcgcsv.com';
@@ -41,18 +41,22 @@ export interface PriceSyncDeps {
   sleep(ms: number): Promise<void>;
   now(): number;
   readStored(): Promise<StoredDocs>;
-  /** Both whole documents in one atomic write: both or neither (PRICE-013). */
-  write(price: TcgPriceDoc, standIns: StandInDoc): Promise<void>;
+  /**
+   * Both whole documents in one atomic write: both or neither (PRICE-013). `standIns` is null when the stand-in step
+   * was left out; the stored list is then not touched.
+   */
+  write(price: TcgPriceDoc, standIns: StandInDoc | null): Promise<void>;
   /** The printings and set sizes of the card snapshot. */
   snapshot(): SnapshotRefs;
   log: { info(msg: string, data?: object): void; error(msg: string, data?: object): void };
 }
 
+/** `standInsSkipped`: why the stand-in step was left out and `prices/standins` stays as stored; absent when it was not. */
 export type PriceSyncResult =
-  | { status: 'skipped'; requests: number; buildAt: string }
-  /** `url`: the request that failed; `document`: the stored document that can't be used (PRICE-013). */
+  | { status: 'skipped'; requests: number; buildAt: string; standInsSkipped?: string }
+  /** `url`: the request that failed; `document`: the stored documents that can't be read (PRICE-013). */
   | { status: 'failed'; requests: number; url?: string; document?: string; reason: string }
-  | { status: 'written'; requests: number; doc: TcgPriceDoc; standIns: StandInDoc };
+  | { status: 'written'; requests: number; doc: TcgPriceDoc; standIns: StandInDoc | null; standInsSkipped?: string };
 
 class RequestFailed extends Error {
   constructor(readonly url: string, readonly reason: string) {
@@ -78,7 +82,7 @@ function keptSwitch(stored: unknown): boolean {
   return stored === undefined ? true : (stored as boolean);
 }
 
-/** PRICE-010 to PRICE-014: one run. Never throws for a TCGCSV problem or an unusable stored list; returns what happened. */
+/** PRICE-010 to PRICE-014: one run. Never throws for a TCGCSV problem or a stand-in fault; returns what happened. */
 export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult> {
   let requests = 0;
   let lastStart: number | null = null;
@@ -101,6 +105,13 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
     }
     if (reply.status < 200 || reply.status > 299) throw new RequestFailed(url, `HTTP ${reply.status}`);
     return reply.body;
+  }
+
+  // PRICE-013: a fault in the stand-in step never stops the prices. It is logged, and the stored list stays as it is.
+  let standInsSkipped: string | undefined;
+  function standInFault(reason: string): string {
+    deps.log.error('syncTcgPrices: stand-in list left as stored', { document: STAND_IN_DOC_PATH, reason, requests });
+    return reason;
   }
 
   async function getResults<T>(path: string): Promise<T[]> {
@@ -130,18 +141,19 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
     } catch (e) {
       throw new DocumentFailed(`${TCG_PRICE_DOC_PATH}, ${STAND_IN_DOC_PATH}`, `can't be read: ${(e as Error)?.message ?? e}`);
     }
-    // PRICE-013: a stored list that this code can't use stops the run, so nothing in it is lost.
+    // A stored list that this code can't use is never rewritten, so nothing in it is lost.
     let storedList: StandInList | null = null;
     if (stored.standIns !== null) {
       const list = readStandInList(stored.standIns);
-      if ('unusable' in list) throw new DocumentFailed(STAND_IN_DOC_PATH, `unusable: ${list.unusable}`);
-      storedList = list;
+      if ('unusable' in list) standInsSkipped = standInFault(`unusable: ${list.unusable}`);
+      else storedList = list;
     }
-    // Skipped only when neither document is older; a missing one (or an unreadable buildAt, NaN) never skips.
+    // PRICE-011: skipped only when neither document is older; a missing one (or an unreadable buildAt, NaN) never
+    // skips. An unusable list won't be written, so then the price document alone decides.
     const notNewer = (storedBuildAt: unknown): boolean => build <= parseBuildTime(storedBuildAt);
-    if (notNewer(stored.price?.buildAt) && notNewer(stored.standIns?.['buildAt'])) {
+    if (notNewer(stored.price?.buildAt) && (standInsSkipped !== undefined || notNewer(stored.standIns?.['buildAt']))) {
       deps.log.info('syncTcgPrices skipped: not newer', { tcgcsvBuild: buildAt, storedBuild: stored.price?.buildAt, requests });
-      return { status: 'skipped', requests, buildAt };
+      return { status: 'skipped', requests, buildAt, ...(standInsSkipped !== undefined && { standInsSkipped }) };
     }
 
     // PRICE-012: groups, then products and prices per group.
@@ -155,10 +167,9 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
       groups.push({ group, products, prices });
     }
 
-    // Section C: link (PRICE-110). Section O: the stand-in list, from the same products (PRICE-140).
+    // Section C: link (PRICE-110).
     const snapshot = deps.snapshot();
     const link = linkPrices(snapshot.printings, groups);
-    const { stats: standInStats, ...list } = buildStandIns(groups, snapshot.printings, snapshot.sets, storedList);
     const syncedAt = new Date(deps.now()).toISOString();
     const doc: TcgPriceDoc = {
       schemaVersion: TCG_PRICE_SCHEMA_VERSION,
@@ -171,15 +182,26 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
       p: link.p,
       stats: { ...link.stats, requests },
     };
-    const standIns: StandInDoc = {
-      schemaVersion: STAND_IN_SCHEMA_VERSION,
-      enabled: keptSwitch(stored.standIns?.['enabled']),
-      source: 'tcgcsv',
-      categoryId: TCG_CATEGORY_ID,
-      buildAt,
-      syncedAt,
-      ...list,
-    };
+    // Section O: the stand-in list, from the same products (PRICE-140).
+    let standIns: StandInDoc | null = null;
+    let standInStats: StandInStats | null = null;
+    if (standInsSkipped === undefined) {
+      try {
+        const { stats, ...list } = buildStandIns(groups, snapshot.printings, snapshot.sets, storedList);
+        standInStats = stats;
+        standIns = {
+          schemaVersion: STAND_IN_SCHEMA_VERSION,
+          enabled: keptSwitch(stored.standIns?.['enabled']),
+          source: 'tcgcsv',
+          categoryId: TCG_CATEGORY_ID,
+          buildAt,
+          syncedAt,
+          ...list,
+        };
+      } catch (e) {
+        standInsSkipped = standInFault(`could not be built: ${(e as Error)?.message ?? e}`);
+      }
+    }
     await deps.write(doc, standIns);
     // PRICE-014: one log entry with the run's counts; the same numbers are in `stats`.
     deps.log.info('syncTcgPrices written', {
@@ -193,9 +215,9 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
       sharedProduct: link.sharedProduct,
       unlinkedProducts: link.stats.unlinkedProducts,
       requests,
-      standIns: standInStats,
+      standIns: standInStats ?? { skipped: standInsSkipped },
     });
-    return { status: 'written', requests, doc, standIns };
+    return { status: 'written', requests, doc, standIns, ...(standInsSkipped !== undefined && { standInsSkipped }) };
   } catch (e) {
     // PRICE-013: all or nothing; both stored documents are left as they are.
     if (e instanceof RequestFailed) {
@@ -238,12 +260,13 @@ export function liveDeps(): PriceSyncDeps {
       };
     },
     // PRICE-013: one transaction, so both documents or neither. The stand-in switch is read again inside it, because
-    // it may have been turned off by hand while the run was fetching (PRICE-142).
+    // it may have been changed by hand while the run was fetching (PRICE-142).
     write: (price, standIns) =>
       db.runTransaction(async (tx) => {
-        const enabled = keptSwitch((await tx.get(standInRef)).get('enabled'));
+        // Firestore wants a transaction's reads before its writes.
+        const list = standIns && { ...standIns, enabled: keptSwitch((await tx.get(standInRef)).get('enabled')) };
         tx.set(priceRef, price);
-        tx.set(standInRef, { ...standIns, enabled });
+        if (list) tx.set(standInRef, list);
       }),
     snapshot: () => bundledSnapshot(),
     log: { info: (m, d) => logger.info(m, d), error: (m, d) => logger.error(m, d) },

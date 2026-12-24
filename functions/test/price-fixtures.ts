@@ -122,7 +122,7 @@ export function fixtureRoutes(groups: FixtureGroup[], lastUpdated: string): Rout
 export interface Recorder {
   deps: PriceSyncDeps;
   requests: { url: string; at: number; headers: Record<string, string> }[];
-  /** The price documents and the stand-in lists written; one `write` adds one to each. */
+  /** The price documents and the stand-in lists written; one `write` adds one to each, or no list when it is null. */
   writes: TcgPriceDoc[];
   standInWrites: StandInDoc[];
   sleeps: number[];
@@ -164,7 +164,7 @@ export function recorder(
       readStored: async () => ({ price: stored, standIns }),
       write: async (price, list) => {
         r.writes.push(structuredClone(price));
-        r.standInWrites.push(structuredClone(list));
+        if (list) r.standInWrites.push(structuredClone(list));
       },
       snapshot: () => ({ sets, printings }),
       log: {

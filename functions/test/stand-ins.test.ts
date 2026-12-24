@@ -464,21 +464,58 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     expect(r.writes).toEqual([]);
   });
 
-  it('PRICE-013 AC 39: a stored list with another schemaVersion, or that can not be used, writes nothing and the log names it', async () => {
-    const good = { set: 'SFD', number: 'R01', name: 'Fury Rune', cardKey: 'fury rune', id: 900001 };
-    for (const [bad, why] of [
-      [{ schemaVersion: 2 }, 'schemaVersion 2'],
-      [{ schemaVersion: undefined }, 'schemaVersion undefined'],
-      [{ s: undefined }, 'no s or was map'],
-      [{ s: { 'SFD-R01': { ...good, cardKey: undefined } } }, 'entry SFD-R01'],
-      [{ s: { 'SFD-R01': good }, was: { 'SFD-R05': 'SFD-R06' } }, 'was SFD-R05'],
-    ] as const) {
+  const GOOD = { set: 'SFD', number: 'R01', name: 'Fury Rune', cardKey: 'fury rune', id: 900001 };
+  const UNUSABLE = [
+    [{ schemaVersion: 2 }, 'schemaVersion 2'],
+    [{ schemaVersion: undefined }, 'schemaVersion undefined'],
+    [{ s: undefined }, 'no s or was map'],
+    [{ s: { 'SFD-R01': { ...GOOD, cardKey: undefined } } }, 'entry SFD-R01'],
+    [{ s: { 'SFD-R01': GOOD }, was: { 'SFD-R05': 'SFD-R06' } }, 'was SFD-R05'],
+  ] as const;
+
+  it('PRICE-013 AC 39: an unusable stored list is left as it is, logged as an error, and the prices are written as usual', async () => {
+    const usual = (await sync(null)).r.writes;
+    for (const [bad, why] of UNUSABLE) {
       const { r, result } = await sync({ ...emptyStandIns(BUILD_1), ...bad });
-      expect(result).toMatchObject({ status: 'failed', document: 'prices/standins', reason: `unusable: ${why}` });
-      expect([r.writes.length, r.standInWrites.length]).toEqual([0, 0]);
-      expect(r.logs).toHaveLength(1);
-      expect(r.logs[0]).toMatchObject({ level: 'error', data: { document: 'prices/standins', reason: `unusable: ${why}` } });
+      const reason = `unusable: ${why}`;
+      expect(result).toMatchObject({ status: 'written', standIns: null, standInsSkipped: reason });
+      expect(r.writes).toEqual(usual);
+      expect(r.standInWrites).toEqual([]);
+      expect(r.logs.map((l) => l.level)).toEqual(['error', 'info']);
+      expect(r.logs[0].data).toMatchObject({ document: 'prices/standins', reason });
+      expect(r.logs[1].data).toMatchObject({ standIns: { skipped: reason } });
     }
+  });
+
+  it('PRICE-011: with an unusable list the price document alone decides the skip, whatever the list says', async () => {
+    for (const [bad, why] of UNUSABLE) {
+      for (const buildAt of ['2026-12-07T20:00:00.000Z', undefined]) {
+        const { r, result } = await sync({ ...emptyStandIns(BUILD_1), buildAt, ...bad }, { build: BUILD_1 });
+        expect(result).toMatchObject({ status: 'skipped', standInsSkipped: `unusable: ${why}` });
+        expect(r.requests).toHaveLength(1);
+        expect([r.writes.length, r.standInWrites.length]).toEqual([0, 0]);
+        expect(r.logs[0]).toMatchObject({ level: 'error', data: { document: 'prices/standins' } });
+      }
+    }
+    // No price document: the run goes on.
+    expect((await sync({ ...emptyStandIns(BUILD_1), schemaVersion: 2 }, { build: BUILD_1, stored: null })).result.status).toBe('written');
+  });
+
+  it('PRICE-013: when building the list throws, the prices are written as usual and the stored list is left as it is', async () => {
+    const usual = (await sync(null)).r.writes;
+    const r = recorder(fixtureRoutes(groupsWithRune(), BUILD_2), STORED, SYNC_PRINTINGS);
+    // Linking doesn't use the set sizes, so this breaks the stand-in step only.
+    r.deps.snapshot = () => ({ sets: null as unknown as typeof FIXTURE_SETS, printings: SYNC_PRINTINGS });
+    const result = await runPriceSync(r.deps);
+    expect(result).toMatchObject({ status: 'written', standIns: null });
+    expect((result as { standInsSkipped?: string }).standInsSkipped).toMatch(/^could not be built: /);
+    expect(r.writes).toEqual(usual);
+    expect(r.standInWrites).toEqual([]);
+    expect(r.logs[0]).toMatchObject({ level: 'error', data: { document: 'prices/standins' } });
+  });
+
+  it('PRICE-013: a normal run says nothing about skipped stand-ins', async () => {
+    expect((await sync(null)).result).not.toHaveProperty('standInsSkipped');
   });
 
   it('PRICE-013: stored documents that can not be read write nothing and the log names them', async () => {

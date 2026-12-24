@@ -6,7 +6,7 @@
 /** Firestore path of the stand-in list (PRICE-141). */
 export const STAND_IN_DOC_PATH = 'prices/standins';
 
-/** A list with another schemaVersion stops the run (PRICE-013) and is unusable in the app (CARD-092). */
+/** A list with another schemaVersion is left as it is by the run (PRICE-013) and is unusable in the app (CARD-092). */
 export const STAND_IN_SCHEMA_VERSION = 1;
 
 /** One stand-in. Its key in `s` is its printingId (CARD-082). */

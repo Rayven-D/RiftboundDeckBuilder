@@ -90,28 +90,55 @@ describe.skipIf(!ON_EMULATOR)('SPEC-021 sync against the Firestore emulator (H-1
     const [before, listBefore] = [await ref().get(), await listRef().get()];
     const d = deps(BUILD_2);
     // Firestore refuses `undefined`, here in the second document only; the price document must not go through alone.
-    const broken = { ...d, write: (p: Parameters<typeof d.write>[0], l: Parameters<typeof d.write>[1]) => d.write(p, { ...l, was: { x: undefined as unknown as string } }) };
+    const broken = { ...d, write: (p: Parameters<typeof d.write>[0], l: Parameters<typeof d.write>[1]) => d.write(p, { ...l!, was: { x: undefined as unknown as string } }) };
     await expect(runPriceSync(broken)).rejects.toThrow();
     expect((await ref().get()).updateTime?.isEqual(before.updateTime!)).toBe(true);
     expect((await listRef().get()).updateTime?.isEqual(listBefore.updateTime!)).toBe(true);
   });
 
-  it('PRICE-013 AC 39: a stored list with schemaVersion 2 leaves both documents unchanged', async () => {
+  it('PRICE-013 AC 39: an unusable stored list (schemaVersion 2) stays untouched and the price document is still written', async () => {
     await listRef().set({ ...LIST_SEED, schemaVersion: 2 });
-    const [before, listBefore] = [await ref().get(), await listRef().get()];
-    expect(await runPriceSync(deps(BUILD_2))).toMatchObject({ status: 'failed', document: 'prices/standins' });
-    expect((await ref().get()).updateTime?.isEqual(before.updateTime!)).toBe(true);
-    expect((await listRef().get()).updateTime?.isEqual(listBefore.updateTime!)).toBe(true);
+    const listBefore = await listRef().get();
+    expect(await runPriceSync(deps(BUILD_2))).toMatchObject({ status: 'written', standInsSkipped: 'unusable: schemaVersion 2' });
+    expect((await ref().get()).get('buildAt')).toBe('2026-12-21T20:05:10.000Z');
+    const list = await listRef().get();
+    expect(list.data()).toEqual(listBefore.data());
+    expect(list.updateTime?.isEqual(listBefore.updateTime!)).toBe(true);
   });
 
-  it('PRICE-142 AC 39: the stand-in switch stays false, also when it is turned off while the run is fetching', async () => {
+  /** A newer build is synced, and `change` is made by hand after the run has read the documents and before it writes. */
+  async function switchedDuringRun(change: Record<string, unknown>) {
     const d = deps(BUILD_2);
+    let changed = 0;
     const get: typeof d.get = async (url, headers) => {
-      if (url.endsWith('/groups')) await listRef().update({ enabled: false });
+      if (url.endsWith('/groups')) {
+        await listRef().update(change);
+        changed++;
+      }
       return d.get(url, headers);
     };
     expect((await runPriceSync({ ...d, get })).status).toBe('written');
-    expect((await listRef().get()).get('enabled')).toBe(false);
-    expect((await listRef().get()).get('buildAt')).toBe('2026-12-21T20:05:10.000Z');
+    expect(changed).toBe(1);
+    const list = await listRef().get();
+    expect(list.get('buildAt')).toBe('2026-12-21T20:05:10.000Z');
+    return list.get('enabled');
+  }
+
+  it('PRICE-142 AC 39: a stand-in switch changed during the run is kept, both ways', async () => {
+    expect(await switchedDuringRun({ enabled: false })).toBe(false);
+    await ref().set(SEED);
+    await listRef().set({ ...LIST_SEED, enabled: false });
+    expect(await switchedDuringRun({ enabled: true })).toBe(true);
+  });
+
+  it('PRICE-142 AC 39: a list with no enabled field gets true, unless the field is set to false during the run', async () => {
+    const noField: Record<string, unknown> = { ...LIST_SEED };
+    delete noField['enabled'];
+    await listRef().set(noField);
+    expect((await runPriceSync(deps(BUILD_2))).status).toBe('written');
+    expect((await listRef().get()).get('enabled')).toBe(true);
+    await ref().set(SEED);
+    await listRef().set(noField);
+    expect(await switchedDuringRun({ enabled: false })).toBe(false);
   });
 });

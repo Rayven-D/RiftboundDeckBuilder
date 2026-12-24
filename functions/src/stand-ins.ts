@@ -87,7 +87,7 @@ function linksBefore(a: Yield, b: Yield): boolean {
 }
 
 /**
- * The stored list, or the reason it can't be used (PRICE-013: the run then writes nothing). Strict, because a run
+ * The stored list, or the reason it can't be used (PRICE-013: the run then leaves the document as it is). Strict, because a run
  * rewrites the whole document: an entry this code can't read would otherwise be lost (CARD-090).
  */
 export function readStandInList(raw: unknown): StandInList | { unusable: string } {
