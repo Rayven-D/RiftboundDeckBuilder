@@ -281,6 +281,50 @@ describe('CollectionPage: AC 105, which prints show the Promo row (H-1765, COLL-
   });
 });
 
+describe('CollectionPage: a battlefield, whose art is landscape (H-1765; RJ 2026-12-24: battlefields can be promos too)', () => {
+  const FIELD = 'altar to unity';
+  const F = 'OGN-275';
+  const field: Pick<typeof ION_CATALOG, 'cards' | 'printings'> = {
+    cards: { [FIELD]: { ...(ION_CATALOG.cards[ION] as PlayableCard), cardKey: FIELD, name: 'Altar to Unity', category: 'battlefield', printingIds: [F], defaultPrintingId: F } },
+    printings: { [F]: { ...ION_CATALOG.printings[P], printingId: F, cardKey: FIELD, collectorNumber: '275', publicCode: F } },
+  };
+  const withField = (n: number, marks?: { p: number }, ...promo: string[]) =>
+    markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FIELD]: { quantity: n, byPrinting: { [F]: n }, ...(marks ? { marks: { [F]: marks } } : {}) } },
+      catalog: field,
+      providers: listed(...promo),
+    });
+
+  it('COLL-143 (a), (b) / AC 105: a listed battlefield has the Promo row directly under the Foil row, and + marks a copy', async () => {
+    const t = await withField(2, undefined, F);
+    await t.open(`p:${F}`);
+    expect(t.q('.art-frame .art')!.classList).toContain('art--landscape');
+    expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 2', '0 of 2']);
+    expect(t.q('.foil-row')!.compareDocumentPosition(t.q('.promo-row')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    t.press('promo', 1);
+    await t.settle();
+    expect((await t.stores.collection.load())!.cards[FIELD].marks).toEqual({ [F]: { p: 1 } });
+    expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 2', '1 of 2']);
+  });
+
+  it('COLL-143 (b) / AC 105: the same battlefield, not listed and with no promo copy, has no Promo row', async () => {
+    const t = await withField(2, undefined, P);
+    await t.open(`p:${F}`);
+    expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 2', null]);
+  });
+
+  it('COLL-135 (f), (l): a battlefield tile with promo copies has one PROMO chip inside its landscape art, above the ×2; the unmarked tile has none', async () => {
+    const t = await withField(3, { p: 2 });
+    const art = (id: string) => t.page().querySelector(`[data-entry="${id}"] .art`)!;
+    const chips = (id: string) => [...art(id).querySelectorAll('.ribbon')];
+    expect(art(`p:${F}~p`).classList).toContain('art--landscape');
+    expect(chips(`p:${F}~p`).map((c) => c.textContent!.trim())).toEqual(['PROMO']);
+    expect(chips(`p:${F}~p`)[0].classList).toContain('ribbon--badge');
+    expect(chips(`p:${F}`)).toEqual([]);
+  });
+});
+
 describe('CollectionPage: changing marks (H-1765, COLL-144)', () => {
   it('COLL-144 (b), (d) / AC 104: from the FOIL tile Promo + makes the foil copy both, though an unmarked one is there; the dialog shows PROMO foil', async () => {
     const t = await markPage({ card: { quantity: 3, byPrinting: { [P]: 3 }, marks: { [P]: { f: 1 } } }, providers: listed(P) });
