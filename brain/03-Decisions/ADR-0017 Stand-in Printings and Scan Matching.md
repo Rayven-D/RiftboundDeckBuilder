@@ -1,0 +1,64 @@
+---
+tags: [adr, cards, scan]
+status: accepted
+date: 2026-12-24
+---
+# ADR-0017: Stand-in Printings and Scan Matching
+
+## Summary
+**Accepted 2026-12-24 (RJ, words 4).** Printings that Riot's API lacks become entries in the app, listed from TCGplayer's product list (through TCGCSV) and shown with **Riot's own image of the same card**, labelled as a stand-in. The scanner matches against both lists.
+
+RJ's words (chat, 2026-12-24, verbatim):
+1. "There's a lot of missing data from the official riot api, with missing art, cards and such. THere's a comprehensive list from the new tcgplayer json that we get about all the cards."
+2. "let's do the stand in, using only images from Riot's api key. WHen users scan cards, use both riot and tcgplayer to determine the card."
+3. "Use TCGplayer names / Same PR and PROMO answers, but go ahead with TCGplayer names plus an off switch" (2026-12-24, relayed by the coordinator session: RJ pressed this button, whose text that session wrote. "Same" refers to its other option: "PR after a clean test run, PROMO mark for shared codes, ask Riot before TCGplayer names.")
+4. "Accept, add promo / Accept the plan as written, and add a promo control beside the foil one" (2026-12-24, relayed by the coordinator session: a button whose text that session wrote, answering "Accept the stand-in card plan (ADR-0017)?")
+
+Before answering, RJ was shown the main proposals: the stand-in label, what the off switch does, Riot's printing replacing the stand-in, the Firestore list, and what is left out. Three points are covered by "as written" but **were not shown to RJ separately**: which Riot image a stand-in uses, a Riot printing winning when both lists have the code, and the name deciding when one code has two products.
+
+Points marked *default, proposed* below are not RJ's words. RJ accepted them as part of the plan, except two that came later: the place and look of the promo control (decision 4), and the one stand-in for a normal and oversized pair (last bullet of decision 5).
+
+## Context
+- Riot 1.5.23 has 1,415 printings. TCGplayer lists 412 singles that match none of them; only the Bomb token is a card Riot lacks entirely ([[Riot API Gaps and Fallback Sources 2026-12-24]]).
+- Riot's policy: "Your App may only use Riftbound assets (including cards) provided by the Riot API." It does not say whether a printing's name and number count as an asset. This ADR uses no outside image, but it does use outside names and numbers. **RJ chose to go ahead with an off switch (words 3); the risk to the API key remains.**
+- Today the scanner matches only the Riot snapshot (SPEC-020 SCAN-082), so a printing Riot lacks can't be matched by its own code.
+- What a scan can tell apart depends on the **printed code** (counts from the TCGplayer numbers, 2026-12-24; the set is inferred from the number's total, and the cards themselves were not checked):
+
+| Kind | Products | What the scanner can do |
+|---|---|---|
+| Same code as a Riot printing (promos, metal, Champion, Top 8, OGS oversized) | 256, on 195 codes | Finds the card, but the code can't say which version it is |
+| Its own code (runes, RAD signatures, alt-art promos, some bundle cards) | 101, on 97 codes | Can match once the code is in the list |
+| Two-sided token pairs (23 in the main sets, 3 in the promo groups) | 26 | One face at a time, as today |
+| Set code not known from TCGplayer's data (T1, K/DA, Worlds, Secret Garden, Gift of the Rift) | 29 | Needs the printed codes checked first |
+
+## Options
+Images: outside images, placeholders only, or Riot stand-ins. RJ chose stand-ins (words 2).
+
+For the 256 that share a code with a Riot printing:
+- **A. Use the promo mark (chosen by RJ, words 3).** The copy stays on Riot's printing and gets the existing promo mark (IMP-083). No new entries and no guess by the scanner. It can't tell metal, Champion and Top 8 versions apart, and it shows the ordinary card's price.
+- **B. Every version is its own entry.** Exact versions and prices. Each scan of those 195 codes then has to ask which version it is.
+
+## Decision
+1. **Images (RJ).** Only images from the Riot API. No TCGplayer, RiftHunt or other image is loaded, linked or copied.
+2. **Stand-in printings (RJ for the idea; the rest *default, proposed*).** A TCGplayer single with its own printed code, whose name matches a Riot card, becomes a printing of that card. It counts as that card for decks and copy limits.
+   - It shows Riot's image of the same card, with the label "Stand-in picture. This printing may look different."
+   - Which image: the same number without its suffix (`171*/167` shows `171/167`), else the card's default printing.
+   - The label is on every stand-in, because the data can't say reliably whether the art is the same.
+3. **Shared codes (RJ, words 3).** Option A: the copy stays on Riot's printing with the PROMO mark. *Default, proposed:* the user sets the mark; the scanner never sets it.
+4. **Promo control (RJ, words 4: "add a promo control beside the foil one").** Today a promo mark comes only from an import (IMP-083), and the scan screen has no promo box (SCAN-166). *Default, proposed, and not shown to RJ:* it goes in both places that have a foil control, the card dialog and the scan strip, and its look follows the foil one.
+5. **Scanning (RJ: "use both riot and tcgplayer").** The scan list is Riot's printings plus the stand-ins.
+   - *Default, proposed:* a Riot printing wins when both have the code.
+   - *Default, proposed:* when one code has two products with different names (only `RAD 179*/167`: Jarvan IV and Aphelios), the name decides, else the picker opens. TCGplayer's Jarvan IV number is wrong; the card prints `176*/167`.
+   - *Default, proposed; added after RJ accepted the plan:* three codes (`OGN 276a`, `278a` and `293a`, all `/298`) have a normal and an "(Oversized)" product of the same card. Neither code nor name can tell them apart, so each code gives **one** stand-in, linked to the normal product.
+6. **Where the list lives (*default, proposed*).** The daily price function already downloads these products. It also writes the stand-in list (set, number, name, product ID) to its own Firestore document beside `prices/tcgplayer`. `data/cards.json` stays Riot-only, and no TCGplayer data is committed to the public repo.
+7. **When Riot adds a printing (*default, proposed*).** The Riot printing replaces the stand-in with the same code, and owned copies carry over.
+8. **Off switch (RJ, words 3: "plus an off switch"; the details *default, proposed*).** One site-wide switch, set by hand in Firestore like `enabled` on `prices/tcgplayer` (PRICE-100), with no deploy. When off, stand-ins can't be scanned, searched or added. Copies already owned are kept and still count for their card, shown as Riot's default printing.
+9. **Left out for now (*default, proposed*).** The Bomb token, token pairs, and the 29 with an unknown set code. An unmatched name is never guessed.
+
+## Consequences
+- Amends ADR-0016 decision 1 (TCGplayer gives prices and product IDs only) and SPEC-001 CARD-001 (Riot is the only card source): names and numbers of printings Riot lacks may come from TCGCSV.
+- Specs to change: [[Card Data Model]], [[Camera Card Scan]] (SCAN-082, and SCAN-166 for the promo control), [[TCGplayer Prices]] (PRICE-024 ignores these products today), [[Collection Import]], [[My Collection]].
+- If the Firestore list can't be read, the app works as it does today, on Riot's printings only. Copies already owned of a stand-in must still show.
+
+## Open questions for RJ
+None on the plan itself. Two later details go to RJ with their specs: the promo control's place and look (decision 4), and one stand-in for a normal and oversized pair (decision 5).
