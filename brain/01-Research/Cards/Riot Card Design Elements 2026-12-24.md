@@ -138,6 +138,12 @@ helmet-like crest, Spell a swirl, Gear a cog, Rune a two-part swirl, Battlefield
 keep the plain type's icon. Token units, gear and battlefields also keep their type's icon, with "TOKEN" added to the
 word. The Buff and Empowered marker cards show no type icon.
 
+**Other symbols on the cards (2026-12-24):** Might is a sword on a shield, beside the number and in card text. Also seen:
+Energy (a number in a disc), Power (the domain symbol, or a rainbow one for any domain), Exhaust (a card with a turning
+arrow), a small rarity gem at the bottom centre, and a brush before the artist name. The app shows all of these as words or
+bracket tokens. RJ, relayed, verbatim: "There should also be a might icon". Ours is two crossed swords. The others are
+drawn in the sample as "not asked for yet", except the brush.
+
 ## Where each would go in the app
 | Place | Today | With the change |
 |---|---|---|
