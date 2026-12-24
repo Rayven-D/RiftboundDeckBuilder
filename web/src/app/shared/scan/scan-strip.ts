@@ -5,21 +5,24 @@
 import type { PrintingId } from '../storage/records';
 import type { ScanPrinting } from './scan-catalog';
 import { optionList, type LockEvidence } from './scan-decider';
-import type { ScanList } from './scan-list';
+import { keyOfLine, type RowKey, type ScanList } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import { editDistance, type CodeIndex, type NameMatch } from './snap';
 
-/** SCAN-117: the printings added on this opening of the screen, the newest last (kept when a row is removed, for Undo). */
-export type AddedOrder = readonly PrintingId[];
+/**
+ * SCAN-117: the rows added on this opening of the screen, the newest last (kept when a row is removed, for Undo). Since
+ * v0.7.0 (SCAN-161, H-1641) an entry is a row key: the printing id of its unmarked row, `<printingId>~f` of its foil row.
+ */
+export type AddedOrder = readonly RowKey[];
 
-/** A lock, a choice, a search pick or a swap: the printing is the newest now. */
-export function markAdded(order: AddedOrder, id: PrintingId): AddedOrder {
+/** A lock, a choice, a search pick, a swap or the Foil tab: the row is the newest now. */
+export function markAdded(order: AddedOrder, id: RowKey): AddedOrder {
   return [...order.filter((x) => x !== id), id];
 }
 
-/** SCAN-117 (b): the newest printing that is still on the list, or null (the hint). */
-export function stripPrinting(order: AddedOrder, list: ScanList): PrintingId | null {
-  return [...order].reverse().find((id) => list.some((l) => l.printingId === id)) ?? null;
+/** SCAN-117 (b): the newest row that is still on the list, or null (the hint). */
+export function stripPrinting(order: AddedOrder, list: ScanList): RowKey | null {
+  return [...order].reverse().find((id) => list.some((l) => keyOfLine(l) === id)) ?? null;
 }
 
 /**

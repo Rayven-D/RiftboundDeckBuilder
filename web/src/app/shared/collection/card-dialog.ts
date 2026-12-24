@@ -8,8 +8,10 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import type { PlaceRef } from '../../core/copies/types';
@@ -29,6 +31,14 @@ import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
 import { isTyping } from '../wishlist/wishlist-dialog';
+import { FOIL_TEXT, typedFoil } from './foil-option';
+
+/** COLL-139 (d): the printing's other tile of the two the control moves copies between (unmarked and FOIL). */
+function otherFoilTile(entryId: string): string | null {
+  const base = baseEntryId(entryId);
+  if (base === entryId) return `${entryId}~f`;
+  return entryId === `${base}~f` ? base : null;
+}
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
 export interface CardDialogData {
@@ -63,6 +73,26 @@ export interface CardDialogData {
   friend?: CardDialogFriend;
   /** SPEC-007 0.28 COLL-128 (H-1029): the Tags section; the Collection page only (COLL-126 (b)). */
   tags?: CardDialogTags;
+  /**
+   * SPEC-007 0.47 COLL-139 (H-1641): the Foil copies control for a tile, or null where it is hidden (a PROMO tile, a
+   * print with no non-foil version (COLL-140), the data unreadable). Only the Collection page passes it, so a friend's,
+   * the Wishlist's and a deck's dialog never show it.
+   */
+  foil?(entryId: string): FoilControl | null;
+  /** COLL-139 (d): one `setFoil` (IMP-083 (m)); resolves once the page shows the result. */
+  onSetFoil?(entryId: string, n: number): Promise<void>;
+  /** COLL-139 (d): whether the place in view shows this tile (the dialog switches to the printing's other tile if not). */
+  shownHere?(entryId: string): boolean;
+}
+
+/** COLL-139 (b): what the Foil copies row shows. */
+export interface FoilControl {
+  /** The foil-only copies in the place in view. */
+  readonly count: number;
+  /** `<m>`: the place's unmarked plus foil-only copies. */
+  readonly max: number;
+  /** The printing label without a mark word (the group's name, COLL-139 (f)). */
+  readonly printingLabel: string;
 }
 
 /** H-860: what the friend mode of the card dialog needs. */
@@ -181,6 +211,52 @@ export const CARD_DIALOG_KIND = 'collection-card';
             }
             @if (d.rarityLine) {
               <p class="muted rarity-line">{{ d.rarityLine }}</p>
+            }
+            @if (foil(); as fc) {
+              <!-- SPEC-007 COLL-139 (H-1641, brief H-1640 §3): the last row of the heading section, above the place block;
+                   not rendered at all where it is hidden (no reserved height or gap). -->
+              <div class="foil-row" role="group" [attr.aria-label]="foilText.group(fc.printingLabel)">
+                <span class="foil-label" id="foil-copies-label">{{ foilText.label }}</span>
+                <span class="stepper foil-stepper">
+                  <button
+                    matIconButton
+                    type="button"
+                    class="foil-fewer"
+                    [attr.aria-label]="foilText.fewer"
+                    [disabled]="foilShown() <= 0"
+                    disabledInteractive
+                    (click)="stepFoil(-1)"
+                  >
+                    <app-icon name="remove" />
+                  </button>
+                  <input
+                    #foilBox
+                    class="foil-box"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    autocomplete="off"
+                    aria-labelledby="foil-copies-label"
+                    aria-describedby="foil-copies-of"
+                    [value]="foilDraft() ?? foilShown()"
+                    (input)="onFoilInput($event)"
+                    (keydown)="onFoilKey($event)"
+                    (blur)="commitFoil()"
+                  />
+                  <button
+                    matIconButton
+                    type="button"
+                    class="foil-more"
+                    [attr.aria-label]="foilText.more"
+                    [disabled]="foilShown() >= fc.max"
+                    disabledInteractive
+                    (click)="stepFoil(1)"
+                  >
+                    <app-icon name="add" />
+                  </button>
+                  <span class="muted foil-of" id="foil-copies-of">{{ foilText.of(fc.max) }}</span>
+                </span>
+              </div>
             }
             @if (data.friend; as f) {
               <!-- H-860 (brief H-830 §5.2): your own count, then Ask for this card (SPEC-019; the dialog only, §11.24). -->
@@ -406,7 +482,14 @@ export class CardDialog {
   protected readonly titleId = CARD_DIALOG_TITLE_ID;
   protected readonly decksUnreadableText = DECKS_UNREADABLE;
   readonly entryId = signal(this.data.entryId);
-  protected readonly detail = computed(() => this.data.detail(this.entryId()));
+  protected readonly detail = computed(() => {
+    const id = this.entryId();
+    const d = this.data.detail(id);
+    if (d || !this.foilSwitch()) return d;
+    // COLL-139 (d): the tile a foil change removed gives way to the printing's other tile, in place (no close, no cue).
+    const other = otherFoilTile(id);
+    return other ? this.data.detail(other) : null;
+  });
   protected readonly markSuffix = markNameSuffix;
   /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
   protected readonly tagTarget = computed(() => baseEntryId(this.entryId()) as TagTarget);
@@ -429,6 +512,21 @@ export class CardDialog {
     const f = this.data.friend;
     return f ? ['/friends', f.uid, 'decks', deckId] : ['/decks', deckId];
   }
+  /** COLL-139: the Foil copies control of the tile shown (null = hidden). */
+  protected readonly foil = computed(() => this.data.foil?.(this.entryId()) ?? null);
+  protected readonly foilText = FOIL_TEXT;
+  /** COLL-139 (d): the number asked for while its write runs, so two quick presses count twice. */
+  private readonly foilWanted = signal<number | null>(null);
+  protected readonly foilShown = computed(() => this.foilWanted() ?? this.foil()?.count ?? 0);
+  /** COLL-139 (d): a typed number not yet committed (Enter or blur commits, Escape discards). */
+  protected readonly foilDraft = signal<string | null>(null);
+  private readonly foilBox = viewChild<ElementRef<HTMLInputElement>>('foilBox');
+  private readonly announcer = inject(LiveAnnouncer);
+  /** The foil writes, one after another; `foilSeq` is the newest one. */
+  private foilQueue: Promise<void> = Promise.resolve();
+  private foilSeq = 0;
+  /** A foil change is running: a tile it removed is followed to the printing's other tile, not closed (COLL-139 (d)). */
+  private readonly foilSwitch = signal(false);
   protected readonly removing = signal(false);
   protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
@@ -449,6 +547,9 @@ export class CardDialog {
         this.ref.close({ entryId: this.entryId(), gone: true });
         return;
       }
+      // COLL-139 (d): a foil change removed the tile shown and `detail` shows the printing's other one: follow it.
+      const shown = d.tile.entryId;
+      if (shown && untracked(this.foilSwitch) && shown !== untracked(this.entryId)) untracked(() => this.entryId.set(shown));
       const full = d.tile.fullUrl;
       if (full && full !== d.tile.thumbnailUrl && typeof Image !== 'undefined') {
         const img = new Image();
@@ -500,6 +601,72 @@ export class CardDialog {
   protected remove(n: number): void {
     this.removing.set(false);
     this.data.onRemove?.(this.entryId(), n);
+  }
+
+  // ---- COLL-139 Foil copies (H-1641)
+
+  protected stepFoil(step: -1 | 1): void {
+    const fc = this.foil();
+    if (!fc) return;
+    const n = this.foilShown() + step;
+    if (n < 0 || n > fc.max) return; // disabledInteractive still sends the press
+    this.foilDraft.set(null);
+    this.setFoil(n);
+  }
+
+  /** COLL-139 (d): digits only; other keys do nothing. */
+  protected onFoilInput(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    const digits = el.value.replace(/\D/g, '');
+    if (digits !== el.value) el.value = digits;
+    this.foilDraft.set(digits);
+  }
+
+  protected onFoilKey(e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      this.commitFoil();
+    } else if (e.key === 'Escape') this.foilDraft.set(null); // the dialog closes (its own key handler); nothing is saved
+  }
+
+  /** COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. */
+  protected commitFoil(): void {
+    const draft = this.foilDraft();
+    const fc = this.foil();
+    if (draft === null || !fc) return;
+    this.foilDraft.set(null);
+    const n = typedFoil(draft, fc.max);
+    const box = this.foilBox()?.nativeElement;
+    if (n === null || n === this.foilShown()) {
+      if (box) box.value = String(this.foilShown());
+      return;
+    }
+    if (box) box.value = String(n);
+    this.setFoil(n);
+  }
+
+  private setFoil(n: number): void {
+    const id = this.entryId();
+    const max = this.foil()?.max ?? n;
+    const seq = ++this.foilSeq;
+    this.foilWanted.set(n);
+    this.foilQueue = this.foilQueue.then(async () => {
+      this.foilSwitch.set(true);
+      try {
+        await this.data.onSetFoil?.(id, n);
+        // COLL-139 (d): the tile it was on if the place still shows it, else the printing's other tile, in place.
+        const now = this.entryId();
+        const other = otherFoilTile(now);
+        if (this.data.shownHere && !this.data.shownHere(now) && other && this.data.shownHere(other)) this.entryId.set(other);
+      } catch {
+        // The write failed: the control shows the stored count again.
+      } finally {
+        this.foilSwitch.set(false);
+        if (seq === this.foilSeq) this.foilWanted.set(null);
+      }
+      const fc = this.foil();
+      if (seq === this.foilSeq) this.announcer.announce(FOIL_TEXT.announce(fc?.count ?? n, fc?.max ?? max), 'polite');
+    });
   }
 
   protected toggleHidden(hide: boolean): void {

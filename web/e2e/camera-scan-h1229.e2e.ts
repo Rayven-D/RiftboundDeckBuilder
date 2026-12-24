@@ -209,7 +209,8 @@ for (const size of [PHONE, DESKTOP]) {
       await expect(strip(page).locator('app-card-art img').first()).toHaveAttribute('src', /map\.rgpub\.io/);
       await expect(pill(page)).toHaveText(/^Next card in \d\.\d s$/);
       await expect(screen(page).locator('.guide--locked')).toHaveCount(1);
-      await expect(live(page)).toHaveText("Added Kai'Sa, Daughter of the Void, OGN-247/298. Now 1.");
+      // SPEC-020 0.7.0 SCAN-165 (b) (H-1641): a base print gets the Foil tab, so the add says so.
+      await expect(live(page)).toHaveText("Added Kai'Sa, Daughter of the Void, OGN-247/298. Now 1. Foil box available.");
       let cam: FakeCamState = await camState(page);
       expect(cam.vibrate).toEqual([80]);
       // SCAN-042 (RJ 2026-12-11): a confident lock plays the bright triad.

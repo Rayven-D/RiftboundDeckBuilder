@@ -195,6 +195,7 @@ Note: the Add menu also holds "Scan cards" (SPEC-020, camera browsers only, last
 | Dialog / sheet (title = card name, Previous card, Next card, Close, drag handle) | open from tile, step with arrows, first/last disabled, Escape, Back on phones, focus return, scroll body, swipe down, long name, landscape art | COLL-103, Brief H-698, Dialog Conventions |
 | Art with ban label | banned, restricted, ban list unknown | COLL-103 |
 | Printing line with copies chip, details, rarity line | default, stand-in, many copies | COLL-103 (c) |
+| "Foil copies" row (group "Foil copies of <printing>", Fewer foil copies / More foil copies, digits-only box, "of <m>"; added H-1641) | 0 / some / all foil, − at 0 and + at <m> disabled but focusable, typed above <m> (becomes <m>), Escape discards, blur commits, FOIL tile switches in place to the unmarked tile at 0 (and back at <m>), announcement "Foil copies: n of m", hidden for a foil-only print, a promo / FOIL PROMO tile, Card Inbox / folder / deck / In decks counts, 390 and 1440, both themes | COLL-139, COLL-140, IMP-083 (m), [[H-1640 Foil Marking Brief]] §3 |
 | "Hidden from friends" mark | hidden card | FRND-043 |
 | Place block: lead, "Move…", "Remove from folder" + "Remove how many?" stepper (Fewer/More copies) + Remove, delete label button | Master vs folder, 1 vs many copies, locked, unavailable note, read-only | COLL-116, COPY-071 |
 | Printings list (current marked "(this one)", others are buttons) | one vs many printings, switch printing | COLL-103 |
