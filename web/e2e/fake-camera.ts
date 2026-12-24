@@ -54,8 +54,11 @@ export interface FakeCamState {
   pass: { from: number; ms: number; card?: FakeCard; held?: FakeCamState['held'] } | null;
   /** H-1780: the light: 'steady' flickers by up to 2 %; 'torch' adds a trembling glare, 'shadow' a shadow that crosses every 3 s. */
   light: 'steady' | 'torch' | 'shadow' | null;
-  /** H-1780: the whole picture out of focus. */
-  soft: boolean;
+  /**
+   * H-1780: the whole picture out of focus. `true`: too soft to read (SCAN-029: its code band scores about 2 to 3, the least is
+   * 15), yet with detail (SCAN-156: a card, not an empty table). 'mild': blurred, but over that least for most cards.
+   */
+  soft: boolean | 'mild';
   /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
@@ -304,8 +307,6 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       }
     };
     const small = document.createElement('canvas');
-    small.width = W / 16;
-    small.height = Math.round(H / 16);
     const smallCtx = small.getContext('2d')!;
     const drawAll = () => {
       const pass = cam['pass'] as FakeCamState['pass'];
@@ -325,6 +326,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       } else if (pass) cam['pass'] = null;
       if (cam['light']) shine(cam['light'] as string);
       if (cam['soft']) {
+        const by = cam['soft'] === 'mild' ? 16 : 48;
+        small.width = W / by;
+        small.height = Math.round(H / by);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         smallCtx.imageSmoothingQuality = 'high';
         smallCtx.drawImage(canvas, 0, 0, small.width, small.height);

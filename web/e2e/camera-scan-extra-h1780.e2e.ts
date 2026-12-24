@@ -196,18 +196,18 @@ const pressAfter = (page: Page, ms: number) =>
       }, ms);
     }, 5);
   }, ms);
-/** Out of focus for `ms`; `softFrames` tells the most soft looks in a row the app counted meanwhile. */
-const soften = (page: Page, ms: number) =>
-  page.evaluate((ms) => {
+/** Out of focus for `ms` (`how`: `FakeCamState.soft`); `softFrames` tells the most soft looks in a row the app counted meanwhile. */
+const soften = (page: Page, ms: number, how: true | 'mild' = true) =>
+  page.evaluate(([ms, how]) => {
     type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __cam: { soft: boolean }; __soft: number };
+    const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __cam: { soft: FakeCamState['soft'] }; __soft: number };
     const d = w.ng.getComponent(document.querySelector('app-scan-screen'))['decider'] as Any;
     w.__soft = 0;
     const look = setInterval(() => (w.__soft = Math.max(w.__soft, Number(d['softFrames'] ?? 0))), 5);
-    w.__cam.soft = true;
+    w.__cam.soft = how;
     setTimeout(() => (w.__cam.soft = false), ms);
     setTimeout(() => clearInterval(look), ms + 300);
-  }, ms);
+  }, [ms, how] as const);
 const softFrames = (page: Page) => page.evaluate(() => (window as unknown as { __soft: number }).__soft);
 
 interface Box { x: number; y: number; width: number; height: number }
@@ -701,16 +701,17 @@ test.describe('SPEC-020 0.8.0 scanning pauses itself after 3 extra copies (SCAN-
     copies.forEach((c, i) => expect(messages.filter((b) => b.t < c.t).length, `copy ${i + 1}`).toBeGreaterThanOrEqual(i + 1));
   });
 
-  test('SCAN-171 (e) / SPEC-020 AC 189 (390): two extra copies, then the picture soft for 0.5 s and back the same: the count goes on and scanning pauses after the third', async ({ page }) => {
-    test.setTimeout(120_000);
-    await openScan(page);
-    const c3 = await reads(page, `${W} x3`, await lock(page, WIELDER, `${W} x1`), 25_000);
-    await until(page, c3 + 1000);
-    await soften(page, 500);
-    await dialogOpens(page);
-    expect(await softFrames(page), 'the app saw soft frames').toBeGreaterThan(0);
-    expect(await kept(page)).toBe(`${W} x4`);
-  });
+  for (const how of [true, 'mild'] as const)
+    test(`SCAN-171 (e) / SPEC-020 AC 189 (390): two extra copies, then the picture ${how === 'mild' ? 'a little blurred' : 'too soft to read'} for 0.5 s and back the same: the count goes on and scanning pauses after the third`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openScan(page);
+      const c3 = await reads(page, `${W} x3`, await lock(page, WIELDER, `${W} x1`), 25_000);
+      await until(page, c3 + 1000);
+      await soften(page, 500, how);
+      await dialogOpens(page);
+      if (how === true) expect(await softFrames(page), 'the app saw soft frames').toBeGreaterThan(0);
+      expect(await kept(page)).toBe(`${W} x4`);
+    });
 });
 
 test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)', () => {
