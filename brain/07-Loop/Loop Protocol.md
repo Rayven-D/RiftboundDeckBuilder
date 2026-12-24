@@ -5,16 +5,17 @@ adr: "[[ADR-0002 Closed-Loop Development]]"
 ---
 # Loop Protocol
 
-The loop's state is the [[Handoff Board]]. The `/board` command runs this protocol, and
-`/research-refresh` (manually or on the weekly schedule) feeds new information into it.
-`/board` was called `/loop` until 2026-11-24; it was renamed so it stops hiding Claude Code's
-built-in `/loop`, which reruns a command on its own (`/loop /board`).
+The loop's state is the [[Handoff Board]]. This note holds the shared rules: item statuses, picking order, owners,
+gates and the git policy. The step-by-step procedure is in the `/board` command; research refreshes are in
+`/research-refresh`. Tracked copies of both are in `brain/Agents/commands/`.
 
 ```mermaid
 flowchart LR
   Sense[Sense<br/>researcher] --> Spec[Specify<br/>spec-writer]
   Spec --> Build[Build<br/>builder]
-  Build --> Verify{Verify<br/>validator}
+  Build --> Pre{Pre-check<br/>script}
+  Pre -- FAIL --> Build
+  Pre -- PASS --> Verify{Verify<br/>validator}
   Verify -- PASS --> Merge[PR → dev<br/>RJ merges]
   Verify -- FAIL --> Board[(Handoff Board)]
   Merge --> Board
@@ -22,7 +23,7 @@ flowchart LR
   Pick --> Sense & Spec & Build
   Board -. gate .-> RJ((RJ))
   RJ -. approves / merges dev → main .-> Board
-  Cron[[weekly + /research-refresh]] --> Sense
+  Refresh(["/research-refresh"]) --> Sense
 ```
 
 ## Board item lifecycle
@@ -32,7 +33,7 @@ flowchart LR
 - `needs-RJ`: a gate. The item is parked until RJ answers; the loop carries on with other items.
 
 ## Picking the next item
-Status `todo`, every `depends` item `done`, an agent owner (not RJ), highest priority first
+Status `todo`, every `depends` item `done` on `dev` or passed earlier in the same run, an agent owner (not RJ), highest priority first
 (P0 > P1 > P2 > P3), then oldest ID first.
 
 ## Owners
@@ -48,8 +49,7 @@ Status `todo`, every `depends` item `done`, an agent owner (not RJ), highest pri
 ## Gates
 Gates 1–4 **park** the item: it becomes `needs-RJ`, goes under "Waiting on RJ" in [[Current State]],
 and the loop carries on with the next actionable item. Anything that depends on a parked item is not
-actionable, so it waits too. The loop never treats a parked item as approved. (Changed 2026-11-24 from
-"the loop always stops", so an unattended run keeps working while RJ is away.)
+actionable, so it waits too. The loop never treats a parked item as approved.
 1. Any ADR with status `proposed`
 2. A UI screen ready for review
 3. A spec newly marked `review` that changes legality or matching behavior
@@ -62,40 +62,29 @@ Gate 5 is a **hard stop**: the run ends at once.
 
 ## Git policy
 - `main`: only RJ merges into it, from `dev`.
-- `dev`: the integration branch. It holds the board state. The loop never commits to it directly
-  and never pushes it; it only fast-forwards to `origin/dev` at preflight to pick up merged PRs.
-- `loop/<ID>-<slug>`: one branch per board item, created from `dev`. **After the validator passes,
-  the loop pushes the branch and opens a PR into `dev`** (RJ 2026-11-24). RJ merges it, except
-  that a PR whose files are **all under `brain/`** is merged by the loop itself (`gh pr merge --merge`,
-  RJ 2026-11-24); `dev` is then fast-forwarded to `origin/dev` before the next item. An item
-  counts as `done` for `depends` only once its PR is merged into `dev`, and an item with an open PR
-  is never picked again. Failed items keep a local WIP commit: no push, no PR.
-- `loop/board-<YYYY-MM-DD-HHMM>`: one bookkeeping branch per `/board` run for everything that isn't
-  an item's own work (failed attempts, `needs-RJ` items, follow-ups, Session Log, Current State).
-  It gets its own PR into `dev` at the end of the run; merge it after that run's item PRs (it is
-  brain-only, so the loop merges it itself once the item PRs are in).
-- `research/refresh-<date>`: one branch per research refresh, merged into `dev` the same way.
-- Commit messages start with the item ID. Never force or rebase `dev`/`main`, never merge a PR that
-  touches anything outside `brain/`, never merge into `main`, never enable auto-merge. A brain-only
-  PR that fails to merge (conflict, failing check) is left open for RJ. A failed push or `gh` call parks a `needs-RJ` item instead of forcing.
+- `dev`: the integration branch. The loop never commits to it directly and never pushes it; it only
+  fast-forwards to `origin/dev`.
+- `loop/board-<YYYY-MM-DD-HHMM>`: one branch and one PR into `dev` per `/board` run, for the items and the
+  bookkeeping (RJ 2026-11-29).
+- `loop/<ID>-<slug>`: work outside a `/board` run, and the local WIP commit of an item that failed validation
+  (no push, no PR until it passes).
+- `research/refresh-<date>`: one branch and one PR per research refresh.
+- **Merging:** a PR whose files are all under `brain/` is merged by the loop (`gh pr merge --merge`, RJ 2026-11-24).
+  RJ merges every other PR. A merge that fails is left open for RJ.
+- An item counts as `done` for other runs once its PR is merged into `dev`. An item with an open PR is never picked again.
+- Commit messages start with the item ID. Never force, never rebase `dev` or `main`, never enable auto-merge.
+  A failed push or `gh` call parks a `needs-RJ` item.
 
 ## Round cap
-Default 5 rounds per `/board` run (`/board 10` for more). Research refreshes are a single round.
+Default 5 rounds per `/board` run (`/board 10` for more). A round is one group of related items.
 
 ## Scheduled runs
 A nightly scheduled task (`rift-builder-nightly-board`, Claude desktop app, 02:05 local) runs
 `/board 5` in this project. It runs only while the app is open (a missed run starts on the next
-launch). Preflight skips the run if tracked files have uncommitted changes, so it never mixes with
-work in progress. It pushes only `loop/*` branches for their PRs into `dev` and merges the brain-only ones itself; RJ reviews the rest and the parked gates in the morning.
+launch), and preflight stops it if tracked files have uncommitted changes. Only one computer should run it.
 
 ## Research refresh
-On demand with `/research-refresh [focus]`. The weekly scheduled run is **not set up yet**: RJ deleted the original task on 2026-11-23 and will recreate it inside the Claude project later (H-042). Until then, run it manually.
-1. The researcher checks every source in the [[Research Index]] for changes since each note's `as_of` date.
-2. Real changes go to the [[Change Feed]] and the affected notes are updated.
-3. Each change that affects a spec gets a P1 board item for spec-writer. A ban change also gets
-   a P0 item for validator to re-run V-001.
-4. The validator runs documentation checks, and the result is merged into `dev`.
-5. If nothing changed: a single line in the Change Feed and no board items.
+On demand with `/research-refresh [focus]`, which holds the steps. The weekly scheduled run is **not set up yet** (H-042, waits for RJ).
 
 ## Keeping the brain light
 At the end of every `/board` run, the orchestrator:
