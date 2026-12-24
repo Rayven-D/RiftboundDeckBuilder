@@ -13,7 +13,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 |---|---|---|---|---|
 | SPEC-001 | [[Card Data Model]] | 0.9.0 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
-| SPEC-003 | [[Collection Import]] | 0.39 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
+| SPEC-003 | [[Collection Import]] | 0.40 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.2 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.49 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.40 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
