@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.104
+version: 1.105
 ---
 # API Contracts
 
@@ -1807,9 +1807,9 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
   `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
-  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.104 only
+  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.105 only
   with "Skipped." and "Removed."; the latter also when the list's Remove took the last row of the card in view.
-- **The same card back to back (SCAN-167 to SCAN-172, H-1780, v1.104):** no new storage or request. `SCAN_TUNING.extraCopyMs` 2000,
+- **The same card back to back (SCAN-167 to SCAN-172, H-1780, v1.105):** no new storage or request. `SCAN_TUNING.extraCopyMs` 2000,
   `extraCopiesMax` 3, `picture.resetTiles` 2 (*default, proposed*, not measured yet), read through the decider's `t` each time.
   - `ScanDecider.extraCopy(now)` → `'starts' | 'runs' | 'pause' | 'wait'`: the screen asks it on every 'same-card' status; `starts`
     begins the 2 s. `extraDue(now)`: they are over and the last look was sharp; `ScanLoop` asks after each look's picture check and
@@ -2014,6 +2014,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
-- v1.104 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
+- v1.105 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
 
 History: [[API Contracts changelog]]
