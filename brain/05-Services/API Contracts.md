@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.104
+version: 1.105
 ---
 # API Contracts
 
@@ -1267,27 +1267,38 @@ foiled."; "Only show it if that specific card print has a non foil version"; "Bu
 in decks"; scan Q63 to Q67 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
 *default, proposed* (the specs' Open questions). No endpoint, no new document, no new field, no `firestore.rules` change.
 
-- **Engine (`core/copies/set-foil.ts`, pure):** `FoilScope = { kind: 'master' } | { kind: 'decks' } | PlaceRef`.
-  `foilPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox, folders in folder order, then
-  writable decks in Decks list order; In decks: those decks; a place: itself). A deck the app can only read
-  (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count. `foilCount(input, cardKey, ck,
-  scope) → { foil, max }` (`max` = unmarked + foil copies; promo `p` / `fp` never counted). `planSetFoil(input,
-  cardKey, ck, scope, n, now) → FoilPlan | null | 'refused'`: refused for a non-integer, `n < 0` or `n > max`; null when
-  `n` = foil now; else `{ collection, folders | null, decks[], before, after, max }`. A raise marks unmarked copies in
-  place order, a lowering unmarks foil copies in reverse order (IMP-083 (m2)); no copy moves; the collection's
-  `marks[ck].f` changes by the total (Card Inbox's marks are the remainder, COPY-108); folder placements change
-  `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks included).
-- **Service:** `Copies.setFoil(cardKey, ck, scope, n) → Promise<{ foil, max } | 'unavailable' | 'refused'>`. One write
-  set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every changed card,
-  placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never through
-  `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
+**v1.105 (H-1765; SPEC-003 0.40, SPEC-007 0.49 COLL-139, COLL-140, COLL-143, COLL-144):** foil and promo are two
+independent marks set by one operation, `setMark` (was `setFoil`, foil only).
+
+- **Engine (`core/copies/set-mark.ts`, pure):** `MarkName = 'foil' | 'promo'`; `MarkScope = { kind: 'master' } |
+  { kind: 'decks' } | PlaceRef`. `markPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox,
+  folders in folder order, then writable decks in Decks list order; In decks: those decks; a place: itself). A deck the
+  app can only read (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count.
+  `markCount(input, cardKey, ck, scope, mark) → { count, max }`: foil = `f` + `fp`, promo = `p` + `fp`, `max` = every
+  copy in the scope. `planSetMark(input, cardKey, ck, scope, mark, n, match, now) → MarkPlan | null | 'refused'`:
+  refused for a non-integer, `n < 0` or `n > max`; null when `n` = the count now; else `{ collection, folders | null,
+  decks[], before, after, max }`. The mark is turned on or off on copies already there (foil: unmarked ↔ `f`, `p` ↔ `fp`;
+  promo: unmarked ↔ `p`, `f` ↔ `fp`), so the other mark's number and every count stay. `match` = the copies whose other
+  mark is on change first; that group is taken from every place (a raise in place order, a lowering in reverse) before
+  the rest. The collection's `marks[ck]` changes by the totals (Card Inbox's marks are the remainder, COPY-108); folder
+  placements change `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks
+  included).
+- **Service:** `Copies.setMark(cardKey, ck, scope, mark, n, match) → Promise<{ count, max } | 'unavailable' |
+  'refused'>`. One write set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every
+  changed card, placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never
+  through `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
   `'unavailable'` when the folders record can't be read (COPY-026).
-- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` adds `foil?(entryId) → FoilControl | null`
-  (`{ count, max, printingLabel }`, null = no control), `onSetFoil?(entryId, n) → Promise<void>` and
-  `shownHere?(entryId) → boolean` (the dialog switches in place between `p:<id>` and `p:<id>~f` when its tile goes).
-  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry decides by `n`;
-  else base only), `foilCopiesIn(places, selection, cardKey, ck, readOnlyDeck?)`, `typedFoil(text, max)`, `FOIL_TEXT`.
-  The Collection page passes `doc` only while prices are shown (`PriceData.shown()`).
+- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` has `foil?(entryId)` and `promo?(entryId)` →
+  `MarkControl | null` (`{ count, max, printingLabel }`, null = no row), `onSetMark?(entryId, mark, n) → Promise<void>`
+  and `shownHere?(entryId) → boolean`. The dialog queues the changes of both rows and sends each from the tile then
+  shown; when a change empties that tile it shows `otherMarkTile(entryId, mark)` in place (COLL-144 (d), (e)).
+  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry with a price
+  decides; else every kind but `alt-art`, `overnumbered`, `special-alt`, `signature`), `hasPromoVersion(printingId,
+  promo)` (COLL-143: on the list; false without one; for the row and the scan screen), `markCopiesIn(places, selection,
+  cardKey, ck, mark, readOnlyDeck?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
+  `doc` only while prices are shown (`PriceData.shown()`).
+- **List of printings with a promo version:** the token `PROMO_PRINTINGS` (`core/prices/promo-printings.ts`), a
+  `Signal<readonly string[] | null>`; null for now. Its source, `prices/standins` field `promo`, is not read yet.
 - **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
   `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
   row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
@@ -2021,5 +2032,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
 - v1.104 (2026-12-24, H-1733): no endpoint, document or rules change. New subsection "Collection price sorts and price filter" under "Card search and filters": two price sorts, the price range and toggle with their URL keys, `app-card-search` inputs `price` / outputs `priceChange`, `cleared`, the price chip on Collection tiles (SPEC-007 0.48, SPEC-021 0.2.9).
+- v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`, `PROMO_PRINTINGS`; `hasNonFoilVersion` by SPEC-007 0.49.
 
 History: [[API Contracts changelog]]
