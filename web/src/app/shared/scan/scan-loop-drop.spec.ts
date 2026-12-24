@@ -4,7 +4,7 @@
  * machine the cut took long enough for such a read to start after the pause, or beside the lock's name check.
  */
 import { ScanLoop } from './scan-loop';
-import { DROPPED } from './scan-reader';
+import { DROPPED, wrap } from './scan-reader';
 
 interface Self {
   host: { video: HTMLVideoElement; hidden: () => boolean };
@@ -58,4 +58,49 @@ describe('H-1690 a read cut out while scanning pauses or a card locks is not mad
     cut(bitmap());
     await expect(read).rejects.toThrow(DROPPED);
   });
+});
+
+describe('H-1730 the last check comes after the image is encoded, just before the job goes to the worker (SCAN-121 (a), AC 90, AC 113)', () => {
+  /** A canvas whose encode waits until `done` is called (a slow `toBlob` on a loaded machine). */
+  const slowCanvas = () => {
+    let done: () => void = () => undefined;
+    const canvas = document.createElement('canvas');
+    canvas.toBlob = (cb: BlobCallback) => void (done = () => cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })));
+    return { canvas, encoded: () => done() };
+  };
+  const worker = () => {
+    const recognize = vi.fn(async () => ({ data: { text: 'Jinx', confidence: 90, lines: [] } }));
+    return { recognize, ocr: wrap({ setParameters: async () => undefined, recognize, terminate: async () => undefined }) };
+  };
+  const until = async (f: () => boolean) => {
+    for (let i = 0; i < 50 && !f(); i++) await new Promise((r) => setTimeout(r, 0));
+  };
+
+  for (const kind of ['readName', 'readCode'] as const) {
+    it(`SCAN-121 (a), SCAN-126 / SPEC-020 AC 90, AC 113 (${kind}): paused or locked while the image is encoded: no worker job`, async () => {
+      const { canvas, encoded } = slowCanvas();
+      const { recognize, ocr } = worker();
+      let wanted = true;
+      let asked = 0;
+      const read = ocr[kind](canvas, () => (asked++, wanted));
+      await new Promise((r) => setTimeout(r, 0));
+      wanted = false; // the pause, or a lock, comes during the encode
+      encoded();
+      await expect(read).rejects.toThrow(DROPPED);
+      expect(asked).toBe(1);
+      expect(recognize).not.toHaveBeenCalled();
+    });
+
+    it(`SCAN-121 (a) (${kind}): still wanted after the encode: the job goes with the encoded bytes`, async () => {
+      const { canvas, encoded } = slowCanvas();
+      const { recognize, ocr } = worker();
+      const read = ocr[kind](canvas, () => true);
+      await until(() => false);
+      expect(recognize).not.toHaveBeenCalled();
+      encoded();
+      await read;
+      expect(recognize).toHaveBeenCalledTimes(1);
+      expect(recognize.mock.calls[0]?.[0 as never]).toEqual(new Uint8Array([137, 80, 78, 71]));
+    });
+  }
 });

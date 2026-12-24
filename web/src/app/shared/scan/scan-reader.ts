@@ -39,7 +39,8 @@ export interface CodeText {
 
 /**
  * One reader worker. The code is read as sparse text anywhere in the band (psm 11), the name as a block (psm 6). `go`
- * (H-1690): asked once the worker is set for the read, just before it starts; false drops the read (`DROPPED`).
+ * (H-1690, H-1730): asked after the worker is set for the read and its image is encoded, just before the job is posted; false
+ * drops the read (`DROPPED`).
  */
 export interface OcrWorker {
   readCode(image: HTMLCanvasElement, go?: () => boolean): Promise<CodeText>;
@@ -63,7 +64,7 @@ interface TesseractData {
 }
 interface TesseractWorker {
   setParameters(p: Record<string, string>): Promise<unknown>;
-  recognize(image: HTMLCanvasElement, opts?: object, output?: object): Promise<{ data: TesseractData }>;
+  recognize(image: HTMLCanvasElement | Uint8Array, opts?: object, output?: object): Promise<{ data: TesseractData }>;
   terminate(): Promise<unknown>;
 }
 interface TesseractModule {
@@ -88,7 +89,21 @@ const OEM_LSTM_ONLY = 1;
 /** H-1690: the message of a read dropped before it started (`OcrWorker`'s `go`). */
 export const DROPPED = 'read dropped before it started';
 
-function wrap(worker: TesseractWorker): OcrWorker {
+/**
+ * H-1730: the canvas as PNG bytes, as tesseract.js's own `loadImage` makes them (`toBlob`, then the bytes). Done here so the last
+ * wait before a read is ours: `go` is asked after it, and the library posts the job with no further wait (bytes pass straight through).
+ */
+function encode(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => {
+      if (!blob) return reject(new Error('the read could not be encoded'));
+      blob.arrayBuffer().then((b) => resolve(new Uint8Array(b)), reject);
+    }),
+  );
+}
+
+/** One Tesseract worker as an `OcrWorker` (exported for its tests). */
+export function wrap(worker: TesseractWorker): OcrWorker {
   let mode = '';
   // A read still queued when the view closes must not reach the terminated worker (its port is gone).
   let closed = false;
@@ -118,17 +133,19 @@ function wrap(worker: TesseractWorker): OcrWorker {
     async readCode(image, go) {
       if (closed) return { text: '', confidence: 0, lines: [] };
       await use('code', '11');
+      const bytes = await encode(image);
       if (closed) return { text: '', confidence: 0, lines: [] };
       if (go && !go()) throw new Error(DROPPED);
-      const { data } = await track(worker.recognize(image, {}, { text: true, blocks: true })).catch(ended);
+      const { data } = await track(worker.recognize(bytes, {}, { text: true, blocks: true })).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence, lines: linesOf(data) };
     },
     async readName(image, go) {
       if (closed) return { text: '', confidence: 0 };
       await use('name', '6');
+      const bytes = await encode(image);
       if (closed) return { text: '', confidence: 0 };
       if (go && !go()) throw new Error(DROPPED);
-      const { data } = await track(worker.recognize(image)).catch(ended);
+      const { data } = await track(worker.recognize(bytes)).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence };
     },
     async terminate() {
