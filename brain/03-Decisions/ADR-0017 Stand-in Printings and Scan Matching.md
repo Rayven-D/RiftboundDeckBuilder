@@ -14,7 +14,7 @@ RJ's words (chat, 2026-12-24, verbatim):
 3. "Use TCGplayer names / Same PR and PROMO answers, but go ahead with TCGplayer names plus an off switch" (2026-12-24, relayed by the coordinator session: RJ pressed this button, whose text that session wrote. "Same" refers to its other option: "PR after a clean test run, PROMO mark for shared codes, ask Riot before TCGplayer names.")
 4. "Accept, add promo / Accept the plan as written, and add a promo control beside the foil one" (2026-12-24, relayed by the coordinator session: a button whose text that session wrote, answering "Accept the stand-in card plan (ADR-0017)?")
 
-Later the same day (2026-12-24) RJ answered five more questions, relayed verbatim by the Session Orchestrator:
+Later the same day (2026-12-24) RJ answered six more questions, relayed verbatim by the Session Orchestrator:
 
 5. "Row under. Only show the row if there is a promo version of that card" (asked about the promo control in the card details)
 6. "Yes. But promo cards should have the word promo or something on it right? Can we run the resesrcher agent on that but not stop the work, like in a subsession to report back to this session?" (asked about the Promo tab when scanning)
@@ -25,7 +25,7 @@ Later the same day (2026-12-24) RJ answered five more questions, relayed verbati
 
 Before answering, RJ was shown the main proposals: the stand-in label, what the off switch does, Riot's printing replacing the stand-in, the Firestore list, and what is left out. Three points are covered by "as written" but **were not shown to RJ separately**: which Riot image a stand-in uses, a Riot printing winning when both lists have the code, and the name deciding when one code has two products.
 
-Points marked *default, proposed* below are not RJ's words. RJ accepted them as part of the plan, except two that came later and were put to him afterwards: the place and look of the promo control (decision 4; words 5), and the one stand-in for a normal and oversized pair (last bullet of decision 5; words 8).
+Points marked *default, proposed* below are not RJ's words. RJ accepted them as part of the plan, except two that came later and were put to him afterwards: the promo control (decision 4; words 5, 6 and 10), and the one stand-in for a normal and oversized pair (last bullet of decision 5; words 8).
 
 ## Context
 - Riot 1.5.23 has 1,415 printings. TCGplayer lists 412 singles that match none of them; only the Bomb token is a card Riot lacks entirely ([[Riot API Gaps and Fallback Sources 2026-12-24]]).
@@ -54,11 +54,11 @@ For the 256 that share a code with a Riot printing:
    - Which image: the same number without its suffix (`171*/167` shows `171/167`), else the card's default printing.
    - The label is on every stand-in, because the data can't say reliably whether the art is the same.
 3. **Shared codes (RJ, words 3).** Option A: the copy stays on Riot's printing with the PROMO mark. *Default, proposed:* the user sets the mark; the scanner never sets it.
-4. **Promo control (RJ, words 4: "add a promo control beside the foil one").** Today a promo mark comes only from an import (IMP-083), and the scan screen has no promo box (SCAN-166). *Default, proposed, and not shown to RJ:* it goes in both places that have a foil control, the card dialog and the scan strip, and its look follows the foil one.
+4. **Promo control (RJ, words 4: "add a promo control beside the foil one").** Today a promo mark comes only from an import (IMP-083), and the scan screen has no promo box (SCAN-166). *RJ:* in the card details it is a row under the foil one (words 5), and the scan screen has a Promo tab (words 6); each shows only when the card has a promo version (words 5 and 10). *Default, proposed:* the tab's place and both controls' look, which follows the foil one.
 5. **Scanning (RJ: "use both riot and tcgplayer").** The scan list is Riot's printings plus the stand-ins.
    - *Default, proposed:* a Riot printing wins when both have the code.
    - *Default, proposed:* when one code has two products with different names (only `RAD 179*/167`: Jarvan IV and Aphelios), the name decides, else the picker opens. TCGplayer's Jarvan IV number is wrong; the card prints `176*/167`.
-   - *Default, proposed; added after RJ accepted the plan:* three codes (`OGN 276a`, `278a` and `293a`, all `/298`) have a normal and an "(Oversized)" product of the same card. Neither code nor name can tell them apart, so each code gives **one** stand-in, linked to the normal product.
+   - *Added after RJ accepted the plan:* three codes (`OGN 276a`, `278a` and `293a`, all `/298`) have a normal and an "(Oversized)" product of the same card. Neither code nor name can tell them apart, so each code gives **one** stand-in (RJ, words 8), linked to the normal product (*default, proposed*).
 6. **Where the list lives (*default, proposed*).** The daily price function already downloads these products. It also writes the stand-in list (set, number, name, product ID) to its own Firestore document beside `prices/tcgplayer`. `data/cards.json` stays Riot-only, and no TCGplayer data is committed to the public repo.
 7. **When Riot adds a printing (*default, proposed*).** The Riot printing replaces the stand-in with the same code, and owned copies carry over.
 8. **Off switch (RJ, words 3: "plus an off switch"; the details *default, proposed*).** One site-wide switch, set by hand in Firestore like `enabled` on `prices/tcgplayer` (PRICE-100), with no deploy. When off, stand-ins can't be scanned, searched or added. Copies already owned are kept and still count for their card, shown as Riot's default printing.
