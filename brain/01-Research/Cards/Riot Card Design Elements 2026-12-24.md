@@ -26,8 +26,9 @@ sources:
 # Riot Card Design Elements 2026-12-24
 
 ## Summary
-RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags, type icons and rune
-icons can be done in our own drawing (RJ 2026-12-24). The real rune icons would need Riot's permission.** Riot does host clean icon files, but
+RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags
+can be done now in our own style. RJ wants Riot's real icons for everything else; the policy doesn't settle whether we may
+use them, so that waits for RJ's choice or Riot's answer.** Riot does host clean icon files, but
 its Riftbound policy allows only assets "provided by the Riot API", and the API has no icons. Card images we may show
 don't settle whether parts of them may be cut out: the policy doesn't say. No Riot page read forbids or permits
 slanted, coloured tags; making them in our own colours and font is the lowest-risk reading, not a confirmed permission.
@@ -44,6 +45,9 @@ for the keywords too". Read by the orchestrator as: keyword tags in four colours
 icons in our own drawings. On the rune icons RJ then said, verbatim:
 "Draw our own rune icons too". This replaces "Color swatches only" (RJ 2026-12-09, H-965).
 "Replica" here means our own shapes in a similar spirit, never traced, cropped or exact.
+
+After seeing the sample, RJ, relayed, verbatim: "No I want the same icon riot is using on the cards for everything". **So our
+own icons are on hold as a fallback, and how to get Riot's icons is open.** The keyword tags stay approved.
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -150,6 +154,33 @@ SFD-004, RAD-095): a small rainbow rune in "Hide now for ... to react with later
 All 44 cards that print the Hidden reminder use `[A]` there; 167 cards use it in all. The app would swap the icon in
 wherever `[A]` appears in rules text and keyword reminders. Ours is an oval stone cut into six facets, one per domain.
 
+## Test: Riot's icons as crops of card images
+Local test only, 2026-12-24. The page shows the API's own image address through a CSS window, with no icon files.
+**The policy does not settle whether this is allowed:** it allows card images from the API and says nothing about showing
+only a part. That it works is not permission.
+
+| Icon | Clearest place | Printed size (px) | At 20 px on a 3x phone screen |
+|---|---|---|---|
+| Six runes | Discs at the top left of Legend cards; three images cover all six | 82 | Sharp (1.4 image px per screen px); still sharp at 24 |
+| Seven card types | Capsule left of the type line | 40, symbol about 34 | Soft (0.7); fine at 2x |
+| Might | Beside the number, top right | 38 × 46 | Slightly soft (0.8) |
+| Any rune | Only seen inside the rules text | about 23 × 29 | Clearly soft (0.5) |
+
+- **None is impossible, but some bring their background along.** Runes come as a clean coloured disc. Types come as a
+  silver or gold symbol on a black disc, and Champion and Legend are gold because they were taken from gold-framed cards.
+  Legend has art behind it; one plain brown card was used. Might comes on a grey box. Any rune sits on speckled white or on
+  dark purple, so it needs a different card for each theme and shows a faint tile.
+- **Light and dark:** runes, types and Might read on both. The icons can't take the app's text colour. Token has no
+  icon of its own on cards.
+- **Loading cost:** the API gives one size only, 744 × 1039 PNG (landscape 1039 × 744). The thumbnail and full
+  addresses in our data are the same file. All 15 icons need 9 images, 7.1 MB in total, plus 0.7 MB for the dark any-rune
+  tile. Riot's 15 SVG files are about 0.5 to 4 KB each. Images are cached for a year per data version, so the cost comes
+  back with each data update. In memory each image takes about 3 MB when unpacked.
+- **Upkeep:** each icon needs a hand-measured position on one card, to be rechecked when Riot changes an image. Icons
+  are missing offline until the images have loaded once.
+
+Checked by drawing the crops outside a browser. The test page itself had not been opened in a browser when this was written.
+
 ## Where each would go in the app
 | Place | Today | With the change |
 |---|---|---|
@@ -180,20 +211,26 @@ stays beside the icon. Tag colour is extra: the keyword is written in the tag. I
 All *default, proposed* until RJ decides.
 1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
    unknown keyword gets grey. Leave out the arrow end at first.
-2. **Domain icons: our own drawings (RJ 2026-12-24).** Each suggests the domain without copying Riot's symbol, with the
-   name always beside it. Until the build, the dots stay. Riot's real symbols would still need its permission.
-3. **Card type icons: do it with our own generic drawings** (person, star, crown, sparkle, tool, stone, hills, coin),
-   always beside the word. Swap to Riot's if it agrees.
+2. **Rune, type, Might and any-rune icons: ask Riot, then use its clean icon files if it agrees.** Until then keep the dots
+   and words. Our own drawings are the fallback. Cropping works technically but costs far more to load, looks softer,
+   and stands on no clearer permission.
 
-**Question for Riot (not needed now; kept in case RJ wants Riot's real icons later):**
-> Our registered app shows card images from riftbound-content-v1. May we also show the domain (rune) symbols and card type
-> symbols next to their names in filters and card details? If yes, may we use the SVG files your card gallery uses, or
-> crop them from the API's card images? Are slanted, coloured keyword tags in our own style fine?
+**Question for Riot (ready to paste):**
+> Hello! Our registered app (Rift Builder, a free Riftbound deck builder) shows card images from riftbound-content-v1.
+> Players know the game by its symbols, so we would like to show the rune, card type, Might and Power symbols next to
+> their names in filters, card details and card text.
+>
+> 1. May we show these symbols by displaying only that part of a card image the API gives us? We would load the same
+>    image address and hide the rest. We would not save, redraw or change anything.
+> 2. Or may we use the clean SVG symbol files that your own card gallery uses? If so, should we link to them or keep a copy?
+>
+> If neither is OK, is there an approved set of symbols we can use? Thank you!
 
 **Needs RJ**
 - Reverse two earlier choices: "Color swatches only" (RJ 2026-12-09, H-965) and the spec lines behind it that bar domain
   symbols and look-alikes ([[Card Search and Filters]] SEARCH-054, SEARCH-056; [[Your Decks Ownership View]] OWN-136 (a)).
-  Answered 2026-12-24: "Draw our own rune icons too".
+  First answered "Draw our own rune icons too", then replaced the same day by the choice above.
+- How to get Riot's icons: wait for Riot's answer, use the clean files now, crop card images now, or fall back to ours.
 - ~~Allow one small hand-kept list of keyword colours (item 1).~~ Answered 2026-12-24, see RJ's words.
 
 **Rough board items (no IDs; the orchestrator files them)**
@@ -201,9 +238,9 @@ All *default, proposed* until RJ decides.
 |---|---|---|
 | spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | — (answered) |
 | builder | Build the tags in the shared keyword list; measure contrast in both themes | the spec |
-| spec-writer | Type icons in filter options, chips and card details ([[Card Search and Filters]]) | — (answered) |
-| builder | Add our type icons to `app-icon`; use them in the filters and card details | the spec |
-| spec-writer, builder | Our own domain icons replace the dots | RJ's look at the sample |
+| RJ | Choose how to get Riot's icons; send the question | — |
+| spec-writer | Rune, type, Might and any-rune icons in filters, card details and rules text ([[Card Search and Filters]], [[Keyword Explanations]] KW-058) | RJ's choice or Riot's answer |
+| builder | Build the icons | the spec |
 | spec-writer, builder | Later: icons for the bracket tokens in rules text | after the above |
 
 ## Conflicts / uncertainties
