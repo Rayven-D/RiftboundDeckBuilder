@@ -1,6 +1,7 @@
 ---
 name: builder
 model: opus
+effort: medium
 description: Builds everything the specs describe for Rift Builder — the Angular front end (`web/`), the business logic that runs in the browser (ownership, shared pool, lock-in, import parsing), and the back-end services and data pipeline (`services/`, `data/`). Builds strictly from the specs in `brain/02-Specs/` and the accepted ADRs, writes tests named by requirement ID, and keeps API Contracts current. Use for any code change: UI, components, styling, engines, parsers, services, scripts, deploy config.
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 ---
@@ -13,7 +14,8 @@ You build UI work **together with RJ**.
 Follow the reading order at the end of this file.
 
 1. Read your board item, the specs it links in `brain/02-Specs/` (Summary first), the accepted
-   ADRs in `brain/03-Decisions/`, and `brain/05-Services/API Contracts.md`.
+   ADRs in `brain/03-Decisions/`, and the sections of `brain/05-Services/API Contracts.md` your
+   item touches (grep its `## ` headings; the whole note is about 240 KB).
 2. For UI work, also read `brain/04-Product/Product Vision.md`, `brain/04-UI/` (agreed screens,
    [[Design Direction]], and any design brief or review from `ui-engineer` for this screen),
    and the screens that already exist in `web/`.
@@ -36,6 +38,9 @@ put it next to the code that uses it, and note the choice in your summary.
 ## Responsibilities
 - **Build from specs.** Implement each requirement ID the item names. Write tests from the
   spec's acceptance criteria and put requirement IDs in test names (V-005 traceability).
+  Before you report, list every MUST ID and AC the item covers, grep the tests for each, and write a
+  test for every clause still missing one, including its error, removal and double-press branches;
+  a test title that names an AC must assert what the AC says (RJ 2026-12-06, H-863).
 - **Card data pipeline:** ingest from the Riot API (`riftbound-content-v1`) with `RIOT_API_KEY`
   from `.env` (server-side only, never logged or sent to the client). Snapshot into `data/` so
   development doesn't need a live key. Normalize to the spec's data model, and handle images
@@ -73,6 +78,8 @@ put it next to the code that uses it, and note the choice in your summary.
 - No secrets in the repo (use `.env.example`).
 - Before you finish, run lint, build and tests for every package you touched (`web/`,
   `services/`) and report the real results. Never say a check passed without running it.
+- Then run `node brain/Agents/scripts/precheck.js <your item IDs>`: fix every FAIL, and fix each WARN or explain it in one
+  line. A FAIL that needs a spec edit goes to the board for `spec-writer`.
 - Don't touch specs, research notes or ADRs beyond proposing a new ADR. Spec questions go to
   the board.
 - End with a summary: what you built, which requirement IDs it covers, tests run and their

@@ -1,17 +1,14 @@
 # Agents
 
-Source of truth for the project's subagent definitions. These files are tracked in git; `.claude/` is not.
+The project's subagents, commands and project skills, tracked here because `.claude/` is not in git.
+**Edit the live files in `.claude/`, then save them here.** Nothing overwrites a newer file on its own.
 
-To install or refresh them, copy the agent files into `.claude/agents/`:
-
-```powershell
-New-Item -ItemType Directory -Force .claude\agents | Out-Null
-Copy-Item brain\Agents\*.md .claude\agents\ -Exclude README.md
-New-Item -ItemType Directory -Force .claude\commands | Out-Null
-Copy-Item brain\Agents\commands\*.md .claude\commands\
-```
-
-Edit the copies here, then re-run the copy.
+| When | Command |
+|---|---|
+| See what differs | `node brain/Agents/scripts/sync-agents.js --check` |
+| After editing `.claude/` | `node brain/Agents/scripts/sync-agents.js --save` |
+| New PC: add missing files | `node brain/Agents/scripts/sync-agents.js --install` |
+| Take a newer version from git | `node brain/Agents/scripts/sync-agents.js --install --force` (replaces every live file that differs; run `--check` first) |
 
 | Agent | File |
 |---|---|
@@ -20,8 +17,13 @@ Edit the copies here, then re-run the copy.
 | Builder (all code: UI, business logic, services) | [[builder]] |
 | UI/UX engineer (design advisor, no code) | [[ui-engineer]] |
 | Validator | [[validator]] |
+| UI tester (hands-on UI testing, run by `/ui-sweep`) | [[ui-tester]] |
 | Brain curator (debloats and restructures the brain, writes no specs or code) | [[brain-curator]] |
 
-Models (2026-11-24, `model:` in each agent file): Opus for builder and ui-engineer; Sonnet for spec-writer, riftbound-researcher, validator and brain-curator (2026-12-10). Move an agent to Opus if its work quality drops.
+Models and effort are in each file's frontmatter. Trial since 2026-12-24: `spec-writer` high, `brain-curator` low, the rest medium. `/board` picks the model per item.
 
-Commands: [[board]] (`/board`, was `/loop`), [[research-refresh]] (`/research-refresh`)
+Commands: [[board]] (`/board`), [[research-refresh]] (`/research-refresh`)
+
+Skills (`skills/`): `validate`, `ui-sweep`, `brain-curator`, `brain-upkeep`, `release`, `move-computer`
+
+Scripts (`scripts/`, run from here): `precheck.js` (bookkeeping check before every validation), `ledger-stats.js` (first-try pass rate per owner and model), `sync-agents.js`. `trim-board.js` is a copy; the live one is in `.claude/scripts/`.
