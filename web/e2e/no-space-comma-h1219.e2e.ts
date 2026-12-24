@@ -9,7 +9,7 @@
  * rows need two users (friends-two-user.emu.ts, trades-two-user.emu.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 
@@ -42,11 +42,6 @@ async function sweep(page: Page, where: string, hits: Hit[]): Promise<void> {
   for (const line of (await page.locator('body').ariaSnapshot()).split('\n')) {
     if (/\s,/.test(line)) hits.push({ where, role: 'ariaSnapshot', name: line.trim() });
   }
-}
-
-async function dismissNotice(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true }).catch(() => undefined);
 }
 
 async function go(page: Page, path: string): Promise<void> {

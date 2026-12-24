@@ -7,7 +7,7 @@
  * parts moved, and that nothing ran under reduced motion.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -60,16 +60,7 @@ async function openDeck(page: Page, size: { width: number; height: number }): Pr
   await page.waitForURL(DECK);
   await expect(page.locator('[data-card]').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
-}
-
-/** A notice at the top (e.g. the sync notice of the blocked Firebase) would cover the sticky section bar on phones. */
-async function dismissNotices(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) {
-    await ok.first().click();
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  }
+  await dismissNotice(page); // a notice at the top would cover the sticky section bar on phones
 }
 
 /** Scrolls (instantly) so the heading of `zone` sits `gap` px under the sticky section bar. */
@@ -467,7 +458,7 @@ test('check 4 / S3: the theme toggle cross-fades the whole page at once (one --d
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   for (let i = 0; i < 2; i++) {
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     await clearVts(page);
@@ -491,7 +482,7 @@ test('check 6 / S5 (3): an ownership chip moves the tiles (named groups); typing
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   await clearVts(page);
   await page.locator('.own-chip').nth(2).click();
   await page.waitForTimeout(400);
@@ -623,7 +614,7 @@ test('check 18 (reduced motion): the theme toggle and an ownership chip start no
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   await clearVts(page);
   // Redesign B round 6 (RB-05): a toggle in the sidebar footer and one in the phone header; press the visible one.
   await page.locator('.theme-toggle:visible').click();

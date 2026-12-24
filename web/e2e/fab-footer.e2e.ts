@@ -6,7 +6,7 @@
  * shorter here, while fixed elements sit at the visible bottom). The second case is the one the old dock missed.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { blockFirebase, buildSeed, seedStorage, dismissNotice } from './fixtures';
 
 const SHOTS = process.env['H1004_SHOTS'];
 
@@ -33,8 +33,7 @@ async function smallViewportHtml(page: Page): Promise<void> {
 }
 
 async function toBottom(page: Page): Promise<void> {
-  const ok = page.getByRole('button', { name: 'OK', exact: true });
-  if (await ok.isVisible().catch(() => false)) await ok.click(); // the blocked-sync notice, not under test
+  await dismissNotice(page); // the blocked-sync notice, not under test
   // The list renders as it scrolls (virtual rows), so the page grows: scroll to the end until it stops growing.
   let last = -1;
   for (let i = 0; i < 12; i++) {
