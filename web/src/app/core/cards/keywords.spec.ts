@@ -1,6 +1,6 @@
 /**
  * SPEC-011 Keyword Explanations 0.3.6 (option A2, H-1001, H-1026, H-1038), named by requirement ID and acceptance criterion. Real cards
- * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-07); fixture cards, named as
+ * come from the committed snapshot `data/cards.json` (1,108 cards, lastUpdated 2026-12-16); fixture cards, named as
  * such, build the cases the live data does not hold.
  */
 import committedSnapshot from '../../../../../data/cards.json';
@@ -380,7 +380,7 @@ describe('SPEC-011 0.3.2: trailing reminders by opener and object shape, one ter
 
 describe('SPEC-011 the reminder index (KW-010 to KW-014)', () => {
   it('KW-010 / KW-014: derived from the snapshot, with the snapshot date and no hand-written entries', () => {
-    expect(index.asOf).toBe('2026-12-07');
+    expect(index.asOf).toBe('2026-12-16');
     expect(index.entries.length).toBeGreaterThan(30);
     expect(index.entries.map((e) => e.keywordId)).not.toContain('empowered');
   });
@@ -739,7 +739,7 @@ describe('SPEC-011 0.3.5: tier 2 for object keywords (KW-012a, AC 16m)', () => {
       ['Hidden', 1, 'Hide now for [A] to react with later for [0].', 'Gutter Guardian'],
       ['Show Off', 2, 'As you play me, you may reveal a card from hand or pick another friendly one.', 'The Empyrean'],
     ]);
-    expect(index.asOf).toBe('2026-12-07'); // the source line's "as of Dec 7, 2026"
+    expect(index.asOf).toBe('2026-12-16'); // the source line's "as of Dec 16, 2026"
     expect(rows[1].sourceCardKey).toBe(real('The Empyrean').cardKey);
     for (const word of ['Mech', 'gear', 'unit']) expect(rows[1].reminder).not.toContain(word);
   });
