@@ -10,6 +10,7 @@ import { blockFirebase, seedStorage, type Seed } from './fixtures';
 import {
   attachScanLog,
   camState,
+  holdExtraCopy,
   installFakeCamera,
   installHeldReader,
   installScanCounters,
@@ -19,6 +20,7 @@ import {
   readerCalls,
   readerState,
   releaseReader,
+  SAME_CARD,
   scanCounts,
   type FakeCard,
 } from './fake-camera';
@@ -40,7 +42,8 @@ const ALTAR: FakeCard = { code: 'OGN • 275/298', name: ['Altar to Unity'], tur
 /** AC 108: Viktor's code with Jinx's name. */
 const MIXED: FakeCard = { code: 'OGN • 265/298', name: ['Jinx', 'DEMOLITIONIST'] };
 const FOX: FakeCard = { code: 'the quick brown fox 2025' };
-const SAME = 'Card already scanned.';
+/** SCAN-167 (0.8.0): with Pause; `openScan` holds its 2 s off unless a test asks for the extra copy. */
+const SAME = SAME_CARD;
 const SKIPPED = 'Skipped. Show the next card.';
 const REMOVED = 'Removed. Show the next card.';
 const PAUSED = 'Scanning paused';
@@ -108,6 +111,7 @@ const badge = (page: Page) => strip(page).locator('.badge');
 const notRight = (page: Page) => screen(page).locator('.not-right');
 const pause = (page: Page) => screen(page).locator('.pause');
 const anyway = (page: Page) => screen(page).locator('.anyway');
+const extraPause = (page: Page) => screen(page).locator('.extra-pause');
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Is this the right card?' });
 /** The dialogs over the scan screen (which is one itself). */
 const overScreen = (page: Page) => page.locator('mat-dialog-container:not(:has(app-scan-screen))');
@@ -136,6 +140,8 @@ interface Open {
   kept?: { p: string; n: number }[];
   motion?: 'reduce' | 'no-preference';
   scheme?: 'dark' | 'light';
+  /** SCAN-168: the real 2 s; else no copy is added by itself (`holdExtraCopy`). */
+  extraCopy?: boolean;
 }
 
 async function openScan(page: Page, o: Open = {}): Promise<void> {
@@ -144,6 +150,7 @@ async function openScan(page: Page, o: Open = {}): Promise<void> {
   await installScanCounters(page);
   await installRecorder(page);
   await installFakeCamera(page, { fixed: true, ...o.cam });
+  if (!o.extraCopy) await holdExtraCopy(page);
   await page.setViewportSize(o.size ?? PHONE);
   await page.emulateMedia({ colorScheme: o.scheme ?? 'dark', reducedMotion: o.motion ?? 'no-preference' });
   await seedStorage(page, seed);
@@ -178,6 +185,14 @@ async function held(page: Page, card: FakeCard, want: string): Promise<number> {
   const t0 = await lock(page, card, want);
   await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
   return t0;
+}
+/** The card in the box, one copy taken off the list with "None of these": "Removed. Show the next card." and "Scan anyway". */
+async function takenOff(page: Page): Promise<void> {
+  await notRight(page).click();
+  await sheet(page).getByRole('button', { name: 'None of these' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(pill(page)).toHaveText(REMOVED);
+  await expect(anyway(page)).toBeVisible();
 }
 /** No reader call, gate grab or picture check (it uses the same grab) for `ms` from `t`. */
 async function quiet(page: Page, t: number, ms = 5000): Promise<void> {
@@ -462,11 +477,10 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
 
   test('SCAN-116 (a), (b), SCAN-129 (a) / SPEC-020 AC 104 (390, reduced motion): no entrance, no bump, no bar; the countdown still runs', async ({ page }) => {
     test.setTimeout(90_000);
-    await openScan(page, { motion: 'reduce' });
+    await openScan(page, { motion: 'reduce', extraCopy: true });
     const t0 = await lock(page, JINX, `${JINX_ROW} x1`);
     await expect(pill(page)).toHaveText(/^Next card in/);
     await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
-    await anyway(page).click();
     await expect(badge(page)).toHaveText('×2', { timeout: 10_000 });
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 3000 });
     const moving = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest?.('.strip')).length);
@@ -535,23 +549,27 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
     });
   }
 
-  for (const size of [PHONE, DESKTOP]) {
-    test(`SCAN-129 (b), (c), (g), SCAN-118 (c), SCAN-132 (a) / SPEC-020 AC 104, AC 84 (${size.width}): "Not right?" is the app's text button and "Scan anyway" its outlined one, in the green accent in both themes: text at 4.5:1, outline at 3:1, 44 px, a focus ring, not elevated; borders in forced colours; the same dark strip`, async ({ page }) => {
+  for (const [size, name] of [[PHONE, 'Scan anyway'], [DESKTOP, 'Scan anyway'], [PHONE, 'Pause'], [DESKTOP, 'Pause']] as const) {
+    test(`SCAN-129 (b), (c), (g), SCAN-118 (c), SCAN-132 (a), SCAN-167 (b) / SPEC-020 AC 104, AC 84 (${size.width}): "Not right?" is the app's text button and "${name}" the outlined one, in the green accent in both themes: text at 4.5:1, outline at 3:1, 44 px, a focus ring, not elevated; borders in forced colours; the same dark strip`, async ({ page }) => {
       test.setTimeout(90_000);
-      await openScan(page, { size });
-      await held(page, JINX, `${JINX_ROW} x1`);
+      // "Scan anyway" (0.8.0: for a removed card): one of two copies is taken off, so the strip stays.
+      await openScan(page, { size, kept: name === 'Pause' ? [] : [{ p: JINX_ROW, n: 1 }] });
+      await held(page, JINX, `${JINX_ROW} x${name === 'Pause' ? 1 : 2}`);
+      if (name !== 'Pause') await takenOff(page);
+      const outlined = name === 'Pause' ? extraPause(page) : anyway(page);
+      await expect(outlined).toHaveText(name);
       const look = () =>
-        page.evaluate(() => {
+        page.evaluate((outlined) => {
           const of = (s: string) => getComputedStyle(document.querySelector(`app-scan-screen ${s}`)!);
           const button = (s: string) => {
             const c = of(s);
             return { ink: c.color, fill: c.backgroundColor, border: `${c.borderTopWidth} ${c.borderTopStyle}`, line: c.borderTopColor, shadow: c.boxShadow, radius: c.borderTopLeftRadius };
           };
           const b = (s: string) => `${of(s).borderTopWidth} ${of(s).borderTopStyle}`;
-          return { strip: of('.strip').backgroundColor, scrim: of('.pill-box').backgroundColor, text: button('.not-right'), outlined: button('.anyway'), borders: [b('.strip'), b('.not-right'), b('.anyway'), b('.strip .badge')], control: getComputedStyle(document.documentElement).getPropertyValue('--radius-control').trim() };
-        });
+          return { strip: of('.strip').backgroundColor, scrim: of('.pill-box').backgroundColor, text: button('.not-right'), outlined: button(outlined), borders: [b('.strip'), b('.not-right'), b(outlined), b('.strip .badge')], control: getComputedStyle(document.documentElement).getPropertyValue('--radius-control').trim() };
+        }, name === 'Pause' ? '.extra-pause' : '.anyway');
       await expect(notRight(page)).toHaveClass(/mat-mdc-button(?!-)\b/);
-      await expect(anyway(page)).toHaveClass(/mat-mdc-outlined-button/);
+      await expect(outlined).toHaveClass(/mat-mdc-outlined-button/);
       const dark = await look();
       await page.emulateMedia({ colorScheme: 'light' });
       const light = await look();
@@ -585,14 +603,14 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
           expect(b.radius, theme).toBe(l.control.endsWith('rem') ? `${parseFloat(l.control) * 16}px` : l.control);
         }
         const ratios = [contrast(l.text.ink, on(l.strip, white)), contrast(l.outlined.ink, on(l.scrim, white)), contrast(l.outlined.line, on(l.scrim, white))];
-        console.log(`AC 104 ${theme} at ${size.width}: Not right? ${ratios[0].toFixed(1)}, Scan anyway ${ratios[1].toFixed(1)}, its outline ${ratios[2].toFixed(1)} to 1 over white video`);
+        console.log(`AC 104 ${theme} at ${size.width}: Not right? ${ratios[0].toFixed(1)}, ${name} ${ratios[1].toFixed(1)}, its outline ${ratios[2].toFixed(1)} to 1 over white video`);
         expect(ratios[0], theme).toBeGreaterThanOrEqual(4.5);
         expect(ratios[1], theme).toBeGreaterThanOrEqual(4.5);
         expect(ratios[2], theme).toBeGreaterThanOrEqual(3);
       }
       // 44 px and a ring that shows on the dark chrome (the light theme is on).
-      await anyway(page).focus();
-      for (const [key, b] of [['Tab', notRight(page)], ['Shift+Tab', anyway(page)]] as const) {
+      await outlined.focus();
+      for (const [key, b] of [['Tab', notRight(page)], ['Shift+Tab', outlined]] as const) {
         await page.keyboard.press(key);
         await expect(b).toBeFocused();
         const box = (await b.boundingBox())!;
@@ -610,7 +628,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     test.setTimeout(120_000);
     await openScan(page, { size: DESKTOP });
     await held(page, JINX, `${JINX_ROW} x1`);
-    await anyway(page).focus();
+    await extraPause(page).focus();
     await page.keyboard.press('Tab');
     await expect(notRight(page)).toBeFocused();
     await page.evaluate(() => ((window as unknown as { __b: Element | null }).__b = document.activeElement));
@@ -933,7 +951,8 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     await page.waitForTimeout(400);
     await pause(page).click();
     await page.waitForTimeout(400);
-    expect(await said(page, 'live', p)).toEqual(['Scanning paused.', 'Scanning resumed.']);
+    // The message, once the card is read again, is SCAN-167's own line.
+    expect((await said(page, 'live', p)).filter((v) => v !== SAME)).toEqual(['Scanning paused.', 'Scanning resumed.']);
   });
 });
 
@@ -941,9 +960,9 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
   /** What happened on the list since `t`: each change once. */
   const lists = (page: Page, t: number) => said(page, 'list', t);
 
-  test('SCAN-122, SCAN-132 (c), SCAN-030, SCAN-123 / SPEC-020 AC 93, AC 106, AC 69 (390): the same card scanned anyway is a normal scan: x2, the triad, the buzz, the entrance, the bar from full, the bump and 3.0 s; another card shown in that countdown locks when it ends', async ({ page }) => {
+  test('SCAN-122, SCAN-168, SCAN-030, SCAN-123 / SPEC-020 AC 93, AC 106, AC 69 (390): the extra copy of the same card is a normal scan: x2, the triad, the buzz, the entrance, the bar from full, the bump and 3.0 s; another card shown in that countdown locks when it ends', async ({ page }) => {
     test.setTimeout(120_000);
-    await openScan(page);
+    await openScan(page, { extraCopy: true });
     const t0 = await held(page, JINX, `${JINX_ROW} x1`);
     expect(Math.abs((await countdownEnd(page, t0)) - t0 - 3000)).toBeLessThanOrEqual(200);
     expect((await said(page, 'pill', t0 - 30)).find((v) => v.startsWith('Next'))).toMatch(/^Next card in (3\.0|2\.9) s$/);
@@ -951,7 +970,6 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     expect(await said(page, 'entrance', t0 - 100)).toHaveLength(1);
     const cam = await camState(page);
     const t = await pageNow(page);
-    await anyway(page).click();
     await expect(badge(page)).toHaveText('×2', { timeout: 10_000 });
     await expect(strip(page).locator('.drain')).toHaveCount(1);
     expect(await strip(page).locator('.drain').evaluate((e) => getComputedStyle(e).animationDuration)).toBe('3s');
@@ -970,11 +988,15 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     expect(await list(page)).toBe(`${JINX_ROW} x2, ${VIKTOR_ROW} x1`);
   });
 
-  test('SCAN-132 (b), (c) / SPEC-020 AC 114 (390): a swap the picture check misses, then "Scan anyway": the new card is a normal scan at x1 and the old card keeps its count', async ({ page }) => {
+  test('SCAN-132 (b), (c) / SPEC-020 AC 114 (390): a skipped card, a swap the picture check misses, then "Scan anyway": the new card is a normal scan at x1 and the old card keeps its count', async ({ page }) => {
     test.setTimeout(120_000);
     await freezable(page);
-    await openScan(page);
-    await held(page, JINX, `${JINX_ROW} x1`);
+    // The list has one; the picker for the next copy (Kai'Sa's name under its code) is skipped.
+    await openScan(page, { confidence: 75, kept: [{ p: JINX_ROW, n: 1 }] });
+    await show(page, { code: JINX.code, name: KAISA.name });
+    await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+    await sheet(page).getByRole('button', { name: 'Skip' }).click();
+    await expect(pill(page)).toHaveText(SKIPPED, { timeout: 8000 });
     await freeze(page, true);
     await page.waitForTimeout(500);
     // The press comes before a text check has found the new card (SCAN-151 would add it by itself): their answers wait.
@@ -982,7 +1004,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await show(page, VIKTOR);
     await page.waitForTimeout(1500);
     expect(await list(page)).toBe(`${JINX_ROW} x1`);
-    await expect(pill(page)).toHaveText(SAME);
+    await expect(pill(page)).toHaveText(SKIPPED);
     const cam = await camState(page);
     const t = await pageNow(page);
     await anyway(page).click();
@@ -1016,43 +1038,49 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test('SCAN-132 (c), (d) / SPEC-020 AC 115 (390): the same card again is x2 exactly once and stays x2 for 15 s; a press later adds one more', async ({ page }) => {
+  test('SCAN-132 (c), (d) / SPEC-020 AC 115 (390): a removed card is not added by itself for 15 s; a press adds it x1 exactly once, and it is an ordinary added card for 15 s more', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page);
     await held(page, JINX, `${JINX_ROW} x1`);
+    await takenOff(page);
+    await page.waitForTimeout(15_000);
+    expect(await list(page)).toBe('');
+    await expect(pill(page)).toHaveText(REMOVED);
     const t = await pageNow(page);
     await anyway(page).click();
-    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${JINX_ROW} x2`);
+    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${JINX_ROW} x1`);
     // The lock's own moment, not the poll's: SCAN-158's windows count from it.
     await page.waitForTimeout(30);
-    const locked = (await rec(page)).list.find((x) => x.t >= t && x.v.includes(`${JINX_ROW} x2`))!.t;
+    const locked = (await rec(page)).list.find((x) => x.t >= t && x.v.includes(`${JINX_ROW} x1`))!.t;
     await until(page, locked + 15_000);
-    expect((await lists(page, t)).filter((v) => v !== `${JINX_ROW} x1`)).toEqual([`${JINX_ROW} x2`]);
+    expect(await lists(page, t)).toEqual([`${JINX_ROW} x1`]);
     await onlyChecks(page, locked, locked + 1000, locked + 15_000, { unread: 'half' });
     await expect(pill(page)).toHaveText(SAME);
-    await anyway(page).click();
-    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${JINX_ROW} x3`);
+    await expect(extraPause(page)).toBeVisible();
+    await expect(anyway(page)).toHaveCount(0);
   });
 
   test('SCAN-132 (b), (d) / SPEC-020 AC 94, AC 116 (390): a double tap scans once: the message and the button go at the first press', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page);
     await held(page, JINX, `${JINX_ROW} x1`);
+    await takenOff(page);
     const at = (await anyway(page).boundingBox())!;
     const t = await pageNow(page);
     await page.mouse.dblclick(at.x + 20, at.y + 20);
-    expect((await said(page, 'pill', t))[0]).not.toBe(SAME);
+    expect((await said(page, 'pill', t))[0]).not.toBe(REMOVED);
     await page.waitForTimeout(250);
     await page.mouse.click(at.x + 20, at.y + 20); // a slower second tap, within 0.5 s
     await page.waitForTimeout(12_000);
-    expect(await list(page)).toBe(`${JINX_ROW} x2`);
+    expect(await list(page)).toBe(`${JINX_ROW} x1`);
+    await takenOff(page);
     // Two presses in the same task, before the page is drawn again.
     await anyway(page).evaluate((b) => {
       (b as HTMLElement).click();
       (b as HTMLElement).click();
     });
     await page.waitForTimeout(8000);
-    expect(await list(page)).toBe(`${JINX_ROW} x3`);
+    expect(await list(page)).toBe(`${JINX_ROW} x1`);
   });
 
   test('SCAN-132 (b), (d) / SPEC-020 AC 116 (390): a press with no card, then an unreadable one, adds nothing; the normal search words show', async ({ page }) => {
@@ -1060,6 +1088,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await freezable(page);
     await openScan(page);
     await held(page, JINX, `${JINX_ROW} x1`);
+    await takenOff(page);
     const cam = await camState(page);
     // H-1712: the card taken away ends the hold (the picture check, or a light check that misses it), and with it "Scan anyway";
     // the press raced that. Here neither can see the empty box before the press: the picture check keeps its picture and the
@@ -1070,7 +1099,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     const gone = await show(page, null);
     // The video shows the empty box: the gate has grabbed frames since.
     await expect.poll(async () => (await scanCounts(page, gone + 100)).grabs).toBeGreaterThanOrEqual(3);
-    await expect(pill(page)).toHaveText(SAME);
+    await expect(pill(page)).toHaveText(REMOVED);
     const t = await pageNow(page);
     await anyway(page).click({ timeout: 1500 });
     await releaseReader(page);
@@ -1078,20 +1107,25 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await page.waitForTimeout(6000);
     await show(page, FOX);
     await page.waitForTimeout(6000);
-    expect(await list(page)).toBe(`${JINX_ROW} x1`);
-    const pills = (await said(page, 'pill', t + 50)).filter((v) => v !== SAME);
+    expect(await list(page)).toBe('');
+    const pills = (await said(page, 'pill', t + 50)).filter((v) => v !== REMOVED);
     expect(pills.length).toBeGreaterThan(0);
     for (const v of pills) expect(v).toMatch(/^(Looking for a card|Hold the card steady|Reading…)$/);
-    expect((await said(page, 'pill', t + 300))).not.toContain(SAME);
+    expect((await said(page, 'pill', t + 300))).not.toContain(REMOVED);
     const after = await camState(page);
     expect([after.notes.length, after.vibrate.length]).toEqual([cam.notes.length, cam.vibrate.length]);
   });
 
-  test('SCAN-132 (a), (e), SCAN-126 (f) / SPEC-020 AC 117, AC 94, AC 84 (390): not in the warm-up, the countdown or a pause; after a Skip and after None of these it is; focus goes to the title; no old words', async ({ page }) => {
+  test('SCAN-132 (a), (e), SCAN-126 (f) / SPEC-020 AC 117, AC 94, AC 84 (390): not in the warm-up, the countdown, a pause or with "Card already scanned."; after a Skip and after None of these it is; focus goes to the title; no old words', async ({ page }) => {
     test.setTimeout(150_000);
     await openScan(page, { confidence: 75 });
     const t0 = await held(page, JINX, `${JINX_ROW} x1`);
     expect(await page.evaluate(() => (window as unknown as { __rec: Rec }).__rec.pill.map((x) => x.v))).toContain('Looking for a card');
+    // 0.8.0: the same card's message has Pause. None of these: the button comes with "Removed. Show the next card.".
+    await expect(extraPause(page)).toBeVisible();
+    await expect(anyway(page)).toHaveCount(0);
+    await takenOff(page);
+    await expect(anyway(page)).toHaveText('Scan anyway');
     await expect(anyway(page)).toHaveAccessibleName('Scan anyway');
     expect((await anyway(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await pause(page).click();
@@ -1106,17 +1140,10 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await expect(screen(page).locator('#scan-title')).toBeFocused();
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 });
     await expect(anyway(page)).toHaveCount(0);
-    expect(await list(page)).toBe(`${JINX_ROW} x2`);
+    expect(await list(page)).toBe(`${JINX_ROW} x1`);
     await expect(notRight(page)).toBeVisible(); // AC 84: also for a card a "Scan anyway" scan added
-    // None of these: the button comes with "Removed. Show the next card."; a press scans the card again.
     await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
-    await notRight(page).click();
-    await sheet(page).getByRole('button', { name: 'None of these' }).click();
-    await expect(pill(page)).toHaveText(REMOVED);
-    await expect(anyway(page)).toHaveText('Scan anyway');
-    await anyway(page).click();
-    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${JINX_ROW} x2`);
-    await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
+    await expect(anyway(page)).toHaveCount(0);
     // A Skip: after its countdown; a press asks about that card again.
     await show(page, MIXED);
     await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
@@ -1136,6 +1163,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await freezable(page);
     await openScan(page, { confidence: 75 });
     await held(page, JINX, `${JINX_ROW} x1`);
+    await takenOff(page);
     // A light check of the held card is on its way when the button is pressed, then the box is empty. (Was: the card leaves and
     // comes back; since 0.4.1 the button goes at once with the card, SCAN-154.)
     await holdReads(page);
@@ -1145,9 +1173,10 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await page.waitForTimeout(300);
     await releaseReader(page);
     await page.waitForTimeout(4000);
-    expect(await list(page)).toBe(`${JINX_ROW} x1`);
+    expect(await list(page)).toBe('');
     // One read of another card right after a press (no second read, no name) is enough.
-    await held(page, JINX, `${JINX_ROW} x2`);
+    await held(page, JINX, `${JINX_ROW} x1`);
+    await takenOff(page);
     // The other card comes in just before the press; the button still shows, as the picture check gets an unchanged picture
     // and the text checks' answers wait (SCAN-154 takes it away at once else). The press with the first card still in the box
     // would scan that one, which is its job.
@@ -1162,7 +1191,7 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     });
     await releaseReader(page);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 30_000 }).toContain(`${KAISA_ROW} x1`);
-    expect(await list(page)).toContain(`${JINX_ROW} x2`);
+    expect(await list(page)).toBe(`${KAISA_ROW} x1`);
     const at = (await rec(page)).list.find((x) => x.t >= t && x.v.includes(KAISA_ROW))!.t;
     console.log(`AC 118: the other card locked ${Math.round(at - t)} ms after the press`);
   });
@@ -1388,7 +1417,7 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     const r = await pageNow(page);
     await pause(page).click();
     await expect(pill(page)).toHaveText(SAME);
-    await expect(anyway(page)).toBeVisible();
+    await expect(extraPause(page)).toBeVisible();
     await until(page, r + 15_000);
     expect(await list(page)).toBe(`${JINX_ROW} x1`);
     await onlyChecks(page, r, r, await pageNow(page), { unread: 'half', scanAt: r }); // SCAN-158: the resume starts a full scan

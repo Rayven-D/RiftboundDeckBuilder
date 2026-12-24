@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
-import { camState, installFakeCamera, showCard } from './fake-camera';
+import { camState, holdExtraCopy, installFakeCamera, showCard } from './fake-camera';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -61,6 +61,7 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21, AC 42: signing out while Scan cards 
       { deviceId: 'c2', kind: 'videoinput', label: 'camera 2, facing back', groupId: 'g' },
     ],
   });
+  await holdExtraCopy(scanTab); // SPEC-020 0.8.0: the card stays in view
   await signIn(scanTab, USER.email);
   const dialog = scanTab.getByRole('dialog');
   await dialog.getByLabel('Username').fill(USER.name);
@@ -103,6 +104,7 @@ test('SPEC-020 AC 38 / H-1251 / SCAN-064 / IMP-073: on an account\'s first write
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await installFakeCamera(page, {});
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   const who = { email: `scan2-${RUN}@example.test`, name: `Sd${RUN}` };
   await signIn(page, who.email);
   const dialog = page.getByRole('dialog');

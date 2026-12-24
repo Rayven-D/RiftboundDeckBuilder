@@ -6,13 +6,13 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { attachScanLog, camState, installFakeCamera, installHeldReader, installScanLog, showCard } from './fake-camera';
+import { attachScanLog, camState, holdExtraCopy, installFakeCamera, installHeldReader, installScanLog, SAME_CARD, showCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 const DAUGHTER = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
-const SAME = 'Card already scanned.';
+const SAME = SAME_CARD;
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 
 let seed: Seed;
@@ -32,6 +32,7 @@ const list = (page: Page) =>
 async function openScan(page: Page, size: typeof PHONE, opts: { open?: boolean; kept?: { p: string; n: number }[]; cam?: Parameters<typeof installFakeCamera>[1] } = {}): Promise<void> {
   await blockFirebase(page.context());
   await installFakeCamera(page, { fixed: true, ...opts.cam });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
