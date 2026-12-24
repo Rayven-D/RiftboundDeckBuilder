@@ -95,6 +95,12 @@ const list = (page: Page): Promise<string> =>
   }, KEPT_KEY);
 const log = (page: Page): Promise<LogEntry[]> => page.evaluate(() => (window as unknown as { __scanLog: LogEntry[] }).__scanLog);
 const locks = async (page: Page) => (await log(page)).filter((e) => e.m === 'lock').map((e) => `${e.lock} ${e.rule}`);
+/** SCAN-113 (c): the reads have slowed to the rest. */
+const resting = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const ng = (window as unknown as { ng: { getComponent(e: Element | null): { decider: { pace: { resting: boolean } } } } }).ng;
+    return ng.getComponent(document.querySelector('app-scan-screen')).decider.pace.resting;
+  });
 /** The reads that found `printing`, by binarisation. */
 const readsOf = async (page: Page, printing: string) => {
   const n: Record<string, number> = { adapt: 0, otsu: 0, flip: 0 };
@@ -105,27 +111,43 @@ const readsOf = async (page: Page, printing: string) => {
 const WRONG: Answer = ['SFD 205/221', 33];
 
 test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
-  test('SCAN-022 / SPEC-020 AC 76: SFD 205/221 at confidence 33 read again and again by adapt only never locks, in the burst or the rest', async ({ page }) => {
-    test.setTimeout(120_000);
-    await openScan(page, { adapt: [WRONG], otsu: [null] });
-    await showCard(page, MISTRESS);
-    await page.waitForTimeout(16_000); // the rest starts after 10 s
-    expect((await readsOf(page, 'SFD-205/221'))['adapt']).toBeGreaterThan(10);
-    expect(await locks(page)).toEqual([]);
-    expect(await list(page)).toBe('');
-  });
+  // H-1743: since SCAN-052 (e) (H-1710) such reads open the picker 2.5 s into the sharp stretch, and no read is made while it is
+  // open. So the reads are counted up to the picker; the rest is reached below with a code that never opens it.
+  for (const [filters, s] of [
+    ['adapt only', { adapt: [WRONG], otsu: [null] }],
+    ['otsu and flip, which are one filter,', { adapt: [null], otsu: [WRONG] }],
+  ] as const) {
+    test(`SCAN-022, SCAN-052 (e) / SPEC-020 AC 76, AC 170: SFD 205/221 at confidence 33 read again and again by ${filters} never locks: the picker opens and nothing is added`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openScan(page, s);
+      await showCard(page, MISTRESS);
+      await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible({ timeout: 30_000 });
+      const n = await readsOf(page, 'SFD-205/221');
+      expect(s.adapt[0] ? n['adapt'] : n['otsu'] + n['flip']).toBeGreaterThanOrEqual(2); // two agreeing reads (SCAN-052 (e))
+      expect(await locks(page)).toEqual([]);
+      expect(await list(page)).toBe('');
+    });
 
-  test('SCAN-022 / SPEC-020 AC 76: the same read by otsu and by flip never locks: they are one filter', async ({ page }) => {
-    test.setTimeout(120_000);
-    await openScan(page, { adapt: [null], otsu: [WRONG] });
-    await showCard(page, MISTRESS);
-    await page.waitForTimeout(16_000);
-    const n = await readsOf(page, 'SFD-205/221');
-    expect(n['otsu']).toBeGreaterThan(5);
-    expect(n['flip']).toBeGreaterThan(0);
-    expect(await locks(page)).toEqual([]);
-    expect(await list(page)).toBe('');
-  });
+    test(`SCAN-022, SCAN-113 (c) / SPEC-020 AC 76, AC 170: a code one digit off (SFD 205/227, distance 1) read by ${filters} never locks and opens no picker, in the burst or the rest`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const off = (x: Answer): Answer => x && ['SFD 205/227', 33];
+      await openScan(page, { adapt: s.adapt.map(off), otsu: s.otsu.map(off) });
+      await showCard(page, MISTRESS);
+      const reads = async () => {
+        const n = await readsOf(page, 'SFD-205/221');
+        return s.adapt[0] ? n['adapt'] : n['otsu'] + n['flip'];
+      };
+      await expect.poll(() => resting(page), { timeout: 40_000 }).toBe(true); // after 10 s of sharp frames
+      const burst = await reads();
+      expect(burst).toBeGreaterThanOrEqual(2);
+      // One read a second in all directions and filters, so these come every few seconds.
+      await expect.poll(reads, { timeout: 45_000 }).toBeGreaterThanOrEqual(burst + 3);
+      expect(await resting(page)).toBe(true);
+      expect(await locks(page)).toEqual([]);
+      expect(await list(page)).toBe('');
+      await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toHaveCount(0);
+    });
+  }
 
   test('SCAN-022 / SPEC-020 AC 77: adapt and otsu agreeing at confidence 45 lock by 2 of 3', async ({ page }) => {
     await openScan(page, { adapt: [['OGN 030a/298', 45]], otsu: [['OGN 030a/298', 45]] });
