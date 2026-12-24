@@ -8,7 +8,7 @@ updated: 2026-12-24
 
 > Design only; `builder` writes the code. **Looked at:** the code named below and the sample's tag CSS. The app was not opened. Contrast is computed from the hex values. Color groups and policy: [[Riot Card Design Elements 2026-12-24]].
 
-**Icons (runes, card types, Might, Power) are on hold until RJ chooses how to get them.** The domain dots and all icon-free labels stay as they are.
+**Icons (runes, card types, Might, Power) are separate work: RJ chose to crop them from the card images (2026-12-24).** The domain dots and all icon-free labels stay as they are.
 
 ## What RJ said
 2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
