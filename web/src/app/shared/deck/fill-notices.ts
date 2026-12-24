@@ -41,7 +41,7 @@ export class FillNotices {
    * is the first sentence alone even when copies moved (Undo still offered): the editor's and Deck Import's "Deck
    * saved." (H-1422, Copy Review EDIT-C12).
    */
-  async afterWrite(deckId: string, first: string, action?: NoticeAction, opts: { brief?: boolean } = {}): Promise<void> {
+  async afterWrite(deckId: string, first: string, action?: NoticeAction, opts: { brief?: boolean; copiesWord?: boolean } = {}): Promise<void> {
     const pin = this.app.pin();
     let moves: CopyMove[] = [];
     let text = first;
@@ -49,7 +49,7 @@ export class FillNotices {
       const o = await this.copies.fill(deckId);
       if (o !== 'unavailable') {
         moves = o.moves;
-        if (!opts.brief) text = o.text(first);
+        if (!opts.brief) text = o.text(first, opts.copiesWord);
       }
     } catch {
       // the deck is saved; its copies stay where they were (COPY-034: a failed write changes nothing)

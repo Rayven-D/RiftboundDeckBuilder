@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, skip, take } from 'rxjs';
+import { filter, first, skip } from 'rxjs';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountMenu } from './core/sync/account-menu';
 import { AccountTab } from './core/sync/account-tab';
@@ -83,6 +83,7 @@ export class App {
     scrollTopOnNewPage(); // H-1055
     // SPEC-015 (H-721): the one-time copies migration (COPY-090) and the load repair (COPY-065) run on every page.
     // Loaded after the first frame, so the copies engine stays out of the initial bundle.
+    const router = inject(Router);
     const injector = inject(Injector);
     let destroyed = false;
     inject(DestroyRef).onDestroy(() => (destroyed = true));
@@ -94,16 +95,14 @@ export class App {
           if (!destroyed) injector.get(DestroyRef).onDestroy(m.guardScanLists());
         })
         .catch(() => undefined);
-    });
-    afterNextRender(() => {
       void import('./core/copies/copies.service')
         .then((m) => {
           if (!destroyed) injector.get(m.Copies).watch();
         })
         .catch(() => undefined);
     });
-    inject(Router)
-      .events.pipe(
+    router.events
+      .pipe(
         filter((e) => e instanceof NavigationStart),
         skip(1),
         takeUntilDestroyed(),
@@ -111,10 +110,9 @@ export class App {
       .subscribe(() => this.cold.set(false));
     // The fade may not run at all (reduced motion, Home), so `animationend` is not enough: clear it a moment after the
     // first page has rendered, once the fade (--dur-med, 220 ms) is over.
-    inject(Router)
-      .events.pipe(
-        filter((e) => e instanceof NavigationEnd),
-        take(1),
+    router.events
+      .pipe(
+        first((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
       .subscribe(() => setTimeout(() => this.cold.set(false), 400));
@@ -203,7 +201,8 @@ export class App {
       crumbs.push({ label: 'Trades', path: '/friends/trades' });
     }
     if (segments.length > 1) {
-      const page = titleParts(this.docTitle()).join(TITLE_SEP);
+      // H-1451 (Copy Review EDIT-C11): the editor's last crumb is just "Edit"; the deck's name is already on the page.
+      const page = segments[2] === 'edit' ? 'Edit' : titleParts(this.docTitle()).join(TITLE_SEP);
       if (page && page !== section) crumbs.push({ label: page, path: this.url() });
     }
     return crumbs;

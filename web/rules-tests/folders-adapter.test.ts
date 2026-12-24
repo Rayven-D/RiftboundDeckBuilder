@@ -150,7 +150,7 @@ describe('SYNC-020 / SYNC-018 / SYNC-017 v0.22 FirestoreRemoteStore against the 
     expect(d.copyMarks).toEqual({ 'ion arc': { 'OGN-012/298': { f: 1 } } });
   });
 
-  it('SPEC-003 0.38 IMP-083 (m3), (m4) (H-1641) the in-app foil change: updates of a collection card (m raised, new t), a placement (m, new t) and a deck (copyMarks, new copiesUpdatedAt) are accepted and read back', async () => {
+  it('SPEC-003 0.39 IMP-083 (m3), (m4) (H-1641) the in-app foil change: updates of a collection card (m raised, new t), a placement (m, new t) and a deck (copyMarks, new copiesUpdatedAt) are accepted and read back', async () => {
     const remote = new FirestoreRemoteStore(db('uA'));
     await remote.push('uA', { account: { create: true, createdAt: T, updatedAt: T, lastClientVersion: 'test' } });
     const P = 'OGN-012/298';

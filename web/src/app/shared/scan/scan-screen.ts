@@ -245,6 +245,8 @@ export class ScanScreen {
   private removeNotice: MatSnackBarRef<unknown> | null = null;
   /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
   private soundAfterCheck: number | null = null;
+  /** H-1577: the printing of the last lock when it found that printing at 99 and added nothing (else null). */
+  private fullLock: string | null = null;
   protected readonly announcement = signal('');
   /** SCAN-117: what was added on this opening, the newest last (memory only); the strip shows the newest one on the list. */
   private readonly order = signal<AddedOrder>([]);
@@ -257,9 +259,9 @@ export class ScanScreen {
     return { p, key, foil, count: rowCount(this.list(), key), notRightName: SCAN_TEXT.notRightName(p.name, printingText(p) + (foil ? SCAN_TEXT.foilSuffix : '')) };
   });
   /**
-   * SPEC-020 0.7.0 SCAN-160 (a) (H-1641; RJ Q59, Q62): the Foil tab, shown with the strip while its printing has a
+   * SPEC-020 0.7.0 SCAN-160 (a) (H-1641; RJ Q63, Q66): the Foil tab, shown with the strip while its printing has a
    * non-foil version (COLL-140), never without a strip (the hint, the warm-up, an error, the review, a phone's open list).
-   * No timer of any kind (RJ Q62): it stays as long as the strip shows that printing.
+   * No timer of any kind (RJ Q66): it stays as long as the strip shows that printing.
    */
   protected readonly foilTab = computed(() => {
     const s = this.strip();
@@ -889,6 +891,8 @@ export class ScanScreen {
     this.gone = null;
     const before = this.list();
     this.list.update((list) => addScanned(list, l.printing));
+    // H-1577: a lock of a printing already at 99 added nothing; its name check's picker must not take a copy back.
+    this.fullLock = this.list() === before ? l.printing.printingId : null;
     this.evidence = { id: l.printing.printingId, at: l.at, e: l.evidence };
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
@@ -962,7 +966,7 @@ export class ScanScreen {
   }
 
   /**
-   * SPEC-020 0.7.0 SCAN-160 (d), SCAN-162 (f), SCAN-165 (b) (H-1641; RJ Q59): the box moves one copy of the strip's
+   * SPEC-020 0.7.0 SCAN-160 (d), SCAN-162 (f), SCAN-165 (b) (H-1641; RJ Q63): the box moves one copy of the strip's
    * printing between its unmarked and foil rows, and the strip shows the row the copy went to. It works while paused and
    * never touches the countdown, a sound, a buzz or a read. At 99 the toggle is refused and the box keeps its state.
    */
@@ -1047,7 +1051,10 @@ export class ScanScreen {
   /** SCAN-053: the picker that opened by itself closed, with a choice or none (Skip). */
   private picked(request: PickerRequest, choice: ScanPrinting | null): void {
     const before = rowCount(this.list(), choice?.printingId ?? '');
-    const out = applyPickerChoice(this.list(), request, choice);
+    // H-1577 (SCAN-053 (a), Open question 35 (r6)): the lock asked about found its card at 99 and added nothing.
+    const full = request.mode === 'confirm' && this.fullLock === request.best.printingId;
+    this.fullLock = null;
+    const out = applyPickerChoice(this.list(), request, choice, !full);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
     this.gone = choice ? null : SCAN_TEXT.skipped;
@@ -1058,7 +1065,7 @@ export class ScanScreen {
     } else this.evidence = null; // SCAN-119 (c): a choice has none
     this.decider.chosen(request, choice, performance.now());
     const kept = request.mode === 'confirm' && out.shown?.printingId === request.best.printingId;
-    if (out.shown) this.signalAdded(out.shown, out.signal, false, !kept && rowCount(this.list(), out.shown.printingId) === before);
+    if (out.shown) this.signalAdded(out.shown, out.signal, false, kept ? full : rowCount(this.list(), out.shown.printingId) === before);
     else this.startCountdown();
   }
 

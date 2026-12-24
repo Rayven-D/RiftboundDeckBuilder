@@ -1,5 +1,5 @@
 /**
- * H-1641 (SPEC-007 0.47 COLL-139, COLL-140, ACs 95 to 97; SPEC-003 0.38 IMP-083 (m); SPEC-005 0.49 OWN-173, AC 99): the
+ * H-1641 (SPEC-007 0.47 COLL-139, COLL-140, ACs 95 to 97; SPEC-003 0.39 IMP-083 (m); SPEC-005 0.49 OWN-173, AC 99): the
  * Foil copies control in the Collection card dialog, in a real browser on the real card snapshot, at 1440 and 390. Data
  * (invented counts): Wielder of Water OGN-055/298 (base) ×3, all in Card Inbox; Jinx OGN-030a/298 (alt-art) ×1; own deck
  * "Water Test" needs Wielder of Water ×3 and holds the 3 copies. No price document: COLL-140 (2) by variant kind.

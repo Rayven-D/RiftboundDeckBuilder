@@ -111,7 +111,7 @@ describe('SPEC-005 0.49 OWN-173 / AC 99: a foil copy fills a deck slot like any 
   });
 });
 
-describe('SPEC-003 0.38 IMP-083 (m7): decks and counts are unchanged by an in-app foil mark (H-1652)', () => {
+describe('SPEC-003 0.39 IMP-083 (m7): decks and counts are unchanged by an in-app foil mark (H-1652)', () => {
   it('IMP-083 (m7): with 0, 1, 2 and 3 of 3 copies set foil by setFoil, the owned count and every deck figure equal the unmarked data (a foil copy is the same card); the deck\'s copies are untouched', () => {
     const folders = ionFolders({});
     const deck = { ...ionDeck(JINX, 'Jinx Aggro', 3), copies: { [ION]: { [P]: 3 } } };

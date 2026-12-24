@@ -164,7 +164,7 @@ export interface FillOutcome {
   result: AutoFillResult;
   moves: CopyMove[];
   /** COPY-035 notice text: `first` ("Deck saved.", "Restored version 3.") followed by the copy sentences. */
-  text(first: string): string;
+  text(first: string, withCopiesWord?: boolean): string;
   /** The source places of the copies taken, in take order (COPY-035 `<places>`): "Card Inbox and Main binder". */
   places(): string;
 }
@@ -193,7 +193,7 @@ function outcome(input: PlacesInput, result: AutoFillResult): FillOutcome {
   return {
     result,
     moves: result.moves,
-    text: (first) => autoFillNotice(first, result, name, order),
+    text: (first, withCopiesWord) => autoFillNotice(first, result, withCopiesWord),
     places: () => fillSources(result.moves, name, order),
   };
 }
@@ -415,7 +415,7 @@ export class Copies {
   }
 
   /**
-   * SPEC-003 0.38 IMP-083 (m) (H-1641): sets the foil-only copies of (card, copy key) in `scope` to `n` by relabelling
+   * SPEC-003 0.39 IMP-083 (m) (H-1641): sets the foil-only copies of (card, copy key) in `scope` to `n` by relabelling
    * copies (`planSetFoil`), one write set (COPY-105) through the stores' own saves: a **user change**, so the changed
    * collection, folders record and decks get new change times (IMP-083 (m3), unlike COPY-109's silent repair). No notice
    * (m4). `'unavailable'` when the data can't be read (COPY-026); `'refused'` outside 0…maximum. A write that fails puts

@@ -1,5 +1,5 @@
 /**
- * SPEC-003 0.38 IMP-083 (m), (m1) to (m8), AC 80 (H-1641; RJ 2026-12-23: "A user can mark any number of their copies of a
+ * SPEC-003 0.39 IMP-083 (m), (m1) to (m8), AC 80 (H-1641; RJ 2026-12-23: "A user can mark any number of their copies of a
  * card as foiled."; the operation, the orders, the scope and the change times are *default, proposed*, Open question
  * H-1640), SPEC-007 0.47 COLL-139 (c), (e), AC 97 (marking keeps everything else). Ion Arc is the SPEC-015 example data.
  */
@@ -61,7 +61,7 @@ function kinds(i: PlacesInput): Record<string, [number, number]> {
 // AC 80's data: OGN-012 x4, all unmarked: 2 in folder "Main binder", 2 in Card Inbox.
 const AC80 = (): PlacesInput => input({ quantity: 4, byPrinting: { [P]: 4 } }, ionFolders({ [MAIN_BINDER]: { [ION]: { [P]: 2 } } }));
 
-describe('SPEC-003 0.38 IMP-083 (m) / AC 80: setFoil relabels copies between unmarked and foil (H-1641)', () => {
+describe('SPEC-003 0.39 IMP-083 (m) / AC 80: setFoil relabels copies between unmarked and foil (H-1641)', () => {
   it('AC 80, IMP-083 (m1), (m2): Master to 3 marks Card Inbox first, then Main binder; no copy moves; still 4 owned', () => {
     const i = AC80();
     const p = plan(i, MASTER, 3);
@@ -211,7 +211,7 @@ describe('SPEC-007 0.47 AC 97 / PRICE-031: the rail\'s Master total follows the 
   });
 });
 
-describe('SPEC-003 0.38 IMP-083 (m3), (m4) / COLL-139 (d): Copies.setFoil on the browser stores (H-1641)', () => {
+describe('SPEC-003 0.39 IMP-083 (m3), (m4) / COLL-139 (d): Copies.setFoil on the browser stores (H-1641)', () => {
   let stores: BrowserStores;
   let now = Date.parse(AT);
 

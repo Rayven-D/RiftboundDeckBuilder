@@ -1,5 +1,5 @@
 /**
- * H-1641 (SPEC-020 0.7.0 SCAN-160 to SCAN-165, ACs 168 to 172; SPEC-003 0.38 IMP-084 (c), (d), AC 81; RJ Q59 to Q63): the
+ * H-1641 (SPEC-020 0.7.0 SCAN-160 to SCAN-165, ACs 172 to 176; SPEC-003 0.39 IMP-084 (c), (d), AC 81; RJ Q63 to Q67): the
  * scan screen's Foil tab on the card strip, foil rows on the list with the FOIL chip, the kept list, and the review step's
  * FOIL row, in a real browser with the fake camera at 390 x 844 and 1440 x 900. Data: Wielder of Water `OGN-055/298` (base,
  * Normal and Foil in the document), Jinx `OGN-030a/298` (alt-art, Foil only). Prices are invented.
@@ -101,13 +101,13 @@ const rowTexts = (page: Page) =>
 
 for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { width: 1440, height: 900 }]] as const) {
   const desktop = size.width > 900;
-  test(`SCAN-160 to SCAN-163, SCAN-165 / SPEC-020 ACs 168, 169, 170, 172 and SPEC-003 AC 81 (${label}): the Foil tab on the strip, foil rows, Scan anyway, the kept list after a reload, the review's FOIL row and the commit`, async ({ page }) => {
+  test(`SCAN-160 to SCAN-163, SCAN-165 / SPEC-020 ACs 172, 173, 174, 176 and SPEC-003 AC 81 (${label}): the Foil tab on the strip, foil rows, Scan anyway, the kept list after a reload, the review's FOIL row and the commit`, async ({ page }) => {
     test.setTimeout(240_000);
     await openScan(page, size);
     const guide0 = await rect(screen(page).locator('.guide'));
     const slot0 = await rect(screen(page).locator('.slot'));
 
-    // AC 168 / SCAN-160 (a), (c): a base print with a Normal price: the tab is joined to the strip's top edge, unchecked.
+    // AC 172 / SCAN-160 (a), (c): a base print with a Normal price: the tab is joined to the strip's top edge, unchecked.
     await lock(page, WIELDER, W);
     await expect(strip(page).locator('.strip-name')).toHaveText('Wielder of Water');
     await expect(tab(page)).toBeVisible();
@@ -124,7 +124,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
       for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThanOrEqual(1);
     }
 
-    // AC 169 / SCAN-160 (b), (e): the fill is the strip's; a gradient border on top, left and right, none at the bottom;
+    // AC 173 / SCAN-160 (b), (e): the fill is the strip's; a gradient border on top, left and right, none at the bottom;
     // under reduced motion nothing on the tab animates.
     const look = await tab(page).evaluate((el) => {
       const strip = document.querySelector('app-scan-screen .strip')!;
@@ -148,7 +148,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     expect(look.label).toBe('rgb(255, 255, 255)');
     await page.screenshot({ path: test.info().outputPath(`tab-unchecked-${label}.png`) });
 
-    // AC 168 / SCAN-160 (d): checking moves the one copy to the foil row: FOIL chip on the strip and the row, Foil price.
+    // AC 172 / SCAN-160 (d): checking moves the one copy to the foil row: FOIL chip on the strip and the row, Foil price.
     await box(page).check();
     await expect(box(page)).toBeChecked();
     await expect(live(page)).toHaveText(new RegExp(`^Foil\\. Wielder of Water, ${W.replace('/', '\\/')}, now 1 foil\\.`));
@@ -156,7 +156,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await expect(strip(page).locator('app-card-price a')).toHaveText('$1.50'); // SCAN-164: the Foil price
     expect(await kept(page)).toEqual([{ p: W, n: 1, f: 1 }]);
     await showList(page, desktop);
-    if (!desktop) await expect(tab(page)).toHaveCount(0); // AC 170: the open list covers the strip: no tab
+    if (!desktop) await expect(tab(page)).toHaveCount(0); // AC 174: the open list covers the strip: no tab
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first().locator('app-card-art .ribbon')).toHaveText('FOIL');
     await expect(rows(page).first().getByRole('button', { name: 'Remove Wielder of Water, foil' })).toBeVisible();
@@ -165,35 +165,35 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     if (!desktop) await screen(page).locator('.tray-row .toggle').click();
     await expect(tab(page)).toBeVisible();
 
-    // AC 168: unchecking moves it back; checked again for the rest.
+    // AC 172: unchecking moves it back; checked again for the rest.
     await box(page).uncheck();
     await expect(box(page)).not.toBeChecked();
     expect(await kept(page)).toEqual([{ p: W, n: 1 }]);
     await box(page).check();
     await page.screenshot({ path: test.info().outputPath(`tab-checked-${label}.png`) });
 
-    // AC 169: the tab stays as the user left it with the card still in view, with no ring, line or counter in it.
+    // AC 173: the tab stays as the user left it with the card still in view, with no ring, line or counter in it.
     await expect(anyway(page)).toBeVisible({ timeout: 40_000 });
     if (desktop) await page.waitForTimeout(30_000);
     await expect(box(page)).toBeChecked();
     expect(await tab(page).locator('svg:not(.mdc-checkbox__checkmark), progress, .drain, [role="timer"], [role="progressbar"]').count()).toBe(0);
 
-    // AC 168: "Scan anyway" adds an unmarked copy: two rows, "2 copies of 1 card", the strip on the unmarked row, unchecked.
+    // AC 172: "Scan anyway" adds an unmarked copy: two rows, "2 copies of 1 card", the strip on the unmarked row, unchecked.
     await anyway(page).click();
     await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 1 }, { p: W, n: 1, f: 1 }]);
     await expect(totals(page, desktop)).toHaveText('2 copies of 1 card');
     await expect(box(page)).not.toBeChecked();
     await expect(strip(page).locator('app-card-art .ribbon')).toHaveCount(0);
 
-    // AC 170: an alt-art print that is Foil only in the document has no tab.
+    // AC 174: an alt-art print that is Foil only in the document has no tab.
     await lock(page, JINX, 'OGN-030a/298');
     await expect(tab(page)).toHaveCount(0);
-    // AC 169: the next card's tab is for its printing, unchecked (base, no price entry: by kind).
+    // AC 173: the next card's tab is for its printing, unchecked (base, no price entry: by kind).
     await lock(page, KAISA, 'OGN-247/298');
     await expect(tab(page)).toBeVisible();
     await expect(box(page)).not.toBeChecked();
 
-    // AC 172 / SCAN-163 (a): the tab reloaded, both Wielder rows come back with their kinds.
+    // AC 176 / SCAN-163 (a): the tab reloaded, both Wielder rows come back with their kinds.
     await page.reload();
     await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
     await page.locator('app-page-fab button').click();
@@ -203,7 +203,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await showList(page, desktop);
     expect(await rowTexts(page)).toEqual(expect.arrayContaining([`${W} x1`, `${W} FOIL x1`]));
 
-    // AC 172, AC 81 / IMP-084 (c), (d): the review lists the foil row with the FOIL chip and ", foil"; Add writes the mark.
+    // AC 176, AC 81 / IMP-084 (c), (d): the review lists the foil row with the FOIL chip and ", foil"; Add writes the mark.
     const before = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.cards?.['wielder of water'] ?? null, COLLECTION_KEY);
     await screen(page).getByRole('button', { name: /^Add \d+ copies$/ }).click();
     const review = page.getByRole('dialog', { name: 'Add to your collection' });
@@ -227,7 +227,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
   });
 }
 
-test('SCAN-162 (f), SCAN-165 (a), (b) / SPEC-020 AC 171 (390): at 99 foil a Space press is refused with "You can add up to 99 copies…"; with room, Space checks the box and announces "Foil. <name>, <code>, now <n> foil."', async ({ page }) => {
+test('SCAN-162 (f), SCAN-165 (a), (b) / SPEC-020 AC 175 (390): at 99 foil a Space press is refused with "You can add up to 99 copies…"; with room, Space checks the box and announces "Foil. <name>, <code>, now <n> foil."', async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(([k, w]) => sessionStorage.setItem(k, JSON.stringify({ v: 1, lines: [{ p: w, n: 99, f: 1 }] })), [KEPT_KEY, W] as const);
   await openScan(page, { width: 390, height: 844 });
@@ -408,7 +408,7 @@ async function tabLook(page: Page) {
   });
 }
 
-test('SPEC-020 AC 169 / SCAN-160 (b), SCAN-165 (a), (e) (390, light theme, motion on): the fill is the strip\'s, the label black or white at 4.5:1 or more, and the border\'s shimmer animates', async ({ page }) => {
+test('SPEC-020 AC 173 / SCAN-160 (b), SCAN-165 (a), (e) (390, light theme, motion on): the fill is the strip\'s, the label black or white at 4.5:1 or more, and the border\'s shimmer animates', async ({ page }) => {
   test.setTimeout(150_000);
   await openScan(page, { width: 390, height: 844 }, 'light', { motion: 'no-preference' });
   expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(true);
@@ -461,7 +461,7 @@ for (const [label, opts] of [
   ['prices off', { pricesOff: true }],
   ['the document enabled: false', { doc: { ...DOC, enabled: false } }],
 ] as const) {
-  test(`SPEC-020 AC 170 / SCAN-160 (a), COLL-140 (2) (390, ${label}): no tab on the alt-art OGN-030a/298, the tab on the base OGN-055/298 (by kind)`, async ({ page }) => {
+  test(`SPEC-020 AC 174 / SCAN-160 (a), COLL-140 (2) (390, ${label}): no tab on the alt-art OGN-030a/298, the tab on the base OGN-055/298 (by kind)`, async ({ page }) => {
     test.setTimeout(150_000);
     await openScan(page, { width: 390, height: 844 }, 'dark', opts);
     await lock(page, JINX, 'OGN-030a/298');
@@ -482,7 +482,7 @@ async function noTab(page: Page): Promise<void> {
 }
 const KEPT = [{ p: W, n: 1 }, { p: W, n: 1, f: 1 }];
 
-test('SPEC-020 AC 170 / SCAN-160 (a) (390): with a kept list holding a foil row, no tab shows during the warm-up', async ({ page }) => {
+test('SPEC-020 AC 174 / SCAN-160 (a) (390): with a kept list holding a foil row, no tab shows during the warm-up', async ({ page }) => {
   test.setTimeout(150_000);
   await openScan(page, { width: 390, height: 844 }, 'dark', { cam: { hang: true }, keptLines: KEPT });
   await expect(screen(page).locator('.loading-text')).toHaveText('Starting the camera…', { timeout: 30_000 });
@@ -492,14 +492,14 @@ test('SPEC-020 AC 170 / SCAN-160 (a) (390): with a kept list holding a foil row,
   expect(await kept(page)).toEqual(KEPT); // the list is there; only the tab is not
 });
 
-test('SPEC-020 AC 170 / SCAN-160 (a) (390): no tab on a camera error with a kept foil row', async ({ page }) => {
+test('SPEC-020 AC 174 / SCAN-160 (a) (390): no tab on a camera error with a kept foil row', async ({ page }) => {
   test.setTimeout(150_000);
   await openScan(page, { width: 390, height: 844 }, 'dark', { cam: { fail: 'NotAllowedError' }, keptLines: KEPT });
   await expect(screen(page).locator('.error-message')).toHaveText('Camera blocked. Allow it in browser settings.', { timeout: 30_000 });
   await noTab(page);
 });
 
-test('SPEC-020 AC 170 / SCAN-160 (a) (1440): no tab while the import review shows, and Tab never reaches one', async ({ page }) => {
+test('SPEC-020 AC 174 / SCAN-160 (a) (1440): no tab while the import review shows, and Tab never reaches one', async ({ page }) => {
   test.setTimeout(150_000);
   await openScan(page, { width: 1440, height: 900 });
   await lock(page, WIELDER, W);

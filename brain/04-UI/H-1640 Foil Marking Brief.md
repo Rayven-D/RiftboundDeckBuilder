@@ -3,7 +3,7 @@ title: Brief H-1640 - In-app foil marking (scan Foil tab, FOIL rows, Foil copies
 tags: [ui, brief, rj-requested, mobile, camera, collection, foil]
 status: ready for builder; RJ's words below are decided, everything else is *default, proposed*
 board: H-1640, H-1641
-specs: SPEC-020 0.7.0 SCAN-160 to SCAN-166 (with SCAN-108, SCAN-116, SCAN-118, SCAN-123, SCAN-124, SCAN-129); SPEC-007 0.47 COLL-139, COLL-140 (with COLL-103, COLL-135 (l), COLL-137); SPEC-003 0.38 IMP-083 (m), IMP-084 (c), (d)
+specs: SPEC-020 0.7.0 SCAN-160 to SCAN-166 (with SCAN-108, SCAN-116, SCAN-118, SCAN-123, SCAN-124, SCAN-129); SPEC-007 0.47 COLL-139, COLL-140 (with COLL-103, COLL-135 (l), COLL-137); SPEC-003 0.39 IMP-083 (m), IMP-084 (c), (d)
 date: 2026-12-23
 ---
 # Brief H-1640: In-app foil marking
@@ -12,11 +12,13 @@ date: 2026-12-23
 > Related: [[Brief H-1229 Camera Scan]] §13 (the strip), [[Brief H-1511 Price Chips]] §4, §5 (scan price chips, the FOIL chip), [[Design Direction]], [[Camera Card Scan]], [[My Collection]], [[Collection Import]].
 
 ## RJ decided (verbatim, chat, 2026-12-23)
-- **Q59:** "Yes, add a foil option to the card dialog. A user can mark any number of their copies of a card as foiled. On cards that are by default foiled with no non foil variant, do not show that button. Only show it if that specific card print has a non foil version. Also allow it on scans. Have a button that floats above the scanned card div with Foil and a checkbox on it. A user scanning a card can check that box if the card scanned is foiled. It will show for 5 seconds  at most. Something like this" (the "5 seconds" is replaced by Q62)
-- **Q60:** "Foiled cards will show as different cards in the list, with that FOIL chip that we have. I believe it's that's alway already"
-- **Q61:** "I like the tab looking one, but the shimmer of B. Have the outside edges of the tab have a boarder and have that shimmer on that. The inside edge that touch the div doesn't do anything. However, color match the tab with the scanned card div. The Foil text will stay black or white for clarity to read."
-- **Q62:** "I like the design. Let's remove the 5 second timer on the foil button. Only show the button on scanned cards that also have a possible normal non foil variant. There are some cards who only have a foil variant right"
-- **Q63:** "Alright. Follow the design we agreed upon."
+- **Q63:** "Yes, add a foil option to the card dialog. A user can mark any number of their copies of a card as foiled. On cards that are by default foiled with no non foil variant, do not show that button. Only show it if that specific card print has a non foil version. Also allow it on scans. Have a button that floats above the scanned card div with Foil and a checkbox on it. A user scanning a card can check that box if the card scanned is foiled. It will show for 5 seconds  at most. Something like this" (the "5 seconds" is replaced by Q66)
+- **Q64:** "Foiled cards will show as different cards in the list, with that FOIL chip that we have. I believe it's that's alway already"
+- **Q65:** "I like the tab looking one, but the shimmer of B. Have the outside edges of the tab have a boarder and have that shimmer on that. The inside edge that touch the div doesn't do anything. However, color match the tab with the scanned card div. The Foil text will stay black or white for clarity to read."
+- **Q66:** "I like the design. Let's remove the 5 second timer on the foil button. Only show the button on scanned cards that also have a possible normal non foil variant. There are some cards who only have a foil variant right"
+- **Q67:** "Alright. Follow the design we agreed upon."
+
+> Numbering: these five were Q59 to Q63 before the merge with dev; they are Q63 to Q67 here (dev's Q60 to Q62 in [[Camera Card Scan]] are other decisions). The spec's AC numbers for this work are 172 to 176 (were 168 to 172). This note is not RJ's words.
 
 **What that fixes (RJ):** design C's **tab** joined to the top of the last-scanned strip at its right end; **fill = the strip's colour**; **B's rainbow foil shimmer as a border on the outside edges only** (top and both sides); **no border and no effect on the bottom edge** that touches the strip; the label **"Foil" plain black or white**; **no timer and no countdown of any kind**; shown only for a print that also has a non-foil version; foil cards are **their own rows with the FOIL chip**; in Collection, a foil option in the card dialog for **any number of copies**, hidden on foil-only prints.
 
@@ -24,13 +26,13 @@ date: 2026-12-23
 
 ## 0. Principles
 1. **One shape, two parts.** The tab and the strip read as one dark object: the same fill, no seam, the shimmer only where the tab meets the video.
-2. **The shimmer is the only decoration.** The label, the box and the strip stay calm and plain; the border carries "foil" (RJ Q61).
-3. **Nothing moves the guide box** (SCAN-116 (d)), nothing covers the reading band (SCAN-020, bottom left of the box), and nothing has a time limit (RJ Q62).
+2. **The shimmer is the only decoration.** The label, the box and the strip stay calm and plain; the border carries "foil" (RJ Q65).
+3. **Nothing moves the guide box** (SCAN-116 (d)), nothing covers the reading band (SCAN-020, bottom left of the box), and nothing has a time limit (RJ Q66).
 4. **Collection stays a calm tool.** The Foil copies row looks like the dialog's other stepper (Remove how many?), not like a new widget.
 
 ---
 
-## 1. The scan Foil tab (SCAN-160, SCAN-165; RJ Q59, Q61 to Q63)
+## 1. The scan Foil tab (SCAN-160, SCAN-165; RJ Q63, Q65 to Q67)
 
 ### 1.1 Anatomy (phone, 390 wide; the same at every width)
 ```
@@ -63,7 +65,7 @@ The camera chrome is **dark in both themes** (SCAN-129 (c)), so the tab and the 
 - **No inner fillets:** the sides meet the strip's top edge at a square join, as in the approved mockup. (Concave "grow out" corners are a possible later polish, not this build.)
 - **Moving together:** when the strip's entrance plays (SCAN-116 (a): `strip--in` / `strip--in-again`, an 8 px rise over `--dur-med`), the tab must rise with it, or a gap opens for 220 ms. Put the entrance on the wrapper, or run the same keyframes on the tab in the same frame. Accept: no frame of the entrance shows a gap or overlap between tab and strip.
 
-### 1.4 The shimmer border (RJ Q61: B's shimmer, outside edges only)
+### 1.4 The shimmer border (RJ Q65: B's shimmer, outside edges only)
 - **Where:** top, left and right edges, **2 px**; **no border on the bottom edge** (RJ).
 - **How (example for the builder, not code to paste):** draw the border with a `::before` that holds the gradient and is cut to a ring by a mask, so the gradient never sits under the translucent fill:
   ```
@@ -108,7 +110,7 @@ The camera chrome is **dark in both themes** (SCAN-129 (c)), so the tab and the 
 ### 1.7 Show, hide, motion (SCAN-160 (a), (e), SCAN-165 (e))
 - **Shows** with the strip when the strip's printing has a non-foil version (COLL-140), checked state from the row it shows (unmarked = unchecked, foil = checked).
 - **Never shown** without a strip: hint, warm-up, error, import review, a phone's open list (SCAN-116 (e), SCAN-157 (d)).
-- **No timer, no ring, no draining line, no auto-hide** (RJ Q62). The strip's own 3 s bar (SCAN-116 (b)) is unrelated and stays inside the strip.
+- **No timer, no ring, no draining line, no auto-hide** (RJ Q66). The strip's own 3 s bar (SCAN-116 (b)) is unrelated and stays inside the strip.
 - **Entrance / exit:** an opacity fade of **`--dur-fast` (120 ms), `--ease-out`** when the tab appears or goes **without** a strip entrance (for example "Not right?" swaps to a foil-only printing, or back); when a new card enters, the tab moves with the strip (§1.3). The spec says 150 ms; use the token (§7 (5)). Under reduced motion: no fade, no entrance, still border.
 - **Card changes with the tab already showing** (the next card also has a non-foil version): the tab stays where it is, no re-entrance; only the box state changes (new scans add unmarked copies, SCAN-161 (d), so the box shows unchecked).
 
@@ -121,7 +123,7 @@ The camera chrome is **dark in both themes** (SCAN-129 (c)), so the tab and the 
 
 ---
 
-## 2. FOIL rows: strip, scan list, review (SCAN-161, SCAN-163, IMP-084 (d); RJ Q60)
+## 2. FOIL rows: strip, scan list, review (SCAN-161, SCAN-163, IMP-084 (d); RJ Q64)
 
 ### 2.1 The chip
 Reuse the **COLL-135 (l) FOIL chip** as drawn by `app-card-art` (`.ribbon--foil`: `--color-variant-foil` #fbbf24 with `--color-variant-foil-text` #1c1304, 10.99:1, weight 700, `aria-hidden`, forced colours `Canvas` / `CanvasText` border). Pass the row's mark (`mark="f"`) to `app-card-art`; do not draw a second chip style. Foil rows exist only for prints with a non-foil version, which are mostly base prints with no other chip, so FOIL is what shows; the precedence (SIG > ULT > SP > AA > ON > PROMO > FOIL) still applies.
@@ -203,7 +205,7 @@ Checked with the ux-copy principles: the same word for the same thing everywhere
 
 | Where | String | Source |
 |---|---|---|
-| Scan tab label | **Foil** | RJ Q59, SCAN-160 |
+| Scan tab label | **Foil** | RJ Q63, SCAN-160 |
 | Scan tab description (hidden) | **Mark `<name>`, `<code>` as foil** | SCAN-160 (f) |
 | Live: box checked | **Foil. `<name>`, `<code>`, now `<n>` foil.** | SCAN-165 (b) |
 | Live: box unchecked | **Not foil. `<name>`, `<code>`, now `<n>`.** | SCAN-165 (b) |
@@ -238,7 +240,7 @@ Copy notes for RJ (optional, not built unless he says so): the checked announcem
 | 10 | Focus visible: inset white ring on the tab; app ring on dialog controls | 2.4.7 | never only the Material state layer |
 | 11 | Names / roles / states: checkbox "Foil" + description; group "Foil copies of …"; buttons; box labelled | 4.1.2, 2.5.3 | visible label starts every name |
 | 12 | Status messages announced, not moved focus | 4.1.3 | one polite message per change |
-| 13 | No time limit on the tab | 2.2.1 | none (RJ Q62) |
+| 13 | No time limit on the tab | 2.2.1 | none (RJ Q66) |
 | 14 | Motion: shimmer slow, not a flash; still under reduced motion; no fade | 2.3.1, 2.2.2 | 3 s loop; reduced motion: `animation: none` |
 | 15 | Forced colours: tab border on 3 edges, chip border | 1.4.1 | §1.4, §2.1 |
 | 16 | Foil never by colour alone | 1.4.1 | the chip says FOIL; names say ", foil"; the box has a check mark |
@@ -266,7 +268,7 @@ Copy notes for RJ (optional, not built unless he says so): the checked announcem
 ---
 
 ## 7. Spec points for `spec-writer` (conflicts or gaps found; the brief's choice in brackets)
-1. **SCAN-160 (c)** says the tab's "right edge is the strip's right edge". The approved mockup (RJ Q62 "I like the design", Q63 "Follow the design we agreed upon") has the tab **inset** from the strip's corner, and a tab flush with a 14 px rounded corner cannot join without a seam. [Inset by `--radius-lg`, 14 px.] Suggest: "its right edge is the strip's corner radius in from the strip's right edge".
+1. **SCAN-160 (c)** says the tab's "right edge is the strip's right edge". The approved mockup (RJ Q66 "I like the design", Q67 "Follow the design we agreed upon") has the tab **inset** from the strip's corner, and a tab flush with a 14 px rounded corner cannot join without a seam. [Inset by `--radius-lg`, 14 px.] Suggest: "its right edge is the strip's corner radius in from the strip's right edge".
 2. **SCAN-161 (a)** puts the FOIL chip "in the row's thumbnail"; COLL-135 (c)'s chip size (18 to 20 px tall, 12 px text) does not fit the 32 px row art at 22.5rem and narrower. [Compact, centred chip on list rows: 16 px, 10 px text at ≤ 22.5rem.] Suggest a size exception for scan list thumbnails in SCAN-161 (a).
 3. **COLL-139 (b)** says "the app's quantity stepper (as the Move dialog's, COPY-021): a number box that can be typed in". The built Move dialog (and the card dialog's Remove stepper) show a plain number, not a typable box. [Same look, with a new typable box.] Suggest: "styled as the Move dialog's stepper, with a typable number box".
 4. **COLL-139 (a)** "directly under the printing heading block and above 'You own N across all printings'": in the built dialog the place block (Move…, Remove, Delete) sits between those two. [The row goes at the end of the heading section, above the place block.] Suggest naming the place block in (a).

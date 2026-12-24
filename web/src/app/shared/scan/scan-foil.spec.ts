@@ -1,6 +1,6 @@
 /**
- * SPEC-020 0.7.0 SCAN-160 (d), SCAN-161, SCAN-162, SCAN-163 (a), (b), ACs 168, 171, 172 (H-1641; RJ Q59, Q60: a Foil box,
- * foil cards their own rows with the FOIL chip; the rest *default, proposed*, Open question 49), and SPEC-003 0.38
+ * SPEC-020 0.7.0 SCAN-160 (d), SCAN-161, SCAN-162, SCAN-163 (a), (b), ACs 172, 175, 176 (H-1641; RJ Q63, Q64: a Foil box,
+ * foil cards their own rows with the FOIL chip; the rest *default, proposed*, Open question 49), and SPEC-003 0.39
  * IMP-084 (c), AC 81 (a scan's foil count is added as marks). Pure list rules; the screen is in the e2e set.
  * Example data: Wielder of Water `OGN-055/298` (base, Normal and Foil), Jinx `OGN-030a/298` (alt-art, Foil only).
  */
@@ -37,7 +37,7 @@ const W = { printingId: 'OGN-055/298', cardKey: 'wielder of water' };
 const J = { printingId: 'OGN-030a/298', cardKey: 'jinx, demolitionist' };
 const WF = rowKey(W.printingId, true);
 
-describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q60)', () => {
+describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q64)', () => {
   it('SCAN-161 (a): a row key is the printing id for the unmarked row, <id>~f for the foil row', () => {
     expect(rowKey(W.printingId, false)).toBe('OGN-055/298');
     expect(WF).toBe('OGN-055/298~f');
@@ -46,10 +46,10 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
     expect(keyOfLine({ printingId: W.printingId, foil: true })).toBe(WF);
   });
 
-  it('SCAN-161 (d) / AC 168: every scan adds an unmarked copy; a printing with both kinds is two rows; the total counts every copy, cards by card', () => {
+  it('SCAN-161 (d) / AC 172: every scan adds an unmarked copy; a printing with both kinds is two rows; the total counts every copy, cards by card', () => {
     let list: ScanList = addScanned([], W);
     expect(list).toEqual([{ ...W, count: 1 }]);
-    list = moveFoil(list, W.printingId, true) as ScanList; // AC 168: checking makes the one row the foil row
+    list = moveFoil(list, W.printingId, true) as ScanList; // AC 172: checking makes the one row the foil row
     expect(list).toEqual([{ ...W, count: 1, foil: true }]);
     list = addScanned(list, W); // "Scan anyway": an unmarked copy, a second row on top
     expect(list).toEqual([{ ...W, count: 1 }, { ...W, count: 1, foil: true }]);
@@ -60,7 +60,7 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
     expect(SCAN_TEXT.totals(2, 1)).toBe('2 copies of 1 card');
   });
 
-  it('SCAN-160 (d) / AC 168: unchecking moves the one copy back; the row it leaves goes at 0', () => {
+  it('SCAN-160 (d) / AC 172: unchecking moves the one copy back; the row it leaves goes at 0', () => {
     const foil = moveFoil(addScanned([], W), W.printingId, true) as ScanList;
     expect(moveFoil(foil, W.printingId, false)).toEqual([{ ...W, count: 1 }]);
   });
@@ -92,14 +92,14 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
 });
 
 describe('SPEC-020 0.7.0 SCAN-162: the tab with the other list actions (H-1641)', () => {
-  it('SCAN-162 (a) / AC 171: "None of these" on the foil row removes one copy of that row; the unmarked row stays ×2', () => {
+  it('SCAN-162 (a) / AC 175: "None of these" on the foil row removes one copy of that row; the unmarked row stays ×2', () => {
     const list: ScanList = [{ ...W, count: 1, foil: true }, { ...W, count: 2 }];
     const next = removeOneOf(list, WF);
     expect(next).toEqual([{ ...W, count: 2 }]);
     expect(stripPrinting([W.printingId, WF], next)).toBe(W.printingId); // the strip falls back to the unmarked row
   });
 
-  it('SCAN-162 (b) / AC 171: a swap keeps the kind, except to a printing with no non-foil version (the foil mark is dropped); the total never changes', () => {
+  it('SCAN-162 (b) / AC 175: a swap keeps the kind, except to a printing with no non-foil version (the foil mark is dropped); the total never changes', () => {
     const list: ScanList = [{ ...W, count: 1, foil: true }, { ...W, count: 2 }];
     expect(swapOne(list, WF, J, false)).toEqual([{ ...J, count: 1 }, { ...W, count: 2 }]);
     const base = { printingId: 'OGN-056/298', cardKey: 'x' };
@@ -113,7 +113,7 @@ describe('SPEC-020 0.7.0 SCAN-162: the tab with the other list actions (H-1641)'
     expect(restoreLine([{ ...W, count: 1, foil: true }], { ...W, count: 3, foil: true }, 0)).toEqual([{ ...W, count: 4, foil: true }]);
   });
 
-  it('SCAN-162 (f) / AC 171: checking when the foil row is at 99 is refused, and so is unchecking when the unmarked row is at 99', () => {
+  it('SCAN-162 (f) / AC 175: checking when the foil row is at 99 is refused, and so is unchecking when the unmarked row is at 99', () => {
     expect(moveFoil([{ ...W, count: 2 }, { ...W, count: 99, foil: true }], W.printingId, true)).toBe('full');
     expect(moveFoil([{ ...W, count: 99 }, { ...W, count: 1, foil: true }], W.printingId, false)).toBe('full');
     expect(SCAN_TEXT.foilOn('Wielder of Water', 'OGN-055/298', 1)).toBe('Foil. Wielder of Water, OGN-055/298, now 1 foil.');
@@ -135,8 +135,8 @@ describe('SPEC-020 0.7.0 SCAN-162: the tab with the other list actions (H-1641)'
   });
 });
 
-describe('SPEC-020 0.7.0 SCAN-163 (a), (b) / AC 172; SPEC-003 0.38 IMP-084 (c) / AC 81: kept list and commit (H-1641)', () => {
-  it('SCAN-163 (a) / AC 172: the kept list keeps each printing\'s foil count (codes and counts only) and both rows return with their kinds', () => {
+describe('SPEC-020 0.7.0 SCAN-163 (a), (b) / AC 176; SPEC-003 0.39 IMP-084 (c) / AC 81: kept list and commit (H-1641)', () => {
+  it('SCAN-163 (a) / AC 176: the kept list keeps each printing\'s foil count (codes and counts only) and both rows return with their kinds', () => {
     const list: ScanList = [{ ...W, count: 1 }, { ...W, count: 1, foil: true }];
     const raw = serializeScanList(list);
     expect(JSON.parse(raw)).toEqual({ v: 1, lines: [{ p: W.printingId, n: 1 }, { p: W.printingId, n: 1, f: 1 }] });

@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.100
+version: 1.103
 ---
 # API Contracts
 
@@ -1114,7 +1114,7 @@ Not an endpoint. Pure, no catalog in the parser.
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
 
-## Foil and promo marks (SPEC-003 0.38 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
+## Foil and promo marks (SPEC-003 0.39 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
 
 RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
 it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
@@ -1241,11 +1241,11 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
 - **Friend view:** `readFriendViewInput` builds counts only, so `m`, a placement's `m` and a deck's `copyMarks` never
   reach `getFriendView`'s response (FRND-062; emulator test `FRND-062 v0.3.4 / AC 29`).
 
-## In-app foil marking (SPEC-003 0.38 IMP-083 (m), IMP-084 (c), (d); SPEC-007 0.47 COLL-139, COLL-140; SPEC-020 0.7.0 SCAN-160…166; SPEC-005 0.49 OWN-173; SPEC-021 0.2.8 PRICE-031, PRICE-033, PRICE-061; H-1640, H-1641; v1.100)
+## In-app foil marking (SPEC-003 0.39 IMP-083 (m), IMP-084 (c), (d); SPEC-007 0.47 COLL-139, COLL-140; SPEC-020 0.7.0 SCAN-160…166; SPEC-005 0.49 OWN-173; SPEC-021 0.2.8 PRICE-031, PRICE-033, PRICE-061; H-1640, H-1641; v1.103)
 
 RJ 2026-12-23: "Yes, add a foil option to the card dialog. A user can mark any number of their copies of a card as
 foiled."; "Only show it if that specific card print has a non foil version"; "But they'll still count as the named card
-in decks"; scan Q59 to Q63 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
+in decks"; scan Q63 to Q67 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
 *default, proposed* (the specs' Open questions). No endpoint, no new document, no new field, no `firestore.rules` change.
 
 - **Engine (`core/copies/set-foil.ts`, pure):** `FoilScope = { kind: 'master' } | { kind: 'decks' } | PlaceRef`.
@@ -1813,6 +1813,18 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop
   compares the guide box in stream pixels, `guideSlack` 1 %): what was read before is dropped, and for 1.5 s (`layoutSettleMs`)
   no frame counts as movement or as the card leaving. `PickerRequest.otherName?`: the other card a name check read.
+  **v1.100 (H-1607, SCAN-028):** while the last card lies unmoved (`unmoved`: nothing moved since it was added, skipped or
+  chosen), a partial code (SCAN-052 (c)) opens no question and counts for nothing: it is taken for a misread of that card
+  (`UNL 132/21` for `UNL-113a/219`). A full code read surely, and anything laid on top (movement), go on as before. A question
+  that opened while the last card lay unmoved and is left by Skip keeps that card the last card beside the skipped guess, so
+  the card still lying there is not added again.
+  **v1.102 (H-1710, SCAN-052 (e), SPEC-020 0.6.4):** a full code at distance 0.3 or less read on 2 of the last 3 reads, all of one
+  filter (`filterOf`), each below confidence 60, with no name read in the last 5 s, opens the picker 2.5 s after the sharp stretch
+  began (`partialPickerMs`): `PickerRequest` `mode: 'partial'` (the partial-code kind of sheet, nothing added until a choice), that
+  printing first, `reason` = `PICKER_REASONS.lowConfidence(code)` = "Read with low confidence (`VEN-177/166`). Tap the right card."
+  (Open question 34 (h), *default, proposed*). Not while the last card lies unmoved (as v1.100), and not for a code taken as a
+  misread of the last card or the pile (`doubted`, SCAN-151, SCAN-158 (b)). A skipped guess is the last card, so it is not asked
+  about again until it has left. No new shape, storage or string besides the reason.
   A read counts for what its own frame showed (`frameAt`, taken before the preprocessing; `evidenceFloor`).
   H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
   ("Skipped. Show the next card.") in place of `sameCard`, with Scan anyway (SCAN-053, RJ Q32); Undo of a Remove announces
@@ -2303,4 +2315,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   and COPY-109 (SPEC-015 0.12): case (1), the 0.0.8 rule for an unconverted giver, is RJ's decision (2026-12-22, "Confirm"); cases (2)
   and (3) stay *default, proposed*. Marks section pins moved to SPEC-015 0.12 and SPEC-019 0.1.25.
 - v1.99 (2026-12-22, H-1620): `syncTcgPrices` runs every day at 21:00 UTC (cron `0 21 * * *`, time zone `UTC`; was `0 21 * * 1`, Mondays), SPEC-021 0.2.7 PRICE-010 (RJ: "let's do daily at 21:00 UTC"). The "not newer" skip, the document shape and the rules are unchanged. H-1623: "Camera card scan" and the browser prices line pin SPEC-020 0.6.1 (RJ's three scan-screen choices, text only, no code change).
-- v1.100 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.38, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section).
+- v1.100 (2026-12-23, H-1607): "The last card": no partial-code question over the last card lying unmoved, and a Skip of a question that opened over it keeps it the last card (SPEC-020 0.6.3 SCAN-028 (c) to (e), AC 168; "Camera card scan" moves from SPEC-020 0.6.2 to 0.6.3, which describes this build).
+- v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
+- v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
+- v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).

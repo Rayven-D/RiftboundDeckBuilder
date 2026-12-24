@@ -119,7 +119,7 @@ export function listToImport(list: readonly (AddListLine & { readonly foil?: tru
     const c = (cards[p.cardKey] ??= { quantity: 0, byPrinting: {} });
     c.quantity += count;
     c.byPrinting[p.printingId] = (c.byPrinting[p.printingId] ?? 0) + count;
-    // SPEC-003 0.38 IMP-084 (c) (H-1641): a scan's foil row adds its copies marked foil (IMP-083 (f)); promo never.
+    // SPEC-003 0.39 IMP-084 (c) (H-1641): a scan's foil row adds its copies marked foil (IMP-083 (f)); promo never.
     if (l.foil) {
       const marks = addMark(c.marks, p.printingId, 'f', count);
       if (marks) c.marks = marks;

@@ -4,7 +4,7 @@ import { CopiesLedger, NONE, deckListOrder, deckPlace, folderOrder, folderPlace 
 import type { PlaceRef, PlacesInput } from './types';
 
 /**
- * SPEC-003 0.38 IMP-083 (m) (H-1641; RJ 2026-12-23: "A user can mark any number of their copies of a card as foiled.";
+ * SPEC-003 0.39 IMP-083 (m) (H-1641; RJ 2026-12-23: "A user can mark any number of their copies of a card as foiled.";
  * everything below *default, proposed*, Open question H-1640): `setFoil(cardKey, copyKey, scope, n)`, the in-app foil
  * mark of the Collection card dialog's Foil copies control (SPEC-007 COLL-139). Pure: no Angular, no storage.
  *

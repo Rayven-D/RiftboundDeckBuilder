@@ -14,7 +14,7 @@ import type { ScanPrinting } from './scan-catalog';
 import type { PrintingId } from '../storage/records';
 
 /**
- * SPEC-020 0.7.0 SCAN-161 (a) (H-1641; RJ Q60: "Foiled cards will show as different cards in the list"): a line is one
+ * SPEC-020 0.7.0 SCAN-161 (a) (H-1641; RJ Q64: "Foiled cards will show as different cards in the list"): a line is one
  * (printing, kind) row, kind unmarked or foil (`foil: true`); a printing with both has two lines. Promo is never set by a
  * scan (SCAN-163 (d)).
  */
@@ -112,7 +112,7 @@ export function swapOne(list: ScanList, from: RowKey, to: { readonly printingId:
 }
 
 /**
- * SCAN-160 (d) (RJ Q59: "check that box if the card scanned is foiled"): checking moves one copy of the printing from its
+ * SCAN-160 (d) (RJ Q63: "check that box if the card scanned is foiled"): checking moves one copy of the printing from its
  * unmarked row to its foil row (`toFoil`), unchecking moves one back. The row the copy leaves goes at 0; a row that is new
  * goes on top (SCAN-161 (b): the newest). `'full'` when the row it would join is at 99 (SCAN-162 (f)); unchanged when the
  * row it leaves is not there.
@@ -140,14 +140,16 @@ export interface PickerOutcome {
  * guess itself adds nothing, Skip removes one copy of the guess. In (b) and (c) nothing is on the list yet: a choice
  * adds one copy (buzz and chime), Skip adds nothing.
  */
-export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null): PickerOutcome {
+export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null, guessAdded = true): PickerOutcome {
   const guess = request.best;
   // The lock added the guess unmarked (SCAN-161 (d)); if the tab made it foil meanwhile, that copy is the one.
   const guessKey = rowCount(list, guess.printingId) ? guess.printingId : rowKey(guess.printingId, true);
   if (request.mode === 'confirm') {
-    if (!choice) return { list: removeOneOf(list, guessKey), shown: null, signal: false };
+    // H-1577: the lock found the guess at 99 and added nothing, so no copy of it is taken back (Skip or another choice).
+    const without = guessAdded ? removeOneOf(list, guessKey) : list;
+    if (!choice) return { list: without, shown: null, signal: false };
     if (choice.printingId === guess.printingId) return { list, shown: choice, signal: false };
-    return { list: addScanned(removeOneOf(list, guessKey), choice), shown: choice, signal: false };
+    return { list: addScanned(without, choice), shown: choice, signal: false };
   }
   if (!choice) return { list, shown: null, signal: false };
   return { list: addScanned(list, choice), shown: choice, signal: true };

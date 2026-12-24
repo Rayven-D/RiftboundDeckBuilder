@@ -562,11 +562,11 @@ describe('SPEC-010 AC 135 / AC 29: refused changes are tried again and the statu
 });
 
 /**
- * SPEC-003 0.38 IMP-083 (m3), (m4) (H-1641): the in-app foil change (the Collection Foil copies control, written as
+ * SPEC-003 0.39 IMP-083 (m3), (m4) (H-1641): the in-app foil change (the Collection Foil copies control, written as
  * `Copies.setFoil` writes it) is a user change: new change times, sent like any edit, read by a second device; unlike
  * COPY-109's relabel above it is never a relabel.
  */
-describe('SPEC-003 0.38 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as a user change; marks sync as before (H-1641, H-1652)', () => {
+describe('SPEC-003 0.39 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as a user change; marks sync as before (H-1641, H-1652)', () => {
   /** What `Copies.setFoil` writes, through the device's own stores (catalog not needed: one printing). */
   async function setFoil(d: Device, scope: FoilScope, n: number): Promise<void> {
     const input = {

@@ -90,7 +90,7 @@ export interface ScannedRow {
   /** The code and the variant when not base (`printingLabel`, no middle dot). */
   readonly label: string;
   readonly count: number;
-  /** IMP-084 (c), (d) v0.38 (H-1641): the printing's foil row (its copies are added marked foil). */
+  /** IMP-084 (c), (d) v0.39 (H-1641): the printing's foil row (its copies are added marked foil). */
   readonly foil?: true;
 }
 
@@ -135,7 +135,7 @@ export const REVIEW_TEXT = {
   times: (count: number) => `×${count.toLocaleString('en-US')}`,
   scannedRow: (name: string, label: string, count: number, foil = false) =>
     `${name}, ${label}, ${count.toLocaleString('en-US')} ${count === 1 ? 'copy' : 'copies'}${foil ? ', foil' : ''}`,
-  /** IMP-084 (d) v0.38: the foil row's chip (COLL-135 (l)). */
+  /** IMP-084 (d) v0.39: the foil row's chip (COLL-135 (l)). */
   foilChip: 'FOIL',
 } as const;
 
@@ -298,7 +298,7 @@ export function hasFiles(event: DragEvent): boolean {
           <!-- IMP-084 (d): the scanned cards instead of "Not matched" and "Check these" (nothing can fail to match). -->
           <h3 class="step-heading scanned-heading" id="scanned-heading">{{ words.scanned }}</h3>
           <ul class="scanned" aria-labelledby="scanned-heading">
-            <!-- IMP-084 (d) v0.38 (H-1641): a printing with foil and unmarked copies is two rows; the foil row has the FOIL chip. -->
+            <!-- IMP-084 (d) v0.39 (H-1641): a printing with foil and unmarked copies is two rows; the foil row has the FOIL chip. -->
             @for (row of scan.rows; track row.printingId + (row.foil ? '~f' : '')) {
               <li class="scanned-row" [attr.aria-label]="words.scannedRow(row.name, row.label, row.count, !!row.foil)">
                 <span class="scanned-text" aria-hidden="true">

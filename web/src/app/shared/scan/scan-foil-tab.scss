@@ -1,7 +1,7 @@
 // SPEC-020 0.7.0 SCAN-160, SCAN-165 (H-1641): the scan screen's Foil tab, a part of the scan screen's styles kept in its
 // own sheet so each stays under the component style budget (H-1655, as scan-list.scss).
 // ---------------------------------------------------------------- the Foil tab (SPEC-020 0.7.0 SCAN-160, SCAN-165; H-1641)
-// Brief H-1640 §1 (RJ Q61): the tab grows out of the strip's top edge at its right end, in the strip's own fill; the
+// Brief H-1640 §1 (RJ Q65): the tab grows out of the strip's top edge at its right end, in the strip's own fill; the
 // rainbow shimmer runs on its outside edges (top, left, right) only; the edge on the strip has no border. Out of flow: the
 // strip, the slot and the guide box never move (SCAN-160 (c)).
 .strip-wrap {
@@ -11,7 +11,7 @@
 }
 
 .foil-tab {
-  // RJ Q61 (brief H-1640 §1.4): the border's shimmer, from the FOIL chip's gold through peach, lilac and sky back to gold
+  // RJ Q65 (brief H-1640 §1.4): the border's shimmer, from the FOIL chip's gold through peach, lilac and sky back to gold
   // (the loop has no jump); the same in both themes.
   --foil-shimmer: linear-gradient(100deg, var(--color-variant-foil) 0%, #f39f86 25%, #c39bd3 50%, #7fd8f0 75%, var(--color-variant-foil) 100%);
   position: absolute;

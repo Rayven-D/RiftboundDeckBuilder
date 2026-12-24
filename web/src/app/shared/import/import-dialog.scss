@@ -687,7 +687,7 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
-// SPEC-003 IMP-084 (d) v0.38 (H-1641, brief H-1640 §2.4): the FOIL chip inline after a code (rows with no art), the look
+// SPEC-003 IMP-084 (d) v0.39 (H-1641, brief H-1640 §2.4): the FOIL chip inline after a code (rows with no art), the look
 // of COLL-135 (l)'s chip on the art (`app-card-art` .ribbon--foil): 18 px, 12 px text, the same tokens. Only this dialog
 // uses it (moved here from styles.scss, H-1655).
 .foil-chip {

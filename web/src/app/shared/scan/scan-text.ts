@@ -112,7 +112,7 @@ export const SCAN_TEXT = {
   remove: (name: string) => `Remove ${name}`,
   changeOf: (name: string) => `Change printing of ${name}`,
   /**
-   * SPEC-020 0.7.0 SCAN-160, SCAN-161, SCAN-165 (H-1641; RJ Q59: the label "Foil"; the rest *default, proposed*, Open
+   * SPEC-020 0.7.0 SCAN-160, SCAN-161, SCAN-165 (H-1641; RJ Q63: the label "Foil"; the rest *default, proposed*, Open
    * question 49): the Foil tab and the foil rows.
    */
   foilTab: 'Foil',

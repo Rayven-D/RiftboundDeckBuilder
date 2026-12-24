@@ -100,7 +100,7 @@
                flow (the strip, the slot and the guide never move) and before the strip in the DOM (Tab order). -->
           <div class="strip-wrap">
           @if (foilTab(); as ft) {
-            <!-- RJ Q61: the strip's fill, the shimmer on the outside edges only, "Foil" plain white; RJ Q62: no timer. -->
+            <!-- RJ Q65: the strip's fill, the shimmer on the outside edges only, "Foil" plain white; RJ Q66: no timer. -->
             <div
               class="foil-tab"
               [class.strip--in]="entrance() === 1"
@@ -213,7 +213,7 @@
     <div class="rows-wrap" id="scan-rows">
       @if (rows().length) {
         <ul class="rows" [attr.aria-label]="words.yourList">
-          <!-- SCAN-161 (a) (H-1641, RJ Q60): one row per printing and kind; a foil row has the FOIL chip on its art. -->
+          <!-- SCAN-161 (a) (H-1641, RJ Q64): one row per printing and kind; a foil row has the FOIL chip on its art. -->
           @for (row of rows(); track row.key; let i = $index) {
             <li class="row" [class.row--fresh]="freshRow() === row.key" [class.row--foil]="row.foil">
               <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.controlName)" (click)="change(row)">
