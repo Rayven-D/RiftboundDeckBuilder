@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-24: Flaky and failing tests H-1690, H-1691, H-1712, H-1714, H-1716 (builder, `loop/board-2026-12-23-flakes`)
+- App fix (SPEC-020 SCAN-121 (a), AC 90; SCAN-027, AC 113): a read whose crop was still being cut out of the video, or whose worker was still being set for it, when scanning paused or a card locked was still handed to the reader. On a loaded PC that put a reader call inside "Not right?"'s quiet 5 s and a read beside the lock's name check. `scan-loop.ts` now drops such a read before it starts (`stillWanted`, `OcrWorker` `go`), and a look cut out while paused grabs nothing. Unit tests: `scan-loop-drop.spec.ts`.
+- Test waits: AC 116 empties the box under a frozen picture check and held reads, then presses (the press raced the hold's end); AC 54 makes the switch come due once the card is added and reads the cameras in the pause's last second; AC 88/90 counts its 5 s from the press on the page clock; AC 113 counts the name check's reads by worker, other reads only after 1.5 s (SCAN-032, SCAN-158); the prices test waits for the Discard question (`isVisible` ignores its timeout); R-06 at CPU / 6 waits up to 60 s for the cards; COPY-107 takes the fastest of three runs (limits unchanged); OWN-110 runs the quiet moment's frame itself. H-1716: the 2 eslint errors fixed.
+- H-1691: nothing to fix. The 320 x 640 run is a `test.fail` known limit (H-1600); Playwright's list prints its expected failure as `x`, and it counts as passed.
+- Checks: lint, build, unit 4074 of 4074 three times; the fixed tests alone with `--repeat-each=4`: 64 of 64; two full `npx playwright test` runs (772 tests each): 770 passed, 2 skipped, 0 failed, both times.
+
 ## 2026-12-23: Board run 2026-12-23 (four groups, PRs into `dev`; `loop/board-2026-12-23-*`)
 - RJ (relayed): "Feel free to run any tasks in parallel, however, group up similar tasks in the same pr." The run made four groups:
   - **Spec:** H-1576 (SPEC-020 0.6.2, AC 167), plus the H-1625 row. PR #263, merged by the loop.

@@ -37,10 +37,13 @@ export interface CodeText {
   readonly lines: readonly ReadLine[];
 }
 
-/** One reader worker. The code is read as sparse text anywhere in the band (psm 11), the name as a block (psm 6). */
+/**
+ * One reader worker. The code is read as sparse text anywhere in the band (psm 11), the name as a block (psm 6). `go`
+ * (H-1690): asked once the worker is set for the read, just before it starts; false drops the read (`DROPPED`).
+ */
 export interface OcrWorker {
-  readCode(image: HTMLCanvasElement): Promise<CodeText>;
-  readName(image: HTMLCanvasElement): Promise<{ readonly text: string; readonly confidence: number }>;
+  readCode(image: HTMLCanvasElement, go?: () => boolean): Promise<CodeText>;
+  readName(image: HTMLCanvasElement, go?: () => boolean): Promise<{ readonly text: string; readonly confidence: number }>;
   terminate(): Promise<void>;
 }
 
@@ -82,6 +85,9 @@ const absolute = (path: string) => new URL(path, globalThis.location?.href ?? 'h
 /** OEM 1: the LSTM engine only (the smaller core; the English data is the `4.0.0_best_int` LSTM model). */
 const OEM_LSTM_ONLY = 1;
 
+/** H-1690: the message of a read dropped before it started (`OcrWorker`'s `go`). */
+export const DROPPED = 'read dropped before it started';
+
 function wrap(worker: TesseractWorker): OcrWorker {
   let mode = '';
   // A read still queued when the view closes must not reach the terminated worker (its port is gone).
@@ -109,17 +115,19 @@ function wrap(worker: TesseractWorker): OcrWorker {
     });
   };
   return {
-    async readCode(image) {
+    async readCode(image, go) {
       if (closed) return { text: '', confidence: 0, lines: [] };
       await use('code', '11');
       if (closed) return { text: '', confidence: 0, lines: [] };
+      if (go && !go()) throw new Error(DROPPED);
       const { data } = await track(worker.recognize(image, {}, { text: true, blocks: true })).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence, lines: linesOf(data) };
     },
-    async readName(image) {
+    async readName(image, go) {
       if (closed) return { text: '', confidence: 0 };
       await use('name', '6');
       if (closed) return { text: '', confidence: 0 };
+      if (go && !go()) throw new Error(DROPPED);
       const { data } = await track(worker.recognize(image)).catch(ended);
       return { text: (data.text ?? '').trim(), confidence: data.confidence };
     },

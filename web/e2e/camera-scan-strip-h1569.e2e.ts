@@ -47,6 +47,8 @@ const PAUSED = 'Scanning paused';
 const MAX = 'You can add up to 99 copies of one printing at once.';
 const TRIAD = [1047, 1319, 1568];
 const TWO_NOTE = 880;
+/** SCAN-032 (`SCAN_TUNING.overdueMs`): a read over 1.5 s no longer blocks its worker's place. */
+const SCAN_OVERDUE_MS = 1500;
 /** `icon.ts`: the starts of the two drawings (SCAN-125 (a)). */
 const ICON = { pause: /^M520-200v-560h240v560/, play_arrow: /^M320-200v-560l440 280/ };
 
@@ -68,8 +70,10 @@ async function installRecorder(page: Page): Promise<void> {
       if (xs.at(-1)?.v !== v) xs.push({ t: performance.now(), v });
     };
     const text = (s: string) => document.querySelector(`app-scan-screen ${s}`)?.textContent?.trim() ?? '';
+    // H-1690: the moment of the last click, on the page clock (a click's own round trip can take longer than a window's margin).
+    document.addEventListener('click', () => ((window as unknown as { __clickedAt: number }).__clickedAt = performance.now()), true);
     setInterval(() => {
-      let lines: { p: string; n: number }[] = [];
+      let lines: { p: string; n: number }[];
       try {
         lines = (JSON.parse(sessionStorage.getItem(key) ?? '{}') as { lines?: { p: string; n: number }[] }).lines ?? [];
       } catch {
@@ -93,6 +97,8 @@ async function installRecorder(page: Page): Promise<void> {
 }
 
 const rec = (page: Page): Promise<Rec> => page.evaluate(() => (window as unknown as { __rec: Rec }).__rec);
+/** When the last click reached the page (page clock). */
+const clickedAt = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __clickedAt: number }).__clickedAt);
 /** What `kind` changed to since `t` (empty values left out). */
 const said = async (page: Page, kind: Kind, t: number) => (await rec(page))[kind].filter((x) => x.t >= t && x.v).map((x) => x.v);
 const screen = (page: Page) => page.locator('app-scan-screen');
@@ -188,7 +194,7 @@ async function countdownEnd(page: Page, from: number): Promise<number> {
 async function rect(page: Page, sel: string) {
   return (await screen(page).locator(sel).first().boundingBox())!;
 }
-type Box = { x: number; y: number; width: number; height: number };
+interface Box { x: number; y: number; width: number; height: number }
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 /** Every guide box the recorder saw since `t` is within 1 px of `of`. */
 async function guideStill(page: Page, of: Box, t: number): Promise<void> {
@@ -236,6 +242,7 @@ const freezable = (page: Page) =>
       if (this.getContextAttributes().willReadFrequently) return d;
       if (!w.__freeze) kept = null;
       else kept ??= d;
+      (w as { __frozen?: boolean }).__frozen = !!kept;
       return kept ? new ImageData(new Uint8ClampedArray(kept.data), kept.width, kept.height) : d;
     };
   });
@@ -746,11 +753,14 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
       await page.waitForTimeout(700);
       const t = await pageNow(page);
       await notRight(page).click();
+      // H-1690: the 5 s count from the press itself, not from before Playwright's click (a read of the countdown may start between).
+      const pressed = await clickedAt(page);
+      expect(pressed).toBeGreaterThanOrEqual(t);
       await expect(sheet(page)).toBeVisible();
       await expect(pause(page)).toHaveAttribute('aria-label', 'Resume scanning');
       await expect(pause(page).locator('app-icon path')).toHaveAttribute('d', ICON.play_arrow);
       await page.waitForTimeout(400);
-      await quiet(page, t + 300);
+      await quiet(page, pressed + 300);
       if (way === 'a choice') await sheet(page).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030/298', exact: true }).click();
       else if (way === 'None of these') await sheet(page).getByRole('button', { name: way }).click();
       else await LEAVE[way](page);
@@ -1047,12 +1057,24 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
 
   test('SCAN-132 (b), (d) / SPEC-020 AC 116 (390): a press with no card, then an unreadable one, adds nothing; the normal search words show', async ({ page }) => {
     test.setTimeout(120_000);
+    await freezable(page);
     await openScan(page);
     await held(page, JINX, `${JINX_ROW} x1`);
     const cam = await camState(page);
-    await show(page, null);
+    // H-1712: the card taken away ends the hold (the picture check, or a light check that misses it), and with it "Scan anyway";
+    // the press raced that. Here neither can see the empty box before the press: the picture check keeps its picture and the
+    // reader's answers wait; both go on at the press, which drops them (SCAN-132 (b)).
+    await freeze(page, true);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __frozen?: boolean }).__frozen)).toBe(true);
+    await holdReads(page);
+    const gone = await show(page, null);
+    // The video shows the empty box: the gate has grabbed frames since.
+    await expect.poll(async () => (await scanCounts(page, gone + 100)).grabs).toBeGreaterThanOrEqual(3);
+    await expect(pill(page)).toHaveText(SAME);
     const t = await pageNow(page);
     await anyway(page).click({ timeout: 1500 });
+    await releaseReader(page);
+    await freeze(page, false);
     await page.waitForTimeout(6000);
     await show(page, FOX);
     await page.waitForTimeout(6000);
@@ -1663,11 +1685,18 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
     await expect(sheet(page)).toHaveAccessibleDescription("The name didn't match (name looks like Jinx, Demolitionist)");
     await expect(sheet(page).locator('.opt-best')).toHaveAccessibleName('Viktor, Herald of the Arcane, OGN-265/298, best guess');
     await expect(sheet(page).getByRole('button', { name: /OGN-030a\/298/ })).toHaveCount(1);
-    // AC 113: from the lock to the picker only the name check: the adaptive copy, and Otsu's (it did not confirm).
+    // AC 113: from the lock to the picker only the name check: the adaptive copy, and Otsu's (it did not confirm). H-1690: on a
+    // loaded machine the two reads took over 2 s, and then other reads may start, as specified: the full scan of the countdown's
+    // last second (SCAN-158, never held up by a name check) and a read in place of one over 1.5 s (SCAN-032). So the name
+    // check's reads are those on its worker; any other starts no sooner than 1.5 s after it.
     const names = (await readerState(page)).names;
-    const calls = (await readerCalls(page, t0 - 5, openedAt)).starts.length;
-    console.log(`AC 113: ${calls} reader calls from the lock to the picker, ${names} name reads in all`);
-    expect(calls).toBeLessThanOrEqual(2);
+    const log = await page.evaluate(([a, b]) => (window as unknown as { __reader: { log: { t: number; w: number; e: string }[] } }).__reader.log.filter((x) => x.e === 's' && x.t >= a && x.t < b), [t0 - 5, openedAt] as const);
+    const check = log.filter((x) => x.w === log[0]?.w);
+    const early = log.filter((x) => x.w !== log[0]?.w && x.t < log[0].t + SCAN_OVERDUE_MS - 20);
+    console.log(`AC 113: ${log.length} reader calls from the lock to the picker (${check.length} the name check's, the picker after ${Math.round(openedAt - t0)} ms), ${names} name reads in all`);
+    expect(check.length).toBeGreaterThanOrEqual(1);
+    expect(check.length).toBeLessThanOrEqual(2);
+    expect(early.map((x) => Math.round(x.t - t0)), 'a read beside the name check before it was 1.5 s old').toEqual([]);
     expect(await said(page, 'strip', t0 - 50)).toContain(VIKTOR_ROW);
     await page.waitForTimeout(500);
     const cam = await camState(page);

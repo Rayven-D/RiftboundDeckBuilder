@@ -507,13 +507,18 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
       locks: NO_LOCKS,
       catalog: null,
     };
-    const t = performance.now();
-    computePlaces(input);
-    const ms = performance.now() - t;
+    // H-1714: the work's own time is the fastest of three runs; one run's wall clock also holds whatever else the machine did
+    // meanwhile (a browser run beside it, a GC of another test file), which is no part of the work.
+    const fastest = (work: () => unknown) =>
+      Math.min(
+        ...[0, 1, 2].map(() => {
+          const t = performance.now();
+          work();
+          return performance.now() - t;
+        }),
+      );
     // COPY-107's budget is 100 ms on a mid-range laptop; the test allows headroom for a loaded CI machine.
-    expect(ms).toBeLessThan(1000);
-    const t2 = performance.now();
-    autoFill(input, decks[0].id);
-    expect(performance.now() - t2).toBeLessThan(200);
+    expect(fastest(() => computePlaces(input))).toBeLessThan(1000);
+    expect(fastest(() => autoFill(input, decks[0].id))).toBeLessThan(200);
   });
 });

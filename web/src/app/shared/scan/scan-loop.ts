@@ -13,7 +13,7 @@
  */
 import { SCAN_TUNING } from './scan-tuning';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsuBinarise, toGray } from './image-ops';
-import type { OcrWorker, ReadLine } from './scan-reader';
+import { DROPPED, type OcrWorker, type ReadLine } from './scan-reader';
 import { JobPlanner, type Job } from './scan-jobs';
 import {
   ORIENTATIONS,
@@ -279,6 +279,8 @@ export class ScanLoop {
   private epoch = 0;
   /** SCAN-126 (b), SCAN-131: goes up when the name checks still running are dropped (`halt`). */
   private checks = 0;
+  /** H-1690 (SCAN-121 (a), SCAN-126, AC 90; SCAN-027, AC 113): goes up at a pause and at a lock (`stillWanted`). */
+  private cancels = 0;
   /** SCAN-028 (H-1272): the guide box the reads are made in, to see it move. */
   private guide: Rect | null = null;
   private readonly lookCanvas: HTMLCanvasElement;
@@ -330,6 +332,7 @@ export class ScanLoop {
   halt(): void {
     this.dropReads();
     this.checks++;
+    this.cancels++;
   }
 
   /**
@@ -391,6 +394,7 @@ export class ScanLoop {
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
       // Reads still running are of the card just added.
       this.dropReads();
+      this.cancels++;
       this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
@@ -413,6 +417,8 @@ export class ScanLoop {
     const pref = d.preferredOrientation();
     const [box, band] = [cropRect(g, WHOLE, vw, vh), cropRect(g, stripFraction(pref, 'code'), vw, vh)];
     const cut = await cutOut(video, lookArea(box, band).r);
+    // H-1690: paused, covered or hidden while the copy was cut out: no grab and no reads (SCAN-115, SCAN-121 (a), AC 90).
+    if (this.host.hidden() || !this.running) return cut?.image.close();
     const seen = lookAt(video, box, band, this.lookCanvas, cut);
     cut?.image.close();
     this.pace?.looked();
@@ -523,11 +529,25 @@ export class ScanLoop {
   }
 
   /** A read's crop of the current frame, cut out by the browser where it can (`cutOut`). */
-  private async prepare(rect: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }): Promise<void> {
+  private async prepare(rect: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }, go: () => boolean): Promise<void> {
     const video = this.host.video;
     const cut = await cutOut(video, rect);
+    if (!go()) {
+      cut?.image.close();
+      throw new Error(DROPPED);
+    }
     preprocess(video, rect, canvas, opts, cut);
     cut?.image.close();
+  }
+
+  /**
+   * H-1690: a read is made only if no pause or lock came since it began (it would count for nothing), asked after its crop is
+   * cut out and again once its worker is set for it, both of which wait: a pause means no reader call at all (SCAN-121 (a),
+   * AC 90), and after a lock only its name check reads (AC 113).
+   */
+  private stillWanted(): () => boolean {
+    const cancels = this.cancels;
+    return () => cancels === this.cancels && this.running && !this.host.hidden();
   }
 
   private read(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<Attempt> {
@@ -538,8 +558,9 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
-    const code = await slot.ocr.readCode(slot.canvas);
+    const go = this.stillWanted();
+    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx }, go);
+    const code = await slot.ocr.readCode(slot.canvas, go);
     const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isLast);
     const hit = !!snap.printing && !snap.partial;
     if (hit) this.lastCode = { kind: 'band', o, bin };
@@ -553,8 +574,9 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
-    const name = await slot.ocr.readName(slot.canvas);
+    const go = this.stillWanted();
+    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx }, go);
+    const name = await slot.ocr.readName(slot.canvas, go);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text, orient: o };
     this.decider.noteName(read, this.now(), frameAt, pic);
