@@ -6,7 +6,7 @@ as_of: 2026-12-24
 # Validation H-1767: special set labels and promo stand-ins (specs)
 
 ## Summary
-**PASS on try 2** (`36405c9c`), specs only. Tests, build and lint were not run, because there is no code yet.
+**PASS** on try 2 (`36405c9c`), and on try 3 for the last wording changes (`82e50fb4`); specs only. Tests, build and lint were not run, because there is no code yet.
 
 ## Try 1: FAIL (`c42ea6a5` against `18c59edc`)
 - **F1** IMP-055 rules 4 and 7: `T1A` and `T1S` copies lost their printing on export and re-import.
@@ -22,3 +22,8 @@ as_of: 2026-12-24
 1. The Camera Card Scan pins, at the SPEC-020 handover.
 2. The board rows for H-1767, H-1768 and the builder item.
 Precheck: 7 fails, all from these pins and board row H-640.
+
+## Try 3: PASS (`36405c9c..82e50fb4`, the wording changes only)
+- A copy marked foil, promo or both shows it in the dialog heading ("Foil", "Promo", "Promo foil"); a promo mark also shows the Promo copies row. This meets RJ's answer that the mark shows when you open the card.
+- Nit, open: AC 107 has no copy marked both foil and promo. The builder of H-1769 adds that case.
+- For the builder: `hasNonFoilVersion` in `foil-option.ts` reads only the price document and still offers the Foil row on `showcase` and `promo` stand-ins. ACs 107 and 108 need it changed.
