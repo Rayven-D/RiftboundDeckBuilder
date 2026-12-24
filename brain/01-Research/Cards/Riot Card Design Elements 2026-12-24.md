@@ -1,0 +1,195 @@
+---
+tags: [research]
+area: cards
+status: partial  # card observations and policy wording checked; whether Riot would allow its icons is unanswered
+as_of: 2026-12-24
+sources:
+  - url: https://developer.riotgames.com/policies/riftbound
+    tier: official
+  - url: https://developer.riotgames.com/docs/riftbound
+    tier: official
+  - url: https://developer.riotgames.com/policies/general
+    tier: official  # last updated 2025-05-29
+  - url: https://www.riotgames.com/en/legal
+    tier: official  # Legal Jibber Jabber, last updated Aug 2018
+  - url: https://www.riotgames.com/en/press
+    tier: official
+  - url: https://playriftbound.com/en-us/card-gallery/
+    tier: official
+  - url: https://assetcdn.rgpub.io/public/live/riot-shared/player-experiences/riot-glyphs/rb/latest/
+    tier: live-observation  # Riot's own host; plain GETs of single files; not named in any Riot developer document
+  - url: https://map.rgpub.io/public/riftbound/1.5.23/
+    tier: live-observation  # 29 card images looked at, colours sampled
+  - url: https://piltoverarchive.com/cards
+    tier: community-db
+---
+# Riot Card Design Elements 2026-12-24
+
+## Summary
+RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags and type icons can be
+done now in our own drawing. The real rune icons should wait for Riot's answer.** Riot does host clean icon files, but
+its Riftbound policy allows only assets "provided by the Riot API", and the API has no icons. Card images we may show
+don't settle whether parts of them may be cut out: the policy doesn't say. No Riot page read forbids or permits
+slanted, coloured tags; making them in our own colours and font is the lowest-risk reading, not a confirmed permission.
+On the cards, keyword tags come in **four** colours, not only green.
+
+## RJ's words
+2026-12-24, relayed by the orchestrator, verbatim: "Let's research on how to get or emulate riot designs, like how
+keywords are in that parallelogram green on cards, or have icons for the runes that are actually the icons for the runes
+instead of the colors. The card type (unit, spell, etc) also have icons we should use in our filtering. We should be able
+to do that right? Since we're just getting it from riot pictures itself"
+
+## Are we allowed?
+Policy wording was read from the raw pages on 2026-12-24.
+
+| # | Fact | Source | As of |
+|---|---|---|---|
+| 1 | "Your App may only use Riftbound assets (including cards) provided by the Riot API. No external or unofficial materials." (official) | https://developer.riotgames.com/policies/riftbound and https://developer.riotgames.com/docs/riftbound | 2026-12-24 |
+| 2 | "Products cannot closely resemble Riot's games or products in style or function". New features must also be audited on the product's portal page. (official) | https://developer.riotgames.com/policies/general | 2026-12-24 |
+| 3 | The same page lists the Press Kit among assets to use, but "Riot logos, trademarks etc." from it only where "inevitable". The press page's direct downloads seen are Riot Games, VALORANT and TFT logos; no Riftbound icons seen (page HTML only, not every category opened). (official) | https://www.riotgames.com/en/press | 2026-12-24 |
+| 4 | Legal Jibber Jabber licenses noncommercial "derivative works" of Riot's IP, subject to its rules. Section 3 names "icons" among the things not to take for a game or app; projects with a valid API key are allowed if they follow the API policies, which leads back to fact 1. Section 5 bars logos and trademarks. (official) | https://www.riotgames.com/en/legal | 2026-12-24 |
+| 5 | None of these pages mentions cropping, tracing or redrawing card parts, keyword tag shapes, or whether a rune symbol counts as a logo or trademark. No Riftbound-specific fan-art or asset policy was found (a search, not proof that none exists). | pages above | 2026-12-24 |
+
+| Option | What the policy says | Reading (inference, not Riot's words) |
+|---|---|---|
+| (a) Riot's own icon files | Not allowed as written: they don't come from the API (fact 1) | Wait for Riot's permission |
+| (b) Icons cropped or traced from card images | Not addressed. The image comes from the API; permission to cut it up is not given | Weak ground. Tracing is weaker still. Don't |
+| (c) Our own drawings | Not addressed. "Unofficial materials" and "closely resemble" both count against close copies | Lower risk when the drawing is plainly generic (a person, a crown). A redrawn rune symbol is a close copy |
+| (d) Shapes and colours only | Not addressed | Lowest risk, with our own shades and font |
+
+So RJ's "we're just getting it from riot pictures itself" covers showing the card picture. It does not clearly cover
+taking the symbols out of it.
+
+## Where icons could come from
+| # | Fact | Source | As of |
+|---|---|---|---|
+| 6 | The content API has no icon, glyph or font fields; card media are only the card image and the illustration. | [[Riot Content API Live Shape]] L3, L9; `data/cards.json` 1.5.23 | 2026-12-24 |
+| 7 | Riot's site hosts a full set of 24×24 SVG glyphs (0.5 to 4 KB each). Found by name: `rune_fury`, `rune_calm`, `rune_mind`, `rune_body`, `rune_chaos`, `rune_order`, `rune_rainbow`, `card_type_unit`, `card_type_spell`, `card_type_gear`, `card_type_legend`, `card_type_battlefield`, `card_type_rune`, `champion`, `might`, `exhaust`, `energy_1`. The gallery page itself links only `card_type_rune`, `might` and `artist`; the others were found by trying names. No licence text was seen with them. | glyph folder in the sources above | 2026-12-24 |
+| 8 | The gallery's page data also carries domain and type icons as 64×64 PNG on `cmsassets.rgpub.io`. | https://playriftbound.com/en-us/card-gallery/ | 2026-12-24 |
+| 9 | Not read: the Core Rules PDF (no PDF reader here), so whether it defines the symbols is `unverified`. A PR agency's Dropbox press kit and the UVS store marketing page exist; their contents and terms are `unverified`. | — | 2026-12-24 |
+
+**Card text tokens.** The API text does carry tokens we could swap for icons. Meanings were read by comparing text with
+the printed cards, except where noted. Counts are distinct cards.
+
+| Token | Meaning | Cards |
+|---|---|---|
+| `[1]`, `[2]` … | Energy | 134 for `[1]` |
+| `[A]` | One Power of any domain ([[Riot Content API Live Shape]] L25) | 167 |
+| `[C]` | One Power of the card's own domain (L25) | 144 |
+| `[S]`, `[M]` | Might | 361, 5 |
+| `[T]`, `[E]` | Exhaust | 95, 6 |
+| `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]` | Fury, Calm, Mind, Body, Chaos, Order (read from the card text) | 1 to 3 each |
+| `[>]` | The tag before it has a pointed right end | 82 |
+| `[>>]` | A second tag follows inside the first one's effect (inference) | 3 |
+
+Today the app shows these tokens as brackets on purpose ([[Keyword Explanations]] KW-058).
+
+**Other sites (practice, not permission).** Piltover Archive serves the real rune symbol from its own host
+(`cdn.piltoverarchive.com/colors/Fury.webp`, 1000 px). Riftbound.gg's page loads its own rarity icons. The League wiki
+has a category of Riftbound icon files. None of the pages read states that Riot allowed it. RiftHunt, Riftmana and
+TCGplayer were not checked.
+
+## What the cards show
+29 official images looked at (OGN, SFD, UNL, VEN, RAD); colours are the most common pixel value inside the shape, so
+they vary by a few units between sets.
+
+**Keyword tags:** a parallelogram leaning right, capitals in a slanted condensed font. When `[>]` follows, the right end
+is an arrow point (seen on Reaction, Action, Empowered, Level, Deathknell).
+
+| Colour on cards | Text | Keywords |
+|---|---|---|
+| Dark green `#107361` | white | Accelerate, Action, Ambush, Deploy, Flow, Hidden, Legion, Quick-Draw, Reaction, Repeat, Show Off |
+| Magenta `#cc356e` | white | Assault, Backline, Disarm, Shield, Tank |
+| Lime `#94b42a` | black | Deathknell, Deflect, Empowered, Ganking, Hunt, Level, Temporary |
+| Grey `#717171` | white | Add, Buff, Burn, Empower, Equip, Mighty, Predict, Stun, Unique, Vision, Weaponmaster |
+
+All 34 bracketed terms in the data were seen on at least one card; most on only one. The groups look like timing,
+combat, ongoing or triggered, and actions; that naming is an inference. **The colour is not in the API**, so the app
+would need its own keyword-to-colour list. That conflicts with the "Riot data only, no curated tables" rule in
+[[Current State]] and needs RJ.
+
+**Domains:** the symbol sits in a coloured disc at the bottom right, and large on the rune card.
+
+| Domain | Symbol | Card colour | Riot's SVG disc |
+|---|---|---|---|
+| Fury | Ring with three long spikes | `#df1620` | `#DF1620` |
+| Calm | Leaf bud with a circle | `#4d8d31` | `#488C38` |
+| Mind | Crescent with dots | `#0e6fa6` | `#0F6FA6` |
+| Body | Faceted diamond between brackets | `#e77503` | `#E87600` |
+| Chaos | Six-bladed swirl | `#6a3f93` | `#6A4094` |
+| Order | Wings over a chain link | `#d3af00` | `#D2B400` |
+
+No domain has no symbol (battlefields are grey). Two-domain cards show both discs.
+
+**Card types:** a small capsule left of the type line. Unit is a hooded head, Champion Unit a helmet, Legend its own
+helmet-like crest, Spell a swirl, Gear a cog, Rune a two-part swirl, Battlefield a banner. Signature spells and gear
+keep the plain type's icon. Tokens were not looked at.
+
+## Where each would go in the app
+| Place | Today | With the change |
+|---|---|---|
+| Card details, Keywords section (`shared/collection/keyword-list.ts`; also own decks, Wishlist, friends) | Outlined chip | Coloured slanted tag |
+| Domain filter options and chips (`shared/search/domain-swatch.ts`) | 10 px dot plus name | Domain icon plus name |
+| Type filter options and chips | Text only | Type icon plus name |
+| Card details facts line | Text | Icon plus text for type and domain |
+| Deck stats chart legend | Patterned swatch | Keep the pattern: it already works without colour |
+| Rules text and reminders | Bracket tokens | Later: Might, Energy and Exhaust icons with a spoken name |
+| Card tiles | Card art | No change: the art already shows all of it |
+
+**Legibility.** At 16 px the sample's icons still read; 18 to 20 px is comfortable. The slanted tag works at the current
+14 px text size. A keyword tag in a filter would be a control and need a 44 px touch area.
+
+**Contrast (WCAG AA: text 4.5:1, icons 3:1; computed).** Riot's exact colours don't all work in our themes:
+- White on the card green is 5.76, on magenta 4.88, on grey 4.88. White on lime is 2.38, so lime needs dark text (7.49).
+- On our dark dialog `#262b31`, Riot's Chaos is 1.86 and Mind 2.61; on white, Order is 2.12. All three fail as icons.
+- The app's existing domain colours pass: at least 3.09 against the light surfaces and 3.78 against the dark ones, and
+  a white mark (light) or dark mark (dark) on them is at least 3.64. Keep them.
+- The sample's tag colours give text contrast of at least 5.7 light and 6.8 dark.
+- On a selected sheet option the domain disc still needs the 1 px ring SEARCH-056 (f) already uses.
+
+**Colour-blind users.** Dots alone become near-identical greys. Different icon shapes fix that, and the name always
+stays beside the icon. Tag colour is extra: the keyword is written in the tag. Icons next to a visible label are
+`aria-hidden`; an icon standing alone needs an accessible name. In forced-colors mode a tag falls back to an outline.
+
+## Recommendation
+All *default, proposed* until RJ decides.
+1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
+   unknown keyword gets grey. Leave out the arrow end at first.
+2. **Domain icons: ask Riot, keep the dots meanwhile.** If Riot agrees, use its SVG symbols. Don't trace them. Invented
+   stand-ins are possible (the sample shows a set) but players don't know them, so they help less than the name does.
+3. **Card type icons: do it with our own generic drawings** (person, star, crown, sparkle, tool, stone, hills, coin),
+   always beside the word. Swap to Riot's if it agrees.
+
+**Question for Riot (draft, for RJ to send through the developer portal):**
+> Our registered app shows card images from riftbound-content-v1. May we also show the domain (rune) symbols and card type
+> symbols next to their names in filters and card details? If yes, may we use the SVG files your card gallery uses, or
+> crop them from the API's card images? Are slanted, coloured keyword tags in our own style fine?
+
+**Needs RJ**
+- Reverse two earlier choices: "Color swatches only" (RJ 2026-12-09, H-965) and the spec lines behind it that bar domain
+  symbols and look-alikes ([[Card Search and Filters]] SEARCH-054, SEARCH-056; [[Your Decks Ownership View]] OWN-136 (a)).
+  Only item 2 needs this.
+- Allow one small hand-kept list of keyword colours (item 1).
+- Send the question to Riot, or accept the risk of using the icons without an answer.
+
+**Rough board items (no IDs; the orchestrator files them)**
+| Owner | Item | Waits on |
+|---|---|---|
+| RJ | Send the question to Riot; record the answer here | — |
+| spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | RJ: colour list |
+| builder | Build the tags in the shared keyword list; measure contrast in both themes | the spec |
+| spec-writer | Type icons in filter options, chips and card details ([[Card Search and Filters]]) | RJ: go-ahead |
+| builder | Add our type icons to `app-icon`; use them in the filters and card details | the spec |
+| spec-writer, builder | Domain symbols replace the dots | Riot's answer |
+| spec-writer, builder | Later: icons for the bracket tokens in rules text | after the above |
+
+## Conflicts / uncertainties
+- "No external or unofficial materials" could be read to cover any non-Riot icon. The app already uses Material Symbols
+  for its controls. Riot's answer would settle it.
+- Whether Riot's glyph host may be linked from other sites is not stated; the folder is named `latest`, so files can
+  change without notice.
+- One or two cards per keyword were checked, so a keyword printed in another colour elsewhere would be missed.
+
+## Impacts
+[[Keyword Explanations]], [[Card Search and Filters]], [[Your Decks Ownership View]], [[Design Direction]],
+[[Riot Developer Rules]]
