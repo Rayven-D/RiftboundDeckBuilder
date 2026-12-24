@@ -182,9 +182,14 @@ const filterChips = (h: RouterTestingHarness) =>
 const url = () => TestBed.inject(Location).path();
 const priceButton = (h: RouterTestingHarness) => el(h).querySelector<HTMLButtonElement>('.price-button');
 
-async function sortBy(h: RouterTestingHarness, label: string) {
-  el(h).querySelector<HTMLElement>('mat-select .mat-mdc-select-trigger')!.click();
+/** Opens the Sort menu: Material listens on the trigger inside `mat-select`, not on the element itself. */
+async function openSort(h: RouterTestingHarness) {
+  el(h).querySelector<HTMLElement>('.sort-select .mat-mdc-select-trigger')!.click();
   await settle(h);
+}
+
+async function sortBy(h: RouterTestingHarness, label: string) {
+  await openSort(h);
   Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
     .find((o) => o.textContent?.trim() === label)!
     .click();
@@ -216,8 +221,7 @@ afterEach(() => document.querySelectorAll('.cdk-overlay-container').forEach((n) 
 describe('CollectionPage price sorts (H-1733, COLL-141)', () => {
   it('COLL-141 SPEC-007 AC 98: Sort lists Set & number, Name, Copies and the two price sorts', async () => {
     const h = await setup('/collection');
-    el(h).querySelector<HTMLElement>('mat-select .mat-mdc-select-trigger')!.click();
-    await settle(h);
+    await openSort(h);
     expect(Array.from(document.querySelectorAll('mat-option')).map((o) => o.textContent?.trim())).toEqual([
       'Set & number',
       'Name',
@@ -540,8 +544,7 @@ describe('CollectionPage price in the URL and with prices off (H-1733)', () => {
     const showPrices = signal(false);
     const h = await setup('/collection?sort=price-asc&priceMin=1', { showPrices });
     nothingShown(h);
-    el(h).querySelector<HTMLElement>('mat-select .mat-mdc-select-trigger')!.click();
-    await settle(h);
+    await openSort(h);
     expect(Array.from(document.querySelectorAll('mat-option')).map((o) => o.textContent?.trim())).toEqual([
       'Set & number',
       'Name',
