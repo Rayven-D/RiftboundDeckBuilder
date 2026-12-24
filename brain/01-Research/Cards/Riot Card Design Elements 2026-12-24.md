@@ -144,6 +144,12 @@ arrow), a small rarity gem at the bottom centre, and a brush before the artist n
 bracket tokens. RJ, relayed, verbatim: "There should also be a might icon". Ours is two crossed swords. The others are
 drawn in the sample as "not asked for yet", except the brush.
 
+**Power of any domain (2026-12-24).** RJ, relayed, verbatim: "And there should also be a generic power symbol as well. You
+can find it as a rainbow tune on cards with hidden keywords". Confirmed on three official images with Hidden (RAD-107,
+SFD-004, RAD-095): a small rainbow rune in "Hide now for ... to react with later for 0". Riot's text writes it as `[A]`.
+All 44 cards that print the Hidden reminder use `[A]` there; 167 cards use it in all. The app would swap the icon in
+wherever `[A]` appears in rules text and keyword reminders. Ours is an oval stone cut into six facets, one per domain.
+
 ## Where each would go in the app
 | Place | Today | With the change |
 |---|---|---|
