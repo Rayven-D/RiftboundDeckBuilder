@@ -27,6 +27,9 @@ const CATALOG: CollectionCatalogView = {
   printings: { ...ION_CATALOG.printings, [ALT]: { ...ION_CATALOG.printings[ALT], variant: { kind: 'alt-art', label: 'Alt Art', evidence: null } } },
 };
 const DOC: TcgPriceDoc = {
+  schemaVersion: 1,
+  enabled: true,
+  source: 'tcgcsv',
   categoryId: 89,
   currency: 'USD',
   buildAt: '2026-12-14T20:06:31+0000',

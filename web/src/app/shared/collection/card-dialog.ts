@@ -548,7 +548,6 @@ export class CardDialog {
   /** The mark being changed: a tile the change empties is followed, not closed (COLL-144 (d)). */
   private readonly changing = signal<MarkName | null>(null);
   protected readonly removing = signal(false);
-  protected readonly removing = signal(false);
   protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
   protected readonly next = computed(() => this.data.neighbour(this.entryId(), 1));

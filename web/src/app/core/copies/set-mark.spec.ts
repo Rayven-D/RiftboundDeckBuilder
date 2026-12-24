@@ -10,7 +10,7 @@ import { CardData, type CatalogResult } from '../cards/card-data';
 import { type BrowserStores, createBrowserStores } from '../storage/browser-stores';
 import { MemoryBackend } from '../storage/kv-backend';
 import { provideTestStores } from '../storage/testing/test-stores';
-import type { CollectionCard, StoredCollection, StoredFolders, UserDeck } from '../../shared/storage/records';
+import type { CollectionCard, CopyCounts, StoredCollection, StoredFolders, UserDeck } from '../../shared/storage/records';
 import { ION, ION_CATALOG, JINX, KENNEN, MAIN_BINDER, NO_LOCKS, NO_TAGS, SHOWCASE, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { isRelabel } from '../../shared/sync/sync-log';
 import { placeMarksStored } from './place-marks';
@@ -264,7 +264,7 @@ describe('SPEC-003 0.40 IMP-083 (m1), (m2) / SPEC-007 0.49 COLL-144: foil and pr
       const qty = (n: string) => at[n].reduce((a, b) => a + b, 0);
       const q = names.reduce((t, n) => t + qty(n), 0);
       if (!q) continue;
-      const place = (n: string) => (qty(n) ? { [ION]: { [P]: qty(n) } } : {});
+      const place = (n: string): CopyCounts => (qty(n) ? { [ION]: { [P]: qty(n) } } : {});
       const placeMarks = (n: string) => (Object.keys(marksOf(at[n])).length ? { [ION]: { [P]: marksOf(at[n]) } } : undefined);
       const sum = [0, 1, 2, 3].map((j) => total(at, names, [j]));
       const folderMarks = Object.fromEntries([MAIN_BINDER, SHOWCASE].flatMap((n) => (placeMarks(n) ? [[n, placeMarks(n)!]] : [])));
