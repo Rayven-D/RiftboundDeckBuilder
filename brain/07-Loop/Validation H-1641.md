@@ -106,3 +106,22 @@ none for the six items. Follow-ups that no Accept covers:
 
 ### Rows
 - Filed H-1725 (P1 builder), H-1726 (P2 builder); `next_id` 1725 → 1727 (the reserved H-1641 to H-1660 range is used up). H-1653 set to `done`.
+
+## Retry 3 (H-1725, H-1726; focused)
+2026-12-23 · H-1641 retry 3 (H-1725, H-1726) · **PASS** · branch `loop/H-1640-foil-marking` at 58819938 (fix commit on 22ebe64a). Focused re-check by the orchestrator's instruction: the full e2e run is not repeated (787 passed at ea96a9f3 apart from the :104 flake; since then only a test wait and two notes changed).
+
+### Checks run
+- **Scope:** `git diff 22ebe64a..HEAD --stat` = `brain/04-UI/UI Index.md`, `brain/05-Services/Firestore Data Shape.md`, `web/e2e/camera-scan-foil-h1641.e2e.ts` (8 lines); `git diff 22ebe64a..HEAD -- web/src` empty. The e2e diff turns the 7 one-shot `expect(await kept(page))` reads into `expect.poll(() => kept(page), { timeout: 15_000 })`; no one-shot `kept(page)` read is left in either foil e2e file (grep).
+- **H-1725 / L-001 (incl. the H-1641 retry 2 MISSED clause):** scripted grep of brain/02-Specs, 04-UI, 05-Services (live tree and lines added vs origin/dev 9ad12dd1) for `SPEC-003 0.38`, `[[Collection Import]] 0.38`, Q59 to Q62 and "Q59 to Q63" in foil context: no foil citation left. Remaining hits are history only: the two "Numbering: ... were Q59 to Q63 before the merge" notes ([[Camera Card Scan]] 0.7.0 line, [[H-1640 Foil Marking Brief]]), dev's own 0.38 (H-1453, H-1454, text only) changelog and pin-history entries, dev's Q62 (H-1715). [[UI Index]] now says SPEC-003 0.39 IMP-084 and RJ Q63 to Q67; [[Firestore Data Shape]] says SPEC-003 0.39 IMP-083 (m). Open board rows: no stale foil cite besides H-1725's own text.
+- **Line endings:** both edited notes have 0 CR bytes at 22ebe64a, at HEAD and on origin/dev (LF-only before and after; style unchanged).
+- **H-1726 / L-020:** `npx playwright test e2e/camera-scan-foil-h1641.e2e.ts -g "SCAN-160 to SCAN-163, SCAN-165 / SPEC-020 ACs 172" --repeat-each=10`: **20 passed** (10 at 390, 10 at 1440; 12.4 min). The base run of L-020 is not needed: the failure was in the test's own one-shot read, already shown at ea96a9f3.
+- **L-035:** whole foil files once, `npx playwright test e2e/camera-scan-foil-h1641.e2e.ts e2e/collection-foil-h1641.e2e.ts`: **18 passed**, 0 failed, 0 flaky (3.1 min). The new polls assert the same values the one-shot reads did (no expectation changed).
+- **V-008:** `npm run lint` all files pass; `npx eslint e2e/camera-scan-foil-h1641.e2e.ts` clean; `npm test -- --watch=false` 247 files, **4130 passed**, no NG0 code or unhandled error (L-002); `npm run build` exit 0, initial total **599.99 kB**, no warning.
+- **Full e2e:** SKIPPED (orchestrator's focused scope; no app, config or package change since ea96a9f3, where 787 passed and the only failure was this test).
+- **L-030:** no tracked PNG changed (`git status --short` clean after all runs). Playwright's own server stopped with each run.
+
+### Failures
+none
+
+### Rows
+- H-1725 and H-1726 set to `done`. No row filed; `next_id` stays 1727.
