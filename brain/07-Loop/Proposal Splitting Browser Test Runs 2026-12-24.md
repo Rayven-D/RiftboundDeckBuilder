@@ -9,7 +9,7 @@ updated: 2026-12-24
 - Proposal only (H-1742); nothing is changed. Asked for by the Session Orchestrator so later runs could be split safely.
 - Sorted by reading and by scripted search, not by running. 72 `*.e2e.ts` files on `loop/combined-2026-12-24`; the `.emu.ts` files are not covered.
 - 13 files show no timing and could run beside another run. The other 59 should keep a run of their own for now.
-- The gain is small: the 13 files hold about 29 of the tests outside the camera scan, and none of the slow ones.
+- The gain is small: the 13 files hold about 29 of the tests outside the camera scan. Their run time was not measured.
 
 ## Groups
 
