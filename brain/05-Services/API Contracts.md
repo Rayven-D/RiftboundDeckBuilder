@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.103
+version: 1.104
 ---
 # API Contracts
 
@@ -1007,6 +1007,25 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
+### Collection price sorts and price filter (SPEC-007 0.48 COLL-141, COLL-142; SPEC-021 0.2.9 PRICE-130, PRICE-131; H-1733; v1.104)
+Collection only, and only while prices are shown (`PriceData.shown()`); no endpoint, document, rules or storage-shape
+change, and no price read beyond PRICE-112.
+- **Pure** (`shared/collection/price-filter.ts`): `PRICE_STOPS` (14 stops in cents, $0 to $1,000); `PriceRange { min:
+  number | null; max: number | null; noPrice: boolean }` (cents; null = no limit; a filter is on only with `min` or
+  `max`); `tilePrice(doc, tile, defaultPrintingId) → CopyPrice` (the tile's mark kind; no printing = the default one);
+  `priceMatches(cents | null, range)` (both ends included; no price only with `noPrice`); `parsePriceParams(get) →
+  { range, ignored }`, `priceParams(range)`.
+- **URL and memory:** `sort=price-asc|price-desc`, `priceMin`, `priceMax` (dollars that are stops), `noPrice=1`, e.g.
+  `/collection?sort=price-desc&priceMin=1&priceMax=5&noPrice=1`. A value that is not a stop, or `priceMin` not below
+  `priceMax`, is dropped with "Some link filters were ignored."; `noPrice` with no range is ignored silently. The view
+  state keeps the sort as `{ field: 'price', dir }` and the price keys inside its `filters` record.
+- **`app-card-search`** gains `price: PriceRange | null` (null = not offered), `priceChange`, `cleared` (Clear all in the
+  row or the sheet); `countMatches` is `(filters, price?) → number`. The phone sheet closes with `CardFiltersSheetResult
+  { filters, price, cleared }`.
+- **Components:** `app-price-filter` (heading, slider, toggle) loads `app-price-slider` with `@defer`;
+  `app-collection-tile` gains `price: CopyPrice | null` (a chip beside its button, a link unless there is no product or
+  Select mode is on); `app-price-chip` gains `tabStop`.
+
 ## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
@@ -1994,12 +2013,13 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
 - **Browser (v1.92, H-1513; v1.93, H-1541; v1.96, H-1610):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.94; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.95, H-1586); chips, also on that screen, call plain `want()` and wait. The scan screen reserves no room for prices: the strip and the list show them as soon as they are there (SPEC-020 0.6.1 SCAN-108 (h), v1.96). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Collection sorts, filter and tile chips (v1.104, H-1733):** they read the same document; see "Collection price sorts and price filter" under "Card search and filters".
 - **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
 ## Changelog
 Oldest first; the 3 newest entries stay here.
-- v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
+- v1.104 (2026-12-24, H-1733): no endpoint, document or rules change. New subsection "Collection price sorts and price filter" under "Card search and filters": two price sorts, the price range and toggle with their URL keys, `app-card-search` inputs `price` / outputs `priceChange`, `cleared`, the price chip on Collection tiles (SPEC-007 0.48, SPEC-021 0.2.9).
 
 History: [[API Contracts changelog]]

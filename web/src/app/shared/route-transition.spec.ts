@@ -1,7 +1,7 @@
 import { NavigationEnd, NavigationStart, type Event as RouterEvent } from '@angular/router';
 import { Subject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
-import { routeSettled, trackRouteTransition } from './route-transition';
+import { readyForDialog, routeSettled, trackRouteTransition } from './route-transition';
 
 /** H-1322: a dialog the app opens on its own waits for the running navigation and its view transition. */
 function fakeRouter(navigating: boolean) {
@@ -61,5 +61,33 @@ describe('routeSettled (H-1322)', () => {
     finish();
     await tick();
     expect(s.done).toBe(true);
+  });
+});
+
+describe('readyForDialog (H-1505)', () => {
+  it('H-1505 waits for the open dialog to close, then for a navigation started meanwhile', async () => {
+    const router = fakeRouter(false);
+    const afterAllClosed = new Subject<void>();
+    const dialog = { openDialogs: [{}] as unknown[], afterAllClosed };
+    let ready: boolean | null = null;
+    void readyForDialog(dialog, router).then((r) => (ready = r));
+    await tick();
+    expect(ready).toBeNull();
+    router.nav = true;
+    dialog.openDialogs = [];
+    afterAllClosed.next();
+    await tick();
+    expect(ready).toBeNull();
+    router.nav = false;
+    router.events.next(new NavigationEnd(1, '/decks', '/decks'));
+    await tick();
+    expect(ready).toBe(true);
+  });
+
+  it('H-1505 resolves false when the app is torn down while a dialog is open', async () => {
+    const afterAllClosed = new Subject<void>();
+    const p = readyForDialog({ openDialogs: [{}], afterAllClosed }, fakeRouter(false));
+    afterAllClosed.complete();
+    expect(await p).toBe(false);
   });
 });

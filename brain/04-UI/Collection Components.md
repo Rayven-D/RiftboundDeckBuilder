@@ -80,6 +80,11 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**Price sorts and filter (H-1733, 2026-12-24; [[H-1733 Price Filter Brief]]):** while prices are shown, Sort also lists
+`Price: low to high` and `Price: high to low`, and a `Price` button after Keywords opens a 320 px panel (phones: a
+section of the Filters sheet) with `app-price-filter`: heading and range text, `app-price-slider` (two handles, 44 px
+targets, loaded with `@defer`), the "Include cards with no price info" checkbox.
+
 **As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
 [[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
 plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
@@ -137,6 +142,10 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   | Tile width | ~151px | ~152px | ~175px | ~173px |
   The art height follows `--card-aspect-ratio` (63/88), so each row's height = tile width × 88/63 + gap. Measure it once per resize for the virtual scroll.
 - **Button reset:** no background, border or padding, `display:block; width:100%`, `border-radius: var(--radius-md)`, `cursor: pointer`.
+- **Price chip (H-1733, only in a price sort):** `app-price-chip`, 20 px high, over the art's bottom left, 4 px in, on
+  `--color-surface-raised`; the count badge moves up 24 px above it. It is a **sibling** of the button (both inside a
+  `.box` that takes the lift and press), a link to TCGplayer named as the dialog's chip; plain (and `aria-hidden`, the
+  tile name saying the price) with no product or in Select mode. The grid stays one Tab stop plus the current tile's chip.
 - **Variants:**
   | Variant | Art | Extra |
   |---|---|---|

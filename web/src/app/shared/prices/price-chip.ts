@@ -22,7 +22,8 @@ import { productUrl } from './prices';
         rel="noopener noreferrer"
         [attr.aria-label]="label()"
         [attr.title]="tooltip()"
-        ><app-icon name="sell" class="lead" />{{ text() }}<app-icon name="open_in_new" class="trail"
+        [attr.tabindex]="tabStop() ? null : -1"
+        >@if (icon()) {<app-icon name="sell" class="lead" />}{{ text() }}<app-icon name="open_in_new" class="trail"
       /></a>
     } @else if (kind() === 'button') {
       <button type="button" class="chip chip--action" [attr.aria-label]="label()" [attr.title]="tooltip()" (click)="pressed.emit()">
@@ -47,11 +48,12 @@ import { productUrl } from './prices';
       align-items: center;
       gap: 4px;
       box-sizing: border-box;
-      height: 24px;
+      /* A host may set the height and fill (the Collection tile's chip, Brief H-1733 §4). */
+      height: var(--price-chip-height, 24px);
       padding: 0 var(--price-chip-pad, var(--space-2));
       border: 1px solid var(--color-border-strong);
       border-radius: var(--radius-pill);
-      background: transparent;
+      background: var(--price-chip-bg, transparent);
       color: var(--color-text);
       font: inherit;
       font-size: var(--price-chip-size, var(--font-size-sm));
@@ -87,6 +89,9 @@ import { productUrl } from './prices';
       font-size: 14px;
       color: var(--color-text-muted);
     }
+    .trail {
+      font-size: var(--price-chip-trail-size, 14px);
+    }
     .chip--action {
       pointer-events: auto; /* also in a host that takes no taps itself (the scan strip, SCAN-118 (c)) */
       cursor: pointer;
@@ -97,11 +102,11 @@ import { productUrl } from './prices';
     @media (hover: hover) and (pointer: fine) {
       .chip--action:hover {
         border-color: var(--color-text);
-        background: var(--color-chip-bg);
+        background: var(--price-chip-hover-bg, var(--color-chip-bg));
       }
     }
     .chip--action:active {
-      background: color-mix(in srgb, var(--color-text) 16%, transparent);
+      background: var(--price-chip-active-bg, color-mix(in srgb, var(--color-text) 16%, transparent));
     }
     .chip--action:focus-visible {
       outline: 2px solid var(--color-focus);
@@ -142,7 +147,10 @@ export class PriceChip {
   /** PRICE-071: "2 copies with no price info" (never the only carrier). */
   readonly tooltip = input<string | null>(null);
   readonly loading = input(false);
+  /** The leading `sell` icon (`link` and `plain` kinds). */
   readonly icon = input(true);
+  /** `link`: false takes it out of the Tab order (a Collection tile that isn't the grid's current one, PRICE-131 (c)). */
+  readonly tabStop = input(true);
   /** Brief H-1511 §3.2: the rail's lighter border. */
   readonly quiet = input(false);
   /** Brief H-1511 §3.1: the button's other texts; the chip reserves the widest so the row never shifts. */

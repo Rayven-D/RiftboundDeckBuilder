@@ -57,7 +57,8 @@ For flows that need real accounts and the server (friends, trades), there is a s
 - **Run:** `cd web; npm run e2e:emulators` (JDK 21 first on PATH for the Firestore emulator). It builds `functions/`,
   starts the Auth (9099), Firestore (8080) and Functions (5001) emulators with `emulators:exec` for the project
   `demo-rift-builder` (as `test:rules` and `test:functions`; a `demo-` id never reaches a real project), runs the tests
-  and stops everything. Playwright starts `ng serve --configuration emulators --port 4320` (E2E_PORT): the dev build
+  and stops everything. The script (`web/scripts/e2e-emulators.mjs`) sets
+  `FUNCTIONS_DISCOVERY_TIMEOUT=60` itself (H-1504; a value already in the environment wins). Playwright starts `ng serve --configuration emulators --port 4320` (E2E_PORT): the dev build
   with `src/environments/environment.emulators.ts`, which only changes the project id to `demo-rift-builder`, so the
   app's Auth email link, Firestore and Functions calls match the emulators (H-865). The test reads the same file.
   Set E2E_BASE_URL to use a server already running instead (it must be built with that configuration).

@@ -8,7 +8,7 @@
  * because a notice over a dialog caps its height (SYNC-161 (c)). Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 let seed: Seed;
@@ -22,19 +22,6 @@ const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SHOTS = process.env['E2E_SHOTS'];
 type Host = 'wishlist' | 'collection';
-
-/**
- * H-1241: a forced click on the notice's button while it was still coming in (or being replaced) failed with "Element
- * is not visible". A plain click waits until the button is visible and stable; if the notice is swapped or closes in
- * between, the whole step is tried again until no notice is left.
- */
-async function dismissNotice(page: Page): Promise<void> {
-  const notice = page.locator('mat-snack-bar-container');
-  await expect(async () => {
-    if (await notice.count()) await notice.locator('button').first().click({ timeout: 2_000 });
-    await expect(notice).toHaveCount(0, { timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-}
 
 async function openHost(page: Page, host: Host, size: { width: number; height: number }, scheme: 'dark' | 'light' = 'dark'): Promise<string> {
   await blockFirebase(page.context());

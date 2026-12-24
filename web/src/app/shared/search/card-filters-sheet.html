@@ -23,6 +23,13 @@
     </section>
   }
 
+  @if (pendingPrice(); as p) {
+    <!-- COLL-142 (H-1733, Brief H-1733 §3): after Keywords, before More; applied by Show like the other sections. -->
+    <div class="section">
+      <app-price-filter [range]="p" [sheet]="true" (rangeChange)="pendingPrice.set($event)" />
+    </div>
+  }
+
   @if (more) {
     <button
       type="button"
