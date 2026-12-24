@@ -10,7 +10,7 @@
  * (capture phase): it must have reached <html> while the class was on, i.e. it really fell inside the fade.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -93,14 +93,6 @@ async function expectClickEndedFade(page: Page): Promise<void> {
   await expect.poll(() => fadeOn(page), { timeout: 600 }).toBeNull();
 }
 
-async function dismissNotices(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) {
-    await ok.first().click();
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  }
-}
-
 async function settle(page: Page): Promise<void> {
   await expect.poll(() => fadeOn(page), { timeout: 5_000 }).toBeNull();
   await page.waitForTimeout(300);
@@ -119,7 +111,7 @@ async function openDeck(page: Page, touch: boolean): Promise<void> {
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await expect(page.locator('[data-card]').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
+  await dismissNotice(page);
   await page.addStyleTag({ content: STRETCH });
   const card = page.locator('.view-toggle button', { hasText: 'Card view' });
   if ((await card.getAttribute('aria-pressed')) !== 'true') {
@@ -330,7 +322,7 @@ async function openDecks(page: Page, path = '/decks'): Promise<void> {
   await page.goto(path);
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
+  await dismissNotice(page);
   await page.addStyleTag({ content: STRETCH });
 }
 

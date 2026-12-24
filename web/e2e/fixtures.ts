@@ -13,7 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
@@ -110,6 +110,27 @@ export async function seedStorage(page: Page, seed: Seed): Promise<void> {
     localStorage.clear();
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
   }, seed.entries);
+}
+
+/**
+ * Dismisses the notice(s) on screen, e.g. the "Couldn't sync." one that blocked Firebase raises; returns whether there
+ * was one. It does not wait for a notice that has not shown yet.
+ *
+ * H-1241: a forced click on the notice's button while it was still coming in (or being replaced) failed with "Element
+ * is not visible". A plain click waits until the button is visible and stable; if the notice is swapped or closes in
+ * between, the whole step is tried again until no notice is left.
+ */
+export async function dismissNotice(page: Page): Promise<boolean> {
+  const notice = page.locator('mat-snack-bar-container');
+  let shown = false;
+  await expect(async () => {
+    if (await notice.count()) {
+      shown = true;
+      await notice.locator('button').first().click({ timeout: 2_000 });
+    }
+    await expect(notice).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return shown;
 }
 
 /** Resolves once `window.scrollY` has not changed for `quietMs` (a smooth scroll has ended). */

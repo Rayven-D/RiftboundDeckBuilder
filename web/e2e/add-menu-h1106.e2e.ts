@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -36,9 +36,7 @@ async function open(page: Page, path = '/collection', size = DESKTOP, s: Seed = 
 
 /** Screenshots only: the "Couldn't sync" notice (Firebase is blocked here) is dismissed and the visible art is loaded. */
 async function readyForShot(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true });
-  await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  await dismissNotice(page);
   await page
     .waitForFunction(() => Array.from(document.images).every((i) => i.complete || i.getBoundingClientRect().bottom < 0 || i.getBoundingClientRect().top > innerHeight), null, { timeout: 15_000 })
     .catch(() => undefined);

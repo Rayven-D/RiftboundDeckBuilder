@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 const TOP = 12;
 const H = 844;
@@ -91,17 +91,9 @@ async function expectFitsContent(page: Page, name: string): Promise<void> {
   expect(Math.abs(b.height - b.content), `${name} height ${b.height} vs content ${b.content}`).toBeLessThanOrEqual(1);
 }
 
-/** The blocked sync's "Couldn't sync" notice (blockFirebase) sits over a sheet's head: dismiss it before a screenshot. */
-async function dismissNotice(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container').getByRole('button', { name: 'OK' });
-  if ((await ok.count()) === 0) return;
-  await ok.first().click();
-  await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  await page.waitForTimeout(300);
-}
-
 const shot = async (page: Page, name: string) => {
-  await dismissNotice(page);
+  // The blocked sync's "Couldn't sync" notice (blockFirebase) sits over a sheet's head.
+  if (await dismissNotice(page)) await page.waitForTimeout(300);
   await page.screenshot({ path: resolve(SHOTS, `${name}.png`) });
 };
 
