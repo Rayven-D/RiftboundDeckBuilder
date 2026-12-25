@@ -85,3 +85,50 @@ No deadlock found: `nameStep` waits for open dialogs, and `settled` skips it whi
 - `new-deck-draft-h1829.emu.ts`, `camera-scan-signout.emu.ts` and `whats-new-h1507.emu.ts` on the final code, output kept.
 - AC 83 and brief section 14: 768 px has no guide test at all. The last tile, a focused button behind the bar, a whole deck by keyboard only and both themes have no evidence at any width. Sideways scroll is checked at 320 on every step, at 390 and 1440 on Review only.
 - Pictures of the final layout.
+
+## Pass 3, reading, logs and pictures
+**Verdict: PASS PENDING** the runs after the merge with dev and the points without evidence below. No failure found.
+
+Read at `30f9d024`, compared with `5d45eb2a`. Nothing was run in this pass.
+
+### Results reused (outputs opened)
+Each run's commit is the named commit plus workflow files only.
+
+| Output | Commit | Result |
+|---|---|---|
+| Run 51840543753 | `4e28723c` | Unit 4733 and speed 2 pass, no unhandled errors; types, lint, build pass. Guide test red in 2 of 3 tries: "too wide" at 768. After it only `guide-view.scss`, one comment and the guide's browser test changed, so the unit result is reused |
+| Run 51841282111 | `30f9d024` | Types, lint, build pass. Guide test 13 of 13 in each of 6 runs, 768 and 1024 included. sheet-height 4 |
+| Emulators, the author's saved output | `30f9d024` (last line of the output) | new-deck-draft-h1829 1, camera-scan-signout 2, whats-new-h1507 7; none failed. Closes the "not verified" of pass 2 |
+| Main browser set, friends, trades, prices | `1c52a25f` | from pass 2. The waits and the clip came later, so the run after the merge is needed |
+
+`NG0` codes: the known `NG0956`, and `NG0955` twice in `move-dialog.spec.ts`, a file this item does not touch.
+
+### The new code and its tests
+- **Change Legend:** the count and the change are worked out again after the wait. The unit test would fail without it (it expects one card fewer).
+- **`canLeave`:** only the latest leave asks. The unit test would show two dialogs without it. Left: a leave still waiting does not look again at `leaving` or `changed()`, so a Save that finishes in that wait could be followed by the question. A few frames; read, not reproduced.
+- **`save`:** stops when the page is left. No test covers this line.
+- **Clip below 64rem:** the 768 test failed without it and passes with it.
+- **"Last tile focused":** the browser itself scrolls a focused button into view, so this can pass without the scroll padding. It shows the result, not the rule.
+- **Whole deck by keyboard:** real keys from the Legend to Save, at 1440 only. It tabs on when focus is not on an Add button, so it does not prove that focus stays. That is asserted elsewhere: a tile at its limit (browser, 390 and 1440), Add and − (unit), the heading after a step change (both).
+
+### Pictures of `30f9d024` (author's saved output, 15 of 55 viewed)
+Seen: 390 light and dark, 320 light, 1440 light. In none does the bar lie on the last tile at the end of the page.
+
+- **No name under three-across tiles on phones:** breaks nothing. DECK-160 (f) and brief section 10 ask for the name only on Legend, Chosen Champion and Battlefields, and those show it. "2 missing" in place of "Own 3" is DECK-161 (a).
+- **320 x 640:** breaks nothing. At the top of the page the Main Deck shows about 45 px of the first tiles, and the Legend step with a Legend chosen shows none. No requirement sets a minimum, and the brief lets the heading scroll away.
+- **Deck sheet at 320:** Main Deck names are cut to about three letters ("Ahr…" three times in a row), so only the small picture tells them apart. At 390 they read well. No requirement forbids it; a row is proposed.
+- **1440:** the search bar's faded edge covers a thin strip of the deck list's border. Looks only.
+
+### AC 83 and brief section 14: what has evidence
+| Point | Evidence |
+|---|---|
+| Bars, last tile, focused button, sideways scroll per step | browser test at 320, 390, 768, 1024, 1440, light only |
+| Dark | pictures at 390 only; none at 320, 768, 1440. No browser test in dark |
+| Keyboard only | 1440 light; none at other widths or in dark |
+| Rules that can't be loaded, unreadable collection | unit tests |
+| Legal deck per domain pair, limits, no cards owned, Legend change, Back, reload, storage | unit and browser tests (passes 1 and 2) |
+
+**No evidence at all:** 200 % text at 390 (brief section 11), contrast, reduced motion, a screen reader, the page's scroll position after the Deck sheet closes (DECK-155 (g)), the on-screen keyboard on a real phone (brief section 10), pictures at 768.
+
+### Still to run
+After the merge with dev: types, lint, build, `npm test`, the main browser set with friends, trades and prices, the guide test, and the three emulator tests if the merge touches sign-in, storage or `deck-editor.ts`.
