@@ -160,6 +160,7 @@ describe('CountBadge (COLL-125)', () => {
     expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + 4px)');
     expect(badge).toContain('height: 1.5rem');
     expect(badge).toContain('min-width: 36px');
+    expect(badge).toContain('max-width: calc(100% - 8px)');
     expect(badge).toContain('font-size: var(--font-size-sm)');
     expect(badge).toContain('font-weight: 700');
     expect(badge).toContain('font-variant-numeric: tabular-nums');

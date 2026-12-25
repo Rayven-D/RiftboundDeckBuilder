@@ -193,7 +193,7 @@ test('COLL-125 (c) / SPEC-007 AC 73 (H-1843): on a 96 px wide card the tag holds
     expect(seen.map((s) => s.text)).toEqual(expect.arrayContaining(['×2', '×12', '×999']));
     expect(seen.some((s) => s.ribbonGap !== null)).toBe(true);
     for (const s of seen) {
-      expect(s.left, s.text).toBeGreaterThanOrEqual(0);
+      expect(s.left, s.text).toBeGreaterThanOrEqual(3.5); // 4 px clear, as at the right
       expect(s.height).toBeCloseTo(((size === PHONE ? 26 : 24) * zoom) / 100, 0);
       expect(Math.min(...s.sides), `${s.text}: figures clear of the slanted ends`).toBeGreaterThanOrEqual(7);
       expect(s.room, `${s.text}: figures not taller than the tag`).toBeGreaterThanOrEqual(0);

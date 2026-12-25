@@ -47,6 +47,8 @@ import { copiesText } from './collection-view';
       box-sizing: border-box;
       height: 1.5rem;
       min-width: 36px;
+      /* Short of room (large text on a small card), the sides get narrower; the figures stay centered. */
+      max-width: calc(100% - 8px);
       padding: 0 11px;
       /* The white edge; the green is ::before, 1.5 px in. The same in both themes, as the keyword tags. */
       background: #ffffff;
