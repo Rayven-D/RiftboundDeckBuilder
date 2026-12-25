@@ -1,0 +1,33 @@
+name: Unit and lint
+
+# H-1745: one-off, the unit tests and lint only.
+on:
+  push:
+    branches: ['ci/combined-unit']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Unit tests, run: npm test --prefix web -- --no-watch }
+          - { name: Lint, run: npm run lint --prefix web }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: ${{ matrix.run }}
