@@ -1,0 +1,39 @@
+name: Icons check
+
+# H-1745: one-off, lint and build, the unit tests and one browser file.
+on:
+  push:
+    branches: ['ci/recheck-icons-2']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Unit tests, run: npm test -- --no-watch }
+          - { name: Lint and build, run: npm run lint && npm run build }
+          - { name: card-symbols-h1792, browser: true, run: "CI= npx playwright test e2e/card-symbols-h1792.e2e.ts --workers=1 --retries=0 --reporter=list" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+        if: ${{ matrix.browser }}
+      - run: ${{ matrix.run }}
