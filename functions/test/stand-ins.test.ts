@@ -359,12 +359,13 @@ describe('SPEC-001 CARD-094 corrections and left-out products', () => {
     expect(run([jinx]).promo).toEqual([]);
   });
 
-  it('CARD-094 (a): only the listed wrong number is replaced, and only for that product', () => {
+  it('CARD-094 (a) AC 34: only the listed wrong number is replaced, and only for that product', () => {
+    expect(ids(run([['RFTB', '006/005', 'Packed Amphitheater', 732655]]))).toEqual(['KDA-006/005']);
     expect(ids(run([['PR', '203c/298', 'Jinx, Rebel', 678052]]))).toEqual(['OGN-203c/298']);
     expect(ids(run([['PR', '202/298', 'Jinx, Rebel', 900072]]))).toEqual([]);
   });
 
-  it('CARD-094 CARD-088: an entry stored under the wrong number moves to the right one, and the old id reads as it', () => {
+  it('CARD-094 CARD-088 AC 34: an entry stored under the wrong number moves to the right one, and the old id reads as it', () => {
     const wrong: StandInList = {
       s: { 'KDA-005*/005': { set: 'KDA', number: '005*/005', name: 'Packed Amphitheater', cardKey: 'packed amphitheater', id: 732655 } },
       was: {},
@@ -416,7 +417,7 @@ describe('SPEC-001 CARD-084 the promo flag', () => {
     expect(run([['PR', '164a/167', 'Packed Amphitheater', 900076]], one).s['RAD-164a/167']).toMatchObject({ id: 900076, promo: true });
   });
 
-  it('CARD-084 CARD-090: a gone entry keeps the flag, because owned copies keep their label', () => {
+  it('CARD-084 CARD-090 AC 28: a gone entry keeps the flag, because owned copies keep their label', () => {
     const one = run([['PR', '164a/167', 'Packed Amphitheater', 900004]]);
     expect(run([], one).s['RAD-164a/167']).toMatchObject({ gone: true, promo: true });
   });
@@ -477,6 +478,12 @@ describe('SPEC-021 PRICE-146 Riot printings that have a promo version', () => {
     expect(one.promo).toEqual(['OGN-007/298']);
     expect(ids(one)).toEqual(['OGN-007b/298']);
     expect(run(rest, one).promo).toEqual([]);
+  });
+
+  it('PRICE-146 AC 43: a serial-numbered promo product still lists the Riot printing, and gives no stand-in', () => {
+    const out = run([['JDG', '276/298', "Aspirant's Climb (Serial Numbered)", 900065]]);
+    expect(out.promo).toEqual(['OGN-276/298']);
+    expect(out.s).toEqual({});
   });
 
   it('PRICE-146: rebuilt whole by every run', () => {
@@ -595,6 +602,8 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     });
     expect(s['OGN-276a/298'].promo).toBe(true);
     expect(s['OGN-202b/298'].promo).toBe(true);
+    // 716013, the serial-numbered product.
+    expect(r.logs[0].data).toMatchObject({ standIns: { leftOut: { serial: 1 } } });
     // The same run with the stand-in step broken: the price document can't have used it.
     const without = recorder(fixtureRoutes(groups, BUILD_2), STORED, printings);
     without.deps.snapshot = () => ({ sets: null as unknown as typeof FIXTURE_SETS, printings });

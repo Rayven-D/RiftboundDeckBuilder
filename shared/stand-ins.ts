@@ -58,7 +58,7 @@ export interface StandInDoc {
   syncedAt: string;
   /** Key = CARD-082 printingId, e.g. "SFD-R01" or "OGN-276a/298". Entries are never removed (CARD-090). */
   s: Record<string, StandInEntry>;
-  /** CARD-088: old id to current id (always a key of `s`), TCGplayer renumbering only. */
+  /** CARD-088: old id to current id (always a key of `s`), for numbers changed by TCGplayer or by our own corrections (CARD-094). */
   was: Record<string, string>;
   /** PRICE-146: Riot printing ids that have a promo version (not the entries' `promo` flag), sorted, each once. Rebuilt whole by every run. */
   promo: string[];
