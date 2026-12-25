@@ -78,6 +78,18 @@ describe('SPEC-022 card text on screen', () => {
     expect(lines.join('\n')).not.toMatch(/[[\]]/);
   });
 
+  it('SYM-005 / SYM-004 (H-1791): Blighted Battleaxe has its cost in the Equip tag, its reminder outside; Akali, Brash has it outside Add', () => {
+    const drawnOutside = (el: Element) => [...el.querySelectorAll('app-symbol-run')].filter((r) => !r.closest('app-keyword-tag')).map((r) => r.querySelectorAll('svg').length);
+    const axe = renderCard('Blighted Battleaxe', true);
+    expect(tag(axe, 'Equip').textContent).toBe('Equip 1 energy, 1 Fury Power');
+    expect(drawnOutside(axe)).toEqual([2]);
+    expect(tag(renderCard('Blighted Battleaxe', false), 'Equip').textContent).toBe('Equip [1][C]');
+    const akali = renderCard('Akali, Brash', true);
+    expect(tag(akali, 'Add').textContent).toBe('Add');
+    expect(drawnOutside(akali)).toEqual([2]);
+    expect(akali.textContent).toContain('Add 1 energy, 1 Power of any domain.\nThe second time');
+  });
+
   it('A8 / SYM-001 / SYM-008: unknown tokens as typed, a new word grey, and markup stays text', () => {
     const el = render('[Q] [a] [>] [Newword] <b>x</b>', ['fury'], true);
     expect(el.textContent).toBe('[Q] [a] [>] Newword <b>x</b>');

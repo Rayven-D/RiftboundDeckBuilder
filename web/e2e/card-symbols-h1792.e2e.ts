@@ -1,10 +1,11 @@
 /**
- * SPEC-022 in a real browser (H-1792, H-1794): AC A17 (symbols, numbers and gaps line up), A16 (the same colors in both
- * themes), A19 (forced colors) and A14 (the art blocked, or the switch off). The energy numbers 0 to 99 are also checked without a browser, in
+ * SPEC-022 in a real browser (H-1792 to H-1794): AC A17 (symbols, numbers and gaps line up), A16 (the same colors in both
+ * themes), A19 (forced colors), A14 (the art blocked, or the switch off), the sizes in the filters and chips, and a comma
+ * that stays with its tag. The energy numbers 0 to 99 are also checked without a browser, in
  * energy-circle.spec.ts.
  *
  * The app is served as committed; all but the A14 tests rewrite three things in the scripts it loads: the switch to on, the art to
- * the made-up test shapes (SYM-036), and the Accelerate reminder to a text with every number from 0 to 12.
+ * the made-up test shapes (SYM-036), and the Accelerate reminder to a text with every number from 0 to 12, on its own and inside a tag.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import snapshot from '../../data/cards.json';
@@ -16,9 +17,10 @@ import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures'
 
 const REMINDER_END = 'as an additional cost to have me enter ready.)';
 const EVERY_NUMBER = Array.from({ length: 13 }, (_, n) => `[${n}][C]`).join(' ');
+const EVERY_NUMBER_IN_A_TAG = Array.from({ length: 13 }, (_, n) => `[Repeat] [${n}][C]`).join(' ');
 const SCORCHER = 'blazing scorcher';
-/** The reminder's [1][C], 13 numbers with a rune each, the two costs inside Repeat, then the rainbow and exhaust. */
-const SCORCHER_SYMBOLS = 2 + 26 + 2 + 2;
+/** The reminder's [1][C], 13 numbers with a rune each, the same 13 inside Repeat tags, then the rainbow and exhaust. */
+const SCORCHER_SYMBOLS = 2 + 26 + 26 + 2;
 
 async function seedOf(cardKeys: readonly string[]): Promise<Seed> {
   const backend = new MemoryBackend();
@@ -51,7 +53,7 @@ async function useTestShapes(page: Page): Promise<Set<string>> {
     };
     rewrite('switch', /\bRIOT_SYMBOLS_ON = (?:false|true)/g, 'RIOT_SYMBOLS_ON = !0');
     rewrite('art', 'var SYMBOL_ART = ', `var SYMBOL_ART = ${JSON.stringify(TEST_ART)};\nvar replacedArt = `);
-    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. [Repeat] [1][C] [A] [T]`);
+    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. ${EVERY_NUMBER_IN_A_TAG} [A] [T]`);
     await route.fulfill({ response, body });
   });
   return done;
@@ -111,8 +113,8 @@ for (const percent of [100, 200]) {
     const rules = page.locator('app-card-facts .rules');
     await expect(rules.locator('svg')).toHaveCount(SCORCHER_SYMBOLS);
     const runs = (await measure(rules.locator('app-symbol-run'))).filter((r) => r.symbols.length > 1);
-    expect(runs).toHaveLength(15);
-    expect(runs.filter((r) => r.inTag)).toHaveLength(1);
+    expect(runs).toHaveLength(27);
+    expect(runs.filter((r) => r.inTag)).toHaveLength(13);
     runs.forEach((run, i) => {
       const [circle, rune] = run.symbols;
       within(circle.offAcross, 0, `run ${i}: number across`);
@@ -218,6 +220,133 @@ test('A19 / SYM-023: forced colors: every tag has a border and no clip, every sy
   expect(symbols.length).toBeGreaterThan(SCORCHER_SYMBOLS);
   for (const s of symbols) expect(s).toEqual({ drawn: true, visible: true, discGone: true, outline: true });
   await page.locator('app-card-dialog').screenshot({ path: test.info().outputPath('a19-forced-colors.png') });
+});
+
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`SYM-020 (H-1793): symbols in the Domain and Type options are 20 px with an 8 px gap, in the chips 18 px and 4 px (${width}, ${theme})`, async ({ page }) => {
+      await blockFirebase(page.context());
+      await useTestShapes(page);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await seedStorage(page, await seedOf([SCORCHER, 'danger zone', 'honeyfruit']));
+      await page.goto('/collection');
+      const phone = width === 390;
+      const sheet = page.locator('app-card-filters-sheet');
+      const menu = page.locator('.mat-mdc-menu-panel');
+
+      /** The symbol, the name beside it, and the control around them. `left` and `middle` are the name's start and the middle of its capitals. */
+      const look = (controls: Locator) =>
+        controls.evaluateAll((all) =>
+          all.flatMap((el) => {
+            const svg = el.querySelector('app-card-symbol svg');
+            if (!svg) return [];
+            const name = svg.closest('.row-label--symbol, .opt > span, .chip > span')!;
+            const text = [...name.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).at(-1)!;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const probe = document.createElement('span');
+            probe.style.cssText = 'display: inline-block; width: 0; height: 0; vertical-align: 0.5cap';
+            text.after(probe);
+            const middle = probe.getBoundingClientRect().bottom;
+            probe.remove();
+            const box = svg.getBoundingClientRect();
+            const disc = svg.querySelector('.disc');
+            return {
+              name: text.textContent!.trim(),
+              height: box.height,
+              gap: range.getBoundingClientRect().left - box.right,
+              left: range.getBoundingClientRect().left,
+              offCapitals: box.top + box.height / 2 - middle,
+              control: el.getBoundingClientRect().height,
+              disc: disc && getComputedStyle(disc).fill,
+              ink: getComputedStyle(svg.parentElement!).color,
+              label: getComputedStyle(name).color,
+            };
+          }),
+        );
+
+      for (const [group, title, pick, others] of [
+        ['domain', 'Domain', 'Fury', ['Mind']],
+        ['cat', 'Type', 'Unit', ['Spell', 'Gear']],
+      ] as const) {
+        if (phone) {
+          if (!(await sheet.count())) await page.locator('.filters-button').click();
+        } else {
+          await page.locator(`app-card-search .filter-button[data-group="${group}"]`).click();
+        }
+        const options = phone ? sheet.getByRole('group', { name: title, exact: true }).locator('.opt') : menu.locator('.menu-row');
+        await expect(options.locator('app-card-symbol svg').first()).toBeVisible();
+        await page.waitForTimeout(400); // the menu or sheet has stopped moving and growing
+        const before = await look(options);
+        expect(before.map((o) => o.name)).toEqual(expect.arrayContaining([pick, ...others]));
+        await options.filter({ hasText: pick }).first().click();
+        await page.waitForTimeout(400); // the color change has ended
+        const after = await look(options);
+        for (const o of [...before, ...after]) {
+          within(o.height, 20, `${o.name}: height`);
+          within(o.gap, 8, `${o.name}: gap`);
+          within(o.offCapitals, 0, `${o.name}: middle of the capitals`);
+          within(o.control, 44, `${o.name}: row or pill`);
+          expect(o.ink, `${o.name}: a one-color symbol takes the label color`).toBe(o.label);
+        }
+        if (!phone) for (const o of before) within(o.left, before[0].left, `${o.name}: names line up`);
+        // Selected: the disc keeps its color.
+        expect(after.length).toBeGreaterThan(0);
+        for (const o of after) expect(o.disc, `${o.name}: disc`).toBe(before.find((b) => b.name === o.name)!.disc);
+        await expect(options.filter({ hasText: pick }).first()).toHaveAttribute('aria-checked', 'true');
+        await (phone ? sheet : menu).screenshot({ path: test.info().outputPath(`${group}-selected.png`) });
+        if (!phone) {
+          await page.keyboard.press('Escape');
+          await expect(menu).toHaveCount(0);
+        }
+      }
+      if (phone) {
+        await sheet.locator('.show').click();
+        await expect(sheet).toHaveCount(0);
+      }
+
+      const chips = page.locator('app-card-search .chip');
+      await expect(chips.locator('app-card-symbol svg')).toHaveCount(2);
+      for (const c of await look(chips)) {
+        within(c.height, 18, `${c.name} chip: height`);
+        within(c.gap, 4, `${c.name} chip: gap`);
+        within(c.offCapitals, 0, `${c.name} chip: middle of the capitals`);
+      }
+      await expect(page.getByRole('button', { name: 'Remove filter: Fury', exact: true })).toBeVisible();
+      await page.locator('app-card-search').screenshot({ path: test.info().outputPath('chips.png') });
+    });
+  }
+}
+
+test('A18 / Brief H-1791 §6: a comma right after a tag never starts a line, and nothing in the card text is in the Tab order', async ({ page }) => {
+  await openCard(page, ['akali deadly weapon']); // "If I'm [Empowered], deal 2 instead."
+  const rules = page.locator('app-card-facts .rules app-card-text');
+  const lines = await rules.evaluate((el) => {
+    const tag = [...el.querySelectorAll('app-keyword-tag')].find((t) => t.textContent === 'Empowered' && t.nextSibling)!;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    const isComma = (n: Node) => n.textContent!.startsWith(',') && !!(tag.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+    while (text && !isComma(text)) text = walker.nextNode();
+    const range = document.createRange();
+    range.setStart(text!, 0);
+    range.setEnd(text!, 1);
+    const seen = { together: 0, apart: [] as number[], tagLefts: new Set<number>() };
+    for (let width = 120; width <= 340; width += 2) {
+      (el as HTMLElement).style.width = `${width}px`;
+      const comma = range.getBoundingClientRect();
+      const box = tag.getBoundingClientRect();
+      seen.tagLefts.add(Math.round(box.left));
+      if (comma.top < box.bottom && comma.bottom > box.top) seen.together++;
+      else seen.apart.push(width);
+    }
+    return { ...seen, tagLefts: seen.tagLefts.size };
+  });
+  expect(lines.tagLefts).toBeGreaterThan(5); // the text did wrap differently
+  expect(lines.together).toBeGreaterThan(0);
+  expect(lines.apart).toEqual([]);
+  // A18: tags and symbols are text, not controls.
+  await expect(page.locator('app-card-facts, app-keyword-list').locator('button, a, input, [tabindex]')).toHaveCount(0);
 });
 
 /**
