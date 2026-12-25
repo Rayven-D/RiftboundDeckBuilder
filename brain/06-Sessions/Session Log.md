@@ -7,7 +7,7 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 2, twelve items (laptop, `loop/board-2026-12-25-run2`)
+## 2026-12-25: Board run 2, twelve items (laptop, PR 289, merged as 92c972e5)
 - PASS: H-1464, H-1747, H-1766, H-1776, H-1778, H-1811, H-1812, H-1813, H-1821, H-1822, and H-1826 and H-1827, which validation filed ([[Validation Board Run 2026-12-25 2]]).
 - H-1776 failed first: the tests used a stand-in for the card data and never signed in, so nobody saw that signing in on an open trade didn't bring in the stand-ins (H-1826).
 - Open: H-1825 and H-1828 (new), H-1840 (deploy of H-1766). H-1779 stays the one known failing browser test.
