@@ -101,8 +101,9 @@ export interface CardSearchInput {
   /** The base set (SEARCH-002, SEARCH-037, SEARCH-061). */
   readonly items: readonly SearchItem[];
   readonly sets: readonly CardSet[];
-  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). */
-  readonly ownedQuantity?: (cardKey: string) => number;
+  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). A friend's
+   *  wishlist answers per entry (`itemId`, SPEC-018 FRND-058 (e)). */
+  readonly ownedQuantity?: (cardKey: string, itemId: string) => number;
   /** SPEC-002 `banStatus` for today in the host's format; null = ban data not loaded (group hidden, SEARCH-033). */
   readonly banStatus: ((cardKey: string) => BanState) | null;
   /** SEARCH-036: the account's SPEC-007 tags and assignments; null or missing = not loaded (Your tags hidden). */
@@ -437,7 +438,7 @@ function choiceGroup(input: CardSearchInput, id: ChoiceGroupId): FilterGroup | n
   }
   const qty = input.ownedQuantity;
   if (!qty) return null;
-  const owned = input.items.filter((i) => qty(i.card.cardKey) >= 1).length;
+  const owned = input.items.filter((i) => qty(i.card.cardKey, i.id) >= 1).length;
   return {
     id,
     label: GROUP_LABEL.owned,
@@ -602,7 +603,7 @@ export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[
     if (g.id === 'owned') {
       const qty = input.ownedQuantity;
       if (!qty || q.owned === 'all') continue;
-      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey) >= 1 : (i) => qty(i.card.cardKey) < 1);
+      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey, i.id) >= 1 : (i) => qty(i.card.cardKey, i.id) < 1);
       continue;
     }
     const valid = new Set(shownOptions(g, q).map((o) => o.value));

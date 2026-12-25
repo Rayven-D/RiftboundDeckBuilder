@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -14,7 +14,9 @@ import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
+import { ListenerState } from '../../core/friends/listener-state';
 import { BackLink } from '../../shared/back-link';
+import { Banner } from '../../shared/banner';
 import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
 import { CardArt } from '../../shared/deck/card-art';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -23,6 +25,7 @@ import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
+import { focusHeading, focusLost, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   acceptBody,
@@ -63,6 +66,15 @@ interface TradeAlert {
   readonly actions: boolean;
 }
 
+/** A trade that is gone (its document can no longer be read) shows as cancelled by the friend, as the TRADE-115 message says. */
+const closedByFriend = (t: TradeRow, friendUid: string, at: number): TradeRow => ({
+  ...t,
+  status: 'cancelled',
+  awaiting: null,
+  closedAt: at,
+  history: [...t.history, { revision: t.revision, by: friendUid, action: 'cancelled', at }],
+});
+
 interface ShownLine {
   readonly line: TradeLine;
   readonly name: string;
@@ -79,13 +91,14 @@ interface ShownLine {
  * SPEC-019 TRADE-018, 032, 033, 063…065, 099, 102, 112…115 (H-834; brief H-830 §7.5, §7.7): one trade at
  * `/friends/trades/<tradeId>`, the same page for both parties, from the viewer's side and read-only. Awaiting: Decline ·
  * Counter · Accept trade; the proposer: Cancel trade; closed: the History state with the rounds (TRADE-112) and, after
- * an accept, where my copies came from (TRADE-114, my own receipt). The page watches its trade (TRADE-115): a change
- * the viewer didn't make shows an alert and disables the actions until **Show it**.
+ * an accept, where my copies came from (TRADE-114, my own receipt). The page watches its trade (TRADE-115): a counter-offer
+ * from the friend shows a banner and disables the actions until **Show it**; a trade the friend closed shows as closed at
+ * once (H-1890: its status chip, no actions) under a banner with a link back to Trades.
  */
 @Component({
   selector: 'app-trade-detail',
   providers: [TradeCards],
-  imports: [BackLink, CardArt, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, Banner, CardArt, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink, SignInPanel],
   templateUrl: './trade-detail.html',
   styleUrls: ['./trade-page.scss', './trade-detail.scss'],
 })
@@ -112,6 +125,9 @@ export class TradeDetailPage {
   protected readonly me = computed(() => this.sync.uid() ?? '');
   protected readonly hasUsername = computed(() => !!this.sync.username());
 
+  /** H-1882: what the listener has told us; a trade the cache doesn't hold isn't "Trade not found". */
+  protected readonly load = new ListenerState(this.sync.online);
+  private readonly retries = signal(0);
   /** The trade as it is now (undefined while loading, null when gone or not readable). */
   private readonly latest = signal<TradeRow | null | undefined>(undefined);
   /** The revision the page shows (TRADE-115: kept until the viewer presses Show it). */
@@ -144,6 +160,12 @@ export class TradeDetailPage {
   protected readonly pending = computed(() => this.shown()?.status === 'pending');
   protected readonly awaitingMe = computed(() => this.pending() && this.shown()?.awaiting === this.me());
   protected readonly proposerMe = computed(() => this.pending() && this.shown()?.proposer === this.me());
+  /** The action bar shows (TRADE-032). */
+  protected readonly hasBar = computed(() => this.awaitingMe() || this.proposerMe());
+  /** The user confirmed Accept, Decline or Cancel trade here: when the bar leaves, focus goes to the h1 (H-1889). */
+  private acted = false;
+  protected readonly failedBanner = computed(() => this.sync.online() && !this.shown() && this.load.failed());
+  protected readonly notFound = computed(() => this.gate.open() && this.hasUsername() && this.shown() === null);
   protected readonly heading = computed(() => {
     const t = this.shown();
     // T15 (H-1423): not found → "Trade not found" is the page's one h1.
@@ -196,23 +218,36 @@ export class TradeDetailPage {
     inject(DestroyRef).onDestroy(this.friends.watchList());
     const tick = setInterval(() => this.now.set(Date.now()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
-    // TRADE-115: watch the trade.
+    headingAfterBanner('.load-failed', this.failedBanner);
+    // TRADE-115: watch the trade. The same trade again is Try again (H-1882).
+    let watched = '';
     effect((onCleanup) => {
-      const id = this.tradeId();
-      if (!id || !this.gate.open() || !this.me()) return;
+      const id = this.gate.open() && this.me() ? this.tradeId() : '';
+      this.retries();
+      const again = id === watched;
+      watched = id;
+      if (!id) return this.load.stop();
+      if (again) this.load.restart();
+      else this.load.start();
       onCleanup(
         this.trades.watch(
           id,
-          (row) => untracked(() => this.arrived(row)),
-          () => untracked(() => this.latest() === undefined && this.arrived(null)),
+          (row, fromServer) =>
+            untracked(() => {
+              if (this.load.accept(row ? 1 : 0, fromServer)) this.arrived(row);
+            }),
+          () => this.load.fail(),
         ),
       );
     });
     // TRADE-114: my receipt once the trade is accepted.
-    effect(() => {
+    const acceptedId = computed(() => {
       const t = this.shown();
-      if (t?.status !== 'accepted') return;
-      untracked(() => void this.trades.receipt(t.id).then((r) => this.receipt.set(r)));
+      return t?.status === 'accepted' ? t.id : null;
+    });
+    effect(() => {
+      const id = acceptedId();
+      if (id) void this.trades.receipt(id).then((r) => this.receipt.set(r));
     });
     // PRICE-145 (H-1776): an unknown printing in the trade or its rounds may cause the early re-read of the stand-in list.
     effect(() => {
@@ -233,11 +268,55 @@ export class TradeDetailPage {
       return;
     }
     const c = liveChange(shown, row, this.me(), this.name());
-    if (c) {
+    if (c && row?.status === 'pending') {
       this.change.set(c);
       return;
     }
-    if (row) this.shown.set(row);
+    if (c) {
+      // H-1890: the friend closed it. Its actions can't work any more, so it shows as closed now, under the message.
+      this.change.set({ text: c.text, showIt: false });
+      if (this.alert()?.actions) this.alert.set(null);
+      this.show(row ?? closedByFriend(shown, this.friendUid(), Date.now()));
+      return;
+    }
+    if (row) this.show(row);
+  }
+
+  /**
+   * H-1889 / H-1890 (WCAG 2.4.3): shows `row`. When that takes the action bar away with the focused button, or after the
+   * user's own action, focus goes to the h1.
+   */
+  private show(row: TradeRow): void {
+    const had = this.hasBar();
+    const active = document.activeElement;
+    const held = !!active?.closest('.trade-bar, .alert, .live-alert') && this.host.nativeElement.contains(active);
+    this.shown.set(row);
+    if (had && !this.hasBar() && (held || this.acted)) this.keepFocus();
+  }
+
+  /** Once rendered: focus on the h1 if the focused control has gone. */
+  private keepFocus(): void {
+    afterNextRender(
+      () => {
+        if (focusLost()) focusHeading(this.host.nativeElement);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected retry(): void {
+    if (!this.load.retrying()) this.retries.update((n) => n + 1);
+  }
+
+  /** A confirm's answer. The trade may have closed under the dialog, taking the button that opened it (H-1890). */
+  private async confirmed(ref: MatDialogRef<unknown, unknown>): Promise<boolean> {
+    const yes = (await firstValueFrom(ref.afterClosed())) === true;
+    if (!this.hasBar()) {
+      this.keepFocus();
+      return false;
+    }
+    this.acted = yes;
+    return yes;
   }
 
   private lines(side: 'give' | 'get'): ShownLine[] {
@@ -272,7 +351,8 @@ export class TradeDetailPage {
     this.change.set(null);
     this.alert.set(null);
     this.shortKeys.set(new Set());
-    if (t !== undefined) this.shown.set(t);
+    if (t) this.show(t);
+    this.keepFocus(); // the button leaves with its banner
   }
 
   // ---- actions (TRADE-032) ----
@@ -295,7 +375,7 @@ export class TradeDetailPage {
       note: deckLossLines(losses).join(' ') || undefined,
       confirm: TRADE_TEXT.acceptTrade,
     });
-    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    if (!(await this.confirmed(ref))) return;
     if (this.busy()) return;
     this.busy.set('accept');
     this.alert.set(null);
@@ -306,6 +386,7 @@ export class TradeDetailPage {
       this.views.drop(this.friendUid());
       this.snackBar.open(acceptDoneText(r.value.receipt), 'OK', noticeOptions('success'));
       void this.cards.readMine();
+      this.keepFocus();
       return;
     }
     this.failed(r, 'accept');
@@ -321,27 +402,8 @@ export class TradeDetailPage {
       confirm: TRADE_TEXT.declineConfirm,
       danger: true,
     });
-    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    if (!(await this.confirmed(ref))) return;
     await this.run('decline', () => this.trades.decline({ tradeId: t.id, expectedRevision: t.revision }), TRADE_TEXT.declined);
-  }
-
-  /**
-   * Friends finding 3 (H-1423, WCAG 2.4.3): after Decline or Cancel trade the bar (and the focused button) leaves; focus
-   * moves to the page's h1, a stable heading, once the closed trade shows (or after about 2 s at the most).
-   */
-  private focusHeadingWhenClosed(): void {
-    let left = 120;
-    const step = () => {
-      if (left-- <= 0) return;
-      const barGone = !this.awaitingMe() && !this.proposerMe();
-      const lost = !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
-      if (barGone || lost) {
-        this.host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
-        if (barGone) return;
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
   }
 
   protected async cancelTrade(): Promise<void> {
@@ -355,7 +417,7 @@ export class TradeDetailPage {
       confirm: TRADE_TEXT.cancelTrade,
       danger: true,
     });
-    if ((await firstValueFrom(ref.afterClosed())) !== true) return;
+    if (!(await this.confirmed(ref))) return;
     await this.run('cancel', () => this.trades.cancel({ tradeId: t.id, expectedRevision: t.revision }), TRADE_TEXT.cancelled);
   }
 
@@ -380,12 +442,13 @@ export class TradeDetailPage {
     this.busy.set(null);
     if (r.ok) {
       this.snackBar.open(done, 'OK', noticeOptions('success'));
-      this.focusHeadingWhenClosed();
+      this.keepFocus(); // the trade may have closed on screen already; otherwise `show` moves focus when it does
     } else this.failed(r, kind);
   }
 
   /** TRADE-099 / TRADE-150: the inline alert (focus moves to it), with the short lines marked. */
   private failed(r: TradeCallFailure, kind: 'accept' | 'decline' | 'cancel'): void {
+    this.acted = false;
     const f = this.name();
     const d = r.details;
     let alert: TradeAlert;
@@ -399,7 +462,7 @@ export class TradeDetailPage {
       // STALE_REVISION: "Here's the latest version." (TRADE-150).
       if (d?.reason === 'STALE_REVISION' && this.latest()) {
         this.change.set(null);
-        this.shown.set(this.latest()!);
+        this.show(this.latest()!);
       }
     }
     this.alert.set(alert);

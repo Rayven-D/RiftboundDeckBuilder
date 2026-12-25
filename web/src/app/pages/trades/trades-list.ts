@@ -11,10 +11,13 @@ import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
 import { usernameInitial } from '../../shared/account/username';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { Banner } from '../../shared/banner';
 import { EmptyState } from '../../shared/empty-state';
+import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   closedStatus,
@@ -45,7 +48,7 @@ interface TradeListRow {
  * SPEC-019 TRADE-110, TRADE-111 (H-834; brief H-830 §4.5, §9): the Trades tab. "Waiting for you" (Review) and "Waiting
  * for friends" (View, Cancel trade) come from the TRADE-110 listener (`TradesService.open`); "History" is read once
  * each time the tab opens (newest `closedAt` first, 20 at a time, **Show older trades**). Empty groups are left out;
- * all empty shows "No trades yet".
+ * all empty shows "No trades yet", once the server has answered for all of them (H-1882).
  *
  * TRADE-111 v0.1.13 (H-1125): `?with=<uid>` limits the three groups to that friend's trades (a client-side filter of the
  * rows already loaded), under "Showing trades with {friend}" and **Show all trades**; an unknown or removed uid shows the
@@ -53,7 +56,7 @@ interface TradeListRow {
  */
 @Component({
   selector: 'app-trades-list',
-  imports: [EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink],
+  imports: [Banner, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink],
   templateUrl: './trades-list.html',
   styleUrls: ['../friends/friends-page.scss', './trades-list.scss'],
 })
@@ -69,6 +72,7 @@ export class TradesList {
   private readonly cancelledId = signal<string | null>(null);
 
   protected readonly text = TRADE_TEXT;
+  protected readonly friendsText = FRIENDS_TEXT;
   private readonly now = signal(Date.now());
   private readonly historyRows = signal<TradeRow[]>([]);
   private cursor: TradeHistoryCursor | null = null;
@@ -109,12 +113,23 @@ export class TradesList {
       .filter((t) => !open.has(t.id) && this.shown(t))
       .map((t) => this.row(t));
   });
-  protected readonly loading = computed(() => !this.trades.loaded() && !this.trades.loadFailed());
-  protected readonly allEmpty = computed(
-    () => this.trades.loaded() && this.historyLoaded() !== undefined && !this.waitingForYou().length && !this.waitingForFriends().length && !this.history().length,
+  private readonly nothing = computed(() => !this.waitingForYou().length && !this.waitingForFriends().length && !this.history().length);
+  /** H-1882: "none" only once the server has answered for the open trades and for History. */
+  protected readonly allEmpty = computed(() => this.nothing() && this.trades.answered() && this.historyLoaded() === true);
+  protected readonly loading = computed(
+    () =>
+      this.sync.online() &&
+      !this.trades.loadFailed() &&
+      this.nothing() &&
+      (!this.trades.answered() || this.historyLoaded() === undefined),
   );
 
+  protected readonly failedBanner = computed(() => this.sync.online() && (this.trades.loadFailed() || this.historyLoaded() === false));
+  /** TRADE-111 (H-1882): offline, with nothing to show and no "none" from the server. */
+  protected readonly offlineUnknown = computed(() => !this.sync.online() && this.nothing() && !this.allEmpty());
+
   constructor() {
+    headingAfterBanner('.load-failed', this.failedBanner);
     inject(DestroyRef).onDestroy(this.friends.watchList());
     const tick = setInterval(() => this.now.set(Date.now()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
@@ -127,6 +142,18 @@ export class TradesList {
         this.hasOlder.set(false);
         this.historyLoaded.set(undefined);
         if (me) void this.loadHistory(true);
+      });
+    });
+    // H-1882: a History read that failed while offline runs again once the device is back online.
+    let wasOffline = false;
+    effect(() => {
+      const online = this.sync.online();
+      untracked(() => {
+        if (online && wasOffline && this.trades.me() && this.historyLoaded() === false) {
+          this.historyLoaded.set(undefined);
+          void this.loadHistory(true);
+        }
+        wasOffline = !online;
       });
     });
     // Friends finding 2 (H-1423, WCAG 2.4.3): the Cancel trade button leaves with its row; focus goes to a stable
@@ -210,8 +237,9 @@ export class TradesList {
     }
   }
 
+  /** Try again: the banner stays until the answer is there (FRND-074 (c)). */
   protected retry(): void {
-    this.trades.retry();
+    if (this.trades.loadFailed()) this.trades.retry();
     if (this.historyLoaded() === false) void this.loadHistory(true);
   }
 }

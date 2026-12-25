@@ -1,10 +1,18 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, type ElementRef, computed, inject, input, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import type { BanListFile, CollectionCatalogView, FormatName } from '../../core/decks';
 import type { LegalityData } from '../../core/legality/types';
-import { buildDeckList, foldName, type DeckListModel } from '../../shared/deck/deck-list';
+import { PHONE } from '../../shared/card-sheet/card-sheet';
+import { buildDeckList, deckCountLine, hiddenLockedCount, isFiltered, queryDecks, type DeckListModel } from '../../shared/deck/deck-list';
 import { DeckTile } from '../../shared/deck/deck-tile';
+import { DECK_FILTER_TEXT, DeckToolbar, type DeckQueryChange } from '../../shared/deck/deck-toolbar';
 import { EmptyState } from '../../shared/empty-state';
+import { FRIEND_DECK_QUERY, FRIEND_DECK_SORTS, withoutHiddenVerdicts } from '../../shared/friends/friend-queries';
 import { FRIEND_TEXT, hiddenCardsText, legalityNotShownText, type FriendStores, type FriendView } from '../../shared/friends/friend-view';
+import { AddressState } from '../../shared/search/address-state';
+import { showListFromTop } from '../../shared/search/sticky-bar';
 import type { StoredPrintingCodes, StoredTags } from '../../shared/storage/records';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
@@ -45,37 +53,54 @@ export function friendDeckList(
  * SPEC-018 FRND-052, FRND-053, FRND-058 (H-860; Brief H-830 §5.3): a friend's decks, read-only. The Decks-list tile
  * (`app-deck-tile`) links to `/friends/:uid/decks/:deckId`, shows the friend's own completion, the lock badge and
  * "N cards hidden"; no source or "Updated" line (FRND-057), no Add deck and no menu. Hidden decks leave no trace.
+ * FRND-058 (b), (d), (f) (H-1880, H-1881): your own Decks' toolbar and no-match block over the friend's own copies,
+ * without Source and "Date added"; the query is in the address only, never in your saved settings.
  */
 @Component({
   selector: 'app-friend-decks',
-  imports: [DeckTile, EmptyState],
+  imports: [DeckTile, DeckToolbar, EmptyState],
   template: `
     @if (view().decks.length === 0) {
       <app-empty-state [message]="text.noDecks(name())" />
     } @else if (!model()) {
       <p class="muted" role="status">Loading…</p>
     } @else {
-      <div class="toolbar">
-        <label class="search">
-          <span class="visually-hidden">Search decks</span>
-          <input type="search" placeholder="Search decks" [value]="query()" (input)="query.set($any($event.target).value)" />
-        </label>
-      </div>
-      <p class="count-line" role="status">{{ countLine() }}</p>
-      <ul class="deck-grid">
-        @for (e of entries(); track e.deck.id; let i = $index) {
-          <li>
-            <app-deck-tile
-              [summary]="e.summary"
-              [link]="['/friends', uid(), 'decks', e.deck.id]"
-              [hiddenCardsLine]="hiddenLine(e.deck.id)"
-              [legalityNote]="legalityNote(e.deck.id)"
-              [eager]="i < 4"
-              friend
-            />
-          </li>
-        }
-      </ul>
+      <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countLine() }}</p>
+      <div #top></div>
+      <app-deck-toolbar
+        [query]="query()"
+        [change]="change"
+        [entries]="all()"
+        [formatName]="formatName"
+        [phone]="phone()"
+        [noMatch]="entries().length === 0"
+        [sorts]="sorts"
+        [showSource]="false"
+      />
+      @if (entries().length === 0) {
+        <!-- FRND-058 (f) / OWN-008: the block of your own Decks; the toolbar and its chips stay above it. -->
+        <app-empty-state [heading]="filterText.noMatch">
+          <button type="button" class="button" (click)="toolbar()?.clearAll()">{{ filterText.clearFilters }}</button>
+          @if (hiddenLocked() > 0) {
+            <button type="button" class="button button--outlined" (click)="toolbar()?.showLocked()">{{ filterText.showLocked }}</button>
+          }
+        </app-empty-state>
+      } @else {
+        <ul class="deck-grid" role="list" aria-describedby="count-line">
+          @for (e of entries(); track e.deck.id; let i = $index) {
+            <li>
+              <app-deck-tile
+                [summary]="e.summary"
+                [link]="['/friends', uid(), 'decks', e.deck.id]"
+                [hiddenCardsLine]="hiddenLine(e.deck.id)"
+                [legalityNote]="legalityNote(e.deck.id)"
+                [eager]="i < 4"
+                friend
+              />
+            </li>
+          }
+        </ul>
+      }
     }
   `,
   styleUrl: './friend-sections.scss',
@@ -90,17 +115,26 @@ export class FriendDecks {
   readonly name = input.required<string>();
 
   protected readonly text = FRIEND_TEXT;
-  protected readonly query = signal('');
+  protected readonly filterText = DECK_FILTER_TEXT;
+  protected readonly formatName = STANDARD.name;
+  protected readonly sorts = FRIEND_DECK_SORTS;
+  protected readonly phone = toSignal(inject(BreakpointObserver).observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
+  protected readonly toolbar = viewChild(DeckToolbar);
+  private readonly top = viewChild<ElementRef<HTMLElement>>('top');
+  private readonly address = new AddressState(this.uid, FRIEND_DECK_QUERY);
+  protected readonly query = computed(() => this.address.value());
+  protected readonly change: DeckQueryChange = (q) => {
+    this.address.update(q);
+    showListFromTop(this.top());
+    return Promise.resolve(false);
+  };
   protected readonly model = computed(() => friendDeckList(this.stores(), this.catalog(), this.banData(), this.legality()));
-  protected readonly entries = computed(() => {
-    const q = foldName(this.query().trim());
-    const all = this.model()?.entries ?? [];
-    return q ? all.filter((e) => foldName(e.deck.name).includes(q)) : all;
-  });
-  protected readonly countLine = computed(() => {
-    const n = this.entries().length;
-    return `${n} ${n === 1 ? 'deck' : 'decks'}`;
-  });
+  /** Every deck the friend shows, as the filters see them. */
+  protected readonly all = computed(() => withoutHiddenVerdicts(this.model()?.entries ?? [], (id) => this.hidden().get(id) ?? 0));
+  protected readonly entries = computed(() => queryDecks(this.all(), this.query()));
+  /** OWN-105 (d): "Ready to build" hid locked complete decks. */
+  protected readonly hiddenLocked = computed(() => hiddenLockedCount(this.all(), this.query()));
+  protected readonly countLine = computed(() => deckCountLine(this.entries().length, this.all().length, isFiltered(this.query())));
   private readonly hidden = computed(() => new Map(this.view().decks.map((d) => [d.id, d.hiddenCount] as const)));
 
   /** FRND-053 (b): replaces the legality verdict when the deck lists hidden cards. */

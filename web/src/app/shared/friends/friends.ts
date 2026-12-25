@@ -33,6 +33,12 @@ export type FriendCallResult = FriendCallReply | FriendCallFailure;
 /** H-860 FRND-062: a `getFriendView` answer, or the failure (never thrown). */
 export type FriendViewResult = { ok: true; view: FriendView } | FriendCallFailure;
 
+/**
+ * A list listener's answer. `fromServer` is false for an answer from Firestore's local cache (H-1882): an empty one says
+ * nothing about the account, so only the server's answer may show as "none".
+ */
+export type ListenerNext<T> = (rows: T[], fromServer: boolean) => void;
+
 /** Stops a listener. */
 export type Unsubscribe = () => void;
 
@@ -42,11 +48,11 @@ export type Unsubscribe = () => void;
  */
 export interface FriendsRemote {
   /** FRND-015: `friendRequests where to == uid` (incoming). */
-  watchIncoming(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe;
+  watchIncoming(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe;
   /** FRND-015: `friendRequests where from == uid` (outgoing). */
-  watchOutgoing(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe;
+  watchOutgoing(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe;
   /** FRND-021: `users/{uid}/friends`. */
-  watchFriends(uid: string, next: (rows: FriendRow[]) => void, error: () => void): Unsubscribe;
+  watchFriends(uid: string, next: ListenerNext<FriendRow>, error: () => void): Unsubscribe;
   send(username: string): Promise<FriendCallResult>;
   accept(fromUid: string): Promise<FriendCallResult>;
   decline(fromUid: string): Promise<FriendCallResult>;
@@ -75,7 +81,11 @@ export const FRIENDS_TEXT = {
   cancelRequest: 'Cancel request',
   friends: 'Friends',
   empty: 'No friends yet.', // F3 (H-1423)
+  /** FRND-021 (e): offline with nothing known. */
+  offline: 'Offline.',
   view: 'View',
+  /** H-1890: the accessible name of a row's View link (it starts with the visible word). */
+  viewName: (name: string) => `View ${name}`,
   trade: 'Trade',
   removeFriend: 'Remove friend',
   more: (name: string) => `More for ${name}`,

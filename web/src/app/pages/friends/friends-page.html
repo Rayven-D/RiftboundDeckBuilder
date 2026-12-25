@@ -40,16 +40,15 @@
     >
   </nav>
 
-  @if (!sync.online()) {
-    <p class="offline-alert" role="status"><app-icon name="warning" />{{ offlineText }}</p>
-  }
-
   @if (tab() === 'friends') {
-    @if (friendsSvc.loadFailed()) {
-      <div class="load-failed" role="alert">
-        <p><app-icon name="warning" />{{ text.loadFailed }}</p>
+    @if (offlineBanner()) {
+      <app-banner class="offline-alert" kind="warning" role="status" [text]="offlineText" />
+    }
+    @if (failedBanner()) {
+      <!-- H-1882: also when the server hasn't answered in time; a later answer takes it away. -->
+      <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed">
         <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-      </div>
+      </app-banner>
     }
 
     <!-- FRND-005 (d) Requests: incoming (Accept, Decline), then outgoing (Cancel request); left out when both are empty. -->
@@ -148,9 +147,14 @@
             </div>
           }
         </div>
-      } @else if (friends().length === 0) {
-        <p class="empty-line">{{ text.empty }}</p>
-      } @else {
+      } @else if (offlineUnknown()) {
+        <!-- FRND-021 (e): offline and nothing known, never "No friends yet.". -->
+        <app-empty-state class="offline-block" role="status" [heading]="text.offline" />
+      } @else if (noFriends()) {
+        <app-empty-state class="no-friends" [heading]="text.empty">
+          <button matButton="outlined" type="button" aria-haspopup="dialog" (click)="openAdd($event)">{{ text.addFriend }}</button>
+        </app-empty-state>
+      } @else if (friends().length) {
         <div class="panel">
           <ul class="rows" data-list="friends">
             @for (f of friends(); track f.uid; let i = $index) {
@@ -172,7 +176,7 @@
                 </span>
                 <span class="actions">
                   @if (friendPagesBuilt) {
-                    <a class="button button--outlined" [routerLink]="['/friends', f.uid, 'collection']">{{ text.view }}</a>
+                    <a class="button button--outlined" [routerLink]="['/friends', f.uid, 'collection']" [attr.aria-label]="text.viewName(f.username)">{{ text.view }}</a>
                   }
                   @if (tradesBuilt) {
                     <!-- SPEC-019 TRADE-004 (a) (H-834): an empty new trade with this friend. -->

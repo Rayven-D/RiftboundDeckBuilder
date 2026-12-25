@@ -38,30 +38,65 @@
   min-width: 0;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+// ---- FRND-058 (b) (H-1880): your own pages' search bar. The line above it tells when it is stuck under the header.
+.sentinel {
+  height: 1px;
 }
 
-.search,
-.place-select {
-  display: flex;
-  flex: 1 1 14rem;
+// As collection-page.scss: beside the rail the bar's edge lines up with the grid's column.
+.layout--rail app-card-search {
+  margin-inline-start: calc(-1 * var(--space-5));
+}
 
-  input,
-  select {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font: inherit;
+// ---- FRND-058 (c): the place switcher of your own Collection (COLL-121, collection-page.scss).
+.place-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: -0.015em;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-raised);
   }
+}
+
+.place-switcher-icon {
+  flex: none;
+  font-size: 20px;
+}
+
+.place-switcher-chevron {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-1));
+  font-size: 20px;
+  color: var(--color-text-muted);
+}
+
+.place-switcher-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.1;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .place-heading {

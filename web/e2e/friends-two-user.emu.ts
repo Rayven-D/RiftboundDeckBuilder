@@ -168,7 +168,7 @@ async function openTrades(page: Page): Promise<void> {
 /** FRND-010: Add friend → Username → Send request; the dialog closes and the notice shows. */
 async function sendRequest(page: Page, to: string): Promise<void> {
   await openFriends(page);
-  await page.getByRole('button', { name: 'Add friend' }).click();
+  await page.getByRole('button', { name: 'Add friend' }).first().click();
   await page.getByRole('dialog').getByLabel('Username').fill(to);
   await page.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -278,7 +278,7 @@ test('1. FRND-005 / 010 / 013 / 014 / 020: request declined (silent), request ca
   expect(((await doc(`users/${uidA}/friends/${uidB}`))['username'] as { stringValue: string }).stringValue).toBe(B.name);
 
   // FRND-011 (d): a request to a friend is refused under the field; the dialog stays open.
-  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('button', { name: 'Add friend' }).first().click();
   await a.getByRole('dialog').getByLabel('Username').fill(B.name);
   await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
   await expect(a.getByRole('dialog')).toContainText(`You're already friends with ${B.name}.`);
@@ -340,7 +340,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await a.locator('.friend-tab', { hasText: 'Collection' }).click();
   await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
   await search.fill(HIDE.name);
-  await expect(a.getByText('No cards match your search.')).toBeVisible();
+  await expect(a.getByText(`No cards match “${HIDE.name}”.`)).toBeVisible();
   await expect(tileOf(a, HIDE)).toHaveCount(0);
   await a.locator('.friend-tab', { hasText: 'Decks' }).click();
   await expect(deckLink(a)).toHaveCount(0);
@@ -719,7 +719,7 @@ test('5. FRND-090 / 091, TRADE-131, SYNC-096: B deletes the account with a trade
 
   // The username is free (FRND-090 deletes the claim): asking for it finds no one.
   await openFriends(a);
-  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('button', { name: 'Add friend' }).first().click();
   await a.getByRole('dialog').getByLabel('Username').fill(B.name);
   await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
   await expect(a.getByRole('dialog')).toContainText('No one has that username.');

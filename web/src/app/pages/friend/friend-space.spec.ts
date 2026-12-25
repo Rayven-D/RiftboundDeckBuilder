@@ -248,7 +248,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const h = await setup('/friends/uB/collection');
     const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
     expect(input.placeholder).toBe('Search');
-    expect(txt(input.closest('label')!)).toBe('Search');
+    expect(input.getAttribute('aria-label')).toBe('Search');
   });
 
   it('SEARCH-015, SPEC-001 CARD-087 (d): a number search reads a tile’s own printing where its stored id is now another card’s', async () => {
@@ -265,6 +265,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
       const box = el(h).querySelector<HTMLInputElement>('.search input')!;
       box.value = text;
       box.dispatchEvent(new Event('input'));
+      await new Promise((r) => setTimeout(r, 180)); // the bar's 150 ms
       await settle(h);
       return Array.from(el(h).querySelectorAll('app-collection-tile button')).map((b) => b.getAttribute('aria-label')!);
     };
@@ -681,11 +682,12 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(e.querySelector('.avatar')).toBeNull();
     expect(e.querySelector('.read-only')).toBeNull();
     expect(e.querySelector('.friend-lede')).toBeNull();
-    expect(e.querySelector('app-empty-state')).toBeNull(); // heading only: no second message
+    expect(txt(e.querySelector('app-empty-state h1'))).toBe("You're not friends."); // FRND-074 (a) (H-1887)
+    expect(e.querySelector('app-empty-state p')).toBeNull(); // heading only: no second message
     expect(e.textContent).not.toContain('this player');
     expect(e.textContent).not.toContain('no longer');
     expect(e.textContent).not.toContain("can't see");
-    expect(Array.from(e.querySelectorAll('a')).map(txt)).toEqual(['Back to Friends']);
+    expect(Array.from(e.querySelectorAll('a')).map(txt)).toEqual(['Friends', 'Back to Friends']);
     expect(Array.from(e.querySelectorAll('a')).find((a) => txt(a) === 'Back to Friends')?.getAttribute('href')).toBe('/friends');
     expect(e.querySelector('app-collection-tile')).toBeNull();
     expect(TestBed.inject(Title).getTitle()).toBe('Not a friend | Rift Builder');
@@ -715,6 +717,66 @@ describe('Friend space (SPEC-018, H-860)', () => {
     h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable', reason: 'sharing-unreadable' }) });
     expect(el(h).textContent).toContain("This collection can't be shown right now.");
     expect(el(h).textContent).not.toContain('this player');
+  });
+
+  it('FRND-022 / FRND-069 / AC 35 (H-1890) offline: Refresh (button and menu item) and Remove friend are aria-disabled with "You\'re offline.", and pressing them does nothing; online again they work', async () => {
+    const h = await setup('/friends/uB/collection');
+    const button = () => el(h).querySelector<HTMLElement>('button.refresh')!;
+    const items = () => Array.from(overlay()!.querySelectorAll<HTMLElement>('[mat-menu-item]')).filter((b) => /Refresh|Remove friend/.test(txt(b)));
+    sync.online.set(false);
+    await settle(h);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().getAttribute('title')).toBe("You're offline.");
+    button().click();
+    (el(h).querySelector('.page-actions button.more') as HTMLElement).click();
+    await settle(h);
+    expect(items()).toHaveLength(2);
+    expect(items().map((b) => [b.getAttribute('aria-disabled'), b.getAttribute('title')])).toEqual([
+      ['true', "You're offline."],
+      ['true', "You're offline."],
+    ]);
+    for (const b of items()) b.click();
+    await settle(h);
+    expect(viewCalls()).toBe(1);
+    expect(overlay()!.querySelector('app-confirm-dialog')).toBeNull();
+    expect(remote.calls.filter((c) => c.name === 'remove')).toEqual([]);
+    sync.online.set(true);
+    await settle(h);
+    expect(button().getAttribute('aria-disabled')).not.toBe('true');
+    button().click();
+    await settle(h);
+    expect(viewCalls()).toBe(2);
+  });
+
+  it('FRND-074 (b) (H-1887) offline with the view on screen: the banner "You\'re offline." (role status) under the section links, no chip', async () => {
+    const h = await setup('/friends/uB/collection');
+    sync.online.set(false);
+    await settle(h);
+    const banner = el(h).querySelector('app-banner.offline-line')!;
+    expect(banner.getAttribute('role')).toBe('status');
+    expect(txt(banner)).toBe("You're offline.");
+    expect(banner.previousElementSibling?.classList).toContain('friend-tabs');
+    expect(el(h).querySelector('.as-of')).toBeNull();
+    expect(el(h).querySelectorAll('app-collection-tile').length).toBeGreaterThan(0);
+  });
+
+  it('FRND-074 (c) / AC 39 (H-1887) Try again after a failed first load: focus stays on it while it runs, then goes to the h1', async () => {
+    const h = await setup('/friends/uB/collection', { reply: () => ({ ok: false, code: 'unavailable' }) });
+    const button = el(h).querySelector<HTMLElement>('.load-failed button')!;
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    remote.friendView = async () => {
+      await held;
+      return { ok: true, view: zoe() };
+    };
+    button.focus();
+    button.click();
+    await settle(h);
+    expect(document.activeElement).toBe(button);
+    release();
+    await settle(h);
+    expect(el(h).querySelector('.load-failed')).toBeNull();
+    expect(document.activeElement).toBe(el(h).querySelector('h1'));
   });
 
   it('FRND-064 a partial view says so', async () => {
@@ -801,6 +863,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const search = el(h).querySelector<HTMLInputElement>('.search input')!;
     search.value = nameOf(kC);
     search.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 180)); // the bar's 150 ms
     await settle(h);
     const tiles = Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button'));
     expect(tiles).toHaveLength(1);
@@ -1063,6 +1126,7 @@ describe('Friend space (SPEC-018, H-860)', () => {
       const search = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
       search.value = 'fury';
       search.dispatchEvent(new Event('input'));
+      await new Promise((r) => setTimeout(r, 180)); // the bar's 150 ms
       await settle(h);
       const order = () => Array.from(el(h).querySelectorAll<HTMLElement>('app-collection-tile [data-entry]')).map((t) => t.dataset['entry']);
       expect(order()).toEqual([`p:${R01}`, `p:${RAD}`]); // not found yet: beside the default printing

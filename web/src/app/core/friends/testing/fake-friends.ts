@@ -6,6 +6,7 @@ import type {
   FriendRow,
   FriendsRemote,
   FriendViewResult,
+  ListenerNext,
   Unsubscribe,
 } from '../../../shared/friends/friends';
 import { SignInGate } from '../../sync/sign-in-gate';
@@ -13,11 +14,12 @@ import { SyncService } from '../../sync/sync.service';
 
 interface Listener<T> {
   uid: string;
-  next: (rows: T[]) => void;
+  next: ListenerNext<T>;
   error: () => void;
 }
 
-/** H-832 tests: an in-memory `FriendsRemote`. Push rows with `emit*`; calls are recorded and answered by `reply`. */
+/** H-832 tests: an in-memory `FriendsRemote`. Push rows with `emit*` (the server's answer; `fromServer` false
+ * for one from the local cache, H-1882); calls are recorded and answered by `reply`. */
 export class FakeFriendsRemote implements FriendsRemote {
   readonly incoming: Listener<FriendRequestRow>[] = [];
   readonly outgoing: Listener<FriendRequestRow>[] = [];
@@ -33,24 +35,24 @@ export class FakeFriendsRemote implements FriendsRemote {
     };
   }
 
-  watchIncoming(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe {
+  watchIncoming(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe {
     return this.add(this.incoming, { uid, next, error });
   }
-  watchOutgoing(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe {
+  watchOutgoing(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe {
     return this.add(this.outgoing, { uid, next, error });
   }
-  watchFriends(uid: string, next: (rows: FriendRow[]) => void, error: () => void): Unsubscribe {
+  watchFriends(uid: string, next: ListenerNext<FriendRow>, error: () => void): Unsubscribe {
     return this.add(this.friendLists, { uid, next, error });
   }
 
-  emitIncoming(rows: FriendRequestRow[]): void {
-    for (const l of this.incoming) l.next(rows);
+  emitIncoming(rows: FriendRequestRow[], fromServer = true): void {
+    for (const l of this.incoming) l.next(rows, fromServer);
   }
-  emitOutgoing(rows: FriendRequestRow[]): void {
-    for (const l of this.outgoing) l.next(rows);
+  emitOutgoing(rows: FriendRequestRow[], fromServer = true): void {
+    for (const l of this.outgoing) l.next(rows, fromServer);
   }
-  emitFriends(rows: FriendRow[]): void {
-    for (const l of this.friendLists) l.next(rows);
+  emitFriends(rows: FriendRow[], fromServer = true): void {
+    for (const l of this.friendLists) l.next(rows, fromServer);
   }
 
   private async call(name: string, arg: string): Promise<FriendCallResult> {

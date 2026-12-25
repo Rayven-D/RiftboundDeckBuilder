@@ -1,10 +1,16 @@
 <!-- SPEC-019 TRADE-018, 099, 112…115 (H-834). Layout: Brief H-830 §7.5, §7.7; strings: the spec. -->
-<header class="page-header">
-  @if (shown() !== null) {
+@if (notFound()) {
+  <!-- T15 (H-1423), H-1887: a trade that can't be read: the framed block's heading is the page's one h1. -->
+  <header class="page-header guard">
     <app-back-link to="/friends/trades" [label]="text.trades" />
-  }
+  </header>
+  <app-empty-state [heading]="heading()" [headingLevel]="1">
+    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
+  </app-empty-state>
+} @else {
+<header class="page-header">
+  <app-back-link to="/friends/trades" [label]="text.trades" />
   <div class="page-title-row">
-    <!-- T15 (H-1423): a trade that can't be read: the h1 is "Trade not found" (no "Trades" h1, no message). -->
     <h1 tabindex="-1">{{ heading() }}</h1>
   </div>
   @if (shown(); as t) {
@@ -34,35 +40,39 @@
   <app-empty-state [message]="friendsText.noUsername">
     <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
   </app-empty-state>
-} @else if (shown() === undefined) {
-  <p class="loading" role="status">Loading…</p>
-} @else if (shown() === null) {
-  <div class="guard-actions">
-    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
-  </div>
+} @else if (!shown()) {
+  <!-- H-1882: the server hasn't answered yet. -->
+  @if (!sync.online()) {
+    <app-empty-state class="offline-block" role="status" [heading]="friendsText.offline" />
+  } @else if (failedBanner()) {
+    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed">
+      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+    </app-banner>
+  } @else {
+    <p class="loading" role="status">Loading…</p>
+  }
 } @else {
   @if (change(); as c) {
-    <div class="live-alert" role="status">
-      <p><app-icon name="warning" />{{ c.text }}</p>
+    <!-- TRADE-115: a counter-offer waits for Show it; a trade the friend closed already shows as closed (H-1890). -->
+    <app-banner class="live-alert" kind="warning" role="status" [text]="c.text">
       @if (c.showIt) {
         <button matButton="outlined" type="button" class="show-it" (click)="showIt()">{{ text.showIt }}</button>
+      } @else {
+        <a class="button button--outlined back-to-trades" routerLink="/friends/trades">{{ text.backToTrades }}</a>
       }
-    </div>
+    </app-banner>
   }
   @if (alert(); as a) {
     <!-- TRADE-099: the inline alert at the top of the trade; focus moves to it. -->
-    <div class="alert" role="alert" tabindex="-1">
-      <p><app-icon name="warning" />{{ a.text }}</p>
+    <app-banner class="alert" kind="warning" role="alert" tabindex="-1" [text]="a.text">
       @if (a.actions) {
-        <span class="alert-actions">
-          <button matButton="outlined" type="button" class="alert-counter" (click)="counter(true)">{{ text.counter }}</button>
-          <button matButton="outlined" type="button" class="alert-decline danger-text" (click)="declineFromAlert()">{{ text.decline }}</button>
-        </span>
+        <button matButton="outlined" type="button" class="alert-counter" (click)="counter(true)">{{ text.counter }}</button>
+        <button matButton="outlined" type="button" class="alert-decline danger-text" (click)="declineFromAlert()">{{ text.decline }}</button>
       }
-    </div>
+    </app-banner>
   }
   @if (!sync.online() && pending()) {
-    <p class="offline-line" role="status"><app-icon name="warning" />{{ text.offline }}</p>
+    <app-banner class="offline-line" kind="warning" role="status" [text]="text.offline" />
   }
 
   <div class="columns">
@@ -99,7 +109,7 @@
     </section>
   </div>
 
-  @if (awaitingMe() || proposerMe()) {
+  @if (hasBar()) {
     <div class="trade-bar">
       <div class="bar-row">
         <!-- H-912: the totals from the viewer's side; the status is in the meta line only. FRND-C13 (H-1423): no
@@ -169,6 +179,7 @@
       </ol>
     </section>
   }
+}
 }
 
 <ng-template #readLines let-lines="lines">

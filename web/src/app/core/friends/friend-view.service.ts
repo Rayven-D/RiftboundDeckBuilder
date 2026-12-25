@@ -133,7 +133,9 @@ export class FriendViews {
       s.set({ view: kept, loading: false, error: 'offline' });
       return;
     }
-    s.set({ view: kept, loading: true, error: null });
+    // FRND-074 (c): a failure stays on screen (with its Try again button) until the new answer.
+    const before = s().error;
+    s.set({ view: kept, loading: true, error: before === 'failed' || before === 'sharing-unreadable' ? before : null });
     const epoch = this.epoch;
     const drops = this.drops.get(uid) ?? 0;
     let r: FriendViewResult;

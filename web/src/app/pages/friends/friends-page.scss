@@ -1,4 +1,9 @@
 // SPEC-018 FRND-005 (H-832), Brief H-830 §4.1: existing tokens only.
+@use '../../shared/friends/touch-targets' as touch;
+
+:host {
+  @include touch.touch-targets;
+}
 
 // Phones: Add friend is icon-only, 44 × 44; the label stays as the accessible name.
 @media (max-width: 40rem) {
@@ -95,33 +100,6 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--color-accent-text);
-}
-
-.offline-alert,
-.load-failed p {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-muted);
-
-  app-icon {
-    flex: none;
-    font-size: 20px;
-    color: var(--color-warning, var(--color-text-muted));
-  }
-}
-
-.load-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
-
-  p {
-    margin: 0;
-  }
 }
 
 .friends-section {
@@ -245,11 +223,6 @@
   }
 }
 
-.empty-line {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 .skeleton-row {
   .avatar {
     background: var(--color-surface-raised);
@@ -299,6 +272,11 @@
 
   &:hover {
     background: var(--color-surface-raised);
+  }
+
+  // H-1888: also on a tablet's touch screen.
+  @media (pointer: coarse) {
+    min-height: 44px;
   }
 }
 

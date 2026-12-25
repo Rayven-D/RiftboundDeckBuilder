@@ -51,8 +51,6 @@ export const FRIEND_TEXT = {
   trade: 'Trade',
   tradeWith: (name: string) => `Trade with ${name}`,
   asOf: (time: string) => `As of ${time}`,
-  /** H-1212 (idea B): a chip after "As of …". */
-  offlineChip: "You're offline",
   partial: (name: string) => `Some of ${name}'s data couldn't be shown.`,
   /**
    * F8 / Friends finding 5 (H-1423): a stranger or a removed friend gets the heading only, "You're not friends with
@@ -69,12 +67,8 @@ export const FRIEND_TEXT = {
   offline: "You're offline.",
   offlineNothing: 'Offline.',
   unknownName: 'this player',
-  // Collection (brief §5.2). F9 (H-1423): the name is in the title, so the count line is just the numbers.
-  countLine: (copies: number, cards: number) =>
-    `${copies.toLocaleString('en-US')} ${copies === 1 ? 'copy' : 'copies'} of ${cards.toLocaleString('en-US')} ${cards === 1 ? 'card' : 'cards'}`,
+  // Collection (brief §5.2)
   emptyCollection: 'Nothing shared yet.', // F8b
-  search: 'Search',
-  noMatch: 'No cards match your search.',
   // F10 (H-1423): the friend's name once per dialog (its title), not three times.
   whereHeading: 'Where they are',
   ownsAll: (n: number) => `${n} across all printings`,

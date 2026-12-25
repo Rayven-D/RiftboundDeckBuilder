@@ -154,6 +154,57 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(el.querySelector('app-empty-state')).toBeNull();
   });
 
+  it('TRADE-111 / AC 33 (H-1882) an empty answer from the cache: the placeholders stay, never "No trades yet"; the server\'s empty answer shows it', async () => {
+    const { el, trades, settle } = await render({ open: 'none' });
+    trades.emitOpen([], false);
+    await settle();
+    expect(el.querySelector('.skeleton-delayed')).not.toBeNull();
+    expect(el.textContent).not.toContain('No trades yet');
+    trades.emitOpen([]);
+    await settle();
+    expect(txt(el.querySelector('app-empty-state h2'))).toBe('No trades yet');
+  });
+
+  it('TRADE-111 / AC 33 (H-1882) the listener fails: the banner, no "No trades yet"; a later answer shows the row without Try again', async () => {
+    const { el, trades, settle } = await render({ open: 'fail' });
+    expect(txt(el.querySelector('.load-failed p'))).toBe("Couldn't load your trades. Check your connection and try again.");
+    expect(el.textContent).not.toContain('No trades yet');
+    trades.emitOpen([fromBea()]);
+    await settle();
+    expect(el.querySelector('.load-failed')).toBeNull();
+    expect(rows(el, 'trades-you')).toHaveLength(1);
+  });
+
+  it('TRADE-111 (H-1882) History that can\'t be read never reads as "No trades yet"', async () => {
+    const { el } = await render({ historyFails: true });
+    expect(el.querySelector('.load-failed')).not.toBeNull();
+    expect(el.textContent).not.toContain('No trades yet');
+  });
+
+  it('TRADE-111 / AC 33 (H-1882) offline: "You\'re offline." with the last known list; with nothing known the block "Offline."', async () => {
+    const { el, sync, trades, settle } = await render({ open: 'none', historyFails: true });
+    sync.online.set(false);
+    await settle();
+    expect(txt(el.querySelector('app-empty-state h2'))).toBe('Offline.');
+    expect(el.querySelector('.offline-alert, .load-failed')).toBeNull();
+    trades.emitOpen([fromBea()], false);
+    await settle();
+    expect(txt(el.querySelector('.offline-alert'))).toBe("You're offline.");
+    expect(rows(el, 'trades-you')).toHaveLength(1);
+    expect(el.querySelector('app-empty-state')).toBeNull();
+  });
+
+  it('TRADE-111 (H-1882) back online, a History read that failed runs again by itself', async () => {
+    const { el, sync, trades, settle } = await render({ historyFails: true });
+    sync.online.set(false);
+    await settle();
+    trades.historyFails = false;
+    sync.online.set(true);
+    await settle();
+    expect(trades.historyCalls).toHaveLength(2);
+    expect(el.querySelector('.load-failed')).toBeNull();
+  });
+
   it('TRADE-110 the listener fails: "Couldn\'t load your trades…" (role alert) with Try again, which restarts it', async () => {
     const { el, trades, settle } = await render({ open: 'fail' });
     const alert = el.querySelector('.load-failed')!;
@@ -290,8 +341,8 @@ describe('SPEC-019 TRADE-111 filter by friend, /friends/trades?with=<uid> (v0.1.
     const { el } = await render({ ...all(), friends: [...FRIENDS, { uid: 'uD', username: 'Dee' }], url: '/?with=uD' });
     expect(txt(el.querySelector('.filter-line'))).toBe('Showing trades with Dee');
     expect(txt(el.querySelector('.no-trades-with'))).toBe('No trades with Dee.');
-    expect(el.querySelector('app-empty-state')).toBeNull();
-    expect(el.querySelectorAll('section')).toHaveLength(0);
+    expect(txt(el.querySelector('app-empty-state h2'))).toBe('No trades with Dee.'); // FRND-074 (a)
+    expect(el.querySelectorAll('section.friends-section')).toHaveLength(0);
   });
 
   it('TRADE-111 an unknown or removed uid shows the unfiltered tab (no filter line)', async () => {

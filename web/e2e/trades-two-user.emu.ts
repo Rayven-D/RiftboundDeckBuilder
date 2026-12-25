@@ -254,7 +254,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
 
   // Friends (SPEC-018).
   await a.getByRole('link', { name: 'Friends' }).first().click();
-  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('button', { name: 'Add friend' }).first().click();
   await a.getByRole('dialog').getByLabel('Username').fill(B.name);
   await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
   await expect(a.getByRole('dialog')).toBeHidden();
@@ -423,7 +423,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     // Friends page: Add friend (icon only on a phone), Copy, the row's Trade; the Friends | Trades track.
     await spa(a, '/friends');
     await expectIconsAligned([
-      ['Add friend', a.getByRole('button', { name: 'Add friend' })],
+      ['Add friend', a.getByRole('button', { name: 'Add friend' }).first()],
       ['Copy', a.locator('.your-name .copy')],
       ['row Trade', a.locator('[data-list="friends"] li a.trade')],
     ]);

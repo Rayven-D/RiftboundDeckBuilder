@@ -1,4 +1,9 @@
 // SPEC-019 (H-834), Brief H-830 §7: the trade screen and the trade page. Existing tokens only.
+@use '../../shared/friends/touch-targets' as touch;
+
+:host {
+  @include touch.touch-targets;
+}
 
 // Friends finding 11 (H-1423): a line's 40 px art box never holds text. Without an image the shared card art writes the
 // name in its placeholder, which overflowed the box; the name is already beside it, so the placeholder stays blank.
@@ -8,11 +13,9 @@
   font-size: 0;
 }
 
-// Friends finding 6 / T7 / T8 / T15 (H-1423): a guard state is its h1 and one button.
-.guard-actions {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+// Friends finding 6 / T7 / T8 / T15 (H-1423), H-1887: a guard state is a back link above a framed block with its h1.
+.guard {
+  margin-bottom: var(--space-3);
 }
 
 .columns {
@@ -67,10 +70,7 @@
 }
 
 .nothing-line,
-.offline-line,
-.live-alert p,
-.review-msg,
-.alert p {
+.review-msg {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -242,7 +242,7 @@ a[aria-disabled='true'] {
     background: var(--color-surface-raised);
   }
 
-  // Phones: above the tab bar. H-914 (brief §7.1): one row at most 64 px tall (8 px padding, 40 px buttons).
+  // Phones: above the tab bar. H-914 (brief §7.1): one row at most 64 px tall (8 px padding, 40 px buttons, 44 px on touch).
   @media (max-width: 40rem) {
     bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
     padding-block: var(--space-2);
@@ -293,42 +293,6 @@ a[aria-disabled='true'] {
 .review-msg {
   margin: 0;
   color: var(--color-danger);
-}
-
-.offline-line {
-  margin: 0 0 var(--space-3);
-  color: var(--color-text-muted);
-
-  app-icon {
-    color: var(--color-warning, var(--color-text-muted));
-  }
-}
-
-.live-alert,
-.alert {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-warning, var(--color-border-strong));
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-
-  p {
-    flex: 1 1 16rem;
-    margin: 0;
-  }
-
-  app-icon {
-    color: var(--color-warning-text, var(--color-warning));
-  }
-
-  &:focus {
-    outline: 2px solid var(--color-focus, var(--color-accent));
-    outline-offset: 2px;
-  }
 }
 
 .loading {

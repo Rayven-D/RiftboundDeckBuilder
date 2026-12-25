@@ -19,6 +19,7 @@ import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { usernameInitial } from '../../shared/account/username';
 import { BackLink } from '../../shared/back-link';
+import { Banner } from '../../shared/banner';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import {
@@ -34,6 +35,7 @@ import { Icon } from '../../shared/icon';
 import { keepingFocus } from '../../shared/keep-focus';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import { FriendCollection } from './friend-collection';
 import { FriendDeck } from './friend-deck';
 import { FriendDecks } from './friend-decks';
@@ -50,6 +52,7 @@ import { FriendWishlist } from './friend-wishlist';
   selector: 'app-friend-space',
   imports: [
     BackLink,
+    Banner,
     EmptyState,
     FriendCollection,
     FriendDeck,
@@ -146,6 +149,16 @@ export class FriendSpacePage {
       if (!this.gate.open() || !this.hasUsername() || !uid || this.leaving) return;
       untracked(() => void this.views.open(uid));
     });
+    // FRND-067 (e): "Offline." with nothing to show has no button, so the view loads once the device is back online.
+    effect(() => {
+      const s = this.state();
+      const uid = this.uid();
+      if (this.sync.online() && !s.view && s.error === 'offline' && this.gate.open() && this.hasUsername() && !this.leaving) {
+        untracked(() => void this.views.open(uid));
+      }
+    });
+    // FRND-074 (c): Try again keeps focus while it runs; once the view is there, focus goes to the h1.
+    headingAfterBanner('.load-failed, .sharing-unreadable', () => this.state().error === 'failed' || this.state().error === 'sharing-unreadable');
     // FRND-001: document.title uses the friend's username, never the uid (the breadcrumb reads it).
     effect(() => {
       const section = this.section();
@@ -177,8 +190,9 @@ export class FriendSpacePage {
     this.legality.set(await Promise.resolve().then(() => this.cardData.loadLegalityData()).catch(() => null));
   }
 
-  /** FRND-069: Refresh fetches again. */
+  /** FRND-069: Refresh fetches again (offline it does nothing, H-1890). */
   protected refresh(): void {
+    if (!this.sync.online() || this.state().loading) return;
     void this.views.open(this.uid(), true);
   }
 
@@ -192,6 +206,7 @@ export class FriendSpacePage {
 
   /** FRND-022 / FRND-025: Remove friend from the friend's pages; back to Friends when done. */
   protected async remove(): Promise<void> {
+    if (!this.sync.online()) return; // H-1890
     const name = this.name();
     const trades = this.friends.openTrades().get(this.uid()) ?? 0;
     const ref = openConfirmDialog(this.dialog, {

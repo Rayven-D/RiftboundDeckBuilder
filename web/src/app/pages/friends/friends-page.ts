@@ -22,10 +22,12 @@ import { TradesService } from '../../core/trades/trades.service';
 import { usernameInitial } from '../../shared/account/username';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { Banner } from '../../shared/banner';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT, type FriendRequestRow, type FriendRow } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import { friendOf } from '../../shared/trades/trade-screen';
 import { TradesList } from '../trades/trades-list';
 import { AddFriendDialog, type AddFriendDialogData } from './add-friend-dialog';
@@ -57,7 +59,7 @@ export const TRADES_BUILT = true;
  */
 @Component({
   selector: 'app-friends-page',
-  imports: [EmptyState, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, TradesList],
+  imports: [Banner, EmptyState, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, TradesList],
   templateUrl: './friends-page.html',
   styleUrl: './friends-page.scss',
 })
@@ -106,8 +108,18 @@ export class FriendsPage {
     }
     return out;
   });
-  /** Brief §9: skeleton rows while the friends list has not reported yet. */
-  protected readonly loading = computed(() => !this.friendsSvc.listLoaded() && !this.friendsSvc.loadFailed());
+  /** H-1882: "No friends yet." only once the server has said so. */
+  protected readonly noFriends = computed(() => this.friendsSvc.listAnswered() && this.friends().length === 0);
+  /** Brief §9: skeleton rows until there is a list, the server's "none", a failure or the offline banner. */
+  protected readonly loading = computed(
+    () => this.sync.online() && !this.friends().length && !this.noFriends() && !this.friendsSvc.loadFailed(),
+  );
+
+  protected readonly failedBanner = computed(() => this.sync.online() && this.friendsSvc.loadFailed());
+  /** FRND-021 (e): offline with nothing known about the friends list. */
+  protected readonly offlineUnknown = computed(() => !this.sync.online() && !this.friends().length && !this.noFriends());
+  /** FRND-074 (b): the offline banner goes with something to show. */
+  protected readonly offlineBanner = computed(() => !this.sync.online() && (!this.offlineUnknown() || this.hasRequests()));
 
   /** The row whose action is running (`list:uid`); its buttons show the busy state, the others wait. */
   protected readonly busy = signal<string | null>(null);
@@ -118,6 +130,7 @@ export class FriendsPage {
   constructor() {
     const release = this.friendsSvc.watchList();
     inject(DestroyRef).onDestroy(release);
+    headingAfterBanner('.load-failed', this.failedBanner);
     // Brief §4.2: once the row has left the list (the listener dropped it), move focus to its neighbour.
     effect(() => {
       const p = this.pendingFocus();
@@ -146,8 +159,9 @@ export class FriendsPage {
       dialogConfig('small', { data, autoFocus: false, restoreFocus: opener }),
     );
     await firstValueFrom(ref.afterClosed());
-    // FRND-010: focus returns to Add friend.
-    if (opener.isConnected && document.activeElement !== opener) opener.focus();
+    // FRND-010: focus returns to Add friend (the header's, when the empty list's own button has gone).
+    const back = opener.isConnected ? opener : this.host.nativeElement.querySelector<HTMLElement>('.add-friend');
+    if (back && document.activeElement !== back) back.focus();
   }
 
   protected copy(): void {

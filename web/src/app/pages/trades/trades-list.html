@@ -1,9 +1,11 @@
 <!-- SPEC-019 TRADE-111 (H-834). Layout: Brief H-830 §4.5, §9; strings: the spec. -->
-@if (trades.loadFailed() || historyLoaded() === false) {
-  <div class="load-failed" role="alert">
-    <p><app-icon name="warning" />{{ trades.loadFailed() ? text.loadFailed : text.historyFailed }}</p>
+@if (!sync.online() && !offlineUnknown()) {
+  <app-banner class="offline-alert" kind="warning" role="status" [text]="text.offline" />
+}
+@if (failedBanner()) {
+  <app-banner class="load-failed" kind="warning" role="alert" [text]="trades.loadFailed() ? text.loadFailed : text.historyFailed">
     <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-  </div>
+  </app-banner>
 }
 
 @if (filter(); as f) {
@@ -23,8 +25,11 @@
       </div>
     }
   </div>
+} @else if (offlineUnknown()) {
+  <!-- TRADE-111 (H-1882): offline and nothing known, never "No trades yet". -->
+  <app-empty-state class="offline-block" role="status" [heading]="friendsText.offline" />
 } @else if (allEmpty() && filter(); as f) {
-  <p class="empty-line no-trades-with">{{ text.noTradesWith(f.name) }}</p>
+  <app-empty-state class="no-trades-with" [heading]="text.noTradesWith(f.name)" />
 } @else if (allEmpty()) {
   <!-- T9 (H-1423): the heading only. -->
   <app-empty-state [heading]="text.noTrades" />

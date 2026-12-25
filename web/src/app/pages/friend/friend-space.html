@@ -1,15 +1,13 @@
 <!-- SPEC-018 FRND-025, FRND-058, FRND-067, FRND-069 (H-860). Layout: Brief H-830 §5.1, §5.6; strings: the spec. -->
 @if (notFriends()) {
   <!-- F8 / Friends finding 5 (H-1423): a stranger or a removed friend: the heading alone (the page's h1), no avatar,
-       no "Friend · Read-only", no "this player", then Back to Friends. -->
-  <header class="page-header friend-header">
-    <div class="page-title-row">
-      <h1 class="not-friends" tabindex="-1">{{ text.notFriendsHeading(knownName()) }}</h1>
-    </div>
+       no "Friend · Read-only", no "this player", then Back to Friends. H-1887: in the shared frame, under the back link. -->
+  <header class="page-header guard">
+    <app-back-link to="/friends" [label]="friendsText.title" />
   </header>
-  <div class="not-friends-actions">
+  <app-empty-state class="not-friends" [heading]="text.notFriendsHeading(knownName())" [headingLevel]="1">
     <a matButton="filled" routerLink="/friends">{{ text.backToFriends }}</a>
-  </div>
+  </app-empty-state>
 } @else {
 <header class="page-header friend-header">
   @if (section() !== 'deck') {
@@ -43,10 +41,11 @@
           <app-icon name="more_vert" />
         </button>
         <mat-menu #moreMenu="matMenu" xPosition="before">
-          <button mat-menu-item type="button" (click)="refresh()">
+          <!-- FRND-022, FRND-069 (H-1890): both need the server. -->
+          <button mat-menu-item type="button" [disabled]="!sync.online()" [attr.title]="sync.online() ? null : text.offline" (click)="refresh()">
             <app-icon name="refresh" class="menu-icon" />{{ text.refresh }}
           </button>
-          <button mat-menu-item type="button" class="danger" (click)="remove()">{{ text.removeFriend }}</button>
+          <button mat-menu-item type="button" class="danger" [disabled]="!sync.online()" [attr.title]="sync.online() ? null : text.offline" (click)="remove()">{{ text.removeFriend }}</button>
         </mat-menu>
       </div>
     }
@@ -56,9 +55,6 @@
       <!-- F7 (H-1423): the "Read-only" chip and Refresh only (no "Friend", no "As of" time). -->
       <span class="read-only chip-row"><app-meta-chip [text]="text.readOnlyChip" [lead]="false" /></span>
       @if (asOf()) {
-        @if (!sync.online()) {
-          <span class="as-of chip-row"><app-meta-chip [text]="text.offlineChip" [lead]="false" /></span>
-        }
         <!-- FRND-069: Refresh (brief §5.1: a 44 px icon button). -->
         <button
           matIconButton
@@ -67,7 +63,9 @@
           [class.refresh--busy]="state().loading"
           [attr.aria-label]="text.refreshName(name())"
           [attr.aria-busy]="state().loading ? 'true' : null"
-          [disabled]="state().loading"
+          [attr.title]="sync.online() ? null : text.offline"
+          [disabled]="state().loading || !sync.online()"
+          disabledInteractive
           (click)="refresh()"
         >
           <app-icon name="refresh" />
@@ -86,19 +84,18 @@
   </app-empty-state>
 } @else if (state().error === 'sharing-unreadable') {
   <!-- FRND-067 (d) / FRND-064: fail closed. -->
-  <app-empty-state [message]="text.sharingUnreadable(knownName())">
+  <app-empty-state class="sharing-unreadable" [heading]="text.sharingUnreadable(knownName())">
     <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
   </app-empty-state>
 } @else if (!view()) {
   @if (state().error === 'offline') {
     <!-- FRND-067 (e). -->
-    <app-empty-state [message]="text.offlineNothing" />
+    <app-empty-state class="offline-block" role="status" [heading]="text.offlineNothing" />
   } @else if (state().error) {
     <!-- FRND-067 (c). -->
-    <div class="load-failed" role="alert">
-      <p><app-icon name="warning" />{{ text.loadFailed(knownName()) }}</p>
+    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(knownName())">
       <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-    </div>
+    </app-banner>
   } @else {
     <!-- Brief §5.6: the page's own skeleton, revealed after 200 ms. -->
     <div class="friend-skeleton skeleton-delayed" aria-busy="true">
@@ -119,20 +116,22 @@
     </nav>
   }
 
-  @if (state().error === 'failed') {
-    <div class="load-failed" role="alert">
-      <p><app-icon name="warning" />{{ text.loadFailed(name()) }}</p>
+  @if (!sync.online()) {
+    <!-- FRND-074 (b): in place of the "You're offline" chip. -->
+    <app-banner class="offline-line" kind="warning" role="status" [text]="text.offline" />
+  } @else if (state().error === 'failed') {
+    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(name())">
       <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-    </div>
+    </app-banner>
   }
   @if (view()!.partial) {
     <!-- FRND-064. -->
-    <p class="partial" role="status"><app-icon name="info" />{{ text.partial(name()) }}</p>
+    <app-banner class="partial" kind="info" role="status" [text]="text.partial(name())" />
   }
 
   @if (catalogFailed()) {
     <!-- COLL-090: the card data isn't loaded. -->
-    <app-empty-state message="Card data not loaded. Check your connection and reload the page." />
+    <app-banner class="no-card-data" kind="warning" role="alert" text="Card data not loaded. Check your connection and reload the page." />
   } @else if (stores(); as st) {
     @switch (section()) {
       @case ('collection') {

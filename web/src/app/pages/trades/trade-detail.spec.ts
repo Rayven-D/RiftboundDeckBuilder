@@ -346,20 +346,106 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
   });
 
-  it('TRADE-115 the friend cancels: "Ari cancelled this trade." and no Show it', async () => {
+  it('TRADE-115 (b), (c) / AC 35 (H-1890) the friend cancels while focus is on Accept trade: the message with Back to Trades, the status "Cancelled", no actions, focus on the h1', async () => {
     const t = await open(ac2(), 'uB');
+    root(t.h).querySelector<HTMLElement>('.accept')!.focus();
     t.trades.emitTrade({ ...ac2(), status: 'cancelled', cancelReason: 'byProposer', awaiting: null, history: [...ac2().history, { revision: 1, by: 'uA', action: 'cancelled', at: 2_000 }] });
     await settle(t.h);
-    expect(txt(root(t.h).querySelector('.live-alert'))).toBe('Ari cancelled this trade.');
+    const banner = root(t.h).querySelector('.live-alert')!;
+    expect(txt(banner.querySelector('p'))).toBe('Ari cancelled this trade.');
+    expect(banner.getAttribute('role')).toBe('status');
     expect(root(t.h).querySelector('.show-it')).toBeNull();
-    expect(root(t.h).querySelector('.accept')!.getAttribute('aria-disabled')).toBe('true');
+    const back = banner.querySelector<HTMLAnchorElement>('a')!;
+    expect(txt(back)).toBe('Back to Trades');
+    expect(back.getAttribute('href')).toBe('/friends/trades');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Cancelled');
+    expect(root(t.h).querySelector('.trade-bar')).toBeNull();
+    expect(actionLabels(t)).toEqual([]);
+    expect(TestBed.inject(Router).url).toBe('/friends/trades/tradeAC2'); // nothing navigates by itself
+    expect(document.activeElement).toBe(root(t.h).querySelector('h1'));
+  });
+
+  it('TRADE-115 (c) / AC 35 (H-1890) focus elsewhere on the page stays where it was when the friend cancels', async () => {
+    const t = await open(ac2(), 'uB');
+    const back = root(t.h).querySelector<HTMLElement>('app-back-link a')!;
+    back.focus();
+    t.trades.emitTrade({ ...ac2(), status: 'cancelled', cancelReason: 'byProposer', awaiting: null, history: [...ac2().history, { revision: 1, by: 'uA', action: 'cancelled', at: 2_000 }] });
+    await settle(t.h);
+    expect(root(t.h).querySelector('.trade-bar')).toBeNull();
+    expect(document.activeElement).toBe(back);
+  });
+
+  it('TRADE-115 (c) / AC 35 (H-1890) the trade closes under the Accept confirm: confirming sends nothing, and focus goes to the h1', async () => {
+    const t = await open(ac2(), 'uB');
+    root(t.h).querySelector<HTMLElement>('.accept')!.focus();
+    await click(t, '.accept');
+    t.trades.emitTrade({ ...ac2(), status: 'cancelled', cancelReason: 'byProposer', awaiting: null, history: [...ac2().history, { revision: 1, by: 'uA', action: 'cancelled', at: 2_000 }] });
+    await settle(t.h);
+    await click(t, 'app-confirm-dialog .confirm', true);
+    expect(t.trades.calls).toEqual([]);
+    expect(txt(root(t.h).querySelector('.live-alert p'))).toBe('Ari cancelled this trade.');
+    expect(document.activeElement).toBe(root(t.h).querySelector('h1'));
+  });
+
+  it('TRADE-115 (b) (H-1890) the trade can no longer be read (an account deleted): it shows as cancelled, not "Trade not found"', async () => {
+    const t = await open(ac2(), 'uB');
+    for (const l of [...t.trades.tradeListeners]) l.next(null, true);
+    await settle(t.h);
+    expect(txt(root(t.h).querySelector('.live-alert p'))).toBe('Ari cancelled this trade.');
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe('Cancelled');
+    expect(root(t.h).querySelector('.trade-bar')).toBeNull();
+  });
+
+  it('TRADE-018 / AC 34 (H-1889) after Accept trade succeeds, focus is on the h1', async () => {
+    const t = await open(ac2(), 'uB');
+    t.trades.reply = () => ({ ok: true, value: { tradeId: 'tradeAC2', revision: 1, status: 'accepted', receipt: { received: [], sent: [], taken: [], wishlistRemoved: 0, decksShort: [] } } });
+    root(t.h).querySelector<HTMLElement>('.accept')!.focus();
+    await click(t, '.accept');
+    await click(t, 'app-confirm-dialog .confirm', true);
+    t.trades.emitTrade({ ...ac2(), status: 'accepted', awaiting: null, closedAt: 3_000, history: [...ac2().history, { revision: 1, by: 'uB', action: 'accepted', at: 3_000 }] });
+    await settle(t.h);
+    expect(root(t.h).querySelector('.trade-bar')).toBeNull();
+    expect(document.activeElement).toBe(root(t.h).querySelector('h1'));
+  });
+
+  it('TRADE-005 (H-1882) a cold cache: loading, never "Trade not found"; the failure banner with Try again; the server\'s answer shows the trade and focus goes to the h1', async () => {
+    const t = await open(ac2(), 'uB', {
+      prepare: ({ trades }) => {
+        trades.stored.clear();
+        trades.tradeAnswer = 'cache';
+      },
+    });
+    expect(txt(root(t.h).querySelector('.loading'))).toBe('Loading…');
+    expect(txt(root(t.h))).not.toContain('Trade not found');
+    t.trades.tradeListeners[0].error();
+    await settle(t.h);
+    const button = root(t.h).querySelector<HTMLElement>('.load-failed button')!;
+    expect(root(t.h).querySelector('.load-failed')!.getAttribute('role')).toBe('alert');
+    button.focus();
+    button.click();
+    await settle(t.h);
+    expect(document.activeElement).toBe(button); // FRND-074 (c): it stays while Try again runs
+    t.trades.emitTrade(ac2());
+    await settle(t.h);
+    expect(root(t.h).querySelector('.load-failed')).toBeNull();
+    expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
+    expect(document.activeElement).toBe(root(t.h).querySelector('h1'));
+  });
+
+  it('FRND-074 (a) (H-1882) offline before the trade was ever loaded: the block "Offline."', async () => {
+    const t = await open(ac2(), 'uB', { prepare: ({ trades }) => void (trades.tradeAnswer = 'none') });
+    t.sync.online.set(false);
+    await settle(t.h);
+    expect(txt(root(t.h).querySelector('app-empty-state h2'))).toBe('Offline.');
+    expect(root(t.h).querySelectorAll('h1')).toHaveLength(1);
   });
 
   it('TRADE-115 the friendship ends: "You\'re no longer friends with Ari."', async () => {
     const t = await open(ac2(), 'uB');
     t.trades.emitTrade({ ...ac2(), status: 'cancelled', cancelReason: 'unfriended', awaiting: null, history: [...ac2().history, { revision: 1, by: 'system', action: 'cancelled', at: 2_000, reason: 'unfriended' }] });
     await settle(t.h);
-    expect(txt(root(t.h).querySelector('.live-alert'))).toBe("You're no longer friends with Ari.");
+    expect(txt(root(t.h).querySelector('.live-alert p'))).toBe("You're no longer friends with Ari.");
+    expect(txt(root(t.h).querySelector('.trade-meta .status .t'))).toBe("Cancelled: you're no longer friends");
   });
 
   it('TRADE-115 my own action is no alert: after Decline the page shows the closed trade', async () => {
@@ -482,12 +568,12 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(root(t.h).querySelector('.bar-actions .counter')!.classList).not.toContain('danger-text');
   });
 
-  it('TRADE-005 / TRADE-060 (4) / T15 /friends/trades/<id> for a trade I can\'t read: the h1 "Trade not found" with Back to Trades only (no "Trades" h1, no message, no back link)', async () => {
+  it('TRADE-005 / TRADE-060 (4) / T15 /friends/trades/<id> for a trade I can\'t read: the back link, and the block with the h1 "Trade not found" and Back to Trades (no "Trades" h1, no message; FRND-074 (a))', async () => {
     const t = await openTrade('/friends/trades/missing', { me: 'uA' });
     const h1s = Array.from(root(t.h).querySelectorAll('h1'));
     expect(h1s.map(txt)).toEqual(['Trade not found']);
-    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Back to Trades']);
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'Back to Trades']);
+    expect(txt(root(t.h).querySelector('app-empty-state h1'))).toBe('Trade not found');
     expect(txt(root(t.h))).not.toContain('It may have been cancelled.');
-    expect(root(t.h).querySelector('app-back-link')).toBeNull();
   });
 });

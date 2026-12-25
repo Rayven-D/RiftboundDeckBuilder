@@ -120,7 +120,72 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     remote.emitFriends([]);
     await update(fixture);
     expect(el.querySelector('#requests-heading')).toBeNull();
-    expect(text(el.querySelector('.empty-line'))).toBe('No friends yet.');
+    const block = el.querySelector('app-empty-state')!;
+    expect(text(block.querySelector('h2'))).toBe('No friends yet.');
+    expect(Array.from(block.querySelectorAll('button')).map(text)).toEqual(['Add friend']); // FRND-074 (a)
+  });
+
+  it('FRND-021 (a), (b) / AC 34 (H-1882) an empty answer from the cache: the placeholders stay, never "No friends yet."', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([], false);
+    remote.emitOutgoing([], false);
+    remote.emitFriends([], false);
+    await update(fixture);
+    expect(el.textContent).not.toContain('No friends yet.');
+    expect(el.querySelector('.skeleton-delayed')).not.toBeNull();
+    expect(el.querySelector('.load-failed')).toBeNull();
+  });
+
+  it('FRND-021 (c), (d) / AC 34 (H-1882) the list fails: the banner with Try again; a later answer shows the list and takes the banner away', async () => {
+    const { fixture, el } = await render();
+    // The 10 s limit sets the same state: listener-state.spec.ts.
+    remote.friendLists[0].error();
+    await update(fixture);
+    const banner = el.querySelector('.load-failed')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(text(banner.querySelector('p'))).toBe("Couldn't load your friends. Check your connection and try again.");
+    expect(text(banner.querySelector('button'))).toBe('Try again');
+    expect(el.querySelector('.skeleton-delayed')).toBeNull();
+    expect(el.textContent).not.toContain('No friends yet.');
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    expect(el.querySelector('.load-failed')).toBeNull();
+    expect(el.querySelectorAll('[data-list="friends"] > li')).toHaveLength(1);
+  });
+
+  it('FRND-074 (c) / AC 39 (H-1887) Try again keeps focus while it runs; once the list is there, focus is on the h1', async () => {
+    const { fixture, el } = await render();
+    remote.friendLists[0].error();
+    await update(fixture);
+    const button = el.querySelector<HTMLElement>('.load-failed button')!;
+    button.focus();
+    button.click();
+    await update(fixture);
+    expect(document.activeElement).toBe(button);
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([]);
+    await update(fixture);
+    expect(el.querySelector('.load-failed')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('h1'));
+  });
+
+  it('FRND-021 (e) / AC 34 (H-1882) offline: "You\'re offline." with the last known list; with nothing known the block "Offline."', async () => {
+    const { fixture, el } = await render();
+    sync.online.set(false);
+    await update(fixture);
+    expect(text(el.querySelector('app-empty-state h2'))).toBe('Offline.');
+    expect(el.querySelector('.offline-alert, .load-failed, .skeleton-delayed')).toBeNull();
+    expect(el.textContent).not.toContain('No friends yet.');
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }], false);
+    await update(fixture);
+    const banner = el.querySelector('.offline-alert')!;
+    expect(banner.getAttribute('role')).toBe('status');
+    expect(text(banner)).toBe("You're offline.");
+    expect(el.querySelectorAll('[data-list="friends"] > li')).toHaveLength(1);
+    expect(el.querySelector('app-empty-state')).toBeNull();
   });
 
   it('FRND-005 (d) / FRND-021 friends sorted by name, each with a ⋮ "More for {name}"', async () => {

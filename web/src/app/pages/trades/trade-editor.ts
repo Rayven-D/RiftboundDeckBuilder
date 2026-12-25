@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -16,7 +16,9 @@ import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
+import { ListenerState } from '../../core/friends/listener-state';
 import { BackLink } from '../../shared/back-link';
+import { Banner } from '../../shared/banner';
 import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
 import { CardArt } from '../../shared/deck/card-art';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -26,6 +28,7 @@ import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
+import { focusLandedHeading, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   addCopy,
@@ -104,7 +107,7 @@ interface EditorLine {
 @Component({
   selector: 'app-trade-editor',
   providers: [TradeCards],
-  imports: [BackLink, CardArt, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, Banner, CardArt, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
   templateUrl: './trade-editor.html',
   styleUrl: './trade-page.scss',
 })
@@ -121,6 +124,8 @@ export class TradeEditorPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly text = TRADE_TEXT;
   protected readonly standInText = STAND_IN_LINE_TEXT;
@@ -137,6 +142,12 @@ export class TradeEditorPage {
 
   /** Counter: the trade as it stands (undefined while loading, null when it can't be read). */
   protected readonly trade = signal<TradeRow | null | undefined>(undefined);
+  /** H-1882: what the listener has told us; a trade the cache doesn't hold isn't "Trade not found". */
+  private readonly load = new ListenerState(this.sync.online);
+  private readonly retries = signal(0);
+  protected readonly failedBanner = computed(
+    () => this.sync.online() && this.mode() === 'counter' && this.trade() === undefined && this.load.failed(),
+  );
   /** TRADE-115: what changed under the screen (actions become `aria-disabled`). */
   protected readonly change = signal<{ text: string; showIt: boolean } | null>(null);
 
@@ -213,15 +224,23 @@ export class TradeEditorPage {
       if (!this.gate.open() || !this.me() || !uid) return;
       untracked(() => void this.views.open(uid));
     });
-    // Counter: load and watch the trade (TRADE-115).
+    headingAfterBanner('.load-failed', this.failedBanner);
+    // Counter: load and watch the trade (TRADE-115). The same trade again is Try again (H-1882).
+    let watched = '';
     effect((onCleanup) => {
-      const id = this.tradeId();
-      if (this.mode() !== 'counter' || !id || !this.gate.open() || !this.me()) return;
+      const id = this.mode() === 'counter' && this.gate.open() && this.me() ? (this.tradeId() ?? '') : '';
+      this.retries();
+      const again = id === watched;
+      watched = id;
+      if (!id) return this.load.stop();
+      if (again) this.load.restart();
+      else this.load.start();
       let first = true;
       onCleanup(
         this.trades.watch(
           id,
-          (row) => {
+          (row, fromServer) => {
+            if (!this.load.accept(row ? 1 : 0, fromServer)) return;
             if (first) {
               first = false;
               this.trade.set(row);
@@ -233,7 +252,7 @@ export class TradeEditorPage {
               if (c) this.change.set(c);
             }
           },
-          () => this.trade.set(untracked(() => this.trade()) ?? null),
+          () => this.load.fail(),
         ),
       );
     });
@@ -355,9 +374,23 @@ export class TradeEditorPage {
     this.draft.update((d) => setCount(d, side, l.line.cardKey, l.line.copyKey, l.line.count + by, Math.max(l.max, l.line.count)));
   }
 
-  protected remove(side: Side, l: EditorLine): void {
+  /** TRADE-013 (H-1889): focus goes to the next line's Remove, else the previous one's, else that column's Add button. */
+  protected remove(side: Side, l: EditorLine, index: number): void {
     if (this.blocked()) return;
     this.draft.update((d) => removeLine(d, side, l.line.cardKey, l.line.copyKey));
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const buttons = root.querySelectorAll<HTMLElement>(`.lines[data-side="${side}"] .remove`);
+        const target = buttons[index] ?? buttons[index - 1] ?? root.querySelector<HTMLElement>(`.add-cards[data-side="${side}"]`);
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected retry(): void {
+    if (!this.load.retrying()) this.retries.update((n) => n + 1);
   }
 
   protected atMax(l: EditorLine): boolean {
@@ -472,8 +505,8 @@ export class TradeEditorPage {
     const n = this.snackBar.open(notice, TRADE_TEXT.view, noticeOptions('success'));
     n.onAction().subscribe(() => void this.router.navigate(['/friends', 'trades', id]));
     await this.router.navigate(['/friends', 'trades']);
-    // Brief §7.4: focus moves to the h1 of the page you land on.
-    document.querySelector<HTMLElement>('main h1, h1')?.focus();
+    // TRADE-015 (H-1889): focus moves to the h1 of the page you land on, once it is there.
+    focusLandedHeading(this.host.nativeElement);
   }
 
   private sentId = '';
