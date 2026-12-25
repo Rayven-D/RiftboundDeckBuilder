@@ -80,6 +80,7 @@ put it next to the code that uses it, and note the choice in your summary.
   the changed files and whatever uses them. Fix those before you start a full run; long browser runs come last.
 - Before you finish, run lint, build and tests for every package you touched (`web/`,
   `services/`) and report the real results. Never say a check passed without running it.
+- Full unit run in `web/`: always `npm test`, never `ng test` alone, which leaves out the speed tests (`*.timing.spec.ts`).
 - Then run `node brain/Agents/scripts/precheck.js <your item IDs>`: fix every FAIL, and fix each WARN or explain it in one
   line. A FAIL that needs a spec edit goes to the board for `spec-writer`.
 - Don't touch specs, research notes or ADRs beyond proposing a new ADR. Spec questions go to
