@@ -18,7 +18,7 @@ import { SyncService } from '../core/sync/sync.service';
 import { provideOpenGate } from '../core/sync/testing/open-gate';
 import { withStandIns } from '../shared/cards/stand-ins';
 import { APHELIOS, JARVAN, catalogWith, listDoc, riotPrinting } from '../shared/cards/testing/stand-in-fixtures';
-import { KENNEN, ionDeck } from '../shared/deck-detail/copies-fixtures';
+import { KENNEN, ionDeck, ionFolders } from '../shared/deck-detail/copies-fixtures';
 
 const ID = 'RAD-179*/167';
 const T0 = '2026-12-25T10:00:00.000Z';
@@ -39,6 +39,7 @@ const DOC = {
 async function pageText(url: string, seed: (raw: BrowserStores['raw']) => Promise<void>): Promise<string> {
   const stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   await stores.raw.collection.save({ schemaVersion: 1, updatedAt: T0, catalogVersion: 'test', cards: { [APHELIOS]: { quantity: 1, byPrinting: { [ID]: 1 } } } });
+  await stores.raw.folders.save(ionFolders({})); // decks hold copies only in a migrated account (COPY-090)
   await seed(stores.raw);
   const load = async (): Promise<CatalogResult> => ({ status: 'ok', catalog });
   const kept = new Map<string, string>();
