@@ -77,3 +77,21 @@ Four fresh reviewers read the branch: code, accessibility, older browser tests, 
 - **Known, stays (SYM-025):** in card text the Order (2.05) and Body (2.99) runes and parts of the rainbow (yellow 1.79, green 2.99 on white) are under 3:1. White on the four tags is 4.63 or more.
 - **On purpose:** inside a tag, wide runes (Fury, Body, Order) are shorter than the circle beside them, so they don't look bigger than the others.
 - **No test:** a friend's Wishlist reminder drawing `[C]` by the open card; forced colors in filters and chips; dark theme symbols on paper; a real screen reader.
+
+## Proof for try 2 (author, 2026-12-24)
+Everything marked "not run yet" above has now run. The numbers were checked against the raw reports.
+
+| What | Result | Where |
+|---|---|---|
+| Lint, build, full unit at `cfc87f5b` | clean; first download 580.00 kB; 4,321 of 4,321 | GitHub run 51724730794 |
+| Emulator tests at `cfc87f5b` | 42 of 42 | same run |
+| Browser tests at `cfc87f5b` | 418 passed, 1 skipped, 4 failed: two A17 tests (test fault, fixed in `bd076d12`); `cold-load:30` and `bulk-tags:144` act too early, not from these items (H-1750) | same run |
+| Changed browser tests at `bfe1e0b8` | `card-symbols-h1792` 70 of 70 (14 tests, 5 times); `collection-price-h1733` 8 of 8 | GitHub run 51729365056 |
+| Comma test, negative check | a real space after a tag, and one inside a tag, each fail it | laptop, `cfc87f5b` |
+| Switch off against `88864612` | 110 of 110 pictures identical, no pixel difference allowed: page, menus or sheet, chips and the Card facts lines of 7 cards, 1440 and 390, both themes | laptop, development builds |
+| Switch on | 50 pictures; the author looked at 11 | laptop |
+
+- Outside `brain/`, `bfe1e0b8` differs from `cfc87f5b` only in those two browser test files.
+- The A17 test measured joined tags across two lines, because the hidden space between them may break the line on purpose. In the close-up they sit side by side, 3 to 4 pixels between the full colors (2 px plus a blended edge pixel on each side).
+- No logo in the 16 drawings on the styleguide picture (author's look, SYM-033).
+- The 14 camera test files and `prices-h1513` last ran at `dcff82f3` (GitHub run 51722383451): 396 passed, 1 skipped, 1 failed. The failure is `camera-scan-low-confidence-h1710:58` (390): the picker opened after 0.86 s instead of 2.5 s. These items don't touch the scanner's files. Since that run, the only app change outside tests is 4 lines in `collection-page.ts` (H-1733).
