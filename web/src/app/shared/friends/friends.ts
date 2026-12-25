@@ -81,15 +81,16 @@ export const FRIENDS_TEXT = {
   cancelRequest: 'Cancel request',
   friends: 'Friends',
   empty: 'No friends yet.', // F3 (H-1423)
+  /** FRND-075 (f): read out while the list loads, not shown. */
+  loading: 'Loading your friends…',
   /** FRND-021 (e): offline with nothing known. */
   offline: 'Offline.',
-  view: 'View',
-  /** H-1890: the accessible name of a row's View link (it starts with the visible word). */
+  /** FRND-075 (d): the accessible name of a tile's link. */
   viewName: (name: string) => `View ${name}`,
   trade: 'Trade',
   removeFriend: 'Remove friend',
   more: (name: string) => `More for ${name}`,
-  // FRND-005 (f) (H-1125): the chip on a friend's row for trades waiting for you.
+  // FRND-005 (f) (H-1125): the chip on a friend's tile for trades waiting for you.
   tradeWaiting: (n: number) => (n === 1 ? 'Trade waiting for you' : `${n} trades waiting for you`),
   tradeWaitingName: (n: number, name: string) =>
     n === 1 ? `Trade waiting for you from ${name}` : `${n} trades waiting for you from ${name}`,

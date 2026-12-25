@@ -1,0 +1,104 @@
+// H-1883 (Brief H-1883 §1.1): the friend and trade tiles share the Decks grid and frame (`shared/deck/deck-tile.ts`).
+
+@mixin grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--deck-tile-min), 100%), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (max-width: 40rem) {
+    gap: var(--space-3);
+  }
+}
+
+@mixin frame {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-rest);
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--color-border-strong);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    padding: var(--space-3);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+// The tile's one link covers the tile. Its focus ring is drawn on the cover, inside the edge: the tile's paint
+// containment (content-visibility) would clip a ring outside it. No transform on the link itself (`.button` steps up on
+// hover): it would shrink the cover to the link while the pointer is on it.
+@mixin whole-tile-link {
+  position: static;
+  transform: none !important;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--radius-lg) - 1px);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+}
+
+// A control of its own on the tile, above the link's cover.
+@mixin above-link {
+  position: relative;
+  z-index: 1;
+}
+
+// Links in the button row: 44 px on touch and phones, 40 px with a mouse, as the Material buttons beside them.
+@mixin tile-button {
+  font-size: var(--font-size-sm);
+
+  @media (min-width: 40.01rem) and (pointer: fine) {
+    min-height: 40px;
+  }
+}
+
+// The friend tile's picture slot: three places, each `--step` further right.
+@mixin picture-slot {
+  --thumb-w: 56px;
+  --step: 16px;
+
+  @media (min-width: 40.01rem) {
+    --thumb-w: 64px;
+    --step: 20px;
+  }
+}
+
+@mixin row-error {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+
+  app-icon {
+    flex: none;
+    margin-top: 0.15em;
+  }
+}

@@ -303,11 +303,12 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
 
   // A opens B's pages (FRND-025, FRND-058): read-only header; the card, the deck and the wish are there.
   await openFriends(a);
-  await a.locator('[data-list="friends"] li', { hasText: B.name }).getByRole('link', { name: 'View' }).click();
+  await a.locator('[data-list="friends"] li', { hasText: B.name }).getByRole('link', { name: `View ${B.name}`, exact: true }).click();
   await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
   await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
   await expect(a.locator('.read-only')).toHaveText('Read-only'); // F7 (H-1423): the chip and Refresh only
-  await expect(a.getByRole('button', { name: `Refresh ${B.name}'s cards` })).toBeVisible(); // FRND-069
+  // FRND-077 (c): the page shows the view B's tile loaded when they became friends, before B's wish; Refresh (FRND-069).
+  await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
   const search = a.getByRole('searchbox', { name: 'Search', exact: true });
   await search.fill(HIDE.name);
   await expect(tileOf(a, HIDE).first()).toBeVisible();
@@ -467,13 +468,14 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await a.locator('app-deck-tile a').first().click();
     await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/decks/[^/]+$`));
     const deckUrl = a.url();
-    const cards = a.locator('button.card-press');
+    const cards = a.locator('app-deck-card-tile button');
     await expect(cards.first()).toBeVisible();
     n0 = calls.length;
     const cardLabels = await cards.evaluateAll((bs) => bs.slice(0, 2).map((x) => x.getAttribute('aria-label') ?? ''));
     const tileState = await cards.first().locator('app-card-art .art').evaluate((x) => [...x.classList].find((c) => /^art--/.test(c) && c !== 'art--landscape'));
     await cards.first().click();
-    dlg = a.locator('app-deck-card-dialog');
+    // FRND-073 (d): the side panel from 64rem, the sheet below.
+    dlg = a.locator(phone ? 'app-deck-card-dialog' : '.panel');
     await expectTitle(dlg, cardLabels[0]);
     await expectFullArt(dlg);
     await expect(dlg.locator('.lead').first()).toContainText(/\d+ of \d+ available/);
@@ -484,19 +486,21 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await expect(dlg.locator('a[href^="/collection"]')).toHaveCount(0);
     // The tile behind keeps its own state.
     expect(await cards.first().locator('app-card-art .art').evaluate((x) => [...x.classList].find((c) => /^art--/.test(c) && c !== 'art--landscape'))).toBe(tileState);
-    await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
-    await stepButton(dlg, phone, 'Next card').click();
-    await expectTitle(dlg, cardLabels[1]);
-    await expectFullArt(dlg);
     if (phone) {
+      await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
+      await stepButton(dlg, phone, 'Next card').click();
+      await expectTitle(dlg, cardLabels[1]);
+      await expectFullArt(dlg);
       // Back closes the sheet and stays on the deck page.
       await a.goBack();
       await expect(dlg).toHaveCount(0);
       expect(a.url()).toBe(deckUrl);
     } else {
-      await a.keyboard.press('Escape');
-      await expect(dlg).toHaveCount(0);
-      await expect(cards.nth(1)).toBeFocused();
+      await cards.nth(1).click();
+      await expectTitle(dlg, cardLabels[1]);
+      await expectFullArt(dlg);
+      await expect(a.getByRole('dialog')).toHaveCount(0);
+      await expect(cards.nth(1)).toHaveAttribute('aria-current', 'true');
     }
     expect(calls.length).toBe(n0);
 

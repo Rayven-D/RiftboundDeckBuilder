@@ -119,6 +119,10 @@ export const TRADE_TEXT = {
   groupWaitingForFriends: 'Waiting for friends',
   groupHistory: 'History',
   noTrades: 'No trades yet',
+  /** TRADE-111a (f): read out while the tab loads, not shown. */
+  loading: 'Loading your trades…',
+  /** TRADE-111a (d): after the pictured cards' names, heard only. */
+  andMore: (n: number) => `and ${n} more`,
   review: 'Review',
   showOlder: 'Show older trades',
   // Filter by friend (TRADE-111 v0.1.13, H-1125)

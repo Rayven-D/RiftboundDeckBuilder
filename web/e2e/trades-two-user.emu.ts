@@ -335,8 +335,8 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(notice(b)).toContainText(`Trade sent to ${A.name}.`);
-  // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's row shows "Trade waiting for you" linking to the trade;
-  // at 1440 an outlined chip after the name, at 390 the row's muted second line (no border) under the name.
+  // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's tile shows "Trade waiting for you" linking to the trade,
+  // on its own line under the name: at 1440 an outlined chip, at 390 muted text with no border.
   const tradeId = (await (await fetch(`${FIRESTORE}:runQuery`, {
     method: 'POST',
     headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
@@ -363,13 +363,12 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     });
     if (width === 1440) {
       expect(look.border).toBe('1px'); // outlined
-      expect(chipBox.y).toBeLessThan(nameBox.y + nameBox.height); // same line as the name
-      expect(chipBox.x).toBeGreaterThan(nameBox.x + nameBox.width - 1);
     } else {
       expect(look.border).toBe('0px');
-      expect(look.color).toBe(look.mutedRgb); // muted second line
-      expect(chipBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
+      expect(look.color).toBe(look.mutedRgb);
+      expect(chipBox.height).toBeGreaterThanOrEqual(44);
     }
+    expect(chipBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
     await shot(a, `h1125-chip-${width}`);
   }
   await a.setViewportSize({ width: 1440, height: 900 });
@@ -425,7 +424,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     await expectIconsAligned([
       ['Add friend', a.getByRole('button', { name: 'Add friend' }).first()],
       ['Copy', a.locator('.your-name .copy')],
-      ['row Trade', a.locator('[data-list="friends"] li a.trade')],
+      ['tile Trade', a.locator('[data-list="friends"] li a.trade')],
     ]);
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(a, theme);
@@ -434,7 +433,10 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
       await shot(a, `h909-friends-${width}-${theme}`);
     }
     // A friend's Collection: Trade with, the sub-nav track, Ask for this card in the card dialog.
-    await a.locator('[data-list="friends"] li').getByRole('link', { name: 'View' }).click();
+    // FRND-075 (d) / AC 40: a tap on the pictures opens the friend, as anywhere on the tile but its controls.
+    await expect(a.locator('[data-list="friends"] li').getByRole('link', { name: `View ${B.name}`, exact: true })).toHaveCount(1);
+    await a.locator('[data-list="friends"] li').first().click({ position: { x: 40, y: 40 } });
+    await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
     if (wide) await expectIconsAligned([[`Trade with ${B.name}`, a.getByRole('link', { name: `Trade with ${B.name}` })]]);
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(a, theme);
@@ -454,7 +456,8 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     await a.locator('.friend-tab', { hasText: 'Decks' }).click();
     await a.locator('app-deck-tile a').first().click();
     await expect(a.locator('.friend-tabs')).toHaveCount(0);
-    await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
+    await expect(a.getByRole('heading', { level: 1 })).toHaveCount(1); // FRND-073 (a): the deck's name, no friend header
+    await expect(a.getByRole('link', { name: `Back to ${B.name}'s decks` })).toBeVisible();
     await expect(a.getByRole('link', { name: `Trade with ${B.name}` })).toBeAttached();
     const title = (await a.locator('.deck-name').boundingBox())!;
     if (wide) expect(title.y).toBeLessThanOrEqual(300);
@@ -483,7 +486,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   // A: the trade waits for A (TRADE-110 / 111) → Review → Counter (TRADE-019: A becomes the proposer).
   await a.getByRole('link', { name: 'Friends' }).first().click();
   await a.locator('.friends-tab', { hasText: 'Trades' }).click();
-  await a.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ }).click();
+  // TRADE-111a (d) / AC 36: a tap anywhere on the tile opens the trade.
+  await expect(a.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ })).toHaveCount(1);
+  await a.locator('[data-list="trades-you"] > li').first().click({ position: { x: 40, y: 90 } });
   await expect(a.getByRole('heading', { level: 1 })).toHaveText(`Trade from ${B.name}`);
   // H-912: "Waiting for you" once (the meta line); the bar shows the totals from A's side, at 1440 and 390.
   await expect(a.locator('.trade-meta .status')).toHaveText('Waiting for you');

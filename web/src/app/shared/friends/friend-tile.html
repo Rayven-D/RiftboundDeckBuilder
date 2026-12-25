@@ -1,0 +1,60 @@
+<!-- SPEC-018 FRND-075, FRND-076 (H-1883). Layout: Brief H-1883 §1.2. -->
+<div class="pictures" aria-hidden="true">
+  @for (p of pictures(); track p.cardKey) {
+    <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" />
+  } @empty {
+    <span class="letter">{{ initial() }}</span>
+  }
+</div>
+<div class="body">
+  <a
+    class="name"
+    [routerLink]="['/friends', friend().uid, 'collection']"
+    [attr.aria-label]="text.viewName(friend().username)"
+    [attr.aria-describedby]="counts().length ? countsId : null"
+    ><span class="name-text">{{ friend().username }}</span></a
+  >
+  <p class="counts fact-row" [id]="countsId">
+    @for (c of counts(); track $index; let last = $last) {
+      <span>{{ c }}@if (!last) {<span class="visually-hidden sr-zero">, </span>}</span>
+    }
+  </p>
+  @if (waiting(); as w) {
+    <!-- FRND-005 (f) (H-1125): an outlined chip; on phones muted text. -->
+    <a
+      class="trade-chip"
+      [routerLink]="w.link"
+      [queryParams]="w.query"
+      [attr.aria-label]="text.tradeWaitingName(w.count, friend().username)"
+      ><app-icon name="swap_horiz" />{{ text.tradeWaiting(w.count) }}</a
+    >
+  }
+  <div class="actions">
+    <!-- SPEC-019 TRADE-004 (a) (H-834): an empty new trade with this friend. -->
+    <a
+      class="button button--outlined trade"
+      [routerLink]="['/friends', 'trades', 'new']"
+      [queryParams]="{ with: friend().uid }"
+      [attr.aria-label]="'Trade with ' + friend().username"
+      ><app-icon name="swap_horiz" />{{ text.trade }}</a
+    >
+    <button
+      matIconButton
+      type="button"
+      class="more"
+      data-action="more"
+      [disabled]="busy()"
+      disabledInteractive
+      [attr.aria-label]="text.more(friend().username)"
+      [matMenuTriggerFor]="menu"
+    >
+      <app-icon name="more_vert" />
+    </button>
+    <mat-menu #menu="matMenu" xPosition="before">
+      <button mat-menu-item type="button" [disabled]="!online()" (click)="remove.emit()">{{ text.removeFriend }}</button>
+    </mat-menu>
+  </div>
+</div>
+@if (error(); as e) {
+  <p class="row-error" role="alert"><app-icon name="error" />{{ e }}</p>
+}

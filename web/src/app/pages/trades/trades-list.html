@@ -1,4 +1,5 @@
-<!-- SPEC-019 TRADE-111 (H-834). Layout: Brief H-830 §4.5, §9; strings: the spec. -->
+<!-- SPEC-019 TRADE-111, TRADE-111a (H-834, H-1883). Layout: Brief H-1883 §1.5; strings: the spec. -->
+<p class="visually-hidden loading-text" role="status">{{ loading() ? text.loading : '' }}</p>
 @if (!sync.online() && !offlineUnknown()) {
   <app-banner class="offline-alert" kind="warning" role="status" [text]="text.offline" />
 }
@@ -17,10 +18,10 @@
 }
 
 @if (loading()) {
-  <div class="panel skeleton-delayed" aria-hidden="true">
+  <div class="tiles skeleton-delayed" aria-hidden="true">
     @for (n of [1, 2, 3]; track n) {
-      <div class="row skeleton-row">
-        <span class="avatar skeleton-block"></span>
+      <div class="skeleton-tile">
+        <span class="skeleton-block picture"></span>
         <span class="skeleton-bars"><span class="skeleton-block bar"></span><span class="skeleton-block bar short"></span></span>
       </div>
     }
@@ -34,34 +35,60 @@
   <!-- T9 (H-1423): the heading only. -->
   <app-empty-state [heading]="text.noTrades" />
 } @else {
-  @if (waitingForYou().length) {
-    <section class="friends-section" aria-labelledby="trades-you-heading">
-      <h2 id="trades-you-heading" tabindex="-1">{{ text.groupWaitingForYou }}</h2>
-      <div class="panel">
-        <ul class="rows" data-list="trades-you">
-          @for (r of waitingForYou(); track r.id) {
-            <li class="row trade-row">
-              <ng-container *ngTemplateOutlet="who; context: { r }" />
-              <span class="actions">
-                <a matButton="filled" class="review" [routerLink]="['/friends', 'trades', r.id]" [attr.aria-label]="text.review + ' ' + r.name + '’s trade'">{{ text.review }}</a>
-              </span>
-            </li>
-          }
-        </ul>
-      </div>
-    </section>
-  }
-
-  @if (waitingForFriends().length) {
-    <section class="friends-section" aria-labelledby="trades-friends-heading">
-      <h2 id="trades-friends-heading" tabindex="-1">{{ text.groupWaitingForFriends }}</h2>
-      <div class="panel">
-        <ul class="rows" data-list="trades-friends">
-          @for (r of waitingForFriends(); track r.id) {
-            <li class="row trade-row">
-              <ng-container *ngTemplateOutlet="who; context: { r }" />
-              <span class="actions">
-                <a class="button button--outlined view" [routerLink]="['/friends', 'trades', r.id]" [attr.aria-label]="text.view + ' the trade with ' + r.name">{{ text.view }}</a>
+  @for (g of groups(); track g.id) {
+    <section class="friends-section" [attr.aria-labelledby]="'trades-' + g.id + '-heading'">
+      <h2 [id]="'trades-' + g.id + '-heading'" tabindex="-1">{{ g.heading }}</h2>
+      <ul class="tiles" [attr.data-list]="'trades-' + g.id">
+        @for (r of g.rows; track r.id) {
+          @let id = 'trade-' + r.id;
+          @let link = ['/friends', 'trades', r.id];
+          @let viewName = text.view + ' the trade with ' + r.name;
+          <!-- TRADE-111a (d): the tile's one link, described by the chips, the time and both sides (and the name, when it
+               isn't the link itself). Hidden commas for the spoken text. -->
+          @let details = id + '-chips ' + id + '-time ' + id + '-sides';
+          <li class="tile lift">
+            <div class="head">
+              <span class="name" [id]="id + '-name'"
+                >@if (r.status) {<a class="who-name open" [routerLink]="link" [attr.aria-label]="viewName" [attr.aria-describedby]="details">{{ r.name }}</a>} @else {<span class="who-name">{{ r.name }}</span>}<span class="visually-hidden sr-zero">, </span></span
+              >
+              <span class="row-time" [id]="id + '-time'"
+                ><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time><span class="visually-hidden sr-zero">, </span></span
+              >
+            </div>
+            <p class="chips chip-row" [id]="id + '-chips'"
+              >@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" [lead]="false" />} @else {<app-meta-chip class="round" [text]="r.round" [lead]="false" />}<span class="visually-hidden sr-zero">, </span
+              >@if (r.kind) {<app-meta-chip class="kind" [text]="r.kind" [lead]="false" /><span class="visually-hidden sr-zero">, </span>}</p
+            >
+            <div class="sides" [id]="id + '-sides'">
+              @for (s of r.sides; track $index; let first = $first) {
+                <div class="side">
+                  <p class="side-label">@if (!first) {<span class="visually-hidden sr-zero">, </span>}{{ s.label }}<span class="visually-hidden sr-zero">{{ s.spoken }}</span></p>
+                  @if (s.pictures.length) {
+                    <div class="pictures" aria-hidden="true">
+                      @for (p of s.pictures; track p.id) {
+                        @if (cardsReady()) {
+                          <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" [landscape]="p.landscape" />
+                        } @else {
+                          <span class="thumb-box"></span>
+                        }
+                      }
+                      @if (s.more > 0) {
+                        <span class="more-copies">+{{ s.more }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <p class="nothing"><app-icon name="redeem" />{{ text.nothing }}</p>
+                  }
+                </div>
+              }
+            </div>
+            @if (g.id === 'you') {
+              <div class="actions">
+                <a class="button open review" [routerLink]="link" [attr.aria-label]="text.review + ' ' + r.name + '’s trade'" [attr.aria-describedby]="id + '-name ' + details">{{ text.review }}</a>
+              </div>
+            } @else if (g.id === 'friends') {
+              <div class="actions">
+                <a class="button button--outlined open view" [routerLink]="link" [attr.aria-label]="viewName" [attr.aria-describedby]="id + '-name ' + details">{{ text.view }}</a>
                 <button
                   matButton
                   type="button"
@@ -72,32 +99,15 @@
                 >
                   {{ text.cancelTrade }}
                 </button>
-              </span>
-              @if (rowError()?.id === r.id) {
-                <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
-              }
-            </li>
-          }
-        </ul>
-      </div>
-    </section>
-  }
-
-  @if (history().length) {
-    <section class="friends-section" aria-labelledby="trades-history-heading">
-      <h2 id="trades-history-heading" tabindex="-1">{{ text.groupHistory }}</h2>
-      <div class="panel">
-        <ul class="rows" data-list="trades-history">
-          @for (r of history(); track r.id) {
-            <li class="row trade-row history-row">
-              <a class="row-link" [routerLink]="['/friends', 'trades', r.id]">
-                <ng-container *ngTemplateOutlet="who; context: { r }" />
-              </a>
-            </li>
-          }
-        </ul>
-      </div>
-      @if (hasOlder()) {
+              </div>
+            }
+            @if (rowError()?.id === r.id) {
+              <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
+            }
+          </li>
+        }
+      </ul>
+      @if (g.id === 'history' && hasOlder()) {
         <button matButton="outlined" type="button" class="show-older" [attr.aria-busy]="loadingOlder() ? 'true' : null" (click)="loadHistory()">
           {{ text.showOlder }}
         </button>
@@ -105,21 +115,3 @@
     </section>
   }
 }
-
-<ng-template #who let-r="r">
-  <span class="avatar" aria-hidden="true">{{ r.initial }}</span>
-  <span class="who">
-    <!-- TRADE-111 v0.1.19 (H-1212, idea B B3 + B2): the name bold with a status or round chip, the time muted at the
-         top right; at 390 the chip wraps whole under the name. No "·". -->
-    <span class="name"
-      ><span class="name-group chip-row"
-        ><span class="who-name">{{ r.name }}</span
-        ><span class="visually-hidden sr-zero">, </span>@if (r.status) {<app-meta-chip class="closed-status" [icon]="r.status.icon" [text]="r.status.text" [lead]="false" />} @else {<app-meta-chip class="round" [text]="r.round" [lead]="false" />}<span class="visually-hidden sr-zero">, </span></span
-      ><span class="row-time"><time [attr.datetime]="r.iso" [attr.title]="r.full">{{ r.time }}</time><span class="visually-hidden sr-zero">, </span></span></span
-    >
-    <span class="line summary"
-      >@for (it of r.summary.items; track $index; let last = $last) {<span>{{ it }}@if (!last || r.summary.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (r.summary.chip) {<app-meta-chip [text]="r.summary.chip" [lead]="false" />}</span
-    >
-    <!-- Friends finding 7 / FRND-C14 (H-1423): one chip per row, "Gift" or "One-sided"; no second One-sided tag. -->
-  </span>
-</ng-template>

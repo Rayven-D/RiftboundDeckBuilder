@@ -32,7 +32,8 @@ const type = (box: HTMLInputElement, value: string) => {
 };
 
 describe('DeckToolbar', () => {
-  beforeEach(() => vi.useFakeTimers());
+  // Only what the 150 ms wait uses: faking setInterval would stop jsdom's frame timer for later files (H-1014).
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => {
     vi.useRealTimers();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
