@@ -9,7 +9,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
 import type { TcgPriceDoc } from '@shared/tcg-prices';
@@ -564,5 +564,67 @@ describe('CollectionPage price in the URL and with prices off (H-1733)', () => {
   ])('COLL-142 (g) SPEC-007 AC 101: with %s as with the switch off', async (_, doc) => {
     const h = await setup('/collection?sort=price-asc&priceMin=1', { doc });
     nothingShown(h);
+  });
+});
+
+describe('H-1733 faults the browser tests found', () => {
+  it('the router reading the same address again (a dialog closed) keeps the tiles and the focus on one', async () => {
+    const h = await setup('/collection');
+    await sortBy(h, 'Price: low to high'); // mirrored in the address, so the router still holds /collection
+    const foil = tile(h, FOIL);
+    foil.focus();
+    expect(document.activeElement).toBe(foil);
+    await TestBed.inject(Router).navigateByUrl(url());
+    await settle(h);
+    expect(tile(h, FOIL)).toBe(foil);
+    expect(document.activeElement).toBe(foil);
+    expect(order(h)).toEqual(ASC);
+    // An address that says something else is still applied.
+    await TestBed.inject(Router).navigateByUrl('/collection?sort=price-desc&priceMin=1');
+    await settle(h);
+    expect(order(h)).toEqual([RUSH_T, ALT, FOIL]);
+  });
+
+  it('PRICE-131: an arrow key moves the Tab stop, tile and price link, at once, before the next render', async () => {
+    const h = await setup('/collection?sort=price-asc');
+    const tabindex = (id: string) => chip(h, id)!.getAttribute('tabindex');
+    tile(h, BASE).focus();
+    await settle(h);
+    expect([tabindex(BASE), tabindex(FOIL)]).toEqual([null, '-1']);
+    tile(h, BASE).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(tile(h, FOIL)); // nothing awaited: a Tab may follow at once
+    expect([tile(h, BASE).tabIndex, tile(h, FOIL).tabIndex]).toEqual([-1, 0]);
+    expect([tabindex(BASE), tabindex(FOIL)]).toEqual(['-1', null]);
+  });
+
+  it('COLL-142 (a): a tap on the bare track needs no click event; a swipe or a cancelled press changes nothing', async () => {
+    const h = await setup('/collection');
+    await openPanel(h);
+    const strip = q('app-price-slider .strip');
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 330, height: 44 }) as DOMRect; // 20 px a stop
+    const send = (type: string, x: number, target: HTMLElement = strip) =>
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 22, pointerId: 3, isPrimary: true, pointerType: 'touch' }));
+    const high = () => q('app-price-filter input[data-handle="high"]').getAttribute('aria-valuetext');
+    send('pointerdown', 215);
+    send('pointerup', 235); // moved 20 px
+    send('pointerdown', 215);
+    send('pointercancel', 215);
+    send('pointerup', 215);
+    await settle(h);
+    expect(high()).toBe('No upper limit');
+    send('pointerdown', 215); // stop 9
+    send('pointerup', 215);
+    await settle(h);
+    expect(high()).toBe('$50.00');
+    expect(url()).toBe('/collection?priceMax=50');
+    // The click a browser may still send for that tap does nothing more; a mouse click works as before.
+    const click = (x: number, pointerType: string) =>
+      strip.dispatchEvent(new PointerEvent('click', { bubbles: true, clientX: x, clientY: 22, pointerType }));
+    click(155, 'touch');
+    await settle(h);
+    expect(high()).toBe('$50.00');
+    click(155, 'mouse'); // stop 6; the low handle is at stop 0, the high one at 9
+    await settle(h);
+    expect(high()).toBe('$5.00');
   });
 });

@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   LAST_STOP,
   PRICE_STOPS,
@@ -15,11 +15,13 @@ type Handle = 'low' | 'high';
 
 /** Brief H-1733 §1: the first and last stop are this far from the strip's edges. */
 const INSET = 35;
+/** A touch on the track that moves further than this is a swipe, not a tap. */
+const TAP_SLOP = 10;
 
 /**
  * SPEC-007 COLL-142 (a), (f) (H-1733, Brief H-1733 §1): the price range slider, two native range inputs whose values
  * are stop indexes. The inputs give the keyboard, focus and screen reader behaviour; the track and handles are drawn
- * and moved by the pointer code here, so the strip is `role="presentation"`: its click is a pointer shortcut. `live`
+ * and moved by the pointer code here, so the strip is `role="presentation"`: a tap on it is a pointer shortcut. `live`
  * follows a drag (the range text); `rangeChange` fires when a handle is released, a tap on the track moves one or a
  * key moves one. Loaded with `@defer` (`app-price-filter`).
  */
@@ -33,7 +35,10 @@ const INSET = 35;
         [class.strip--dragging]="dragging()"
         [style.--lo]="lo() / last"
         [style.--hi]="hi() / last"
-        (click)="onTrack($event)"
+        (click)="onTrackClick($event)"
+        (pointerdown)="onTrackDown($event)"
+        (pointerup)="onTrackUp($event)"
+        (pointercancel)="press = null"
       >
         <span class="track" aria-hidden="true"></span>
         <span class="range" aria-hidden="true"></span>
@@ -48,6 +53,7 @@ const INSET = 35;
             [value]="'' + (h === 'low' ? lo() : hi())"
             [attr.aria-label]="h === 'low' ? 'Lowest price' : 'Highest price'"
             [attr.aria-valuetext]="spoken(h)"
+            (keydown)="onKey()"
             (input)="onInput(h, $event)"
             (change)="commit()"
           />
@@ -222,9 +228,19 @@ export class PriceSlider {
   readonly rangeChange = output<PriceRange>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  /**
+   * The range as last committed here or set by the host. The host's new `range` only arrives with the next change
+   * detection: on a slow device more keys come before it, and one read from the old range would undo the last move.
+   * After that change detection the host's range counts again, whatever it is.
+   */
+  private readonly current = linkedSignal(() => this.range());
   private readonly draft = signal<PriceRange | null>(null);
   protected readonly dragging = signal<Handle | null>(null);
   private drag: { id: number; handle: Handle; offset: number } | null = null;
+  /** The touch on the bare track that may become a tap. */
+  protected press: { id: number; x: number; y: number } | null = null;
 
   protected readonly handles: readonly Handle[] = ['low', 'high'];
   protected readonly last = LAST_STOP;
@@ -237,7 +253,7 @@ export class PriceSlider {
     ['$1,000+', LAST_STOP],
   ].map(([text, i]) => ({ text: text as string, at: (i as number) / LAST_STOP }));
 
-  private readonly shown = computed(() => this.draft() ?? this.range());
+  private readonly shown = computed(() => this.draft() ?? this.current());
   protected readonly lo = computed(() => lowIndex(this.shown()));
   protected readonly hi = computed(() => highIndex(this.shown()));
 
@@ -254,12 +270,24 @@ export class PriceSlider {
     this.setDraft(moveHandle(this.shown(), handle, Number((e.target as HTMLInputElement).value)));
   }
 
+  /**
+   * Before the browser handles a key: it counts from the input's value, between its min and max, so those must show
+   * every earlier change, drawn or not. Taps and drags don't use them and keep the normal redraw.
+   */
+  protected onKey(): void {
+    this.changes.detectChanges();
+  }
+
   /** A release, a tap or a key: the new range goes to the host once. */
   protected commit(): void {
     const next = this.draft();
     if (!next) return;
+    const changed = !samePrice(next, this.current());
+    this.current.set(next);
     this.setDraft(null);
-    if (!samePrice(next, this.range())) this.rangeChange.emit(next);
+    if (!changed) return;
+    this.rangeChange.emit(next);
+    afterNextRender(() => this.current.set(this.range()), { injector: this.injector });
   }
 
   // ---------------------------------------------------------------- pointer
@@ -316,11 +344,38 @@ export class PriceSlider {
     this.setDraft(null);
   }
 
-  /** A tap on the bare track; a swipe fires no click, so it scrolls the sheet and changes nothing. */
-  protected onTrack(e: MouseEvent): void {
-    if ((e.target as HTMLElement).closest('.hit, .input')) return;
-    const index = this.stopAt(e.clientX);
-    this.setDraft(moveHandle(this.range(), nearestHandle(this.range(), index), index));
+  /** A mouse press on the bare track. A touch or pen tap is done at its `pointerup`; its click, if one comes, is ignored. */
+  protected onTrackClick(e: MouseEvent): void {
+    const type = (e as PointerEvent).pointerType;
+    if (type === 'touch' || type === 'pen' || !this.bare(e)) return;
+    this.moveNearest(e.clientX);
+  }
+
+  /**
+   * A touch or pen tap on the bare track, by pointer events: after a handle was dragged by touch, Chromium sends no
+   * click for the next tap. A swipe is cancelled by the browser (it scrolls the sheet) or moves too far, so it changes
+   * nothing.
+   */
+  protected onTrackDown(e: PointerEvent): void {
+    const tap = e.isPrimary && e.pointerType !== 'mouse' && this.bare(e);
+    this.press = tap ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  }
+
+  protected onTrackUp(e: PointerEvent): void {
+    const p = this.press;
+    if (!p || e.pointerId !== p.id) return;
+    this.press = null;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP) return;
+    this.moveNearest(e.clientX);
+  }
+
+  private bare(e: Event): boolean {
+    return !(e.target as HTMLElement).closest('.hit, .input');
+  }
+
+  private moveNearest(x: number): void {
+    const index = this.stopAt(x);
+    this.setDraft(moveHandle(this.shown(), nearestHandle(this.shown(), index), index));
     this.commit();
   }
 }

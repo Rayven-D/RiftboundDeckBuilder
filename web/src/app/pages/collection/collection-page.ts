@@ -9,6 +9,7 @@ import {
   CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -65,7 +66,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { readyForDialog, routeTransitionDone } from '../../shared/route-transition';
+import { readyForDialog, routeSettled } from '../../shared/route-transition';
 import {
   CollectionSort,
   CollectionView,
@@ -361,6 +362,7 @@ export class CollectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly changes = inject(ChangeDetectorRef);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   private readonly importer = inject(CollectionImport);
@@ -1074,7 +1076,7 @@ export class CollectionPage {
           void (pos ? restoreListScroll(pos, COLLECTION_TILES) : Promise.resolve()).then(() => {
             const v = this.view();
             if (reopen && v && cardDetail(v, reopen.id))
-              void routeTransitionDone().then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
+              void routeSettled(this.router).then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
           });
         },
         { injector: this.injector },
@@ -1097,6 +1099,9 @@ export class CollectionPage {
   private async applyUrl(p: ParamMap): Promise<void> {
     this.rawPlace.set(p.get('in'));
     this.excludedOnly.set(p.get('excluded') === '1');
+    // Closing a dialog takes its history entry off, and the router then reads the address again. When it says what the
+    // page already shows, nothing is set: new values would rebuild every tile and drop the focus just put on one.
+    if (this.queryReady && this.location.path() === this.mirroredPath()) return;
     const q = p.get('q');
     const sort = p.get('sort');
     const keys = FILTER_PARAM_KEYS.filter((k) => p.has(k));
@@ -1167,6 +1172,14 @@ export class CollectionPage {
    * navigation, so typing never runs the route view transition (H-095 fix 1) and adds no history.
    */
   private mirrorUrl(): void {
+    const to = this.mirroredPath();
+    if (this.location.path() === to) return;
+    const [path, query = ''] = to.split('?');
+    this.location.replaceState(path, query);
+  }
+
+  /** The current address with the page's own keys as they are now. */
+  private mirroredPath(): string {
     const want = urlParams(this.query(), this.sort());
     const filters = this.pendingFilters ? rawPairs(this.pendingFilters) : filterParams(this.filters());
     const [path, search = ''] = this.location.path().split('?');
@@ -1184,8 +1197,7 @@ export class CollectionPage {
     const query = [queryString(want, filters), ...price, this.excludedOnly() ? 'excluded=1' : '', others.toString()]
       .filter(Boolean)
       .join('&');
-    if (this.location.path() === (query ? `${path}?${query}` : path)) return;
-    this.location.replaceState(path, query);
+    return query ? `${path}?${query}` : path;
   }
 
   private persistQuery(text: string, sort: CollectionSort, filters: CardFilters, price: PriceRange): void {
@@ -1343,6 +1355,8 @@ export class CollectionPage {
     const visibleBottom = scrollY + innerHeight - bottomPad;
     if (top < visibleTop) scrollTo({ top: top - header - toolbar });
     else if (top + h > visibleBottom) scrollTo({ top: top + h - innerHeight + bottomPad });
+    // The Tab stop moves in the same step as the focus: a Tab pressed before the next render would skip the tile's price link.
+    this.changes.detectChanges();
     let tries = 0;
     const attempt = () => {
       const el = host.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entryId)}"]`);
