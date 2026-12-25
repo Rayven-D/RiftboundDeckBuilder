@@ -215,6 +215,7 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
   await watchLooks(page);
 
   const wrong: string[] = [];
+  let doubles = 0;
   const [toAdd, looks]: [number[], number[]] = [[], []];
   let [stars, plain, asked, nothing, other, timeouts] = [0, 0, 0, 0, 0, 0];
   const pictures = new Map<string, string>();
@@ -263,13 +264,23 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
       if (end?.m !== 'lock' || end.id !== p.printingId) wrong.push(`${p.publicCode}, ${lay.what}: ${end ? `${end.m} ${end.id} ${end.reason ?? ''}` : 'nothing in 12 s'}`);
       const skip = picker(page).getByRole('button', { name: 'Skip' });
       if (end?.m === 'ask') await skip.click();
+      // H-1853: a signed card stays 3 s longer: does a later read add its other print as a second row?
+      if (COUNT === 'signed' && end?.m === 'lock') {
+        await page.waitForTimeout(3000);
+        const locks = (await entries(page)).filter((e) => e.m === 'lock').map((e) => e.id);
+        if (locks.length > 1) {
+          doubles++;
+          wrong.push(`${p.publicCode}, ${lay.what}: second row: ${locks.join(', then ')}`);
+        }
+        if (await skip.isVisible()) await skip.click();
+      }
     }
   const lays = prints.length * LAYS.length;
   console.log(
     [
       ...wrong,
       `${COUNT}, ${prints.length} prints from ${prints[0]?.publicCode}, ${lays} lays: ${stars} with a star, ${plain} plain, ${asked} asked for another reason, ${other} another number, ${nothing} nothing`,
-      COUNT === 'signed' ? `stars missed: ${plain}` : `false stars: ${stars}`,
+      COUNT === 'signed' ? `stars missed: ${plain}, second rows: ${doubles}` : `false stars: ${stars}`,
       `second looks: ${looks.length}, added time median ${quantile(looks, 0.5)}, p95 ${quantile(looks, 0.95)}, ran to the limit: ${timeouts}`,
       `from laid to added or asked: median ${quantile(toAdd, 0.5)}, p95 ${quantile(toAdd, 0.95)}`,
     ].join('\n'),
