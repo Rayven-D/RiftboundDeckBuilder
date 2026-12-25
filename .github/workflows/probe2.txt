@@ -1,0 +1,48 @@
+// Temporary, in a test copy only: a real press on Deck (raw mouse, raw touch) and Tab, with no scrolling by the test tool.
+import { expect, test } from '@playwright/test';
+import { blockFirebase, seedStorage } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+test.use({ hasTouch: true });
+for (const [width, height] of [[320, 640], [390, 844]])
+  test(`press ${width}`, async ({ page }) => {
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height });
+    await seedStorage(page, await buildRealSeed());
+    page.on('dialog', (d) => void d.accept());
+    await page.goto('/decks/new');
+    await expect(page.locator('#guide-heading')).toContainText('Legend');
+    await page.locator('[data-result="ninetailed fox"] .plus').click();
+    await page.locator('button[data-step="main"]').click();
+    await expect(page.locator('#guide-heading')).toContainText('Main Deck');
+    await page.locator('.switch button', { hasText: 'All cards' }).click();
+    await page.waitForTimeout(1000);
+    const log = async (what: string) =>
+      console.log(`${width}`, what.padEnd(34), JSON.stringify(await page.evaluate(() => {
+        const top = document.documentElement.style.top;
+        return { y: Math.round(scrollY), heldAt: top ? -parseFloat(top) : null, focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`.slice(0, 60) };
+      })));
+    for (const how of ['mouse', 'touch', 'tool click']) {
+      await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); scrollTo({ top: 500, behavior: 'instant' }); });
+      await page.waitForTimeout(300);
+      await log(`${how}: start`);
+      const b = await page.evaluate(() => { const r = document.querySelector('.bar .deck')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      if (how === 'mouse') await page.mouse.click(b.x, b.y);
+      else if (how === 'touch') await page.touchscreen.tap(b.x, b.y);
+      else await page.locator('.bar .deck').click();
+      await expect(page.getByRole('dialog').locator('.zone')).toHaveCount(6);
+      await page.waitForTimeout(600);
+      await log(`${how}: sheet open`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.waitForTimeout(600);
+      await log(`${how}: sheet closed`);
+    }
+    // Tab from the bar's first button to the next one.
+    await page.evaluate(() => { scrollTo({ top: 500, behavior: 'instant' }); document.querySelector<HTMLElement>('.bar button')!.focus({ preventScroll: true }); });
+    await page.waitForTimeout(300);
+    await log('Tab: start');
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(500);
+    await log('Tab: next button in the bar');
+  });
