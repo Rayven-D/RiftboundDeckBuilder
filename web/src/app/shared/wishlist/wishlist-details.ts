@@ -202,7 +202,7 @@ export class WishlistStepper {
         @if (keywordRows().length > 0) {
           <section class="section">
             <h3>Keywords</h3>
-            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" [domains]="c.domains" />
           </section>
         }
       }

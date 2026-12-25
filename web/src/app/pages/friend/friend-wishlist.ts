@@ -133,7 +133,7 @@ export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
               @if (keywordRows().length > 0) {
                 <section class="section">
                   <h3>Keywords</h3>
-                  <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+                  <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" [domains]="c.domains" />
                 </section>
               }
             }
