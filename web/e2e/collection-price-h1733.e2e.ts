@@ -12,7 +12,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 const T = '2026-12-14T12:00:00.000Z';
 const PRICE_KEY = 'riftPrices.tcgplayer';
@@ -165,7 +165,14 @@ for (const [label, size, scheme] of [
         if (await badge.count()) expect(meet(c, (await badge.boundingBox())!), id).toBe(false);
         for (const ribbon of await tile(page, id).locator('.ribbon').all())
           expect(meet(c, (await ribbon.boundingBox())!), id).toBe(false);
-        expect(await chip(page, id).evaluate((e) => e.scrollWidth <= e.clientWidth), id).toBe(true);
+        // Measured on the content: `scrollWidth` also counts the larger touch area (PRICE-055), which is meant to stick out.
+        const fits = await chip(page, id).evaluate((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const [content, box] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+          return content.width > 0 && content.left >= box.left && content.right <= box.right;
+        });
+        expect(fits, `${id}: the text fits its chip`).toBe(true);
       }
       await page.screenshot({ path: test.info().outputPath('tiles-price-asc.png') });
 
@@ -209,6 +216,9 @@ for (const [label, size, scheme] of [
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('app-collection-tile'))).toBe(false);
 
+      // Blocked Firebase always raises "Couldn't sync."; on phones that notice lies over the Select button.
+      await expect(page.locator('mat-snack-bar-container')).toBeVisible();
+      await dismissNotice(page);
       // Select mode: no chip is a link; a press on one toggles its tile.
       await page.locator('.select-button').first().click();
       await expect(page.locator('app-collection-tile a')).toHaveCount(0);
@@ -318,9 +328,13 @@ for (const [label, size, scheme] of [
         await expect(button).toBeFocused();
         await button.click();
         await expect(panel).toBeVisible();
+        // The CDK's transparent backdrop is `visibility: hidden` for its first frame; a press then reaches the page.
+        await expect(page.locator('.cdk-overlay-backdrop-showing')).toHaveCount(1);
+        // Brief H-1733: an outside press only closes the panel. (5, 5) is over the sidebar's link to Home.
         await page.mouse.click(5, 5);
         await expect(panel).toHaveCount(0);
         await expect(button).toBeFocused();
+        await expect(page).toHaveURL(/\/collection\?priceMin=1&priceMax=5&noPrice=1$/);
         expect(real(errors)).toEqual([]);
       });
     } else {
@@ -336,6 +350,10 @@ for (const [label, size, scheme] of [
               type: 'touchMove',
               touchPoints: point([from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]),
             });
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+        const tap = async (x: number, y: number) => {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         };
         await page.goto('/collection');
@@ -359,7 +377,8 @@ for (const [label, size, scheme] of [
           const y = strip.y + 22;
           await touch([stopX(strip, 0), y], [stopX(strip, 4), y]); // a drag
           await expect(low).toHaveAttribute('aria-valuetext', '$1.00');
-          await page.touchscreen.tap(stopX(strip, 9), y); // a tap on the bare track
+          // A tap on the bare track soon after the drag, by the same finger source: Chromium sends no click for it.
+          await tap(stopX(strip, 9), y);
           await expect(high).toHaveAttribute('aria-valuetext', '$50.00');
           await touch([stopX(strip, 9), y], [stopX(strip, 6), y]);
           await expect(high).toHaveAttribute('aria-valuetext', '$5.00');

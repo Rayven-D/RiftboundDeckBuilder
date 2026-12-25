@@ -8,7 +8,7 @@ import type { TcgPriceDoc } from '@shared/tcg-prices';
 import { kindCount } from '@shared/marks';
 import { type MarkCount, type MarkName, kindsWith } from '../../core/copies/set-mark';
 import type { CardPlaceRow, PlacesView } from '../../core/copies/types';
-import type { CardKey, CopyKey } from '../storage/records';
+import type { CardKey, CopyKey, UserDeck } from '../storage/records';
 import type { PlaceSel } from './places-view';
 
 /** COLL-140 (2): the variant kinds that are foil only. */
@@ -52,15 +52,23 @@ const inSel = (r: CardPlaceRow, sel: PlaceSel): boolean =>
 /**
  * COLL-139 (b), (c), COLL-143 (c): what a control reads in the place in view, from the places view (Card Inbox's marks are
  * the remainder): the copies of (card, copy key) that carry `mark` (foil `f` + `fp`, promo `p` + `fp`), and `<m>`, all
- * that place's copies. A deck the app can only read is left out, as `setMark` skips it (IMP-083 (m2)).
+ * that place's copies. A deck the app can only read is left out, as `setMark` skips it (IMP-083 (m2)); so are the copies
+ * of `held` decks (deleted, Undo still open, COPY-055), which the places view already counts as Card Inbox's.
  */
-export function markCopiesIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey, mark: MarkName, readOnlyDeck: (deckId: string) => boolean = () => false): MarkCount {
+export function markCopiesIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey, mark: MarkName, readOnlyDeck: (deckId: string) => boolean = () => false, held: readonly UserDeck[] = []): MarkCount {
   let count = 0;
   let max = 0;
   for (const r of places.byCard[cardKey]?.rows ?? []) {
     if (r.copyKey !== ck || !inSel(r, sel) || (r.place.kind === 'deck' && readOnlyDeck(r.place.deckId))) continue;
     max += r.count;
     for (const x of kindsWith(mark)) count += kindCount(r.count, r.marks, x);
+  }
+  if (sel.kind === 'master' || sel.kind === 'none') {
+    for (const d of held) {
+      const n = d.copies?.[cardKey]?.[ck] ?? 0;
+      max -= n;
+      for (const x of kindsWith(mark)) count -= kindCount(n, d.copyMarks?.[cardKey]?.[ck], x);
+    }
   }
   return { count, max };
 }

@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { CardData } from '../../core/cards/card-data';
 import { provideCardSnapshot, snapshotOf } from '../../core/cards/testing/card-snapshot';
 import { PRICE_READER } from '../../core/prices/price-notice';
+import { Copies } from '../../core/copies/copies.service';
 import { StandInData } from '../../core/prices/stand-in-data';
 import { STAND_IN_READER } from '../../core/prices/stand-in-reader';
 import type { PlayableCard, Printing } from '../../core/decks/types';
@@ -67,6 +68,18 @@ describe('CollectionPage: which tiles show the mark controls (H-1765)', () => {
     });
     await t.open(BASE);
     expect(t.reads('promo')).toBe('0 of 1');
+  });
+
+  it('COLL-144 (c) / IMP-083 (m2): while a deleted deck can still be undone its copies count in neither number, and + marks one copy', async () => {
+    const deck = { ...ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { [P]: 1 } }), copyMarks: { [ION]: { [P]: { p: 1 } } } };
+    const t = await markPage({ card: { quantity: 3, byPrinting: { [P]: 3 }, marks: { [P]: { p: 1 } } }, providers: listed(P) });
+    TestBed.inject(Copies).holdDeleted(deck);
+    await t.open(BASE);
+    expect(t.reads('promo')).toBe('0 of 2');
+    t.press('promo', 1);
+    await t.settle();
+    expect(t.reads('promo')).toBe('1 of 2');
+    expect(await t.marks()).toEqual({ [P]: { p: 2 } });
   });
 
   it('COLL-143: at 0 the row stays while the dialog is open (not on the list); opened again it is gone', async () => {

@@ -1115,6 +1115,9 @@ export class CollectionPage {
   private async applyUrl(p: ParamMap): Promise<void> {
     this.rawPlace.set(p.get('in'));
     this.excludedOnly.set(p.get('excluded') === '1');
+    // Closing a dialog takes its history entry off, and the router then reads the address again. When it says what the
+    // page already shows, nothing is set: new values would rebuild every tile and drop the focus just put on one.
+    if (this.queryReady && this.location.path() === this.mirroredPath()) return;
     const q = p.get('q');
     const sort = p.get('sort');
     const keys = FILTER_PARAM_KEYS.filter((k) => p.has(k));
@@ -1185,6 +1188,14 @@ export class CollectionPage {
    * navigation, so typing never runs the route view transition (H-095 fix 1) and adds no history.
    */
   private mirrorUrl(): void {
+    const to = this.mirroredPath();
+    if (this.location.path() === to) return;
+    const [path, query = ''] = to.split('?');
+    this.location.replaceState(path, query);
+  }
+
+  /** The current address with the page's own keys as they are now. */
+  private mirroredPath(): string {
     const want = urlParams(this.query(), this.sort());
     const filters = this.pendingFilters ? rawPairs(this.pendingFilters) : filterParams(this.filters());
     const [path, search = ''] = this.location.path().split('?');
@@ -1202,8 +1213,7 @@ export class CollectionPage {
     const query = [queryString(want, filters), ...price, this.excludedOnly() ? 'excluded=1' : '', others.toString()]
       .filter(Boolean)
       .join('&');
-    if (this.location.path() === (query ? `${path}?${query}` : path)) return;
-    this.location.replaceState(path, query);
+    return query ? `${path}?${query}` : path;
   }
 
   private persistQuery(text: string, sort: CollectionSort, filters: CardFilters, price: PriceRange): void {
@@ -1808,8 +1818,10 @@ export class CollectionPage {
     const ck = copyKeyOf(entryId);
     const printing = printingOf(catalog, tile.cardKey, ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck);
     if (!printing || !offered(printing, tile.cardKey, ck)) return null;
-    const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
-    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly);
+    const held = this.copies.heldDecks();
+    const readOnly = (id: string) => held.some((d) => d.id === id) || (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
+    const gone = held.filter((h) => !loaded.decks.some((d) => d.id === h.id));
+    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly, gone);
     return c.max < 1 ? null : { ...c, printingLabel: tile.printingLabel };
   }
 

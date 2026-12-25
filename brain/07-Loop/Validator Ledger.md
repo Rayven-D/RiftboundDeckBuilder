@@ -858,3 +858,8 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 4 | — | — |
 | 2026-12-24 | H-1767 (SPEC-003 IMP-055 5a) | spec-writer | not recorded | FAIL | try 5 | spec-drift | — |
 | 2026-12-24 | H-1767 (SPEC-003 AC 84, IMP-055 5a) | spec-writer | not recorded | PASS | try 6 | — | — |
+| 2026-12-24 | H-1790 | builder | sonnet, by opus | FAIL | try 1 | test-fail, scope | — |
+| 2026-12-24 | H-1791 | builder | sonnet, by opus | FAIL | try 1 | test-fail | — |
+| 2026-12-24 | H-1792 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1793 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1794 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
