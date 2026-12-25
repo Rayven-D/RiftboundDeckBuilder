@@ -675,6 +675,20 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     expect((await sync({ ...emptyStandIns(BUILD_1), schemaVersion: 2 }, { build: BUILD_1, stored: null })).result.status).toBe('written');
   });
 
+  it('PRICE-013 (H-1772): a stand-in product without a usable productId leaves the stored list and the prices are written as usual', async () => {
+    for (const productId of [undefined, null, '900033']) {
+      const groups = groupsWithRune();
+      groups[groups.length - 1].products[0] = { ...groups[groups.length - 1].products[0], productId: productId as unknown as number };
+      const r = recorder(fixtureRoutes(groups, BUILD_2), STORED, SYNC_PRINTINGS, emptyStandIns(BUILD_1));
+      const result = await runPriceSync(r.deps);
+      const reason = 'could not be built: entry SFD-R01';
+      expect(result, String(productId)).toMatchObject({ status: 'written', standIns: null, standInsSkipped: reason });
+      expect(r.writes).toHaveLength(1);
+      expect(r.writes[0].p).toEqual((await sync(null)).r.writes[0].p);
+      expect(r.standInWrites).toEqual([]);
+      expect(r.logs[0]).toMatchObject({ level: 'error', data: { document: 'prices/standins', reason } });
+    }
+  });
   it('PRICE-013: when building the list throws, the prices are written as usual and the stored list is left as it is', async () => {
     const usual = (await sync(null)).r.writes;
     const r = recorder(fixtureRoutes(groupsWithRune(), BUILD_2), STORED, SYNC_PRINTINGS);
