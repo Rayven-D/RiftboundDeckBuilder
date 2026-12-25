@@ -461,8 +461,8 @@ export class DeckEditor {
       void this.nameStep(); // so a reload comes back to it (DECK-166 (b))
     },
     rename: (name) => this.typedName.set(name.trim() || null),
-    go: (step) => void this.nameStep().then(() => this.destroyed || this.navigate({ step })),
-    fullEditor: () => void this.switchEditor(),
+    go: (step) => void this.moveOn(this.nameStep().then(() => this.destroyed || this.navigate({ step }))),
+    fullEditor: () => this.pressSwitch(),
     save: () => void this.save(),
     startOver: () => void this.startOver(),
     retryCatalog: () => void this.retryCatalog(),
@@ -733,20 +733,34 @@ export class DeckEditor {
    * address waits for that dialog, so only a running navigation counts. False when the page is gone.
    */
   private async settled(): Promise<boolean> {
-    if (this.dialog.openDialogs.length === 0) await this.naming;
+    if (this.dialog.openDialogs.length === 0) await (this.moving ?? this.naming);
     await routeSettled(this.router);
     return !this.destroyed;
   }
 
+  /** A step change or a switch that was pressed; from that press on, a dialog waits for it (`settled`). */
+  private moving: Promise<unknown> | null = null;
+
+  private moveOn(move: Promise<unknown>): void {
+    const m = move.finally(() => {
+      if (this.moving === m) this.moving = null;
+    });
+    this.moving = m;
+  }
+
+  protected pressSwitch(): void {
+    this.moveOn(this.switchEditor());
+  }
+
   /** DECK-153 (c), (d): the other view with the same draft; focus stays on the button that switches back. */
-  protected async switchEditor(): Promise<void> {
+  private async switchEditor(): Promise<void> {
     const full = this.guided();
     if (full) {
       this.leftStep = this.step();
       await this.nameStep();
       if (this.destroyed) return;
     }
-    void this.navigate(full ? { editor: 'full' } : { step: this.leftStep && stepOpen(this.leftStep, this.draft()) ? this.leftStep : this.defaultStep() }).then((ok) => {
+    await this.navigate(full ? { editor: 'full' } : { step: this.leftStep && stepOpen(this.leftStep, this.draft()) ? this.leftStep : this.defaultStep() }).then((ok) => {
       if (ok && !this.destroyed) this.focusAfter('.switch-editor');
     });
   }
@@ -937,7 +951,7 @@ export class DeckEditor {
 
   /** The full editor's dialogs: at once, except right after Full editor was pressed (see `settled`). */
   private whenSettled(open: () => void): void {
-    if (this.router.currentNavigation() === null && !routeTransitionRunning()) return open();
+    if (!this.moving && this.router.currentNavigation() === null && !routeTransitionRunning()) return open();
     if (this.waiting) return;
     this.waiting = true;
     void this.settled()

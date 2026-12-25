@@ -74,7 +74,7 @@
         }
         @if (canSwitch()) {
           <!-- DECK-153 (c), (d): the same draft in the other view. -->
-          <button type="button" class="text-button switch-editor" (click)="switchEditor()">{{ guided() ? 'Full editor' : 'Back to steps' }}</button>
+          <button type="button" class="text-button switch-editor" (click)="pressSwitch()">{{ guided() ? 'Full editor' : 'Back to steps' }}</button>
         }
         </div>
         @if (guided()) {

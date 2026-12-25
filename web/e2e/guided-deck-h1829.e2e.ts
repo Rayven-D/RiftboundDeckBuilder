@@ -69,7 +69,7 @@ for (const size of SIZES) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New deck');
     await expect(page.locator('.bar .back')).toHaveCount(0);
     await next(page).click({ force: true }); // aria-disabled, still pressable
-    await expect(page.locator('mat-snack-bar-container')).toContainText('Choose a Legend first.');
+    await expect(page.locator('mat-snack-bar-container', { hasText: 'Choose a Legend first.' })).toBeVisible();
     await dismissNotice(page);
     await shot(page, `guide-legend-${size.label}`);
     await chooseLegend(page);
@@ -94,7 +94,7 @@ for (const size of SIZES) {
     await expect(plus(page, key)).toHaveText('Max');
     await expect(plus(page, key)).toBeFocused();
     await plus(page, key).click({ force: true });
-    await expect(page.locator('mat-snack-bar-container')).toContainText('3 copies is the limit.');
+    await expect(page.locator('mat-snack-bar-container', { hasText: '3 copies is the limit.' })).toBeVisible();
     await dismissNotice(page);
     await fillStep(page, 'main');
     await expect(page.locator('app-editor-result .plus[aria-disabled="true"]', { hasText: 'Full' }).first()).toBeVisible();
@@ -189,7 +189,7 @@ test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: 
   await expect(page).toHaveURL(/\/decks\/new\?step=legend$/);
   await expect(heading(page)).toContainText('Legend');
   await page.goBack();
-  await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toBeVisible();
+  await expect(page.getByRole('alertdialog', { name: 'Discard changes?' })).toBeVisible();
   await page.getByRole('button', { name: 'Keep editing' }).click();
   await expect(heading(page)).toContainText('Legend');
 });
@@ -205,9 +205,9 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
           document.querySelector<HTMLElement>(x)!.click();
           const until = Date.now() + 400;
           const again = () => {
+            if (Date.now() > until || document.querySelector('mat-dialog-container')) return done();
             document.querySelector<HTMLElement>(y)?.click();
-            if (Date.now() < until && !document.querySelector('mat-dialog-container')) requestAnimationFrame(again);
-            else done();
+            requestAnimationFrame(again);
           };
           again();
         }),
