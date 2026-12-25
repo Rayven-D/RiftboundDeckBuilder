@@ -124,7 +124,7 @@ describe('CountBadge (COLL-125)', () => {
     f.detectChanges();
     expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
     expect(el.querySelector('.badge')!.classList).toContain('top-left');
-    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: 4px auto auto 4px;/);
+    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: 4px auto auto 4px;[^}]*height: 24px;[^}]*font-size: 14px;/); // px at every text size (SCAN-123 (d))
   });
 
   it('COLL-125 (c): a short word can follow the number in the same tag; none by default', () => {

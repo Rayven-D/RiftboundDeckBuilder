@@ -416,7 +416,22 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         expect(Math.abs(s.height - height), what).toBeLessThanOrEqual(0.5);
         expect(s.width, what).toBeLessThanOrEqual(420.5);
       };
+      /** SCAN-123 (d) (H-1843): at 200 % text the tag keeps its size and stays on the picture, clear of the variant chip. */
+      const large = async (what: string) => {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+        await page.waitForTimeout(100);
+        const [s, badge, art] = [await rect(page, '.strip'), await rect(page, '.strip .badge'), await rect(page, '.strip-art')];
+        const ribbon = (await strip(page).locator('.strip-art .ribbon').boundingBox())!;
+        console.log(`strip 200 % ${size.width} ${what}`, JSON.stringify({ s, badge, art, ribbon }));
+        expect(overlaps(badge, ribbon), `${what}, 200 %: the variant chip over the badge`).toBe(false);
+        expect(badge.height, what).toBeCloseTo(size === DESKTOP ? 24 : 26, 0);
+        expect(badge.x + badge.width, what).toBeLessThanOrEqual(art.x + art.width + 0.5);
+        expect(ribbon.y + ribbon.height, what).toBeLessThanOrEqual(s.y + s.height + 0.5);
+        await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+        await page.waitForTimeout(100);
+      };
       await apart('Jinx');
+      await large('Jinx');
 
       // A landscape Battlefield in the same element.
       await page.evaluate(() => ((window as unknown as { __strip: Element | null }).__strip = document.querySelector('app-scan-screen .strip')));

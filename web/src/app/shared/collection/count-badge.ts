@@ -83,11 +83,17 @@ import { copiesText } from './collection-view';
     .badge.top-left {
       --slant: 6px;
       inset: 4px auto auto 4px;
+      /* px, as the strip's picture and text: at every text size it stays clear of the variant chip below it. */
+      height: 24px;
       padding: 0 8px;
+      font-size: 14px;
     }
     @media (max-width: 40rem) {
       .badge {
         height: 1.625rem;
+      }
+      .badge.top-left {
+        height: 26px;
       }
     }
     /* Brief H-706 B5 / SPEC-006 AC 68: the editor's count-up bump. */
