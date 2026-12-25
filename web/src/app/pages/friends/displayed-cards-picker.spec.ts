@@ -178,7 +178,7 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(more()).toBeNull();
   });
 
-  it('FRND-078 (d), FRND-082 (e) / AC 43 ⋮ is missing only when the server refuses; a failed read keeps it', async () => {
+  it('FRND-078 (d), FRND-082 (e) / AC 43 ⋮ is missing when the server refuses the read', async () => {
     cards.onRead = async () => {
       throw new RemoteError('permission-denied', 'no');
     };

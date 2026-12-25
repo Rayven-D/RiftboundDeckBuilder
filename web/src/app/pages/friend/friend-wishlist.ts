@@ -94,7 +94,7 @@ export interface FriendWishRow extends FriendCardRow {
   host: { '(keydown)': 'onKeydown($event)' },
   template: `
     @if (view().wishlist.length === 0) {
-      <app-empty-state [message]="text.emptyWishlist" />
+      <app-empty-state [heading]="text.emptyWishlist" />
     } @else if (!rows()) {
       <p class="muted" role="status">Loading…</p>
     } @else {

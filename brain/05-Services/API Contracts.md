@@ -811,7 +811,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   - **Phone account tab (SYNC-150 g, H-246):** `AccountTab` (`core/sync/account-tab.ts`, root service) holds
     `template: signal<TemplateRef | null>`. `AccountMenu` (still one instance, deferred, in the sidebar foot's `.sidebar-account` since Redesign B, SYNC-165, not in the header; one
     `SyncService.start()`) declares the tab button in `<ng-template #accountTab>` and hands it over after its first
-    render; the app shell renders it with `ngTemplateOutlet` in the tab bar's fourth `li.tab-account` (empty until
+    render; the app shell renders it with `ngTemplateOutlet` in the tab bar's last `li.tab-account` (the fifth since H-1893's Friends tab; empty until
     then). Both triggers (`.account-trigger` in the sidebar foot above 40rem, `.account-tab` in the bar) open the same `mat-menu`; it
     opens `above` while `matchMedia('(max-width: 40rem)')` matches. Dialogs opened from the menu return focus to the
     trigger that opened it. The username prompt returns focus to whichever of the two is displayed.

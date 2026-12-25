@@ -721,6 +721,32 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(document.activeElement).toBe(el(h).querySelector('h1'));
   });
 
+  it('FRND-074 (a) / AC 39 (H-1895) nothing shared: Collection, Decks and Wishlist show their words as the h2 of the framed block, and nothing else', async () => {
+    const h = await setup('/friends/uB/collection', {
+      reply: () => ({
+        ok: true,
+        view: zoe((i) => {
+          i.collection = { cards: {} };
+          i.decks = [];
+          i.locks = { locks: [] };
+          i.wishlist = { entries: [] };
+        }),
+      }),
+    });
+    for (const [page, words] of [
+      ['collection', 'Nothing shared yet.'],
+      ['decks', "Zoë hasn't shared any decks yet."],
+      ['wishlist', 'Empty.'],
+    ]) {
+      await h.navigateByUrl(`/friends/uB/${page}`);
+      await settle(h);
+      const block = el(h).querySelector('app-empty-state')!;
+      expect(txt(block.querySelector('h2')), page).toBe(words);
+      expect(block.querySelector('section')!.getAttribute('aria-label'), page).toBe(words);
+      expect(block.querySelector('p'), page).toBeNull();
+    }
+  });
+
   it('FRND-064 a partial view says so', async () => {
     const h = await setup('/friends/uB/collection', { reply: () => ({ ok: true, view: { ...zoe(), partial: true } }) });
     expect(txt(el(h).querySelector('.partial'))).toBe("Some of Zoë's data couldn't be shown.");

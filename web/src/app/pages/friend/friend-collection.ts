@@ -101,7 +101,7 @@ function localToday(): string {
     @if (!catalog()) {
       <p class="muted" role="status">Loading…</p>
     } @else if (total() === 0) {
-      <app-empty-state [message]="text.emptyCollection" />
+      <app-empty-state [heading]="text.emptyCollection" />
     } @else {
       <div class="layout" [class.layout--rail]="wide()">
         @if (wide()) {

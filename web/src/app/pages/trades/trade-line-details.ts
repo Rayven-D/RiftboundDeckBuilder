@@ -42,7 +42,7 @@ function detailsRow(cards: TradeCards, l: DetailsLine): FriendCardRow {
 }
 
 /**
- * TRADE-021 (H-1884): the read-only card details of a line, in the dialog of a friend's Wishlist. `lines` = Sending, then
+ * TRADE-021 (H-1883): the read-only card details of a line, in the dialog of a friend's Wishlist. `lines` = Sending, then
  * Receiving, read live. Closing returns focus to the line shown last; if it has left the trade, to the page's h1.
  */
 export function openLineDetails(dialog: MatDialog, phone: boolean, cards: TradeCards, host: HTMLElement, lines: () => readonly DetailsLine[], id: string): void {

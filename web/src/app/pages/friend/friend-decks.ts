@@ -62,7 +62,7 @@ export function friendDeckList(
   imports: [DeckTile, DeckToolbar, EmptyState],
   template: `
     @if (view().decks.length === 0) {
-      <app-empty-state [message]="text.noDecks(name())" />
+      <app-empty-state [heading]="text.noDecks(name())" />
     } @else if (!model()) {
       <p class="muted" role="status">Loading…</p>
     } @else {
