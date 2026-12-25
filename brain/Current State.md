@@ -35,11 +35,11 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 |---|---|---|
 | SPEC-001 [[Card Data Model]] | 0.11.0 `review` | Stand-in printings for cards Riot lacks (ADR-0017); TCGplayer `productId` allowed; Legend display name is "<champion>, <title>"; set order and identity wait on RJ |
 | SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines |
-| SPEC-003 [[Collection Import]] | 0.42 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
+| SPEC-003 [[Collection Import]] | 0.43 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.50 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.40 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.52 `review` | FOIL / PROMO chips and mark tiles; Promo copies in the card details; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
+| SPEC-007 [[My Collection]] | 0.53 `review` | FOIL / PROMO chips and mark tiles; Promo copies in the card details; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.45 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
@@ -48,16 +48,18 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.9.1 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.12 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
-| SPEC-016 [[Wishlist]] | 0.3.2 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
+| SPEC-016 [[Wishlist]] | 0.3.3 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
 | SPEC-017 [[Home Page]] | 0.2.3 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
 | SPEC-018 [[Friends and Visibility]] | 0.3.5 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
-| SPEC-019 [[Trades]] | 0.1.26 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+| SPEC-019 [[Trades]] | 0.1.27 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 | SPEC-020 [[Camera Card Scan]] | 0.8.0 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.4.0 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
 | SPEC-022 [[Card Symbols and Keyword Tags]] | 0.2.0 draft | Keyword tags and Riot's symbols in card text, Card facts, filters and chips; one switch turns the icons off; Riot has not allowed them (ADR-0018) |
 | SPEC-023 [[Test Draw]] | 0.1.1 draft | A dialog on Deck detail and in the deck editor that draws 4 random Main Deck cards; one mulligan of up to 2; nothing is saved |
 
 ## Waiting on RJ
+- **Deploy H-1766** (`syncTcgPrices`; H-1840). **Friends sweep:** H-1881, H-1891 and which of H-1880 to H-1890 to build ([[Sweep 2026-12-25]]).
+- **Board run 2, new defaults (*default, proposed*):** [[My Collection]] Open question 37, [[Trades]] Open question 26, [[Wishlist]] Open question 28.
 - **Staging signed off, 2026-12-25** (dev e74e2bd6; RJ, relayed): "the staging looks good. we can mark it as complete". No details per item, and not an OK for a release. **Not seen yet:** stand-in cards and the full Promo row, which need the price job's first run. Still *default, proposed*: [[My Collection]] Open question 33, [[Test Draw]] Open question 2.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand. Still parked: H-1606.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
@@ -85,7 +87,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next:** the board run on `loop/board-2026-12-25-run2`. **On staging since 2026-12-25 15:41 UTC** (RJ, relayed: "Yes, push staging"): dev e74e2bd6, until 2027-01-24. RJ tested it and signed it off (see above). **Stand-in list, deployed 2026-12-25 from dev 5222a9dc** (RJ, relayed: "Yes those can go live", "The daily price job and db access"): the Firestore rules at 14:33 UTC and `syncTcgPrices` at 14:44 UTC. **Still to check:** its first run, at 21:00 UTC that day (`prices/standins` exists with `enabled: true`). Stand-ins (H-1764, H-1810) need the new web app, so the public site doesn't show them before the next release. The "Scan anyway" fault (H-1757) is fixed in `dev`, not yet in `main`. H-1221 waits for its desktop branch.
+**Next:** board run 3, from board run 2's last commit. The Friends UI sweep filed H-1880 to H-1891; RJ hasn't picked which to build. Board run 2 (twelve items) is not on staging yet, and its fix to the price job (H-1766) needs its own deploy (H-1840). **On staging since 2026-12-25 15:41 UTC** (RJ, relayed: "Yes, push staging"): dev e74e2bd6, until 2027-01-24. RJ tested it and signed it off (see above). **Stand-in list, deployed 2026-12-25 from dev 5222a9dc** (RJ, relayed: "Yes those can go live", "The daily price job and db access"): the Firestore rules at 14:33 UTC and `syncTcgPrices` at 14:44 UTC. **Still to check:** its first run, at 21:00 UTC that day (`prices/standins` exists with `enabled: true`). Stand-ins (H-1764, H-1810) need the new web app, so the public site doesn't show them before the next release. The "Scan anyway" fault (H-1757) is fixed in `dev`, not yet in `main`. H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

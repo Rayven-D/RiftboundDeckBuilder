@@ -7,11 +7,11 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run, ten items (laptop, `loop/board-2026-12-25-10items`)
-- PASS: H-1455, H-1461, H-1538, H-1547, H-1550, H-1583, H-1741, H-1748, H-1749, H-1750, and H-1820, which validation filed ([[Validation Board run 2026-12-25]]).
-- The first H-1749 fix passed its own test at 3x slowdown and still moved the page at normal speed; `skeleton-scroll.e2e.ts` on GitHub found it.
-- The first H-1748 fix split the trade picker's chip over two lines with a normal font; the before and after pictures showed it.
-- H-1547's cause stays unknown. Open: H-1460 (RJ's choice), H-1464 (next board run), H-1821 (new).
+## 2026-12-25: Board run 2, twelve items (laptop, `loop/board-2026-12-25-run2`)
+- PASS: H-1464, H-1747, H-1766, H-1776, H-1778, H-1811, H-1812, H-1813, H-1821, H-1822, and H-1826 and H-1827, which validation filed ([[Validation Board Run 2026-12-25 2]]).
+- H-1776 failed first: the tests used a stand-in for the card data and never signed in, so nobody saw that signing in on an open trade didn't bring in the stand-ins (H-1826).
+- Open: H-1825 and H-1828 (new), H-1840 (deploy of H-1766). H-1779 stays the one known failing browser test.
+- Also in this PR: the GitHub test rule in [[Loop Protocol]], two builder rules (H-1717, H-1224), RJ's answers to eight parked questions, H-1759, and the Friends sweep.
 
 ## 2026-12-25: PRs 277 to 288 merged; board and agent rules (laptop)
 - RJ merged the price batch (PR 278), Test draw (PR 277) and the speed tests (PR 279, H-1735) into `dev`.
