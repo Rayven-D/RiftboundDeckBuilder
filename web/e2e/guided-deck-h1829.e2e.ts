@@ -22,7 +22,11 @@ function watchErrors(page: Page): string[] {
 }
 const shot = async (page: Page, name: string) => {
   const dir = process.env['E2E_SHOTS'];
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+  if (!dir) return;
+  // After the step's transition and the cards in view, so the picture shows what a person sees.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${dir}/${name}.png` });
 };
 const step = (page: Page, id: string) => page.locator(`button[data-step="${id}"]`);
 const heading = (page: Page) => page.locator('#guide-heading');
@@ -237,6 +241,13 @@ test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bott
     await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
     if (id === 'main') await page.locator('app-editor-result .plus').first().click(); // − and + side by side
     await noSidewaysScroll(page);
+    // Short steps too: the bar ends where the tab bar begins.
+    const gap = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const tabs = parseFloat(root.getPropertyValue('--tabbar-height')) * (root.getPropertyValue('--tabbar-height').includes('rem') ? parseFloat(root.fontSize) : 1);
+      return innerHeight - document.querySelector('.bar')!.getBoundingClientRect().bottom - tabs;
+    });
+    expect(Math.abs(gap)).toBeLessThanOrEqual(2);
     for (const b of await page.locator('.bar button, nav.steps button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shot(page, `guide-${id}-320`);
   }
