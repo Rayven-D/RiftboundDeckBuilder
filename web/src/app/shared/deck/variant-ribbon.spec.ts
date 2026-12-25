@@ -176,17 +176,19 @@ describe('Variant ribbon (COLL-135)', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(chips(el).map((c) => c.textContent!.trim())).toEqual(['AA']);
-    expect(el.querySelector('.want')!.firstChild!.textContent!.trim()).toBe('Want 2'); // the printing sits on its own line (B3)
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-010');
+    expect(el.querySelector('.art app-count-badge .badge')!.textContent!.trim()).toBe('×2'); // the count is on the card (H-1843)
+    expect(el.querySelector('.ribbon')!.classList).toContain('ribbon--badge');
+    expect(el.textContent).not.toContain('Want');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-010');
     expect(el.querySelector('button')!.getAttribute('aria-label')).toBe('Ion Arc, OGN-010 Alt art, want 2');
     f.componentInstance.view.set(wishView('overnumbered', 'OGN-031 Overnumbered'));
     f.detectChanges();
     expect(chips(el).map((c) => c.textContent!.trim())).toEqual(['ON']);
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-031');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-031');
     f.componentInstance.view.set(wishView('showcase', 'OGN-012a Showcase'));
     f.detectChanges();
     expect(chips(el)).toHaveLength(0);
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-012a Showcase');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-012a Showcase');
   });
 
   it('OWN-164 / AC 93: Deck detail tiles and list rows carry the chip for alt-art and overnumbered; none for base or unknown; names unchanged', () => {

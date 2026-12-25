@@ -408,6 +408,8 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         expect(boxes.button.height, what).toBeGreaterThanOrEqual(44);
         expect(boxes.button.width, what).toBeGreaterThanOrEqual(44);
         expect(boxes.badge.height, what).toBeCloseTo(size === DESKTOP ? 24 : 26, 0);
+        // The tag, ×99 too, stays on the picture (H-1843).
+        expect(boxes.badge.x + boxes.badge.width, `${what}: the tag sticks out of the picture`).toBeLessThanOrEqual(boxes.art.x + boxes.art.width + 0.5);
         // The badge is at the top left corner.
         expect(boxes.badge.x - s.x, what).toBeLessThanOrEqual(8);
         expect(boxes.badge.y - s.y, what).toBeLessThanOrEqual(8);

@@ -26,8 +26,8 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.9.2 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.13 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
-| SPEC-016 | [[Wishlist]] | 0.3.5 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
-| SPEC-017 | [[Home Page]] | 0.2.4 | draft | [[UI Redesign Review 2026-12-01]] |
+| SPEC-016 | [[Wishlist]] | 0.3.6 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
+| SPEC-017 | [[Home Page]] | 0.2.5 | draft | [[UI Redesign Review 2026-12-01]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.5.0 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.28 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.9.2 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |

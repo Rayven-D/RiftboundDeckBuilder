@@ -23,7 +23,7 @@ import { copiesText } from './collection-view';
   selector: 'app-count-badge',
   template: `
     @if (count() >= from()) {
-      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}</span>
+      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}@if (note()) {<small>{{ note() }}</small>}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -40,6 +40,7 @@ import { copiesText } from './collection-view';
       z-index: 1;
       --slant: 7px;
       display: flex;
+      gap: 4px;
       align-items: center;
       justify-content: center;
       box-sizing: border-box;
@@ -65,6 +66,11 @@ import { copiesText } from './collection-view';
       z-index: -1;
       background: #0b836b;
       clip-path: inherit;
+    }
+    small {
+      font-family: var(--font-sans);
+      font-size: var(--font-size-xs);
+      font-weight: 600;
     }
     .badge.middle {
       top: 0;
@@ -127,6 +133,8 @@ export class CountBadge {
   readonly middle = input(false);
   /** Top left instead of bottom right (SPEC-020 SCAN-123, the scan screen's card strip only). */
   readonly topLeft = input(false);
+  /** A short word after the number in the same tag, smaller ("×3 Max", the new deck builder). */
+  readonly note = input('');
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }

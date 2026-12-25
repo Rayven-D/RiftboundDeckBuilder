@@ -255,7 +255,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await expect(result.locator('app-count-badge .badge')).toHaveText('×1');
   await expect(result.getByRole('button', { name: `Remove 1 ${card.name} from wishlist` })).toHaveCount(1);
   // Saved at once (RJ "Save on every tap"): the page behind already lists it.
-  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 1');
+  await expect(tiles(page).first()).toHaveAccessibleName(/, want 1/);
   await dlg.getByRole('button', { name: 'Close' }).click();
   await expect(dlg).toBeHidden();
   // Focus returns to Add cards (the title-row button now that the list has an entry).
@@ -263,7 +263,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
 
   await expect(tiles(page)).toHaveCount(1);
   await expect(page.locator('app-wishlist-tile .name')).toHaveText(card.name);
-  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 1');
+  await expect(page.locator('app-wishlist-tile .badge')).toHaveCount(0); // no tag means 1 (H-1843)
   await expect(page.locator('#wish-count')).toHaveText('1 card, 1 copy wanted');
   await expect(tiles(page).first()).toHaveAccessibleName(new RegExp(`^${card.name}, any printing, want 1`));
 
@@ -272,10 +272,35 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await result.getByRole('button', { name: `Add 1 ${card.name} to wishlist` }).click();
   await expect(result.locator('app-count-badge .badge')).toHaveText('×2');
   await page.keyboard.press('Escape');
-  await expect(page.locator('app-wishlist-tile .want')).toHaveText('Want 2');
+  await expect(page.locator('app-wishlist-tile .art .badge')).toHaveText('×2');
   await expect(page.locator('#wish-count')).toHaveText('1 card, 2 copies wanted');
   // blockFirebase aborts the Firebase requests on purpose (ERR_FAILED); nothing else may be logged.
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
+});
+
+test('WISH-005 / COLL-125 (H-1843): the wanted count is the ×N tag at the bottom right of the card, from 2; no tile says "Want"; the name keeps "want n"; 1440 and 390', async ({ page, context }) => {
+  await blockFirebase(context);
+  await seedStorage(page, three);
+  for (const [width, height] of [[1440, 24], [390, 26]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/wishlist');
+    await expect(tiles(page)).toHaveCount(3);
+    const seen = await tiles(page).evaluateAll((els) =>
+      els.map((el) => {
+        const a = el.querySelector('.art')!.getBoundingClientRect();
+        const b = el.querySelector('.art .badge')?.getBoundingClientRect();
+        return {
+          want: Number(/, want (\d+)/.exec(el.getAttribute('aria-label')!)![1]),
+          tag: el.querySelector('.badge')?.textContent?.trim() ?? null,
+          says: /want/i.test(el.textContent!),
+          box: b ? [a.right - b.right, a.bottom - b.bottom, b.height].map(Math.round) : null,
+        };
+      }),
+    );
+    console.log(`wishlist ${width}`, JSON.stringify(seen));
+    expect(seen.map((s) => s.want).sort()).toEqual([1, 2, 3]);
+    for (const s of seen) expect(s).toEqual({ want: s.want, tag: s.want > 1 ? `×${s.want}` : null, says: false, box: s.want > 1 ? [4, 4, height] : null });
+  }
 });
 
 test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first selected, ✕ hint, Enter focuses the sidebar, [ ] step, details order, Remove + Undo', async ({ page, context }) => {

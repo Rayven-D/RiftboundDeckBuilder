@@ -267,7 +267,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await a.getByRole('button', { name: /Add cards/ }).first().click();
   await a.getByRole('dialog').getByRole('button', { name: new RegExp(`Add.*${WISHED.name}`) }).first().click();
   await a.keyboard.press('Escape');
-  await expect(a.getByText('Want 1').first()).toBeVisible();
+  await expect(a.getByRole('button', { name: /, want 1/ }).first()).toBeVisible();
   // getFriendView reads the cloud: wait for A's wishlist push (debounced) before B opens A's pages.
   await expect.poll(async () => JSON.stringify(await doc(`users/${uidA}/state/wishlist`)).includes(WISHED.key)).toBe(true);
 
@@ -663,7 +663,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect.poll(() => owned(uidB, WISHED.key, WISHED.copy)).toBe(before.bWished - 1);
   await expect.poll(() => owned(uidB, ASKED.key, ASKED.copy)).toBe(before.bAsked + 2);
   await a.getByRole('link', { name: 'Wishlist' }).first().click();
-  await expect(a.getByText('Want 1')).toBeHidden();
+  await expect(a.getByRole('button', { name: /, want 1/ })).toHaveCount(0);
 
   // The accepted trade, for B: "Accepted", no actions, where the copies went (TRADE-114, B's own receipt).
   await expect(b.locator('.trade-meta .status')).toHaveText('Accepted');

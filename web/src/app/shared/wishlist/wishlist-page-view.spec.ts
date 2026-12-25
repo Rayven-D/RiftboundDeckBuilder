@@ -20,7 +20,7 @@ import {
   printingOptions,
   sortWishlist,
   tileAccessibleName,
-  wantLine,
+  tilePrintingLine,
   wishBanLabel,
   wishCountLine,
   wishlistSearchItems,
@@ -112,9 +112,9 @@ describe('Wishlist page helpers (H-728)', () => {
     ).toEqual({ text: '2 cards', chip: '41 copies wanted' });
   });
 
-  it('WISH-005 / OWN-170: "Want n" (also at 1), the printing label only for a specific entry', () => {
-    expect(wantLine(view({ want: 1 }))).toEqual({ want: 'Want 1', printing: null });
-    expect(wantLine(view({ want: 2, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase' }))).toEqual({ want: 'Want 2', printing: 'OGN-012a Showcase' });
+  it('WISH-005 / OWN-170: the printing line only for a specific entry', () => {
+    expect(tilePrintingLine(view({ want: 1 }))).toBeNull();
+    expect(tilePrintingLine(view({ want: 2, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase' }))).toBe('OGN-012a Showcase');
   });
 
   it('WISH-005 / AC 32 (v0.2.5): the tile line drops the variant word for alt-art and overnumbered; showcase keeps its label; the accessible name keeps the full label', () => {
@@ -122,12 +122,12 @@ describe('Wishlist page helpers (H-728)', () => {
     const on = view({ want: 2, anyPrinting: false, printingId: 'OGN-031' }, { printingLabel: 'OGN-031 Overnumbered', variantKind: 'overnumbered' });
     const show = view({ want: 1, anyPrinting: false, printingId: 'OGN-012a' }, { printingLabel: 'OGN-012a Showcase', variantKind: 'showcase' });
     const unknown = view({ want: 1, anyPrinting: false, printingId: 'OGN-012' }, { printingLabel: 'OGN-012', variantKind: 'unknown' });
-    expect(wantLine(alt)).toEqual({ want: 'Want 2', printing: 'OGN-010' });
-    expect(wantLine(on)).toEqual({ want: 'Want 2', printing: 'OGN-031' });
+    expect(tilePrintingLine(alt)).toBe('OGN-010');
+    expect(tilePrintingLine(on)).toBe('OGN-031');
     const sig = view({ want: 1, anyPrinting: false, printingId: 'OGN-040' }, { printingLabel: 'OGN-040 Signature', variantKind: 'signature' });
-    expect(wantLine(sig)).toEqual({ want: 'Want 1', printing: 'OGN-040' }); // RJ 2026-12-09: SIG ribbon, so the word goes
-    expect(wantLine(show)).toEqual({ want: 'Want 1', printing: 'OGN-012a Showcase' });
-    expect(wantLine(unknown)).toEqual({ want: 'Want 1', printing: 'OGN-012' });
+    expect(tilePrintingLine(sig)).toBe('OGN-040'); // RJ 2026-12-09: SIG ribbon, so the word goes
+    expect(tilePrintingLine(show)).toBe('OGN-012a Showcase');
+    expect(tilePrintingLine(unknown)).toBe('OGN-012');
     expect(tileAccessibleName(alt)).toBe('Ion Arc, OGN-010 Alt art, want 2');
     expect(tileAccessibleName(on)).toBe('Ion Arc, OGN-031 Overnumbered, want 2');
   });

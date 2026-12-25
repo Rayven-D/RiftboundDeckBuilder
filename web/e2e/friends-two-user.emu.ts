@@ -296,7 +296,7 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await b.getByRole('button', { name: /Add cards/ }).first().click();
   await b.getByRole('dialog').getByRole('button', { name: new RegExp(`Add.*${HIDE.name}`) }).first().click();
   await b.keyboard.press('Escape');
-  await expect(b.getByText('Want 1').first()).toBeVisible();
+  await expect(b.getByRole('button', { name: /, want 1/ }).first()).toBeVisible();
   await expect.poll(async () => JSON.stringify(await doc(`users/${uidB}/state/wishlist`)).includes(HIDE.key)).toBe(true);
   await spa(b, '/decks');
   await b.locator('app-deck-tile a').first().click();

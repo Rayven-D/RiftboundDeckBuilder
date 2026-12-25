@@ -1,9 +1,10 @@
 import { Component, ElementRef, computed, inject, input, output } from '@angular/core';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { StandInChip } from '../cards/stand-in-chip';
+import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
-import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
+import { entryName, tileAccessibleName, tilePrintingLine } from './wishlist-page-view';
 
 /** WISH-060: the lead-in that narrow tiles hide so the deck name shows (H-1052). */
 const CHIP_LEAD = 'Needed for ';
@@ -92,12 +93,12 @@ export class NeededForChip {
 }
 
 /**
- * `app-wishlist-tile` (WISH-005; Brief H-708 §3.2): full-colour art (never the ownership fill), the name, "Want n"
- * (with the printing label for a specific entry) and the "Needed for" chip. The whole tile is one button.
+ * `app-wishlist-tile` (WISH-005; Brief H-708 §3.2): full-colour art (never the ownership fill), the wanted
+ * count as the `×N` tag on it (from 2, H-1843), the name, a specific entry's printing and the "Needed for" chip. The whole tile is one button.
  */
 @Component({
   selector: 'app-wishlist-tile',
-  imports: [CardArt, NeededForChip, StandInChip],
+  imports: [CardArt, CountBadge, NeededForChip, StandInChip],
   template: `
     @let v = view();
     <button
@@ -114,15 +115,18 @@ export class NeededForChip {
           <!-- FRND-C5 (H-1423): the placeholder name shows once, under the art; the box keeps only the card key. -->
           <span class="gone"><span class="key">{{ v.entry.cardKey }}</span></span>
         } @else {
-          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" decorative />
+          <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" [badge]="v.entry.want >= 2" decorative />
           @if (v.standInPicture) {
             <!-- WISH-086 / CARD-086 (c): inside the art, so it moves with it on hover. -->
             <app-stand-in-chip />
           }
         }
+        <app-count-badge [count]="v.entry.want" />
       </span>
       <span class="name">{{ name() }}</span>
-      <span class="want">{{ want().want }}@if (want().printing; as p) {<span class="want-printing">{{ p }}</span>}</span>
+      @if (printing(); as p) {
+        <span class="printing">{{ p }}</span>
+      }
       @if (v.chipText; as chip) {
         <app-needed-for-chip [text]="chip" [title]="chip" />
       }
@@ -211,14 +215,10 @@ export class NeededForChip {
       font-weight: 600;
       line-height: 1.3;
     }
-    .want {
+    .printing {
       color: var(--color-text-muted);
       font-size: var(--font-size-xs);
       font-variant-numeric: tabular-nums;
-    }
-    /* WISH-005 v0.2.15 (H-1212, B5): the printing on its own muted line under "Want 2". */
-    .want-printing {
-      display: block;
     }
   `,
 })
@@ -233,7 +233,7 @@ export class WishlistTile {
   readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly name = computed(() => entryName(this.view()));
-  protected readonly want = computed(() => wantLine(this.view()));
+  protected readonly printing = computed(() => tilePrintingLine(this.view()));
   protected readonly label = computed(() => tileAccessibleName(this.view()));
 
   focus(): void {

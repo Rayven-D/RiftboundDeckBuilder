@@ -15,7 +15,7 @@ import type { DeckBand } from './places-view';
 
 @Component({
   imports: [CountBadge],
-  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" [topLeft]="topLeft()" /></div>`,
+  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" [topLeft]="topLeft()" [note]="note()" /></div>`,
 })
 class BadgeHost {
   readonly count = signal(3);
@@ -23,6 +23,7 @@ class BadgeHost {
   readonly bump = signal(false);
   readonly middle = signal(false);
   readonly topLeft = signal(false);
+  readonly note = signal('');
 }
 
 const TILE: TileModel = {
@@ -124,6 +125,16 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
     expect(el.querySelector('.badge')!.classList).toContain('top-left');
     expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: var\(--space-1\) auto auto var\(--space-1\);/);
+  });
+
+  it('COLL-125 (c): a short word can follow the number in the same tag; none by default', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('small')).toBeNull();
+    f.componentInstance.note.set('Max');
+    f.detectChanges();
+    expect(el.querySelector('.badge small')!.textContent).toBe('Max');
   });
 
   it('DECK-125 / SPEC-006 AC 68: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {
