@@ -160,6 +160,29 @@ describe('CollectionPage: the price of an owned stand-in (PRICE-144, SPEC-021 AC
   });
 });
 
+describe('CollectionPage: the Foil row of a stand-in with prices on (COLL-140 (1))', () => {
+  it.each([
+    [{ f: 5 }, null],
+    [{ n: 0.3, f: 5 }, '0 of 1'],
+  ])('COLL-140 / AC 96: a stand-in whose entry has the prices %o: Foil row %s', async (price, foil) => {
+    const { n: _n, f: _f, ...entry } = ENTRIES[C];
+    void _n;
+    void _f;
+    const { view, prices } = withStandIns(REAL, listDoc({ s: { [C]: { ...entry, ...price } } }));
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: { quantity: 1, byPrinting: { [C]: 1 } } },
+      catalog: only(view, FURY, C),
+      signedIn: { showPrices: true },
+    });
+    TestBed.inject(StandInPrices).map.set(prices);
+    await t.settle();
+    await t.open(`p:${C}`);
+    expect(t.heading()).toContain('1 copy');
+    expect(t.reads('foil')).toBe(foil);
+  });
+});
+
 describe('CollectionPage: promo stand-ins (H-1769, AC 108)', () => {
   it('COLL-135 (m) (7), CARD-086 / AC 108: an unmarked promo battlefield: chip PROMO, the label, no Foil or Promo row', async () => {
     const t = await open({ [FIELD]: { n: 1 } });
