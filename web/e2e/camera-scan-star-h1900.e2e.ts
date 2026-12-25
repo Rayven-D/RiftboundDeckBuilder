@@ -186,6 +186,17 @@ async function openAsRead(page: Page): Promise<void> {
   await expect(screen(page).locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
 }
 
+/** The code and name lines the reader gave since `from`, as text. */
+const readSince = (page: Page, from: number) =>
+  page.evaluate(
+    (t) =>
+      (window as unknown as { __reader: { log: { t: number; e: string; text?: string }[] } }).__reader.log
+        .filter((x) => x.e === 'e' && x.t >= t)
+        .map((x) => (x.text ?? '').trim().replace(/\s+/g, ' ').slice(0, 60))
+        .join(' | '),
+    from,
+  );
+
 const quantile = (times: readonly number[], q: number) => (times.length ? `${Math.round([...times].sort((a, b) => a - b)[Math.min(times.length - 1, Math.floor(times.length * q))])} ms` : '-');
 
 test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the added time, counted on Riot\'s card pictures (set STAR_COUNT)', async ({ page }) => {
@@ -276,7 +287,7 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
         const locks = later.filter((e) => e.m === 'lock').map((e) => e.id);
         if (locks.length > 1) {
           doubles++;
-          wrong.push(`${p.publicCode}, ${lay.what}: second row: ${locks.join(', then ')}`);
+          wrong.push(`${p.publicCode}, ${lay.what}: second row: ${locks.join(', then ')}; read: ${await readSince(page, laid)}`);
         }
         if (await skip.isVisible()) await skip.click();
       }
