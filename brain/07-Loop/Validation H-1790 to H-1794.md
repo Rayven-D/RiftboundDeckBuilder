@@ -75,7 +75,7 @@ Tests added for the gaps above, **not run yet**: filter and chip sizes, gaps and
 Four fresh reviewers read the branch: code, accessibility, older browser tests, new tests. No serious fault. Fixed, **not run yet**: a mark touching a tag or symbol ("+", a comma, a bracket) stays on its line; a filter chip grows with its symbol at 200% text; a tag prints with its fill. The tests now also check names lining up, selected options, tag height, joined tags in forced colors, copied text, all 23 grouped keywords and every number's drawing.
 
 - **Known, stays (SYM-025):** in card text the Order (2.05) and Body (2.99) runes and parts of the rainbow (yellow 1.79, green 2.99 on white) are under 3:1. White on the four tags is 4.63 or more.
-- **On purpose:** inside a tag, wide runes (Fury, Body, Order) are shorter than the circle beside them, so they don't look bigger than the others.
+- **Wrong, corrected after Retry 1:** this said the shorter Fury, Body and Order runes inside a tag were on purpose. It was the author's own choice; no spec, brief or word of RJ's allowed it.
 - **No test:** a friend's Wishlist reminder drawing `[C]` by the open card; forced colors in filters and chips; dark theme symbols on paper; a real screen reader.
 
 ## Proof for try 2 (author, 2026-12-24)
@@ -95,3 +95,52 @@ Everything marked "not run yet" above has now run. The numbers were checked agai
 - The A17 test measured joined tags across two lines, because the hidden space between them may break the line on purpose. In the close-up they sit side by side, 3 to 4 pixels between the full colors (2 px plus a blended edge pixel on each side).
 - No logo in the 16 drawings on the styleguide picture (author's look, SYM-033).
 - The 14 camera test files and `prices-h1513` last ran at `dcff82f3` (GitHub run 51722383451): 396 passed, 1 skipped, 1 failed. The failure is `camera-scan-low-confidence-h1710:58` (390): the picker opened after 0.86 s instead of 2.5 s. These items don't touch the scanner's files. Since that run, the only app change outside tests is 4 lines in `collection-page.ts` (H-1733).
+
+## Retry 1
+Validator, 2026-12-24, at `0b82cf2a` (code as `bfe1e0b8`). **H-1790, H-1791, H-1793, H-1794: PASS. H-1792: FAIL**, one failure. Reading only: no test was run by the validator; runs are reused from their raw reports.
+
+| Check | Result |
+|---|---|
+| Runs belong to the commits named | yes: each GitHub commit adds only workflow and script files to `cfc87f5b`, `bfe1e0b8` or `dcff82f3` |
+| Lint, build, unit | reused from GitHub (`cfc87f5b`): clean; 580.00 kB; 4,321 of 4,321. `NG0912` (Shell) and `NG0955` (move-dialog) in the log are from files not changed here |
+| Emulator tests | reused from GitHub (`cfc87f5b`): 42 of 42 |
+| Browser tests | reused from GitHub (`cfc87f5b`): 418 passed, 4 failed, 1 skipped, 59 files; `no-space-comma-h1219` 9 of 9 |
+| Two changed test files | reused from GitHub (`bfe1e0b8`): `card-symbols-h1792` 70 of 70, `collection-price-h1733` 8 of 8 |
+| Camera files and `prices-h1513` | reused from GitHub (`dcff82f3`): 396 passed, 1 skipped, 1 failed. Since then only a change detection call in `collection-page.ts` changed in the app |
+| Comma negative check | reused from the laptop: both fail with "Empowered , deal", as they should |
+| Switch off against `88864612` | reused from the laptop: 110 pictures, zero tolerance, 4 of 4 tests pass. The base build has no tag code and the off build has the switch at false, so the comparison is real |
+| Pictures (own look, 390 first) | 13 with the switch on, 1 base: tags, joined tags, costs, chips, menu, sheet and Token as in the briefs; no logo among the 16 drawings (SYM-033) |
+| `.keep` wrappers (own reading) | no text lost or doubled (tested over all cards); the widest unbroken piece is about 300 of 358 px at 390 and 200% text (estimate) |
+
+**The failures in those runs**
+- A17 (2): a test fault. The gap was measured across two lines (2,520 and 5,037 px). The fix keeps the 2 px check, so a wrong gap still fails.
+- `cold-load:30`: not from this branch. The same error on Test draw (run 51723127072), which has no icon code; the test reads the page before it is there. H-1750.
+- `bulk-tags:144`: not from this branch. 15 of 15 on `cfc87f5b` (run 51727047880). H-1750.
+- `camera-scan-low-confidence-h1710:58`: not from this branch. The same failure on Test draw, cut from dev without icon code (0.92 s, run 51723127072), and on the scanner branch (0.90 s).
+
+### Failure
+| Item | Category | Check | Expected | Actual |
+|---|---|---|---|---|
+| H-1792 | spec-drift | SYM-026, A17, Brief H-1791 section 6: plain runes inside a tag | the symbol is as high as the circle beside it, within 0.5 px, also at 200% text; its box fits the visible edges | `markBox` in `symbol-art.ts` is square for three runes, with empty space above and below. At 14 px text the box is 15.2 px; Order is 11.5 px (3.7 short), Body 12.4 (2.8), Fury 14.3 (0.9). Double at 200% |
+
+- Seen on real cards: Order on Noxian Emissary and Shady Spectacles, Body on Boneshiver, Fury on Blighted Battleaxe. Calm, Mind, Chaos and the other 10 drawings are tight.
+- The author calls it "on purpose", but no spec or brief says so; the type's own comment asks for a tight box. RJ asked for level symbols.
+- **The tests can't see it:** the made-up runes fill their box, and the browser test compares boxes. Try 1 saw these margins and only checked the centering.
+- Not affected: the middle line, the gaps, and runes outside tags (round discs).
+
+### Notes (not failures)
+- Runes and rainbow under 3:1: SYM-025 allows it in words.
+- Card facts can't be measured at 11: no card has that energy. The circle drawing is checked for 0 to 99 without a browser.
+- The four untested points don't block: forced colors in filters and chips use the same component as the tested card text; the others are not in an Accept cell.
+- RJ has not answered on the pictures. That holds the release (H-1792), not this check.
+- `574caee2` is not in this branch; its files are to be rerun after the merge.
+- Not verified, doesn't block: `cd web; npx playwright test cold-load --repeat-each=4` on this branch.
+
+### Proposed board row
+- P1, from validator, owner builder: **Runes inside a tag as high as the circle beside them (SYM-026).** Accept: a test on the real art file fails if any of the 16 drawings has more than 1% of its box height empty above or below; Order, Body and Fury pass it; tags with them still fit at 390 and 200% text. If RJ prefers the smaller runes, `spec-writer` adds that exception to SYM-026, A17 and Brief H-1791 section 6 instead, and the test names the three.
+
+## After Retry 1 (author, 2026-12-24)
+The boxes of Fury, Body and Order in `symbol-art.ts` now fit their visible edges, so inside a tag they are as high as the circle beside them. The drawings themselves are unchanged. New `symbol-art.spec.ts` checks all 16 real drawings; by the same calculation outside the test, only those three failed before and all pass now. **Not run yet:** the test itself, the type check, lint.
+
+- At 14 px text a Fury rune inside a tag is 1.0 px wider than before, Body 3.4, Order 4.9; double at 200%. No tag has more than two of them (Ambessa, Respected and Feared; Gangplank, Naval).
+- The page RJ approved ("Looks great! Let's get it started") showed only Fury inside a tag, 0.9 px short. RJ hasn't seen Body or Order in one, in either size.
