@@ -4,7 +4,7 @@ updated: 2026-12-25
 ---
 # Validation Board run 4 2026-12-25
 
-H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS, see "Final pass" at the end for the current verdicts.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
+H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS, see "Final pass" for the verdicts, and "H-1893 again" at the end for H-1893.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
 
 Nothing was run here except the pre-check: no tests, build, types, lint, servers or browsers.
 
@@ -156,3 +156,38 @@ At c4a4031e, by reading, git and saved output; only the pre-check was run here (
 
 ### Proposed lesson
 When a check script prints a measurement, make sure it also tests it. "OK" only covers what is asserted: read the printed numbers against the requirement.
+
+## H-1893 again
+At 36fa1084, by reading and saved output; only the pre-check was run here (PASS, 0 fail, 0 warn). **H-1893 PASS, H-1841 PASS.** AC 141 was not changed; Home and the account label were.
+
+### SYNC AC 141, sentence by sentence
+| Sentence | Proof | Not proven directly |
+|---|---|---|
+| Only the four tabs' part scrolls sideways | 320 at 200 %, signed in: `wishlist.e2e.ts`. 390 and 360 at 200 %, signed in and out: the list scrolls (145 and 175 px) and the account part lies outside it ("CHECK bar" lines) | 320 signed out |
+| Scrolled to either end, the account tab's box is the same (±1 px) and fully visible | both ends at 320, signed in: `wishlist.e2e.ts` | 390 and 360 were measured at one end only; by reading the same holds, as the account tab isn't in the scrolling list |
+| A soft edge or a partly shown tab marks each side with more | both edges at 320, by class; seen in the pictures at 390 and 360, both themes | nothing else |
+| No scrollbar shows | the pictures; the style hides it (`app.scss`) | no test asserts it |
+| The page has no sideways scroll | Home, signed out: 390, 360 and 320, both themes, three tries. Friends and Trades, signed in and out, at the three widths | Decks, Collection, Wishlist and signed-in Home at 200 %; Friends and Trades in one theme |
+| No label is cut or overlapped | the four tabs at 320; "Sign in" at 390, at 100 % and 200 %, with the tail of the "g"; pictures at 390 and 360. A long username is cut on purpose (SYNC-191 (d)) | overlap is only seen, not tested |
+| Each tab is at least 44 × 44 px | all five at 320, signed in; the account tab at 390 and 360 is at least 111 × 128 px | the four tabs at 390 and 360; they are never narrower than at 320 |
+
+The gaps are the same markup and styles in another size, theme or sign-in state, so they don't hold the row back. ACs 140, 142 and 143 stand as in the final pass.
+
+### Evidence
+- **GitHub 51858682535** (bfe254dd plus test-workflow files): new tests 4 of 4 in three tries; home 14, hero 4, motion 24, wishlist 12, tab switch 3; unit 4974, speed 2; types, lint, build. Red: R-32 (below) and the two counter-proofs, as meant.
+- **Counter-proof 1** (old Home): red with the very 107 px at 390 found in the final pass. **Counter-proof 2** (old account tab): red at 100 %, the tail 0.6 px outside the box. Each stops at its first case. The Friends and Trades test passes with and without the fixes: it guards, it proves no fix.
+- **GitHub 51859200844** (36fa1084): `redesign-h789` 6 of 6, types, lint. That commit changes only this test, so the first run still counts.
+- **The full browser set was not run again** after bfe254dd; the files for the changed parts were.
+
+### R-32: not weaker
+The requirement is one baseline for all labels. The test compared the labels' boxes, which now differ by the 2 px of room under the "g". It now compares the text itself, and still checks the same size and weight, so it measures the baseline more directly. A label that really sits lower still fails.
+
+### H-1841
+All six cases fit, the whole fan is on screen, and at 390 and 360 normal text looks as before (test and pictures). By reading: at 320 px normal text the fan's cards are now about 106 px wide instead of 112; the Accept names 390 and 360.
+
+### Notes (no rows)
+- Home Page 0.2.4 is marked *default, proposed*, but no open question there names it (L-011). AC 10 misses a comma after "no horizontal scrolling".
+- H-1842 (a wrapped button text runs over its edge) shows in the "after" pictures; it is older and has its own row.
+
+### Proposed ledger line
+`H-1893, H-1841 (36fa1084) | PASS | second try; Home fits at 200 % text, account label whole`
