@@ -196,7 +196,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     sessionStorage.clear();
   });
 
-  it('DECK-151 DECK-154 DECK-155 DECK-171 AC 71 AC 88 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 and Next off, with "Choose a Legend first."', async () => {
+  it('DECK-151 DECK-154 DECK-155 DECK-171 AC 71 AC 84 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 and Next off, with "Choose a Legend first."', async () => {
     const h = await setup('/decks/new');
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
@@ -325,7 +325,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(text(row(h, 'main', a)!.querySelector('.qty'))).toBe('×3');
   });
 
-  it('DECK-169 AC 84 the panel opens by itself on the first copy, stays on other cards and at 0, and only once', async () => {
+  it('DECK-169 AC 86 the panel opens by itself on the first copy, stays on other cards and at 0, and only once', async () => {
     const [a, b] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 3 } });
     await click(h, mine(h));
@@ -351,7 +351,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([count(h, a), panel(h)]).toEqual(['×1', null]);
   });
 
-  it('DECK-169 (e), (g) AC 84 closes by its tag, Escape, an empty place, another tag and when its card leaves the list', async () => {
+  it('DECK-169 (e), (g) AC 86 closes by its tag, Escape, an empty place, another tag and when its card leaves the list', async () => {
     const [a, b] = PLAIN;
     const deck = saved((d) => ({ ...d, main: [a, b].map((k) => ({ cardKey: k, name: card(k).name, qty: 1 })) }));
     const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 1, [b]: 1 } });
@@ -513,6 +513,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-161 AC 77 DECK-160 (f) the second copy of a card owned once adds "1 missing", also in the names, the panel, the deck row and the polite line; − takes it away', async () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1 } });
+    expect(lines(h)).toEqual(['1 spot is kept for your Chosen Champion.']);
     expect(facts(h, a)).toEqual(['Own 1']);
     await click(h, art(h, a));
     expect(facts(h, a)).toEqual(['Own 1']);
@@ -527,7 +528,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(polite(h)).toBe(`Main Deck, 1 of ${R.mainDeckSize}.`);
   });
 
-  it('DECK-172 AC 89 the deck list: a row is one button with one panel under it; at 0 focus goes to the zone; a move and a rune', async () => {
+  it('DECK-172 AC 88 the deck list: a row is one button with one panel under it; at 0 focus goes to the zone; a move and a rune', async () => {
     const [a, b] = PLAIN;
     const deck = saved((d) => ({ ...champion(d), main: [a, b].map((k) => ({ cardKey: k, name: card(k).name, qty: 1 })) }));
     const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 1, [b]: 1 } });
@@ -554,7 +555,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([q(h, 'app-guide-deck-list .plus'), rowPanel(h, '.more') !== null]).toEqual([null, true]);
   });
 
-  it('DECK-164 DECK-162 AC 77 AC 78 AC 80 Review: "Legal in Standard", pictures with counts, linked runes, missing copies; Save writes a manual deck', async () => {
+  it('DECK-164 DECK-162 AC 77 AC 78 AC 80 AC 89 Review: "Legal in Standard", pictures with counts, linked runes, missing copies; Save writes a manual deck', async () => {
     // One battlefield short, so the deck opens in the guide.
     const deck = saved((d) => fill(finished(d), 'battlefields'));
     const last = deck.battlefields[deck.battlefields.length - 1].cardKey;
@@ -963,7 +964,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(q(h, '.missing')).toBeNull();
   });
 
-  it('DECK-155 (g) DECK-159 DECK-172 AC 89 on a phone the deck opens from the name line with all six zones; its + stops at the same limit; Escape closes its panel first', async () => {
+  it('DECK-155 (g) DECK-159 DECK-172 AC 88 on a phone the deck opens from the name line with all six zones; its + stops at the same limit; Escape closes its panel first', async () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => ({ ...d, main: [{ cardKey: a, name: card(a).name, qty: 3 }] }))], width: 'phone' });
     expect(q(h, 'aside')).toBeNull();
@@ -981,7 +982,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('DECK-171 AC 88 Deck options: its entries by deck and step; Rename keeps with Enter, cancels with Escape, focus back on ⋮; Start over asks', async () => {
+  it('DECK-171 AC 87 Deck options: its entries by deck and step; Rename keeps with Enter, cancels with Escape, focus back on ⋮; Start over asks', async () => {
     const h = await setup('/decks/new');
     const entries = async () => {
       await click(h, q(h, 'button.deck-options'));

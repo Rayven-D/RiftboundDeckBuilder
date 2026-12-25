@@ -70,7 +70,7 @@ async function signOut(page: Page): Promise<void> {
 
 const draftKeys = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.new-deck.')));
 const heading = (page: Page) => page.locator('#guide-heading');
-const choose = (page: Page) => page.locator('app-editor-result .plus:not([aria-disabled="true"])');
+const choose = (page: Page) => page.locator('app-guide-card button.card:not([aria-disabled="true"]):not([aria-pressed="true"])');
 
 /** A new deck with a Legend, still unsaved: this tab keeps it. */
 async function startDeck(page: Page): Promise<void> {

@@ -1,8 +1,8 @@
 /**
- * H-1829 (SPEC-006 P2, DECK-151 to DECK-168; SPEC-014 SEARCH-074): the guided New deck in a real browser with the shipped
+ * H-1829 (SPEC-006 P2, DECK-151 to DECK-172; SPEC-014 SEARCH-074): the guided New deck in a real browser with the shipped
  * card data, signed in locally (fixtures). Phone and desktop: the whole path from the Legend to a saved legal deck, the
  * limits, browser Back, a reload that keeps the draft, Edit cards at the unfinished step, the full editor with the same
- * draft, and no sideways scroll at 320. Set E2E_SHOTS to a folder to keep screenshots.
+ * draft, the chain's widths, the panel under a card, 200 % text and no sideways scroll at 320. Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
@@ -30,8 +30,31 @@ const shot = async (page: Page, name: string) => {
 };
 const step = (page: Page, id: string) => page.locator(`button[data-step="${id}"]`);
 const heading = (page: Page) => page.locator('#guide-heading');
-const plus = (page: Page, key: string) => page.locator(`[data-result="${key}"] .plus`);
-const next = (page: Page) => page.locator('.bar .forward');
+const art = (page: Page, key: string) => page.locator(`[data-result="${key}"] button.card`);
+const corner = (page: Page, key: string) => page.locator(`[data-result="${key}"] button.corner`);
+const cards = (page: Page) => page.locator('app-guide-card button.card');
+const next = (page: Page) => page.locator('.forward');
+const mine = (page: Page) => page.locator('button.mine');
+const showAll = async (page: Page) => {
+  if ((await mine(page).getAttribute('aria-pressed')) === 'true') await mine(page).click();
+  await expect(mine(page)).toHaveAttribute('aria-pressed', 'false');
+};
+const deckOption = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'Deck options' }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+};
+/** Waits until the page has stopped scrolling and moving. */
+const still = async (page: Page) => {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = await page.evaluate(() => `${scrollY} ${document.documentElement.scrollHeight} ${document.getAnimations().filter((a) => a.playState === 'running').length}`);
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+};
 const noSidewaysScroll = async (page: Page) =>
   expect(
     await page.evaluate(() => {
@@ -53,20 +76,19 @@ async function open(page: Page, size: { width: number; height: number }): Promis
 }
 
 async function chooseLegend(page: Page): Promise<void> {
-  const all = page.locator('.switch button', { hasText: 'All cards' });
-  if ((await all.count()) && (await all.getAttribute('aria-pressed')) !== 'true') await all.click();
-  await plus(page, LEGEND).click();
-  await expect(plus(page, LEGEND)).toHaveText('Chosen');
+  await showAll(page);
+  await art(page, LEGEND).click();
+  await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
 }
 
-/** Presses the open + buttons until the step is complete. */
+/** Presses cards that still fit until the step is complete. */
 async function fillStep(page: Page, id: 'main' | 'battlefields'): Promise<void> {
-  const free = page.locator('app-editor-result .plus:not([aria-disabled="true"]):not(.act--on)');
+  const free = page.locator('app-guide-card button.card[aria-label^="Add "]:not([aria-disabled="true"])');
   for (let i = 0; i < 100; i++) {
     const label = (await step(page, id).getAttribute('aria-label')) ?? '';
     if (/complete$/.test(label)) break;
     await free.first().click();
-    await expect(step(page, id)).not.toHaveAttribute('aria-label', label); // counted, so the next look sees "Max" or "Full"
+    await expect(step(page, id)).not.toHaveAttribute('aria-label', label); // counted, so the next look sees a limit
   }
   await expect(step(page, id)).toHaveAttribute('aria-label', /complete$/);
 }
@@ -76,7 +98,7 @@ for (const size of SIZES) {
     const errors = watchErrors(page);
     await open(page, size);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New deck');
-    await expect(page.locator('.bar .back')).toHaveCount(0);
+    await expect(page.locator('app-back-link, button.save, button.discard')).toHaveCount(0);
     await next(page).click({ force: true }); // aria-disabled, still pressable
     await expect(page.locator('mat-snack-bar-container', { hasText: 'Choose a Legend first.' })).toBeVisible();
     await dismissNotice(page);
@@ -88,32 +110,37 @@ for (const size of SIZES) {
     await expect(page).toHaveURL(/\/decks\/new\?step=champion$/);
     await expect(heading(page)).toBeFocused();
     await expect(page.locator('app-card-search')).toHaveCount(0);
-    for (const name of await page.locator('app-editor-result button.body').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') ?? ''))) expect(name).toMatch(/^Ahri, /);
-    await page.locator('app-editor-result .plus').first().click();
+    for (const name of await cards(page).evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') ?? ''))) expect(name).toMatch(/^Choose Ahri, /);
+    await cards(page).first().click();
     await shot(page, `guide-champion-${size.label}`);
 
     await next(page).click();
     await expect(heading(page)).toContainText('Main Deck');
-    const all = page.locator('.switch button', { hasText: 'All cards' });
-    if ((await all.getAttribute('aria-pressed')) !== 'true') await all.click();
+    await showAll(page);
+    // AC 84: the cards start high on the screen.
+    await still(page);
+    expect((await cards(page).first().boundingBox())!.y).toBeLessThanOrEqual(size.width === 390 ? 212 : 185);
     // A card stops at three copies, and says why.
-    const first = page.locator('[data-result]').first();
-    const key = (await first.getAttribute('data-result'))!;
-    for (let i = 0; i < 3; i++) await plus(page, key).click();
-    await expect(plus(page, key)).toHaveText('Max');
-    await expect(plus(page, key)).toBeFocused();
-    await plus(page, key).click({ force: true });
+    const key = (await page.locator('[data-result]').first().getAttribute('data-result'))!;
+    for (let i = 0; i < 3; i++) await art(page, key).click();
+    await expect(corner(page, key).locator('app-count-badge')).toContainText('×3');
+    await expect(page.locator('#guide-panel .plus')).toHaveText('Max'); // it opened by itself on the first copy
+    await shot(page, `guide-panel-${size.label}`);
+    await expect(art(page, key)).toBeFocused();
+    await art(page, key).click({ force: true });
     await expect(page.locator('mat-snack-bar-container', { hasText: '3 copies is the limit.' })).toBeVisible();
     await dismissNotice(page);
     await fillStep(page, 'main');
-    await expect(page.locator('app-editor-result .plus[aria-disabled="true"]', { hasText: 'Full' }).first()).toBeVisible();
+    await expect(heading(page)).toContainText('Full');
     await shot(page, `guide-main-${size.label}`);
 
     await next(page).click();
     await expect(heading(page)).toContainText('Battlefields');
     await fillStep(page, 'battlefields');
+    await shot(page, `guide-battlefields-${size.label}`);
     await next(page).click();
     await expect(heading(page)).toContainText('Sideboard');
+    await shot(page, `guide-sideboard-${size.label}`);
     await next(page).click();
     await expect(heading(page)).toContainText('Review');
     await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
@@ -122,7 +149,7 @@ for (const size of SIZES) {
     await shot(page, `guide-review-${size.label}`);
     await page.locator('#guide-deck-name').fill('Fox fire');
     await page.locator('#guide-deck-name').blur();
-    await page.locator('.bar .save').click();
+    await page.locator('app-guide-review .save').click();
     await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}$/);
     await expect(page.getByText('Deck saved.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Fox fire');
@@ -139,7 +166,7 @@ for (const size of SIZES) {
     await open(page, size);
     await chooseLegend(page);
     await next(page).click();
-    await page.locator('app-editor-result .plus').first().click();
+    await cards(page).first().click();
     await next(page).click();
     await expect(heading(page)).toContainText('Main Deck');
     // Browser Back and Forward walk the steps with no question.
@@ -155,12 +182,11 @@ for (const size of SIZES) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ahri, Nine-Tailed Fox');
     await expect(step(page, 'champion')).toHaveAttribute('aria-label', 'Step 2, Chosen Champion, complete');
 
-    const all = page.locator('.switch button', { hasText: 'All cards' });
-    if ((await all.getAttribute('aria-pressed')) !== 'true') await all.click();
-    await page.locator('app-editor-result .plus').first().click();
+    await showAll(page);
+    await cards(page).first().click();
     await expect(page.locator('app-guide .line', { hasText: 'Earlier deck kept.' })).toHaveCount(0);
     const added = (await page.locator('[data-result]').first().getAttribute('data-result'))!;
-    await page.locator('button.switch-editor').click();
+    await deckOption(page, 'Full editor');
     await expect(page).toHaveURL(/\/decks\/new\?editor=full$/);
     await expect(page.locator(`[data-row="main|${added}"]`)).toBeVisible();
     await expect(page.locator('button.switch-editor')).toBeFocused();
@@ -169,13 +195,15 @@ for (const size of SIZES) {
     await page.locator('button.switch-editor').click();
     await expect(heading(page)).toContainText('Main Deck');
 
-    await page.locator('.actions button.save').click();
+    await expect(page.getByRole('button', { name: 'Deck options' })).toBeFocused();
+    await deckOption(page, 'Save');
     await expect(page.getByText('Deck saved.')).toBeVisible();
     await page.getByRole('button', { name: 'Edit cards' }).first().click();
     await expect(heading(page)).toContainText('Main Deck');
     // Leaving with a change asks.
-    await plus(page, added).click();
-    await page.locator('app-back-link a').click();
+    await showAll(page);
+    await art(page, added).click();
+    await page.getByRole('link', { name: 'Decks', exact: true }).first().click();
     await expect(page.getByRole('alertdialog').getByRole('heading')).toHaveText('Discard changes?');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
     await expect(heading(page)).toContainText('Main Deck');
@@ -189,8 +217,8 @@ test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: 
   await page.locator('.head button.add-deck').click();
   await page.getByRole('menuitem', { name: 'New deck' }).click();
   await expect(heading(page)).toContainText('Legend');
-  await page.locator('.switch button', { hasText: 'All cards' }).click();
-  await page.locator(`[data-result="${LEGEND}"] button.body`).click();
+  await showAll(page);
+  await corner(page, LEGEND).click();
   const dialog = page.locator('mat-dialog-container');
   await dialog.getByRole('button', { name: 'Add to Legend' }).click();
   await dialog.getByRole('button', { name: 'Close' }).first().click();
@@ -223,73 +251,160 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
       [a, b],
     );
   const dialog = page.locator('mat-dialog-container');
-  for (const press of ['.bar .forward', 'button.switch-editor']) {
-    await pressBoth(press, 'app-editor-result button.body');
-    await expect(dialog).toHaveCount(1);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-  }
+  await pressBoth('.forward', 'app-guide-card button.corner');
+  await expect(dialog).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Deck options' }).click();
+  await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[mat-menu-item]')].find((b) => b.textContent?.trim() === 'Full editor')!.setAttribute('data-e2e', 'full'));
+  await pressBoth('[data-e2e="full"]', 'app-guide-card button.corner, app-editor-result button.body');
+  await expect(dialog).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/editor=full$/);
 });
 
-/** What lies on the middle of each button of the bar, where it isn't the button itself. */
-const covered = (page: Page) =>
+const go = async (page: Page, id: string) => {
+  await step(page, id).click();
+  await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
+};
+const STEPS = ['legend', 'champion', 'main', 'battlefields', 'sideboard', 'review'];
+
+/** Buttons of the guide smaller than 44 x 44 px. */
+const small = (page: Page) =>
   page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('.bar button')).flatMap((b) => {
+    [...document.querySelectorAll<HTMLElement>('app-guide button')].flatMap((b) => {
       const r = b.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return hit && b.contains(hit) ? [] : [`${b.textContent?.trim()} at ${Math.round(r.top)} of ${innerHeight}: ${hit ? `${hit.tagName}.${hit.className}` : 'outside the window'}`];
+      return !b.offsetWidth || b.matches('.skip') || (r.width >= 43.9 && r.height >= 43.9) ? [] : [`${b.className} ${b.textContent?.trim()} ${Math.round(r.width)} x ${Math.round(r.height)}`];
     }),
   );
 
 for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', width: 768, height: 1024 }, { label: '1024', width: 1024, height: 768 }, ...SIZES]) {
-  test(`DECK-155 (a) DECK-168 (${size.label}): on every step, at the top and at the end of the page, nothing lies on Back, Deck and Next`, async ({ page }) => {
+  test(`DECK-154 DECK-168 DECK-170 AC 83 AC 84 (${size.label}): the chain fills its line and sticks, names as wide as they fit, every button 44 px, no sideways scroll`, async ({ page }) => {
     await open(page, size);
-    const check = async (id: string) => {
-      for (const end of [false, true]) {
-        await page.evaluate((e) => scrollTo({ top: e ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), end);
-        await expect.poll(() => covered(page), { message: `${id}, ${end ? 'end' : 'top'}` }).toEqual([]);
-      }
-      await noSidewaysScroll(page);
-      // At the end of the page the last tile's buttons are free of the bar; focus alone brings them there too.
-      const last = page.locator('app-editor-result .plus').last();
-      if (!(await last.count())) return;
-      const free = () => last.evaluate((b) => document.querySelector('.bar')!.getBoundingClientRect().top - b.getBoundingClientRect().bottom);
-      await expect.poll(free, { message: `${id}, last tile` }).toBeGreaterThanOrEqual(0);
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-      await last.focus();
-      await expect.poll(free, { message: `${id}, last tile focused` }).toBeGreaterThanOrEqual(0);
-    };
-    await check('legend, nothing chosen');
     await chooseLegend(page);
-    for (const id of ['legend', 'champion', 'main', 'battlefields', 'sideboard', 'review']) {
-      await step(page, id).click();
-      await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
-      await check(id);
-      const all = page.locator('.switch button', { hasText: 'All cards' });
-      if (!(await all.count())) continue;
-      await all.click(); // the long list
-      await check(`${id}, all cards`);
-      await page.locator('.switch button', { hasText: 'My cards' }).click(); // the short one
-      await check(`${id}, my cards`);
+    for (const id of STEPS) {
+      await go(page, id);
+      if (id === 'main') await cards(page).first().click(); // a count tag, and the panel
+      await noSidewaysScroll(page);
+      expect(await small(page), id).toEqual([]);
+      const chain = await page.evaluate(() => {
+        const col = document.querySelector('.main-col')!.getBoundingClientRect();
+        const tags = [...document.querySelectorAll<HTMLElement>('button[data-step]')].map((b) => b.getBoundingClientRect());
+        return {
+          rem: col.width / parseFloat(getComputedStyle(document.documentElement).fontSize),
+          names: [...document.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth).map((n) => n.textContent),
+          cut: [...document.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth && n.scrollWidth > n.clientWidth + 1).length,
+          edges: [Math.round(tags[0].left - col.left), Math.round(col.right - tags[5].right)],
+          narrowest: Math.min(...tags.map((t) => t.width)),
+        };
+      });
+      expect(chain.names.length, id).toBe(chain.rem >= 44 ? 6 : chain.rem >= 21.75 ? 1 : 0);
+      expect([chain.cut, chain.edges]).toEqual([0, [0, 0]]);
+      if (chain.names.length === 0) expect(chain.narrowest).toBeGreaterThanOrEqual(44);
+      if (chain.names.length === 1) expect(chain.narrowest).toBeGreaterThanOrEqual(53.9);
+      await shot(page, `guide-${id}-${size.label}-start`);
     }
-    // The full editor's own bar on phones is sticky in the page too.
-    await page.locator('button.switch-editor').click();
-    await expect(page).toHaveURL(/editor=full$/);
-    if (size.width > 640) return;
-    for (const end of [false, true]) {
-      await page.evaluate((e) => scrollTo({ top: e ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), end);
+    await go(page, 'main');
+    await showAll(page);
+    await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
+    const [below, header] = await page.evaluate(() => [document.querySelector('.chain')!.getBoundingClientRect().top, document.querySelector('.site-header')!.getBoundingClientRect().bottom]);
+    expect(Math.abs(below - header)).toBeLessThanOrEqual(1);
+    await expect(page.locator('.chain--stuck')).toHaveCount(1);
+    // What gets focus is never under the chain or the tab bar.
+    for (const b of [cards(page).last(), next(page)]) {
+      await b.focus();
       await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const r = document.querySelector('.phone-bar .add-cards')!.getBoundingClientRect();
-            return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.add-cards');
-          }),
-        )
+        .poll(() => b.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          const y = Math.min(r.bottom - 4, innerHeight - 1);
+          return e.contains(document.elementFromPoint(r.left + r.width / 2, y)) || !!document.elementFromPoint(r.left + r.width / 2, y)?.closest('[data-result]');
+        }))
         .toBe(true);
     }
   });
+
+  test(`DECK-169 AC 86 (${size.label}): the panel opens under its card's row, wholly on screen, and closing or changing it moves no pressed card`, async ({ page }) => {
+    await open(page, size);
+    await chooseLegend(page);
+    await go(page, 'main');
+    await showAll(page);
+    await still(page);
+    const key = async (n: number) => (await page.locator('[data-result]').nth(n).getAttribute('data-result'))!;
+    const [first, later] = [await key(1), await key(9)];
+    await art(page, first).click();
+    const panel = page.locator('#guide-panel');
+    await expect(panel).toBeVisible();
+    await still(page);
+    const at = await panel.evaluate((p, k) => {
+      const [r, card, list] = [p, document.querySelector(`[data-result="${k}"]`)!, p.parentElement!].map((e) => e.getBoundingClientRect());
+      const tabs = document.querySelector('app-tab-bar, .tab-bar')?.getBoundingClientRect().top || innerHeight;
+      const row = [...document.querySelectorAll('[data-result]')].map((e) => e.getBoundingClientRect()).filter((x) => Math.abs(x.top - card.top) < 2);
+      return { wide: Math.round(r.width - list.width), under: r.top >= Math.max(...row.map((x) => x.bottom)), seen: r.bottom <= Math.min(tabs, innerHeight) + 1, card: card.top >= 0, first: row[0].left - list.left < 2 };
+    }, first);
+    expect(at).toEqual({ wide: 0, under: true, seen: true, card: true, first: true });
+    // Another card's tag: the pressed one stays where it is.
+    await art(page, later).click();
+    await expect(corner(page, later)).toHaveAttribute('aria-expanded', 'false');
+    await corner(page, later).scrollIntoViewIfNeeded();
+    await still(page);
+    await pressInPlace(page, corner(page, later));
+    await expect(corner(page, later)).toHaveAttribute('aria-expanded', 'true');
+    await expect(corner(page, first)).toHaveAttribute('aria-expanded', 'false');
+    await still(page);
+    const before = (await corner(page, later).boundingBox())!.y;
+    await pressInPlace(page, corner(page, later));
+    await expect(panel).toHaveCount(0);
+    expect(Math.abs((await corner(page, later).boundingBox())!.y - before)).toBeLessThanOrEqual(1);
+    await corner(page, later).press('Enter');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(corner(page, later)).toBeFocused();
+  });
 }
+
+for (const width of [320, 390])
+  test(`DECK-168 AC 84 (${width}, 200 % text): marks only, the tools row names the step, nothing is cut or wider than the page`, async ({ page }) => {
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));
+    await open(page, { width, height: 844 });
+    await chooseLegend(page);
+    for (const id of STEPS) {
+      await go(page, id);
+      if (id === 'main') {
+        await expect(page.locator('#guide-heading .title')).toHaveCSS('position', 'static');
+        await cards(page).first().click();
+      }
+      await noSidewaysScroll(page);
+      await expect(page.locator('.step-name:visible')).toHaveCount(0);
+    }
+  });
+
+test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
+  for (const size of SIZES) {
+    await (size.width === 390 ? open(page, size) : page.setViewportSize(size));
+    if (size.width === 390) await chooseLegend(page);
+    await go(page, 'main');
+    await showAll(page);
+    if (size.width === 390) await page.getByRole('button', { name: 'Search', exact: true }).click();
+    const field = page.locator('app-card-search input');
+    await field.fill('ahri');
+    await expect(page.locator('.count-line')).toBeVisible();
+    await shot(page, `guide-search-${size.label}`);
+    await field.fill('');
+    const button = page.getByRole('button', { name: 'Filter and sort' });
+    await button.click();
+    const sheet = page.getByRole('dialog', { name: 'Filter and sort' });
+    await expect(sheet).toBeVisible();
+    await still(page);
+    await shot(page, `guide-filter-${size.label}`);
+    await sheet.getByRole('radio').nth(1).click();
+    await sheet.getByRole('button', { name: /^Show/ }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await noSidewaysScroll(page);
+  }
+});
 
 /** Text that can be pressed or read in the guide with a contrast below 4.5 : 1 (a greyed-out button is exempt). */
 const lowContrast = (page: Page) =>
@@ -304,7 +419,7 @@ const lowContrast = (page: Page) =>
       const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    return Array.from(document.querySelectorAll<HTMLElement>('nav.steps button, #guide-heading, .switch button, .bar button, app-guide .line, app-editor-result .plus, app-editor-result .name')).flatMap((e) => {
+    return Array.from(document.querySelectorAll<HTMLElement>('#guide-heading .value, #guide-heading .note, app-guide .line, .end button, .name-line h1, .open-deck, app-guide-card .name, app-guide-card .fact, app-guide-card .tag, app-guide-panel p, app-guide-panel button, app-guide-deck-list .row span')).flatMap((e) => {
       if (!e.offsetWidth || !e.textContent?.trim() || e.matches('[aria-disabled="true"], :disabled')) return [];
       const back: string[] = [];
       for (let p: HTMLElement | null = e; p; p = p.parentElement) back.unshift(getComputedStyle(p).backgroundColor);
@@ -317,7 +432,7 @@ const lowContrast = (page: Page) =>
 
 for (const width of [320, 768, 1440])
   for (const colorScheme of ['dark', 'light'] as const)
-    test(`DECK-168 AC 83 (${width}, ${colorScheme}, reduced motion): every step changes at once, readable, with nothing on the bar`, async ({ page }) => {
+    test(`DECK-168 AC 83 (${width}, ${colorScheme}, reduced motion): every step changes at once and is readable`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await open(page, { width, height: width === 320 ? 640 : 900 });
       await chooseLegend(page);
@@ -331,9 +446,8 @@ for (const width of [320, 768, 1440])
       for (const id of ['champion', 'main', 'battlefields', 'sideboard', 'review', 'legend']) {
         await step(page, id).click();
         await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
-        expect(await page.locator('.step-body').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+        expect(await page.locator('.main-col > section').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
         await noSidewaysScroll(page);
-        await expect.poll(() => covered(page), { message: id }).toEqual([]);
         await expect.poll(() => lowContrast(page), { message: id }).toEqual([]); // a hover colour may still be fading
       }
     });
@@ -344,35 +458,33 @@ for (const width of [320, 390])
     await chooseLegend(page);
     await step(page, 'champion').click(); // without one the guide stops at 39 (DECK-158 (a))
     await expect(heading(page)).toContainText('Chosen Champion');
-    await page.locator('app-editor-result .plus').first().click();
+    await cards(page).first().click();
     await step(page, 'main').click();
     await expect(heading(page)).toContainText('Main Deck');
-    await page.locator('.switch button', { hasText: 'All cards' }).click();
+    await showAll(page);
     await fillStep(page, 'main');
-    await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
-    for (const b of await page.locator('.bar button').all()) {
-      await b.focus(); // the bar is always in view: no scroll
-      expect(await page.evaluate(() => scrollY)).toBe(500);
-    }
+    // The Deck button is in the name line at the top: the furthest place it can still be pressed.
+    const PLACE = await page.locator('.open-deck').evaluate((b) => Math.floor(b.getBoundingClientRect().top + scrollY - document.querySelector('.site-header')!.getBoundingClientRect().height));
+    await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), PLACE);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(PLACE);
     for (const close of ['button', 'Escape', 'Back', 'outside']) {
-      expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(500);
-      await pressInPlace(page, page.locator('.bar .deck'));
+      expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(PLACE);
+      await pressInPlace(page, page.locator('.open-deck'));
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);
       // Opening moves nothing either: the page is held where it was.
-      expect(await page.evaluate(() => document.documentElement.style.top), `${close}: opened`).toBe('-500px');
+      expect(await page.evaluate(() => document.documentElement.style.top), `${close}: opened`).toBe(PLACE ? `-${PLACE}px` : '');
       const names = sheet.locator('[data-row^="main|"] .name', { hasText: /^Ahri, / });
       expect(await names.count()).toBeGreaterThan(1);
       for (const n of await names.all()) expect(await n.evaluate((e) => [e.textContent, e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth])).toEqual([await n.textContent(), true]);
-      expect(await sheet.evaluate((e) => Array.from(e.querySelectorAll('app-editor-row')).filter((r) => r.scrollWidth > r.clientWidth).length)).toBe(0);
+      expect(await sheet.evaluate((e) => Array.from(e.querySelectorAll('.row')).filter((r) => r.scrollWidth > r.clientWidth).length)).toBe(0);
       if (close === 'button') await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       else if (close === 'Escape') await page.keyboard.press('Escape');
       else if (close === 'Back') await page.goBack();
       else await page.mouse.click(width / 2, 4); // above the sheet
       await expect(sheet).toHaveCount(0);
-      await expect(page.locator('.bar .deck')).toBeFocused();
-      await expect.poll(() => page.evaluate(() => scrollY), { message: close }).toBe(500);
+      await expect(page.locator('.open-deck')).toBeFocused();
+      await expect.poll(() => page.evaluate(() => scrollY), { message: close }).toBe(PLACE);
       await expect(page).toHaveURL(/step=main$/);
     }
   });
@@ -381,12 +493,13 @@ for (const mode of ['steps', 'full'])
   test(`DECK-126 (1440, ${mode}): the search bar ends before the deck panel`, async ({ page }) => {
     await open(page, SIZES[1]);
     await chooseLegend(page);
-    if (mode === 'full') await page.locator('button.switch-editor').click();
-    await expect(page.locator('app-editor-search')).toBeVisible();
-    const [bar, panel] = await page.evaluate(() => {
-      const col = document.querySelector('app-editor-search')!.getBoundingClientRect();
-      return [document.querySelector('app-editor-search app-card-search')!.getBoundingClientRect().right, col.right];
-    });
+    if (mode === 'full') await deckOption(page, 'Full editor');
+    const host = mode === 'full' ? 'app-editor-search' : 'app-guide-cards';
+    await expect(page.locator(host)).toBeVisible();
+    const [bar, panel] = await page.evaluate((h) => {
+      const col = document.querySelector(h)!.getBoundingClientRect();
+      return [document.querySelector(`${h} app-card-search`)!.getBoundingClientRect().right, col.right];
+    }, host);
     expect(bar).toBeLessThanOrEqual(panel + 0.5);
   });
 
@@ -400,7 +513,7 @@ test('DECK-168 (1440): a whole legal deck with the keyboard only', async ({ page
     }
     throw new Error(`${selector} not reached with ${key}`);
   };
-  const FREE = 'app-editor-result .plus:not([aria-disabled="true"]):not(.act--on)';
+  const FREE = 'app-guide-card button.card:not([aria-disabled="true"]):not([aria-pressed="true"]):not([aria-label^="Remove "])';
   const skip = async (key?: string) => {
     await tabTo('button.skip', key);
     await page.keyboard.press('Enter');
@@ -419,9 +532,8 @@ test('DECK-168 (1440): a whole legal deck with the keyboard only', async ({ page
   for (const [id, name] of [['main', 'Main Deck'], ['battlefields', 'Battlefields']] as const) {
     await expect(heading(page)).toBeFocused();
     await expect(heading(page)).toContainText(name);
-    const all = page.locator('.switch button', { hasText: 'All cards' });
-    if ((await all.getAttribute('aria-pressed')) !== 'true') {
-      await tabTo('.switch button[aria-pressed="false"]');
+    if ((await mine(page).getAttribute('aria-pressed')) === 'true') {
+      await tabTo('button.mine');
       await page.keyboard.press('Enter');
     }
     for (let i = 0; i < 60; i++) {
@@ -438,33 +550,7 @@ test('DECK-168 (1440): a whole legal deck with the keyboard only', async ({ page
   await skip();
   await expect(heading(page)).toContainText('Review');
   await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
-  await tabTo('.bar .save');
+  await tabTo('app-guide-review .save');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}$/);
-});
-
-test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bottom bar sits on the tab bar and its buttons are at least 44 px', async ({ page }) => {
-  const errors = watchErrors(page);
-  await open(page, { width: 320, height: 640 });
-  await chooseLegend(page);
-  for (const id of ['legend', 'champion', 'main', 'battlefields', 'sideboard', 'review']) {
-    await step(page, id).click();
-    await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
-    if (id === 'main') await page.locator('app-editor-result .plus').first().click(); // − and + side by side
-    await noSidewaysScroll(page);
-    // Short steps too: from the top of the page the bar ends where the tab bar begins.
-    const gap = await page.evaluate(() => {
-      scrollTo({ top: 0, behavior: 'instant' });
-      const root = getComputedStyle(document.documentElement);
-      const tabs = parseFloat(root.getPropertyValue('--tabbar-height')) * (root.getPropertyValue('--tabbar-height').includes('rem') ? parseFloat(root.fontSize) : 1);
-      return innerHeight - document.querySelector('.bar')!.getBoundingClientRect().bottom - tabs;
-    });
-    expect(Math.abs(gap)).toBeLessThanOrEqual(2);
-    for (const b of await page.locator('.bar button, nav.steps button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await shot(page, `guide-${id}-320`);
-  }
-  await page.locator('.bar .deck').click();
-  await expect(page.getByRole('dialog').locator('.zone')).toHaveCount(6);
-  await noSidewaysScroll(page);
-  expect(errors).toEqual([]);
 });
