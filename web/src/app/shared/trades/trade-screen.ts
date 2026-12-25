@@ -451,7 +451,7 @@ export function pickSearchItems(
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
     const p = catalog?.printings[r.copyKey]; // none for `u`
-    return { id: pickId(r), card, printings: p?.cardKey === r.cardKey ? [p] : [] }; // CARD-088 (4): never another card's
+    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] }; // CARD-088 (4): never another card's
   });
 }
 

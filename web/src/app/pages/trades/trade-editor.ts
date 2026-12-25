@@ -300,7 +300,7 @@ export class TradeEditorPage {
       return {
         line,
         name: this.cards.name(line.cardKey),
-        printing: this.cards.printing(line.copyKey),
+        printing: this.cards.printing(line.copyKey, line.cardKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
         max,
         // T13 (H-1423): "3 available" on both sides; only a deck source keeps its warning (the quiet "From Card Inbox"
@@ -366,7 +366,7 @@ export class TradeEditorPage {
           cardKey,
           copyKey,
           name: this.cards.name(cardKey),
-          printing: this.cards.printing(copyKey),
+          printing: this.cards.printing(copyKey, cardKey),
           thumb: this.cards.thumb(cardKey, copyKey),
           countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }),
           blocked: pickBlocked({ ...counts, available: max }),
@@ -436,9 +436,9 @@ export class TradeEditorPage {
       give: offer.sending.map((l) => {
         const decks = takeSources(places?.byCard[l.cardKey]?.rows ?? [], l.copyKey, l.count, info).filter((s) => s.place.kind === 'deck');
         const names = decks.map((s) => (s.place.kind === 'deck' ? (info.decks[s.place.deckId]?.name ?? '') : ''));
-        return { text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
+        return { text: lineText(l), code: this.cards.printing(l.copyKey, l.cardKey), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
       }),
-      get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: null })),
+      get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey, l.cardKey), deckNote: null })),
       giveCount: copiesOf(offer.sending),
       getCount: copiesOf(offer.receiving),
       footer: TRADE_TEXT.reviewFooter(f),
