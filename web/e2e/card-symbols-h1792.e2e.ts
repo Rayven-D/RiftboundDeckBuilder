@@ -129,7 +129,7 @@ for (const percent of [100, 200]) {
       within(rune.left - circle.right, 0.16 * run.fontSize, `run ${i}: gap`);
       expect(circle.filledIn, `run ${i}: the number is cut out`).toBe(false);
     });
-    // Each tag's middle is the middle of the capitals beside it, and joined tags are 2 px apart.
+    // Each tag's middle is the middle of the capitals beside it.
     const tags = await rules.locator('app-keyword-tag').evaluateAll((all) =>
       all.map((t) => {
         const probe = document.createElement('span');
@@ -143,6 +143,16 @@ for (const percent of [100, 200]) {
     );
     expect(tags).toHaveLength(SCORCHER_TAGS);
     for (const t of tags) within(t.off, 0, `${t.name}: tag on the middle of the capitals`);
+    // Joined tags, on one line: the second one's notch (0.7em deep) follows the first one's point, 2 px apart.
+    const joined = await rules.locator('app-card-text').evaluate((el) => {
+      (el as HTMLElement).style.whiteSpace = 'nowrap';
+      const first = el.querySelector('app-keyword-tag.joined.point')!;
+      const second = el.querySelector('app-keyword-tag.after')!;
+      const [a, b] = [first.getBoundingClientRect(), second.getBoundingClientRect()];
+      return { gap: b.left - a.right + 0.7 * parseFloat(getComputedStyle(first).fontSize), down: b.top - a.top };
+    });
+    within(joined.gap, 2, 'joined tags: gap');
+    within(joined.down, 0, 'joined tags: same height');
     // Nothing scrolls sideways.
     expect(await page.locator('app-card-dialog .sheet-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });

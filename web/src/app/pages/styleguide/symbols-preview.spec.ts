@@ -23,7 +23,7 @@ describe('SPEC-022 /styleguide card symbols and keyword tags', () => {
 
     const [point, joined, inside, outside] = [...el.querySelectorAll('.texts dd')];
     expect(point.querySelectorAll('app-keyword-tag.point')).toHaveLength(1);
-    expect(joined.querySelectorAll('app-keyword-tag.joined + .join + app-keyword-tag.after')).toHaveLength(1);
+    expect(joined.querySelectorAll('.keep:has(> app-keyword-tag.joined) + .join + .keep > app-keyword-tag.after')).toHaveLength(1);
     expect(inside.querySelectorAll('app-keyword-tag svg')).toHaveLength(2);
     expect(outside.querySelectorAll('app-keyword-tag svg')).toHaveLength(0);
     expect(outside.querySelectorAll('svg')).toHaveLength(2);
