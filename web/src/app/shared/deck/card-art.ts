@@ -173,6 +173,14 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
       background: var(--color-variant-promo);
       color: var(--color-variant-promo-text);
     }
+    /* COLL-135 (m) (3): the special sets' codes, the inverse of the count badge. */
+    .ribbon--sgn,
+    .ribbon--t1a,
+    .ribbon--t1s,
+    .ribbon--kda {
+      background: var(--color-text);
+      color: var(--color-surface-raised);
+    }
     @media (forced-colors: active) {
       .ribbon {
         border: 1px solid CanvasText;

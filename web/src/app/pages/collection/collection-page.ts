@@ -61,7 +61,8 @@ import { preparedFromList } from '../../shared/import/add-list';
 import { Chime } from '../../shared/scan/scan-signals';
 import { accountLeft, clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
 import type { ScanScreen, ScanScreenData, ScanScreenResult } from '../../shared/scan/scan-screen';
-import type { CollectionCatalogView } from '../../core/decks/types';
+import { printingOf } from '../../core/decks/printing-of';
+import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
@@ -1777,7 +1778,7 @@ export class CollectionPage {
     if (shown.base !== base) shown.base = '';
     return this.markControl(entryId, 'promo', (p, cardKey, ck) => {
       const marks = this.loaded()?.ownership.collection?.cards[cardKey]?.marks?.[ck];
-      if (hasPromoVersion(p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
+      if (hasPromoVersion(p.aliasOf ?? p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
       return shown.base === base;
     });
   }
@@ -1791,14 +1792,14 @@ export class CollectionPage {
   private markControl(
     entryId: string,
     mark: MarkName,
-    offered: (p: { printingId: string; variant: { kind: string } }, cardKey: string, ck: string) => boolean,
+    offered: (p: Printing, cardKey: string, ck: string) => boolean,
   ): MarkControl | null {
     const loaded = this.loaded();
     const tile = this.printingTile(entryId);
     if (!loaded || !tile || loaded.folders === null || this.phase() !== 'ready') return null;
     const catalog = loaded.ownership.catalog;
     const ck = copyKeyOf(entryId);
-    const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
+    const printing = printingOf(catalog, tile.cardKey, ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck);
     if (!printing || !offered(printing, tile.cardKey, ck)) return null;
     const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
     const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly);
@@ -2226,7 +2227,8 @@ export class CollectionPage {
       chime,
       loadCatalog: async () => {
         const c = await this.cardData.loadSnapshotCatalog();
-        return c.status === 'ok' ? c.catalog : null;
+        // Riot printings only until the scanner knows stand-ins (SPEC-020).
+        return c.status === 'ok' ? (c.catalog.riot ?? c.catalog) : null;
       },
       review: (list, catalog, rows) => this.reviewScan(list, catalog, rows),
     };

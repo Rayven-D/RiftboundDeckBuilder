@@ -28,6 +28,7 @@ import {
   sameChoice,
 } from '../../shared/storage/wishlist-entries';
 import { printingCode, variantLabel } from '../../shared/collection/collection-view';
+import { printingOf } from '../decks/printing-of';
 import { canonicalJson } from '../../shared/sync/sync-log';
 import { deckListOrder, excludingTags, ownedCopies, takeOrder } from '../copies';
 import type { CollectionCatalogView } from '../decks/types';
@@ -71,8 +72,8 @@ const deckIds = (decks: readonly Pick<UserDeck, 'id' | 'updatedAt' | 'createdAt'
 // ---------------------------------------------------------------------------------------------------------------
 
 /** SPEC-007 COLL-101 (e): the printing code plus the variant label when it is not base or unknown. */
-export function printingLabelOf(catalog: CollectionCatalogView, printingId: PrintingId): string | null {
-  const p = catalog.printings[printingId];
+export function printingLabelOf(catalog: CollectionCatalogView, printingId: PrintingId, cardKey?: CardKey): string | null {
+  const p = cardKey === undefined ? catalog.printings[printingId] : printingOf(catalog, cardKey, printingId);
   if (!p) return null;
   const v = variantLabel(p);
   return v ? `${printingCode(p)} ${v}` : printingCode(p);
@@ -110,8 +111,8 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
     const card = catalog.cards[entry.cardKey];
     let nf = needCache.get(entry.cardKey);
     if (!nf) needCache.set(entry.cardKey, (nf = neededFor(input, entry.cardKey)));
-    const label = printingLabelOf(catalog, entry.printingId);
-    const printing = catalog.printings[entry.printingId] ?? (card ? catalog.printings[card.defaultPrintingId] : undefined);
+    const label = printingLabelOf(catalog, entry.printingId, entry.cardKey);
+    const printing = printingOf(catalog, entry.cardKey, entry.printingId) ?? (card ? catalog.printings[card.defaultPrintingId] : undefined);
     const cp = places.byCard[entry.cardKey] ?? null;
     const thisPrinting = entry.anyPrinting
       ? null
@@ -119,7 +120,7 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
     return {
       entry,
       cardName: card ? displayName(card) : null,
-      printingLabel: label ?? `Printing no longer found: ${entry.printingId}`,
+      printingLabel: label ?? `Printing no longer found: ${entry.printingId.split('!')[0]}`, // CARD-082: never the part from "!"
       imageUrl: printing?.art.thumbnailUrl ?? null,
       variantKind: printing?.variant.kind ?? null,
       variantRecordTypes: printing?.recordTypes ?? null,

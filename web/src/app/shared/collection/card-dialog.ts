@@ -24,7 +24,7 @@ import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
-import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor, markNameSuffix, otherMarkTile } from './collection-view';
+import { CardDetail, DECKS_UNREADABLE, STAND_IN_PICTURE_TEXT, baseEntryId, landscapeFor, markNameSuffix, otherMarkTile } from './collection-view';
 import { CardPrice } from '../prices/card-price';
 import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
@@ -196,6 +196,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               [landscape]="landscape()"
             />
           </div>
+          @if (d.tile.standInPicture) {<p class="muted stand-in-note">{{ standInPictureText }}</p>}
           @if (d.ban; as ban) {
             <app-status-label class="ban" [variant]="ban.variant" [text]="ban.text" />
           }
@@ -502,6 +503,7 @@ export class CardDialog {
     return this.data.detail(otherMarkTile(id, mark));
   });
   protected readonly markSuffix = markNameSuffix;
+  protected readonly standInPictureText = STAND_IN_PICTURE_TEXT;
   /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
   protected readonly tagTarget = computed(() => baseEntryId(this.entryId()) as TagTarget);
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));

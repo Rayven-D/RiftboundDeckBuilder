@@ -179,7 +179,8 @@ export class FriendCollection {
     return filterByNameOrNumber(
       all,
       this.query(),
-      catalog ? catalog.sets.map((x) => x.code) : [],
+      // SEARCH-015 (b) (v0.8.3): also the special sets (CARD-093) of the tiles shown.
+      catalog ? [...catalog.sets.map((x) => x.code), ...all.flatMap((t) => (t.printingId && catalog.printings[t.printingId]?.setName ? [catalog.printings[t.printingId].setCode] : []))] : [],
       (t) => t.name,
       (t) => (catalog && t.printingId ? catalog.printings[t.printingId] : undefined),
       foldName,

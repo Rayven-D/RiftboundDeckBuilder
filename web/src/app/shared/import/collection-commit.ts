@@ -13,6 +13,7 @@
 import { displayName } from '../../core/cards/display-names';
 import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
+import { codedPrintings } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
@@ -153,7 +154,7 @@ export function printingLookup(
   catalog: CollectionCatalogView,
 ): (setCode: string, collectorNumber: string) => PrintingLookup {
   const byCollector = new Map<string, Printing[]>();
-  for (const p of Object.values(catalog.printings)) {
+  for (const p of codedPrintings(catalog)) {
     const k = `${p.setCode.toUpperCase()}\u0000${collectorKey(p.collectorNumber).key}`;
     const list = byCollector.get(k);
     if (list) list.push(p);
@@ -162,9 +163,14 @@ export function printingLookup(
   const compare = makePrintingComparator(catalog.sets);
   return (setCode, collectorNumber) => {
     const wanted = collectorKey(collectorNumber.replace(/\s*\/\s*/gu, '/'));
-    const matches = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
-    if (matches.length === 0) return { status: 'not-found' };
+    const all = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
+    if (all.length === 0) return { status: 'not-found' };
     const suffix = (p: Printing) => collectorKey(p.collectorNumber).suffix;
+    // CARD-089 (H-1764): Riot printings answer first; stand-ins answer for a suffix no Riot printing has, or where
+    // Riot has no printing of that number.
+    const riot = all.filter((p) => !p.standIn);
+    const own = wanted.suffix !== null && !riot.some((p) => suffix(p) === wanted.suffix) ? all.filter((p) => p.standIn && suffix(p) === wanted.suffix) : [];
+    const matches = own.length > 0 ? own : riot.length > 0 ? riot : all;
     // IMP-067 `VARIANT_UNMAPPED`: a suffix no printing has falls back to the base printing.
     const unmapped = wanted.suffix !== null && !matches.some((p) => suffix(p) === wanted.suffix);
     const rank = (p: Printing) =>
@@ -400,7 +406,11 @@ export function resolveCollectionImport(
     }
     if (found.status === 'ambiguous') {
       // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
-      const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
+      // The shown name counts as well (H-1412): "Jarvan IV, Exemplar of Demacia" on RAD 179*, as the export writes it.
+      const key = nameKey(e.name);
+      const named = e.name
+        ? (found.choices.find((c) => c.cardKey === key) ?? found.choices.find((c) => nameKey(nameOf(c.cardKey)) === key))
+        : undefined;
       if (named) {
         if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(named.cardKey)));
         return add(named.cardKey, e.quantity, promo ? null : named.printingId, 'printing');

@@ -7,6 +7,7 @@ import type {
   TagId,
   TagTarget,
 } from './types';
+import { printingOf } from './printing-of';
 
 /**
  * SPEC-007 COLL-081 `deckOwnership(input, cardKey)`, the minimal pure piece the Decks engine needs
@@ -54,7 +55,7 @@ export function deckOwnership(input: DeckOwnershipInput, cardKey: CardKey): Deck
     const count = Math.max(0, Math.trunc(rawCount));
     if (count === 0) continue;
     assigned += count;
-    const printing = input.catalog.printings[printingId];
+    const printing = printingOf(input.catalog, cardKey, printingId);
     if (printing) {
       const code = printing.publicCode ?? `${printing.setCode}-${printing.collectorNumber}`;
       const pos = order.get(printingId) ?? Number.MAX_SAFE_INTEGER;

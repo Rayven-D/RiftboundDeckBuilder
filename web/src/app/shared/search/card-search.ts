@@ -305,7 +305,7 @@ const CATEGORY_LABEL: Readonly<Record<string, string>> = {
   token: 'Token',
 };
 const VARIANT_ORDER: readonly VariantKind[] = [
-  'base', 'showcase', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'signature', 'promo',
+  'base', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'showcase', 'signature', 'promo',
 ];
 /**
  * CARD-058 (d, 0.6.3, H-996): groups whose values are snapshot slugs. Their option labels and chips show
@@ -481,10 +481,13 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
     options = ['yes', 'no'].filter((v) => counts.has(v)).map((v) => opt(v, TRI_LABEL[v]));
   } else if (id === 'set') {
     const order = new Map(input.sets.map((s) => [s.code, s]));
+    // SEARCH-027 (v0.8.3): the special sets after every Riot set, in their own order (CARD-093).
+    const special = specialSets(input.items);
+    const rank = (code: string) => special.get(code)?.rank ?? -1;
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN)
-      .sort((a, b) => (order.get(b)?.setOrder ?? -1) - (order.get(a)?.setOrder ?? -1) || cmp(a, b))
-      .map((code) => opt(code, setLabel(code, order.get(code)?.name)));
+      .sort((a, b) => rank(a) - rank(b) || (order.get(b)?.setOrder ?? -1) - (order.get(a)?.setOrder ?? -1) || cmp(a, b))
+      .map((code) => opt(code, setLabel(code, order.get(code)?.name ?? special.get(code)?.name)));
   } else {
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN && v !== NO_DOMAIN)
@@ -497,6 +500,15 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
   if (unknown > 0 && !STAT_GROUPS.has(id)) options.push(opt(UNKNOWN, 'Unknown'));
   const main = MAIN.has(id) || (HOST_MAIN[input.host]?.has(id) ?? false);
   return { id, label: GROUP_LABEL[id], kind: STAT_GROUPS.has(id) ? 'stat' : 'multi', more: !main, options };
+}
+
+/** The special sets (CARD-093) the items' printings are in, by code; a Riot set is never one. */
+function specialSets(items: readonly SearchItem[]): Map<string, { name: string; rank: number }> {
+  const out = new Map<string, { name: string; rank: number }>();
+  for (const i of items)
+    for (const p of i.numberPrintings ? [...i.printings, ...i.numberPrintings] : i.printings)
+      if (p.setName !== undefined && p.setRank !== undefined) out.set(p.setCode, { name: p.setName, rank: p.setRank });
+  return out;
 }
 
 /** "Origins (OGN)"; the code alone when the set has no other name. */
@@ -574,7 +586,8 @@ function textMatcher(text: string, rules: boolean, setCodes: readonly string[]):
 /** Ids of the items that match, in base-set order. Groups not in `groups` are ignored (SEARCH-004, SEARCH-063). */
 export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[], q: CardSearchQuery): string[] {
   const tests: ((item: SearchItem) => boolean)[] = [];
-  const text = textMatcher(q.text, q.includeRulesText, input.sets.map((x) => x.code));
+  // SEARCH-015 (b) (v0.8.3): the special sets' codes are set codes too. None among the items: no such number to find.
+  const text = textMatcher(q.text, q.includeRulesText, q.text ? [...input.sets.map((x) => x.code), ...specialSets(input.items).keys()] : []);
   if (text) tests.push(text);
   for (const g of groups) {
     if (g.id === 'ban') {

@@ -16,6 +16,7 @@ import {
   cachedDeckOwnership,
   computeDeckPool,
   formatIsoDate,
+  printingOf,
   tileOwnership,
 } from '../../core/decks';
 import type {
@@ -40,6 +41,9 @@ import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
 // ---------------------------------------------------------------- shapes
+
+/** SPEC-001 CARD-086: wherever a stand-in's picture is shown as that printing. */
+export const STAND_IN_PICTURE_TEXT = 'Stand-in picture. This printing may look different.';
 
 export interface CollectionTile {
   /** `p:<printingId>` or `u:<cardKey>` (SPEC-007 TagTarget). */
@@ -66,6 +70,8 @@ export interface CollectionTile {
   readonly variantRecordTypes?: readonly string[] | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
+  /** SPEC-001 CARD-086 (H-1764): the printing is a stand-in, so its picture is a Riot printing's and the dialog says so. */
+  readonly standInPicture?: true;
   /**
    * SPEC-007 COLL-137 (H-1514): a mark tile's kind (`f` FOIL, `p` PROMO, `fp` PROMO foil); absent = the unmarked copies.
    * A mark tile's `entryId` is the entry's id plus `~<kind>` (`markEntryId`); `printingLabel` stays the printing's.
@@ -226,7 +232,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       const parts: { mark: MarkKind | null; count: number }[] = [{ mark: null, count: Math.max(0, e.count - markedCount(marks)) }];
       for (const k of MARK_KINDS) if (marks?.[k]) parts.push({ mark: k, count: Math.min(marks[k]!, e.count) });
       const printing =
-        e.kind === 'printing' && e.printingId ? catalog.printings[e.printingId] : null;
+        e.kind === 'printing' && e.printingId ? (printingOf(catalog, cardKey, e.printingId) ?? null) : null;
       const shown = printing ?? def;
       let label: string;
       if (printing) {
@@ -237,10 +243,10 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       } else {
         label = e.printingCode
           ? `Printing no longer found: ${e.printingCode}`
-          : `Printing no longer found (id ${e.printingId})`;
+          : `Printing no longer found (id ${e.printingId?.split('!')[0]})`; // CARD-082: never the part from "!"
       }
       const setName = printing
-        ? (catalog.sets.find((x) => x.code === printing.setCode)?.name ?? null)
+        ? (catalog.sets.find((x) => x.code === printing.setCode)?.name ?? printing.setName ?? null)
         : null;
       const details = printing
         ? [
@@ -275,6 +281,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           variantKind: shown?.variant.kind ?? null,
           variantRecordTypes: shown?.recordTypes ?? null,
           standIn: e.kind !== 'printing',
+          ...(printing?.standIn ? { standInPicture: true as const } : {}),
           ...(part.mark ? { mark: part.mark } : {}),
         },
       });
