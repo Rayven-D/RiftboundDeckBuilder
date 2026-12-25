@@ -1,0 +1,61 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/scanner-h1780']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  repeat:
+    name: AC 118 x10 (${{ matrix.n }})
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: One test, 10 times
+        run: npx playwright test e2e/camera-scan-strip-h1569.e2e.ts -g "AC 118" --repeat-each=10 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "ac118-${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-ac118-${{ matrix.n }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-ac118-${{ matrix.n }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
