@@ -4,7 +4,7 @@
  * that stays with its tag. The energy numbers 0 to 99 are also checked without a browser, in
  * energy-circle.spec.ts.
  *
- * The app is served as committed; all but the A14 tests rewrite three things in the scripts it loads: the switch to on, the art to
+ * The app is served as committed; all but the A14 tests rewrite up to three things in the scripts it loads: the switch to on, the art to
  * the made-up test shapes (SYM-036), and the Accelerate reminder to a text with every number from 0 to 12, on its own and inside a tag.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -42,8 +42,11 @@ async function seedOf(cardKeys: readonly string[]): Promise<Seed> {
 /** The app's scripts. The Firebase ones stay with `blockFirebase`: a page route would win over it. */
 const isAppScript = (url: URL) => /\.js$/.test(url.pathname) && !/firebase/i.test(url.pathname);
 
-/** Turns the symbols on with the test shapes. Returns what was rewritten, so a changed build output can't pass unseen. */
-async function useTestShapes(page: Page): Promise<Set<string>> {
+/**
+ * Turns the symbols on with the test shapes. `everyNumber` also lengthens the Accelerate reminder, on every card that has
+ * it, so only for tests that open Blazing Scorcher. Returns what was rewritten, so a changed build output can't pass unseen.
+ */
+async function useTestShapes(page: Page, everyNumber: boolean): Promise<Set<string>> {
   const done = new Set<string>();
   await page.route(isAppScript, async (route) => {
     const response = await route.fetch();
@@ -55,7 +58,7 @@ async function useTestShapes(page: Page): Promise<Set<string>> {
     };
     rewrite('switch', /\bRIOT_SYMBOLS_ON = (?:false|true)/g, 'RIOT_SYMBOLS_ON = !0');
     rewrite('art', 'var SYMBOL_ART = ', `var SYMBOL_ART = ${JSON.stringify(TEST_ART)};\nvar replacedArt = `);
-    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. ${EVERY_NUMBER_IN_A_TAG} [A] [T] [Level 6][>] [>>][Reaction][>] Draw.`);
+    if (everyNumber) rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. ${EVERY_NUMBER_IN_A_TAG} [A] [T] [Level 6][>] [>>][Reaction][>] Draw.`);
     await route.fulfill({ response, body });
   });
   return done;
@@ -73,10 +76,11 @@ async function openFirstCard(page: Page, cardKeys: readonly string[], percent = 
 /** The same, with the test shapes, once they are drawn. */
 async function openCard(page: Page, cardKeys: readonly string[], percent = 100): Promise<void> {
   await blockFirebase(page.context());
-  const rewritten = await useTestShapes(page);
+  const everyNumber = cardKeys[0] === SCORCHER;
+  const rewritten = await useTestShapes(page, everyNumber);
   await openFirstCard(page, cardKeys, percent);
   await expect(page.locator('app-card-facts svg').first()).toBeVisible();
-  expect([...rewritten].sort()).toEqual(['art', 'switch', 'text']);
+  expect([...rewritten].sort()).toEqual(everyNumber ? ['art', 'switch', 'text'] : ['art', 'switch']);
 }
 
 /** For each element: its symbols' boxes, and the middle of the capitals of the text beside each. */
@@ -270,7 +274,7 @@ for (const width of [1440, 390]) {
   for (const theme of ['light', 'dark'] as const) {
     test(`SYM-020 (H-1793): symbols in the Domain and Type options are 20 px with an 8 px gap, in the chips 18 px and 4 px (${width}, ${theme})`, async ({ page }) => {
       await blockFirebase(page.context());
-      const rewritten = await useTestShapes(page);
+      const rewritten = await useTestShapes(page, false);
       await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize({ width, height: 900 });
       await seedStorage(page, await seedOf([SCORCHER, 'danger zone', 'honeyfruit', 'buff']));
