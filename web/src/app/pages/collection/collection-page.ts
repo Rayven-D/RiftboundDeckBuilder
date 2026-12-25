@@ -66,7 +66,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { readyForDialog, routeTransitionDone } from '../../shared/route-transition';
+import { readyForDialog, routeSettled } from '../../shared/route-transition';
 import {
   CollectionSort,
   CollectionView,
@@ -1076,7 +1076,7 @@ export class CollectionPage {
           void (pos ? restoreListScroll(pos, COLLECTION_TILES) : Promise.resolve()).then(() => {
             const v = this.view();
             if (reopen && v && cardDetail(v, reopen.id))
-              void routeTransitionDone().then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
+              void routeSettled(this.router).then(() => !this.destroyed && !this.dialogOpen && this.openCard(reopen.id, reopen.token));
           });
         },
         { injector: this.injector },

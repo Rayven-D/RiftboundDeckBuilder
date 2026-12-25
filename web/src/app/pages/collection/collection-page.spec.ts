@@ -23,6 +23,7 @@ import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
 import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { spokenText } from '../../shared/spoken-text';
 import { trackRouteTransition } from '../../shared/route-transition';
+import { CARD_DIALOG_KIND } from '../../shared/collection/card-dialog';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -644,6 +645,11 @@ describe('CollectionPage (H-086)', () => {
   });
 });
 
+/** H-699: the window's history entry of a card dialog left through a link; the router reads it after a Back. */
+function leaveReopenRecord(kind: string, id: string): void {
+  history.replaceState({ riftDialog: 'd-reopen', riftDialogReopen: { kind, id, token: 'd-reopen' } }, '');
+}
+
 describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 IMP-060, SPEC-010 SYNC-159, H-176)', () => {
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
@@ -742,6 +748,34 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
       });
     } finally {
       finish();
+    }
+  });
+
+  it('H-1505 / H-699 Back to a card dialog left through a link: it waits for the running route view transition, then opens once', async () => {
+    let finish: () => void = () => undefined;
+    try {
+      const h = await setup('/collection');
+      const id = el(h).querySelector<HTMLElement>('button.tile')!.dataset['entry']!;
+      await h.navigateByUrl('/changelog');
+      leaveReopenRecord(CARD_DIALOG_KIND, id);
+      trackRouteTransition(new Promise<void>((r) => (finish = r)));
+      TestBed.inject(Location).back();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(TestBed.inject(Router).url).toBe('/collection');
+        expect(el(h).querySelector('button.tile')).not.toBeNull(); // the page has its data again
+      });
+      await new Promise((r) => setTimeout(r, 300)); // the scroll restore before the dialog is over
+      await settle(h);
+      expect(document.querySelector('mat-dialog-container')).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+      });
+    } finally {
+      finish();
+      history.replaceState(null, '');
     }
   });
 

@@ -56,7 +56,12 @@ Found by reading every `dialog.open` in `web/src/app` on 2026-12-24:
 | Finish signing in | an email link opened on another device | `routeSettled()` (H-1505) |
 | Import deck | `/decks?import=1` | `readyForDialog()`, which uses `routeSettled()` (H-1505) |
 | Add menu | `/collection?add=1` | `readyForDialog()` (H-1505) |
-| Card dialog, reopened by Back | Collection and Deck detail | `routeTransitionDone()` (H-699): it opens after the page has loaded, so no navigation is left to wait for |
+| Card dialog, reopened by Back | Collection and Deck detail | `routeSettled()` (H-699, H-1751) |
+
+Two more can open without a press on the page. They don't wait, because no navigation has just finished:
+- **The scan's card picker** (SCAN-053) opens after an uncertain read, on a scan screen that is already open.
+- **Discard changes?** in the deck and trade editors also opens on the browser's Back. It holds that navigation until the
+  player answers, so waiting for the navigation to end would never open it.
 
 Every other dialog follows a press or a key. Notices (snack bars) are not on this list and don't wait.
 

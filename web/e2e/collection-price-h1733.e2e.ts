@@ -20,7 +20,7 @@ const [J, ALT, RUSH, TOKEN] = ['OGN-030/298', 'OGN-030a/298', 'OGN-055/298', 'UN
 const [T_BASE, T_FOIL, T_ALT, T_RUSH, T_TOKEN] = [`p:${J}`, `p:${J}~f`, `p:${ALT}`, `p:${RUSH}`, `p:${TOKEN}`];
 const SET_ORDER = [T_BASE, T_FOIL, T_ALT, T_RUSH, T_TOKEN];
 
-const priceCache = (enabled = true) =>
+const priceCache = (enabled = true, altFoil = 2.5) =>
   JSON.stringify({
     readAt: Date.now() - 60 * 60 * 1000,
     doc: {
@@ -31,7 +31,7 @@ const priceCache = (enabled = true) =>
       currency: 'USD',
       buildAt: '2026-12-14T20:06:31+0000',
       syncedAt: '2026-12-14T21:00:00.000Z',
-      p: { [J]: { id: 900030, n: 0.4, f: 1.1 }, [ALT]: { id: 900031, f: 2.5 }, [RUSH]: { id: 900055, n: 5.57 } },
+      p: { [J]: { id: 900030, n: 0.4, f: 1.1 }, [ALT]: { id: 900031, f: altFoil }, [RUSH]: { id: 900055, n: 5.57 } },
       stats: { linked: 3, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
     },
   });
@@ -114,6 +114,53 @@ const meet = (a: Box, b: Box) =>
 /** The viewport x of stop `i` (0 to 13) on a slider strip (price-slider.ts: 35 px in from each end). */
 const stopX = (strip: Box, i: number) => strip.x + 35 + ((strip.width - 70) * i) / 13;
 
+/** COLL-141 (d), (e): every chip stays inside its art, meets no count badge or ribbon, and its text fits. */
+async function chipsFit(page: Page): Promise<void> {
+  for (const id of SET_ORDER) {
+    const c = (await chip(page, id).boundingBox())!;
+    const art = (await tile(page, id).locator('.frame').boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(art.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(art.x + art.width + 0.5);
+    const badge = tile(page, id).locator('app-count-badge .badge');
+    if (await badge.count()) expect(meet(c, (await badge.boundingBox())!), id).toBe(false);
+    for (const ribbon of await tile(page, id).locator('.ribbon').all())
+      expect(meet(c, (await ribbon.boundingBox())!), id).toBe(false);
+    // Measured on the content: `scrollWidth` also counts the larger touch area (PRICE-055), which is meant to stick out.
+    const fits = await chip(page, id).evaluate((e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const [content, box] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+      return content.width > 0 && content.left >= box.left && content.right <= box.right;
+    });
+    expect(fits, `${id}: the text fits its chip`).toBe(true);
+  }
+}
+
+/** One finger from `from` to `to` in 8 moves; `during` runs before the finger is lifted. */
+async function touchDrag(page: Page, from: [number, number], to: [number, number], during?: () => Promise<void>): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const point = (x: number, y: number) => [{ x, y }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(...from) });
+  for (let i = 1; i <= 8; i++)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: point(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8),
+    });
+  await during?.();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+/** Opens the price filter: the Filters sheet's section on phones, the Price panel otherwise. */
+async function openPriceFilter(page: Page, phone: boolean) {
+  await page.locator(phone ? '.filters-button' : '.price-button').click();
+  const root = page.locator(phone ? 'app-card-filters-sheet app-price-filter' : '.price-panel app-price-filter');
+  await expect(root.getByRole('slider', { name: 'Lowest price' })).toBeVisible();
+  await page.waitForTimeout(400); // the entrance
+  await root.scrollIntoViewIfNeeded();
+  return root;
+}
+
 test.use({ hasTouch: true });
 
 for (const [label, size, scheme] of [
@@ -164,25 +211,7 @@ for (const [label, size, scheme] of [
       await expect(chip(page, T_TOKEN)).not.toHaveAttribute('href', /.*/);
       await expect(tile(page, T_TOKEN)).toHaveAttribute('aria-label', /, no price info$/);
 
-      // The chip stays inside its art, meets no count badge, and its text fits.
-      for (const id of SET_ORDER) {
-        const c = (await chip(page, id).boundingBox())!;
-        const art = (await tile(page, id).locator('.frame').boundingBox())!;
-        expect(c.x).toBeGreaterThanOrEqual(art.x);
-        expect(c.x + c.width).toBeLessThanOrEqual(art.x + art.width + 0.5);
-        const badge = tile(page, id).locator('app-count-badge .badge');
-        if (await badge.count()) expect(meet(c, (await badge.boundingBox())!), id).toBe(false);
-        for (const ribbon of await tile(page, id).locator('.ribbon').all())
-          expect(meet(c, (await ribbon.boundingBox())!), id).toBe(false);
-        // Measured on the content: `scrollWidth` also counts the larger touch area (PRICE-055), which is meant to stick out.
-        const fits = await chip(page, id).evaluate((e) => {
-          const range = document.createRange();
-          range.selectNodeContents(e);
-          const [content, box] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
-          return content.width > 0 && content.left >= box.left && content.right <= box.right;
-        });
-        expect(fits, `${id}: the text fits its chip`).toBe(true);
-      }
+      await chipsFit(page);
       await page.screenshot({ path: test.info().outputPath('tiles-price-asc.png') });
 
       if (phone) {
@@ -430,3 +459,192 @@ for (const [label, size, scheme] of [
     }
   });
 }
+
+/** Brief H-1733 §6: the checklist points the tests above don't measure. */
+test.describe('H-1733 brief checklist', () => {
+  test('§6.1 (1440 × 700): the Price button matches its neighbors and the panel stays inside the window', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await start(page, context);
+    await page.goto('/collection');
+    await ready(page);
+    const look = (selector: string) =>
+      page.locator(selector).first().evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { height: e.getBoundingClientRect().height, border: s.border, radius: s.borderRadius };
+      });
+    expect(await look('.price-button')).toEqual(await look('app-card-search .filter-button:not(.price-button)'));
+    await openPriceFilter(page, false);
+    const box = (await page.locator('.price-panel').boundingBox())!;
+    expect(box.width).toBe(320);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1440);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(700);
+    await page.screenshot({ path: test.info().outputPath('panel-700.png') });
+  });
+
+  for (const width of [320, 390]) {
+    test(`§6.2 (${width}): handles one stop apart have two full targets that don't overlap, and each can be dragged`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await start(page, context);
+      await page.goto('/collection');
+      await ready(page);
+      const root = await openPriceFilter(page, true);
+      const low = root.getByRole('slider', { name: 'Lowest price' });
+      const high = root.getByRole('slider', { name: 'Highest price' });
+      const at = async () => [Number(await low.inputValue()), Number(await high.inputValue())];
+      const center = (b: Box): [number, number] => [b.x + b.width / 2, b.y + b.height / 2];
+      /** Both handles by keyboard to `lo` and `lo + 1`. */
+      const put = async (lo: number) => {
+        await high.press('End');
+        await low.press('Home');
+        for (let i = 0; i < lo; i++) await low.press('ArrowRight');
+        await high.press('Home'); // the stop next to the low handle
+        expect(await at()).toEqual([lo, lo + 1]);
+      };
+      for (const lo of [0, 6, 12]) {
+        await put(lo);
+        const strip = (await root.locator('.strip').boundingBox())!;
+        const a = (await root.locator('.hit--low').boundingBox())!;
+        const b = (await root.locator('.hit--high').boundingBox())!;
+        for (const box of [a, b]) {
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x).toBeGreaterThanOrEqual(strip.x - 0.5);
+          expect(box.x + box.width).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+        }
+        expect(a.x + a.width).toBeLessThanOrEqual(b.x + 0.5);
+        const step = (strip.width - 70) / 13;
+        if (lo > 0) {
+          const [x, y] = center(a);
+          await touchDrag(page, [x, y], [x - 2 * step, y]);
+          await expect.poll(at).toEqual([lo - 2, lo + 1]);
+          await put(lo);
+        }
+        if (lo + 1 < 13) {
+          const [x, y] = center(b);
+          await touchDrag(page, [x, y], [x + 2 * step, y]);
+          await expect.poll(at).toEqual([lo, lo + 3]);
+        }
+      }
+    });
+  }
+
+  test('§6.3 (phone, tall): dragging a handle down with the sheet at its top neither moves nor closes it', async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 1800 }); // tall enough to show the Price section without scrolling
+    await start(page, context);
+    await page.goto('/collection');
+    await ready(page);
+    const root = await openPriceFilter(page, true);
+    const sheet = page.locator('app-card-filters-sheet');
+    expect(await sheet.locator('.sheet-body').evaluate((e) => e.scrollTop)).toBe(0);
+    const before = (await sheet.boundingBox())!;
+    const hit = (await root.locator('.hit--low').boundingBox())!;
+    const [x, y] = [hit.x + 22, hit.y + 22];
+    await touchDrag(page, [x, y], [x, y + 300], async () => {
+      expect((await sheet.boundingBox())!.y).toBe(before.y);
+    });
+    await page.waitForTimeout(400);
+    await expect(sheet).toHaveCount(1);
+    expect((await sheet.boundingBox())!.y).toBe(before.y);
+    // The same drag from the section's heading does close the sheet, so the check above can fail.
+    const head = (await root.locator('h3').boundingBox())!;
+    await touchDrag(page, [head.x + 10, head.y + 8], [head.x + 10, head.y + 308]);
+    await expect(sheet).toHaveCount(0);
+  });
+
+  for (const [width, height, scheme] of [
+    [1440, 900, 'light'],
+    [1440, 900, 'dark'],
+    [390, 844, 'light'],
+    [390, 844, 'dark'],
+    [320, 844, 'light'],
+  ] as const) {
+    test(`§6.5, §6.6 (${width} ${scheme}): "$1,234.50" and "No Price Info" fit, and the slider is visible, forced colors included`, async ({ page, context }) => {
+      const phone = width < 600;
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await start(page, context, priceCache(true, 1234.5));
+      await page.goto('/collection?sort=price-asc');
+      await ready(page);
+      await expect(chip(page, T_ALT)).toContainText('$1,234.50');
+      await expect(chip(page, T_TOKEN)).toContainText('No Price Info');
+      await chipsFit(page);
+      await page.screenshot({ path: test.info().outputPath('tiles.png') });
+
+      const root = await openPriceFilter(page, phone);
+      const low = root.getByRole('slider', { name: 'Lowest price' });
+      for (let i = 0; i < 4; i++) await low.press('ArrowRight'); // by keyboard, so the focus ring shows
+      for (const forced of [false, true]) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce', forcedColors: forced ? 'active' : 'none' });
+        const drawn = await root.evaluate((e) => {
+          const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+          const rgba = (color: string) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data];
+          };
+          let back: Element | null = e;
+          while (back && rgba(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
+          const surface = rgba(getComputedStyle(back ?? document.body).backgroundColor);
+          const luminance = (c: number[]) => {
+            const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const contrast = (color: string) => {
+            const [a, b] = [luminance(rgba(color)), luminance(surface)];
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          };
+          const style = (s: string) => getComputedStyle(e.querySelector(s)!);
+          return {
+            range: contrast(style('.range').backgroundColor),
+            handle: contrast(style('.dot--low').backgroundColor),
+            track: contrast(style('.track').backgroundColor),
+            trackBorder: style('.track').borderTopWidth,
+            focus: contrast(style('.dot--low').outlineColor),
+            focusStyle: style('.dot--low').outlineStyle,
+            motion: style('.dot--low').transitionDuration,
+          };
+        });
+        const where = `${forced ? 'forced colors' : 'normal'}: ${JSON.stringify(drawn)}`;
+        test.info().annotations.push({ type: 'contrast', description: where });
+        expect(drawn.range, where).toBeGreaterThanOrEqual(3);
+        expect(drawn.handle, where).toBeGreaterThanOrEqual(3);
+        expect(drawn.focus, where).toBeGreaterThanOrEqual(3);
+        expect(drawn.focusStyle, where).toBe('solid');
+        expect(drawn.motion, where).toMatch(/^0s$/);
+        if (forced) expect(drawn.trackBorder, where).toBe('1px');
+        else expect(drawn.track, where).toBeGreaterThan(1.2); // the empty track is decoration beside the $ scale
+        await page.screenshot({ path: test.info().outputPath(`filter${forced ? '-forced' : ''}.png`) });
+      }
+    });
+  }
+
+  test('§6.8 (1440): moving the pointer from a tile to its chip neither moves the tile nor drops its raise', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await start(page, context);
+    await page.goto('/collection?sort=price-asc');
+    await ready(page);
+    await page.mouse.move(700, 5);
+    const rest = (await tile(page, T_FOIL).boundingBox())!;
+    const box = (await chip(page, T_FOIL).boundingBox())!;
+    const boxes = async () => [await tile(page, T_FOIL).boundingBox(), await chip(page, T_FOIL).boundingBox()] as [Box, Box];
+    const from = [rest.x + rest.width / 2, rest.y + rest.height / 3];
+    const to = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(from[0], from[1]);
+    await page.waitForTimeout(500); // the hover's own motion
+    const raised = await boxes();
+    expect(raised[0].y).not.toBe(rest.y); // the tile does react to the pointer
+    for (let i = 1; i <= 12; i++) {
+      await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 12, from[1] + ((to[1] - from[1]) * i) / 12);
+      const now = await boxes();
+      for (const n of [0, 1]) {
+        expect(Math.abs(now[n].x - raised[n].x), `step ${i}`).toBeLessThan(0.5);
+        expect(Math.abs(now[n].y - raised[n].y), `step ${i}`).toBeLessThan(0.5);
+      }
+    }
+    await page.waitForTimeout(300);
+    expect(Math.abs((await boxes())[0].y - raised[0].y)).toBeLessThan(0.5);
+  });
+});
