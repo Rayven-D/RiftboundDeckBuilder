@@ -2,10 +2,12 @@
  * SPEC-007 0.50 COLL-135 (m), COLL-140, COLL-143, ACs 107 and 108, SPEC-001 CARD-086 (H-1764, H-1769 part B): stand-ins on
  * the rendered Collection page, with prices off. Invented stand-in list on the committed card data.
  */
+import { TestBed } from '@angular/core/testing';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { PRICE_READER } from '../../core/prices/price-notice';
+import { StandInPrices } from '../../core/prices/stand-in-prices';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { APHELIOS, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, ENTRIES, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { baseEntryId, buildCollectionView, otherMarkTile, searchItems, tagTargetOf } from '../../shared/collection/collection-view';
 import { copyKeyOf } from '../../shared/collection/places-view';
 import { type CardSearchInput, emptyFilters, searchCards } from '../../shared/search/card-search';
@@ -121,6 +123,40 @@ describe('CollectionPage: Riot adds a printing under another id, or reuses a sta
     expect(t.page().textContent).toContain('$5.00');
     expect(t.page().textContent).toContain('$5.40'); // the place's total, with Ion Arc
     expect(t.page().textContent).not.toContain('$99');
+  });
+});
+
+describe('CollectionPage: the price of an owned stand-in (PRICE-144, SPEC-021 AC 41)', () => {
+  const NONE = { text: 'No Price Info', link: null };
+  it.each([
+    ['listed', {}, {}, true, { text: '$0.10', link: 'https://www.tcgplayer.com/product/900033' }],
+    ['gone', { gone: true as const }, {}, true, NONE],
+    ['the stand-in list off', {}, { enabled: false }, true, NONE],
+    ['the price switch off', {}, {}, false, null],
+    ['the price document off', {}, {}, true, null],
+  ])('SPEC-021 AC 41: %s: the chip and link in SFD-R01’s card details; the copy is still there', async (what, entry, list, showPrices, chip) => {
+    const { view, prices } = withStandIns(REAL, listDoc({ s: { [R01]: { ...ENTRIES[R01], n: 0.1, ...entry } }, ...list }));
+    const doc = {
+      schemaVersion: 1, enabled: what !== 'the price document off', source: 'tcgcsv', categoryId: 89, currency: 'USD',
+      buildAt: '2026-12-14T20:06:31+0000', syncedAt: '2026-12-14T21:00:00.000Z',
+      p: { [P]: { id: 900012, n: 0.4 } },
+      stats: { linked: 1, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
+    };
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: { quantity: 1, byPrinting: { [R01]: 1 } } },
+      catalog: only(view, FURY, R01),
+      signedIn: { showPrices },
+      providers: [{ provide: PRICE_READER, useValue: async () => doc }],
+    });
+    TestBed.inject(StandInPrices).map.set(prices); // as the app does when it builds the catalog
+    await t.settle();
+    await t.open(`p:${R01}`);
+    expect(t.heading()).toContain('1 copy');
+    const el = t.q('app-card-price app-price-chip');
+    const shown = el && { text: el.querySelector('a, .chip')!.textContent!.replace('open_in_new', '').trim(), link: el.querySelector('a')?.getAttribute('href') ?? null };
+    expect(shown).toEqual(chip);
+    if (what === 'listed') expect(t.page().textContent).toContain('$0.50'); // the place's total, with Ion Arc
   });
 });
 
