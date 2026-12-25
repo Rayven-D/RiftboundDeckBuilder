@@ -4,6 +4,7 @@ export type RuneName = 'fury' | 'calm' | 'mind' | 'body' | 'chaos' | 'order';
 export type SingleSymbolName = 'legend' | 'champion' | 'unit' | 'spell' | 'gear' | 'rune' | 'battlefield' | 'might' | 'exhaust';
 export type SymbolName = RuneName | 'any' | SingleSymbolName;
 
+/** Drawn with `fill-rule: evenodd`. */
 export interface SymbolPath {
   d: string;
   /** Left out: the symbol's single color (the text color; white on a rune's disc). */

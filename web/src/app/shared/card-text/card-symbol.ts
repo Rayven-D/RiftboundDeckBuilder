@@ -53,7 +53,8 @@ let nextId = 0;
       vertical-align: calc(0.35em - var(--symbol-h, 1.2) * 0.5em);
       vertical-align: calc(0.5cap - var(--symbol-h, 1.2) * 0.5em);
     }
-    .cut {
+    /* The holes in Legend, Gear and Battlefield, and the number in an energy circle. */
+    path {
       fill-rule: evenodd;
     }
     /* Everything in the (forced) text color: a rune without its disc, an energy circle as an outline. */
