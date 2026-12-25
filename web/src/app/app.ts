@@ -95,6 +95,12 @@ export class App {
           if (!destroyed) injector.get(DestroyRef).onDestroy(m.guardScanLists());
         })
         .catch(() => undefined);
+      // SPEC-006 DECK-166 (H-1829): the same for the kept draft of a new deck.
+      void import('./shared/deck-editor/kept-draft-guard')
+        .then((m) => {
+          if (!destroyed) injector.get(DestroyRef).onDestroy(m.guardKeptDrafts());
+        })
+        .catch(() => undefined);
       void import('./core/copies/copies.service')
         .then((m) => {
           if (!destroyed) injector.get(m.Copies).watch();
