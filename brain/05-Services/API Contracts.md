@@ -1841,7 +1841,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   after 300 ms, without the size request (the 2560 x 1440 one; nor the frame rate, as before), on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
-  `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
+  `ScanLoop.forgetReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
   Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.110 only
   with "Skipped." and "Removed."; the latter also when the list's Remove took the last row of the card in view.
@@ -1912,7 +1912,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
-    and no decision waits; in the countdown the lock waits for zero as any other.
+    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757).
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.

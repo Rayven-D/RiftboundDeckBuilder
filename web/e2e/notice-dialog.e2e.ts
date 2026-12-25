@@ -145,7 +145,7 @@ async function collectionWithNotice(page: Page, vp: { width: number; height: num
 test.describe('phones (touch)', () => {
   test.use({ hasTouch: true });
 
-  test('SYNC-161 (h) / AC 111 (390): the card sheet and the Move sheet keep the same box with and without the notice; the notice sits where it sits with no dialog, on top', async ({ page, context }) => {
+  test('SYNC-161 (h) / AC 111 (390): the card sheet and the Move sheet keep the same box with and without the notice; the notice moves from the top bar to its place under the header (H-1460), on top', async ({ page, context }) => {
     await blockFirebase(context);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -157,7 +157,9 @@ test.describe('phones (touch)', () => {
     const pane = page.locator('.cdk-overlay-pane:has(mat-dialog-container)').last();
     const withNotice = { surface: await rectOf(surface), pane: await rectOf(pane) };
     expect(Math.round(withNotice.surface.top)).toBe(12); // the sheet's usual 12 px strip, notice or not
-    expectSameBox(await rectOf(notice), alone, 'notice (Brief AC 2)');
+    // SYNC-161 (i) (H-1460): over the top bar with no dialog, at the (f) offset (56 + 8 px) with one; the same size.
+    expect(alone.top + alone.height).toBeLessThanOrEqual(56);
+    expectSameBox(await rectOf(notice), { ...alone, top: 64 }, 'notice (Brief AC 2)');
     const n = (await notice.boundingBox())!;
     expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('mat-snack-bar-container'), { x: n.x + n.width / 2, y: n.y + n.height / 2 })).toBe(true);
     await expect(page.locator('.cdk-global-overlay-wrapper.notice-clear')).toHaveCount(0);

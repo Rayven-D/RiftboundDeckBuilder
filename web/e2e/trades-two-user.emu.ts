@@ -552,6 +552,10 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await a.getByRole('button', { name: 'Review trade' }).click();
   await a.getByRole('dialog').getByRole('button', { name: 'Send counter-offer' }).click();
   await expect(notice(a)).toContainText(`Counter-offer sent to ${B.name}.`);
+  // SYNC-161 (i) (H-1460): on phones the notice lies over the 56 px top bar, clear of the page heading and its controls.
+  await a.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => notice(a).evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(56);
+  await a.setViewportSize({ width: 1440, height: 900 });
 
   // B: the TRADE-113 notice, then Review → Accept trade (TRADE-018 confirm) → TRADE-090 on the server.
   await expect(notice(b)).toContainText(`${A.name} sent a counter-offer.`);

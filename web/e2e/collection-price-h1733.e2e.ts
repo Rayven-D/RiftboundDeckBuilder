@@ -254,7 +254,7 @@ for (const [label, size, scheme] of [
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('app-collection-tile'))).toBe(false);
 
-      // Blocked Firebase always raises "Couldn't sync."; on phones that notice lies over the Select button.
+      // Blocked Firebase always raises "Couldn't sync."; dismiss it before going on.
       await expect(page.locator('mat-snack-bar-container')).toBeVisible();
       await dismissNotice(page);
       // Select mode: no chip is a link; a press on one toggles its tile.

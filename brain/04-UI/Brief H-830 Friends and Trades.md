@@ -97,7 +97,7 @@ RJ: "when someone logs in, a notice will popup at the top to notify of active tr
   (top,     │ ⇄  You have 2 trades waiting for you.   [View trades] [✕] │
   centred)  └──────────────────────────────────────────────────────────┘
 ```
-- **Where:** the app's existing notice, at the top and centred under the sticky header at every width (`NOTICE_POSITION`, H-671). It is the `info` kind: no timer, polite, and it stays until the user acts (WCAG 2.2.1).
+- **Where:** the app's existing notice, at the top and centred, in the place SYNC-161 gives it (`NOTICE_POSITION`, H-671; on phones over the top bar since H-1460). It is the `info` kind: no timer, polite, and it stays until the user acts (WCAG 2.2.1).
 - **When:** once after a sign-in, and once per app session when the app opens already signed in, if at least one trade is **waiting for you** (`awaiting == me`) (*default, proposed*: RJ's "active trades" read as the ones you must act on, §11.22). Trades waiting for the friend don't trigger it. It isn't shown again in that session after it closes, and it doesn't show if the user is already on `/friends/trades`.
 - **Copy** (*default, proposed*):
   - 1 trade: "Ana sent you a trade." For a counter-offer: "Ana sent you a counter-offer."

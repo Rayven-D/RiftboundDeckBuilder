@@ -97,7 +97,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: resolve(SHOTS, `${name}.png`) });
 };
 
-/** The location button opens the "Show" sheet (keyboard: the blocked sync's notice can sit over the heading row). */
+/** The location button opens the "Show" sheet, with the keyboard. */
 async function openShow(page: Page): Promise<void> {
   await expect(async () => {
     await page.getByRole('button', { name: /^Location: / }).focus();
@@ -162,7 +162,7 @@ test('OWN-163 (a) / SPEC-005 AC 92 / SEARCH-065 (a): at 390 x 844 every tall she
   await shot(page, 'collection-card-dialog');
   await closeAll(page);
 
-  // New folder, from the "Show" sheet (keyboard: the blocked sync's notice can sit over the heading row).
+  // New folder, from the "Show" sheet, with the keyboard.
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
   await openShow(page);

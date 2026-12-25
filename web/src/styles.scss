@@ -517,13 +517,13 @@ html {
   }
 }
 
-/* H-671 (RJ 2026-11-26): every notice opens at the top (MAT_SNACK_BAR_DEFAULT_OPTIONS in app.config), centred, at
- * every width, just under the sticky header so it never covers the header or the account control: header height +
- * the phone's top safe-area inset + space-2 gap. Top margin only; Material keeps its side margins and width. (This
- * replaces H-101's bottom lift over the phone tab bar and the floating button's clearance, both only needed at the
- * bottom.) The class is doubled (0,2,0) because Material's `.mat-mdc-snack-bar-container { margin: 8px }` is
- * (0,1,0) and loads after this file. The margin makes the CDK overlay pane grow over the header, so the pane is
- * click-through and only the snack bar itself takes taps. */
+/* H-671 (RJ 2026-11-26): every notice opens at the top (NOTICE_POSITION in shared/sync/notice.ts), centred, at every
+ * width. Its usual place (SYNC-161 (f)) is just under the sticky header: header height + the phone's top safe-area
+ * inset + space-2 gap. On phones with no dialog open it lies over the top bar instead (H-1460, below). Top margin
+ * only; Material keeps its side margins and width. (This replaces H-101's bottom lift over the phone tab bar and the
+ * floating button's clearance, both only needed at the bottom.) The class is doubled (0,2,0) because Material's
+ * `.mat-mdc-snack-bar-container { margin: 8px }` is (0,1,0) and loads after this file. The margin makes the CDK overlay
+ * pane grow over the header, so the pane is click-through and only the snack bar itself takes taps. */
 .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
@@ -531,6 +531,17 @@ html {
 .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
   margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-2));
   pointer-events: auto;
+}
+
+/* SYNC-161 (i), H-1460 (RJ 2026-12-25): on phones a notice opens over the top bar, so it doesn't cover the page's title,
+ * search and filters. A one-line notice is 50 px tall (label 14 + 20 + 14, border 1 + 1): with space-1 above it ends at
+ * 54 px, inside the 56 px bar. With a dialog or sheet open it keeps the place above, clear of a tall sheet's Close
+ * button; so does the scan view, which has its own rule (SCAN-028). Material takes `mdc-dialog--open` off as soon as a
+ * dialog starts to close, so "Removed <card>.", which opens while its sheet slides away, doesn't jump. */
+@media (max-width: 40rem) {
+  html:not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+    margin-top: calc(env(safe-area-inset-top) + var(--space-1));
+  }
 }
 
 /* SYNC-161 (c), H-901 / H-933 / H-936: notices stay above an open dialog (H-189) but never cover any of its controls.
@@ -1555,7 +1566,7 @@ html.vt-sidebar::view-transition-new(*) {
   animation: fade-in var(--dur-med) var(--ease-enter) both;
 }
 
-/* Brief H-733 S7: notices (at the top, H-671) come down 8 px from under the header and fade in on --dur-med, and leave
+/* Brief H-733 S7: notices (at the top, H-671) come down 8 px to their place and fade in on --dur-med, and leave
  * on --dur-fast, 4 px up. Material's own zoom keyframes are replaced; it then ends both states on its 200 ms
  * fallback timers, which outlast these. Reduced motion: the global block makes both instant. */
 .mat-mdc-snack-bar-container.mat-snack-bar-container-enter {
