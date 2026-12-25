@@ -708,9 +708,9 @@ export class DeckEditor {
    * A dialog has a history entry of its own: written while one is open, the step would replace that entry instead.
    */
   private nameStep(): Promise<void> {
+    if (!this.naming && this.stepParam() === this.step()) return Promise.resolve();
     return (this.naming ??= (async () => {
       try {
-        if (this.stepParam() === this.step()) return;
         if (this.dialog.openDialogs.length > 0) await firstValueFrom(this.dialog.afterAllClosed);
         await dialogEntryRemoved();
         if (this.destroyed || this.leaving || !this.guided() || this.stepParam() === this.step()) return;

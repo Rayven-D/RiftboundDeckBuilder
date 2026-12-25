@@ -1819,6 +1819,7 @@ Superseded decisions stay listed and are marked.
     and the privacy wording.
 
 ## Open questions
+- **Open for RJ (H-1829), *default, proposed*:** Clearing a new deck's kept draft at sign-out and on an account switch (SYNC-091, SYNC-141 (d)). RJ's words give only New deck as the guide, its order, own cards first and carrying on where left off; the full list is in [[Deck Import]] Open questions (v0.41).
 *Note for board H-152 (privacy notice): the question it meant is **RJ decision 10, "Privacy notice"** (RJ's approval of the notice), not Open question 10 below, which is "Holding production back". **Closed in v0.13:** the legal content is specified (SYNC-101, 103, 104) and no longer blocked; what remains is RJ's approval and the blanks in [[Privacy Notice Draft]] (open question 12). Open questions are not renumbered.*
 
 **v0.12 (H-171): both ANSWERED by RJ 2026-11-24 (board H-179), closed in v0.14 (decision 18).** 10 → default

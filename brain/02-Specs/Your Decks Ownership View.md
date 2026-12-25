@@ -895,6 +895,7 @@ deck uses the cards and no deck is locked, so available = `ownedForDecks`.
 - Choosing a printing per deck slot ("build with my foils"): decks stay by `cardKey` (DECK-096).
 
 ## Open questions / BLOCKED
+- **Open for RJ (H-1829), *default, proposed*:** Which decks Edit cards opens in the guide (OWN-122). RJ's words give only New deck as the guide, its order, own cards first and carrying on where left off; the full list is in [[Deck Import]] Open questions (v0.41).
 1. **BLOCKED: needs research (via SPEC-007 open question 1, H-020):** whether a foil is its own Riot API
    printing. AC 2 assumes it is; if not, excluding only the foil needs a finish dimension in SPEC-001/003/007,
    and the printing rows (OWN-041) follow whatever entries COLL-081 returns.
