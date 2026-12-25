@@ -115,3 +115,26 @@ test('H-1422 phone (390): Save is at least 44 px tall, the deck name is one elli
   await expect(page.locator('.verdict')).toHaveCount(1);
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
+
+test('H-1829 phone (390): closing Add cards keeps the place in the deck', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedStorage(page, await buildSeed());
+  await page.goto(`/decks/${OPEN_DECK_ID}/edit`);
+  const open = page.locator('.phone-bar .add-cards');
+  await expect(open).toBeVisible();
+  await expect(page.locator('app-editor-row').first()).toBeVisible();
+  await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(300);
+  for (const close of ['Done', 'Escape', 'Back']) {
+    await open.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.locator('app-editor-result').first()).toBeVisible();
+    if (close === 'Done') await sheet.getByRole('button', { name: 'Done' }).click();
+    else if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY), { message: close }).toBe(300);
+  }
+});
