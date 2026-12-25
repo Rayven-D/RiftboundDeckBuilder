@@ -535,11 +535,11 @@ html {
 
 /* SYNC-161 (i), H-1460 (RJ 2026-12-25): on phones a notice opens over the top bar, so it doesn't cover the page's title,
  * search and filters. A one-line notice is 50 px tall (label 14 + 20 + 14, border 1 + 1): with space-1 above it ends at
- * 54 px, inside the 56 px bar. With a dialog or sheet open (every one is a mat-dialog-container) it keeps the place
- * above, clear of a tall sheet's Close button; so does the scan view, which has its own rule (SCAN-028). A dialog that is
- * closing doesn't count: "Removed <card>." opens while its sheet slides away and would jump up a moment later. */
+ * 54 px, inside the 56 px bar. With a dialog or sheet open it keeps the place above, clear of a tall sheet's Close
+ * button; so does the scan view, which has its own rule (SCAN-028). Material takes `mdc-dialog--open` off as soon as a
+ * dialog starts to close, so "Removed <card>.", which opens while its sheet slides away, doesn't jump. */
 @media (max-width: 40rem) {
-  html:not(:has(mat-dialog-container:not(.mdc-dialog--closing))) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+  html:not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
     margin-top: calc(env(safe-area-inset-top) + var(--space-1));
   }
 }

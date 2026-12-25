@@ -69,7 +69,7 @@ describe('H-671 notices at the top on every width', () => {
   it('SYNC-161 (i) (H-1460) on phones with no dialog open the notice lies over the top bar: top safe-area inset + space-1, nothing else changed; the scan view keeps its own place', () => {
     const css = stripComments(styles).replace(/\s+/g, ' ');
     expect(css).toContain(
-      `@media (max-width: 40rem) { html:not(:has(mat-dialog-container:not(.mdc-dialog--closing))) ${SELECTOR} { margin-top: calc(env(safe-area-inset-top) + var(--space-1)); } }`,
+      `@media (max-width: 40rem) { html:not(:has(.mdc-dialog--open)) ${SELECTOR} { margin-top: calc(env(safe-area-inset-top) + var(--space-1)); } }`,
     );
     expect(css).toContain(`html:has(.scan-screen-panel) ${SELECTOR} { margin-top: calc(56px + 48px + env(safe-area-inset-top) + var(--space-2)); }`);
     // The usual place, the phone place and the scan view's: no other rule moves a notice.

@@ -85,13 +85,13 @@ async function removeGust(page: Page): Promise<void> {
   await expect(notice(page).getByRole('button', { name: 'Undo' })).toBeVisible();
 }
 
-/** The notice lies wholly within the top bar, centred on the window. */
+/** The notice lies wholly within the top bar, centred on it (the window less the 10 px kept for a scrollbar). */
 async function expectInTopBar(page: Page): Promise<Rect> {
   const n = await noticeRect(page);
   const bar = await settledRect(page.locator('.header-row'));
   expect(n.top).toBeGreaterThanOrEqual(bar.top);
   expect(n.top + n.height).toBeLessThanOrEqual(bar.top + bar.height);
-  near(n.left + n.width / 2, await page.evaluate(() => document.documentElement.clientWidth / 2), 'notice centre');
+  near(n.left + n.width / 2, bar.left + bar.width / 2, 'notice centre');
   return n;
 }
 
