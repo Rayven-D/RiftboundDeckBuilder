@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1791, H-1792, H-1793, H-1794
-status: proposed; two questions for RJ in section 10; H-1795 (specs) goes first
+status: proposed; one question for RJ in section 10; H-1795 (specs) goes first
 updated: 2026-12-24
 ---
 # Brief H-1791: Card symbols and tags in card text
@@ -16,6 +16,9 @@ updated: 2026-12-24
 - "Also, there's the tap icon as well. If a card has tap or keywords or any icon in its description replace it with our icons here. I know some runes are repsented as [C] there should be others too"
 - "The simple ones" (which runes the filters and card details use)
 - "and make sure the texts on the keywords are white, even in dark mode. they should still be readable"
+- "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change"
+
+**Read as** (by the orchestrator): each rune, the rainbow and each tag has one color set for light and dark. **One exception, *default, proposed*:** symbols with a single color (card types, Might, exhaust, plain any rune, energy circle) follow the text color, or they would vanish in one theme.
 
 **Everything else here is *default, proposed*.**
 
@@ -71,7 +74,7 @@ The filters appear in the Collection, Wishlist, deck editor, and the add-cards d
 ## 4. Filters and chips
 - Icon and name are centered on each other. The icon never shrinks and has no hidden word: the name is right there. Accessible names stay the same ("Remove filter: Fury").
 - **Menu, with art:** options without an icon keep a 20 px blank so names line up. **Sheet pills, with art:** no blank, because an off-center word looks wrong in a pill. Without art, both keep today's spacing.
-- **Selected pill:** type icons take the label color. The disc keeps its own color and today's 1 px ring in the label color.
+- **Selected pill:** type icons take the label color. The disc keeps its own colors, without a ring (section 7).
 - 200% text: sizes in `rem`, so icons grow with the name. Names may wrap; the icon stays beside the first line.
 
 ## 5. Card facts
@@ -107,13 +110,14 @@ Might: [might] 5
 |---|---|---|
 | `[S]`, `[M]` | Might icon, text color | Might |
 | `[T]`, `[E]` | exhaust icon, text color | exhaust |
-| `[C]` on a one-domain card; `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]` | that rune, no disc, in its `--chart-*` color | 1 Fury Power |
+| `[C]` on a one-domain card; `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]` | that rune as the round disc, the same as in the filters | 1 Fury Power |
 | `[C]` on a two-domain card; `[A]` | any-rune icon, rainbow | 1 Power of any domain |
 | `[0]` to `[12]` | circle in text color, number in the surface color | 2 energy |
 
 - **Energy circle:** 1.2em high and at least as wide; two digits make it a rounded pill. Number 0.8em, bold, evenly spaced digits. The number is hidden from screen readers and can't be selected.
 - **Costs inside a tag** (directly after Equip, Empower, Repeat, Flow): 0.3em after the keyword, one color, white in both themes. The any rune is the plain version. The energy circle is white with its number in the tag's fill. Without art, the raw token sits in the same place in white: `Equip [C]`.
 - After Add, or after a dash (`[Equip] — [A]`), costs stay outside the tag, in color.
+- **Why round runes in text:** without a disc, Fury (2.90), Mind (2.61) and Chaos (1.88) are too faint on the dark dialog in their one color. All six use the disc, so runes in a text look alike. On cards, runes in text have no disc.
 
 ### Tag ends
 ```css
@@ -132,6 +136,8 @@ Icons need 3:1, text 4.5:1. All figures are computed.
 ### Discs, recommended colors (section 10, question 1)
 Printed colors for four domains. Order and Body use the app's darker light-theme color, because white on the printed ones is too weak. White symbol, both themes.
 
+The same six discs are used in filters, Card facts and card text.
+
 | Domain | Disc | White on disc | Light: surface / raised / accent | Dark: surface / dialog / option / accent |
 |---|---|---|---|---|
 | Fury | `#df1620` | 4.91 | 4.91 / 4.18 / 1.11 | 3.29 / 2.90 / 2.31 / 1.97 |
@@ -142,38 +148,28 @@ Printed colors for four domains. Order and Body use the app's darker light-theme
 | Order | `#8f7000` | 4.68 | 4.68 / 3.98 / 1.17 | 3.46 / 3.05 / 2.42 / 1.88 |
 
 - **Printed Order `#d2b400` in light:** 2.05 for symbol and disc on white, 1.74 on a chip. **Printed Body `#e87600`:** 2.99 and 2.54. Both fail, so they use the darker colors above.
-- **Chaos, Mind and Fury in dark** are below 3:1 in the dialog (1.88, 2.61, 2.90). So **every disc in dark gets a 1 px ring in the text color**, at least 9.40 on plain surfaces.
-- **On a selected (accent) option** no disc color reaches 3:1 in both themes. The ring is in the label color: 5.47 light, 5.81 dark ([[Design Direction]]). In the phone sheet, every disc keeps its ring, selected or not, as today.
+- **No ring, in either theme.** On the dark dialog the edge of the Chaos (1.88), Mind (2.61) and Fury (2.90) discs is faint, but the white symbol carries the shape: at least 3.92 on every disc. A ring only in dark mode would change the icon between themes.
+- **On a selected (accent) option** the disc edge can disappear (Mind on the light accent is 1.00). The white symbol stays readable on its own disc, and the name is beside it.
 
-### Runes in card text, no disc
-| Domain | Light: surface / bg / raised | Dark: surface / bg / dialog / option |
-|---|---|---|
-| Fury | 6.54 / 6.10 / 5.56 | 4.29 / 4.72 / 3.78 / 3.01 |
-| Calm | 3.64 / 3.39 / 3.09 | 5.33 / 5.86 / 4.70 / 3.73 |
-| Mind | 5.42 / 5.06 / 4.61 | 4.85 / 5.34 / 4.28 / 3.40 |
-| Body | 3.92 / 3.66 / 3.33 | 4.74 / 5.21 / 4.18 / 3.32 |
-| Chaos | 6.63 / 6.19 / 5.64 | 5.05 / 5.56 / 4.45 / 3.54 |
-| Order | 4.68 / 4.37 / 3.98 | 5.01 / 5.51 / 4.41 / 3.51 |
+### Any-rune rainbow, one version for both themes
+The printed yellow is 1.79 on white and the printed blue 2.70 on the dark dialog, so the printed colors can't serve both themes. These five can:
 
-All pass, so no ring or outline. Card text never sits on the accent.
+| Stop | Printed | Color | Light: surface / raised | Dark: surface / dialog |
+|---|---|---|---|---|
+| Red | `#e5362c` | `#e63e36` | 4.11 / 3.49 | 3.94 / 3.47 |
+| Orange | `#ec6812` | `#ca5e00` | 4.11 / 3.49 | 3.94 / 3.47 |
+| Yellow | `#e4bf00` | `#9a7900` | 4.11 / 3.49 | 3.94 / 3.47 |
+| Green | `#22ac39` | `#1d9030` | 4.13 / 3.51 | 3.92 / 3.45 |
+| Blue | `#056fb8` | `#0581d4` | 4.12 / 3.50 | 3.93 / 3.46 |
 
-### Any-rune rainbow
-| Stop | Printed, light: surface / raised | Printed, dark: surface / dialog / option | Recommended color |
-|---|---|---|---|
-| Red | 4.29 / 3.65 | 3.77 / 3.33 / 2.64 | `--chart-fury` |
-| Orange | 3.20 / 2.72 | 5.05 / 4.45 / 3.54 | `--chart-body` |
-| Yellow | **1.79 / 1.52** | 9.05 / 7.98 / 6.34 | `--chart-order` |
-| Green | **2.99 / 2.54** | 5.42 / 4.77 / 3.79 | `--chart-calm` |
-| Blue | 5.29 / 4.49 | 3.06 / **2.70 / 2.14** | `--chart-mind` |
-
-This icon stands alone in card text, so its whole shape must be visible. The recommended colors have the figures in the table above: at least 3.09 in light, 3.01 in dark. The blends between stops need measuring in the build.
+This icon stands alone in card text, so its whole shape must be visible. The yellow becomes a gold. The blends between stops need measuring in the build.
 
 ### The rest
 - Types, Might, exhaust, plain any rune, energy circle: text color, at least 9.40 on plain surfaces; label color on a selected option.
 - Tags and costs inside them: white on the four fills in [[Brief H-1790 Keyword Tags]], the same in both themes.
 
 ## 8. Tokens and accessibility
-- **New tokens** in `web/src/styles.scss`: `--rune-disc-fury` and the other five (same in both themes), `--rune-disc-mark` (`#ffffff`), `--rune-disc-ring` (transparent in light, `--color-text` in dark), `--symbol-size-option` (1.25rem), `--symbol-size-line` (1.125rem). Card text and the rainbow reuse `--chart-*`; those values don't change.
+- **New tokens** in `web/src/styles.scss`: `--rune-disc-fury` and the other five (same in both themes), `--rune-disc-mark` (`#ffffff`), `--rune-any-1` to `--rune-any-5` (the rainbow, same in both themes), `--symbol-size-option` (1.25rem), `--symbol-size-line` (1.125rem). No icon uses `--chart-*`; those values stay for the dot and the charts.
 - **Hidden words are part of the line**, using the existing `sr-zero` pattern. The plain `visually-hidden` class is taken out of the line, which can add line breaks to copied text.
 - Words don't run together. `[1][C]` reads and copies as "1 energy, 1 Chaos Power". Joined tags have a hidden space between them. Tags copy as their word, without brackets.
 - **Forced colors:** icons and runes use `CanvasText`; discs drop their fill and keep the symbol; the energy circle becomes an outline with a `CanvasText` number. Tags are bordered boxes with no clip shape, and joined tags lose the negative margin so borders don't overlap. On a selected option, icons follow the label color.
@@ -196,7 +192,7 @@ Check at 1440 and 390, light and dark.
 
 **With art (test shapes now, real icons in H-1797)**
 - [ ] Every place in "Changes" shows its icon at the size and gap given; every place in "Stays as is" is unchanged.
-- [ ] Measured: symbols on discs, runes and rainbow at least 3:1; disc or its ring at least 3:1, also on a selected option; numbers in energy circles at least 4.5:1.
+- [ ] Measured: white symbols on discs and the rainbow at least 3:1 in both themes; every rune, rainbow and tag has the same color in light and dark; numbers in energy circles at least 4.5:1.
 - [ ] `Card Type: Token` shows the unit icon on Bird, the gear icon on Gold, and none on Buff.
 - [ ] Copying Reckless Innovator's text gives "1 energy, 1 Chaos Power" once, with no extra line breaks. A screen reader reads the same.
 - [ ] Forced colors: every icon, number and tag is visible. Tab order is the same as before.
@@ -204,10 +200,8 @@ Check at 1440 and 390, light and dark.
 
 ## 10. Questions for RJ
 1. **Which colors for the rune discs?**
-   - (a) **Recommended:** printed colors, but darker gold for Order and darker orange for Body, so the white symbol is readable. A thin ring in dark mode.
-   - (b) Printed colors for all six, as on the sample, with the same ring. Closest to the card, but Order's symbol is faint (2.05), Body's slightly (2.99). The name beside it carries the meaning.
-   - (c) The app's own domain colors, as in the deck charts, with dark symbols in dark mode. Easiest to read, least like the card.
-2. **Which colors for the rainbow rune in card text?**
-   - (a) **Recommended:** a rainbow from the app's domain colors: deeper than the card's, and visible in both themes.
-   - (b) The printed rainbow. Closest to the card, but its yellow almost disappears on white (1.79).
-   - (c) One plain color. Clearest, but loses the "any domain" hint.
+   - (a) **Recommended:** printed colors, but darker gold for Order and darker orange for Body, so the white symbol is readable. The same in both themes.
+   - (b) Printed colors for all six, as on the sample, the same in both themes. Closest to the card, but Order's symbol is faint (2.05), Body's slightly (2.99). The name beside it carries the meaning.
+   - (c) The app's own domain colors, as in the deck charts, in their light-theme shades for both themes. Least like the card.
+
+The rainbow question is settled by RJ's words: one version for both themes (section 7).

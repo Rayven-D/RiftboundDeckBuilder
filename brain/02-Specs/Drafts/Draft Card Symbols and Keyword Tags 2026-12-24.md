@@ -13,7 +13,7 @@ updated: 2026-12-24
 - **New spec (proposed):** SPEC-022 Card Symbols and Tags, IDs `SYM-`. SPEC-005, SPEC-011 and SPEC-014 get small changes that point to it.
 - **Card text** is shown as words, keyword tags and symbols. Stored text and search don't change (SYM-001 to SYM-009).
 - **Words:** each symbol that replaces a token is read and copied as a word (SYM-010 to SYM-013).
-- **Symbols** show in domain and type filters, chips and Card facts, always beside the name (SYM-020 to SYM-024).
+- **Symbols** show in domain and type filters, chips and Card facts, always beside the name (SYM-020 to SYM-025).
 - **Release:** the public art list stays empty until Riot says yes, and the build enforces it (SYM-030 to SYM-038).
 - **Tags** need no Riot art and can ship first. White text in both themes (SYM-040 to SYM-043).
 - **Replaces:** "Color swatches only" and the ban on domain symbols. Deck stats stays as it is unless RJ says otherwise.
@@ -28,6 +28,7 @@ updated: 2026-12-24
 - "Also, there's the tap icon as well. If a card has tap or keywords or any icon in its description replace it with our icons here. I know some runes are repsented as [C] there should be others too"
 - "The simple ones" (which runes the filters and card details use)
 - "and make sure the texts on the keywords are white, even in dark mode. they should still be readable"
+- "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change"
 
 Being replaced: "Color swatches only" (2026-12-09, H-965).
 
@@ -53,7 +54,7 @@ Research: [[Riot Card Design Elements 2026-12-24]] (token table, tag colors, pol
 |---|---|---|
 | `[S]`, `[M]` | Might | Might |
 | `[T]`, `[E]` | exhaust | exhaust |
-| `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]`; `[C]` on a one-domain card | Fury, Calm, Mind, Body, Chaos, Order rune, no disc, app domain color | 1 `<Domain>` Power |
+| `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]`; `[C]` on a one-domain card | Fury, Calm, Mind, Body, Chaos, Order rune, the same round disc as in the filters | 1 `<Domain>` Power |
 | `[A]`; `[C]` on a two-domain card | any rune | 1 Power of any domain |
 | `[` digits `]` (data: `[0]` to `[8]`, `[12]`) | number in a filled circle | `<n>` energy |
 
@@ -72,10 +73,11 @@ Research: [[Riot Card Design Elements 2026-12-24]] (token table, tag colors, pol
 | SYM-021 | MUST | **Card facts** ([[Your Decks Ownership View]] OWN-014a): the type symbol on `Card Type:`, a disc before each domain on `Domain:` and each rune on `Power:`, the Might symbol on `Might:`, and the Energy number on a round background (still real text, read and copied once). Labels, words and line order don't change. | default |
 | SYM-022 | MUST | **Token cards** show their own type's symbol beside the word Token (`unit`, `gear`, `battlefield`, from the stored `type`). Buff, Empowered and XP Tracker have no type: the word alone. | RJ: "token unit uses unit icon, token gear uses gear icon"; the rest default |
 | SYM-023 | MUST | The name or label always stays. Color or a symbol is never the only signal. In forced-colors mode every symbol, number and tag stays visible. | default |
+| SYM-025 | MUST | **One color set for both themes.** Each rune disc, its white symbol, the any-rune rainbow and each tag has exactly the same colors in light and dark, in every place. **Exception:** single-color symbols (card types, Might, exhaust, plain any rune, energy circle) follow the text color, or they would vanish in one theme. Values and contrast: the two briefs. | RJ: "Use the same color for light and dark mode. None of the colors for these icons should change"; the exception default |
 | SYM-024 | MUST | No other place changes (card tiles, deck rows, deck stats, rule-check messages, number buttons, Keywords filter, image alt text): the "Stays as is" list in [[Brief H-1791 Card Symbols]]. | default |
 
 ### D. Art list and release rule
-The **16 symbols:** 6 runes, any rune, 7 card types (Legend, Champion, Unit, Spell, Gear, Rune, Battlefield), Might, exhaust. One rune drawing serves both the disc and the text mark.
+The **16 symbols:** 6 runes, any rune, 7 card types (Legend, Champion, Unit, Spell, Gear, Rune, Battlefield), Might, exhaust. One rune drawing serves both the disc and the plain white symbol inside a tag.
 
 | ID | Level | Requirement | Source |
 |---|---|---|---|
@@ -113,7 +115,7 @@ CI and fresh clones have no local file, so the output scan protects only the mac
 |---|---|---|---|
 | SYM-040 | MUST | Every keyword in rules text, reminders and Keywords section labels is a slanted colored tag: the term as printed, no brackets, value inside. Tags are text, not controls; in forced colors they keep a border. Filters get no tags. | RJ: "I also like the coloring for the keywords too"; shape and places default |
 | SYM-041 | MUST | Color comes from a small hand-kept list by `keywordId`, in four groups (green, magenta, lime, grey) as listed in the research note, "What the cards show". A keyword not in the list is grey. This is the one exception to "Riot data only, no curated tables": Riot's data has no colors. | list is the orchestrator's reading of RJ's coloring quote: default |
-| SYM-042 | MUST | Text on every tag is **white in both themes**, at least **4.5:1** on its fill. Costs inside a tag are white too. Exact fills, one set for light and dark, are in [[Brief H-1790 Keyword Tags]] (default). | RJ: "make sure the texts on the keywords are white, even in dark mode. they should still be readable"; 4.5:1 default (WCAG AA) |
+| SYM-042 | MUST | Text on every tag is **white in both themes**, at least **4.5:1** on its fill. Costs inside a tag are white too. The four fills are the same in both themes; values: [[Brief H-1790 Keyword Tags]]. | RJ: "make sure the texts on the keywords are white, even in dark mode. they should still be readable"; "Always just use white text for the keywords. Use the same color for light and dark mode."; 4.5:1 default (WCAG AA) |
 | SYM-043 | MUST | Rules text and reminders show pointed and joined tags (SYM-006); Keywords section labels keep the plain end. | default |
 
 **Shipping tags first.** H-1790 and H-1791 carry no Riot art and ship in a normal release before Riot answers. The honest limit: the policy neither permits nor forbids these tags. Riot's general policy also says "Products cannot closely resemble Riot's games or products in style or function" and mentions auditing new features on the portal page (whether that applies here is not checked). Our own shades and font are the lowest-risk reading, not a permission. If Riot objects, tags go back to outlined chips and bracket text.
@@ -124,8 +126,8 @@ CI and fresh clones have no local file, so the output scan protects only the mac
 | ID | Today | Proposed wording |
 |---|---|---|
 | SEARCH-054 | Domains are text; "no domain symbols (no Riot domain icons and no drawn look-alikes)"; the swatch is the only addition. | "**Domains by name, with a mark.** Domain options and chips always show the name. Beside it: with a complete art list the rune disc (SYM-020), else the SEARCH-056 swatch. Symbols come only from the art list (SYM-030). Color or a symbol is never the only way a value is shown." |
-| SEARCH-056 (a) | Swatch on every domain option and chip; "No domain icons and no drawn look-alikes". | "Each domain option and chip shows one mark before the name: the rune disc with art, else the swatch. Sizes, disc colors and rings: [[Brief H-1791 Card Symbols]]." (b) and (e) then apply "without art". |
-| SEARCH-056 (c), (d), (f) | No mark for No domain and Unknown, space kept; one swatch per domain on a Fits chip; decorative, 3:1. | Same rules for "mark" in place of "swatch"; spacing per the brief. The mark stays `aria-hidden`; names don't change; a disc or its ring is at least 3:1. |
+| SEARCH-056 (a) | Swatch on every domain option and chip; "No domain icons and no drawn look-alikes". | "Each domain option and chip shows one mark before the name: the rune disc with art, else the swatch. Sizes and disc colors: [[Brief H-1791 Card Symbols]]." (b) and (e) then apply "without art". |
+| SEARCH-056 (c), (d), (f) | No mark for No domain and Unknown, space kept; one swatch per domain on a Fits chip; decorative, 3:1. | Same rules for "mark" in place of "swatch"; spacing per the brief. The mark stays `aria-hidden`; names don't change; the white symbol is at least 3:1 on its disc. |
 | SEARCH-056 research note | "so no icons, no look-alikes" | Keep as history, and add: "Riot's terms still allow only API assets, so symbols wait for Riot's answer (SYM-030 to SYM-038)." |
 | SEARCH-023 | Type options as text. | Add: "With art, the seven type options show their symbol (SYM-020); Token and Unknown stay text. Labels and values don't change." |
 | SEARCH-050 | Text chips; domain chips add a swatch. | Replace the swatch note with: "(domain chips show the SEARCH-056 mark; with art, type, Might and Power chips also show a symbol, SYM-020; accessible names don't change)". |
@@ -170,6 +172,7 @@ Card strings are from `data/cards.json`. "Art" means the 16 made-up test shapes.
 - **A10 No art** **Given** an empty list **When** Domain options, chips and Card facts show **Then** they match a before picture exactly; no hidden word, blank or extra accessible name.
 - **A11 Art** **Given** art **Then** "Fury" has a disc and is still named "Remove filter: Fury"; a Fits chip has one disc per domain; `Card Type: Token` has the unit symbol on Mech, the gear symbol on Gold, none on Buff.
 - **A12 Tags** **Given** light and dark **Then** Hidden, Shield 3, Deflect and Stun are green, magenta, lime and grey, each with white text at 4.5:1 or more.
+- **A16 Same colors** **Given** art **When** the theme changes between light and dark **Then** the computed colors of every rune disc, the rainbow and every tag are identical, and single-color symbols take the text color.
 - **A13 Build check** **Then** an empty list builds; art without approval, 15 of 16, or a withdrawn approval each stop both the production and preview build; 16 with approval builds.
 - **A14 Leak check** **Given** a local file of made-up shapes and no approval **When** a source file imports it, or it sits under `web/public/`, or git tracks it **Then** the build fails; **When** none of these **Then** it passes and the output holds none of its strings.
 - **A15 Local view** **When** `build.mjs` runs as `prod` or `preview` with a local file present **Then** the output has no local art; `build.mjs symbols-local` is refused.
@@ -189,7 +192,7 @@ Card strings are from `data/cards.json`. "Art" means the 16 made-up test shapes.
 
 ## Needs RJ
 1. **Deck stats:** should its list and table also show rune symbols? (a) **Recommended:** no, names, colors and patterns already work. (b) Yes, a symbol beside each name; patterns stay.
-2. **Rune disc and rainbow colors:** asked in [[Brief H-1791 Card Symbols]] section 10; answer there.
+2. **Rune disc colors:** asked in [[Brief H-1791 Card Symbols]] section 10; answer there.
 3. **Later, only after a no:** own drawings or today's look (H-1798). Recommendation: today's look plus tags, since RJ asked for Riot's icons.
 
 **ADR:** yes, one short one (proposed ADR-0018, written in H-1795): symbol art stays out until approved, the build enforces it, and keyword colors are a hand-kept exception to "Riot data only". RJ accepts it.

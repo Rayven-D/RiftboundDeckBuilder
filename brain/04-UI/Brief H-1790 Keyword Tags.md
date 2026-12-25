@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1790
-status: waiting for RJ's look at the white-text tags; nothing is built until RJ has seen them
+status: shades settled (RJ 2026-12-24); one question left, the letter style
 updated: 2026-12-24
 ---
 # Brief H-1790: Keyword tags
@@ -11,7 +11,7 @@ updated: 2026-12-24
 **Icons (runes, card types, Might, Power) are separate work: RJ chose exact SVG copies, not released until Riot says yes (2026-12-24).** The domain dots and all icon-free labels stay as they are.
 
 ## What RJ said
-2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". Later that day, verbatim: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable". **So: white text on all four colors in both themes.** The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
+2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". Later that day, verbatim: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable". Then, about the shades below, verbatim: "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change". **So: white text on all four colors, and the same four shades in both themes.** The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
 
 ## 1. Where tags go
 One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outlined chip becomes a colored tag in every place that uses it:
@@ -52,7 +52,7 @@ Color comes from `keywordId` (already lower-case, value removed). **A keyword th
 | `--kw-ongoing` | deathknell, deflect, empowered, ganking, hunt, level, temporary | `#697d00` | 4.63 | 3.08 | 4.63 |
 | `--kw-other` | add, buff, burn, empower, equip, mighty, predict, stun, unique, vision, weaponmaster, anything else | `#6d7580` | 4.66 | 3.06 | 4.66 |
 
-- **One set for both themes** (*default, proposed*; computed). The text is `#ffffff` in both. Every fill is dark enough for white text (4.5:1) and light enough to stand out from
+- **One set for both themes** (RJ, quoted above; the four values are computed). The text is `#ffffff` in both. Every fill is dark enough for white text (4.5:1) and light enough to stand out from
   the dark dialog (3:1), so **no lighter edge is needed**. There is almost no room either way: don't adjust a fill without recomputing.
 - The dark dialog is the lightest dark surface a tag sits on. The other dark surfaces give 3.45 or more.
 - **Yellow-green against green:** the two stay clearly apart in normal vision (color difference 31, where 10 is easy to see), and in simulated red-blind (32)
@@ -81,5 +81,5 @@ Color comes from `keywordId` (already lower-case, value removed). **A keyword th
 - [ ] Tags are not in the Tab order, and the reading order is unchanged.
 
 ## 7. Questions for RJ
-1. **Are the new, darker shades right?** (a) yes, as in the table (recommended); (b) a change to one of them, which then needs its contrast recomputed. White text is RJ's answer.
+1. ~~Are the new, darker shades right?~~ Answered 2026-12-24: white text always, the same color in both themes. The orchestrator reads this as these four shades.
 2. **Letter style?** (a) app font, normal case (recommended, easier to read); (b) capitals, closer to the card.

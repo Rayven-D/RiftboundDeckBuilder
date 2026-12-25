@@ -61,6 +61,8 @@ On card text: "Also, there's the tap icon as well. If a card has tap or keywords
 icons here. I know some runes are repsented as [C] there should be others too".
 Asked which runes the filters and card details should use: "The simple ones" (the wiki's drawings).
 On the tags: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable".
+On the new shades: "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change". **So card text uses the
+round runes too, and the rainbow has one version** ([[Brief H-1791 Card Symbols]]).
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
