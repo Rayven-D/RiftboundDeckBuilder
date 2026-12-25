@@ -1,0 +1,37 @@
+name: Measure fonts
+
+# H-1745: one-off. Home's width at 320 px with the machine's default font, then with Roboto.
+on:
+  push:
+    branches: ['ci/measure-fonts']
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Serve
+        run: |
+          (npx ng serve --port 4310 > /tmp/serve.log 2>&1 &)
+          for i in $(seq 90); do curl -sf http://localhost:4310/favicon.svg > /dev/null && exit 0; sleep 2; done
+          cat /tmp/serve.log; exit 1
+        env:
+          CI: ''
+          NG_CLI_ANALYTICS: 'false'
+      - run: fc-match system-ui; fc-match sans; node ../.github/scripts/measure-fonts.mjs default
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: node ../.github/scripts/measure-fonts.mjs roboto
