@@ -380,6 +380,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(el.querySelector('.friends-tab#trades-tab')).not.toBeNull();
     const tabs = Array.from(el.querySelectorAll('.friends-tab'));
     expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('.page-more')?.getAttribute('aria-label')).toBe('More actions'); // FRND-078 (a) / AC 43: on both tabs
     expect(text(el.querySelector('app-empty-state'))).toContain('No trades yet');
     expect(el.querySelector('#friends-heading')).toBeNull();
   });

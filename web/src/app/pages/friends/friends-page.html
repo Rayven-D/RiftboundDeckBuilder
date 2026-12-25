@@ -8,6 +8,15 @@
         <button matButton="filled" type="button" class="add-friend" aria-haspopup="dialog" (click)="openAdd($event)">
           <app-icon matButtonIcon name="person_add" /><span class="add-friend-label">{{ text.addFriend }}</span>
         </button>
+        @if (profileCards.menuShown()) {
+          <!-- FRND-078 (H-1892). -->
+          <button matIconButton type="button" class="page-more" [attr.aria-label]="cardsText.moreActions" [matMenuTriggerFor]="pageMenu">
+            <app-icon name="more_vert" />
+          </button>
+          <mat-menu #pageMenu="matMenu" xPosition="before">
+            <button mat-menu-item type="button" (click)="openDisplayedCards()">{{ cardsText.title }}</button>
+          </mat-menu>
+        }
       </div>
     }
   </div>

@@ -1,7 +1,7 @@
 <!-- SPEC-018 FRND-075, FRND-076 (H-1883). Layout: Brief H-1883 §1.2. -->
 <div class="pictures" aria-hidden="true">
-  @for (p of pictures(); track p.cardKey) {
-    <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" />
+  @for (p of pictures(); track p.printingId) {
+    <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" [turned]="p.turned" />
   } @empty {
     <span class="letter">{{ initial() }}</span>
   }

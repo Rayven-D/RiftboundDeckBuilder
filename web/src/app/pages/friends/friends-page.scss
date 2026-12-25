@@ -27,6 +27,11 @@
   }
 }
 
+// FRND-078 (a): 44 × 44 at every width.
+.page-more {
+  --mat-icon-button-state-layer-size: 44px;
+}
+
 .your-name {
   display: flex;
   flex-wrap: wrap;

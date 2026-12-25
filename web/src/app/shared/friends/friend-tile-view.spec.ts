@@ -5,11 +5,14 @@ import type { FriendDeckView, FriendView } from './friend-view';
 import { tileCounts, tilePictures } from './friend-tile-view';
 
 const legends = ['L1', 'L2', 'L3', 'L4'].map((n) => fixtureCard(n, { category: 'legend', type: 'Legend' }));
+const arc = fixtureCard('Ion Arc', {}, [{ set: 'OGN', number: '012' }, { set: 'OGN', number: '013' }]);
+const field = fixtureCard('Rift Field', { category: 'battlefield', type: 'Battlefield' });
+const known = [...legends, arc, field];
 const catalog: CollectionCatalogView = {
   catalogVersion: 'fixture',
   sets: [],
-  cards: Object.fromEntries(legends.map((l) => [l.card.cardKey, l.card])),
-  printings: Object.fromEntries(legends.flatMap((l) => l.printings).map((p) => [p.printingId, p])),
+  cards: Object.fromEntries(known.map((l) => [l.card.cardKey, l.card])),
+  printings: Object.fromEntries(known.flatMap((l) => l.printings).map((p) => [p.printingId, p])),
 };
 
 let n = 0;
@@ -72,5 +75,26 @@ describe('SPEC-018 a friend tile’s counts and pictures (H-1883)', () => {
     const collection = { l1: { x: 3 } };
     expect(names(view({ collection }))).toEqual([]);
     expect(names(view({ collection, decks: [deck(null)] }))).toEqual([]);
+  });
+
+  const pick = (c: typeof arc, i = 0) => ({ cardKey: c.card.cardKey, printingId: c.printings[i].printingId });
+
+  it('FRND-076 (a) / AC 41 (H-1892) the friend’s picks come first, in their order, exactly the picked printing, and no Legend fills up', () => {
+    const v = view({ decks: [deck('L1'), deck('L2')], profileCards: [pick(arc, 1), pick(legends[2])] });
+    expect(names(v)).toEqual(['Ion Arc', 'L3']);
+    expect(tilePictures(v, catalog)[0].imageUrl).toBe(arc.printings[1].art.thumbnailUrl);
+    expect(names(view({ decks: [deck('L1')], profileCards: [pick(arc)] }))).toEqual(['Ion Arc']);
+  });
+
+  it('FRND-076 (a) (H-1892) two printings of one card are two pictures; only a Battlefield is turned', () => {
+    const pictures = tilePictures(view({ profileCards: [pick(arc), pick(field), pick(arc, 1)] }), catalog);
+    expect(pictures.map((p) => [p.name, p.turned])).toEqual([['Ion Arc', false], ['Rift Field', true], ['Ion Arc', false]]);
+    expect(new Set(pictures.map((p) => p.printingId)).size).toBe(3);
+  });
+
+  it('FRND-076 (a) (H-1892) a pick the card data doesn’t know is skipped, never an address made from its id; with none left the Legends show', () => {
+    const gone = [{ cardKey: 'gone', printingId: 'X-1' }, { cardKey: arc.card.cardKey, printingId: 'X-2' }];
+    expect(names(view({ decks: [deck('L1')], profileCards: [...gone, pick(field)] }))).toEqual(['Rift Field']);
+    expect(names(view({ decks: [deck('L1')], profileCards: gone }))).toEqual(['L1']);
   });
 });

@@ -9,7 +9,8 @@ import { CardArt } from './card-art';
 @Component({
   selector: 'app-card-thumb',
   imports: [CardArt],
-  template: `<app-card-art [name]="name()" [imageUrl]="imageUrl()" [landscape]="landscape()" state="full" [fill]="1" decorative />`,
+  host: { '[class.quarter]': 'turned()' },
+  template: `<app-card-art [name]="name()" [imageUrl]="imageUrl()" [landscape]="turned() ? false : landscape()" state="full" [fill]="1" decorative />`,
   styles: `
     :host {
       display: block;
@@ -31,6 +32,22 @@ import { CardArt } from './card-art';
     :host ::ng-deep .card-image {
       border-radius: 0;
     }
+    /* FRND-076: a Battlefield lies on its side, so its art fills the upright frame. */
+    :host(.quarter) {
+      position: relative;
+    }
+    :host(.quarter) ::ng-deep .art {
+      position: static;
+    }
+    :host(.quarter) ::ng-deep .card-image {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% * 88 / 63);
+      height: auto;
+      aspect-ratio: 88 / 63;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
     @media (forced-colors: active) {
       :host {
         outline-color: CanvasText;
@@ -43,4 +60,6 @@ export class CardThumb {
   readonly imageUrl = input<string | null>(null);
   /** A Battlefield is shown whole inside the upright frame; null = measured from the image. */
   readonly landscape = input<boolean | null>(null);
+  /** The art is turned a quarter clockwise and fills the frame (a Battlefield; FRND-076). */
+  readonly turned = input(false);
 }
