@@ -143,6 +143,8 @@ test.describe('SPEC-020 0.3.1 two of three needs two filters (H-1564)', () => {
       // One read a second in all directions and filters, so these come every few seconds.
       await expect.poll(reads, { timeout: 45_000 }).toBeGreaterThanOrEqual(burst + 3);
       expect(await resting(page)).toBe(true);
+      const n = await readsOf(page, 'SFD-205/221');
+      if (s.otsu[0]) for (const bin of ['otsu', 'flip']) expect(n[bin], `${bin} read it too`).toBeGreaterThan(0);
       expect(await locks(page)).toEqual([]);
       expect(await list(page)).toBe('');
       await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toHaveCount(0);
