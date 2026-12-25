@@ -26,7 +26,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.9.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.12 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
-| SPEC-016 | [[Wishlist]] | 0.3.0 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
+| SPEC-016 | [[Wishlist]] | 0.3.1 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.2.3 | draft | [[UI Redesign Review 2026-12-01]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.3.4 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.25 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
