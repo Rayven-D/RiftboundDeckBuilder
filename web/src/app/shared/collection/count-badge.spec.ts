@@ -123,7 +123,7 @@ describe('CountBadge (COLL-125)', () => {
     f.detectChanges();
     expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
     expect(el.querySelector('.badge')!.classList).toContain('top-left');
-    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ inset: var\(--space-1\) auto auto var\(--space-1\); \}/);
+    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: var\(--space-1\) auto auto var\(--space-1\);/);
   });
 
   it('DECK-125 / SPEC-006 AC 68: the editor shows it from 1 copy (`from` 1), none at 0, and the count-up bump is a class on the same badge', () => {
@@ -142,24 +142,26 @@ describe('CountBadge (COLL-125)', () => {
     expect(el.querySelector('.badge')).toBeNull();
   });
 
-  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 73: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 24 px (26 px at 40rem and below), min 32 px, 14 px bold tabular; the only transform is the bump', () => {
+  it('COLL-125 (a)–(c), (e) / SPEC-007 AC 73: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 1.5rem (1.625rem at 40rem and below), min 36 px, 14 px bold tabular; a slanted green tag with white figures (H-1843); the only transform is the bump', () => {
     const badge = rule('.badge');
     expect(badge).toContain('right: var(--space-1)');
     expect(badge).not.toMatch(/inset-inline|margin-inline|\bleft:/);
     expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))');
-    expect(badge).toContain('height: 24px');
-    expect(badge).toContain('min-width: 32px');
+    expect(badge).toContain('height: 1.5rem');
+    expect(badge).toContain('min-width: 36px');
     expect(badge).toContain('font-size: var(--font-size-sm)');
     expect(badge).toContain('font-weight: 700');
     expect(badge).toContain('font-variant-numeric: tabular-nums');
-    expect(badge).toContain('background: var(--color-surface-raised)');
+    expect(badge).toContain('color: #ffffff');
+    expect(badge).toContain('clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%)');
+    expect(css()).toMatch(/\.badge(\[[^\]]*\])?::before \{[^}]*inset: 1\.5px;[^}]*background: #0b836b;/);
     expect(badge).not.toMatch(/\btop:|transform/);
-    expect(css().replace(/\s+/g, ' ')).toMatch(/max-width: 40rem\) \{ \.badge[^{]* \{ height: 26px;/);
+    expect(css().replace(/\s+/g, ' ')).toMatch(/max-width: 40rem\) \{ \.badge[^{]* \{ height: 1\.625rem;/);
     // Only the keyframes scale it, so the bottom-right placement holds while the bump plays.
     expect(css().match(/transform:/g)).toHaveLength(1);
     expect(css()).toMatch(/transform: scale\(1\.15\)/);
-    // COLL-125 (d): forced colours unchanged.
-    expect(css().replace(/\s+/g, ' ')).toMatch(/forced-colors: active\) \{ \.badge[^{]* \{ border-color: CanvasText; background: Canvas;/);
+    // COLL-125 (d): in forced colours a plain box.
+    expect(css().replace(/\s+/g, ' ')).toMatch(/forced-colors: active\) \{ \.badge[^{]* \{ border: 1px solid CanvasText; background: Canvas; clip-path: none; color: CanvasText;/);
   });
 });
 

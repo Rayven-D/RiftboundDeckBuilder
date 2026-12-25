@@ -126,9 +126,9 @@ describe('Variant ribbon (COLL-135)', () => {
 
   it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), right edge 4 px in, bottom 28 px (32 px above a badge; 30 / 34 px at 40rem and below), lifted with the badge, token pairs, forced-colours text kept', () => {
     const css = stylesOf(CardArt);
-    expect(css).toMatch(/\.ribbon \{[^}]*right: var\(--space-1\);[^}]*bottom: calc\(var\(--count-badge-lift, 0px\) \+ 28px\);[^}]*height: 18px;[^}]*font-weight: 700/);
-    expect(css).toMatch(/\.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 32px\); \}/);
-    expect(css).toMatch(/max-width: 40rem\) \{ \.ribbon \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 30px\); \} \.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 34px\)/);
+    expect(css).toMatch(/\.ribbon \{[^}]*right: var\(--space-1\);[^}]*bottom: calc\(var\(--count-badge-lift, 0px\) \+ 4px \+ 1\.5rem\);[^}]*height: 18px;[^}]*font-weight: 700/);
+    expect(css).toMatch(/\.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 8px \+ 1\.5rem\); \}/);
+    expect(css).toMatch(/max-width: 40rem\) \{ \.ribbon \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 4px \+ 1\.625rem\); \} \.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 8px \+ 1\.625rem\)/);
     expect(css).not.toContain('--ribbon-shift');
     expect(css).toContain('var(--color-variant-aa)');
     expect(css).toContain('var(--color-variant-on)');

@@ -8,7 +8,9 @@ import { copiesText } from './collection-view';
  * outside a tile that already names the count, set `announce` to add a visually hidden "3 copies".
  *
  * COLL-125 (H-1200, RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; numbers *default,
- * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
+ * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures.
+ * H-1843 (RJ 2026-12-25): a slanted green tag like the keywords on the cards. Its height is in rem, so it grows with large text; the variant
+ * ribbon above it (`card-art.ts`) counts with the same height. It sits 4 px above the art's
  * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
  * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
  * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
@@ -36,22 +38,33 @@ import { copiesText } from './collection-view';
       right: var(--space-1);
       bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
       z-index: 1;
+      --slant: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
-      height: 24px;
-      min-width: 32px;
-      padding: 0 var(--space-1);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-sm);
-      background: var(--color-surface-raised);
-      box-shadow: var(--shadow-rest);
-      color: var(--color-text);
+      box-sizing: border-box;
+      height: 1.5rem;
+      min-width: 36px;
+      padding: 0 11px;
+      /* The white edge; the green is ::before, 1.5 px in. The same in both themes, as the keyword tags. */
+      background: #ffffff;
+      clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+      print-color-adjust: exact;
+      color: #ffffff;
+      font-family: var(--font-display);
       font-size: var(--font-size-sm);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       line-height: 1;
       white-space: nowrap;
+    }
+    .badge::before {
+      content: '';
+      position: absolute;
+      inset: 1.5px;
+      z-index: -1;
+      background: #0b836b;
+      clip-path: inherit;
     }
     .badge.middle {
       top: 0;
@@ -59,11 +72,13 @@ import { copiesText } from './collection-view';
       margin-block: auto;
     }
     .badge.top-left {
+      --slant: 6px;
       inset: var(--space-1) auto auto var(--space-1);
+      padding: 0 8px;
     }
     @media (max-width: 40rem) {
       .badge {
-        height: 26px;
+        height: 1.625rem;
       }
     }
     /* Brief H-706 B5 / SPEC-006 AC 68: the editor's count-up bump. */
@@ -82,8 +97,13 @@ import { copiesText } from './collection-view';
     }
     @media (forced-colors: active) {
       .badge {
-        border-color: CanvasText;
+        border: 1px solid CanvasText;
         background: Canvas;
+        clip-path: none;
+        color: CanvasText;
+      }
+      .badge::before {
+        display: none;
       }
     }
     .visually-hidden {

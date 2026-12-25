@@ -100,12 +100,12 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
       background: var(--color-surface-raised);
     }
     /* COLL-135 (f) (H-1404, RJ: "right middle - right above the number count"): right edge 4 px in, bottom edge 4 px
-       above the ×N badge's top (24 px badge at 4 px: 32 px; 26 px at 40rem and below: 34 px), lifted with the badge
+       above the ×N badge's top (badge 1.5rem at 4 px: 32 px; 1.625rem at 40rem and below: 34 px), lifted with the badge
        (--count-badge-lift). No badge: where the badge's top would be, no gap (28 px; 30 px at 40rem and below). */
     .ribbon {
       position: absolute;
       right: var(--space-1);
-      bottom: calc(var(--count-badge-lift, 0px) + 28px);
+      bottom: calc(var(--count-badge-lift, 0px) + 4px + 1.5rem);
       z-index: 2;
       display: inline-flex;
       align-items: center;
@@ -119,14 +119,14 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
       pointer-events: none;
     }
     .ribbon--badge {
-      bottom: calc(var(--count-badge-lift, 0px) + 32px);
+      bottom: calc(var(--count-badge-lift, 0px) + 8px + 1.5rem);
     }
     @media (max-width: 40rem) {
       .ribbon {
-        bottom: calc(var(--count-badge-lift, 0px) + 30px);
+        bottom: calc(var(--count-badge-lift, 0px) + 4px + 1.625rem);
       }
       .ribbon--badge {
-        bottom: calc(var(--count-badge-lift, 0px) + 34px);
+        bottom: calc(var(--count-badge-lift, 0px) + 8px + 1.625rem);
       }
     }
     /* SPEC-020 0.7.0 SCAN-161 (a) (H-1641, brief H-1640 §2.3): on the scan list's small thumbnails (40 px, 32 px at
