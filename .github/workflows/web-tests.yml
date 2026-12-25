@@ -1,0 +1,50 @@
+name: Camera proof
+
+# H-1745: one-off for H-1780, everything the scanner branch needs, side by side.
+on:
+  push:
+    branches: ['ci/missing-cards-camera']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: "false"
+
+jobs:
+  camera:
+    name: ${{ matrix.file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [camera-scan-filters-h1564, camera-scan-foil-h1641, camera-scan-h1229, camera-scan-heat-h1561, camera-scan-idle-heat-h1608, camera-scan-left, camera-scan-low-confidence-h1710, camera-scan-misread-h1607, camera-scan-overlay-h1602, camera-scan-polish-h1274, camera-scan-prices-h1541, camera-scan-prices-h1588, camera-scan-stack-h1600, camera-scan-strip-h1569]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ""
+          AC61_ALL: ${{ matrix.file == 'camera-scan-left' && '1' || '' }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.file }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
