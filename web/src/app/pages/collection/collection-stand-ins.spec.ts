@@ -248,9 +248,11 @@ describe('CollectionPage: two owned cards under one stored id (CARD-087 (d))', (
     await t.open(A);
     expect(title(t)).toContain('Aphelios');
     expect(t.heading()).toContain('2 copies');
+    expect(t.q('app-card-price')!.textContent).toMatch(/\$5(?!\d)/); // its own price, not the $99 of the card that has the id now
     await t.close();
     await t.open(J);
     expect(title(t)).toContain('Exemplar of Demacia');
+    expect(t.q('app-card-price')!.textContent).toContain('$99');
     expect(t.heading()).toContain('3 copies');
   });
 

@@ -57,6 +57,8 @@ export interface CollectionTile {
   readonly cardKey: CardKey;
   readonly name: string;
   readonly printingId: PrintingId | null;
+  /** The id its price is under, where that isn't `printingId` (CARD-087 (d): Riot gave that id to another card). */
+  readonly priceId?: PrintingId;
   /** "OGN-007a Showcase" · "Printing not specified" · "Printing no longer found: OGN-005". */
   readonly printingLabel: string;
   /** COLL-103 (c): "Origins (OGN) 007a" (rarity on its own line) for a printing entry; null for unassigned and missing. */
@@ -245,7 +247,9 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
         e.kind === 'printing' && e.printingId ? (printingOf(catalog, cardKey, e.printingId) ?? null) : null;
       const shown = printing ?? def;
       // CARD-087 (d): the other card can own a printing with the same stored id, so this card's tile gets its own id.
-      const ownId = e.printingId && catalogId(catalog, cardKey, e.printingId) !== e.printingId ? `${e.entryId}|${cardKey}` : e.entryId;
+      const readAs = e.printingId && catalogId(catalog, cardKey, e.printingId);
+      const taken = !!readAs && readAs !== e.printingId;
+      const ownId = taken ? `${e.entryId}|${cardKey}` : e.entryId;
       let label: string;
       if (printing) {
         const v = variantLabel(printing);
@@ -283,6 +287,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           cardKey,
           name: displayName(card),
           printingId: e.printingId,
+          ...(taken ? { priceId: readAs } : {}),
           printingLabel: label,
           details,
           rarityLine,

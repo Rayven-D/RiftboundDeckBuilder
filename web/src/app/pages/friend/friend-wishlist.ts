@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import { computePlaces } from '../../core/copies/copies';
 import type { PlacesView } from '../../core/copies/types';
 import { banStatus, deckLocksFrom, type AnyLock, type BanListFile, type CollectionCatalogView } from '../../core/decks';
+import { catalogId } from '../../core/decks/printing-of';
 import { AppStores } from '../../core/storage/app-stores';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { computeWishlistView } from '../../core/wishlist/wishlist';
@@ -116,7 +117,7 @@ export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
               <p class="strong">{{ r.wants }}</p>
               <p class="muted">{{ r.view.entry.anyPrinting ? 'Any printing' : r.view.printingLabel }}</p>
               <!-- FRND-071 (g) (H-1513): the entry's printing's link chip (Any: the default printing), no marks. -->
-              <app-card-price [cardName]="r.name" [printingLabel]="r.view.printingLabel" [printingId]="r.view.entry.printingId" />
+              <app-card-price [cardName]="r.name" [printingLabel]="r.view.printingLabel" [printingId]="priceId()" />
               <p>{{ r.owned ?? youOwnNone }}</p>
               @if (r.allLocked) {
                 <p class="muted"><app-icon name="lock" class="inline-icon" />{{ allLocked }}</p>
@@ -167,6 +168,12 @@ export class FriendWishDialog {
   protected readonly card = computed(() => {
     const r = this.row();
     return r ? (this.data.catalog()?.cards[r.view.entry.cardKey] ?? null) : null;
+  });
+  /** SPEC-001 CARD-087 (d): the id the entry's price is under. */
+  protected readonly priceId = computed(() => {
+    const e = this.row()?.view.entry;
+    const catalog = this.data.catalog();
+    return e && catalog ? catalogId(catalog, e.cardKey, e.printingId) : (e?.printingId ?? null);
   });
   protected readonly keywordIndex = inject(KEYWORD_INDEX);
   protected readonly keywordRows = keywordRowsFor(this.keywordIndex, () => this.card());
@@ -339,7 +346,7 @@ export class FriendWishlist {
     return wv.entries.map((v) => {
       const e = v.entry;
       const name = entryName(v);
-      const owned = ownedByYou(e, collection);
+      const owned = ownedByYou(e, collection, catalog);
       const s = sendable(places, e.cardKey, e.anyPrinting ? null : e.printingId);
       const count = Math.min(e.want, s.count);
       return {
@@ -347,7 +354,7 @@ export class FriendWishlist {
         name,
         owned: ownedByYouText(owned),
         offer: count >= 1 && s.first ? offerQuery(uid, e.cardKey, s.first, count) : null,
-        allLocked: owned >= 1 && s.count === 0,
+        allLocked: s.owned >= 1 && s.count === 0,
         offerLabel: FRIEND_TEXT.offer(name),
         wants: FRIEND_TEXT.wants(e.want),
       };

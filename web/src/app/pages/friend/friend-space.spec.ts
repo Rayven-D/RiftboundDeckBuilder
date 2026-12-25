@@ -23,7 +23,11 @@ import { DeckStoreError } from '../../core/storage/local-stores';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
+import type { CollectionCatalogView } from '../../core/decks/types';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, R01, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { generateLargeSample } from '../../shared/collection/sample-data';
+import type { StoredCollection } from '../../shared/storage/records';
 
 const sample = generateLargeSample(30);
 const keys = Object.keys(sample.catalog.cards);
@@ -106,7 +110,7 @@ let gateOpen: WritableSignal<boolean>;
 
 async function setup(
   path: string,
-  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: typeof sample.catalog } = {},
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards'] } = {},
 ): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
@@ -124,9 +128,9 @@ async function setup(
   // H-834: the trade screen reads trades. `uid: null` is a cold load: the gate is open from the sync log, the session not restored yet.
   sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: opts.uid === undefined ? 'uA' : opts.uid }), new FakeTradesRemote());
   stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
-  if (opts.mine) {
-    // The viewer owns 2 of A (any printing) and none of C.
-    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
+  if (opts.mine || opts.myCards) {
+    // The viewer owns 2 of A (any printing) and none of C, or the test's own cards.
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: opts.myCards ?? { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
   }
   notices = [];
   clipboard = [];
@@ -891,6 +895,23 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const h = await setup('/friends/uB/decks');
     expect(el(h).querySelector('button.card-press')).toBeNull();
     expect(el(h).querySelector(`app-deck-tile a[href="/friends/uB/decks/${DECK}"]`)).not.toBeNull();
+  });
+
+  it('SPEC-001 CARD-088, FRND-056 (H-1764): a friend wants a stand-in and your copy is under the id Riot gave it later: "1 Owned by you", and never "All in locked decks"', async () => {
+    const riotId = 'SFD-R01/221';
+    const h = await setup('/friends/uB/wishlist', {
+      catalog: withStandIns(catalogWith({ ...riotPrinting(riotId, FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view,
+      myCards: { [FURY]: { quantity: 1, byPrinting: { [riotId]: 1 } } },
+      reply: () => ({
+        ok: true,
+        view: zoe((i) => {
+          i.wishlist = { entries: [{ id: 'w_cccccc', cardKey: FURY, printingId: R01, anyPrinting: false, want: 1, createdAt: '2026-12-02T00:00:00.000Z' }] };
+        }),
+      }),
+    });
+    const cell = el(h).querySelector('.wish-cell');
+    expect(txt(cell?.querySelector('.owned-chip'))).toContain('1 Owned by you');
+    expect(txt(cell)).not.toContain('All in locked decks');
   });
 
   it('FRND-071 AC 28: a friend wishlist tile opens the read-only details: Wants n, the printing, Owned by you, Trade, Card facts; Previous / Next in page order; no stepper, select, Remove or Needed for', async () => {

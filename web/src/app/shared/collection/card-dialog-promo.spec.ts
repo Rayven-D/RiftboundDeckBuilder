@@ -60,6 +60,8 @@ function render(o: Opts = {}) {
   const tiles = () => [P, A].flatMap((ck) => [null, ...MARK_KINDS].map((k) => markEntryId(`p:${ck}`, k))).filter((id) => copies(id) > 0);
   const calls: [string, MarkName, number][] = [];
   const closed: unknown[] = [];
+  /** OGN-012's Foil row goes away while the dialog is open (as when the price list arrives). */
+  const foilGone = signal(false);
   const announced: string[] = [];
   let fail = o.fail ?? 0;
   const control = (id: string, mark: MarkName) => ({ ...markCount(input(), ION, ckOf(id), NONE, mark), printingLabel: ckOf(id) });
@@ -87,7 +89,7 @@ function render(o: Opts = {}) {
     neighbour: (id, step) => tiles()[tiles().indexOf(id) + step] ?? null,
     stepping: true,
     places: () => ({ lead: 'In Card Inbox', unavailable: null, canMove: true, remove: 0, deleteLabel: 'Delete from collection…', where: [], needs: [] }) as unknown as CardPlaceDetail,
-    foil: (id) => (o.foilHidden ? null : control(id, 'foil')),
+    foil: (id) => (o.foilHidden || (foilGone() && ckOf(id) === P) ? null : control(id, 'foil')),
     promo: (id) => (o.promoHidden ? null : control(id, 'promo')),
     onSetMark: async (id, mark, n) => {
       calls.push([id, mark, n]);
@@ -126,6 +128,7 @@ function render(o: Opts = {}) {
     calls,
     closed,
     announced,
+    foilGone,
     settle: async () => {
       for (let i = 0; i < 8; i++) {
         await new Promise((r) => setTimeout(r, 2));
@@ -272,6 +275,33 @@ describe('SPEC-007 0.49 COLL-144 both controls together (H-1765)', () => {
     expect(t.kinds()).toEqual([0, 0, 0, 1]);
     expect(t.shown()).toBe('p:OGN-012a');
     expect(t.reads()).toBe('0 of 1, 0 of 1');
+  });
+
+  it('COLL-139 (d), COLL-144 (e) (H-1773): a number typed in a row that then goes away never reaches the next card', async () => {
+    const t = render({ second: true });
+    t.type('foil', '2');
+    t.foilGone.set(true);
+    t.detect();
+    expect(t.q('.foil-row')).toBeNull();
+    t.q<HTMLButtonElement>('button[aria-label="Next card"]').click();
+    t.detect();
+    expect([t.shown(), t.reads()]).toEqual(['p:OGN-012a', '0 of 1, 0 of 1']);
+    t.press('foil', 1);
+    await t.settle();
+    expect(t.calls).toEqual([['p:OGN-012a', 'foil', 1]]);
+    expect(t.reads()).toBe('1 of 1, 0 of 1');
+  });
+
+  it('COLL-139 (d), COLL-144 (e) (H-1773): a typed number not yet committed is saved to the card shown when Next is pressed, and stays there', async () => {
+    const t = render({ second: true });
+    t.type('foil', '2');
+    t.q<HTMLButtonElement>('button[aria-label="Next card"]').click();
+    t.detect();
+    expect([t.shown(), t.reads()]).toEqual(['p:OGN-012a', '0 of 1, 0 of 1']);
+    await t.settle();
+    expect(t.calls).toEqual([[BASE, 'foil', 2]]);
+    expect(t.kinds()).toEqual([1, 2, 0, 0]);
+    expect([t.shown(), t.reads()]).toEqual(['p:OGN-012a', '0 of 1, 0 of 1']);
   });
 
   it('COLL-139 (d), COLL-143 (d) / AC 106: a save that fails: both rows show the stored numbers again, the dialog stays', async () => {

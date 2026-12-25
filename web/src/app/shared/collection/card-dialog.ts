@@ -210,7 +210,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
             <app-card-price
               [cardName]="d.card.name"
               [printingLabel]="d.tile.printingLabel + markSuffix(d.tile.mark)"
-              [printingId]="d.tile.printingId ?? d.card.card.defaultPrintingId"
+              [printingId]="d.tile.priceId ?? d.tile.printingId ?? d.card.card.defaultPrintingId"
               [mark]="d.tile.mark ?? null"
             />
             @if (cardHidden()) {
@@ -633,13 +633,17 @@ export class CardDialog {
   }
 
   protected stepMark(mark: MarkName, step: -1 | 1): void {
-    // COLL-144 (e): a typed number is committed before a press applies (a browser may not blur the box on a press).
-    for (const m of MARKS) this.commitMark(m);
+    this.commitMarks();
     const c = this.controls[mark]();
     if (!c) return;
     const n = this.shownCopies(mark) + step;
     if (n < 0 || n > c.max) return; // disabledInteractive still sends the press
     this.setMark(mark, n);
+  }
+
+  /** COLL-144 (e): typed numbers are committed before a press applies (a browser may not blur the box on a press). */
+  private commitMarks(): void {
+    for (const m of MARKS) this.commitMark(m);
   }
 
   /** COLL-139 (d): digits only; other keys do nothing. */
@@ -661,12 +665,16 @@ export class CardDialog {
     this.drafts.update((d) => ({ ...d, [mark]: text }));
   }
 
-  /** COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. */
+  /**
+   * COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. A number whose row
+   * is gone is dropped, so it never applies to another card (H-1773).
+   */
   protected commitMark(mark: MarkName): void {
     const draft = this.drafts()[mark];
-    const c = this.controls[mark]();
-    if (draft === undefined || !c) return;
+    if (draft === undefined) return;
     this.setDraft(mark, undefined);
+    const c = this.controls[mark]();
+    if (!c) return;
     const shown = this.shownCopies(mark);
     const n = typedCopies(draft, c.max) ?? shown;
     const box = this.host.querySelector<HTMLInputElement>(`.${mark}-box`);
@@ -721,6 +729,7 @@ export class CardDialog {
   }
 
   protected show(entryId: string): void {
+    this.commitMarks(); // to the printing still shown (H-1773)
     this.entryId.set(entryId);
     this.removing.set(false);
     afterNextRender(() => this.printingLine()?.nativeElement.focus(), { injector: this.injector });
@@ -728,6 +737,7 @@ export class CardDialog {
 
   /** Brief H-733 S6: the content enters from the side you moved to (12 px, --dur-med), the title fades; body to top. */
   protected step(dir: -1 | 1): void {
+    this.commitMarks(); // to the tile still shown (H-1773)
     const id = dir === -1 ? this.prev() : this.next();
     if (!id) return;
     this.entryId.set(id);
