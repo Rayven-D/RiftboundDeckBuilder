@@ -1,0 +1,52 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/recheck-skeleton']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  repeat:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: skeleton 1, id: sk1, file: skeleton-scroll, grep: '.', n: 10 }
+          - { name: skeleton 2, id: sk2, file: skeleton-scroll, grep: '.', n: 10 }
+          - { name: skeleton 3, id: sk3, file: skeleton-scroll, grep: '.', n: 10 }
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts --workers=1 --retries=0 -g "$GREP" --repeat-each=${{ matrix.n }} --reporter=list,json
+        env:
+          CI: ''
+          GREP: ${{ matrix.grep }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
