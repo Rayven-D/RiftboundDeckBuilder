@@ -255,7 +255,8 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
   await expect(result.locator('app-count-badge .badge')).toHaveText('×1');
   await expect(result.getByRole('button', { name: `Remove 1 ${card.name} from wishlist` })).toHaveCount(1);
   // Saved at once (RJ "Save on every tap"): the page behind already lists it.
-  await expect(tiles(page).first()).toHaveAccessibleName(/, want 1/);
+  // The open dialog hides the page behind it from assistive tech, so the name is read from the attribute here.
+  await expect(tiles(page).first()).toHaveAttribute('aria-label', /, want 1$/);
   await dlg.getByRole('button', { name: 'Close' }).click();
   await expect(dlg).toBeHidden();
   // Focus returns to Add cards (the title-row button now that the list has an entry).
