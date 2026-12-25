@@ -37,7 +37,7 @@ async function accountDoc(uid: string): Promise<Record<string, { stringValue?: s
 }
 
 /** An account with a password, made straight against the emulators; its account document as an older build wrote it. */
-async function existingAccount(email: string, password: string, lastSeen: string | null): Promise<string> {
+async function existingAccount(email: string, password: string, lastSeen: string | null, released?: string): Promise<string> {
   const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -53,6 +53,7 @@ async function existingAccount(email: string, password: string, lastSeen: string
     syncedAt: { timestampValue: now },
     lastClientVersion: { stringValue: 'web-dev' },
     ...(lastSeen ? { lastSeenRelease: { stringValue: lastSeen } } : {}),
+    ...(released ? { usernameReleased: { stringValue: released } } : {}),
   };
   const made = await fetch(`${FIRESTORE}/users?documentId=${localId}`, {
     method: 'POST',
@@ -245,6 +246,29 @@ for (const [label, lastSeen] of [
     expect(await most()).toBe(1);
   });
 }
+
+test("AC 22 / LOG-084 (d) an account whose username was released (H-1583): Choose a new username, then What's new only after it closes; never two dialogs at once", async ({ browser }) => {
+  const email = `wn-released-${RUN}@example.test`;
+  const password = ['Wn', RUN, 'r3'].join('-');
+  const uid = await existingAccount(email, password, OLDER, 'old name');
+  const page = await newPage(browser);
+  const most = await watchDialogs(page);
+  await signInWithPassword(page, email, password);
+  const choose = dialogHeading(page, 'Choose a new username');
+  await expect(choose).toBeVisible();
+  await expect(choose).toContainText('Your username “old name” is no longer available. Choose a new one.');
+  await page.waitForTimeout(1500); // What's new would have opened by now if it did not wait
+  await expect(whatsNew(page)).toHaveCount(0);
+  expect((await accountDoc(uid))['lastSeenRelease']?.stringValue).toBe(OLDER);
+  await choose.getByRole('button', { name: 'Not now' }).click();
+  await expect(choose).toHaveCount(0);
+  await expect(whatsNew(page)).toBeVisible();
+  await expect(whatsNew(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
+  await whatsNew(page).getByRole('button', { name: 'Oh, cool!' }).click();
+  await expect(whatsNew(page)).toHaveCount(0);
+  await expect.poll(async () => (await accountDoc(uid))['lastSeenRelease']?.stringValue).toBe(NEWEST.version);
+  expect(await most()).toBe(1);
+});
 
 test("AC 22 / LOG-084 (d) a dialog the user opened before the account check ended stays alone: What's new opens only after it closes", async ({ browser }) => {
   const email = `wn-open-${RUN}@example.test`;
