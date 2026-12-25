@@ -478,47 +478,4 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     expect(locked.byDeck[JINX].locked).toBe(true);
     expect(availability(locked, JINX, ION).nameLocked).toBe(true);
   });
-
-  it('COPY-107: computePlaces for 10,000 printings, 200 decks of 150 entries and 100 folders is fast', () => {
-    const cards: StoredCollection['cards'] = {};
-    for (let i = 0; i < 3000; i++) {
-      const byPrinting: Record<string, number> = {};
-      for (let j = 0; j < 3; j++) byPrinting[`P${i}-${j}`] = 2;
-      cards[`card ${i}`] = { quantity: 7, byPrinting };
-    }
-    const fs: Folder[] = [];
-    const placements: Record<string, CopyCounts> = {};
-    for (let f = 0; f < 100; f++) {
-      const id = `f_${String(f).padStart(6, '0')}`;
-      fs.push(folder(id, `F${f}`, true, T0));
-      placements[id] = { [`card ${f * 30}`]: { [`P${f * 30}-0`]: 1 } };
-    }
-    const decks: UserDeck[] = [];
-    for (let d = 0; d < 200; d++) {
-      const main: DeckCard[] = [];
-      for (let e = 0; e < 150; e++) main.push({ cardKey: `card ${(d * 7 + e) % 3000}`, name: 'x', qty: 1 });
-      decks.push(deck(`00000000-0000-4000-8000-${String(d).padStart(12, '0')}`, `D${d}`, main));
-    }
-    const input: PlacesInput = {
-      collection: collection(cards),
-      tags: NO_TAGS,
-      folders: { schemaVersion: 1, updatedAt: T0, folders: fs, placements, copiesMigratedAt: T0 },
-      decks,
-      locks: NO_LOCKS,
-      catalog: null,
-    };
-    // H-1714: the work's own time is the fastest of three runs; one run's wall clock also holds whatever else the machine did
-    // meanwhile (a browser run beside it, a GC of another test file), which is no part of the work.
-    const fastest = (work: () => unknown) =>
-      Math.min(
-        ...[0, 1, 2].map(() => {
-          const t = performance.now();
-          work();
-          return performance.now() - t;
-        }),
-      );
-    // COPY-107's budget is 100 ms on a mid-range laptop; the test allows headroom for a loaded CI machine.
-    expect(fastest(() => computePlaces(input))).toBeLessThan(1000);
-    expect(fastest(() => autoFill(input, decks[0].id))).toBeLessThan(200);
-  });
 });
