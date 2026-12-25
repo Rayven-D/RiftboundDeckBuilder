@@ -5,6 +5,9 @@
  * list (`prices/standins`, PRICE-145, PRICE-146) is what `listed` gives its reader.
  */
 import { TestBed } from '@angular/core/testing';
+import { CardData } from '../../core/cards/card-data';
+import { provideCardSnapshot, snapshotOf } from '../../core/cards/testing/card-snapshot';
+import { PRICE_READER } from '../../core/prices/price-notice';
 import { StandInData } from '../../core/prices/stand-in-data';
 import { STAND_IN_READER } from '../../core/prices/stand-in-reader';
 import type { PlayableCard, Printing } from '../../core/decks/types';
@@ -130,18 +133,36 @@ describe('CollectionPage: the Promo row while the dialog is open (H-1765, COLL-1
 describe('CollectionPage: the read of the stand-in list (H-1765, PRICE-145)', () => {
   const one = { quantity: 1, byPrinting: { [P]: 1 } };
 
-  it('PRICE-145 / SPEC-021 AC 42: nothing is read until card details open; then once, also with the price switch off, and not again for the next dialogs', async () => {
-    const read = vi.fn(async () => LIST(P));
-    const t = await markPage({ card: one, signedIn: { showPrices: false }, providers: reader(read) });
-    expect(read).not.toHaveBeenCalled();
-    await t.open(BASE);
-    expect(read).toHaveBeenCalledTimes(1);
-    expect(t.reads('promo')).toBe('0 of 1');
-    expect(t.q('app-card-price')?.textContent ?? '').not.toContain('$');
-    await t.close();
-    await t.open(BASE);
-    expect(read).toHaveBeenCalledTimes(1);
-  });
+  // H-1764: the catalog load asks for the list, so these use the app's own CardData, not the harness's stand-in for it.
+  for (const [name, signedIn, reads] of [
+    ['signed in, prices on: the stand-in list once and the price document once', { showPrices: true }, [1, 1]],
+    ['signed in, price switch off: the stand-in list once, the price document never', { showPrices: false }, [1, 0]],
+    ['signed out: the price document once, the stand-in list never', undefined, [0, 1]],
+  ] as const)
+    it(`PRICE-145, PRICE-112 / SPEC-021 AC 42: reads when the page loads, ${name}; opening card details reads nothing more`, async () => {
+      const list = vi.fn(async (): Promise<unknown> => LIST(P));
+      const prices = vi.fn(async (): Promise<unknown> => null);
+      const t = await page({
+        card: one,
+        ...(signedIn ? { signedIn } : {}),
+        providers: [...reader(list), { provide: PRICE_READER, useValue: prices }, CardData, provideCardSnapshot(async () => snapshotOf(ION_CATALOG))],
+      });
+      const calls = () => [list.mock.calls.length, prices.mock.calls.length];
+      await vi.waitFor(
+        async () => {
+          await t.settle();
+          expect(t.tiles()).toEqual([BASE]);
+          expect(calls()).toEqual(reads);
+        },
+        { timeout: 10_000 },
+      );
+      for (let i = 0; i < 2; i++) {
+        await t.open(BASE);
+        expect(t.reads('promo')).toBe(signedIn ? '0 of 1' : null);
+        await t.close();
+      }
+      expect(calls()).toEqual(reads);
+    });
 
   it('PRICE-145: a signed-out visitor\'s card details read nothing', async () => {
     const read = vi.fn(async () => LIST(P));

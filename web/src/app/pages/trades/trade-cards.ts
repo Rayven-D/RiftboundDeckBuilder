@@ -103,7 +103,7 @@ export class TradeCards {
   printing(copyKey: string): string {
     if (copyKey === 'u') return TRADE_TEXT.printingNotSpecified;
     const catalog = this.catalog();
-    return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey;
+    return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey.split('!')[0]; // CARD-082: never the part from "!"
   }
 
   /** TRADE-150 v0.1.19 (H-1212, plain text B6): "`<card name>` (`<printing label>`)" ("(no printing)" for `u`). */
