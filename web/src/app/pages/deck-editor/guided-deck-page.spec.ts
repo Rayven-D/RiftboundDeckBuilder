@@ -210,8 +210,10 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-165 (c) AC 81 Back finds the step the guide opened on, also when nothing was changed on it', async () => {
     const h = await setup(EDIT, { decks: [saved(champion)] });
     expect(current(h)).toEqual(['main']);
+    TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
     await next(h);
     expect(url()).toBe(`${EDIT}?step=battlefields`);
+    expect(document.title).toContain('Edit Fox'); // a step change keeps the title
     TestBed.inject(Location).back();
     await settle(h);
     expect([url(), current(h)]).toEqual([`${EDIT}?step=main`, ['main']]);

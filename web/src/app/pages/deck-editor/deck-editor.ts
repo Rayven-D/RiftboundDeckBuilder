@@ -527,6 +527,7 @@ export class DeckEditor {
       onCleanup(() => clearTimeout(t));
     });
     effect(() => {
+      this.router.currentNavigation(); // a step change puts the route's own title back when it ends
       if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? this.name() : `Edit ${this.name()}`));
     });
     // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
