@@ -706,6 +706,10 @@ export class Copies {
   releaseDeleted(deckId: string): void {
     if (this.deletedHolds.delete(deckId)) this.changed.next();
   }
+  /** The deleted decks whose Undo window is open (for counts that must agree with `setMark`, which skips them). */
+  heldDecks(): readonly UserDeck[] {
+    return [...this.deletedHolds.values()];
+  }
 
   /**
    * COPY-035 Undo (and COPY-023): puts the copies back where they came from, as far as they still can be; never runs
