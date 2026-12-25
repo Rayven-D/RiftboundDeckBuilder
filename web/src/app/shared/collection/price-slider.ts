@@ -53,6 +53,7 @@ const TAP_SLOP = 10;
             [value]="'' + (h === 'low' ? lo() : hi())"
             [attr.aria-label]="h === 'low' ? 'Lowest price' : 'Highest price'"
             [attr.aria-valuetext]="spoken(h)"
+            (keydown)="onKey()"
             (input)="onInput(h, $event)"
             (change)="commit()"
           />
@@ -269,6 +270,14 @@ export class PriceSlider {
     this.setDraft(moveHandle(this.shown(), handle, Number((e.target as HTMLInputElement).value)));
   }
 
+  /**
+   * Before the browser handles a key: it counts from the input's value, between its min and max, so those must show
+   * every earlier change, drawn or not. Taps and drags don't use them and keep the normal redraw.
+   */
+  protected onKey(): void {
+    this.changes.detectChanges();
+  }
+
   /** A release, a tap or a key: the new range goes to the host once. */
   protected commit(): void {
     const next = this.draft();
@@ -276,7 +285,6 @@ export class PriceSlider {
     const changed = !samePrice(next, this.current());
     this.current.set(next);
     this.setDraft(null);
-    this.changes.detectChanges(); // the inputs' min and max limit the browser's next key press
     if (!changed) return;
     this.rangeChange.emit(next);
     afterNextRender(() => this.current.set(this.range()), { injector: this.injector });

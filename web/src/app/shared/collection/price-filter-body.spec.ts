@@ -31,9 +31,10 @@ async function setup() {
     expect(root.querySelectorAll('input[type="range"]')).toHaveLength(2);
   });
   const handle = (h: 'low' | 'high') => root.querySelector<HTMLInputElement>(`input[data-handle="${h}"]`)!;
-  /** One key press as the browser does it: the new value inside the input's own min and max, then both events. */
+  /** One key press as the browser does it: `keydown`, the new value inside the input's own min and max, then both events. */
   const press = (h: 'low' | 'high', to: number) => {
     const el = handle(h);
+    el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
     el.value = String(Math.max(Number(el.min), Math.min(Number(el.max), to)));
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -49,18 +50,18 @@ describe('COLL-142 (H-1733): quick changes to the price filter', () => {
     for (let i = 1; i <= 4; i++) press('low', i);
     press('high', 0); // Home: the stop next to the low handle
     expect(host.range()).toEqual({ min: 100, max: 200, noPrice: false });
-    expect(values()).toEqual([4, 5]);
     fixture.detectChanges();
     expect(values()).toEqual([4, 5]);
   });
 
   it('COLL-142 (f): a handle moved away frees the other at once', async () => {
-    const { host, press, values } = await setup();
+    const { fixture, host, press, values } = await setup();
     press('high', 3);
     press('high', 13); // End
     press('low', 13); // End: the stop next to the high handle
-    expect(values()).toEqual([12, 13]);
     expect(host.range()).toEqual({ min: 50000, max: null, noPrice: false });
+    fixture.detectChanges();
+    expect(values()).toEqual([12, 13]);
   });
 
   it('COLL-142 (f): one step and back in one frame ends where it began', async () => {
