@@ -1,10 +1,237 @@
 ---
 tags: [ui, brief]
 board: H-1829
-status: answered by RJ 2026-12-25, ready for the specs and the build
+status: second look (A) chosen by RJ 2026-12-25, ready for the specs and the build
 updated: 2026-12-25
 ---
 # Brief H-1829: Guided deck builder
+
+# Second look (A)
+
+**RJ, 2026-12-25, relayed by the orchestrator, verbatim.** On the first version: "I like that as a first iteration for the deck building, but can you make it more sleek overall? There's tons of buttons and such. Can't we use something that's more in theme, like maybe breadcrumbs that look like the keywords on the card tied together?" On the mockups: "No need for "press this card again to add another ..." It just explains too much. I really like the design for this. Can we add this card count styling to the rest of the app? Like in collections and wishlist? And everywhere where there's a xN on a card". On which one: "Keep A, but just not the text at the bottom. Keep the other stuff."
+
+**So RJ decided:** A, as in its pictures (Legend, Main Deck, Review and the open panel), without the sentence in the panel. **Everything else in this section is *default, proposed*.** It changes looks and presses only: the rules, the six steps, the data and what is stored stay as they are. **This section wins over sections 1 to 14 below**; replaced parts are marked there.
+
+**Limits for every part:** targets at least 44 x 44 px, text 4.5:1, control edges 3:1, no sideways scroll at 320 px, no sentence that explains how to press something.
+
+## A1. Page frame
+| | Phone (to 40rem) | 40 to 64rem | From 64rem |
+|---|---|---|---|
+| Top to bottom | name line, chain, tools, cards | same | left column: chain, tools, cards. Right column 24rem: name line, deck list |
+| Bottom bar | none | none | none |
+| Main Deck, first card starts at y | 212 | about the same | 185 |
+
+- **Gone:** the back link, the pencil, Full editor, Discard and Save in the header, the old step row, the big step heading, Back, and the whole bottom bar. A10 says where each went.
+- **Name line** (44 px): `h1` in `--font-display`, 700, `--font-size-lg`, one line with an ellipsis and the full name in `title`. Under it "Unsaved" (`--font-size-xs`, `--color-text-muted`) only while there are unsaved changes. Right: **Deck 37** (below 64rem, from the first Legend on; text button in `--color-accent-text`) and ⋮.
+- The name line is the page's today, outside `app-guide`. Project it into the guide's grid as its first child, so it can stand above the deck list on desktop. Reading order everywhere: name line, chain, tools, cards, deck list.
+- Gaps: 8 px above the name line on phones and 20 px on desktop, 4 px (phone) or 8 px (desktop) between the lines, 10 to 12 px before the cards.
+
+## A2. The chain
+**Shape.** Visible tag 36 px tall inside a 44 px tall button. Every joint uses one edge: from the left, the top is 7 px in, the notch 13 px in at 40 % of the height, the bottom 0. The right edge is the same line, so a tag's point lies in the next one's notch. Tags overlap by 10 px, which leaves a 3 px gap.
+```
+middle: polygon(7px 0, calc(100% - 6px) 0, 100% 40%, calc(100% - 13px) 100%, 0 100%, 13px 40%)
+first:  polygon(10px 0, calc(100% - 6px) 0, 100% 40%, calc(100% - 13px) 100%, 0 100%)
+last:   polygon(7px 0, 100% 0, calc(100% - 10px) 100%, 0 100%, 13px 40%)
+```
+Two layers with the same shape, the edge color and 1.5 px inside it the fill, on an element behind the text. Don't clip the button itself, or its focus ring is cut off. It is the family of `keyword-tag.ts`; no copied artwork.
+
+**Text:** `--font-display`, 700, `--font-size-sm`, sentence case, not slanted. Marks 18 px (`check`, `chevron_right`) or the step's number.
+
+| State | Edge | Fill | Text | Mark |
+|---|---|---|---|---|
+| Current | tag green | tag green | white | its number (desktop); check when done |
+| Done | `--color-accent-text` | `--color-sidebar-active` | `--color-text` | check in `--color-accent-text` |
+| Next, once the current step is complete | `--color-accent-text`, 2.5 px | `--color-surface` | `--color-text` | `chevron_right` |
+| To come | `--color-border-strong` | `--color-surface` | `--color-text-muted` | number |
+| Not possible yet (no Legend) | none | `--color-chip-bg` | `--color-text-muted`, weight 500 | number |
+
+- **Tag green** is `#0b836b` with white text (4.69:1) in both themes: use the token the count tag gets, not `--color-accent`. "Done" follows today's rules (DECK-154): an empty Sideboard has no check. A following step that is already done keeps the "Done" look.
+- Hover: fill `--color-surface-raised` (not on the current one). Pressed: down 1 px. No change of size.
+
+**Names and widths.** Decide by the chain's own width (container query), not the window's:
+| Chain's width | Shows | Seen at |
+|---|---|---|
+| 44rem or more | all six: mark and name | 1440 (about 720 px) |
+| 348 px to 44rem | the current one its name, the others their mark (at least 54 px wide, 44 px apart); the tags fill the line | 390 (358 px) |
+| under 348 px | marks only; the step's name moves into the tools row: "Main Deck 24 of 40" | 320 to 379 |
+
+Names: Legend, Champion, Main Deck, Battlefields, Sideboard, Review. The chain starts and ends on the content's edges.
+
+- **Sticky:** only the chain, under the app header (`top: calc(var(--header-height) + env(safe-area-inset-top))`), on `--color-bg`, with a 1 px `--color-border` bottom edge once stuck (`stuckUnderHeader`). The tools scroll away. A focused card must never sit behind it: `scroll-margin-top` on the cards.
+- **Focus ring:** the normal 2 px ring as a rectangle around the button, above its neighbors.
+- **Forced colors:** no shapes; each tag a 1 px `CanvasText` border, the current one also a 2 px `Highlight` outline.
+- **Motion:** as today, the step slides in by `--move-shift`; nothing under reduced motion. The chain itself doesn't move.
+- **200 % text:** the chain falls to marks only by itself (widths in rem), the name is in the tools row, which wraps.
+- **Screen reader and keyboard:** as today (`nav` "Steps", ordered list, `aria-current="step"`, today's names, each tag a Tab stop). A tag that isn't possible yet is `aria-disabled` with "Choose a Legend first." as its description; a press shows the same notice.
+- **Step change:** as today, to the top of the page with focus on the step's `h2` (A5).
+
+**Going on:** the chain, and after the last card a button **Next: Battlefields**: filled when the step is complete (always on Sideboard), else outlined. Without a Legend it is `aria-disabled` with the same notice. There is no Back; the chain does it. "Skip to Next" before the cards stays and moves focus to that button.
+
+## A3. The card tile
+`app-editor-result` with today's `guide` input. Phones: three across, or two on Legend, Champion and Battlefields. In the 64rem left column: four across, three on Battlefields.
+
+**Two targets, side by side in the code, never one inside the other:**
+1. **The card:** a button over the whole art and the name. On Main Deck and Sideboard a press adds one copy.
+2. **The corner:** a button at the art's bottom right, above the first one. Its box is at least 44 x 44 px (wider when the tag is), flush with the corner. At 0 copies it shows **(i)** and opens Card details. From 1 copy it shows the **count tag** and opens the panel (A4).
+
+A press in that box is always the corner's, elsewhere always the card's. On the smallest tile (90 px wide) that leaves more than two thirds of the art for adding.
+
+- **(i):** a 28 px circle, `--color-surface`, 1 px `--color-border-strong`, `info` icon 20 px, 5 px in from both edges.
+- **Count tag:** `app-count-badge` exactly as in the rest of the app, from 1 copy, with its bump. No extra sign. Hover makes the fill darker (`#086b57`, white 6.46:1); pressed goes down 1 px; the ring is on the 44 px box. At the copy or Signature limit the word stands in the tag, as in the picture: "×3 Max".
+- **The tag counts this step's zone only.** Copies in the other zone are in the line below, else a "Max" there looks wrong.
+- **Line under the art** (`--font-size-xs`): phones show one thing, the first that applies: "1 missing", "1 in Main Deck" or "1 in Sideboard", "Champion", "Own 3" / "Not owned". Desktop shows the name, then the ownership and any of the others. "Missing" is in `--color-text`, weight 600; no warning color.
+- The "In deck" pill goes on Main Deck and Sideboard; the tag says it. Art is always in full color.
+
+| State | Looks | A press on the card |
+|---|---|---|
+| Can be added | (i) or the tag | adds one |
+| Copy or Signature limit | tag with "Max" (nothing extra at 0 copies) | nothing; notice with today's sentence |
+| Zone full | the tools row reads "40 of 40" with a muted "Full" | nothing; notice with today's sentence |
+| Missing copies | the line "1 missing" | adds, never blocked |
+| Ban soon | today's `app-status-label` under the art | adds |
+| Banned, unknown, token | never shown (DECK-156) | |
+| Panel open | 3 px ring in `--color-accent-text`, 2 px off the art | adds, the panel's number follows |
+| No picture | the name on the placeholder of `app-card-art` | the same |
+
+**Accessible names.** Card: "Add Ion Arc to Main Deck, own 3", then "Add one Ion Arc, 2 in deck, own 3, 1 missing". At a limit it stays focusable, `aria-disabled`, with the reason as its description. (i): "Card details: Ion Arc". Tag: "Ion Arc, 2 in Main Deck. Change number or see details", with `aria-expanded` and `aria-controls`.
+
+## A4. The panel
+A row of its own directly under the pressed card's row, as wide as the cards. It covers nothing; the rows below move down.
+
+- **Content, in one line where it fits:** name (`--font-size-sm`, 600) with the full ownership text under it ("Own 3, 1 free, 1 missing"); − number +; **Card details** as a text button. At a limit + reads "Max" or "Full", as today. On phones Card details may go to a second line. **No sentence.**
+- **Looks:** `--color-surface`, 1 px `--color-border-strong`, `--radius-lg`, a small point toward the card's middle.
+- **Build:** a list item right after the pressed card's, spanning all columns, in a grid with `grid-auto-flow: row dense`. The later cards of that row then stay beside the pressed one, the panel follows the card in Tab order, and a new window width sorts itself out. Only the point's place is measured, again on resize.
+- **Opens** by the count tag. It also opens **by itself once each time the guide is opened**: on the first copy added by a press on a card. Only a value in memory remembers that. So a reload with a kept draft, a saved deck opened again and Start over show it once more; going to the full editor and back doesn't. Nothing is stored. If the panel would end below the screen, scroll just enough to show it, but never move the pressed card out of view.
+- **Stays open** while the person adds: on this card its number follows; on another card it doesn't move or close, because rows that jump between two quick presses would put the wrong card under the finger.
+- **Closes** by the count tag again, Escape, a press on an empty place, a step change, or another card's tag (one panel at a time). When another panel opens above, keep the pressed tag where it is by scrolling, where the page has room for it.
+- **At 0** it stays open with 0, − off (`aria-disabled`) and + on. The corner turns back into (i). It must not close by itself: the next press on − would land on a card and add it. Once closed, the card has only its (i) again.
+- **The card leaves the list** (search, filter, My cards, sort to a page not shown): the panel closes. Focus is then already on the control that did it.
+- **Focus:** opening leaves focus where it was; Tab goes on to −, + and Card details. Escape and closing by the tag put focus on the corner button. Closing by a press elsewhere moves no focus.
+- **Screen reader:** a `group` named after the card. The one polite line stays today's: "Main Deck, 26 of 40. 1 missing." When it opens by itself, `aria-expanded` on the tag is enough; no extra announcement.
+- **Motion:** opacity over `--dur-fast`; nothing under reduced motion.
+- **Moving a card to another zone** is not here but in the deck list's panel (A8), as today.
+
+## A5. Tools row
+Order: `h2`, search, My cards, filter button. It wraps when it must.
+
+- **`h2`** (focus goes here on a step change): on screen "24 of 40", on Legend and Champion "Choose a Legend" and "Choose a champion"; once chosen, the card's name. For screen readers always the zone's name first: "Main Deck, 24 of 40". Sideboard: "2 of 10" and a muted "Optional". `--font-size-md` on phones, `--font-size-lg` from 64rem. All numbers come from the format data.
+- **Status lines under the row** stay, one at a time, `--font-size-sm`, muted: "Runes added: 6 Calm, 6 Mind", "1 spot is kept for your Chosen Champion.", "Earlier deck kept." with **Start over**, and "You don't own any legends yet. Showing all." (the other steps with today's nouns).
+- **My cards:** one switch button instead of two, `aria-pressed`. A 32 px pill in a 44 px target. On: check in a green box, `--color-sidebar-active` fill, `--color-accent-text` edge. Off: empty box, `--color-border-strong`. It has the same rules as today's My cards | All cards: starts on, holds for the next steps, off by itself when nothing that fits is owned. In that last case it is `aria-disabled`, described by the status line. **Show all cards** stays after the last card (beside Next) and in the no-match message; focus then goes to this switch. Not on Champion, nor when the collection can't be read.
+- **Search, from 40rem up:** the field, as today. **On phones** an icon button (`search`, `aria-expanded`). A press opens the field on a line of its own below the row, with the cursor in it; the row stays. The field stays as long as it has text, also after leaving the step and coming back, so a running search is always visible. Its ✕ empties it. An empty field closes by the icon, Escape or leaving the step; focus goes to the icon.
+- **Filter and sort:** one button, `filter_list`, 44 px; from 64rem with its words. It opens today's filter sheet (`card-filters-sheet`) on phones and the same content as a dialog above that (`cardDialogConfig`, 32rem wide). Title "Filter and sort". A first section **Sort** with two radio choices, Name and Set & number, then today's groups of that step and **Show n cards**. Sort is applied with that button too, and Clear all doesn't touch it. The sheet gets optional sort inputs, so other pages don't change. If a step has no filter group it shows Sort only.
+- **Active filters:** the number on the button (today's `.badge`; name "Filter and sort, 2 active") and today's chips with **Clear all** on a line below. While a search or filter is active the count line shows too ("12 of 293 cards"); otherwise it is there for screen readers only.
+- Build it as a layout option of `app-card-search`, not as a second search.
+
+## A6. ⋮ menu
+`matIconButton` with `more_vert`, named "Deck options", a `mat-menu`.
+
+| New deck | Saved deck |
+|---|---|
+| Rename deck | |
+| Full editor | Full editor |
+| Save (from the first Legend on; not on Review) | Save (not on Review) |
+| Start over (from the first Legend on) | |
+| Discard | Discard |
+
+- Rename deck turns the name into today's field with the cursor in it. Enter or leaving keeps, Escape cancels, focus returns to ⋮. A saved deck is renamed on Deck detail, as today.
+- Start over asks "Discard changes?" as today. Discard goes to Decks (new) or Deck detail (saved), with the same question when something changed.
+- On phones, Decks in the tab bar also leaves, with the same guard. The full editor keeps its own header with Back to steps.
+- "Unsaved" is the only word for the state. Never "Saved" or "Draft saved" before a real Save.
+
+## A7. The steps
+- **Legend.** A press chooses. The chosen card gets a leaning tag "Chosen" at the bottom left (the count tag's look, no ×, not a button) and `aria-pressed`. Another press on it does nothing. Pressing another Legend replaces it, with today's "Change Legend to …?" only when Main Deck or Sideboard cards would go. (i) stays on every card. No automatic jump; the next tag takes its "Next" look.
+- **Champion.** The same presses and marks. All 2 to 4 cards, the user's own first. No search, switch or filter button, so the tools row is only the `h2`.
+- **Main Deck.** A3 to A5. With no champion: 39 and today's line.
+- **Battlefields.** A wide frame (88:63, `object-fit: contain`, no grey bars), with the name. A press adds, a second press takes it out again: `aria-pressed`, names "Add Altar to Unity" and "Remove Altar to Unity". In the deck: a leaning tag "In deck" at the bottom left. (i) always, no count, no panel. A fourth: nothing, notice "You have 3 battlefields. Remove one to add another."
+- **Sideboard.** As Main Deck; "Optional" in the tools row, Next always filled.
+- **Review**, top to bottom:
+  1. `h2` "Review": on screen only when the chain has no names, else for screen readers.
+  2. The verdict with its icon and problem count, "5 copies missing" (hidden at 0 or when the collection can't be read), **Save** (full width on phones).
+  3. The problems, open, one per line, and what was not checked. This is also where an unfinished deck says what is short. Save stays possible: an unfinished or not legal deck saves without a question, as today. While saving: `aria-disabled` and `aria-busy`. After a failed Save: today's notice, everything stays.
+  4. **Deck name** (new decks only), today's field.
+  5. Legend and Champion as small pictures, Runes beside them.
+  6. Main Deck, Battlefields, Sideboard: heading with "40 of 40" and small pictures (52 px wide, battlefields 72 px) with a small `×3` and the card's name as alt text. An empty zone shows its heading and count only.
+  - No Edit buttons: the chain goes to every step. The pictures are not buttons.
+- **Runes on Review:** one line per rune: color dot (`app-domain-swatch`), number, name, one **+**. It is today's `inc('runes', key)`:
+  - Below 12 runes, + adds one.
+  - At 12, + on Calm gives Calm one and takes one from Mind (6 and 6 becomes 7 and 5). To go back, press + on Mind. So no minus is needed.
+  - When the other rune is at 0, + is `aria-disabled`; a press shows "12 runes is the limit."
+  - A Legend with one domain (none today, all 58 have two): one line, + only while below 12.
+  - Names: "Add one Calm Rune", and at 12 "Add one Calm Rune, remove one Mind Rune". The polite line says "Runes, 7 Calm, 5 Mind."
+
+## A8. Deck list and deck sheet
+One component (`app-guide-deck-list`): beside the step from 64rem (sticky, own scroll, a 1 px line at its left instead of the box), else in today's Deck sheet (phones) or dialog (tablets), opened by **Deck 37**.
+
+- **Row:** one button, 44 px: small picture, name, "1 missing", `×2`. No −, + or ⋮ in the row.
+- **Pressed**, the row opens the same panel right under itself, one at a time, with `aria-expanded`. Name of a row: "Ion Arc, 2 in Main Deck, 1 missing".
+
+| Row | A press gives |
+|---|---|
+| Legend | Card details at once (it is changed by choosing another) |
+| Chosen Champion | Card details, ⋮ |
+| Main Deck, Sideboard | − number +, Card details, ⋮ |
+| Battlefields, runes | − number +, Card details |
+
+- **⋮** is today's row menu without Card details: "Move to Sideboard" and back, "Move 1 to …", "Move to Chosen Champion", "Remove from deck". It lists only moves that fit (`guideMoves`).
+- At 0 the row goes, as today, with focus on the zone's heading. After a move the panel closes, with focus on the heading of the zone it left if the row is gone.
+- Runes here keep −, +, today's linked behavior and limits.
+- **Deck stats** closed, now after the last zone. Empty zones show heading and count.
+- Escape closes an open panel first, then the sheet.
+
+## A9. Empty, loading and error
+Today's stay (section 9 below), with these differences: the skeleton is the name line, the chain's six tags and the tiles; the banners stand in place of tools and cards, with the chain off; "Rules couldn't be checked." keeps its own Full editor button; without a readable collection there is no My cards, no ownership line and no missing count.
+
+## A10. Where every function lives now
+| Today | Now |
+|---|---|
+| Back link | breadcrumb; on phones Decks in the tab bar; ⋮ Discard |
+| Name, pencil | name line; ⋮ Rename deck, and Deck name on Review |
+| Full editor, Discard | ⋮ |
+| Save in the header or bar | Review, and ⋮ on every other step |
+| "Unsaved" | under the name |
+| "Earlier deck kept.", Start over | status line; Start over also in ⋮ |
+| Six step buttons, `?step=`, browser Back | chain; the address and browser Back don't change |
+| Back, Next, Skip to Next | chain; Next after the last card; Skip to Next goes there |
+| Step heading, count chip, "Optional" | `h2` in the tools row |
+| Runes line, kept champion spot | status line |
+| My cards \| All cards, Show all cards | My cards switch; Show all cards after the last card |
+| Search, its clear button | field, or icon and field on phones |
+| Filters, chips, Clear all, sort | Filter and sort; chips below the row |
+| Result count | with a search or filter; else for screen readers |
+| Show more cards | stays, before Next |
+| Picture and name open Card details | (i); the panel; a deck row's panel |
+| Choose / Chosen | press on the card; "Chosen" tag |
+| Add, + | press on the card; + in the panel |
+| − | − in the panel (count tag or deck row) |
+| Battlefields Add / Remove | press, press again |
+| Max, Full and their sentences | tag, "Full" in the tools row, panel; same notices |
+| ×n badge, "In deck" pill | count tag |
+| Own, in deck, free, missing | line under the art; all of it in the panel |
+| Ban soon | under the art |
+| Deck button with its number | "Deck 37" in the name line |
+| Deck list −, +, ⋮, moves, Remove | a deck row's panel. For runes "Remove from deck" goes; − does the same |
+| Deck stats | end of the deck list |
+| Change Legend, Discard changes | the same dialogs |
+| Review: name, verdict, problems, not checked, Missing | Review |
+| Review: Edit per zone | chain |
+| Review: runes − and + | one + per rune |
+| Price attribution line | stays at the end of the page |
+| Polite announcements, page to top on a step change | the same |
+| Banners, Try again, guest banner, sign-in panel | the same |
+
+## A11. Checks
+- [ ] At 390 the first Main Deck card starts at y 212 or higher up, at 1440 at 185 or higher up. At 320, 390, 768, 1024 and 1440 in both themes there is no sideways scroll and the chain starts and ends on the content's edges.
+- [ ] Main Deck at 390: 11 controls around the cards, two per card, each at least 44 x 44 px.
+- [ ] No sentence in the guide explains a press.
+- [ ] The first card added opens its panel; the second doesn't. Quick presses on two different cards add exactly those two. After a reload it opens once more, and nothing new is in the tab's storage.
+- [ ] − to 0 and pressed again changes nothing and adds nothing. Hiding the card with the search closes the panel without losing focus.
+- [ ] A panel that is open when the window changes from four to three columns stays under its card's row.
+- [ ] A search on a phone is still visible after leaving the step and coming back. Two filters show "2" on the button.
+- [ ] Every row of A10 can be done by touch, by keyboard only and with a screen reader. Every item of section 14 still holds, except where it names the old bar or buttons.
+- [ ] Forced colors, reduced motion and 200 % text at 390 looked at.
+- [ ] Specs changed first: DECK-153 to -155, -157 to -160, -162, -164, -166, -168; COLL-125 and DECK-146 with the count tag; SEARCH-074.
+
+# First version
 
 > Design only; `builder` writes the code. **Looked at:** the editor, Decks and search code, `styles.scss`, `data/cards.json`, `data/formats.json` and `data/banlist.json`. The app was not opened, so sizes here are to be measured in the build.
 
@@ -27,6 +254,8 @@ RJ's answers to the four choices of the first draft, 2026-12-25, relayed by the 
 - An unfinished deck made with New deck opens again at its first unfinished step. Nothing extra is stored on the deck.
 
 ## 1. Entry
+> **Replaced in part by "Second look (A)":** Full editor is in the ⋮ menu (A6), not beside the name. The rest holds.
+
 - **New deck opens the guide everywhere it is offered** (RJ, answer 3): the Add deck menu and sheet, the empty Decks page, and Home's "Build a deck". Their rows, labels, icons and links stay as they are; there is no "Guided deck" anywhere. Import deck stays.
 - **Routes stay:** `/decks/new` and `/decks/:id/edit`, with the same sign-in gate and leave guard. The page decides between the guide and the full editor (table below). The guide's step is in the address, `?step=main`; the full editor chosen by hand is `?editor=full`.
 - **Heading and tab title** of a new deck: "New deck", then the Legend's name, as today.
@@ -51,6 +280,8 @@ RJ's answers to the four choices of the first draft, 2026-12-25, relayed by the 
 - Deck detail's **Edit cards** button does not change: same label, same link.
 
 ## 2. Parts every step shares
+> **Replaced in part by "Second look (A)":** the drawing, step row, heading, Back and Next bar and Save in the header (A1, A2, A5, A6); a picture no longer opens Card details (A3). "Next needs only a Legend", no automatic jump and no verdict while building still hold.
+
 ```
 Desktop, 1440
 ← Decks
@@ -81,6 +312,8 @@ A pure function in `shared/deck-editor/` answers two questions for a card, the d
 Never shown in any step: cards banned today in Standard, cards not in a legal set, tokens, and cards whose domains are unknown (none today). A card whose ban starts later stays, with its "Ban soon" label.
 
 ## 4. The steps
+> **Replaced in part by "Second look (A)":** the Choose, Add and Remove buttons (A3, A7), Review's order, Edit buttons and rune rows (A7). Cards shown, filters and limits still hold.
+
 | Step | Cards shown | Filters | Choice | Complete at |
 |---|---|---|---|---|
 | Legend | every Legend (58) | search, Domain, Set | **Choose** | 1 |
@@ -116,6 +349,8 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 5. **Save** in the bottom bar.
 
 ## 5. Ownership
+> **Replaced in part by "Second look (A)":** the two-part switch (A5) and the chips on the tile (A3). The rules and numbers still hold.
+
 - **Switch at the top of the step: My cards | All cards.** My cards = at least one copy owned, any printing: the Owned filter of SEARCH-034 with a clearer place. "Owned" then leaves the More menu.
 - Each step starts on My cards (RJ, answer 1). If the user owns nothing that fits, the step opens on All cards with one muted line, for example "You don't own any battlefields yet." No empty page, no extra press.
 - Once the user presses the switch, that choice holds for the following steps.
@@ -132,6 +367,8 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 - **Phone tiles** hide the name and ownership text today. In the guide they show one line under the art, "Own 3" or "Not owned", since the choice depends on it.
 
 ## 6. Limits
+> **Replaced in part by "Second look (A)":** the words on the button and the split button (A3, A4). The limits and sentences still hold.
+
 | Limit | On the tile | When pressed anyway |
 |---|---|---|
 | 3 of one card, whole deck | + reads "Max" | "3 copies is the limit." |
@@ -189,6 +426,8 @@ Going back never changes the deck. The search text and filters of a step are kep
 | No card image | the text placeholder of `app-card-art` |
 
 ## 10. Layout and parts
+> **Replaced in part by "Second look (A)":** the drawings, step row, bottom bar, "only the search row sticks" and "no new color tokens" (A1 to A5, A8). The shared draft, search and sheet still hold.
+
 | Part | Reuses | Notes |
 |---|---|---|
 | Draft, Save, leave guard | `editor-draft.ts`, `DeckEditor` save path | move the shared logic out of `deck-editor.ts`; don't copy it |
@@ -226,6 +465,8 @@ Main Deck [25 / 40]
 - **Tiles:** Legend, Chosen Champion and Battlefields two across with the name; Main Deck and Sideboard three across.
 
 ## 11. Keyboard and screen reader
+> **Replaced in part by "Second look (A)":** the order, button names and the 200% line (A2 to A5). Focus on a step change, announcements and targets still hold.
+
 - **Step row:** `nav` named "Steps" with an ordered list. Names: "Step 3, Main Deck, 25 of 40", "Step 1, Legend, complete". The current one has `aria-current="step"`.
 - **On step change:** the page goes to the top and focus moves to the step's heading. This reads "Main Deck, 25 of 40".
 - **Order:** back link, name, Full editor, header buttons, step row, switch, search, filters, tiles, Back, Next, deck panel. Before the tiles a hidden-until-focused button **Skip to Next**, like the editor's "Skip to deck".
