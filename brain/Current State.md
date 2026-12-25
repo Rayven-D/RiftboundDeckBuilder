@@ -39,7 +39,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
 | SPEC-005 [[Your Decks Ownership View]] | 0.49 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.40 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.48 `review` | FOIL / PROMO chips and mark tiles; price chip and place totals; price sorts and price range filter (H-1733, not built); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
+| SPEC-007 [[My Collection]] | 0.48 `review` | FOIL / PROMO chips and mark tiles; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.44 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
@@ -53,10 +53,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.25 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 | SPEC-020 [[Camera Card Scan]] | 0.7.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
-| SPEC-021 [[TCGplayer Prices]] | 0.2.9 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733, not built) |
+| SPEC-021 [[TCGplayer Prices]] | 0.2.9 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
 
 ## Waiting on RJ
-- **PR #273 (board run 2026-12-23, second part): ready for you to merge.** H-1690, H-1730, H-1734, H-1743 and H-1744 passed on 2026-12-24.
+- **The Collection price sort and filter PR (`loop/combined-2026-12-24`): ready for you to merge.** H-1733, H-1503, H-1504, H-1505 and H-1771 passed on 2026-12-24.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
