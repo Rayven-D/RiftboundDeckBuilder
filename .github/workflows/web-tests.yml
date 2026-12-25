@@ -1,0 +1,34 @@
+name: Branch checks
+
+# H-1745: one measurement for one waiting branch. The probe is added to the test file in this job only.
+on:
+  push:
+    branches: ['ci/guided-deck-back-a']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  probe:
+    name: Deck sheet, Back, state a
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: cat ../.github/workflows/probe4.txt >> e2e/guided-deck-h1829.e2e.ts; git status --short
+      - run: npx playwright test e2e/guided-deck-h1829.e2e.ts -g "DECK-155 .g.|PROBE Back" --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
