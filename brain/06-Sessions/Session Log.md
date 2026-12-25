@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-25: Three PRs merged; board and agent rules (laptop)
+- RJ merged the price batch (PR 278), Test draw (PR 277) and the speed tests (PR 279, H-1735) into `dev`.
+- H-1733 passed on try 3: two repeat runs on GitHub found faults the laptop never showed ([[Validation H-1733 H-1503 H-1504 H-1505 H-1771]]).
+- `npm test` now runs the speed tests after the unit tests; `ng test` alone skips them.
+- Filed: H-1753 to H-1756, H-1779, H-1811 to H-1813. New in `brain/Agents/`: the `orchestrator` skill.
+
 ## 2026-12-24: Collection price sort and filter (laptop, `loop/combined-2026-12-24`)
 - H-1733, H-1503, H-1504, H-1505 and H-1771 PASS ([[Validation H-1733 H-1503 H-1504 H-1505 H-1771]]). H-1505 needed a second try: the card dialog reopened by Back had no unit test for its wait (H-1751), and two dialogs were missing from [[Dialog Conventions]] (H-1752).
 - Faults the browser tests found, fixed on the branch: focus lost after closing a dialog, a slider tap lost after a touch drag, Tab skipping the price chip after a fast arrow key, and quick slider moves undoing each other on a slow device (seen only on GitHub, in 4 of 5 runs).

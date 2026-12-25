@@ -55,4 +55,7 @@ prompt and cron. Remind RJ that only one computer should run the nightly `/board
 - Memory path key = the project's absolute path with every non-alphanumeric character replaced by `-`
   (`G:\Projects\RiftboundDeckBuilder` -> `G--Projects-RiftboundDeckBuilder`). `restore.ps1` computes it for the new path.
 - Memory doesn't sync between machines. Run this skill again on the other machine to bring its memory back.
+- The orchestrator travels in the zip too: its skill and its live note `.claude/orchestrator/Handover.md`. The **Rift
+  Builder status** page isn't on the computer: it's a private artifact in RJ's Claude account, so it works from any
+  computer. The next orchestrator run finds it by its title and keeps updating it (`orchestrator` skill, section 4).
 - `data/cards.json` is not packed; it rebuilds with `npm run ingest:cards` (or `ingest:fixture`) in `services/`.

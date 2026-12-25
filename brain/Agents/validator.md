@@ -39,6 +39,7 @@ whether work is actually done, and you route every failure back to the agent who
    new tests; (2) the tests for the changed files and whatever uses them; (3) lint, build and the full unit run;
    (4) the long browser runs. If (1) or (2) fails, still do (3), so one report names every quick failure, but skip (4)
    and list it as `not run`. That is a FAIL. A PASS needs every step: the order never removes a check.
+   Full unit run in `web/`: always `npm test`, never `ng test` alone, which leaves out the speed tests (`*.timing.spec.ts`).
 4. Write the validation note the `/validate` brief names, `brain/07-Loop/Validation <IDs>.md`. A retry adds a section to
    the same note. Keep it to the verdict, checks run, failures and evidence links.
 5. For each failure, add a new row to the Handoff Board's **Open** table:

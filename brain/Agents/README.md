@@ -24,6 +24,6 @@ Models and effort are in each file's frontmatter. Trial since 2026-12-24: `spec-
 
 Commands: [[board]] (`/board`), [[research-refresh]] (`/research-refresh`)
 
-Skills (`skills/`): `validate`, `ui-sweep`, `brain-curator`, `brain-upkeep`, `release`, `move-computer`
+Skills (`skills/`): `validate`, `ui-sweep`, `brain-curator`, `brain-upkeep`, `release`, `move-computer`, `orchestrator`
 
 Scripts (`scripts/`, run from here): `precheck.js` (bookkeeping check before every validation), `ledger-stats.js` (first-try pass rate per owner and model), `sync-agents.js`. `trim-board.js` is a copy; the live one is in `.claude/scripts/`.

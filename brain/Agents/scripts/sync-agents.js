@@ -9,7 +9,7 @@ const path = require('path');
 const root = path.resolve(__dirname, '../../..');
 const live = path.join(root, '.claude');
 const tracked = path.join(root, 'brain/Agents');
-const SKILLS = ['brain-curator', 'brain-upkeep', 'move-computer', 'release', 'ui-sweep', 'validate'];
+const SKILLS = ['brain-curator', 'brain-upkeep', 'move-computer', 'orchestrator', 'release', 'ui-sweep', 'validate'];
 
 const list = (dir, prefix = '') => !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? list(path.join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`]);
