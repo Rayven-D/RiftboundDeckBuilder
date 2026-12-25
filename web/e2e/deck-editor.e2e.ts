@@ -99,7 +99,7 @@ test('H-1422 phone (390): Save is at least 44 px tall, the deck name is one elli
   expect(css).toEqual(['nowrap', 'hidden', 'ellipsis']);
   expect((await name.boundingBox())!.height).toBeLessThanOrEqual(48);
 
-  await page.goto('/decks/new');
+  await page.goto('/decks/new?editor=full');
   await expect(page.getByRole('button', { name: 'Add cards' })).toBeVisible();
   // Editor finding 3: no "Not legal" verdict or Problems toggle until a card is added; EDIT-C2: no start card.
   await expect(page.locator('.verdict')).toHaveCount(0);
