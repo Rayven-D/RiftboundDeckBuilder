@@ -12,6 +12,7 @@ import { blockFirebase, seedStorage, type Seed } from './fixtures';
 import {
   camState,
   countFrames,
+  holdExtraCopy,
   installFakeCamera,
   installHeldReader,
   installScanCounters,
@@ -21,6 +22,7 @@ import {
   readerCalls,
   readerState,
   releaseReader,
+  SAME_CARD,
   scanCounts,
   type FakeCard,
 } from './fake-camera';
@@ -36,7 +38,7 @@ const B_ROW = 'OGN-265/298';
 const NAME_ONLY: FakeCard = { code: null, name: ['Jinx', 'DEMOLITIONIST'] };
 /** AC 72: sharp text that never locks. */
 const FOX: FakeCard = { code: 'the quick brown fox 2025' };
-const SAME = 'Card already scanned.';
+const SAME = SAME_CARD;
 const TRIAD = 1047;
 const TWO_NOTE = 880;
 
@@ -123,6 +125,7 @@ async function openScan(page: Page, o: Open = {}): Promise<void> {
   await installScanCounters(page, { noFrameCallback: o.noFrameCallback });
   await installRecorder(page);
   await installFakeCamera(page, { fixed: true, ...o.cam });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
@@ -174,7 +177,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(c[1].video).not.toHaveProperty('height');
   });
 
-  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: from t0 + 1 s only the light checks of SCAN-150, one at a time, still x1, the countdown ends 3 s after t0, then "Card already scanned."', async ({ page }) => {
+  test('SCAN-110 / SPEC-020 AC 67: a locked card held 15 s: from t0 + 1 s only the light checks of SCAN-150, one at a time, still x1, the countdown ends 3 s after t0, then SCAN-167\'s message', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -360,7 +363,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     expect(after.maxInFlight).toBe(2);
   });
 
-  test('SCAN-110, SCAN-132 / SPEC-020 AC 73: only the light checks while held; "Scan anyway" starts a burst; the same card locks once more with the triad and the buzz, then only the light checks again', async ({ page }) => {
+  test('SCAN-110, SCAN-132 / SPEC-020 AC 73: only the light checks while held; on a removed card "Scan anyway" starts a burst; the card locks once more with the triad and the buzz, then only the light checks again', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
     const t0 = await lock(page, A, `${A_ROW} x1`);
@@ -370,18 +373,30 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     await page.waitForTimeout(2000);
     const tp = await pageNow(page);
     await onlyChecks(page, t0, held, tp);
+    // 0.8.0: "Scan anyway" is for a skipped or a removed card: this one is taken off the list with "None of these".
+    await expect(screen(page).locator('.anyway')).toHaveCount(0);
+    await screen(page).locator('.not-right').click();
+    const none = page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' });
+    await expect(none).toBeVisible();
+    const removed = await pageNow(page);
+    await none.click();
+    await expect(pill(page)).toHaveText('Removed. Show the next card.');
+    await expect.poll(() => list(page)).toBe('');
+    await until(page, removed + 4000);
+    const pressed = await pageNow(page);
+    await onlyChecks(page, t0, removed, pressed, { scanAt: removed }); // SCAN-158: the closed sheet starts a full scan
     await screen(page).locator('.anyway').click();
-    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${A_ROW} x2`);
+    await expect.poll(() => list(page), { timeout: 10_000 }).toBe(`${A_ROW} x1`);
     const cam = await camState(page);
     expect(cam.vibrate).toEqual([80, 80]);
     expect(cam.notes.slice(notes)[0]).toBe(TRIAD);
-    const calls = (await readerCalls(page, tp)).starts;
-    expect(calls[0] - tp).toBeLessThanOrEqual(500);
-    // The second lock's moment (its x2 line), not the poll's: SCAN-158's windows count from it.
-    const t2 = first((await rec(page)).list, tp, (v) => v.includes(`${A_ROW} x2`))!.t;
+    const calls = (await readerCalls(page, pressed)).starts;
+    expect(calls[0] - pressed).toBeLessThanOrEqual(500);
+    // The second lock's moment (its x1 line), not the poll's: SCAN-158's windows count from it.
+    const t2 = first((await rec(page)).list, pressed, (v) => v.includes(`${A_ROW} x1`))!.t;
     await until(page, t2 + 6000);
     await onlyChecks(page, t2, t2 + 1000, t2 + 6000);
-    expect(await list(page)).toBe(`${A_ROW} x2`);
+    expect(await list(page)).toBe(`${A_ROW} x1`);
   });
 
   for (const fps of [15, 20]) {

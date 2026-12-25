@@ -6,6 +6,8 @@ import { countLine } from '../collection/collection-view';
 
 const n = (v: number) => v.toLocaleString('en-US');
 
+const copiesOf = (name: string, count: number) => `${count} ${count === 1 ? 'copy' : 'copies'} of ${name}`;
+
 export const SCAN_TEXT = {
   /** SCAN-001, SCAN-010. */
   title: 'Scan cards',
@@ -37,11 +39,24 @@ export const SCAN_TEXT = {
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
   sameCard: 'Card already scanned.',
+  /** SCAN-167, SCAN-169 (H-1780, RJ Q68): the same card again, its button, and the tooltip at the pause / play button. */
+  extraCopy: 'Card already scanned. Adding an extra copy in 2 seconds.',
+  extraPause: 'Pause',
+  whenReady: "When you're ready, click this",
+  pausedReadyAnnounce: "Scanning paused. When you're ready, press Resume scanning.",
+  /** SCAN-172 (H-1780, RJ Q71 to Q75): the dialog when scanning paused itself, and what is said after its answer and its Undo. */
+  extraQuestion: (name: string, count: number) => `Add ${name} x${count} to scanned list?`,
+  extraCount: 'Copies',
+  extraAdd: 'Add',
+  extraDiscard: 'Discard',
+  extraAdded: (name: string, count: number) => `Added ${copiesOf(name, count)}.`,
+  extraDiscarded: (name: string, count: number) => `Discarded ${copiesOf(name, count)}.`,
+  extraUndone: (name: string, count: number) => `Removed ${copiesOf(name, count)}.`,
   /** SCAN-053 (0.2.12, *default, proposed*): the pill after Skip, when nothing was added. */
   skipped: 'Skipped. Show the next card.',
   /** SCAN-097 (0.2.12, *default, proposed*): the hint of a phone held sideways. */
   hintSideways: 'Turn your phone upright to scan.',
-  /** SCAN-132 (RJ 2026-12-15): the button on that message, and on "Skipped." and "Removed.". */
+  /** SCAN-132 (RJ 2026-12-15; 0.8.0): the button on "Skipped." and "Removed.". */
   scanAnyway: 'Scan anyway',
   /** SCAN-091 announcements. */
   ready: 'Ready',

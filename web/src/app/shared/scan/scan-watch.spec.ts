@@ -105,7 +105,7 @@ describe('SPEC-020 the picture check (SCAN-111)', () => {
   });
 
   it('AC 165 / SCAN-111, SCAN-100, SCAN-132 (g) the values: the whole box at 45 x 63 px in tiles of 9, 4 changed tiles on 2 checks in a row', () => {
-    expect(SCAN_TUNING.picture).toEqual({ w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 });
+    expect(SCAN_TUNING.picture).toEqual({ w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, resetTiles: 2, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 });
   });
 
   it("SCAN-111 the grey picture cut from the gate's RGBA copy: the box's part of it, each pixel the mean of those it covers", () => {

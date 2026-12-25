@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
+import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const A: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
@@ -47,6 +47,7 @@ async function openCollection(page: Page, cache?: { hoursOld: number; enabled: b
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);

@@ -1,0 +1,63 @@
+// SPEC-020 0.8.0 SCAN-167, SCAN-169 (H-1780): the same-card message and the tooltip at the pause / play button, a part of the
+// scan screen's styles kept in its own sheet so each stays under the component style budget (as scan-foil-tab.scss).
+// 320 and 390 wide: the message takes two lines beside Pause.
+@media (max-width: 25rem) {
+  .pill-box--extra .pill {
+    padding-left: var(--space-3);
+    font-size: 13px;
+  }
+  .extra-pause {
+    --mat-button-outlined-horizontal-padding: 12px;
+  }
+}
+
+// SCAN-169 (c): in the 48 px status row under the button (the last one in the bar), at its right edge; white as the pressed button.
+.pause-tip {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: var(--side);
+  box-sizing: border-box;
+  width: max-content;
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--scan-on-video);
+  color: #101316;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+
+  // The arrow, under the middle of the 48 px (or 44 px) button.
+  &::before {
+    content: '';
+    position: absolute;
+    right: 19px;
+    bottom: 100%;
+    border: solid transparent;
+    border-width: 0 5px 5px;
+    border-bottom-color: var(--scan-on-video);
+  }
+
+  // Two lines beside "Scanning paused", which moves to the left where the centred one has no room for it.
+  @media (max-width: 40rem) {
+    max-width: 9rem;
+  }
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+  // An entrance only; none under reduced motion (SCAN-169 (f)).
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pause-tip-in var(--dur-med) var(--ease-out) backwards;
+  }
+}
+@keyframes pause-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 30rem) {
+  .bar:has(.pause-tip) + .pill-row {
+    justify-content: flex-start;
+  }
+}

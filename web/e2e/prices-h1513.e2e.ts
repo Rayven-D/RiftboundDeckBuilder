@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { buildRealSeed } from './real-cards';
-import { installFakeCamera, showCard } from './fake-camera';
+import { holdExtraCopy, installFakeCamera, showCard } from './fake-camera';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
@@ -227,6 +227,7 @@ for (const [label, size] of [
     test.setTimeout(120_000);
     await blockFirebase(context);
     await installFakeCamera(page, {});
+    await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
     await page.setViewportSize(size);
     await page.emulateMedia({ colorScheme: label === '390' ? 'light' : 'dark', reducedMotion: 'reduce' });
     await seedStorage(page, await buildRealSeed());
@@ -422,6 +423,7 @@ test('SPEC-020 AC 140 / SCAN-108 (390): with the price switch off the scan shows
   test.setTimeout(120_000);
   await blockFirebase(context);
   await installFakeCamera(page, {});
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, priceCache());
   await page.evaluate(() => {
