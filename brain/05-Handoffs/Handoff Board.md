@@ -4,7 +4,7 @@ next_id: 1759
 ---
 # Handoff Board
 
-The loop's state. See [[Loop Protocol]]. One row per item. Take the next ID from `next_id` and increment it. **Reserved:** H-1760 to H-1779 and H-1810 to H-1819 for the Riot data session (2026-12-24, 2026-12-25); H-1780 to H-1789 for the card scanner duplicate handling session (2026-12-24); H-1790 to H-1799 for the card symbols (2026-12-24; H-1797 and H-1798 not used); H-1800 to H-1809 for the Test draw session (2026-12-24); H-1820 to H-1839 for the board run sessions (2026-12-25); H-1641 to H-1660 for the H-1640 foil-marking session (2026-12-23).
+The loop's state. See [[Loop Protocol]]. One row per item. Take the next ID from `next_id` and increment it. **Reserved:** H-1760 to H-1779 and H-1810 to H-1819 for the Riot data session (2026-12-24, 2026-12-25); H-1780 to H-1789 for the card scanner duplicate handling session (2026-12-24); H-1790 to H-1799 for the card symbols (2026-12-24; H-1797 and H-1798 not used); H-1800 to H-1809 for the Test draw session (2026-12-24); H-1820 to H-1839 and H-1850 to H-1879 for the board run sessions (2026-12-25). After H-1759, `next_id` goes on at H-1840, then at H-1880. Also reserved: H-1641 to H-1660 for the H-1640 foil-marking session (2026-12-23).
 
 **Status:** `todo` · `doing` · `verify` · `done` · `blocked` · `needs-RJ`  **Priority:** P0 (urgent) → P3
 **Owners:** researcher · spec-writer · ui-engineer · builder · validator · RJ
