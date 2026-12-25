@@ -146,7 +146,7 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 - Riot has not settled whether the Sideboard counts for the Signature limit (LEGAL-006a is only a warning). The guide takes the strict reading.
 
 ## 7. Moving back and changing a choice
-Going back never changes the deck. The search text and filters of a step are kept until the guide closes; choosing a new Legend clears them.
+Going back never changes the deck. The search text and filters of a step are kept until the guide closes; choosing a new Legend clears those of the other steps.
 
 **New Legend:**
 | Card | What happens |

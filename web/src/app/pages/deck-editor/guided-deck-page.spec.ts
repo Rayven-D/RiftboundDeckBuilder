@@ -25,6 +25,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { REAL } from '../../shared/cards/testing/stand-in-fixtures';
 import { newDraft, zoneCount } from '../../shared/deck-editor/editor-draft';
+import { GuideQueries } from '../../shared/deck-editor/guide-host';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
 import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
 import { searchBarIn } from '../../shared/search/testing/no-match';
@@ -427,7 +428,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(kept()).toBeNull(); // DECK-166 (c)
   });
 
-  it('DECK-163 AC 79 SEARCH-074 (d) AC 28 a new Legend asks with the number of copies; Cancel changes nothing; Change Legend removes them and clears each step’s search', async () => {
+  it('DECK-163 AC 79 SEARCH-074 (d) AC 28 a new Legend asks with the number of copies; Cancel changes nothing; Change Legend removes them; the Legend step’s own search stays', async () => {
     const deck = saved((d) => fill(champion(d), 'main'));
     const out = setLegend(G, deck, card(BODY_ORDER), REAL);
     const n = out.cards + 1;
@@ -447,8 +448,18 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     expect(qa(h, '[data-row^="main|"]')).toHaveLength(out.deck.main.length);
     expect(qa(h, '[data-row^="runes|"]').map((r) => r.dataset['row']).sort()).toEqual(['runes|body rune', 'runes|order rune']);
-    expect(bar(h).text()).toBe('');
-    expect(tiles(h).length).toBeGreaterThan(1);
+    expect(bar(h).text()).toBe(shown(BODY_ORDER));
+    expect(tiles(h)).toEqual([BODY_ORDER]);
+  });
+
+  it('DECK-165 (e) SEARCH-074 (d) a new Legend clears the other steps’ search; Start over clears all', () => {
+    const queries = new GuideQueries();
+    queries.steps.legend.text.set('a');
+    queries.steps.main.text.set('b');
+    queries.clear();
+    expect([queries.steps.legend.text(), queries.steps.main.text()]).toEqual(['a', '']);
+    queries.reset();
+    expect(queries.steps.legend.text()).toBe('');
   });
 
   it('DECK-163 AC 79 with only a champion and runes to lose there is no question, only "Choose a new Chosen Champion."', async () => {

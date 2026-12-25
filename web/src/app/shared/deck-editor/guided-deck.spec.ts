@@ -185,6 +185,7 @@ describe('Guided deck: limits (DECK-158, DECK-159)', () => {
     expect([mainCount(d), zoneCount(d, 'battlefields'), zoneCount(d, 'sideboard')]).toEqual([R.mainDeckSize, R.battlefieldCount, R.sideboardMax]);
     const free = (z: 'main' | 'battlefields') => fitting(z, LEGEND).find((k) => copiesInDeck(d, k) === 0 && !card(k).isSignature)!;
     expect(addBlock(G, d, free('main'), 'main')).toEqual({ word: 'Full', text: 'Main Deck is full. Remove a card to add another.' });
+    expect(addBlock(G, { ...d, champion: null }, free('main'), 'main')).toEqual({ word: 'Full', text: '1 spot is kept for your Chosen Champion.' });
     expect(addBlock(G, d, free('main'), 'sideboard')).toEqual({ word: 'Full', text: 'Sideboard is full. Remove a card to add another.' });
     expect(addBlock(G, d, free('battlefields'), 'battlefields')).toEqual({ word: 'Full', text: 'You have 3 battlefields. Remove one to add another.' });
     const held = d.main.find((e) => copiesInDeck(d, e.cardKey) === R.copyLimit)!.cardKey;

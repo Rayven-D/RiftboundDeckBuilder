@@ -149,7 +149,7 @@ export function addBlock(g: GuideRules, d: DraftZones, cardKey: CardKey, zone: D
     case 'sideboard': {
       if (r.copyLimit !== null && copiesInDeck(d, cardKey) >= r.copyLimit) return { word: 'Max', text: GUIDE_TEXT.copies(r.copyLimit) };
       if (isSignature(g, cardKey) && signatureCount(g, d) >= r.signatureLimit) return { word: 'Max', text: GUIDE_TEXT.signatures(r.signatureLimit) };
-      if (zone === 'main') return zoneCount(d, 'main') >= mainRoom(g) ? { word: 'Full', text: GUIDE_TEXT.mainFull } : null;
+      if (zone === 'main') return zoneCount(d, 'main') >= mainRoom(g) ? { word: 'Full', text: d.champion ? GUIDE_TEXT.mainFull : GUIDE_TEXT.championSpot } : null;
       return zoneCount(d, 'sideboard') >= r.sideboardMax ? { word: 'Full', text: GUIDE_TEXT.sideboardFull } : null;
     }
     case 'battlefields':

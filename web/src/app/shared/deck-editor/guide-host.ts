@@ -65,9 +65,10 @@ export class GuideQueries {
     sideboard: newQuery(),
   };
 
-  /** A new Legend empties every step's text and filters. */
-  clear(): void {
-    for (const q of Object.values(this.steps)) {
+  /** A new Legend empties the other steps' text and filters; its own stay, so the list doesn't jump under the press. */
+  clear(all = false): void {
+    for (const [step, q] of Object.entries(this.steps)) {
+      if (step === 'legend' && !all) continue;
       q.text.set('');
       q.filters.set(emptyFilters());
     }
@@ -75,7 +76,7 @@ export class GuideQueries {
 
   /** Start over: as when the guide first opens. */
   reset(): void {
-    this.clear();
+    this.clear(true);
     this.scope.set('mine');
     for (const q of Object.values(this.steps)) q.sort.set('name');
   }
