@@ -180,10 +180,10 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 
 ## Needs RJ
 Answered 2026-12-24: the look, the card's own colors, tag letters in normal case, Deck stats unchanged. Still to come:
-1. **Accept ADR-0018** when H-1795 has written it, before the merge.
+1. **Accept [[ADR-0018 Riot Icons and Keyword Colors]]** before the merge.
 2. **Optional:** ask Riot anyway (H-1796).
 
-**ADR:** yes, one short one (proposed ADR-0018, written in H-1795): Riot's icons are released on RJ's decision without Riot's answer, with one switch to remove them, and keyword colors are a hand-kept exception to "Riot data only". RJ accepts it.
+**ADR:** yes, one short one ([[ADR-0018 Riot Icons and Keyword Colors]], proposed 2026-12-24): Riot's icons are released on RJ's decision without Riot's answer, with one switch to remove them, and keyword colors are a hand-kept exception to "Riot data only". RJ accepts it.
 
 ## Open (research)
 - How `[C]` is paid on a two-domain card is not checked. "1 Power of any domain" describes the printed picture, not a confirmed rule.
