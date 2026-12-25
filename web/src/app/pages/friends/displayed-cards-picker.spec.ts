@@ -14,6 +14,7 @@ import { FakeProfileCardsRemote } from '../../core/friends/testing/fake-profile-
 import { AppStores } from '../../core/storage/app-stores';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
+import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
 import { AppDialog } from '../../shared/app-dialog';
@@ -72,6 +73,7 @@ const menuItems = () => Array.from(document.querySelectorAll<HTMLButtonElement>(
 describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
   let cards: FakeProfileCardsRemote;
   let sync: FakeSync;
+  let backend: MemoryBackend;
   let stores: BrowserStores;
   let fixture: ComponentFixture<FriendsGate>;
   let notices: string[];
@@ -80,7 +82,8 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
   beforeEach(() => {
     resetDialogHistory();
     cards = new FakeProfileCardsRemote();
-    stores = createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false });
+    backend = new MemoryBackend();
+    stores = createBrowserStores(backend, { now: () => 0, changed: () => undefined, readOnly: () => false });
     notices = [];
     catalog = CATALOG;
   });
@@ -368,6 +371,65 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(notices).toEqual([]);
   });
 
+  for (const changes of [false, true]) {
+    const which = changes ? 'with changes' : 'without changes';
+
+    it(`FRND-081 (c) / AC 44 Back closes the picker without asking (${which}): the page stays, nothing is written`, async () => {
+      await new Promise((r) => setTimeout(r, 60)); // an earlier test's history step has landed
+      cards.seed('uA', [pick(GUST)]);
+      await open();
+      const url = location.href;
+      if (changes) await press(tile('Vex'));
+      history.back();
+      await until(() => !picker());
+      expect(document.querySelector('app-confirm-dialog')).toBeNull();
+      expect(location.href).toBe(url);
+      expect(document.activeElement).toBe(more());
+      expect(cards.writes).toEqual([]);
+      expect(notices).toEqual([]);
+    });
+
+    it(`FRND-081 (c) / AC 44 a press on the backdrop closes the picker without asking (${which}); nothing is written`, async () => {
+      cards.seed('uA', [pick(GUST)]);
+      await open();
+      if (changes) await press(tile('Vex'));
+      // Not the closed menu's see-through one, which goes a moment later.
+      document.querySelector<HTMLElement>('.cdk-overlay-backdrop:not(.cdk-overlay-transparent-backdrop)')!.click();
+      await until(() => !picker());
+      expect(document.querySelector('app-confirm-dialog')).toBeNull();
+      expect(cards.writes).toEqual([]);
+      expect(notices).toEqual([]);
+    });
+  }
+
+  it('FRND-079 (c) Collection\'s saved view settings are neither read nor written: it opens unfiltered by Set & number, and its own search and sort stay in the dialog', async () => {
+    await stores.raw.viewState.save({ schemaVersion: 2, updatedAt: T0, query: { tags: { ids: [], mode: 'any' }, text: 'gust', sort: 'copies' } });
+    const stored = backend.get(STORAGE_KEYS.viewState);
+    await open();
+    expect(q<HTMLInputElement>('input[type="search"]')!.value).toBe('');
+    expect(tileNames()).toHaveLength(5);
+    expect(tileNames()[0]).toBe('Select Ion Arc, OGN-012');
+
+    q('.sort-select .mat-mdc-select-trigger')!.click();
+    await flush();
+    const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+    expect(options.map(text)).toEqual(['Set & number', 'Name', 'Copies']);
+    options[1].click();
+    await until(() => tileNames()[0] === 'Select Gust, OGN-020');
+    const box = q<HTMLInputElement>('input[type="search"]')!;
+    box.value = 'vex';
+    box.dispatchEvent(new Event('input'));
+    await until(() => tileNames().length === 1);
+    await press(q('.cancel')!);
+    await until(() => !picker());
+    expect(backend.get(STORAGE_KEYS.viewState)).toBe(stored);
+    // Nor does the dialog keep them for the next time.
+    await press(more()!);
+    await press(menuItems()[0]);
+    await until(() => tileNames().length === 5);
+    expect(tileNames()[0]).toBe('Select Ion Arc, OGN-012');
+  });
+
   it('FRND-081 (b) while a save runs: "Saving…", aria-busy, nothing else works and a second press writes nothing', async () => {
     let done!: () => void;
     cards.onWrite = () => new Promise<void>((r) => (done = r));
@@ -489,6 +551,29 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     await press(save());
     await until(() => !picker());
     expect(cards.writes).toEqual([{ uid: 'uA', cards: [] }]);
+  });
+
+  it('H-1892 a collection that can\'t be read: a banner, never "Your collection is empty"; no search, and the places stay', async () => {
+    backend.set(STORAGE_KEYS.collection, '{"schemaVersion":1}');
+    cards.seed('uA', [pick(GUST)]);
+    await open({ owned: null });
+    const banner = q('app-banner.message')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(text(banner)).toBe("Your collection couldn't be read. Nothing was changed.");
+    expect(q('app-empty-state')).toBeNull();
+    expect(q('input[type="search"]')).toBeNull();
+    expect(place(1)).not.toBeNull();
+    expect(place(1).getAttribute('aria-label')).not.toContain('Not in your collection'); // not known
+    expect(save().getAttribute('aria-disabled')).toBe('true');
+    expect(backend.get(STORAGE_KEYS.collection)).toBe('{"schemaVersion":1}');
+  });
+
+  it('FRND-079 (b) (H-1892) only copies with no printing: "No cards with a printing", no search, only Close', async () => {
+    await open({ owned: ownAll([{ card: RIPTIDE, copies: [], unassigned: 3 }]) });
+    expect(text(q('app-empty-state h2'))).toBe('No cards with a printing');
+    expect(q('input[type="search"], .save, .cancel, .places')).toBeNull();
+    await press(q('.close-text')!);
+    await until(() => !picker());
   });
 
   it('FRND-082 (g) / AC 46 the collection still loading: tile placeholders', async () => {
