@@ -85,12 +85,16 @@ export class GuideActions {
       this.asking = true;
       const ok = await this.host
         .settled()
-        .then((here) => here && confirmDialog(this.dialog, {
-        title: GUIDE_TEXT.changeTitle(name),
-        body: GUIDE_TEXT.changeBody(removedCount(change)),
-        confirm: GUIDE_TEXT.change,
-        danger: true,
-      }))
+        .then(
+          (here) =>
+            here &&
+            confirmDialog(this.dialog, {
+              title: GUIDE_TEXT.changeTitle(name),
+              body: GUIDE_TEXT.changeBody(removedCount(change)),
+              confirm: GUIDE_TEXT.change,
+              danger: true,
+            }),
+        )
         .finally(() => (this.asking = false));
       if (!ok) return;
     }
