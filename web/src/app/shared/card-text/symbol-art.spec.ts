@@ -45,7 +45,10 @@ function edges(paths: readonly SymbolPath[]) {
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
-/** Drawn height inside a tag, as a part of the energy circle's. RJ, 2026-12-24: "smaller than the number". The others are as high. */
+/**
+ * Drawn height inside a tag, as a part of the energy circle's (SYM-026). RJ chose this for Order and Body, 2026-12-24:
+ * "smaller than the number"; Fury and the numbers are default, proposed. The others are as high as the circle.
+ */
 const LOWER: Record<string, number> = { fury: 0.941, body: 0.818, order: 0.756 };
 
 describe('SPEC-022 the real art (H-1792)', () => {

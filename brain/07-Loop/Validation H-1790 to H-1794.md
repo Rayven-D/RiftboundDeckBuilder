@@ -6,11 +6,13 @@ as_of: 2026-12-24
 # Validation H-1790 to H-1794: keyword tags and card symbols
 
 ## Summary
-**FAIL** for all five at `58f7550c` (was `563e7eef`, message reworded, same content). **No code defect found.** The failures are missing proof: no full unit run or lint at HEAD, the comma sweep last failed and its fix is unrun, and parts of the Accept columns were never measured in a browser.
+**PASS for all five, as of 2026-12-24.** H-1790, H-1791, H-1793 and H-1794 passed on try 2 (`0b82cf2a`, "Retry 1"); H-1792 on try 3 (`baf572b0`, "Retry 2"), after RJ chose the smaller runes inside tags. Not merged yet. The rest of this Summary and the Verdicts are from try 1.
+
+**FAIL** for all five on try 1, at `58f7550c` (was `563e7eef`, message reworded, same content). **No code defect found.** The failures are missing proof: no full unit run or lint at HEAD, the comma sweep last failed and its fix is unrun, and parts of the Accept columns were never measured in a browser.
 
 Limits of this run: no ng, vitest, Playwright, lint or tsc (low memory, one heavy test slot). Read, git, grep and `node` scripts only.
 
-## Verdicts
+## Verdicts (try 1)
 | Item | Verdict | What is missing |
 |---|---|---|
 | H-1790 | FAIL | affected e2e and unit at HEAD; 1440 light and dark look |
@@ -161,6 +163,28 @@ Shown before and after pictures, RJ first wrote "keep the after version for the 
 
 - **Code:** `symbol-art.ts` is byte for byte the file Retry 1 looked at (`0b82cf2a`); the change of `7b5e348d` is taken back. A try 3 on `7b5e348d` was stopped without a result.
 - **Spec:** SYM-026 and A17 (SPEC-022 0.2.0) have the exception for Fury, Body and Order inside a tag. Fury is the orchestrator's reading, not RJ's words.
-- **Test:** `symbol-art.spec.ts` now fixes the drawn height of those three (0.941, 0.818, 0.756 of the circle) and still wants the other 13 to fill their boxes. By a separate calculation the tall boxes of `7b5e348d` would fail it. **Not run yet.**
+- **Test:** `symbol-art.spec.ts` now fixes the drawn height of those three (0.941, 0.818, 0.756 of the circle) and still wants the other 13 to fill their boxes. By a separate calculation the tall boxes of `7b5e348d` would fail it. Run on GitHub at `baf572b0`: 16 of 16.
 - **Browser measurement with the real icons:** the "before" columns above are this size.
 - **Official cards:** Order and Body are lower than the circle on the Vendetta cards measured, Body almost as high on Boneshiver, Fury about as high ([[Riot Card Design Elements 2026-12-24]]).
+
+## Retry 2 (H-1792)
+Validator, 2026-12-24, at `baf572b0`. **H-1792: PASS.** No failures. Reading and short `node` scripts only: no test was run by the validator; runs are reused from their raw reports.
+
+| Check | Result |
+|---|---|
+| Code | `symbol-art.ts` is the same file (git blob `3c05e30d`) at `cfc87f5b`, `0b82cf2a` and `baf572b0`. In `web/` since `0b82cf2a`: only the new `symbol-art.spec.ts` and a comment in `symbol-art.types.ts` |
+| Real art (own calculation, exact curve edges) | Fury 0.9410, Body 0.8181, Order 0.7556 of the box: 14.27, 12.40, 11.45 px of 15.16. Centered and as wide as the box within 0.01 px. The other 13 fill theirs within 0.01 px, also at 200% |
+| Would the new test fail? | yes: the tall boxes of `7b5e348d` fail for Fury, Body and Order (height). For each of the 16, a box that cuts off 5% of the height or width, moves the drawing by 2%, or changes the ratio by 2% fails too |
+| Its path reader | the file uses M, L, H, V, C, Z and m, q, c, v, h, z, all handled; its edges match the own calculation within 0.0005 units |
+| Spec, both brief sentences, Spec Index, pins | agree with each other and the code. The three specs that pin SPEC-022 say 0.2.0. RJ's words are exact; Fury, ratios, sizes, width and gaps are *default, proposed* in SYM-026, Open question 3 and the changelog. Nothing says Riot allows the icons |
+| Research section | the parts match its pixels; the 9 cards, numbers, domains, costs and image host match `data/cards.json`; date and method given; the sentences stay within the table. The pixel heights were not measured again |
+| Lint, build, unit | reused from GitHub (`baf572b0`, run 51733497541; its branch adds only 3 workflow and script files): clean; 580.00 kB; 4,337 of 4,337, `symbol-art.spec.ts` 16 of 16. Only `NG0912` and `NG0955`, as in Retry 1 |
+| `card-symbols-h1792` | reused from GitHub (`baf572b0`, same run): 14 of 14 |
+| Heights in the browser, real icons, 390 wide | reused from the laptop (`cfc87f5b`, same art file): circle 15.16, Fury 14.26, Body 12.40, Order 11.45; double at 200%; same middle line and width; nothing scrolls sideways |
+| Full browser and emulator runs | still reusable from GitHub (`cfc87f5b`): outside `brain/`, only two browser test files, the new unit test and that comment changed since. `card-symbols-h1792` ran again here, `collection-price-h1733` at `bfe1e0b8` |
+| Pre-check | 8 FAIL lines, all outdated pins in Camera Card Scan and board row H-640, not from this item |
+
+### Notes (not failures)
+- The comment above `LOWER` in `symbol-art.spec.ts` puts RJ's "smaller than the number" over all three runes; RJ's words cover Order and Body. The spec has it right.
+- "Not run yet" in the section above is out of date: the test ran in run 51733497541.
+- RJ sees the icons before the release: still a release gate.
