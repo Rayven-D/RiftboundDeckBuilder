@@ -530,6 +530,30 @@ test.describe('H-1733 brief checklist', () => {
     });
   }
 
+  for (const phone of [false, true]) {
+    test(`COLL-142 (f) (${phone ? 390 : 1440}): keys pressed faster than a slow device draws are all kept`, async ({ page, context }) => {
+      await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+      await start(page, context);
+      await page.goto('/collection');
+      await ready(page);
+      const root = await openPriceFilter(page, phone);
+      const low = root.getByRole('slider', { name: 'Lowest price' });
+      const high = root.getByRole('slider', { name: 'Highest price' });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await low.focus();
+      for (let i = 0; i < 8; i++) await page.keyboard.down('ArrowRight'); // held: the key repeats
+      await page.keyboard.up('ArrowRight');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Home');
+      expect([await low.inputValue(), await high.inputValue()]).toEqual(['8', '9']);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await expect(root.locator('.text')).toHaveText('$20.00 to $50.00');
+      expect([await low.inputValue(), await high.inputValue()]).toEqual(['8', '9']);
+      if (!phone) await expect(page).toHaveURL(/\?priceMin=20&priceMax=50$/);
+    });
+  }
+
   test('§6.3 (phone, tall): dragging a handle down with the sheet at its top neither moves nor closes it', async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 1800 }); // tall enough to show the Price section without scrolling
     await start(page, context);
@@ -577,6 +601,9 @@ test.describe('H-1733 brief checklist', () => {
       for (let i = 0; i < 4; i++) await low.press('ArrowRight'); // by keyboard, so the focus ring shows
       for (const forced of [false, true]) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce', forcedColors: forced ? 'active' : 'none' });
+        // A change of `forcedColors` is drawn with the site's 0.01 ms transition: wait for its end, then measure.
+        await expect(root.locator('.track')).toHaveCSS('border-top-width', forced ? '1px' : '0px');
+        await page.waitForTimeout(100);
         const drawn = await root.evaluate((e) => {
           const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
           const rgba = (color: string) => {
