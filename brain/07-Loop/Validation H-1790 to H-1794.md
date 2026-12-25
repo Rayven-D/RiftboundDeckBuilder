@@ -154,4 +154,13 @@ Drawn heights with the real icons inside a tag, measured in the browser at 390 w
 | Body | 12.40 | 15.15 | 24.80 | 30.31 |
 | Fury | 14.26 | 15.14 | 28.52 | 30.30 |
 
-All share the circle's middle line. The longest tag (Ambessa, Respected and Feared) is 295.6 px wide at 200% text in a dialog of 380; nothing scrolls sideways. RJ is being shown before and after pictures, with the question whether the runes should be this high; no answer yet.
+All share the circle's middle line. The longest tag (Ambessa, Respected and Feared) is 295.6 px wide at 200% text in a dialog of 380; nothing scrolls sideways. RJ then chose the smaller size, see the next section.
+
+## RJ chose the smaller runes (author, 2026-12-24)
+Shown before and after pictures, RJ first wrote "keep the after version for the runes", then "Actually no, let's keep it at it current size", and on being asked which was meant: "The way it is now, smaller than the number. If I remember correctly, it's that way on official cards". So the smaller size stays.
+
+- **Code:** `symbol-art.ts` is byte for byte the file Retry 1 looked at (`0b82cf2a`); the change of `7b5e348d` is taken back. A try 3 on `7b5e348d` was stopped without a result.
+- **Spec:** SYM-026 and A17 (SPEC-022 0.2.0) have the exception for Fury, Body and Order inside a tag. Fury is the orchestrator's reading, not RJ's words.
+- **Test:** `symbol-art.spec.ts` now fixes the drawn height of those three (0.941, 0.818, 0.756 of the circle) and still wants the other 13 to fill their boxes. By a separate calculation the tall boxes of `7b5e348d` would fail it. **Not run yet.**
+- **Browser measurement with the real icons:** the "before" columns above are this size.
+- **Official cards:** Order and Body are lower than the circle on the Vendetta cards measured, Body almost as high on Boneshiver, Fury about as high ([[Riot Card Design Elements 2026-12-24]]).

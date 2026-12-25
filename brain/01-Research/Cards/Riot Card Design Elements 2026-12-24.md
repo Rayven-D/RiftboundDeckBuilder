@@ -177,6 +177,24 @@ SFD-004, RAD-095): a small rainbow rune in "Hide now for ... to react with later
 All 44 cards that print the Hidden reminder use `[A]` there; 167 cards use it in all. The app would swap the icon in
 wherever `[A]` appears in rules text and keyword reminders. Ours is an oval stone cut into six facets, one per domain.
 
+## Rune height inside a tag, on the official cards (2026-12-24)
+RJ, 2026-12-24: "The way it is now, smaller than the number. If I remember correctly, it's that way on official cards". Measured on nine official card pictures (744 px wide, from the `map.rgpub.io` addresses in `data/cards.json`), height of the white rune against the white energy circle in the same tag. Read off to about 1 px, so about 0.04.
+
+| Rune | Card | Rune / circle, px | Part | Ours |
+|---|---|---|---|---|
+| Order | Noxian Emissary (VEN-128/166) | 21 / 26 | 0.81 | 0.76 |
+| Order | Ambessa, Respected and Feared (VEN-136/166) | 19 / 25 | 0.76 | 0.76 |
+| Body | Ambessa, The Wolf (VEN-084/166) | 20 / 25 | 0.80 | 0.82 |
+| Body | Boneshiver (SFD-118/221) | 25 / 26 | 0.96 | 0.82 |
+| Fury | Akali, Deadly Weapon (VEN-021/166) | 23 / 25 | 0.92 | 0.94 |
+| Fury | Brittle Steel (VEN-003/166) | 25 / 26 | 0.96 | 0.94 |
+| Fury | Shadow Fiend (VEN-014/166) | 25 / 25 | 1.00 | 0.94 |
+| Fury | Blighted Battleaxe (UNL-019/219) | 27 / 25 | 1.08 | 0.94 |
+
+- **Order and Body are lower than the circle** on these Vendetta cards, as RJ remembered. Gangplank, Naval (VEN-086/166) has no circle in its tag; its Body runes are 20 px high too.
+- **It isn't the same in every set:** on Boneshiver (Spiritforged) Body is almost as high as the circle.
+- **Fury is about as high as the circle**, a little lower or higher from card to card.
+
 ## Test: Riot's icons as crops of card images
 Local test only, 2026-12-24. The page shows the API's own image address through a CSS window, with no icon files.
 **The policy does not settle whether this is allowed:** it allows card images from the API and says nothing about showing

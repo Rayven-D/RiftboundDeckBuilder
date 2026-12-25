@@ -23,7 +23,10 @@ export interface RuneSymbol {
   disc: string;
   /** In the disc's coordinates: "0 0 24 24", a circle of radius 12 around 12,12. */
   mark: readonly SymbolPath[];
-  /** Tight viewBox around `mark`, in the same coordinates, for the plain use. */
+  /**
+   * viewBox around `mark`, in the same coordinates, for the plain use. Tight, except for the wide runes (Fury, Body,
+   * Order): theirs is square, so inside a tag they are lower than the energy circle, on the same middle line (SYM-026).
+   */
   markBox: string;
 }
 

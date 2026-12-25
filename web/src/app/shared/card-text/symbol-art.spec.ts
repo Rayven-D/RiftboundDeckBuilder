@@ -45,14 +45,19 @@ function edges(paths: readonly SymbolPath[]) {
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
+/** Drawn height inside a tag, as a part of the energy circle's. RJ, 2026-12-24: "smaller than the number". The others are as high. */
+const LOWER: Record<string, number> = { fury: 0.941, body: 0.818, order: 0.756 };
+
 describe('SPEC-022 the real art (H-1792)', () => {
-  it.each(Object.entries(SYMBOL_ART))('SYM-026: the box of %s fits its visible edges, so it is as high as the symbols beside it', (_, symbol) => {
+  it.each(Object.entries(SYMBOL_ART))('SYM-026: %s has its intended height, centered, and fills the width of its box', (name, symbol) => {
     const { paths, box } = 'mark' in symbol ? { paths: symbol.mark, box: symbol.markBox } : { paths: symbol.paths, box: symbol.viewBox };
     const [left, top, width, height] = box.split(' ').map(Number);
     const e = edges(paths);
-    // At most 1% of the height is empty or cut off on any side: 0.3 px at 200% text.
-    for (const gap of [e.left - left, e.top - top, left + width - e.right, top + height - e.bottom]) {
-      expect(Math.abs(gap) / height).toBeLessThanOrEqual(0.01);
-    }
+    // Off by at most 1% of the height: 0.15 px in a tag at 14 px text.
+    const near = (a: number, b: number, what: string) => expect(Math.abs(a - b) / height, what).toBeLessThanOrEqual(0.01);
+    near(e.bottom - e.top, (LOWER[name] ?? 1) * height, 'height');
+    near((e.top + e.bottom) / 2, top + height / 2, 'middle');
+    near(e.left, left, 'left');
+    near(e.right, left + width, 'right');
   });
 });

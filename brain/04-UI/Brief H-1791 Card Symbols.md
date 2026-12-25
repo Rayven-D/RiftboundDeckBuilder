@@ -109,7 +109,7 @@ Applies to every symbol: Card facts, card text, inside tags, filters and chips. 
 .tag { display: inline-block; line-height: 0; font-size: 0.95em; vertical-align: 0.0263cap; }
 .tag::before { content: ''; display: inline-block; height: 1.5em; vertical-align: calc(0.5cap - 0.75em); }  /* sets the tag's height */
 ```
-- **Same height, same middle line:** the energy circle, runes, tap, Might and any rune beside each other have equal boxes. Each box fits the symbol's visible edges, so nothing sits off-center in empty space. Its width follows the shape.
+- **Same height, same middle line:** the energy circle, runes, tap, Might and any rune beside each other have equal boxes. Each box fits the symbol's visible edges, so nothing sits off-center in empty space. Its width follows the shape. Exception (SYM-026): inside a tag Fury, Body and Order are drawn lower than the energy circle, in a box of the same size.
 - **The number is drawn with the circle,** in one SVG: a digit shape centered by its visible edges, both ways, not typed text. One digit is 13 of the circle's 24 units high; two digits are smaller, 15.4 units wide at most, in a circle of the same size. The shapes come from Archivo 700, the app's headline font (free OFL license). They aren't Riot art.
 - **Gaps:** 0.16em between neighboring symbols; the text's own space between a symbol and a word; 0.08em to a bracket or punctuation mark that touches it.
 - **Measured on the mockup, not in the app** (by the orchestrator, in a browser at 390 px, 2026-12-24): 44 energy circles, 0 to 12, digits 0 px off center both ways; neighboring symbols have the same height and center, with a 2.4 px gap everywhere; at most 0.01 px off the middle of the capital letters. At 200% text the same, with a 4.8 px gap and nothing wider than the page. The app needs its own test (section 9).
@@ -204,7 +204,7 @@ Check at 1440 and 390, light and dark.
 - [ ] Measured: white symbols on the Fury, Calm, Mind and Chaos discs at least 3:1. Order, Body and the rainbow have exactly the colors in section 7 and are not a failure. Every rune, rainbow and tag has the same color in light and dark; numbers in energy circles at least 4.5:1.
 - [ ] `Card Type: Token` shows the unit icon on Bird, the gear icon on Gold, and none on Buff.
 - [ ] Copying Reckless Innovator's text gives "1 energy, 1 Chaos Power" once, with no extra line breaks. A screen reader reads the same.
-- [ ] **Alignment, measured in a browser** at 390 px, at 100% and 200% text, in Card facts, card text and inside a tag, for 0 to 12: the digits' center is within 0.5 px of the circle's, both ways; the circle and the symbols beside it have the same height and the same vertical center within 0.5 px, and that center is within 0.5 px of the middle of the capital letters; gaps between neighboring symbols differ by at most 0.5 px.
+- [ ] **Alignment, measured in a browser** at 390 px, at 100% and 200% text, in Card facts, card text and inside a tag, for 0 to 12: the digits' center is within 0.5 px of the circle's, both ways; the circle and the symbols beside it have the same height and the same vertical center within 0.5 px, and that center is within 0.5 px of the middle of the capital letters; gaps between neighboring symbols differ by at most 0.5 px. Exception: inside a tag Fury, Body and Order are lower than the circle (SYM-026).
 - [ ] Forced colors: every icon, number and tag is visible. Tab order is the same as before.
 - [ ] An unknown token such as `[Q]` shows as `[Q]`.
 
