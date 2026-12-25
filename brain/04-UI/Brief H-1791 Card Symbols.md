@@ -46,8 +46,8 @@ Sizes are the same at 1440 and 390; only the wrapping differs. "Icon" columns ap
 | **Fits chip** ("Fits: Fury, Calm") | One disc per domain in the listed order, then the text | Same, never wraps inside | 18 px, 4 px between |
 | **Might and Power chips** ("Might 5", "Power 1–2") | Might icon; the plain one-color any-rune icon for Power | Same | 18 px, 4 px |
 | **Card facts**, `shared/card-facts/card-facts.ts`, `card-facts-section.ts` | Icon before each value, section 5 | Same; lines wrap between values | 18 px, 4 px |
-| **Rules text**, `card-facts-section.ts` (`.rules`) | Tags and icons in the text, section 6 | Same | 1.15em |
-| **Reminders**, `shared/collection/keyword-list.ts` (`.definition`) | Same pieces as rules text | Same | 1.15em |
+| **Rules text**, `card-facts-section.ts` (`.rules`) | Tags and icons in the text, section 6 | Same | 1.2em |
+| **Reminders**, `shared/collection/keyword-list.ts` (`.definition`) | Same pieces as rules text | Same | 1.2em |
 
 Also add every slot, tag end and joined tag to `/styleguide`, with test shapes.
 
@@ -102,7 +102,7 @@ Might: [might] 5
 ### Alignment (RJ asked for this, 2026-12-24)
 Applies to every symbol: Card facts, card text, inside tags, filters and chips. Everything lines up on one **middle line: half the height of the capital letters**, so it holds in every system font.
 ```css
-.symbol { --h: 1.2; height: calc(var(--h) * 1em); width: auto;            /* 1.286 in Card facts and options, 1.14 inside a tag */
+.symbol { --h: 1.2; height: calc(var(--h) * 1em); width: auto;            /* card text; 1.286 in Card facts (18 px at 14 px text); 1.14 inside a tag */
   vertical-align: calc(0.35em - var(--h) * 0.5em);                        /* fallback for browsers without cap */
   vertical-align: calc(0.5cap - var(--h) * 0.5em); }
 .tag { display: inline-block; line-height: 0; font-size: 0.95em; vertical-align: 0.0263cap; }
@@ -112,6 +112,7 @@ Applies to every symbol: Card facts, card text, inside tags, filters and chips. 
 - **The number is drawn with the circle,** in one SVG: a digit shape centered by its visible edges, both ways, not typed text. One digit is 13 of the circle's 24 units high; two digits are smaller, 15.4 units wide at most, in a circle of the same size. The shapes come from Archivo 700, the app's headline font (free OFL license). They aren't Riot art.
 - **Gaps:** 0.16em between neighboring symbols; the text's own space between a symbol and a word; 0.08em to a bracket or punctuation mark that touches it.
 - **Measured on the mockup, not in the app** (by the orchestrator, in a browser at 390 px, 2026-12-24): 44 energy circles, 0 to 12, digits 0 px off center both ways; neighboring symbols have the same height and center, with a 2.4 px gap everywhere; at most 0.01 px off the middle of the capital letters. At 200% text the same, with a 4.8 px gap and nothing wider than the page. The app needs its own test (section 9).
+- **Filter options and chips** use fixed sizes instead of `--h`: `--symbol-size-option` (20 px) and `--symbol-size-line` (18 px), on the same middle line.
 - **No flex centering beside text:** it centers on the font's line box, not on the letters, and is off by about 1 px in some fonts.
 
 ### Pieces

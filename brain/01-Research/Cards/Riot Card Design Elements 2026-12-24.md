@@ -143,7 +143,7 @@ The printed shade varies a little: the Reaction tag on the Gold token (SFD-T03) 
 printings were not checked. The groups look like timing,
 combat, ongoing or triggered, and actions; that naming is an inference. **The colour is not in the API**, so the app
 would need its own keyword-to-colour list. That conflicts with the "Riot data only, no curated tables" rule in
-[[Current State]]; RJ allowed this one list on 2026-12-24.
+[[Current State]]; keeping this one list is the orchestrator's reading of RJ's coloring quote, for RJ to accept in ADR-0018.
 
 **Domains:** the symbol sits in a coloured disc at the bottom right, and large on the rune card.
 
@@ -273,34 +273,13 @@ card prints was checked by eye on 30 cards.
 **Contrast on our surfaces (computed; icons need 3:1 only where they carry meaning alone).**
 - **Printed disc colours:** the white symbol on the disc is Fury 4.91, Calm 4.13, Mind 5.46, Chaos 7.57, but **Body 2.99 and Order 2.05**.
   On white, the Order disc itself is also only 2.05. On the dark dialog, the Chaos disc is 1.88, Mind 2.61 and Fury 2.90.
-- **App domain colours, for runes in text:** at least 3.09 in light and 3.32 in dark on plain surfaces. Order is 4.68 on white.
 - **Rainbow rune:** its yellow is 1.79 on white; red (4.29) and blue (5.29) carry the shape. On the dark dialog, blue is 2.70.
 
 ## Where each would go in the app
-| Place | Today | With the change |
-|---|---|---|
-| Card details, Keywords section (`shared/collection/keyword-list.ts`; also own decks, Wishlist, friends) | Outlined chip | Coloured slanted tag |
-| Domain filter options and chips (`shared/search/domain-swatch.ts`) | 10 px dot plus name | Domain icon plus name |
-| Type filter options and chips | Text only | Type icon plus name |
-| Card details facts line | Text | Icon plus text for type and domain |
-| Deck stats chart legend | Patterned swatch | Keep the pattern: it already works without colour |
-| Rules text and reminders | Bracket tokens | Later: Might, Energy and Exhaust icons with a spoken name |
-| Card tiles | Card art | No change: the art already shows all of it |
-
-**Legibility.** At 16 px the sample's icons still read; 18 to 20 px is comfortable. The slanted tag works at the current
-14 px text size. A keyword tag in a filter would be a control and need a 44 px touch area.
-
-**Contrast (WCAG AA: text 4.5:1, icons 3:1; computed).** Riot's exact colours don't all work in our themes:
-- White on the card green is 5.76, on magenta 4.88, on grey 4.88. White on lime is 2.38, so lime needs dark text (7.49).
-- On our dark dialog `#262b31`, Riot's Chaos is 1.86 and Mind 2.61; on white, Order is 2.12. All three fail as icons.
-- The app's existing domain colours pass: at least 3.09 against the light surfaces and 3.78 against the dark ones, and
-  a white mark (light) or dark mark (dark) on them is at least 3.64. Keep them.
-- Tags now use white text in both themes (RJ 2026-12-24, quoted in [[Brief H-1790 Keyword Tags]]): at least 4.6 on each of the four fills.
-- On a selected sheet option the domain disc still needs the 1 px ring SEARCH-056 (f) already uses.
-
-**Colour-blind users.** Dots alone become near-identical greys. Different icon shapes fix that, and the name always
-stays beside the icon. Tag colour is extra: the keyword is written in the tag. Icons next to a visible label are
-`aria-hidden`; an icon standing alone needs an accessible name. In forced-colors mode a tag falls back to an outline.
+Places, sizes, colors and contrast are now in [[Brief H-1790 Keyword Tags]] and [[Brief H-1791 Card Symbols]]; the earlier table and contrast
+notes here are replaced by them. Two findings behind those briefs:
+- Dots alone become near-identical greys for color-blind users. Different icon shapes fix that, and the name stays beside the icon.
+- At 16 px the symbols still read; 18 to 20 px is comfortable.
 
 ## Recommendation
 All *default, proposed* until RJ decides.
