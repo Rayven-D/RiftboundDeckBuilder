@@ -63,7 +63,8 @@ const all = (sel: string) => Array.from(picker()?.querySelectorAll<HTMLElement>(
 const tile = (name: string) => all('app-collection-tile button.tile').find((b) => b.getAttribute('aria-label')!.startsWith(`Select ${name}`))!;
 const tileNames = () => all('app-collection-tile button.tile').map((b) => b.getAttribute('aria-label'));
 /** The three places: the filled ones by name, an empty one by its number. */
-const places = () => all('.places > .place').map((li) => li.querySelector('button')?.getAttribute('aria-label') ?? text(li));
+/** The three places' names, or their number when empty; [] while the saved cards load (placeholders). */
+const places = () => all('ul.places > .place').map((li) => li.querySelector('button')?.getAttribute('aria-label') ?? text(li));
 const place = (n: number) => q(`[data-place="${n - 1}"]`)!;
 const hint = () => text(q('.hint'));
 const save = () => q<HTMLButtonElement>('.save')!;
@@ -141,12 +142,14 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
   }
   const more = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.page-more');
 
-  /** Opens the picker from the menu and waits for its list (or what stands in its place). */
-  async function open(opts: Parameters<typeof page>[0] = {}) {
+  /** Waits for the picker's list and places (or what stands in their place); `picks: false` = the places may still load. */
+  const opened = (picks = true) => until(() => !!picker() && !q('.skeletons') && !(picks && q('.places .skeleton-block')));
+  /** Opens the picker from the menu. */
+  async function open(opts: Parameters<typeof page>[0] & { picks?: boolean } = {}) {
     await page(opts);
     await press(more()!);
     await press(menuItems()[0]);
-    await until(() => !!picker() && !q('.skeletons'));
+    await opened(opts.picks);
   }
   async function press(el: HTMLElement) {
     el.focus();
@@ -362,7 +365,7 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     await until(() => !picker());
     await press(more()!);
     await press(menuItems()[0]);
-    await until(() => places().length === 3);
+    await opened();
     expect(places()).toEqual(['Card 1 of 3, Gust (OGN-020)', '2', '3']);
     await press(tile('Vex'));
     await press(q('.cancel')!);
@@ -474,13 +477,13 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     let done!: () => void;
     cards.seed('uA', [pick(GUST)]);
     cards.onRead = () => new Promise<void>((r) => (done = r));
-    await open();
+    await open({ picks: false });
     expect(all('.top .skeleton-block')).toHaveLength(3);
     expect(tile('Vex').getAttribute('aria-disabled')).toBe('true');
     expect(save().getAttribute('aria-disabled')).toBe('true');
     await press(tile('Vex'));
     done();
-    await until(() => places()[0] !== '');
+    await until(() => places().length === 3);
     expect(places()).toEqual(['Card 1 of 3, Gust (OGN-020)', '2', '3']);
     expect(tile('Vex').getAttribute('aria-disabled')).toBeNull();
   });
