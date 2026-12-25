@@ -299,6 +299,8 @@ async function swipeAway(page: Page, share: number): Promise<void> {
     await at('touchMove', x - (box.width * share * i) / 8);
     await page.waitForTimeout(40);
   }
+  // H-1901: with the finger still down, the notice is where the finger took it.
+  await expect.poll(async () => Math.abs((await notice(page).boundingBox())!.x - (box.x - box.width * share)), { timeout: 2_000 }).toBeLessThanOrEqual(2);
   await at('touchEnd', x - box.width * share);
   await cdp.detach();
 }
@@ -320,7 +322,7 @@ for (const width of [390, 375, 320]) {
   test.describe('touch', () => {
     test.use({ hasTouch: true });
 
-    test(`SYNC-162 (c) / H-1759 (${width}): a swipe closes the import notice, frees the controls under it and undoes nothing`, async ({ page }) => {
+    test(`SYNC-162 (c) / AC 146 / H-1759, H-1901 (${width}): the import notice follows a swipe and closes, frees the controls under it and undoes nothing`, async ({ page }) => {
       await importNotice(page, width);
       await swipeAway(page, 0.5);
       await expect(notice(page)).toHaveCount(0);

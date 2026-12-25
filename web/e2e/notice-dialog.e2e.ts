@@ -311,7 +311,7 @@ test.describe('phones (touch)', () => {
   // H-1901 (RJ 2026-12-25: "when the user swipes, the notice should follow the swipe"): what is drawn while the finger is
   // down and while the notice leaves, with the real CSS animations on. The tests above only look after the release.
   for (const side of [-1, 1] as const) {
-    test(`SYNC-162 (c) / H-1901 (390): a swipe to the ${side < 0 ? 'left' : 'right'} moves the notice with the finger, and it leaves that way without coming back to the centre`, async ({ page, context }) => {
+    test(`SYNC-162 (c) / AC 146, AC 147 / H-1901 (390): a swipe to the ${side < 0 ? 'left' : 'right'} moves the notice with the finger, and it leaves that way without coming back to the centre`, async ({ page, context }) => {
       await blockFirebase(context);
       const notice = await collectionWithNotice(page, { width: 390, height: 844 });
       const w = (await notice.boundingBox())!.width;
@@ -338,7 +338,7 @@ test.describe('phones (touch)', () => {
     });
   }
 
-  test('SYNC-162 (c) / H-1901 (390): a short drag moves the notice and springs back; the entrance does not replay, and OK still plays the normal exit', async ({ page, context }) => {
+  test('SYNC-162 (c) / AC 146, AC 147 / H-1901 (390): a short drag moves the notice and springs back; the entrance does not replay, and OK still plays the normal exit', async ({ page, context }) => {
     await blockFirebase(context);
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     const w = (await notice.boundingBox())!.width;
@@ -366,7 +366,7 @@ test.describe('phones (touch)', () => {
     expect((await seen()).animations).toEqual([expect.stringMatching(/^(notice-out|_mat-snack-bar-exit)$/)]);
   });
 
-  test('SYNC-162 (c) / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {
+  test('SYNC-162 (c) / AC 146, AC 148 / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {
     await blockFirebase(context);
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     await notice.getByRole('button', { name: 'OK' }).tap();
@@ -407,7 +407,7 @@ test.describe('phones (touch)', () => {
     await expect(dialog.getByRole('button', { name: 'Hide from friends' })).toBeVisible();
   });
 
-  test('SYNC-162 (c) / H-1901 (390, reduced motion): the notice follows the finger; it returns and leaves at once, with nothing in between', async ({ page, context }) => {
+  test('SYNC-162 (c) / AC 149 / H-1901 (390, reduced motion): the notice follows the finger; it returns and leaves at once, with nothing in between', async ({ page, context }) => {
     await blockFirebase(context);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
@@ -439,7 +439,7 @@ test.describe('phones (touch)', () => {
     { width: 1024, height: 800 },
     { width: 1440, height: 900 },
   ]) {
-    test(`SYNC-162 (c) / AC 112, AC 113 (${vp.width}): a touch drag of 60 % does nothing; OK (44 x 44, named OK) closes it with Enter`, async ({ page, context }) => {
+    test(`SYNC-162 (c) / AC 112, AC 113, AC 149 (${vp.width}): a touch drag of 60 % does nothing; OK (44 x 44, named OK) closes it with Enter`, async ({ page, context }) => {
       await blockFirebase(context);
       const notice = await collectionWithNotice(page, vp);
       const w = (await notice.boundingBox())!.width;

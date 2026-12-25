@@ -383,7 +383,7 @@ describe('H-680 notice buttons and swipe', () => {
       expect(container()!.style.transform).toBe('translateX(50px)');
     });
 
-    it.each(['OK', 'Undo'])('SYNC-162 (c): a slow drag from %s and back to the start presses nothing; the next real tap does', async (label) => {
+    it.each(['OK', 'Undo'])('SYNC-162 (c) / AC 148: a slow drag from %s and back to the start presses nothing; the next real tap does', async (label) => {
       const { dismissed, run, button } = await openedWithEntrance(label);
       await thereAndBack(button);
       touchClick(button);
@@ -396,7 +396,7 @@ describe('H-680 notice buttons and swipe', () => {
       expect(run).toHaveBeenCalledTimes(label === 'Undo' ? 1 : 0);
     });
 
-    it('SYNC-162 (c): right after a drag back, a keyboard or screen reader click still runs the action', async () => {
+    it('SYNC-162 (c) / AC 148, AC 149: right after a drag back, a keyboard or screen reader click still runs the action', async () => {
       const { run, button } = await openedWithEntrance('Undo');
       await thereAndBack(button);
       button.click();
