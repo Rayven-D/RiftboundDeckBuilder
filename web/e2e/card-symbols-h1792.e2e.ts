@@ -149,10 +149,13 @@ for (const percent of [100, 200]) {
     for (const t of tags) within(t.off, 0, `${t.name}: tag on the middle of the capitals`);
     // Joined tags, on one line: the second one's notch (0.7em deep) follows the first one's point, 2 px apart.
     const joined = await rules.locator('app-card-text').evaluate((el) => {
-      (el as HTMLElement).style.whiteSpace = 'nowrap';
+      // The hidden space between joined tags may break the line on purpose, so it needs its own nowrap.
+      const oneLine = [el, ...el.querySelectorAll('.join')] as HTMLElement[];
+      for (const e of oneLine) e.style.whiteSpace = 'nowrap';
       const first = el.querySelector('app-keyword-tag.joined.point')!;
       const second = el.querySelector('app-keyword-tag.after')!;
       const [a, b] = [first.getBoundingClientRect(), second.getBoundingClientRect()];
+      for (const e of oneLine) e.style.whiteSpace = '';
       return { gap: b.left - a.right + 0.7 * parseFloat(getComputedStyle(first).fontSize), down: b.top - a.top };
     });
     within(joined.gap, 2, 'joined tags: gap');
