@@ -3,7 +3,7 @@ tags: [loop, validation]
 ---
 # Validator Ledger
 
-One line per validation, appended by `/validate` (Step 3). [[Validator Lessons]] is learned from
+One line per validation, appended by `/validate` (Step 4). [[Validator Lessons]] is learned from
 the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 
 | Date | Item | Owner | Model | Verdict | Try | Categories | Lessons hit |
