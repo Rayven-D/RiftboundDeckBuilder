@@ -13,11 +13,11 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 |---|---|---|---|---|
 | SPEC-001 | [[Card Data Model]] | 0.11.0 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
-| SPEC-003 | [[Collection Import]] | 0.42 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
+| SPEC-003 | [[Collection Import]] | 0.43 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.2 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.50 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.40 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
-| SPEC-007 | [[My Collection]] | 0.52 | review | [[Physical Copies Across Decks]], [[Collection]] |
+| SPEC-007 | [[My Collection]] | 0.53 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.45 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
@@ -26,7 +26,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.9.1 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.12 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
-| SPEC-016 | [[Wishlist]] | 0.3.2 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
+| SPEC-016 | [[Wishlist]] | 0.3.3 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.2.3 | draft | [[UI Redesign Review 2026-12-01]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.3.5 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.26 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
