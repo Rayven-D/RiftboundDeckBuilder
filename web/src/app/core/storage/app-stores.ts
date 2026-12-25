@@ -160,6 +160,7 @@ export class AppStores {
         return cur().viewState;
       },
       holdsTestCards: () => cur().holdsTestCards(),
+      foldersUnreadable: () => cur().foldersUnreadable(),
       get raw() {
         return cur().raw;
       },

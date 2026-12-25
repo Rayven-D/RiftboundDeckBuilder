@@ -106,23 +106,37 @@ describe.skipIf(!ON_EMULATOR)('SPEC-021 sync against the Firestore emulator (H-1
     expect(list.updateTime?.isEqual(listBefore.updateTime!)).toBe(true);
   });
 
-  /** A newer build is synced, and `change` is made by hand after the run has read the documents and before it writes. */
-  async function switchedDuringRun(change: Record<string, unknown>) {
+  /** A newer build is synced, and `change` is made by hand in `target` after the run has read the documents and before it writes. */
+  async function switchedDuringRun(change: Record<string, unknown>, target = listRef()) {
     const d = deps(BUILD_2);
     let changed = 0;
     const get: typeof d.get = async (url, headers) => {
       if (url.endsWith('/groups')) {
-        await listRef().update(change);
+        await target.update(change);
         changed++;
       }
       return d.get(url, headers);
     };
     expect((await runPriceSync({ ...d, get })).status).toBe('written');
     expect(changed).toBe(1);
-    const list = await listRef().get();
-    expect(list.get('buildAt')).toBe('2026-12-21T20:05:10.000Z');
-    return list.get('enabled');
+    const doc = await target.get();
+    expect(doc.get('buildAt')).toBe('2026-12-21T20:05:10.000Z');
+    return doc.get('enabled');
   }
+
+  it('PRICE-100 (H-1766): a price switch changed during the run is kept, both ways, and the stand-in switch stays its own', async () => {
+    await ref().set({ ...SEED, enabled: true });
+    expect(await switchedDuringRun({ enabled: false }, ref())).toBe(false);
+    expect((await listRef().get()).get('enabled')).toBe(true);
+    await ref().set(SEED);
+    expect(await switchedDuringRun({ enabled: true }, ref())).toBe(true);
+  });
+
+  it('PRICE-100 (H-1766): the first run creates the price document switched on', async () => {
+    await ref().delete();
+    expect((await runPriceSync(deps(BUILD_2))).status).toBe('written');
+    expect((await ref().get()).get('enabled')).toBe(true);
+  });
 
   it('PRICE-142 AC 39: a stand-in switch changed during the run is kept, both ways', async () => {
     expect(await switchedDuringRun({ enabled: false })).toBe(false);

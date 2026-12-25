@@ -304,6 +304,35 @@ for (const [label, size, scheme] of [
     });
 
     if (!phone) {
+      test('COLL-142 (e), (f) / H-1747 (1440): browser Back with the Price panel open puts both handles back, and a key moves on from there', async ({ page, context }) => {
+        await start(page, context);
+        await page.goto('/collection?priceMin=0.1&priceMax=0.5');
+        await ready(page);
+        await page.locator('app-place-rail').getByRole('link', { name: /^Card Inbox/ }).click();
+        await expect(page).toHaveURL(/in=none/);
+        const panel = await openPriceFilter(page, false);
+        const low = panel.getByRole('slider', { name: 'Lowest price' });
+        const high = panel.getByRole('slider', { name: 'Highest price' });
+        const strip = (await panel.locator('.strip').boundingBox())!;
+        const y = strip.y + 22;
+        await page.mouse.click(stopX(strip, 9), y); // the nearest handle: the high one
+        await expect(high).toHaveValue('9');
+        await page.mouse.move(stopX(strip, 1), y);
+        await page.mouse.down();
+        await page.mouse.move(stopX(strip, 7), y, { steps: 6 });
+        await page.mouse.up();
+        await expect(low).toHaveValue('7');
+        await expect(page).toHaveURL(/priceMin=10&priceMax=50/);
+
+        await page.goBack();
+        await expect(page).toHaveURL(/\/collection\?priceMin=0\.1&priceMax=0\.5$/);
+        await expect(low).toHaveValue('1');
+        await expect(high).toHaveValue('3');
+        await high.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(high).toHaveAttribute('aria-valuetext', '$1.00');
+      });
+
       test('COLL-142 SPEC-007 AC 99, 102 (1440): the Price panel by mouse and keyboard', async ({ page, context }) => {
         await start(page, context);
         const errors = watchErrors(page);

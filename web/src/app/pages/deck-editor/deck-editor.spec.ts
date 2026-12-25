@@ -27,6 +27,8 @@ import { EDITOR_DEBOUNCE_MS } from './deck-editor';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 import type { CollectionCatalogView } from '../../core/decks';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 
@@ -75,6 +77,8 @@ interface Setup {
 
 let backend: MemoryBackend;
 let stores: BrowserStores;
+/** H-1776: another catalog arrives while the editor is open (the stand-in list was read). */
+let arrive: (catalog: CollectionCatalogView) => void;
 
 function breakpoints(width: Width) {
   const matches = (q: string) => (width === 'desktop' ? q.includes('min-width') : width === 'phone' ? q.includes('max-width') : false);
@@ -85,11 +89,16 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [kennen1()]) await stores.raw.decks.put(d);
-  const catalog = s.catalog ?? CATALOG;
+  let catalog = s.catalog ?? CATALOG;
+  const sourceChanged = new Subject<void>();
+  arrive = (next) => {
+    catalog = next;
+    sourceChanged.next();
+  };
   await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? {} }).collection);
   if (s.locks) await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: s.locks });
   const cardData: Partial<CardData> = {
-    sourceChanged: new Subject<void>(),
+    sourceChanged,
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => null,
@@ -190,6 +199,28 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(url()).toBe(`/decks/${ID}`);
     expect(snack()).toBeNull();
     expect(backend.get(`${STORAGE_KEYS.deckPrefix}${ID}`)).toBe(before);
+  });
+
+  it('PRICE-145, CARD-080, DECK-111 (H-1776): the stand-in list arrives while a deck is edited: the search finds SFD-R01; the unsaved cards, the search text and the focus stay, nothing is written', async () => {
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Runes', { runes: [['Fury Rune', 1]] })], catalog: REAL });
+    const before = await stored();
+    row(h, 'runes', FURY).querySelector<HTMLButtonElement>('button[aria-label="Add one Fury Rune"]')!.click();
+    const bar = searchBarIn(q(h, 'app-editor-search')!);
+    bar.text.set('SFD-R01');
+    await settle(h);
+    expect(q(h, `[data-result="${FURY}"]`)).toBeNull();
+    const field = q(h, 'app-editor-search input[type="search"]')!;
+    field.focus();
+    const line = row(h, 'runes', FURY);
+    arrive(withStandIns(REAL, listDoc()).view);
+    await settle(h);
+    expect(q(h, `[data-result="${FURY}"]`)).not.toBeNull();
+    expect(bar.text()).toBe('SFD-R01');
+    expect(document.activeElement).toBe(field);
+    expect(row(h, 'runes', FURY)).toBe(line);
+    expect(text(line.querySelector('.qty'))).toBe('2');
+    expect(text(q(h, '.unsaved'))).toBe('Unsaved');
+    expect(await stored()).toEqual(before);
   });
 
   it('SPEC-006 AC 44 (DECK-112, 117): a 4th copy is ×4, the verdict reads "Not legal in Standard", Save works with no extra step', async () => {

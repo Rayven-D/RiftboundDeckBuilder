@@ -6,6 +6,8 @@
 import { buildFriendView, readFriendViewInput, type FriendViewInput, type FriendViewSource } from '@shared/friend-view';
 import { computePlaces } from '../../core/copies/copies';
 import type { CollectionCatalogView } from '../../core/decks/types';
+import { withStandIns } from '../cards/stand-ins';
+import { FURY, R01, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import type { StoredCollection } from '../storage/records';
 import {
   addedToMyDecksText,
@@ -314,6 +316,23 @@ describe('SPEC-018 friend pages, browser helpers (H-860)', () => {
     // Brief §5.2: Ask for this card needs a copy not in a locked deck.
     expect(sendable(places, 'kennen', 'u')).toEqual({ count: 0, first: null, owned: 1 });
     expect(sendable(places, 'ion arc', 'OGN-012')).toMatchObject({ count: 3, first: 'OGN-012' });
+  });
+
+  it('SPEC-001 CARD-088, TRADE-004 (b) (H-1811): with the catalog, sendable copies under every id of the wanted printing count; `first` is a stored id, also for a foil copy; no other printing and no unassigned copy', () => {
+    const riotId = 'SFD-R01/221';
+    const cat = withStandIns(catalogWith({ ...riotPrinting(riotId, FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view;
+    const collection: StoredCollection = {
+      schemaVersion: 1,
+      updatedAt: '',
+      catalogVersion: '',
+      cards: { [FURY]: { quantity: 5, byPrinting: { [riotId]: 2, [R01]: 1, [RUNE]: 1 }, marks: { [riotId]: { f: 2 } } } },
+    };
+    const folders = { schemaVersion: 1 as const, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: ASOF };
+    const places = computePlaces({ collection, tags: { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} }, folders, decks: [], locks: { schemaVersion: 3, updatedAt: '', locks: [] }, catalog: cat });
+    expect(sendable(places, FURY, R01, cat)).toEqual({ count: 3, first: riotId, owned: 3 });
+    expect(sendable(places, FURY, RUNE, cat)).toEqual({ count: 1, first: RUNE, owned: 1 });
+    expect(sendable(places, FURY, null, cat).count).toBe(5); // an Any entry
+    expect(sendable(places, FURY, R01)).toEqual({ count: 1, first: R01, owned: 1 }); // without it: that id only (Ask)
   });
 
   it('SPEC-019 entry points (brief §7.8): Ask and Offer query parameters', () => {

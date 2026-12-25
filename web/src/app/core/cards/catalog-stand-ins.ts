@@ -53,6 +53,14 @@ export class CatalogStandIns {
     return this.made.view;
   }
 
+  /** PRICE-145 Early re-read: ids of a trade's lines that resolve to no printing (H-1776); the list keeps the limits. */
+  checkPrintings(lines: readonly { cardKey: string; copyKey: string }[]): void {
+    const view = this.made?.view;
+    if (!view || !this.list.mayReread()) return;
+    const unknown = lines.filter((l) => l.copyKey !== 'u' && !printingOf(view, l.cardKey, l.copyKey));
+    this.list.reread([...new Set(unknown.map((l) => l.copyKey))]);
+  }
+
   /** PRICE-145 Early re-read: stored printing ids of the collection and the wishlist that resolve to no printing. */
   private async rereadForStored(view: CollectionCatalogView): Promise<void> {
     if (!this.list.mayReread()) return;

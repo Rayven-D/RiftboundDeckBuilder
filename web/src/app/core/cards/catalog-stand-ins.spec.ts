@@ -2,7 +2,7 @@
  * SPEC-001 CARD-080, CARD-085, CARD-091, CARD-092, SPEC-021 PRICE-145, ACs 42 and 44 (H-1764): the catalog every page
  * reads holds the stand-ins of the list this browser has; when the list is read; and nothing without a list.
  */
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { R01, FURY, SNAPSHOT, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 import { PRICE_ENV } from '../prices/price-notice';
@@ -12,6 +12,7 @@ import { STAND_IN_READER } from '../prices/stand-in-reader';
 import { createBrowserStores } from '../storage/browser-stores';
 import { MemoryBackend } from '../storage/kv-backend';
 import { provideTestStores } from '../storage/testing/test-stores';
+import { SignInGate } from '../sync/sign-in-gate';
 import { SyncService } from '../sync/sync.service';
 import { provideOpenGate } from '../sync/testing/open-gate';
 import { CardData } from './card-data';
@@ -117,6 +118,50 @@ describe('SPEC-001 CARD-092, PRICE-143: without a usable list nothing changes (H
   });
 });
 
+describe('SPEC-021 PRICE-145: signing in on an open page (H-1826)', () => {
+  const signIn = async () => {
+    (TestBed.inject(SyncService).signedIn as unknown as WritableSignal<boolean>).set(true);
+    TestBed.inject(SignInGate).set('open');
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 20));
+    await TestBed.inject(StandInData).settled();
+  };
+
+  it('PRICE-145: with no list held: it is read once, and pages are told once, when it is there', async () => {
+    const { catalog, cardData } = setup({ signedOut: true });
+    const told = vi.fn();
+    cardData.sourceChanged.subscribe(told);
+    await catalog();
+    await signIn();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect((await catalog()).printings[R01].standIn).toBe(true);
+  });
+
+  it('PRICE-145: with a list held: pages are told once, without a read', async () => {
+    const { catalog, cardData } = setup({ signedOut: true, cache: { readAt: now - HOUR, doc: listDoc() } });
+    const told = vi.fn();
+    cardData.sourceChanged.subscribe(told);
+    await catalog();
+    await signIn();
+    expect(read).not.toHaveBeenCalled();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect((await catalog()).printings[R01].standIn).toBe(true);
+  });
+
+  it('PRICE-145: no page asked for the cards yet, or there is no list: nobody is told', async () => {
+    const a = setup({ signedOut: true, cache: { readAt: now - HOUR, doc: listDoc() } });
+    const told = vi.fn();
+    a.cardData.sourceChanged.subscribe(told);
+    await signIn();
+    const b = setup({ signedOut: true, cache: { readAt: now, doc: null } });
+    b.cardData.sourceChanged.subscribe(told);
+    await b.catalog();
+    await signIn();
+    expect(told).not.toHaveBeenCalled();
+  });
+});
+
 describe('SPEC-021 PRICE-145: the early re-read from stored ids (H-1764)', () => {
   const owned = (id: string) => ({ schemaVersion: 1 as const, updatedAt: '2026-12-24T10:00:00.000Z', catalogVersion: 'x', cards: { [FURY]: { quantity: 1, byPrinting: { [id]: 1 } } } });
   /** Loads the catalog and lets the check of the stored ids and any read end. */
@@ -136,6 +181,42 @@ describe('SPEC-021 PRICE-145: the early re-read from stored ids (H-1764)', () =>
     expect((await catalog()).printings[R01].standIn).toBe(true);
     now += 10 * MIN;
     await look(catalog);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  /** What a trade page does with its lines once the catalog is there. */
+  const lookAtTrade = async (o: ReturnType<typeof setup>, ...copyKeys: string[]) => {
+    await look(o.catalog);
+    o.cardData.checkPrintings(copyKeys.map((copyKey) => ({ cardKey: FURY, copyKey })));
+    await new Promise((r) => setTimeout(r, 20));
+    await TestBed.inject(StandInData).settled();
+  };
+
+  it('PRICE-145 (H-1776): an unknown id in a trade makes one read, pages are told and then know it; an id that never resolves makes one read per 24 hours', async () => {
+    const { [R01]: _r01, ...without } = listDoc().s;
+    void _r01;
+    const o = setup({ cache: { readAt: now - 6 * MIN, doc: listDoc({ s: without }) } });
+    const told = vi.fn();
+    o.cardData.sourceChanged.subscribe(told);
+    await lookAtTrade(o, R01, 'SFD-R77');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect((await o.catalog()).printings[R01].standIn).toBe(true);
+    now += 10 * MIN;
+    await lookAtTrade(o, R01, 'SFD-R77');
+    expect(read).toHaveBeenCalledTimes(1);
+    await lookAtTrade(o, 'SFD-R78'); // another id has its own try
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('PRICE-145 (H-1776): a trade makes no read within 5 minutes of the last one, for ids that resolve, or for copies with no printing', async () => {
+    const o = setup({ cache: { readAt: now - 4 * MIN, doc: listDoc() } });
+    await lookAtTrade(o, 'SFD-R77');
+    expect(read).not.toHaveBeenCalled();
+    now += 2 * MIN;
+    await lookAtTrade(o, R01, 'OGN-007/298', 'u');
+    expect(read).not.toHaveBeenCalled();
+    await lookAtTrade(o, 'SFD-R77');
     expect(read).toHaveBeenCalledTimes(1);
   });
 

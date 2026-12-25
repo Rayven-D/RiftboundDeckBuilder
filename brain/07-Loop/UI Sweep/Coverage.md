@@ -493,7 +493,7 @@ Note: the Collection Add menu "Search for a card" (SEARCH-065) is a Collection d
 | Page "Add cards" button, title row (outlined, `add` icon; icon-only on phones, aria-label "Add cards") | default, hover, focus, keyboard, phone icon-only, escape, offline | WISH-004 (a), WISH-021; hidden in empty and loading states |
 | Empty-state filled "Add cards" | default, focus, keyboard | WISH-080: "Your wishlist is empty" / "Add cards you're looking for, or add a deck's missing cards from the deck page." |
 | Deck detail Missing "Add to wishlist" (`bookmark_add`, aria-label "Add missing cards to wishlist"): one click, adds each card's shortfall; sums across decks, never twice for one deck | default, hover, focus, keyboard, disabled (aria-disabled, focusable, press shows reason), undo, signed out, long text, friend's deck, desktop and phone | OWN-152, WISH-050..056. "Added <n> copies of <m> cards to your wishlist." + Undo 10 s; info notice when nothing to add; blocked: "Your wishlist couldn't be read." / "Card data couldn't load, so cards can't be added right now."; partial Undo "Undid part of it: some cards had changed since." |
-| Collection import commit (count-down) | default, undo | WISH-070..076: "3 cards left your wishlist: you have them now." (singular "1 card left ... you have it now.") |
+| Collection import commit (count-down) | default, undo | WISH-070..076: "3 cards removed: you have them now." (singular "1 card removed: you have it now.") |
 
 ### Signed-out gate `/wishlist`
 | Element | Scenarios to test | Requirements / source |
@@ -571,7 +571,7 @@ Note: the Collection Add menu "Search for a card" (SEARCH-065) is a Collection d
 ## Friends and trades
 key: friends
 status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-25 @ 734941f1 ([[Sweep 2026-12-25]])
 Routes: `/friends`, `/friends/trades`, `/friends/trades/new`, `/friends/trades/:tradeId`, `/friends/trades/:tradeId/counter`, `/friends/:uid/collection`, `/friends/:uid/decks`, `/friends/:uid/decks/:deckId`, `/friends/:uid/wishlist`
 Specs: [[Friends and Visibility]] (SPEC-018), [[Trades]] (SPEC-019), [[Accounts and Sync]] (unique usernames, trade notices)
 Briefs: [[Brief H-830 Friends and Trades]], [[Critique Friends and Trades 2026-12-06]], [[Friends Page Build H-832]], [[Friend Pages Build H-860]], [[Trade Screens Build H-834]]
@@ -678,6 +678,15 @@ Strings live in `FRIENDS_TEXT`, `FRIEND_TEXT`, `TRADE_TEXT` (quoted below). Acco
 | Element | Scenarios to test | Requirements / source |
 |---|---|---|
 | Add friend dialog · client errors "Enter a username." and "Use letters, numbers, spaces and . _ - ' only. No emoji."; counter turns red past 20 (26 / 20) | error, long text | sweep 2026-12-13 |
+
+### Added by sweep 2026-12-25
+| Element | Scenarios to test | Requirements / source |
+|---|---|---|
+| Friend row and name (not a button) | tap, click: opens the friend | Brief H-830 §4.1 |
+| `/friends` and `/friends/trades` with the server unreachable while online | must not say "No friends yet." / "No trades yet" | Brief H-830 §9 |
+| Card pictures in the trade editor and trade page | tap, keyboard (nothing opens today) | (open) |
+| Trade cancelled by the friend while open | banner, status chip, disabled buttons | TRADE-115 |
+| Card details from a friend's Collection, deck and Wishlist | next, previous, Ask for this card, focus return | FRND-071 |
 | Global trade banner "<f> sent you a trade." + View trades + dismiss (all routes) | default, dismiss, phone target, shown on the trade itself | sweep 2026-12-13 |
 | Signed-out panel on `/friends/*` ("Sign in or create an account to start keeping track of your collections and decks") | signed out, deep link | sweep 2026-12-13 |
 | Trade editor bar · Cancel hidden at 390 by design (back link only) | phone-only | sweep 2026-12-13 |

@@ -8,6 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { sameAsId } from '../../core/decks/printing-of';
 import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
 import { pageTitle } from '../../core/page-title';
 import { FriendsService } from '../../core/friends/friends.service';
@@ -244,7 +245,14 @@ export class TradeEditorPage {
         const q = this.tradeQuery();
         if (q.printing && !this.cards.places()) return;
         const places = this.cards.places();
-        const d = prefillFromQuery(q, places ? myCopyKeys(places, q.card ?? '') : [], (c) => myCounts(places, q.card ?? '', c).available);
+        const card = q.card ?? '';
+        const id = (c: string) => sameAsId(this.cards.catalog(), card, c);
+        const d = prefillFromQuery(
+          q,
+          places ? myCopyKeys(places, card) : [],
+          (c) => myCounts(places, card, c).available,
+          (c) => id(c) === id(q.printing ?? ''),
+        );
         untracked(() => this.begin(d, null));
         return;
       }
@@ -260,6 +268,11 @@ export class TradeEditorPage {
         return;
       }
       untracked(() => this.begin(d, { give: [...d.give], get: [...d.get] }));
+    });
+    // PRICE-145 (H-1776): an unknown printing on the trade may cause the early re-read of the stand-in list.
+    effect(() => {
+      const d = this.draft();
+      this.cards.checkPrintings([...d.give, ...d.get]);
     });
     effect(() => this.title.setTitle(pageTitle(this.mode() === 'counter' ? 'Counter-offer' : TRADE_TEXT.newTrade)));
     // Browser leave (reload, close): the native prompt while there are unsent changes (TRADE-017).

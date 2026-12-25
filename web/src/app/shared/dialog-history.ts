@@ -137,6 +137,18 @@ function listen(): void {
   addEventListener('popstate', onPopState);
 }
 
+/**
+ * H-1822: call it from a dialog's `afterClosed` before writing to the address bar. Resolves once the closed dialog's
+ * entry is off the stack and the router has seen that. An address written earlier is lost: `history.back()` lands on the
+ * page's old address and the router goes there with a navigation of its own, which also ends a running view transition.
+ */
+export async function dialogEntryRemoved(): Promise<void> {
+  const task = () => new Promise<void>((r) => setTimeout(r, 0));
+  await task(); // `release` runs in a task of its own after `afterClosed`
+  if (cleanups > 0) await new Promise<void>((r) => waiting.push(r));
+  await task(); // the router handles the popstate in a task of its own
+}
+
 /** Test hook: forget all state (each test starts with a fresh history in jsdom only if it says so). */
 export function resetDialogHistory(): void {
   stack.length = 0;

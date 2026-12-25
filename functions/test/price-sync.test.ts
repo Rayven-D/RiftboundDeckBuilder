@@ -188,6 +188,9 @@ describe('SPEC-021 sync: the written document and the run log (PRICE-002, PRICE-
     expect((await writtenRun({ buildAt: BUILD_1, enabled: false })).r.writes[0].enabled).toBe(false);
     expect((await writtenRun({ buildAt: BUILD_1, enabled: true })).r.writes[0].enabled).toBe(true);
     expect((await writtenRun(null)).r.writes[0].enabled).toBe(true);
+    expect((await writtenRun({ buildAt: BUILD_1, enabled: undefined })).r.writes[0].enabled).toBe(true);
+    // A switch typed by hand as text is not turned back on either (H-1766).
+    expect((await writtenRun({ buildAt: BUILD_1, enabled: 'false' })).r.writes[0].enabled).toBe('false');
   });
 });
 

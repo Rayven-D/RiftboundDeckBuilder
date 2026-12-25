@@ -93,13 +93,19 @@ For the release with foil and promo marks per place (H-1521, H-1559) and TCGplay
 
 ### Deploy for the stand-in list (H-1763, H-1764; checked against dev 5222a9dc, 2026-12-25)
 The table above was written for the release with marks and prices. For the stand-in list its order still holds, with these differences:
-- **First compare what is live with `main`:** the rules, the functions list and the source of `syncTcgPrices`. If anything differs, stop and find out why. Not done yet on 2026-12-25.
+- **First compare what is live with `main`:** the rules, the functions list and the source of `syncTcgPrices`. If anything differs, stop and find out why.
 - **Steps 1 and 2 (indexes):** nothing to do; `firestore.indexes.json` is the same on `main` and `dev`.
 - **Step 3 (rules):** as in the table. The only new access is reading `prices/standins` when signed in.
 - **Step 4 (functions):** only `firebase deploy --only functions:syncTcgPrices --project riftbound-deckbuilder`. No other function changes against `main`, so this holds only when the live functions match `main`.
 - **Step 5 (first run):** also check that `prices/standins` exists with `enabled: true`. To switch stand-ins off, set `enabled: false` there; browsers follow within 24 hours.
 - **Before `sync-test`:** steps 3 to 5 come first here too. Until the release, today's public app shows a stand-in someone added on `sync-test` as "Printing no longer found" (read in the code, not tried); the copy stays saved.
 - Each deploy needs RJ's OK, and so does the push to `sync-test`.
+- **Compared before the deploy, 2026-12-25 (by the Session Orchestrator):** it matched, with one part checked only indirectly.
+  - Rules: the live text was identical to `firestore.rules` on `main`; read back after the deploy, identical to dev 5222a9dc.
+  - Functions: all 15 expected ones were active (2nd gen, `us-south1`, `nodejs22`). After the deploy only `syncTcgPrices` had a new version.
+  - The live source of `syncTcgPrices` was **not** compared line by line. The evidence: its last deploy was 2026-12-23 04:20 UTC, two minutes after 26b210bf was committed, and its runs on 2026-12-23 and 2026-12-24 had no errors.
+  - `prices/standins` didn't exist yet.
+- **Status 2026-12-25:** steps 3 and 4 done from dev 5222a9dc with RJ's OK (rules 14:33 UTC, `syncTcgPrices` 14:44 UTC, after the 10 minutes' wait). No "Force run". Step 5, the first run at 21:00 UTC, is not checked yet.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.

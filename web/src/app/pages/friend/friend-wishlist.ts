@@ -355,7 +355,7 @@ export class FriendWishlist {
       const e = v.entry;
       const name = entryName(v);
       const owned = ownedByYou(e, collection, catalog);
-      const s = sendable(places, e.cardKey, e.anyPrinting ? null : e.printingId);
+      const s = sendable(places, e.cardKey, e.anyPrinting ? null : e.printingId, catalog);
       const count = Math.min(e.want, s.count);
       return {
         view: v,

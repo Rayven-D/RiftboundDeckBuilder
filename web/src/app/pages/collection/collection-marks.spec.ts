@@ -12,7 +12,7 @@ import { Copies } from '../../core/copies/copies.service';
 import { StandInData } from '../../core/prices/stand-in-data';
 import { STAND_IN_READER } from '../../core/prices/stand-in-reader';
 import type { PlayableCard, Printing } from '../../core/decks/types';
-import { ION, ION_CATALOG, JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { ION, ION_CATALOG, JINX, KENNEN, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { ALT, P, clearOverlays, markPage as page } from './testing/mark-page';
 
 const LIST = (...promo: string[]) => ({ schemaVersion: 1, enabled: true, s: {}, was: {}, promo });
@@ -98,6 +98,75 @@ describe('CollectionPage: which tiles show the mark controls (H-1765)', () => {
     await t.close();
     await t.open(BASE);
     expect(t.reads('promo')).toBeNull();
+  });
+});
+
+describe('CollectionPage: the mark counts while a deleted deck can be undone (H-1778)', () => {
+  // 7 OGN-012: Jinx (deleted) 2, 1 foil and promo; Kennen 2, 1 foil; Main binder 2, 1 promo; Card Inbox 1, unmarked.
+  const jinx = { ...ionDeck(JINX, 'Jinx Aggro', 2, { [ION]: { [P]: 2 } }), copyMarks: { [ION]: { [P]: { fp: 1 } } } };
+  const kennen = { ...ionDeck(KENNEN, 'Kennen Tempo', 2, { [ION]: { [P]: 2 } }), copyMarks: { [ION]: { [P]: { f: 1 } } } };
+  /** The page as it is after Jinx was deleted, its Undo still open. */
+  async function deleted(url: string) {
+    const t = await markPage({
+      card: { quantity: 7, byPrinting: { [P]: 7 }, marks: { [P]: { f: 1, p: 1, fp: 1 } } },
+      folders: { ...ionFolders({ [MAIN_BINDER]: { [ION]: { [P]: 2 } } }), placementMarks: { [MAIN_BINDER]: { [ION]: { [P]: { p: 1 } } } } },
+      decks: [kennen],
+      url,
+      providers: listed(P),
+    });
+    TestBed.inject(Copies).holdDeleted(jinx);
+    const counts = async () => {
+      await t.open(BASE);
+      const r = [t.reads('foil'), t.reads('promo')];
+      await t.close();
+      return r;
+    };
+    /** What Deck detail's Undo does. */
+    const undo = async () => {
+      await t.stores.decks.create(jinx);
+      TestBed.inject(Copies).releaseDeleted(JINX);
+      await t.settle();
+    };
+    return { ...t, counts, undo };
+  }
+
+  it('COLL-139 (c), COLL-144 (c) / IMP-083 (m2): In decks counts and marks only the other decks\' copies; the deleted deck comes back as it was', async () => {
+    const t = await deleted('/collection?in=decks');
+    expect(await t.counts()).toEqual(['1 of 2', '0 of 2']);
+    await t.open(BASE);
+    t.press('promo', 1);
+    await t.settle();
+    expect([t.reads('foil'), t.reads('promo')]).toEqual(['1 of 2', '1 of 2']);
+    expect((await t.stores.decks.get(KENNEN))!.copyMarks).toEqual({ [ION]: { [P]: { f: 1, p: 1 } } });
+    expect(await t.marks()).toEqual({ [P]: { f: 1, p: 2, fp: 1 } });
+    await t.close();
+    await t.undo();
+    expect(await t.counts()).toEqual(['2 of 4', '2 of 4']);
+    expect((await t.stores.decks.get(JINX))!.copyMarks).toEqual(jinx.copyMarks);
+  });
+
+  it('COLL-139 (c), COLL-144 (c) / IMP-083 (m2): a folder counts its own copies, and + marks one there', async () => {
+    const t = await deleted(`/collection?in=${MAIN_BINDER}`);
+    expect(await t.counts()).toEqual(['0 of 2', '1 of 2']);
+    await t.open(BASE);
+    t.press('promo', 1);
+    await t.settle();
+    expect([t.reads('foil'), t.reads('promo')]).toEqual(['0 of 2', '2 of 2']);
+    expect((await t.stores.folders.load())!.placementMarks).toEqual({ [MAIN_BINDER]: { [ION]: { [P]: { p: 2 } } } });
+    expect(await t.marks()).toEqual({ [P]: { f: 1, p: 2, fp: 1 } });
+  });
+
+  it.each([
+    ['Master collection', '', ['1 of 5', '1 of 5'], ['2 of 7', '2 of 7']],
+    ['Card Inbox', '?in=none', ['0 of 1', '0 of 1'], ['0 of 1', '0 of 1']],
+    ['In decks', '?in=decks', ['1 of 2', '0 of 2'], ['2 of 4', '1 of 4']],
+    ['a folder', `?in=${MAIN_BINDER}`, ['0 of 2', '1 of 2'], ['0 of 2', '1 of 2']],
+  ])('COLL-139 (c), COLL-143 (c) / IMP-083 (m2): after Undo the deck\'s copies count again, in %s', async (_, query, during, after) => {
+    const t = await deleted(`/collection${query}`);
+    expect(await t.counts()).toEqual(during);
+    await t.undo();
+    expect(await t.counts()).toEqual(after);
+    expect(await t.marks()).toEqual({ [P]: { f: 1, p: 1, fp: 1 } });
   });
 });
 
