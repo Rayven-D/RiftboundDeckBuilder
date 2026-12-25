@@ -11,9 +11,9 @@
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
 import { displayName } from '../../core/cards/display-names';
-import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
+import { type CopyMarks, MARK_KINDS, type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
-import { codedPrintings } from '../../core/decks/printing-of';
+import { codedPrintings, sameAsId } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
@@ -518,11 +518,66 @@ export function addToCollection(
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 
-/** IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before). */
-export function replaceCollection(imp: ResolvedCollectionImport, updatedAt: string): StoredCollection {
+/**
+ * IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before).
+ * With `before` and `catalog`, copies stay under the ids the user already has for the same printing (IMP-055).
+ */
+export function replaceCollection(
+  imp: ResolvedCollectionImport,
+  updatedAt: string,
+  before: StoredCollection | null = null,
+  catalog: CollectionCatalogView | null = null,
+): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(imp.cards)) cards[k] = cloneCard(c);
+  for (const [k, c] of Object.entries(imp.cards)) cards[k] = keepHeldIds(k, cloneCard(c), before?.cards[k], catalog);
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
+}
+
+/**
+ * IMP-055, CARD-088: a file names a printing by Riot's id, but the user's copies (and their folders, decks and tags) can
+ * be stored under a stand-in id of that printing. Each held id keeps up to the copies it has now; the rest go under the
+ * imported id. The copies per printing and the file's marks per kind stay the same.
+ */
+function keepHeldIds(cardKey: CardKey, c: CollectionCard, held: CollectionCard | undefined, catalog: CollectionCatalogView | null): CollectionCard {
+  const rest = new Map(Object.entries(c.byPrinting));
+  const left = new Map(Object.entries(held?.byPrinting ?? {}));
+  const parts: { from: PrintingId; id: PrintingId; n: number }[] = [];
+  const keep = (from: PrintingId, id: PrintingId) => {
+    const n = Math.min(rest.get(from) ?? 0, left.get(id) ?? 0);
+    if (n < 1) return;
+    parts.push({ from, id, n });
+    rest.set(from, rest.get(from)! - n);
+    left.set(id, left.get(id)! - n);
+  };
+  for (const from of rest.keys()) keep(from, from);
+  for (const from of rest.keys()) {
+    const same = sameAsId(catalog, cardKey, from);
+    for (const id of left.keys()) if (id !== from && sameAsId(catalog, cardKey, id) === same) keep(from, id);
+  }
+  if (parts.every((p) => p.id === p.from)) return c;
+  for (const [from, n] of rest) if (n > 0) parts.push({ from, id: from, n });
+
+  const byPrinting: Record<PrintingId, number> = {};
+  for (const p of parts) byPrinting[p.id] = (byPrinting[p.id] ?? 0) + p.n;
+  let marks: CopyMarks | undefined;
+  for (const [from, counts] of Object.entries(c.marks ?? {})) {
+    const own = parts.filter((p) => p.from === from).map((p) => ({ id: p.id, room: p.n }));
+    if (!own.length) own.push({ id: from, room: Infinity }); // the unassigned copies (`u`)
+    const want = { ...counts };
+    // First where that id has copies of the kind now, then anywhere.
+    for (const limit of [(id: string, k: MarkKind) => held?.marks?.[id]?.[k] ?? 0, () => Infinity]) {
+      for (const k of MARK_KINDS) {
+        for (const p of own) {
+          const n = Math.min(want[k] ?? 0, p.room, limit(p.id, k));
+          if (n < 1) continue;
+          marks = addMark(marks, p.id, k, n);
+          want[k] = want[k]! - n;
+          p.room -= n;
+        }
+      }
+    }
+  }
+  return { quantity: c.quantity, byPrinting, ...(marks ? { marks } : {}) };
 }
 
 export interface ReplaceChanges {

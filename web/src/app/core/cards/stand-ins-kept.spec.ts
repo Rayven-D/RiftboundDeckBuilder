@@ -232,7 +232,7 @@ describe('SPEC-003 IMP-055: exporting and importing owned stand-ins (H-1764)', (
   const reread = async (o: Open) => {
     const out = exportCollectionCsv((await viewOf(o)).ownership);
     const file = await readImportFile(new File([out.csv], 'owned.csv', { type: 'text/csv' }));
-    return { out, imp: resolveCollectionImport(parseCardText(file.text), o.catalog) };
+    return { out, file, imp: resolveCollectionImport(parseCardText(file.text), o.catalog) };
   };
 
   it('IMP-055, CARD-089: with the list, export and Replace give the same printings', async () => {
@@ -243,6 +243,30 @@ describe('SPEC-003 IMP-055: exporting and importing owned stand-ins (H-1764)', (
     const after = replaceCollection(imp, AT);
     expect(after.cards[FURY].byPrinting).toEqual({ [RUNE]: 2, [R01]: 3 });
     expect(after.cards[JARVAN].byPrinting).toEqual({ [JARVAN_ID]: 1 });
+  });
+
+  it('IMP-049, IMP-055, CARD-088: Riot has since added SFD-R01/221: export and Replace keep the copies under SFD-R01, in their folder and deck, with their tag', async () => {
+    const o = await open(listDoc(), snapshotWith({ ...riotPrinting('SFD-R01/221', FURY, RUNE), collectorNumber: 'R01' }));
+    const { file, imp } = await reread(o);
+    expect(imp.cards[FURY].byPrinting).toEqual({ [RUNE]: 2, 'SFD-R01/221': 3 });
+    const importer = TestBed.inject(CollectionImport);
+    const p = await importer.prepare(parseCardText(file.text));
+    if (p.status !== 'ok') throw new Error('prepare failed');
+    const out = importer.commit(p, 'replace');
+    const replace = await vi.waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      const b = [...document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')].find((x) => x.textContent?.trim() === 'Replace');
+      if (!b) throw new Error('no Replace button');
+      return b;
+    });
+    expect(document.querySelector('mat-dialog-container')!.textContent).not.toContain('Where should the rest come from?');
+    replace.click();
+    expect(await out).toEqual({ status: 'written' });
+    const s = newStores().raw;
+    expect((await s.collection.load())!.cards[FURY].byPrinting).toEqual({ [RUNE]: 2, [R01]: 3 });
+    expect((await s.folders.load())!.placements[MAIN_BINDER][FURY]).toEqual({ [R01]: 1 });
+    expect((await s.decks.get(JINX))!.copies![FURY]).toEqual({ [R01]: 1 });
+    expect((await s.tags.load())!.assignments[`p:${R01}`]).toEqual([TAG]);
   });
 
   for (const [name, list] of [['missing', null], ['switched off', listDoc({ enabled: false })]] as const)

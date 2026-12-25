@@ -5,8 +5,9 @@
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { exportCollectionCsv } from '../collection/export-csv';
 import { withStandIns } from '../cards/stand-ins';
-import { FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
+import { APHELIOS, FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import { NO_TAGS } from '../deck-detail/copies-fixtures';
+import type { CollectionCard, StoredCollection } from '../storage/records';
 import { replaceCollection, resolveCollectionImport } from './collection-commit';
 import { parseCardText, readImportFile } from './parse-card-list';
 
@@ -40,6 +41,49 @@ describe('SPEC-003 AC 83: special-set codes in an import (H-1769)', () => {
     expect(parseCardText('1 Gust t1s 001/005').entries[0].printing).toMatchObject({ collectorNumber: '001/005' });
     expect(resolve('1 Gust t1s 001/005').cards['gust'].byPrinting).toEqual({ 'T1S-001/005': 1 });
     expect(parseCardText('1 Gust T1X 001/005').entries[0]?.printing ?? null).toBeNull();
+  });
+});
+
+describe('SPEC-003 IMP-049, IMP-055: Replace keeps the ids held for the same printing (CARD-088)', () => {
+  const NEW = 'SFD-R01/221';
+  const LATER = withStandIns(catalogWith({ ...riotPrinting(NEW, FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view;
+  const AT = '2026-12-25T10:00:00.000Z';
+  const stored = (cardKey: string, card: CollectionCard): StoredCollection => ({ schemaVersion: 1, updatedAt: '2026-12-24T10:00:00.000Z', catalogVersion: '', cards: { [cardKey]: card } });
+  const imported = (cardKey: string, card: CollectionCard) => ({ ...resolve(''), cards: { [cardKey]: card } });
+  const after = (held: CollectionCard, file: CollectionCard, catalog: CollectionCatalogView | null = LATER) =>
+    replaceCollection(imported(FURY, file), AT, stored(FURY, held), catalog).cards[FURY];
+
+  it('IMP-055: 2 copies under SFD-R01 stay there; more than are held go under Riot’s id; fewer leave the held id', () => {
+    const held = { quantity: 4, byPrinting: { [R01]: 2, [RUNE]: 2 } };
+    expect(after(held, { quantity: 4, byPrinting: { [NEW]: 2, [RUNE]: 2 } })).toEqual(held);
+    expect(after(held, { quantity: 5, byPrinting: { [NEW]: 3, [RUNE]: 2 } })).toEqual({ quantity: 5, byPrinting: { [R01]: 2, [NEW]: 1, [RUNE]: 2 } });
+    expect(after(held, { quantity: 1, byPrinting: { [NEW]: 1 } })).toEqual({ quantity: 1, byPrinting: { [R01]: 1 } });
+  });
+
+  it('IMP-055: Riot’s id keeps its own copies first; another printing of the card never takes them', () => {
+    const file = { quantity: 5, byPrinting: { [NEW]: 5 } };
+    expect(after({ quantity: 3, byPrinting: { [R01]: 2, [NEW]: 1 } }, file)).toEqual({ quantity: 5, byPrinting: { [NEW]: 3, [R01]: 2 } });
+    expect(after({ quantity: 3, byPrinting: { [RUNE]: 3 } }, file)).toEqual(file);
+    // The list missing: the ids are not known to be one printing.
+    expect(after({ quantity: 2, byPrinting: { [R01]: 2 } }, file, REAL)).toEqual(file);
+  });
+
+  it('IMP-083 (f): the marks are the file’s, on the ids that had them where they fit; none is kept from before', () => {
+    const held = { quantity: 3, byPrinting: { [NEW]: 1, [R01]: 2 }, marks: { [R01]: { f: 1, p: 1 } } };
+    expect(after(held, { quantity: 3, byPrinting: { [NEW]: 3 }, marks: { [NEW]: { f: 1 } } })).toEqual({ quantity: 3, byPrinting: { [NEW]: 1, [R01]: 2 }, marks: { [R01]: { f: 1 } } });
+    expect(after(held, { quantity: 4, byPrinting: { [NEW]: 3 }, marks: { [NEW]: { f: 3 }, u: { p: 1 } } })).toEqual({
+      quantity: 4,
+      byPrinting: { [NEW]: 1, [R01]: 2 },
+      marks: { [NEW]: { f: 1 }, [R01]: { f: 2 }, u: { p: 1 } },
+    });
+  });
+
+  it('CARD-087 (d): an id Riot gave to another card stays the card’s own stored id', () => {
+    const id = 'RAD-179*/167';
+    const taken = withStandIns(catalogWith(riotPrinting(id, JARVAN, 'RAD-176/167')), listDoc()).view;
+    const held = { quantity: 1, byPrinting: { [id]: 1 } };
+    const file = { quantity: 1, byPrinting: { [`${id}!${APHELIOS}`]: 1 } };
+    expect(replaceCollection(imported(APHELIOS, file), AT, stored(APHELIOS, held), taken).cards[APHELIOS]).toEqual(held);
   });
 });
 
