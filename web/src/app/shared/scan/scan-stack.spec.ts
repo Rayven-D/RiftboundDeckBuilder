@@ -938,6 +938,7 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
 
     const on = (r: Decision) => {
       if (r.kind === 'idle') return;
+      if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
       epoch++;
       planner.added(null);
       if (r.kind === 'lock') added.push(r.lock.printing.code);
