@@ -342,6 +342,9 @@ for (const width of [320, 390])
   test(`DECK-155 (g) (${width}): the Deck sheet shows every Ahri by name, and closing it keeps the place in the list`, async ({ page }) => {
     await open(page, { width, height: width === 320 ? 640 : 844 });
     await chooseLegend(page);
+    await step(page, 'champion').click(); // without one the guide stops at 39 (DECK-158 (a))
+    await expect(heading(page)).toContainText('Chosen Champion');
+    await page.locator('app-editor-result .plus').first().click();
     await step(page, 'main').click();
     await expect(heading(page)).toContainText('Main Deck');
     await page.locator('.switch button', { hasText: 'All cards' }).click();
@@ -356,7 +359,7 @@ for (const width of [320, 390])
       expect(await names.count()).toBeGreaterThan(1);
       for (const n of await names.all()) expect(await n.evaluate((e) => [e.textContent, e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth])).toEqual([await n.textContent(), true]);
       expect(await sheet.evaluate((e) => Array.from(e.querySelectorAll('app-editor-row')).filter((r) => r.scrollWidth > r.clientWidth).length)).toBe(0);
-      if (close === 'button') await sheet.getByRole('button', { name: 'Close' }).click();
+      if (close === 'button') await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       else if (close === 'Escape') await page.keyboard.press('Escape');
       else await page.goBack();
       await expect(sheet).toHaveCount(0);
