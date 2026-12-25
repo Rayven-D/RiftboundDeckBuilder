@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatIsoDate } from '../../core/decks';
+import { catalogId, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { WISH_TEXT, printingLabelOf } from '../../core/wishlist/wishlist';
@@ -20,6 +21,7 @@ import {
   neededRowText,
   ownLead,
   ownRows,
+  printingChoice,
   printingOptions,
   wishBanLabel,
 } from './wishlist-page-view';
@@ -140,7 +142,7 @@ export class WishlistStepper {
     @if (v.cardName !== null) {
       <!-- WISH-033 (i) / PRICE-060 (H-1513, Brief H-1511 §2): the entry's printing's link chip (an Any entry: its default
            printing), on its own line under the name; a Printing change or a step updates it. -->
-      <app-card-price class="price" [cardName]="name()" [printingLabel]="v.printingLabel" [printingId]="v.entry.printingId" />
+      <app-card-price class="price" [cardName]="name()" [printingLabel]="v.printingLabel" [printingId]="priceId()" />
       <section class="section">
         <h3 [id]="ids + '-want'">Want</h3>
         <app-wishlist-stepper [want]="v.entry.want" [cardName]="name()" [announce]="announceWant()" (set)="want.emit($event)" (remove)="remove.emit()" />
@@ -151,11 +153,11 @@ export class WishlistStepper {
         <select
           class="select"
           [id]="ids + '-printing'"
-          [value]="v.entry.anyPrinting ? 'any' : v.entry.printingId"
+          [value]="chosen()"
           (change)="printing.emit($any($event.target).value)"
         >
           @for (o of options(); track o.value) {
-            <option [value]="o.value" [selected]="o.value === (v.entry.anyPrinting ? 'any' : v.entry.printingId)">{{ o.label }}</option>
+            <option [value]="o.value" [selected]="o.value === chosen()">{{ o.label }}</option>
           }
         </select>
         <!-- W4 (H-1423): no "Any printing counts." hint; the select already says "Any printing". -->
@@ -374,7 +376,12 @@ export class WishlistDetails {
   protected readonly lead = computed(() => ownLead(this.view()));
   protected readonly neededText = neededRowText;
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));
-  protected readonly printingMissing = computed(() => !this.catalog().printings[this.view().entry.printingId]);
+  /** SPEC-001 CARD-088, CARD-087 (d): the printing the entry's stored id reads as. */
+  private readonly printingShown = computed(() => printingOf(this.catalog(), this.view().entry.cardKey, this.view().entry.printingId));
+  protected readonly priceId = computed(() => catalogId(this.catalog(), this.view().entry.cardKey, this.view().entry.printingId));
+  protected readonly printingMissing = computed(() => !this.printingShown());
+  /** WISH-012 (H-1774): the select's value, the entry's own printing also when it is no longer offered. */
+  protected readonly chosen = computed(() => printingChoice(this.view(), this.catalog()));
   protected readonly options = computed(() => {
     const cat = this.catalog();
     return printingOptions(this.view(), cat, (id) => printingLabelOf(cat, id) ?? id);
@@ -384,8 +391,7 @@ export class WishlistDetails {
   private readonly loadedFull = signal<string | null>(null);
   private readonly urls = computed(() => {
     const cat = this.catalog();
-    const v = this.view();
-    const p = cat.printings[v.entry.printingId] ?? (this.card() ? cat.printings[this.card()!.defaultPrintingId] : undefined);
+    const p = this.printingShown() ?? (this.card() ? cat.printings[this.card()!.defaultPrintingId] : undefined);
     return { thumb: p?.art.thumbnailUrl ?? null, full: p?.art.fullUrl ?? null };
   });
   protected readonly artUrl = computed(() => {

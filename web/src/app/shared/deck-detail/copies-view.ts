@@ -50,7 +50,7 @@ export interface CopiesViewArgs {
 function keyLabel(card: OwnershipCard, copyKey: string): string {
   if (copyKey === 'u') return 'Printing not specified';
   const row = [...card.printingsOwned, ...card.excludedPrintings].find((r) => r.printingId === copyKey);
-  return row?.printingCode ?? copyKey;
+  return row?.printingCode ?? copyKey.split('!')[0]; // CARD-082: never the part from "!"
 }
 
 export function deckCardCopies(a: CopiesViewArgs): DeckCardCopiesView | null {

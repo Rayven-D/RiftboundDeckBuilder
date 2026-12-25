@@ -19,14 +19,19 @@ const FOIL_ONLY_KINDS: ReadonlySet<string> = new Set(['alt-art', 'overnumbered',
  * while prices are shown, PRICE-081, PRICE-100, PRICE-101) whose entry for `p` has a price: true when it has a Normal
  * price, false when it has only a Foil price. (2) Otherwise (no entry, an entry with neither price, no document) by
  * `variant.kind` (never `recordTypes`, LEGAL-018): false for `alt-art`, `overnumbered`, `special-alt` and `signature`,
- * true for every other kind. Never reads the document itself; evaluated on every call, no stored flag.
+ * true for every other kind; false too for a special set's stand-in, one with the promo flag and one with suffix `B`
+ * (`foilOnly`, v0.50). A stand-in's entry is in `doc` as any printing's (PRICE-144, `PriceData`). Never reads the
+ * document itself; evaluated on every call, no stored flag.
  */
-export function hasNonFoilVersion(p: { readonly printingId: string; readonly variant: { readonly kind: string } } | null | undefined, doc: TcgPriceDoc | null): boolean {
+export function hasNonFoilVersion(
+  p: { readonly printingId: string; readonly variant: { readonly kind: string }; readonly foilOnly?: boolean } | null | undefined,
+  doc: TcgPriceDoc | null,
+): boolean {
   if (!p) return false;
   const e = doc?.p[p.printingId];
   if (e?.n !== undefined) return true;
   if (e?.f !== undefined) return false;
-  return !FOIL_ONLY_KINDS.has(p.variant.kind);
+  return !p.foilOnly && !FOIL_ONLY_KINDS.has(p.variant.kind);
 }
 
 /**

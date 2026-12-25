@@ -8,6 +8,7 @@
  */
 import { displayName } from '../../core/cards/display-names';
 import type { FriendDeckView, FriendView, FriendWishlistEntry } from '@shared/friend-view';
+import { copiesOfPrinting } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { PlacesView } from '../../core/copies/types';
 import { initialHistory } from '../deck-history/history-shape';
@@ -212,12 +213,17 @@ export function friendViewToStores(view: FriendView): FriendStores {
 
 /**
  * FRND-056: X for one entry of a friend's wishlist, from the viewer's own collection: every copy of the card for an
- * Any printing entry, that printing's copies for a specific one (locked decks included).
+ * Any printing entry, that printing's copies for a specific one (locked decks included). With `catalog`, copies under an
+ * old and a new id of the printing add up (CARD-088).
  */
-export function ownedByYou(entry: Pick<FriendWishlistEntry, 'cardKey' | 'printingId' | 'anyPrinting'>, mine: StoredCollection | null): number {
+export function ownedByYou(
+  entry: Pick<FriendWishlistEntry, 'cardKey' | 'printingId' | 'anyPrinting'>,
+  mine: StoredCollection | null,
+  catalog: CollectionCatalogView | null = null,
+): number {
   const c = mine?.cards[entry.cardKey];
   if (!c) return 0;
-  return entry.anyPrinting ? c.quantity : (c.byPrinting[entry.printingId] ?? 0);
+  return entry.anyPrinting ? c.quantity : copiesOfPrinting(catalog, entry.cardKey, c.byPrinting, entry.printingId);
 }
 
 /**

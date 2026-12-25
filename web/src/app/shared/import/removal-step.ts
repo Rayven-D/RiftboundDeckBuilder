@@ -1,6 +1,7 @@
 import { displayName } from '../../core/cards/display-names';
 import type { CopyMove, PlaceRef, PlacesInput, RemovalChoice, RemovalPlan } from '../../core/copies';
 import { choiceComplete, removalMoves, samePlace, suggestedChoice } from '../../core/copies';
+import { printingOf } from '../../core/decks/printing-of';
 import { CARD_INBOX } from '../collection/places-view';
 import { printingCode, variantLabel } from '../collection/collection-view';
 import type { CardKey, CopyKey, DeckLock, UserDeck } from '../storage/records';
@@ -60,11 +61,11 @@ export interface RemovalStep {
   readonly continueLabel: string;
 }
 
-/** The printing label of a copy key, as Collection shows it ("OGN-012", "OGN-012a Showcase", "Printing not specified"). */
-export function copyKeyLabel(input: PlacesInput, ck: CopyKey): string {
+/** The printing label of a card's copy key, as Collection shows it ("OGN-012", "OGN-012a Showcase", "Printing not specified"). */
+export function copyKeyLabel(input: Pick<PlacesInput, 'catalog'>, cardKey: CardKey, ck: CopyKey): string {
   if (ck === 'u') return 'Printing not specified';
-  const p = input.catalog?.printings[ck];
-  if (!p) return ck;
+  const p = input.catalog ? printingOf(input.catalog, cardKey, ck) : undefined;
+  if (!p) return ck.split('!')[0]; // CARD-082: never the part from "!"
   const v = variantLabel(p);
   return v ? `${printingCode(p)} ${v}` : printingCode(p);
 }
@@ -87,9 +88,9 @@ export function removalStep(input: PlacesInput, plan: RemovalPlan, continueLabel
       cardKey: l.cardKey,
       copyKey: l.copyKey,
       toRemove: l.toRemove,
-      text: removalLineText(nameOf(l.cardKey), copyKeyLabel(input, l.copyKey), l.toRemove),
+      text: removalLineText(nameOf(l.cardKey), copyKeyLabel(input, l.cardKey, l.copyKey), l.toRemove),
       card: nameOf(l.cardKey),
-      printing: copyKeyLabel(input, l.copyKey),
+      printing: copyKeyLabel(input, l.cardKey, l.copyKey),
       chip: removalChipText(l.toRemove),
       rows: l.options.map((o) => ({
         place: o.place,

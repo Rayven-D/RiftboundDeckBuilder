@@ -135,6 +135,21 @@ export interface Printing {
    * has no media base (missing-image placeholder). `illustrationUrl` is the art-only image, stored but not shown.
    */
   art: { thumbnailUrl: string | null; fullUrl: string | null; illustrationUrl?: string | null; artist: string | null };
+  // H-1764 (CARD-084 to CARD-093, `shared/cards/stand-ins.ts`): only on printings joined from the stand-in list.
+  /** A stand-in: Riot has no such printing; its picture is a Riot printing's (`imagePrintingId`), so it has the CARD-086 label. */
+  standIn?: true;
+  imagePrintingId?: PrintingId;
+  /** CARD-090: shown where owned, never offered. */
+  gone?: true;
+  /** CARD-093: a special set's display name, and its rank after every Riot `setOrder`. */
+  setName?: string;
+  setRank?: number;
+  /** COLL-140 (2): foil only, whatever its kind. */
+  foilOnly?: true;
+  /** CARD-088: this id is only kept for stored copies and reads as the printing named here. */
+  aliasOf?: PrintingId;
+  /** CARD-091: it reads so because the list is off (the copy's own printing isn't known then). */
+  aliasOff?: true;
 }
 
 // ---- SPEC-002 v0.8 (ban data and the legality fields the deck tile reads; the engine is core/legality) ----
@@ -202,6 +217,8 @@ export interface CollectionCatalogView {
   sets: CardSet[];
   cards: Record<CardKey, PlayableCard>;
   printings: Record<PrintingId, Printing>;
+  /** H-1764: the snapshot's own catalog when this one also holds stand-ins (legality and the scanner read Riot only). */
+  riot?: CollectionCatalogView;
 }
 export interface DeckOwnershipInput {
   collection: StoredCollection;

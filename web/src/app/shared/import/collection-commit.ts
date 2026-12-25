@@ -11,8 +11,9 @@
  * The IMP-067 guard and IMP-068 compare names exactly, as those rows say.
  */
 import { displayName } from '../../core/cards/display-names';
-import { type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
+import { type CopyMarks, MARK_KINDS, type MarkKind, addMark, addMarks, copyMarks, markOf } from '@shared/marks';
 import { legendAliases, nameKey, nameLookup } from '../../core/cards/name-key';
+import { codedPrintings, sameAsId } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine } from '../collection/collection-view';
 import { collectorKey, makePrintingComparator } from '../collection/printing-sort';
@@ -153,7 +154,7 @@ export function printingLookup(
   catalog: CollectionCatalogView,
 ): (setCode: string, collectorNumber: string) => PrintingLookup {
   const byCollector = new Map<string, Printing[]>();
-  for (const p of Object.values(catalog.printings)) {
+  for (const p of codedPrintings(catalog)) {
     const k = `${p.setCode.toUpperCase()}\u0000${collectorKey(p.collectorNumber).key}`;
     const list = byCollector.get(k);
     if (list) list.push(p);
@@ -162,9 +163,14 @@ export function printingLookup(
   const compare = makePrintingComparator(catalog.sets);
   return (setCode, collectorNumber) => {
     const wanted = collectorKey(collectorNumber.replace(/\s*\/\s*/gu, '/'));
-    const matches = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
-    if (matches.length === 0) return { status: 'not-found' };
+    const all = byCollector.get(`${setCode.normalize('NFKC').trim().toUpperCase()}\u0000${wanted.key}`) ?? [];
+    if (all.length === 0) return { status: 'not-found' };
     const suffix = (p: Printing) => collectorKey(p.collectorNumber).suffix;
+    // CARD-089 (H-1764): Riot printings answer first; stand-ins answer for a suffix no Riot printing has, or where
+    // Riot has no printing of that number.
+    const riot = all.filter((p) => !p.standIn);
+    const own = wanted.suffix !== null && !riot.some((p) => suffix(p) === wanted.suffix) ? all.filter((p) => p.standIn && suffix(p) === wanted.suffix) : [];
+    const matches = own.length > 0 ? own : riot.length > 0 ? riot : all;
     // IMP-067 `VARIANT_UNMAPPED`: a suffix no printing has falls back to the base printing.
     const unmapped = wanted.suffix !== null && !matches.some((p) => suffix(p) === wanted.suffix);
     const rank = (p: Printing) =>
@@ -198,7 +204,8 @@ export function lookupHint(
   const altNumber = hint.altCollectorNumber ?? signedAlternative(number);
   if (altNumber && found.status === 'found' && found.variantUnmapped) {
     const alt = lookup(hint.setCode, altNumber);
-    if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
+    // Two cards' stand-ins can share the signed number (CARD-089 (b)): then the name decides, or the user picks.
+    if (alt.status === 'ambiguous' || (alt.status === 'found' && !alt.variantUnmapped)) found = alt;
   }
   return found;
 }
@@ -400,7 +407,11 @@ export function resolveCollectionImport(
     }
     if (found.status === 'ambiguous') {
       // IMP-067: a name that is exactly one of the code's cards settles it; otherwise the user picks.
-      const named = e.name ? found.choices.find((c) => c.cardKey === nameKey(e.name)) : undefined;
+      // The shown name counts as well (H-1412): "Jarvan IV, Exemplar of Demacia" on RAD 179*, as the export writes it.
+      const key = nameKey(e.name);
+      const named = e.name
+        ? (found.choices.find((c) => c.cardKey === key) ?? found.choices.find((c) => nameKey(nameOf(c.cardKey)) === key))
+        : undefined;
       if (named) {
         if (promo) note(e, 'UNKNOWN_PRINTING', PICK_TEXT.promo(code, nameOf(named.cardKey)));
         return add(named.cardKey, e.quantity, promo ? null : named.printingId, 'printing');
@@ -508,11 +519,66 @@ export function addToCollection(
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
 }
 
-/** IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before). */
-export function replaceCollection(imp: ResolvedCollectionImport, updatedAt: string): StoredCollection {
+/**
+ * IMP-049 Replace: the collection becomes exactly the imported set; IMP-083 (f): marks too (none kept from before).
+ * With `before` and `catalog`, copies stay under the ids the user already has for the same printing (IMP-055).
+ */
+export function replaceCollection(
+  imp: ResolvedCollectionImport,
+  updatedAt: string,
+  before: StoredCollection | null = null,
+  catalog: CollectionCatalogView | null = null,
+): StoredCollection {
   const cards: Record<CardKey, CollectionCard> = {};
-  for (const [k, c] of Object.entries(imp.cards)) cards[k] = cloneCard(c);
+  for (const [k, c] of Object.entries(imp.cards)) cards[k] = keepHeldIds(k, cloneCard(c), before?.cards[k], catalog);
   return { schemaVersion: 1, updatedAt, catalogVersion: imp.catalogVersion, cards };
+}
+
+/**
+ * IMP-055, CARD-088: a file names a printing by Riot's id, but the user's copies (and their folders, decks and tags) can
+ * be stored under a stand-in id of that printing. Each held id keeps up to the copies it has now; the rest go under the
+ * imported id. The copies per printing and the file's marks per kind stay the same.
+ */
+function keepHeldIds(cardKey: CardKey, c: CollectionCard, held: CollectionCard | undefined, catalog: CollectionCatalogView | null): CollectionCard {
+  const rest = new Map(Object.entries(c.byPrinting));
+  const left = new Map(Object.entries(held?.byPrinting ?? {}));
+  const parts: { from: PrintingId; id: PrintingId; n: number }[] = [];
+  const keep = (from: PrintingId, id: PrintingId) => {
+    const n = Math.min(rest.get(from) ?? 0, left.get(id) ?? 0);
+    if (n < 1) return;
+    parts.push({ from, id, n });
+    rest.set(from, rest.get(from)! - n);
+    left.set(id, left.get(id)! - n);
+  };
+  for (const from of rest.keys()) keep(from, from);
+  for (const from of rest.keys()) {
+    const same = sameAsId(catalog, cardKey, from);
+    for (const id of left.keys()) if (id !== from && sameAsId(catalog, cardKey, id) === same) keep(from, id);
+  }
+  if (parts.every((p) => p.id === p.from)) return c;
+  for (const [from, n] of rest) if (n > 0) parts.push({ from, id: from, n });
+
+  const byPrinting: Record<PrintingId, number> = {};
+  for (const p of parts) byPrinting[p.id] = (byPrinting[p.id] ?? 0) + p.n;
+  let marks: CopyMarks | undefined;
+  for (const [from, counts] of Object.entries(c.marks ?? {})) {
+    const own = parts.filter((p) => p.from === from).map((p) => ({ id: p.id, room: p.n }));
+    if (!own.length) own.push({ id: from, room: Infinity }); // the unassigned copies (`u`)
+    const want = { ...counts };
+    // First where that id has copies of the kind now, then anywhere.
+    for (const limit of [(id: string, k: MarkKind) => held?.marks?.[id]?.[k] ?? 0, () => Infinity]) {
+      for (const k of MARK_KINDS) {
+        for (const p of own) {
+          const n = Math.min(want[k] ?? 0, p.room, limit(p.id, k));
+          if (n < 1) continue;
+          marks = addMark(marks, p.id, k, n);
+          want[k] = want[k]! - n;
+          p.room -= n;
+        }
+      }
+    }
+  }
+  return { quantity: c.quantity, byPrinting, ...(marks ? { marks } : {}) };
 }
 
 export interface ReplaceChanges {

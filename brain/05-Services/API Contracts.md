@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.107
+version: 1.109
 ---
 # API Contracts
 
@@ -1303,8 +1303,8 @@ independent marks set by one operation, `setMark` (was `setFoil`, foil only).
   browser, 1 hour after a missing document, 5 minutes after a failed read (the cached list stays). `doc()`: the
   `StandInDoc | null` (`readStandInDoc`, null when missing or unusable; `enabled` false when off). `promo()`: the ids
   for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
-  `{ readAt, doc }`, kept through sign-out as the price document's. Asked for only when a Collection card dialog opens;
-  the early re-read and the other screens are H-1764. Tests replace the read with `STAND_IN_READER`.
+  `{ readAt, doc, tried? }`, kept through sign-out as the price document's. Asked for when the catalog loads for a
+  signed-in user (v1.109; section "Stand-in list", **Browser**). Tests replace the read with `STAND_IN_READER`.
 - **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
   `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
   row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
@@ -2033,17 +2033,24 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Collection sorts, filter and tile chips (v1.104, H-1733):** they read the same document; see "Collection price sorts and price filter" under "Card search and filters".
 - **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
-## Stand-in list: `prices/standins` (SPEC-001 0.9.0 CARD-080…083, 088, 090; SPEC-021 0.3.0 PRICE-011, 013, 014, 140…144, 146; ADR-0017; H-1763; v1.106)
-- **Document** `prices/standins` = `StandInDoc` (repo-root `shared/stand-ins.ts`, also `StandInEntry`, `STAND_IN_DOC_PATH`, `STAND_IN_SCHEMA_VERSION` = 1): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, buildAt, syncedAt, s, was, promo }`. `buildAt` and `syncedAt` equal the price document's of the same run.
-  - `s: Record<printingId, { set, number, name, cardKey, id, n?, f?, gone?: true }>`: `number` and `name` are TCGplayer's (`name` is never shown; `number` with block letters in upper and suffix in lower case, as Riot writes ids), `id` the `productId`, `n` / `f` the Normal / Foil market price as in `TcgPrice`, absent when there is none and on a `gone` entry. The key is `<set>-<number>`, or `<set>-<number>!<cardKey>` (CARD-082); read the card from `cardKey`, never from the key. Entries are never removed. Example (invented id and price): `s["SFD-R01"] = { "set": "SFD", "number": "R01", "name": "Fury Rune", "cardKey": "fury rune", "id": 900001, "n": 0.1 }`.
-  - `was: Record<oldId, currentId>`: TCGplayer renumbering only; every value is a key of `s`, no key is.
-  - `promo: string[]`: Riot printing ids with a promo version (a product in group `OPP`, `PR` or `JDG`, `PROMO_GROUPS`, on that printing's code and card), sorted, each once, rebuilt by every run (PRICE-146).
-- **Function side** (`functions/src/stand-ins.ts`, pure): `buildStandIns(groups, printings, sets, stored)` returns `{ s, was, promo, stats }`; `readStandInList(raw)` checks the stored document (another `schemaVersion`, no `s` or `was`, an entry without its fields, or a `was` value that is no entry makes it unusable).
-- **A fault in the stand-in step** (an unusable stored list, or `buildStandIns` throwing) never stops the prices: `prices/standins` stays exactly as stored, `prices/tcgplayer` is written as usual, the error log `syncTcgPrices: stand-in list left as stored` has `{ document, reason, requests }`, and the result has `standIns: null` and `standInsSkipped: <reason>` (PRICE-013).
+## Stand-in list: `prices/standins` (SPEC-001 0.10.0 CARD-080…084, 088, 090, 093, 094; SPEC-021 0.4.0 PRICE-011, 013, 014, 140…144, 146; ADR-0017; H-1763, H-1769; v1.106, v1.108)
+- **Document** `prices/standins` = `StandInDoc` (repo-root `shared/stand-ins.ts`, also `StandInEntry`, `STAND_IN_DOC_PATH`, `STAND_IN_SCHEMA_VERSION` = 1, `SPECIAL_SETS`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, buildAt, syncedAt, s, was, promo }`. `buildAt` and `syncedAt` equal the price document's of the same run.
+  - `s: Record<printingId, { set, number, name, cardKey, id, n?, f?, gone?: true, promo?: true }>`: `number` and `name` are TCGplayer's (`name` is never shown; `number` with block letters in upper and suffix in lower case, as Riot writes ids, corrected by CARD-094 and without a special set's prefix), `set` a Riot set code or a special set's, `id` the `productId`, `n` / `f` the Normal / Foil market price as in `TcgPrice`, absent when there is none and on a `gone` entry. The key is `<set>-<number>`, or `<set>-<number>!<cardKey>` (CARD-082); read the card from `cardKey`, never from the key. `promo: true` (v1.108, CARD-084) means the product is a promo product (group `OPP`, `PR` or `JDG`, or one of the four Worlds Bundle 2025 cards), so the printing itself is a promo; a `gone` entry keeps it. Entries are never removed. Example (invented id and price): `s["SFD-R01"] = { "set": "SFD", "number": "R01", "name": "Fury Rune", "cardKey": "fury rune", "id": 900033, "n": 0.1 }`.
+  - **Special sets** (v1.108, CARD-093): `SPECIAL_SETS: readonly { code, name }[]` = `SGN` "Secret Garden", `T1A` "T1 Player Bundle", `T1S` "T1 Signature Edition", `KDA` "K/DA Couture", in display order; never Riot sets. The run finds `SGN` and `KDA` by `productId` and `T1A` / `T1S` by the prefix of the `Number`; example key `T1S-001/005`. Corrected numbers (CARD-094 (a)): 732655, 678052; only the listed wrong number is replaced, and price linking does not use it. Products named "(Serial Numbered)" give no entry and are never linked.
+  - `was: Record<oldId, currentId>`: numbers changed by TCGplayer or by our own corrections (CARD-088, CARD-094 (a)); every value is a key of `s`, no key is.
+  - `promo: string[]`: Riot printing ids with a promo version (a product in group `OPP`, `PR` or `JDG`, `PROMO_GROUPS`, on that printing's code and card), sorted, each once, rebuilt by every run (PRICE-146). Not the entries' `promo` flag.
+- **Function side** (`functions/src/stand-ins.ts`, pure): `buildStandIns(groups, printings, sets, stored)` returns `{ s, was, promo, stats }`; `readStandInList(raw)` checks the stored document (another `schemaVersion`, no `s` or `was`, an entry without its fields or with a wrongly typed one, or a `was` value that is no entry makes it unusable).
+- **A fault in the stand-in step** (an unusable stored list, `buildStandIns` throwing, or a new list that `readStandInList` finds unusable, H-1772) never stops the prices: `prices/standins` stays exactly as stored, `prices/tcgplayer` is written as usual, the error log `syncTcgPrices: stand-in list left as stored` has `{ document, reason, requests }`, and the result has `standIns: null` and `standInsSkipped: <reason>` (PRICE-013).
 - **Off switch:** `enabled` is set by hand in the console. The function writes `true` only when the document or field does not exist; it reads the field again inside the write's transaction, so a change made during a run is kept (PRICE-142).
-- **Run log:** `standIns: { listed, codes, gone[], wasAdded[], leftOut: { pair, noSet, name }, promo }` (`listed` includes the gone ones; `promo` is a count), or `{ skipped: <reason> }` after a fault.
+- **Run log:** `standIns: { listed, codes, gone[], wasAdded[], leftOut: { pair, noSet, name, serial }, promo }` (`listed` includes the gone ones; `promo` is a count), or `{ skipped: <reason> }` after a fault.
 - **Rules** (H-1763 block, PRICE-143): `get` when signed in; no `list` or client write. Tests: `web/rules-tests/prices.test.ts`.
-- **Errors to the client:** none. **Browser:** not built yet (H-1764).
+- **Errors to the client:** none.
+- **Browser** (v1.109, H-1764, H-1769; the scanner still gets Riot printings only, through `catalog.riot`):
+  - **Join:** `withStandIns(base, doc) → { view, prices }` (`shared/cards/stand-ins.ts`, pure; `base` itself without a usable list). `CatalogStandIns` (`core/cards/catalog-stand-ins.ts`, own chunk, signed-in only) applies it in `CardData.loadSnapshotCatalog()` with the cached list, never waiting for a read; `CardData.sourceChanged` also emits when a newer list gives other printings, not for prices or dates.
+  - **`Printing`** gains optional `standIn`, `imagePrintingId`, `gone`, `setName`, `setRank`, `foilOnly`, `aliasOf` (an id kept only for stored copies; it reads as that printing) and `aliasOff` (the same while the list is off). `CollectionCatalogView.riot?` is the snapshot catalog without stand-ins; legality always reads it (CARD-085). `card.printingIds` holds only stand-ins that are offered.
+  - **Lookups** (`core/decks/printing-of.ts`): `printingOf(catalog, cardKey, id)` for every stored id, undefined when it resolves to none, never another card's printing; `catalogId` for the id to price; `sameAsId` and `copiesOfPrinting` to add up copies under several ids of one printing (CARD-088); `codedPrintings(catalog)` for code lookups. Text never shows an id's part from `!` (CARD-082).
+  - **Prices:** `PriceData.doc()` includes the stand-ins' own prices (PRICE-144); its reads are unchanged. `placeTotal`, `collectionTotal` and `deckTotals` take an optional `idOf(cardKey, copyKey)`.
+  - **List reads:** `StandInData.mayReread()` and `reread(ids)`: one early re-read for stored ids that resolve to nothing, each id at most once per 24 hours (PRICE-145); `changed` emits after a read that ended well.
 
 ## Changelog
 Oldest first; the 3 newest entries stay here.
@@ -2053,5 +2060,7 @@ Oldest first; the 3 newest entries stay here.
 - v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`; `hasNonFoilVersion` by SPEC-007 0.49.
 - v1.106 (2026-12-24, H-1763): new document `prices/standins` (`StandInDoc`, `shared/stand-ins.ts`) written by `syncTcgPrices` in one transaction with `prices/tcgplayer`, whose shape and content do not change; signed-in `get` only. New section "Stand-in list". The run skips only when both documents are current; a fault in the stand-in step leaves the list as stored and never stops the prices.
 - v1.107 (2026-12-24, H-1765): no document or rules change. The app reads `prices/standins`: `StandInData`, `SyncService.readStandInDoc`, browser cache `riftPrices.standins` (section "In-app foil marking").
+- v1.108 (2026-12-24, H-1769): `prices/standins` entries gain `promo?: true` and may have a special set's code in `set`; new shared `SPECIAL_SETS`; corrected numbers, no serial-numbered products, and `leftOut.serial` in the run log. `schemaVersion` stays 1; `prices/tcgplayer` does not change.
+- v1.109 (2026-12-24, H-1764, H-1769): no document or rules change. The app joins `prices/standins` to the card snapshot: section "Stand-in list", **Browser**. New optional `Printing` fields, `CollectionCatalogView.riot`, `printingOf` and its helpers. The CSV export writes `T1A` and `T1S` codes and keeps the code of a copy whose printing isn't known (SPEC-003 IMP-055 rule 5a).
 
 History: [[API Contracts changelog]]

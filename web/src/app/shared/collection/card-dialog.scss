@@ -112,7 +112,8 @@
   outline-offset: 2px;
 }
 
-.ban {
+.ban,
+.stand-in-note {
   margin-top: var(--space-3);
 
   @media (max-width: 40rem) {
