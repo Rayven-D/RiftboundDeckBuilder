@@ -269,26 +269,64 @@ const coveredControls = (page: Page): Promise<string[]> =>
       .map((e) => e.getAttribute('aria-label') ?? (e.textContent?.trim() || e.tagName));
   });
 
+/** The longest import notice, on the Collection. */
+async function importNotice(page: Page, width: number): Promise<void> {
+  await open(page, '/collection', { width, height: 844 }, await importSeed());
+  await pressOk(page);
+  await page.locator('app-page-fab button').click();
+  await page.getByRole('menuitem', { name: 'Paste' }).click();
+  const dialog = page.locator('mat-dialog-container');
+  await dialog.locator('textarea').fill('14 Gust\n14 Fury Rune\n14 Abandon');
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await dialog.getByRole('button', { name: 'Add cards' }).click();
+  await page.getByRole('button', { name: 'Add and fill decks' }).click();
+  await expect(notice(page).locator('app-notice .mat-mdc-snack-bar-label')).toHaveText(
+    'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',
+  );
+  await expect(dialog).toHaveCount(0);
+  await noticeRect(page);
+}
+
+/** A touch swipe to the left over `share` of the notice's width (CDP touch events, as in notice-dialog.e2e.ts). */
+async function swipeAway(page: Page, share: number): Promise<void> {
+  const box = (await notice(page).boundingBox())!;
+  const [x, y] = [box.x + box.width * 0.8, box.y + box.height / 2];
+  const cdp = await page.context().newCDPSession(page);
+  const at = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y, id: 1 }] });
+  await at('touchStart', x);
+  for (let i = 1; i <= 8; i++) {
+    await at('touchMove', x - (box.width * share * i) / 8);
+    await page.waitForTimeout(40);
+  }
+  await at('touchEnd', x - box.width * share);
+  await cdp.detach();
+}
+
 for (const width of [390, 375, 320]) {
-  test(`IMP-073, WISH-074 / H-1759 (${width}): the import notice with the deck and wishlist sentences isn't cut off and covers no control; Undo works`, async ({ page }) => {
-    await open(page, '/collection', { width, height: 844 }, await importSeed());
-    await pressOk(page);
-    await page.locator('app-page-fab button').click();
-    await page.getByRole('menuitem', { name: 'Paste' }).click();
-    const dialog = page.locator('mat-dialog-container');
-    await dialog.locator('textarea').fill('14 Gust\n14 Fury Rune\n14 Abandon');
-    await dialog.getByRole('button', { name: 'Continue' }).click();
-    await dialog.getByRole('button', { name: 'Add cards' }).click();
-    await page.getByRole('button', { name: 'Add and fill decks' }).click();
-    await expect(notice(page).locator('app-notice .mat-mdc-snack-bar-label')).toHaveText(
-      'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',
-    );
-    await expect(dialog).toHaveCount(0);
-    await noticeRect(page);
+  // RJ, 2026-12-25: the longest notice may cover the collection's name, Select, Tags and Export until it goes away.
+  test(`IMP-073, WISH-074 / H-1759 (${width}): the import notice with the deck and wishlist sentences isn't cut off and leaves Search, Filters and Sort free; Undo works`, async ({ page }) => {
+    await importNotice(page, width);
     await expectNotCutOff(page, 'import notice');
-    expect(await coveredControls(page)).toEqual([]);
+    for (const free of [page.getByRole('searchbox', { name: 'Search', exact: true }), page.getByRole('button', { name: 'Filters', exact: true }), page.getByRole('button', { name: 'Sort by' })]) await expect(free).toBeVisible();
+    const covered = await coveredControls(page);
+    expect(covered.filter((name) => !['Location: Master collection', 'Select cards', 'Tags', 'Export CSV'].includes(name))).toEqual([]);
     await notice(page).getByRole('button', { name: 'Undo' }).click();
-    await expect(notice(page)).toContainText('Import undone.');
+    await expect(notice(page).filter({ hasText: 'Import undone.' })).toBeVisible();
+    await expect(notice(page)).toHaveCount(1); // the import notice has left
+    await expect(page.locator('app-collection-tile')).toHaveCount(1); // only the seed's card again
+  });
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true });
+
+    test(`SYNC-162 (c) / H-1759 (${width}): a swipe closes the import notice, frees the controls under it and undoes nothing`, async ({ page }) => {
+      await importNotice(page, width);
+      await swipeAway(page, 0.5);
+      await expect(notice(page)).toHaveCount(0);
+      await page.getByRole('button', { name: 'Select cards' }).click({ trial: true });
+      await expect(page.locator('app-collection-tile')).toHaveCount(4); // the seed's card and the three imported ones
+    });
   });
 
   test(`TRADE-113, WISH-074 / H-1759 (${width}): the text of an accepted trade with the wishlist sentence isn't cut off`, async ({ page }) => {
