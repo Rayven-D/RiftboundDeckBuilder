@@ -4,7 +4,7 @@ updated: 2026-12-25
 ---
 # Validation Board run 4 2026-12-25
 
-H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
+H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS, see "Second pass" at the end for the current verdicts.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
 
 Nothing was run here except the pre-check: no tests, build, types, lint, servers or browsers.
 
@@ -64,3 +64,47 @@ Main browser set, emulator files, speed tests, full unit suite and build at 0507
 
 ## Proposed lesson
 When a spec lists several states for one shared component ("with a heading"), grep every use of the component and check which input each passes; a block without its heading looks nearly right and has no accessible name.
+
+## Second pass
+At 520134e1, by reading and from saved results; nothing was run here except the pre-check (PASS, 0 fail, 0 warn). **No item fails. 11 pass; 6 pass once a named check is in** (H-1880, H-1882, H-1885, H-1887, H-1889, H-1893).
+
+### Results used
+- **GitHub run 51835030748, log opened here.** It tested cbc53468 plus five test-workflow files, nothing else. Unit 4879 of 4879, speed 2 of 2; main browser set 483 passed, 1 skipped; `motion.e2e.ts` 24; prices 15; `friends-two-user` 10 of 10 in each of 3 tries; `trades-two-user` 1 of 1 in each of 2 tries; camera files passed (6 skipped); types, lint and build green. No retries.
+- **The red job:** 47 type errors in `fake-camera.ts`, `marks-compat-h1559.emu.ts` and `redesign-h788.e2e.ts`. This branch changes none of the three (H-1781).
+- **Since that run:** only `friend-space.scss` (520134e1).
+- **PC, output opened:** `displayed-cards-h1892.emu.ts` 5 of 5; the two H-1897 probes. **PC, as relayed:** rules 153, functions 225 passed and 1 skipped at 2ce40d51; confirmed that `functions/`, `shared/`, `firestore.rules` and the rules tests haven't changed since.
+- **L-002:** the unit log has NG0955 (duplicate keys, `move-dialog.spec.ts`) and NG0912 (test shells), both in files outside this change; no unhandled error.
+- **Pictures:** the four sheets, 390 and 1440, both themes, all from before 520134e1.
+
+### Verdicts
+| Item | Verdict | Evidence, or what is missing |
+|---|---|---|
+| H-1880 | PASS once checked | Missing: the bar stays in view when scrolled, at 1440 and 390, on Collection and Wishlist. Search, filter, sort, no match and Clear are tested |
+| H-1881 | PASS | unit tests and pictures; the browser test covers search |
+| H-1882 | PASS once checked | Missing: the Accept in a real browser, all Firestore requests blocked, then unblocked, on both tabs. Only unit tests with replaced listeners exist (L-041) |
+| H-1883, H-1884 | PASS | brief and drawings; `trades-two-user`, pictures |
+| H-1885 | PASS once checked | Missing: a 20-character name at 390 (the test's name is short), and that nothing moves when the cards arrive. The title row itself is measured |
+| H-1886 | PASS | pictures and `friends-two-user` 2b; the own Deck page's tests pass unchanged |
+| H-1887 | PASS once checked | Missing: the small check of 520134e1 and a picture of the gap. The failure of the first pass is fixed (H-1895) |
+| H-1888 | PASS | `friends-two-user` 3b, three times |
+| H-1889 | PASS once checked | Missing: focus on the `h1` after Send trade and Send counter-offer in the real app. The unit test only imitates the page change, and the two-user test checks focus after closing a notice, not after Send. Accept and Remove are unit tested |
+| H-1890 | PASS | unit tests for both parts |
+| H-1891 | PASS | `friends-two-user` 2b at both sizes, pictures |
+| H-1892 | PASS | 5 of 5 with the new rules and functions; privacy lines approved. Deploy is H-1894. A picture of a tile with picked cards is still to be looked at |
+| H-1893 | PASS once checked | Missing: the signed-out bar, and 200 % text at 390 and 360, in both themes. 320 with 200 %, widths, long name and focus are tested; 390 signed in is in the pictures |
+| H-1895 | PASS | three `[heading]` and one test that asserts `h2`, name and no `p` on all three pages |
+| H-1896 | PASS | "yes", with the question it answers, stands in SYNC-174 (f), H-1894, changelog 0.47 and [[Privacy Notice Draft]] 0.13; the built notice holds the three lines |
+| H-1897 | PASS | new test passed twice on GitHub, six button kinds; real app: 0 of 5 presses opened before, 5 of 5 after, on two trades |
+
+### Notes (no rows)
+- **520134e1, one small case:** on a friend's Wishlist with no match the count is only spoken, so nothing shows before "Read-only", yet the chip still moves in by 8 px. The rule's comment says it starts the line then.
+- **H-1897:** the test doesn't cover "disabled buttons and reduced motion unchanged". By reading: the rule is off under reduced motion and skips disabled Material buttons; a disabled plain button rose before too and now also gets the invisible strip. On the old build only the first kind (Material filled) is shown to fail.
+- **Pictures:** the run that took them failed at the picker step, because the script looked for a tile name that isn't there. So no picks were saved, and the friends list correctly shows three Legends.
+
+- **Not covered by these verdicts:** while this pass ran, uncommitted edits appeared in this worktree that put the release marker back in the privacy notice's "Last updated" line (SYNC-174 (f), AC 145, the notice, two test files). They follow from SYNC-174 (c) and SYNC-101 check 2, which the first pass missed. After the commit, `privacy-page.spec.ts` and `privacy-notice-checks.spec.ts` have to run again before H-1892 is closed.
+
+### Proposed ledger line
+`Board run 4 second pass (520134e1) | 11 PASS, 6 PASS once checked, 0 FAIL | H-1895, H-1896 closed | open: sticky bar, blocked network, 20-character name, focus after Send, 520134e1 check, signed-out and 200 % bar`
+
+### Proposed lesson
+An Accept that names a real condition (network blocked, a 20-character name, scrolled) needs a run or picture with that very condition; list the condition beside the test that has it before calling the item passed.
