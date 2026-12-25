@@ -58,6 +58,30 @@ beside this file). Update it at every milestone, not only at the end: if this se
 - Check before you say "done": look at the commit, the log or the page. Say what isn't tested.
 - Show RJ visual work as a page or picture, and look at it yourself at 390 px first.
 
+### The status page, in every run (RJ 2026-12-24)
+RJ's words: "every orchestrator run will do this so i can see what's going on where and when, and it's progress."
+- It's a private claude.ai artifact titled **Rift Builder status**, and it works on RJ's phone. Find it with
+  `list_artifacts` (`query`: the title) and reuse it. If it's gone, make a new private one with the `db` capability,
+  rules `board` read and write `owner`. Give RJ the link at `start` and at `takeover`. Never put the link in the repo.
+- The page draws one document, `board/now`. Update it with `db_write`: `set`, with `ifVersion` from `db_get` or your last
+  write. Fields:
+  - `updatedAt`: the time now in ms. The page shows its age, so never fake it.
+  - `needsYou`: short texts, empty when nothing waits on RJ.
+  - `branches`: for each, `name`, `what`, `passed`, `running`, `failed`, `total` (test groups), `validation` (`waiting`,
+    `running`, `passed`, `failed`), `note`, `left`. **As soon as a PR is open**, also `prUrl` (the page then shows
+    a link button) and `pr`, its number and status, like "PR #280: ready to merge", "checks running", "merged". Keep
+    the status current, and put a PR that waits for RJ in `needsYou` too, as `{text, url}`.
+    `now` is a list of short texts that say where the branch is right now, so RJ needn't link it to the queues (RJ 2026-12-24):
+    "Running on PC", "Running on GitHub", "Validating now", "In queue for PC: 2nd", "Waiting for <branch> to be merged".
+  - `laptop`, shown under "Currently running" as **PC**: `title`, `passed`, `failed`, `running`, `total`, and `next`, its
+    queue (list of texts).
+  - `github`, shown beside it as **GitHub Actions**: `running` and `queue`, lists of `{text, url}`, each linking to its run.
+- Update it at every change: a result, a new commit, the slot moving, a validation, a PR, a question for RJ. At `start`,
+  fill in every active session. When a branch is in `dev`, say so there, and take it off at the next update.
+- Plain words, no file paths, no secrets, no email.
+- Because the page has the details, chat replies on routine events are one line. Write more only for a question, a
+  problem, a PR to merge, or when RJ asks.
+
 ## 5. Never
 Push `dev` or `main`; merge anything but a brain-only PR that RJ's rules allow; enable auto-merge; force-push or rebase
 shared branches; deploy without RJ's OK; put secrets, card photos or RJ's email in the repo (it's public); touch RJ's own
