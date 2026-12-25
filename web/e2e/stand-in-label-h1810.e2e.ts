@@ -17,14 +17,12 @@ import { sampleDeckId } from '../src/app/shared/collection/sample-data';
 import type { UserDeck } from '../src/app/shared/storage/records';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { SEEN_RELEASE, blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
+import { ART, SCHEMES, SENTENCE, SIZES, chipFits, chipIn, closeDialog, contrast, dialog, noSideScroll, sentenceUnder } from './stand-in-label';
 
 const T = '2026-12-14T12:00:00.000Z';
-const SENTENCE = 'Stand-in picture. This printing may look different.';
 const FURY = 'fury rune';
 const [R01, PROMO, RUNE] = ['SFD-R01', 'OGN-007b/298', 'OGN-007/298'];
 const DECK = sampleDeckId(1);
-const SIZES = [['1440', { width: 1440, height: 900 }], ['390', { width: 390, height: 844 }]] as const;
-const SCHEMES = ['dark', 'light'] as const;
 
 const LIST = {
   schemaVersion: 1,
@@ -93,9 +91,6 @@ test.beforeAll(async () => {
   seedOff = withList({ ...LIST, enabled: false });
 });
 
-/** A card-shaped picture drawn here, in place of Riot's. */
-const ART = `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="880"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#e8b04a"/><stop offset=".5" stop-color="#a8332a"/><stop offset="1" stop-color="#1d1420"/></linearGradient></defs><rect width="630" height="880" fill="url(#g)"/></svg>`;
-
 async function start(page: Page, context: BrowserContext, path: string, opts: { size?: { width: number; height: number }; colorScheme?: 'dark' | 'light'; motion?: boolean; seed?: Seed; brokenArt?: boolean } = {}) {
   test.setTimeout(120_000);
   await blockFirebase(context);
@@ -116,89 +111,14 @@ async function clearNotice(page: Page) {
 
 const tile = (page: Page, id: string) => page.locator('app-collection-tile', { has: page.locator(`button.tile[data-entry="p:${id}"]`) });
 const button = (page: Page, id: string) => tile(page, id).locator('button.tile');
-const chipIn = (host: Locator) => host.locator('app-stand-in-chip');
 const wish = (page: Page, i: number) => page.locator('app-wishlist-tile').nth(i);
 
-/** The chip's place in the art, whether its text is whole, its contrast, and the marks of the tile that meet it or each other. */
-const measure = (host: Locator) =>
-  host.evaluate((el) => {
-    const chip = el.querySelector('app-stand-in-chip')!;
-    const c = chip.getBoundingClientRect();
-    const a = el.querySelector('app-card-art')!.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(chip);
-    const text = range.getBoundingClientRect();
-    const parts = ['app-stand-in-chip', '.ribbon', 'app-count-badge .badge', '.hidden-dot', '.check', 'app-price-chip .chip'].flatMap((s) => {
-      const e = el.querySelector(s);
-      return e ? [{ s, r: e.getBoundingClientRect() }] : [];
-    });
-    const meet: string[] = [];
-    parts.forEach((p, i) =>
-      parts.slice(i + 1).forEach((q) => {
-        if (p.r.left < q.r.right && q.r.left < p.r.right && p.r.top < q.r.bottom && q.r.top < p.r.bottom) meet.push(`${p.s} / ${q.s}`);
-      }),
-    );
-    const lum = (css: string) => {
-      const [r, g, b] = css.match(/[\d.]+/g)!.slice(0, 3).map((x) => Number(x) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const s = getComputedStyle(chip);
-    const [hi, lo] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x);
-    return {
-      top: c.top - a.top,
-      right: a.right - c.right,
-      height: c.height,
-      width: c.width,
-      whole: text.width > 0 && text.left >= c.left && text.right <= c.right && c.left >= a.left,
-      seen: parts.map((p) => p.s),
-      meet,
-      contrast: (hi + 0.05) / (lo + 0.05),
-      edge: [s.borderTopWidth, s.borderTopStyle, s.borderTopColor !== s.backgroundColor],
-    };
-  });
-
-/** CARD-086 (c), COLL-145: 4 px in from the top and right, 18 to 20 px tall, whole, readable, an edge, and it meets nothing. */
-async function chipFits(host: Locator, seen: string[], what: string) {
-  await expect(chipIn(host)).toHaveText('Stand-in');
-  await expect(chipIn(host)).toHaveAttribute('aria-hidden', 'true');
-  const m = await measure(host);
-  test.info().annotations.push({ type: 'chip', description: `${what}: ${JSON.stringify(m)}` });
-  expect(m.seen, what).toEqual(['app-stand-in-chip', ...seen]);
-  expect(m.meet, what).toEqual([]);
-  expect(Math.abs(m.top - 4), what).toBeLessThanOrEqual(1);
-  expect(Math.abs(m.right - 4), what).toBeLessThanOrEqual(1);
-  expect(m.height, what).toBeGreaterThanOrEqual(17.5);
-  expect(m.height, what).toBeLessThanOrEqual(20.5);
-  expect(m.whole, what).toBe(true);
-  expect(m.contrast, what).toBeGreaterThanOrEqual(4.5);
-  expect(m.edge, what).toEqual(['1px', 'solid', true]);
-}
-
-/** The sentence is under the picture, with nothing between them. */
-async function sentenceUnder(root: Locator, art: string) {
-  const note = root.locator('.stand-in-note');
-  await expect(note).toHaveText(SENTENCE);
-  await expect(note).toBeVisible();
-  const [a, n] = [(await root.locator(art).first().boundingBox())!, (await note.boundingBox())!];
-  expect(n.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
-  expect(n.y - (a.y + a.height)).toBeLessThanOrEqual(24);
-}
-
-const dialog = (page: Page) => page.locator('mat-dialog-container');
-async function closeDialog(page: Page) {
-  await page.keyboard.press('Escape');
-  await expect(dialog(page)).toHaveCount(0);
-  // A closed dialog takes its own history entry off with history.back() (dialog-history.ts).
-  await expect.poll(() => page.evaluate(() => history.state?.riftDialog ?? null)).toBeNull();
-}
 /** A press at the middle of the chip, wherever the browser sends it. */
 async function pressChip(page: Page, host: Locator) {
   await host.scrollIntoViewIfNeeded();
   const b = (await chipIn(host).boundingBox())!;
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 }
-const noSideScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 for (const [label, size] of SIZES)
   for (const colorScheme of SCHEMES) {
@@ -324,9 +244,9 @@ test('SPEC-001 CARD-086 (c) (1440): the chip moves with the art when the pointer
   await moves(wish(page, 0));
 });
 
-for (const [label, size] of SIZES)
-  test(`SPEC-014 SEARCH-073, AC 27 (${label}): Search for a card: "Stand-in picture" directly under the printing label, nothing on the pictures`, async ({ page, context }) => {
-    await start(page, context, '/collection', { size });
+for (const [label, size, colorScheme] of SIZES.flatMap(([l, z]) => SCHEMES.map((c) => [l, z, c] as const)))
+  test(`SPEC-014 SEARCH-073, AC 27 (${label}, ${colorScheme}): Search for a card: "Stand-in picture" directly under the printing label, nothing on the pictures`, async ({ page, context }) => {
+    await start(page, context, '/collection', { size, colorScheme });
     await expect(button(page, R01)).toBeVisible({ timeout: 20_000 });
     await clearNotice(page);
     await page.locator('app-page-fab button').click();
@@ -340,7 +260,9 @@ for (const [label, size] of SIZES)
     await expect(add.locator('app-stand-in-chip')).toHaveCount(0);
     await expect(add.locator('.face', { hasText: 'Stand-in' })).toHaveCount(0);
     await lines(R01).first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath(`add-results-${label}.png`) });
+    await expect(lines(R01).nth(1)).toBeVisible();
+    expect(await contrast(lines(R01).nth(1))).toBeGreaterThanOrEqual(4.5);
+    await page.screenshot({ path: test.info().outputPath(`add-results-${label}-${colorScheme}.png`) });
   });
 
 test('SPEC-001 AC 37, SPEC-016 AC 35 (1440): no label on Deck detail, in the deck editor or on the Wishlist’s Add cards', async ({ page, context }) => {
