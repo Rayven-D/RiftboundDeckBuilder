@@ -59,6 +59,8 @@ for (const { name, width, height, columns } of [
     expect(new Set(boxes.map((b) => b.x)).size).toBe(columns);
     for (const b of boxes) expect(b.w).toBeGreaterThanOrEqual(120);
     expect(await dialog.locator('mat-dialog-content').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    // Every energy shows without scrolling at these sizes.
+    expect(await dialog.locator('mat-dialog-content').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
 
     await expect(mulligan).toHaveAttribute('aria-disabled', 'true');
     await cards.nth(0).click();
@@ -94,6 +96,7 @@ for (const { name, width, height, columns } of [
     const dialog = page.getByRole('dialog', { name: 'Test draw' });
     const cards = dialog.locator('button.card');
     await expect(cards).toHaveCount(4);
+    await expect(dialog).toBeFocused(); // Material moves focus in after the enter animation
     await page.keyboard.press('Tab');
     await expect(cards.nth(0)).toBeFocused();
     await page.keyboard.press('Space');

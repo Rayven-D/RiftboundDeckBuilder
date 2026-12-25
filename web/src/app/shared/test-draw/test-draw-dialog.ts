@@ -32,6 +32,8 @@ export const TEST_DRAW_TEXT = {
   template: `
     <app-dialog-shell title="Test draw">
       @if (hand()) {
+        <!-- First, not last: absolutely placed after long content it would give the sheet a second scroll area. -->
+        <p class="visually-hidden" role="status">{{ status() }}</p>
         <p class="hint">{{ hint() }}</p>
         <ul class="hand" role="list">
           @for (c of cards(); track c.id) {
@@ -56,7 +58,6 @@ export const TEST_DRAW_TEXT = {
             </li>
           }
         </ul>
-        <p class="visually-hidden" role="status">{{ status() }}</p>
       } @else {
         <p class="hint">{{ text.tooFew }}</p>
       }
@@ -87,6 +88,16 @@ export const TEST_DRAW_TEXT = {
       .hand {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      /* Material caps a phone dialog's content at 65vh, which cut off the second row's energy; the sheet's own height
+         (OWN-163) is the limit here. */
+      :host ::ng-deep .mat-mdc-dialog-content {
+        max-height: none;
+        min-height: 0;
+      }
+      /* 320 px wide: the three actions may take two rows. */
+      :host ::ng-deep .mat-mdc-dialog-actions {
+        row-gap: var(--space-2);
+      }
     }
     .card {
       display: block;
@@ -110,6 +121,11 @@ export const TEST_DRAW_TEXT = {
     }
     .card--chosen .frame {
       box-shadow: 0 0 0 3px var(--color-accent);
+    }
+    @media (forced-colors: active) {
+      .card--chosen .frame {
+        outline: 3px solid Highlight;
+      }
     }
     .check {
       position: absolute;

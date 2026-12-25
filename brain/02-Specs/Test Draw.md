@@ -46,7 +46,7 @@ Everything else here is *default, proposed*, or comes from the rules note named 
 | DRAW-012 | MUST | Each card shows its official image (default printing) and **Energy N** under it. A card that isn't in the card data shows its stored name and `Energy unknown`. | *default, proposed*; SPEC-001 CARD-055 |
 | DRAW-013 | MUST | **Text.** Title `Test draw`. Line above the cards: `Choose up to 2 cards to mulligan.`, `Choose 1 card to mulligan.`, `No cards left in the deck to mulligan.` or `Mulligan used.` Too few cards: `Add at least 4 Main Deck cards to test a draw. The Chosen Champion doesn't count.` Actions in this order: `Close`, `New draw`, `Mulligan` (the filled one). | *default, proposed*; [[Dialog Conventions]] |
 | DRAW-014 | MUST | **Choosing.** A card is a toggle button named `<name>, Energy N`. A chosen card has an accent ring and a check mark, never color alone. With 2 chosen, the others can't be chosen until one is let go; after the mulligan none can. Mulligan is off until a card is chosen and after it is used, and keeps focus. A polite status names the new hand after New draw and the drawn cards after Mulligan. | *default, proposed* |
-| DRAW-015 | MUST | **Layout.** Four cards in a row; two by two on phones (40rem and below). The shared dialog frame at the `large` size: a centered dialog on desktop, a sheet on phones. Close, Escape, Back and the backdrop close it; focus returns to the button. No motion of its own. | *default, proposed*; [[Your Decks Ownership View]] OWN-153, OWN-154 |
+| DRAW-015 | MUST | **Layout.** Four cards in a row; two by two on phones (40rem and below), where all four energies show without scrolling at 390 x 844. The shared dialog frame at the `large` size: a centered dialog on desktop, a sheet on phones. Close, Escape, Back and the backdrop close it; focus returns to the button. No motion of its own. | *default, proposed*; [[Your Decks Ownership View]] OWN-153, OWN-154 |
 | DRAW-016 | MUST | The dialog's code loads on the first press, not with the page. A second press while it loads opens nothing more; if the page was left meanwhile, nothing opens. | *default, proposed* |
 
 ## Acceptance criteria
@@ -57,7 +57,7 @@ Everything else here is *default, proposed*, or comes from the rules note named 
 5. (DRAW-014) With 2 cards chosen, a press on a third does nothing. A press on a chosen card lets it go.
 6. (DRAW-003, DRAW-014) After Mulligan no card can be chosen and Mulligan is off; New draw allows both again.
 7. (DRAW-005, DRAW-010, DRAW-011) Test draw on Deck detail and in the editor opens the dialog, the editor's from the unsaved draft; the stored deck is unchanged.
-8. (DRAW-010 to DRAW-016) In a real browser at 1440 and 390 wide: draw, choose 2, no third, one mulligan, New draw, by pointer and by keyboard; no sideways scroll; focus back on the button after closing.
+8. (DRAW-010 to DRAW-016) In a real browser at 1440 and 390 wide: draw, choose 2, no third, one mulligan, New draw, by pointer and by keyboard; no sideways scroll; all four energies visible without scrolling; focus back on the button after closing.
 
 ## Out of scope
 Energy statistics over many hands, playing turns, the first turn's draw, going first or second, saving hands, friends' decks, tournament decks that aren't in Decks.
