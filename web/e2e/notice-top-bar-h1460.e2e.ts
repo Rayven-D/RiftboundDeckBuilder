@@ -152,6 +152,16 @@ for (const size of PHONES) {
   });
 }
 
+test('SYNC-161 (i) (1), (4) / COLL-118 (d) / H-1747 (390): on /collection with "Couldn\'t sync." showing, Select takes a click', async ({ page }) => {
+  await open(page, '/collection', PHONES[0], await buildSeed());
+  const n = await expectInTopBar(page);
+  const select = page.getByRole('button', { name: 'Select cards', exact: true });
+  expect((await select.boundingBox())!.y).toBeGreaterThanOrEqual(n.top + n.height);
+  await select.click();
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(notice(page)).toContainText("Couldn't sync."); // it showed all along
+});
+
 test('SYNC-161 (h), (i) (2) / AC 138 (390): the Filters sheet moves the notice under the header and back; the sheet has the same box without a notice', async ({ page }) => {
   await open(page, '/wishlist', PHONES[0]);
   await pressOk(page);

@@ -1,5 +1,6 @@
-<!-- H-1749: the phone spacing while loading too, so nothing below moves when the location switcher comes in. -->
-<header class="page-header head" [class.head--switcher]="phoneSwitcher() || (isPhone() && phase() === 'loading')">
+<!-- H-1749, H-1821: the phone spacing while loading and with the list, so nothing below moves when the location switcher
+     comes in, or doesn't (folders that can't be read, COLL-119). -->
+<header class="page-header head" [class.head--switcher]="isPhone() && (phase() === 'loading' || phase() === 'ready')">
   <div class="page-title-row">
     <!-- COLL-121 (a): on phones the location switcher is the heading row; the one h1 stays for the outline, hidden. -->
     <h1 #pageHeading tabindex="-1" [class.visually-hidden]="phoneSwitcher()">Collection</h1>
@@ -279,7 +280,7 @@
   }
   <div class="places-main">
   @if (foldersUnreadable()) {
-    <!-- COLL-119 / COPY-104 (Brief H-707 §11). -->
+    <!-- COLL-119 / COPY-104 (Brief H-707 §11). Also over the loading skeleton (H-1821), as the test-data banner. -->
     <div class="banner banner--warning" role="alert">
       <app-icon name="warning" />
       <p>{{ foldersBanner }}</p>

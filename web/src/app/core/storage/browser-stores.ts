@@ -75,6 +75,8 @@ export interface BrowserStores {
   raw: LocalAdapters;
   /** H-1749: whether the saved collection is test data, at once (`LocalCollectionStore.holdsTestCards`). */
   holdsTestCards(): boolean;
+  /** H-1821: whether the saved folders can't be read, at once (`LocalFolderStore.unreadable`). */
+  foldersUnreadable(): boolean;
   log: LocalSyncLogStore;
   queue: SerialQueue;
 }
@@ -146,6 +148,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     log,
     queue,
     holdsTestCards: () => rawCollection.holdsTestCards(),
+    foldersUnreadable: () => rawFolders.unreadable(),
     raw: {
       collection: rawCollection,
       tags: rawTags,
