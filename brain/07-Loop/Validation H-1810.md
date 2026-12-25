@@ -55,4 +55,4 @@ Reading-only pass again: nothing was built or run on this PC. Counts were read i
 - [[Trades]] AC 32's "Tested" note was edited with no version bump.
 
 ### Open, not failures
-- RJ's OK on the pictures of the chip, before the PR.
+- None. RJ saw four phone pictures (Collection, Wishlist, Wishlist details, add results) and was asked "Is the stand-in label OK like in the pictures?": "Iyes that works" (2026-12-25, relayed by the Session Orchestrator). Trade lines were not in the pictures.
