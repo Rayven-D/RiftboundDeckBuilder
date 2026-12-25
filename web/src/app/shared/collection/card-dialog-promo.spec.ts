@@ -292,12 +292,17 @@ describe('SPEC-007 0.49 COLL-144 both controls together (H-1765)', () => {
     expect(t.reads()).toBe('1 of 1, 0 of 1');
   });
 
-  it('COLL-139 (d), COLL-144 (e) (H-1773): a typed number not yet committed is saved to the card shown when Next is pressed, and stays there', async () => {
+  it.each([
+    ['before the page has drawn it', false],
+    ['after the page has drawn it', true],
+  ])('COLL-139 (d), COLL-144 (e) (H-1773): a typed number not yet committed is saved to the card shown when Next is pressed (%s), and stays there', async (_, drawn) => {
     const t = render({ second: true });
     t.type('foil', '2');
+    if (drawn) t.detect();
     t.q<HTMLButtonElement>('button[aria-label="Next card"]').click();
     t.detect();
     expect([t.shown(), t.reads()]).toEqual(['p:OGN-012a', '0 of 1, 0 of 1']);
+    t.q('.foil-box').dispatchEvent(new FocusEvent('blur')); // leaving the box saves nothing to this card
     await t.settle();
     expect(t.calls).toEqual([[BASE, 'foil', 2]]);
     expect(t.kinds()).toEqual([1, 2, 0, 0]);
