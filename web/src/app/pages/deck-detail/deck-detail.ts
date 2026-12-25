@@ -121,6 +121,7 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { openTestDraw } from '../../shared/test-draw/open-test-draw';
 import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/sharing.service';
 import { HiddenBadge } from '../../shared/deck/hidden-badge';
 import { isDeckHidden } from '@shared/sharing';
@@ -1101,6 +1102,12 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d) return;
     openRuleCheck(this.dialog, d.formats.main.ruleCheck);
+  }
+
+  /** SPEC-023 DRAW-010: Test draw, from the stored deck. */
+  protected testDraw(e: Event): void {
+    const d = this.loaded();
+    if (d) void openTestDraw(this.dialog, { main: d.deck.main, catalog: d.catalog }, e.currentTarget as HTMLElement);
   }
 
   /** RJ 2026-12-01: the compact header card's Expand opens the full Deck stats in a dialog. */

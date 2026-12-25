@@ -573,6 +573,18 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
     expect(q(h, 'app-deck-stats .chart')).toBeNull();
   });
 
+  it('SPEC-023 DRAW-011 / AC 7: Test draw under Deck stats draws from the unsaved draft', async () => {
+    const tiny = { ...statsFixtureDeck(), main: [{ cardKey: 'st-a', name: 'Fixture A', qty: 3 }] };
+    const h = await setup(STATS_EDIT, { decks: [tiny], catalog: statsFixtureCatalog() });
+    await add(h, 'st-gust'); // 3 stored + 1 unsaved = a hand
+    const btn = q(h, 'app-deck-stats + button')!;
+    expect(text(btn)).toBe('Test draw');
+    btn.click();
+    const names = () => Array.from(document.querySelectorAll('mat-dialog-container button.card')).map((c) => c.getAttribute('aria-label')).sort();
+    await vi.waitFor(() => expect(names()).toEqual(['Fixture A, Energy 1', 'Fixture A, Energy 1', 'Fixture A, Energy 1', 'Gust, Energy 1']));
+    expect(await stored('deck-stats-fixture')).toEqual(tiny);
+  });
+
   it('DECK-145 tablet: in the Deck tab; phone: under the legality line, not in the Add cards sheet', async () => {
     const t = await statsSetup('tablet');
     expect(stats(t).closest('#panel-deck')).not.toBeNull();

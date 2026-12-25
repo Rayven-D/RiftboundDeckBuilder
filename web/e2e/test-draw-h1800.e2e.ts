@@ -1,0 +1,115 @@
+/**
+ * H-1800 (SPEC-023, AC 8): Test draw in a real browser at 1440 and 390, by pointer and by keyboard, on real card data
+ * (`buildRealSeed`), so every card has an energy. The card pictures are blocked: the placeholder has the same size.
+ * Set E2E_SHOTS to a folder to keep screenshots (with the real pictures).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { blockFirebase, seedStorage } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+type RealSeed = Awaited<ReturnType<typeof buildRealSeed>>;
+const SHOTS = process.env['E2E_SHOTS'];
+
+let seed: RealSeed;
+test.beforeAll(async () => {
+  seed = await buildRealSeed({ battlefields: 0 });
+});
+
+const deck = () => seed.decks.find((d) => d.name === 'Draven Midrange')!;
+
+async function open(page: Page, path: string, width: number, height: number) {
+  await blockFirebase(page.context());
+  if (!SHOTS) await page.context().route(/rgpub\.io/, (r) => r.abort());
+  await page.setViewportSize({ width, height });
+  await seedStorage(page, seed);
+  await page.goto(path);
+  return page.getByRole('button', { name: 'Test draw', exact: true });
+}
+
+const shot = async (page: Page, name: string) => {
+  if (!SHOTS) return;
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${SHOTS}/test-draw-${name}.png` });
+};
+
+for (const { name, width, height, columns } of [
+  { name: '1440', width: 1440, height: 900, columns: 4 },
+  { name: '390', width: 390, height: 844, columns: 2 },
+]) {
+  test(`DRAW-003 / DRAW-010 to DRAW-016 / AC 8: draw, choose 2, no third, one mulligan, New draw, focus back (${name})`, async ({ page }) => {
+    const button = await open(page, `/decks/${deck().id}`, width, height);
+    await shot(page, `${name}-page`);
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Test draw' });
+    const cards = dialog.locator('button.card');
+    const chosen = dialog.locator('button.card[aria-pressed="true"]');
+    const mulligan = dialog.getByRole('button', { name: 'Mulligan', exact: true });
+    await expect(cards).toHaveCount(4);
+
+    // Every card is a Main Deck card with its own energy, readable under the art.
+    const energies = new Map(deck().main.map((c) => [c.name, seed.catalog.cards[c.cardKey].stats.energy]));
+    for (const c of await cards.all()) {
+      const m = /^(.*), Energy (\d+)$/.exec((await c.getAttribute('aria-label'))!)!;
+      expect(energies.get(m[1])).toBe(Number(m[2]));
+      await expect(c.locator('.energy')).toHaveText(`Energy ${m[2]}`);
+    }
+    // DRAW-015: four across, two by two on phones; nothing is cut off sideways.
+    await page.waitForTimeout(400); // the dialog's own motion
+    const boxes = await cards.evaluateAll((els) => els.map((e) => ({ x: Math.round(e.getBoundingClientRect().x), w: e.getBoundingClientRect().width })));
+    expect(new Set(boxes.map((b) => b.x)).size).toBe(columns);
+    for (const b of boxes) expect(b.w).toBeGreaterThanOrEqual(120);
+    expect(await dialog.locator('mat-dialog-content').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+    await expect(mulligan).toHaveAttribute('aria-disabled', 'true');
+    await cards.nth(0).click();
+    await cards.nth(2).click();
+    await expect(chosen).toHaveCount(2);
+    await shot(page, `${name}-chosen`);
+    await cards.nth(1).click();
+    await expect(chosen).toHaveCount(2);
+    await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'false');
+
+    const kept = [await cards.nth(1).getAttribute('aria-label'), await cards.nth(3).getAttribute('aria-label')];
+    await mulligan.click();
+    await expect(dialog.locator('.hint')).toHaveText('Mulligan used.');
+    expect([await cards.nth(1).getAttribute('aria-label'), await cards.nth(3).getAttribute('aria-label')]).toEqual(kept);
+    await expect(mulligan).toHaveAttribute('aria-disabled', 'true');
+    await cards.nth(1).click();
+    await expect(chosen).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'New draw' }).click();
+    await expect(dialog.locator('.hint')).toHaveText('Choose up to 2 cards to mulligan.');
+    await expect(cards).toHaveCount(4);
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
+  });
+
+  test(`DRAW-014 / DRAW-016 / AC 8: the whole thing by keyboard, from the deck editor (${name})`, async ({ page }) => {
+    const button = await open(page, `/decks/${deck().id}/edit`, width, height);
+    await shot(page, `${name}-editor`);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Test draw' });
+    const cards = dialog.locator('button.card');
+    await expect(cards).toHaveCount(4);
+    await page.keyboard.press('Tab');
+    await expect(cards.nth(0)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Tab'); // 3 cards, Close, New draw, Mulligan
+    const mulligan = dialog.getByRole('button', { name: 'Mulligan', exact: true });
+    await expect(mulligan).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog.locator('.hint')).toHaveText('Mulligan used.');
+    await expect(mulligan).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(dialog.locator('.hint')).toHaveText('Choose up to 2 cards to mulligan.');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(page.locator('.unsaved')).toHaveCount(0); // DRAW-005: the draft is untouched
+  });
+}

@@ -699,12 +699,13 @@ describe('Deck detail (H-254)', () => {
       expect(titleRow.querySelector('.deck-title > h1.deck-name + .deck-format')).not.toBeNull();
       expect(titleRow.querySelector('.deck-title + app-lock-actions.variant-icon + button.more')).not.toBeNull();
       expect(titleRow.querySelector('button.edit-cards')).toBeNull();
-      // (b) one muted line: source, legality, Rule check, in that order.
+      // (b) one muted line: source, legality, Rule check, Test draw, in that order.
       const meta = info.querySelector(':scope > .meta-line')!;
       expect(Array.from(meta.querySelectorAll('.source, .legality, button')).map((e) => e.className.split(' ')[0] || text(e))).toEqual([
         'source',
         'legality',
         'text-button',
+        'text-button', // SPEC-023 DRAW-010: Test draw
       ]);
       expect(meta.previousElementSibling).toBe(titleRow);
       // (d) the ownership row: meter, copies and cards lines, Edit cards at the right (desktop).
@@ -713,9 +714,9 @@ describe('Deck detail (H-254)', () => {
       expect(row.querySelector(':scope > .summary > .copies')).not.toBeNull();
       expect(row.querySelector(':scope > .summary > .cards')).not.toBeNull();
       expect(row.lastElementChild!.matches('button.edit-cards:not(.edit-cards--wide)')).toBe(true);
-      // Focus order (DOM order): back → lock toggle → More → Rule check → Edit cards → the Deck stats card's Expand.
+      // Focus order (DOM order): back → lock toggle → More → Rule check → Test draw → Edit cards → the Deck stats card's Expand.
       const controls = Array.from(header.querySelectorAll<HTMLElement>('a, button')).map((b) => b.getAttribute('aria-label') ?? text(b));
-      expect(controls).toEqual(['Back to Decks', 'Lock deck', 'More actions', 'Rule check', 'Edit cards']);
+      expect(controls).toEqual(['Back to Decks', 'Lock deck', 'More actions', 'Rule check', 'Test draw', 'Edit cards']);
       // The ban-list and other notices stay below the header.
       expect(header.nextElementSibling!.classList).toContain('notices');
 
@@ -1121,6 +1122,17 @@ describe('Deck detail (H-254)', () => {
       await settle(h);
       expect(text(dialogEl()?.querySelector('h2'))).toBe('Rule check: Standard');
       expect(text(dialogEl())).toContain('Ban list unavailable.'); // H-1422 D6
+    });
+
+    it('SPEC-023 DRAW-010 / DRAW-005 / AC 7: Test draw opens the dialog with 4 cards and leaves the stored deck as it was', async () => {
+      const h = await setup(URL_);
+      const before = await stores.decks.get(DETAIL_DECK_ID);
+      const btn = qa(h, '.meta-line button').find((b) => text(b) === 'Test draw')!;
+      expect(btn.getAttribute('aria-haspopup')).toBe('dialog');
+      btn.click();
+      await vi.waitFor(() => expect(dialogEl()?.querySelectorAll('button.card')).toHaveLength(4));
+      expect(text(dialogEl()?.querySelector('h2'))).toBe('Test draw');
+      expect(await stores.decks.get(DETAIL_DECK_ID)).toEqual(before);
     });
   });
 
@@ -1591,7 +1603,7 @@ describe('Deck detail (H-254)', () => {
       expect(text(q(h, '.legality'))).toBe('Not legal in Standard');
       expect(qa(h, '.meta-line .format-chip')).toHaveLength(0);
       expect(text(root(h))).not.toContain('2v2');
-      expect(Array.from(qa(h, '.meta-line button')).map(text)).toEqual(['Rule check']);
+      expect(Array.from(qa(h, '.meta-line button')).map(text)).toEqual(['Rule check', 'Test draw']);
       expect(banOn(h, 'fight or flight')).toBe('Banned');
     });
 
@@ -1602,7 +1614,7 @@ describe('Deck detail (H-254)', () => {
         const h = await open(deck);
         expect(text(q(h, '.deck-format'))).toBe('Format: 2v2');
         expect(q(h, '.legality')).toBeNull();
-        expect(qa(h, '.meta-line button')).toHaveLength(0);
+        expect(qa(h, '.meta-line button').map(text)).toEqual(['Test draw']); // SPEC-023 DRAW-010: every format
         expect(qa(h, '.format-chip')).toHaveLength(0);
         expect(qa(h, 'app-deck-card-tile app-status-label')).toHaveLength(0);
         expect(banOn(h, 'stealthy pursuer')).toBeNull();
