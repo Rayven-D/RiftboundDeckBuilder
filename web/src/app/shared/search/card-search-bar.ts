@@ -9,19 +9,22 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition } from '@angular/cdk/overlay';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { DomainSwatch, domainSwatchColor } from './domain-swatch';
+import { PriceFilterBody } from '../collection/price-filter-body';
+import { NO_PRICE_RANGE, type PriceRange, priceActive, priceChipText } from '../collection/price-filter';
 import {
   CardFilters,
-  FilterChip,
   FilterGroup,
   FilterOption,
   MultiGroupId,
@@ -55,6 +58,12 @@ export const KW_MODES = [
   { value: 'all', label: 'Has all' },
 ] as const;
 
+/** Brief H-1733 §2: the price panel 4 px under its button, left edges aligned; above it when there is no room. */
+const PANEL_POSITIONS: ConnectedPosition[] = [
+  { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+  { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
+];
+
 /**
  * `app-card-search` (SPEC-014, Brief H-706 Part A): the name field, Sort, the filter group buttons with their menus
  * (desktop / tablet) or the Filters button and sheet (phone), the removable chips with Clear all, and an optional count
@@ -62,11 +71,24 @@ export const KW_MODES = [
  * (`buildGroups`) and a count function for the sheet's live "Show n cards", and reads `text`, `filters` and `sort`.
  *
  * Hosts: Collection (H-710). The deck editor (H-711) and the Wishlist add mode (H-728) pass their own groups, sorts,
- * label and `countText`; nothing here is Collection-specific.
+ * label and `countText`. The one Collection-only part is the price filter (SPEC-007 COLL-142, H-1733): a host that
+ * passes `price` gets a "Price" button before More (a section of the sheet on phones) and its chip.
  */
 @Component({
   selector: 'app-card-search',
-  imports: [Icon, MetaChip, DomainSwatch, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption],
+  imports: [
+    Icon,
+    MetaChip,
+    DomainSwatch,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    MatSelect,
+    MatOption,
+    CdkConnectedOverlay,
+    CdkOverlayOrigin,
+    PriceFilterBody,
+  ],
   templateUrl: './card-search-bar.html',
   styleUrl: './card-search-bar.scss',
 })
@@ -90,7 +112,12 @@ export class CardSearchBar {
   /** The bar is stuck under the header (its bottom border fades in). */
   readonly stuck = input(false);
   /** Results for a filter set with the current text: the sheet's "Show n cards" (SEARCH-053). */
-  readonly countMatches = input<(f: CardFilters) => number>(() => 0);
+  readonly countMatches = input<(f: CardFilters, price?: PriceRange | null) => number>(() => 0);
+  /** COLL-142: the price range as applied; null = the host has no price filter (or prices aren't shown). */
+  readonly price = input<PriceRange | null>(null);
+  readonly priceChange = output<PriceRange>();
+  /** Clear all was pressed here or in the sheet (the host clears its own filters too). */
+  readonly cleared = output<void>();
   /** Card-level hosts' count line (SEARCH-051); Collection keeps its own (COLL-010), so it passes null. */
   readonly countText = input<string | null>(null);
   /** Id the host's list can point `aria-describedby` at. */
@@ -103,7 +130,23 @@ export class CardSearchBar {
   private debounce: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly buttons = computed(() => searchButtons(this.groups()));
-  protected readonly chips = computed(() => filterChips(this.filters(), this.groups()));
+  protected readonly chips = computed((): { key: string; text: string; swatches?: readonly string[] }[] => {
+    const chips = filterChips(this.filters(), this.groups());
+    const price = this.price();
+    if (!price || !priceActive(price)) return chips;
+    // At the Price button's place: before the chips of the More groups.
+    const more = new Set<string>(['rules', ...this.groups().filter((g) => g.more).map((g) => g.id)]);
+    const at = chips.findIndex((c) => more.has(c.group));
+    const out: { key: string; text: string; swatches?: readonly string[] }[] = [...chips];
+    out.splice(at < 0 ? out.length : at, 0, { key: 'price', text: priceChipText(price) });
+    return out;
+  });
+  protected readonly priceOn = computed(() => {
+    const p = this.price();
+    return !!p && priceActive(p);
+  });
+  protected readonly priceOpen = signal(false);
+  protected readonly panelPositions = PANEL_POSITIONS;
   protected readonly activeFilters = computed(() => this.chips().length);
   protected readonly filtersLabel = computed(() =>
     this.activeFilters() > 0 ? `Filters, ${this.activeFilters()} active` : 'Filters',
@@ -133,6 +176,49 @@ export class CardSearchBar {
       this.destroyed = true;
       clearTimeout(this.debounce);
     });
+    // COLL-142 (g): the panel goes with the price filter (prices switched off) and with the phone layout.
+    effect(() => {
+      if (!this.price() || this.phone()) untracked(() => this.priceOpen.set(false));
+    });
+  }
+
+  // ---------------------------------------------------------------- price panel (COLL-142, desktop and tablet)
+
+  /** Brief H-1733 §2: focus starts on the panel, so the first Tab reaches "Lowest price". */
+  protected focusPanel(): void {
+    afterNextRender(() => document.querySelector<HTMLElement>('.price-panel')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Escape, a press outside or the button again: the panel closes and focus is on the Price button. */
+  protected closePrice(): void {
+    if (!this.priceOpen()) return;
+    this.priceOpen.set(false);
+    this.host.querySelector<HTMLElement>('.price-button')?.focus();
+  }
+
+  /** Escape closes; Tab stays inside the panel. */
+  protected onPanelKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation(); // the page's own Escape (Select mode) must not see it
+      this.closePrice();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const panel = e.currentTarget as HTMLElement;
+    const stops = Array.from(panel.querySelectorAll<HTMLElement>('input, button'));
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (!first) return;
+    if (e.shiftKey && (e.target === first || e.target === panel)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && e.target === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
   // ---------------------------------------------------------------- name field
@@ -244,8 +330,9 @@ export class CardSearchBar {
   // ---------------------------------------------------------------- chips (SEARCH-050)
 
   /** Removing a chip moves focus to the next chip, else Clear all, else the name field (brief A4). */
-  protected remove(chip: FilterChip, index: number): void {
-    this.filters.update((f) => removeChip(f, chip.key));
+  protected remove(chip: { key: string }, index: number): void {
+    if (chip.key === 'price') this.priceChange.emit(NO_PRICE_RANGE);
+    else this.filters.update((f) => removeChip(f, chip.key));
     afterNextRender(
       () => {
         const chips = this.host.querySelectorAll<HTMLElement>('.chip');
@@ -259,6 +346,7 @@ export class CardSearchBar {
   /** Clear all: every filter and mode back to the defaults; the typed name stays (SEARCH-050, RJ H-715). */
   clearAll(): void {
     this.filters.set(emptyFilters());
+    this.cleared.emit();
     afterNextRender(() => this.focus(), { injector: this.injector });
   }
 
@@ -270,14 +358,19 @@ export class CardSearchBar {
       groups: this.groups(),
       filters: this.filters(),
       count: this.countMatches(),
+      price: this.price(),
     };
     const opener = this.host.querySelector<HTMLElement>('.filters-button');
     const ref = openFiltersSheet(this.dialog, data);
     this.sheetOpen = true;
-    ref.afterClosed().subscribe((result: CardFilters | undefined) => {
+    ref.afterClosed().subscribe((result) => {
       this.sheetOpen = false;
       if (this.destroyed) return;
-      if (result) this.filters.set(result);
+      if (result) {
+        this.filters.set(result.filters);
+        if (result.cleared) this.cleared.emit();
+        if (result.price) this.priceChange.emit(result.price);
+      }
       afterNextRender(() => opener?.focus(), { injector: this.injector });
     });
   }

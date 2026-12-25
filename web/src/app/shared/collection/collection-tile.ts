@@ -11,24 +11,29 @@ import { CountBadge } from './count-badge';
 import { LockBand } from './lock-band';
 import { Icon } from '../icon';
 import { type DeckBand, deckBandText } from './places-view';
+import { PriceChip } from '../prices/price-chip';
+import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices/prices';
 
 /**
  * One Collection tile = one entry (brief §4; Collection Components §5): image only, always full
  * color, `×N` badge for this printing (bottom right, stacked above the band: COLL-125), card-level lock band. The host is the list item; the
- * button inside carries the accessible name and opens the card dialog.
+ * button inside carries the accessible name and opens the card dialog. With a `price` (a price sort, PRICE-131) the
+ * price chip lies over the bottom left of the art as the button's **sibling**: a link to TCGplayer is never inside a
+ * button.
  */
 @Component({
   selector: 'app-collection-tile',
-  imports: [CardArt, CountBadge, LockBand, Icon],
+  imports: [CardArt, CountBadge, LockBand, Icon, PriceChip],
   host: {
     role: 'listitem',
     '[attr.aria-setsize]': 'setSize()',
     '[attr.aria-posinset]': 'posInSet()',
   },
   template: `
+    <div class="box lift">
     <button
       type="button"
-      class="tile lift"
+      class="tile"
       [class.tile--stand-in]="tile().standIn"
       [class.tile--selected]="selecting() && selected()"
       [attr.role]="selecting() ? 'checkbox' : null"
@@ -40,7 +45,7 @@ import { type DeckBand, deckBandText } from './places-view';
       (keydown.space)="onSpace($event)"
       (keyup.space)="onSpaceUp($event)"
     >
-      <div class="frame">
+      <div class="frame" [style.--count-badge-lift]="price() ? '24px' : null">
         <app-card-art
           [name]="tile().name"
           state="full"
@@ -88,11 +93,74 @@ import { type DeckBand, deckBandText } from './places-view';
         }
       </div>
     </button>
+    @if (price(); as p) {
+      <!-- PRICE-131 (a), (e): a link (no product: plain, muted); in Select mode plain, and a press selects the tile. -->
+      <app-price-chip
+        class="tile-price"
+        [class.tile-price--plain]="!linked()"
+        [class.tile-price--none]="p.cents === null"
+        [attr.aria-hidden]="linked() ? null : 'true'"
+        [kind]="selecting() && p.productId !== null ? 'plain' : 'link'"
+        [icon]="false"
+        [text]="priceText()"
+        [productId]="p.productId"
+        [label]="priceName()"
+        [tabStop]="focusable()"
+      />
+    }
+    </div>
   `,
   styles: `
     :host {
       display: block;
       min-width: 0;
+    }
+    /* The box lifts and presses, so the chip travels with the tile (Brief H-1733 §4). */
+    .box {
+      position: relative;
+      border-radius: var(--radius-md);
+    }
+    .box:has(> .tile:active) {
+      transform: translateY(1px) scale(0.98);
+    }
+    /* Pressing the chip moves nothing: the tile stays raised. */
+    @media (hover: hover) and (pointer: fine) {
+      .box:has(> .tile-price:active):hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-lift);
+      }
+    }
+    /* Brief H-1733 §4: 20 px, at the bottom left of the art, 4 px in, on the count badge's fill. */
+    .tile-price {
+      --price-chip-height: 20px;
+      --price-chip-size: var(--font-size-xs);
+      --price-chip-pad: 6px;
+      --price-chip-bg: var(--color-surface-raised);
+      --price-chip-hover-bg: color-mix(in srgb, var(--color-text) 8%, var(--color-surface-raised));
+      --price-chip-active-bg: color-mix(in srgb, var(--color-text) 16%, var(--color-surface-raised));
+      --price-chip-trail-size: 12px;
+      /* 44 px up from the art's bottom edge, from its left edge to 4 px past the chip. */
+      --price-chip-hit: -21px -5px -5px;
+      position: absolute;
+      bottom: var(--space-1);
+      left: var(--space-1);
+      z-index: 3;
+      max-width: calc(100% - 2 * var(--space-1));
+    }
+    /* A plain chip takes no presses: a press on it is a press on the tile. */
+    .tile-price--plain {
+      pointer-events: none;
+    }
+    @media (max-width: 40rem) {
+      .tile-price {
+        --price-chip-size: 0.6875rem;
+        --price-chip-pad: 5px;
+        --price-chip-trail-size: 10px;
+      }
+      /* "No Price Info" fits the narrowest tile without its icon. */
+      .tile-price--none {
+        --price-chip-icon: none;
+      }
     }
     .tile {
       display: block;
@@ -105,9 +173,6 @@ import { type DeckBand, deckBandText } from './places-view';
       color: inherit;
       font: inherit;
       cursor: pointer;
-    }
-    .tile:active {
-      transform: translateY(1px) scale(0.98);
     }
     .tile--stand-in:focus-visible {
       outline-offset: 4px;
@@ -181,9 +246,33 @@ export class CollectionTile {
   readonly selected = input(false);
   /** H-833 SPEC-018 FRND-043: the card (every printing) is hidden from friends. */
   readonly hiddenFromFriends = input(false);
+  /** SPEC-021 PRICE-130 / PRICE-131 (H-1733): the tile's one-copy price while a price sort is on; null = no chip. */
+  readonly price = input<CopyPrice | null>(null);
+
+  /** The chip is a link: the tile has a TCGplayer product and Select mode is off. */
+  protected readonly linked = computed(() => !this.selecting() && this.price()?.productId != null);
+  protected readonly priceText = computed(() => {
+    const p = this.price();
+    return p ? chipText(p) : NO_PRICE_INFO;
+  });
+  /** PRICE-053: the same name as this tile's dialog chip. */
+  protected readonly priceName = computed(() => {
+    const p = this.price();
+    const t = this.tile();
+    return p ? linkChipName(t.name, t.printingLabel + markNameSuffix(t.mark), p) : null;
+  });
+  /** COLL-141 (e): where the chip is not a link, the tile's own name says the price (the chip is hidden). */
+  private readonly priceSuffix = computed(() => {
+    const p = this.price();
+    if (!p || this.linked()) return '';
+    return p.cents === null ? ', no price info' : `, price ${chipText(p)}`;
+  });
 
   protected readonly label = computed(
-    () => tileAccessibleName(this.tile(), this.card(), this.band()) + (this.hiddenFromFriends() ? ', hidden from friends' : ''),
+    () =>
+      tileAccessibleName(this.tile(), this.card(), this.band()) +
+      (this.hiddenFromFriends() ? ', hidden from friends' : '') +
+      this.priceSuffix(),
   );
   /** COLL-118 (b): in Select mode the tile is the check box "Select Ion Arc, OGN-012". */
   /**
@@ -203,7 +292,9 @@ export class CollectionTile {
   protected onSpaceUp(e: Event): void {
     if (this.selecting()) e.preventDefault();
   }
-  protected readonly selectLabel = computed(() => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}`);
+  protected readonly selectLabel = computed(
+    () => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}${this.priceSuffix()}`,
+  );
   protected readonly bandText = computed(() => {
     const b = this.band();
     return b ? deckBandText(b) : null;

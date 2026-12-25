@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-24: Collection price sort and filter (laptop, `loop/combined-2026-12-24`)
+- H-1733, H-1503, H-1504, H-1505 and H-1771 PASS ([[Validation H-1733 H-1503 H-1504 H-1505 H-1771]]). H-1505 needed a second try: the card dialog reopened by Back had no unit test for its wait (H-1751), and two dialogs were missing from [[Dialog Conventions]] (H-1752).
+- Faults the browser tests found, fixed on the branch: focus lost after closing a dialog, a slider tap lost after a touch drag, Tab skipping the price chip after a fast arrow key, and quick slider moves undoing each other on a slow device (seen only on GitHub, in 4 of 5 runs).
+- Validation asked for saved proof of each point in the brief's checklist, so the price tests grew from 8 to 20 (L-037 extended).
+- Filed: H-1747, H-1748, H-1749, H-1750. From other sessions: the results of H-1763 to H-1772, H-1790 to H-1794 and H-1800; lesson L-041, L-033 retired.
+
 ## 2026-12-24: PR #273 finished on the laptop
 - H-1690 and H-1730 PASS ([[Validation H-1690 H-1691 H-1712 H-1714 H-1716]], Retry 2): AC 61 168 of 168 with no wrong card or second count; camera-scan files 377 passed, 3 failed, 1 skipped; not slower than dev (the same reads per filter, picker at about 2.9 s, no locks, in 16 runs).
 - The 3 failures were tests, not the app. AC 76 twice: written before the low confidence picker (H-1710), and they fail on dev's scan files too (H-1743). AC 70: the test took the lock time 43 to 85 ms late (H-1744). The corrected tests passed 20 of 20; AC 54 and AC 116 12 of 12.

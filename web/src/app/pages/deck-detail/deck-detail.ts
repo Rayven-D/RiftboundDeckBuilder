@@ -66,7 +66,7 @@ import {
 import { DeckCardRow } from '../../shared/deck-detail/deck-card-row';
 import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { routeTransitionDone } from '../../shared/route-transition';
+import { routeSettled } from '../../shared/route-transition';
 import { startScopedTransition } from '../../shared/scoped-transition';
 import { longJumpStart, playEnter, playHeight } from '../../shared/motion';
 import { SectionBox, anchorScrollDelta, captureAnchor } from '../../shared/deck-detail/view-anchor';
@@ -606,7 +606,7 @@ export class DeckDetail {
             this.tab.set('card');
           } else {
             // After the route's view transition: an overlay added mid-transition crashed Chromium (H-699 e2e).
-            void routeTransitionDone().then(() => {
+            void routeSettled(this.router).then(() => {
               if (!this.destroyed && this.loadedId === id && this.dialog.openDialogs.length === 0) this.openCard(reopen.id, reopen.token);
             });
           }

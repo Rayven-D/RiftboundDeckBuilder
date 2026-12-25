@@ -3,6 +3,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../icon';
+import { PriceFilterBody } from '../collection/price-filter-body';
+import { NO_PRICE_RANGE, type PriceRange } from '../collection/price-filter';
 import { DomainSwatch } from './domain-swatch';
 import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
 import {
@@ -24,14 +26,26 @@ export interface CardFiltersSheetData {
   /** The query as applied now; the sheet edits a copy. */
   readonly filters: CardFilters;
   /** Results for a pending filter set with the current text ("Show n cards", live). */
-  readonly count: (f: CardFilters) => number;
+  readonly count: (f: CardFilters, price?: PriceRange | null) => number;
+  /** COLL-142 (H-1733): the applied price range; absent / null = no Price section. */
+  readonly price?: PriceRange | null;
+}
+
+export interface CardFiltersSheetResult {
+  readonly filters: CardFilters;
+  readonly price: PriceRange | null;
+  /** Clear all was pressed before Show: the host clears its own filters too. */
+  readonly cleared: boolean;
 }
 
 export const FILTERS_SHEET_TITLE_ID = 'filters-sheet-title';
 
 /** Opens the phone Filters sheet (H-698 shell). Resolves with the filters on Show, undefined on Close / Back / swipe. */
-export function openFiltersSheet(dialog: MatDialog, data: CardFiltersSheetData): MatDialogRef<CardFiltersSheet, CardFilters> {
-  return dialog.open<CardFiltersSheet, CardFiltersSheetData, CardFilters>(CardFiltersSheet, {
+export function openFiltersSheet(
+  dialog: MatDialog,
+  data: CardFiltersSheetData,
+): MatDialogRef<CardFiltersSheet, CardFiltersSheetResult> {
+  return dialog.open<CardFiltersSheet, CardFiltersSheetData, CardFiltersSheetResult>(CardFiltersSheet, {
     ...cardDialogConfig(true, { width: '100vw', maxHeight: '100dvh' }),
     data,
     ariaLabelledBy: FILTERS_SHEET_TITLE_ID,
@@ -48,16 +62,18 @@ export function openFiltersSheet(dialog: MatDialog, data: CardFiltersSheetData):
  */
 @Component({
   selector: 'app-card-filters-sheet',
-  imports: [Icon, DomainSwatch, MatIconButton, NgTemplateOutlet],
+  imports: [Icon, DomainSwatch, MatIconButton, NgTemplateOutlet, PriceFilterBody],
   templateUrl: './card-filters-sheet.html',
   styleUrl: './card-filters-sheet.scss',
 })
 export class CardFiltersSheet {
   protected readonly data = inject<CardFiltersSheetData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<CardFiltersSheet, CardFilters>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<CardFiltersSheet, CardFiltersSheetResult>>(MatDialogRef);
   /** H-698 shell: animated close, swipe down, Back closes it (dialog-history). */
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close(this.result ?? undefined));
-  private result: CardFilters | null = null;
+  private result: CardFiltersSheetResult | null = null;
+  protected readonly pendingPrice = signal<PriceRange | null>(this.data.price ?? null);
+  private cleared = false;
 
   protected readonly titleId = FILTERS_SHEET_TITLE_ID;
   protected readonly pending = signal<CardFilters>(this.data.filters);
@@ -66,7 +82,7 @@ export class CardFiltersSheet {
   protected readonly more = this.buttons.find((b) => b.id === 'more') ?? null;
   protected readonly moreOpen = signal(false);
   protected readonly kwFilter = signal('');
-  protected readonly matches = computed(() => this.data.count(this.pending()));
+  protected readonly matches = computed(() => this.data.count(this.pending(), this.pendingPrice()));
   protected readonly showText = computed(() => showButtonText(this.matches()));
   protected readonly domainModes = [
     { value: 'any', label: 'Any of' },
@@ -137,11 +153,13 @@ export class CardFiltersSheet {
 
   protected clearAll(): void {
     this.pending.set(emptyFilters());
+    if (this.pendingPrice()) this.pendingPrice.set(NO_PRICE_RANGE);
+    this.cleared = true;
   }
 
   protected show(): void {
     if (this.matches() === 0) return; // aria-disabled: focusable, does nothing
-    this.result = this.pending();
+    this.result = { filters: this.pending(), price: this.pendingPrice(), cleared: this.cleared };
     this.sheet.dismiss();
   }
 
