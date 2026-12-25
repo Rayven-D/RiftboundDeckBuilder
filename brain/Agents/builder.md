@@ -76,6 +76,8 @@ put it next to the code that uses it, and note the choice in your summary.
 
 - Clean, straightforward code. Minimal state management until it's needed.
 - No secrets in the repo (use `.env.example`).
+- **Riskiest tests first (RJ 2026-12-24):** run the tests that failed last time and your new tests, then the tests for
+  the changed files and whatever uses them. Fix those before you start a full run; long browser runs come last.
 - Before you finish, run lint, build and tests for every package you touched (`web/`,
   `services/`) and report the real results. Never say a check passed without running it.
 - Then run `node brain/Agents/scripts/precheck.js <your item IDs>`: fix every FAIL, and fix each WARN or explain it in one
