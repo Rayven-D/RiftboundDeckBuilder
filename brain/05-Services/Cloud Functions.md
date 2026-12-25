@@ -62,7 +62,7 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Build step:** `npm run build` = `tsc` then `node lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` from `data/cards.json`. Redeploy functions after a new card snapshot so the sync links the new printings.
 - **Tests:** `functions/test/price-sync.test.ts` (pure, fixture JSON in `test/price-fixtures.ts`, invented ids and prices; runs without emulators: `npx vitest run test/price-sync.test.ts`), `stand-ins.test.ts` (pure, `npx vitest run test/stand-ins.test.ts`), `price-sync-firestore.test.ts` (emulator), `price-link-cache.test.ts` (AC 6 on the local git-ignored TCGCSV cache, skips without it). Rules: `web/rules-tests/prices.test.ts`. Never call tcgcsv.com from tests; never commit TCGplayer JSON (public repo).
 - **Emulator:** the functions emulator ignores the schedule ("pubsub emulator does not exist"), so `test:functions` never fetches TCGCSV.
-- **Deploy (RJ):** with everything else, in "Release order" below. Never this function and the rules alone: `acceptTrade` changed too, and the new web app needs it. A v2 scheduled function needs the Cloud Scheduler API on the project (the CLI offers to enable it). The first run writes the document; to run it once by hand, use "Force run" on the job in Cloud Scheduler.
+- **Deploy (RJ):** with everything else, in "Release order" below. In the 2026-12-15 release never this function and the rules alone, because `acceptTrade` changed too; the stand-in list's deploy is different, see "Deploy for the stand-in list" below. A v2 scheduled function needs the Cloud Scheduler API on the project (the CLI offers to enable it). The first run writes the document; to run it once by hand, use "Force run" on the job in Cloud Scheduler.
 
 ## Release order (H-1557; from [[Validation H-1539]], 2026-12-15)
 For the release with foil and promo marks per place (H-1521, H-1559) and TCGplayer prices (H-1512, H-1513). RJ runs every step, from a checkout of **the exact commit that will be merged**. Hosting is last: merging `dev` into `main` deploys the web app by itself within minutes (`.github/workflows/firebase-hosting-deploy.yml`), and nothing else.
@@ -90,6 +90,16 @@ For the release with foil and promo marks per place (H-1521, H-1559) and TCGplay
 - `state/folders`: remove `m` from every placement that has it and set that placement's `t` to now; set the document's `updatedAt` to now and `syncedAt` to the server time.
 - Every deck with `copyMarks`: delete the field, set `copiesUpdatedAt` to now and `syncedAt` to the server time.
 - `users/{uid}`: delete `showPrices` and `lastSeenRelease`.
+
+### Deploy for the stand-in list (H-1763, H-1764; checked against dev 5222a9dc, 2026-12-25)
+The table above was written for the release with marks and prices. For the stand-in list its order still holds, with these differences:
+- **First compare what is live with `main`:** the rules, the functions list and the source of `syncTcgPrices`. If anything differs, stop and find out why. Not done yet on 2026-12-25.
+- **Steps 1 and 2 (indexes):** nothing to do; `firestore.indexes.json` is the same on `main` and `dev`.
+- **Step 3 (rules):** as in the table. The only new access is reading `prices/standins` when signed in.
+- **Step 4 (functions):** only `firebase deploy --only functions:syncTcgPrices --project riftbound-deckbuilder`. No other function changes against `main`, so this holds only when the live functions match `main`.
+- **Step 5 (first run):** also check that `prices/standins` exists with `enabled: true`. To switch stand-ins off, set `enabled: false` there; browsers follow within 24 hours.
+- **Before `sync-test`:** steps 3 to 5 come first here too. Until the release, today's public app shows a stand-in someone added on `sync-test` as "Printing no longer found" (read in the code, not tried); the copy stays saved.
+- Each deploy needs RJ's OK, and so does the push to `sync-test`.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
