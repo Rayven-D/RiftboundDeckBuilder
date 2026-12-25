@@ -287,12 +287,21 @@ service cloud.firestore {
 
     // ---- H-1512 TCGplayer prices (SPEC-021 PRICE-110, PRICE-111) ----
     // prices/tcgplayer: public price data, read by anyone, signed in or not (one get per browser per day, PRICE-112).
-    // Written only by the weekly `syncTcgPrices` function (Admin SDK). No list, and no other document under prices/.
+    // Written only by the daily `syncTcgPrices` function (Admin SDK). No list; the only other document under prices/ is
+    // the stand-in list below.
     match /prices/tcgplayer {
       allow get: if true;
       allow list, create, update, delete: if false;
     }
     // ---- end H-1512 ----
+
+    // ---- H-1763 stand-in list (SPEC-021 PRICE-143) ----
+    // prices/standins: read by signed-in users only, unlike the price document. Written only by the same function.
+    match /prices/standins {
+      allow get: if request.auth != null;
+      allow list, create, update, delete: if false;
+    }
+    // ---- end H-1763 ----
 
     // Every other path is denied (no rule matches).
   }

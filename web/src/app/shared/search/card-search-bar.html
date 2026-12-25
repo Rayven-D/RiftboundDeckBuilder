@@ -241,12 +241,19 @@
                           <app-icon name="check" />
                         }
                       </span>
-                      <span class="row-label">
-                        @if (g.id === 'domain') {
-                          <app-domain-swatch [domain]="o.value" />
-                        }
-                        {{ o.label }}
-                      </span>
+                      <!-- SPEC-022 SYM-020: a symbol, or its blank so names line up; symbols off: the domain swatch. -->
+                      @if (symbols() && (g.id === 'domain' || g.id === 'cat')) {
+                        <span class="row-label row-label--symbol"
+                          ><span class="mark">@if (optionSymbol(g.id, o.value); as s) {<app-card-symbol [draw]="s" />}</span>{{ o.label }}</span
+                        >
+                      } @else {
+                        <span class="row-label">
+                          @if (g.id === 'domain') {
+                            <app-domain-swatch [domain]="o.value" />
+                          }
+                          {{ o.label }}
+                        </span>
+                      }
                       <span class="row-count">{{ o.count }}</span>
                     </button>
                   }
@@ -273,12 +280,13 @@
           [attr.aria-label]="'Remove filter: ' + c.text"
           (click)="remove(c, i)"
         >
-          @for (d of c.swatches ?? []; track $index) {
+          @let marks = symbols() ? chipSymbols(c.key, c.swatches) : [];
+          @for (d of symbols() ? [] : (c.swatches ?? []); track $index) {
             @if (hasSwatch(d)) {
               <app-domain-swatch [domain]="d" />
             }
           }
-          <span>{{ c.text }}</span><app-icon name="close" />
+          <span>@for (s of marks; track $index) {<app-card-symbol class="chip-mark" [draw]="s" [plain]="s === 'any'" />}{{ c.text }}</span><app-icon name="close" />
         </button>
       }
       <button type="button" class="clear-all" (click)="clearAll()">Clear all</button>

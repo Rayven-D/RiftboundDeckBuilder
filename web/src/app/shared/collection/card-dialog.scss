@@ -272,9 +272,10 @@ p {
   gap: var(--space-1);
 }
 
-// SPEC-007 COLL-139 (H-1641, brief H-1640 §3.2): "Foil copies" with − box + "of <m>", the last row of the heading
-// section. One row, label left, stepper right; at large text or zoom the stepper wraps under the label, never cut.
-.foil-row {
+// SPEC-007 COLL-139, COLL-143 (H-1641, H-1765, brief H-1640 §3.2): "Foil copies" and "Promo copies" with − box +
+// "of <m>", the last rows of the heading section. One row, label left, stepper right; at large text or zoom the stepper
+// wraps under the label, never cut.
+.mark-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -284,18 +285,18 @@ p {
   margin-top: var(--space-3);
 }
 
-.foil-label {
+.mark-label {
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--color-text);
 }
 
-.foil-of {
+.mark-of {
   font-size: var(--font-size-sm);
 }
 
 // A typable number box (new: the Move and Remove steppers show a plain number). Not type="number": no spinner, no "e".
-.foil-box {
+.mark-box {
   box-sizing: border-box;
   width: 5ch;
   min-width: 52px;

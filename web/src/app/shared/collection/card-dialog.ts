@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  type Signal,
   signal,
   untracked,
   viewChild,
@@ -14,6 +15,7 @@ import {
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
+import type { MarkName } from '../../core/copies/set-mark';
 import type { PlaceRef } from '../../core/copies/types';
 import { type CardPlaceDetail } from './places-view';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -22,7 +24,7 @@ import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
-import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor, markNameSuffix } from './collection-view';
+import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor, markNameSuffix, otherMarkTile } from './collection-view';
 import { CardPrice } from '../prices/card-price';
 import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
@@ -31,13 +33,16 @@ import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
 import { isTyping } from '../wishlist/wishlist-dialog';
-import { FOIL_TEXT, typedFoil } from './foil-option';
+import { MARK_TEXT, typedCopies } from './foil-option';
 
-/** COLL-139 (d): the printing's other tile of the two the control moves copies between (unmarked and FOIL). */
-function otherFoilTile(entryId: string): string | null {
-  const base = baseEntryId(entryId);
-  if (base === entryId) return `${entryId}~f`;
-  return entryId === `${base}~f` ? base : null;
+/** The mark rows in their order (COLL-143 (a): Promo copies directly under Foil copies). */
+const MARKS: readonly MarkName[] = ['foil', 'promo'];
+
+/** COLL-144: a change asked for whose write hasn't ended: the number, for the printing (base entry id) it is for. */
+interface WantedCopies {
+  readonly base: string;
+  readonly n: number;
+  readonly seq: number;
 }
 
 /** What the page gives the dialog. `detail` reads the page's signals, so the dialog stays in sync (S13). */
@@ -74,22 +79,27 @@ export interface CardDialogData {
   /** SPEC-007 0.28 COLL-128 (H-1029): the Tags section; the Collection page only (COLL-126 (b)). */
   tags?: CardDialogTags;
   /**
-   * SPEC-007 0.47 COLL-139 (H-1641): the Foil copies control for a tile, or null where it is hidden (a PROMO tile, a
-   * print with no non-foil version (COLL-140), the data unreadable). Only the Collection page passes it, so a friend's,
-   * the Wishlist's and a deck's dialog never show it.
+   * SPEC-007 0.49 COLL-139 (H-1641): the Foil copies control for a tile, or null where it is hidden (a print with no
+   * non-foil version (COLL-140), the data unreadable). Only the Collection page passes it and `promo`, so a friend's, the
+   * Wishlist's and a deck's dialog never show them.
    */
-  foil?(entryId: string): FoilControl | null;
-  /** COLL-139 (d): one `setFoil` (IMP-083 (m)); resolves once the page shows the result. */
-  onSetFoil?(entryId: string, n: number): Promise<void>;
+  foil?(entryId: string): MarkControl | null;
+  /**
+   * COLL-143 (H-1765): the Promo copies control for a tile, or null where it is hidden (a printing with no promo version
+   * and no promo copy). Once shown it stays while the dialog is on that printing, also at 0.
+   */
+  promo?(entryId: string): MarkControl | null;
+  /** COLL-139 (d), COLL-144: one `setMark` (IMP-083 (m)) from this tile; resolves once the page shows the result. */
+  onSetMark?(entryId: string, mark: MarkName, n: number): Promise<void>;
   /** COLL-139 (d): whether the place in view shows this tile (the dialog switches to the printing's other tile if not). */
   shownHere?(entryId: string): boolean;
 }
 
-/** COLL-139 (b): what the Foil copies row shows. */
-export interface FoilControl {
-  /** The foil-only copies in the place in view. */
+/** COLL-139 (b), COLL-143 (c): what a Foil copies or Promo copies row shows. */
+export interface MarkControl {
+  /** The copies in the place in view that carry the mark (a foil and promo copy counts in both rows). */
   readonly count: number;
-  /** `<m>`: the place's unmarked plus foil-only copies. */
+  /** `<m>`: all the place's copies of the printing. */
   readonly max: number;
   /** The printing label without a mark word (the group's name, COLL-139 (f)). */
   readonly printingLabel: string;
@@ -212,49 +222,50 @@ export const CARD_DIALOG_KIND = 'collection-card';
             @if (d.rarityLine) {
               <p class="muted rarity-line">{{ d.rarityLine }}</p>
             }
-            @if (foil(); as fc) {
-              <!-- SPEC-007 COLL-139 (H-1641, brief H-1640 §3): the last row of the heading section, above the place block;
-                   not rendered at all where it is hidden (no reserved height or gap). -->
-              <div class="foil-row" role="group" [attr.aria-label]="foilText.group(fc.printingLabel)">
-                <span class="foil-label" id="foil-copies-label">{{ foilText.label }}</span>
-                <span class="stepper foil-stepper">
+            @for (row of markRows(); track row.mark) {
+              <!-- SPEC-007 COLL-139, COLL-143 (H-1641, H-1765, brief H-1640 §3): Foil copies, then Promo copies: the last
+                   rows of the heading section, above the place block; a hidden one is not rendered at all (no reserved
+                   height or gap). -->
+              <div class="mark-row" [class]="row.mark + '-row'" role="group" [attr.aria-label]="row.text.group(row.printingLabel)">
+                <span class="mark-label" [class]="row.mark + '-label'" [id]="row.mark + '-copies-label'">{{ row.text.label }}</span>
+                <span class="stepper">
                   <button
                     matIconButton
                     type="button"
-                    class="foil-fewer"
-                    [attr.aria-label]="foilText.fewer"
-                    [disabled]="foilShown() <= 0"
+                    [class]="row.mark + '-fewer'"
+                    [attr.aria-label]="row.text.fewer"
+                    [disabled]="row.shown <= 0"
                     disabledInteractive
-                    (click)="stepFoil(-1)"
+                    (click)="stepMark(row.mark, -1)"
                   >
                     <app-icon name="remove" />
                   </button>
                   <input
-                    #foilBox
-                    class="foil-box"
+                    class="mark-box"
+                    [class]="row.mark + '-box'"
                     type="text"
                     inputmode="numeric"
                     pattern="[0-9]*"
                     autocomplete="off"
-                    aria-labelledby="foil-copies-label"
-                    aria-describedby="foil-copies-of"
-                    [value]="foilDraft() ?? foilShown()"
-                    (input)="onFoilInput($event)"
-                    (keydown)="onFoilKey($event)"
-                    (blur)="commitFoil()"
+                    [attr.aria-labelledby]="row.mark + '-copies-label'"
+                    [attr.aria-describedby]="row.mark + '-copies-of'"
+                    [value]="row.draft ?? row.shown"
+                    (input)="onMarkInput(row.mark, $event)"
+                    (keydown)="onMarkKey(row.mark, $event)"
+                    (blur)="commitMark(row.mark)"
                   />
                   <button
                     matIconButton
                     type="button"
-                    class="foil-more"
-                    [attr.aria-label]="foilText.more"
-                    [disabled]="foilShown() >= fc.max"
+                    [class]="row.mark + '-more'"
+                    [attr.aria-label]="row.text.more"
+                    [disabled]="row.shown >= row.max"
                     disabledInteractive
-                    (click)="stepFoil(1)"
+                    (click)="stepMark(row.mark, 1)"
                   >
                     <app-icon name="add" />
                   </button>
-                  <span class="muted foil-of" id="foil-copies-of">{{ foilText.of(fc.max) }}</span>
+                  <span class="muted mark-of" [class]="row.mark + '-of'" [id]="row.mark + '-copies-of'">{{ row.text.of(row.max) }}</span>
                 </span>
               </div>
             }
@@ -423,7 +434,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
           @if (keywordRows().length > 0) {
             <section class="section">
               <h3>Keywords</h3>
-              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" [domains]="d.card.card.domains" />
             </section>
           }
         </div>
@@ -485,10 +496,10 @@ export class CardDialog {
   protected readonly detail = computed(() => {
     const id = this.entryId();
     const d = this.data.detail(id);
-    if (d || !this.foilSwitch()) return d;
-    // COLL-139 (d): the tile a foil change removed gives way to the printing's other tile, in place (no close, no cue).
-    const other = otherFoilTile(id);
-    return other ? this.data.detail(other) : null;
+    const mark = this.changing();
+    if (d || !mark) return d;
+    // COLL-144 (d): the tile a change took the last copy of gives way to the one those copies went to, in place.
+    return this.data.detail(otherMarkTile(id, mark));
   });
   protected readonly markSuffix = markNameSuffix;
   /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
@@ -512,21 +523,29 @@ export class CardDialog {
     const f = this.data.friend;
     return f ? ['/friends', f.uid, 'decks', deckId] : ['/decks', deckId];
   }
-  /** COLL-139: the Foil copies control of the tile shown (null = hidden). */
-  protected readonly foil = computed(() => this.data.foil?.(this.entryId()) ?? null);
-  protected readonly foilText = FOIL_TEXT;
-  /** COLL-139 (d): the number asked for while its write runs, so two quick presses count twice. */
-  private readonly foilWanted = signal<number | null>(null);
-  protected readonly foilShown = computed(() => this.foilWanted() ?? this.foil()?.count ?? 0);
-  /** COLL-139 (d): a typed number not yet committed (Enter or blur commits, Escape discards). */
-  protected readonly foilDraft = signal<string | null>(null);
-  private readonly foilBox = viewChild<ElementRef<HTMLInputElement>>('foilBox');
+  /** COLL-139, COLL-143: the mark controls of the tile shown (null = hidden). */
+  private readonly controls: Record<MarkName, Signal<MarkControl | null>> = {
+    foil: computed(() => this.data.foil?.(this.entryId()) ?? null),
+    promo: computed(() => this.data.promo?.(this.entryId()) ?? null),
+  };
+  /** COLL-139 (d): the numbers asked for while their writes run, so two quick presses count twice. */
+  private readonly wanted = signal<Partial<Record<MarkName, WantedCopies>>>({});
+  /** COLL-139 (d): typed numbers not yet committed (Enter or blur commits, Escape discards). */
+  private readonly drafts = signal<Partial<Record<MarkName, string>>>({});
+  protected readonly markRows = computed(() =>
+    MARKS.flatMap((mark) => {
+      const c = this.controls[mark]();
+      return c ? [{ mark, text: MARK_TEXT[mark], printingLabel: c.printingLabel, max: c.max, shown: this.shownCopies(mark), draft: this.drafts()[mark] }] : [];
+    }),
+  );
   private readonly announcer = inject(LiveAnnouncer);
-  /** The foil writes, one after another; `foilSeq` is the newest one. */
-  private foilQueue: Promise<void> = Promise.resolve();
-  private foilSeq = 0;
-  /** A foil change is running: a tile it removed is followed to the printing's other tile, not closed (COLL-139 (d)). */
-  private readonly foilSwitch = signal(false);
+  /** COLL-144 (e): the changes of both controls, one after another in the order made. */
+  private markQueue: Promise<void> = Promise.resolve();
+  private markSeq = 0;
+  /** The tile the last change left each printing on, for a change queued before Previous / Next left that printing. */
+  private readonly leftOn = new Map<string, string>();
+  /** The mark being changed: a tile the change empties is followed, not closed (COLL-144 (d)). */
+  private readonly changing = signal<MarkName | null>(null);
   protected readonly removing = signal(false);
   protected readonly removeCount = signal(1);
   protected readonly prev = computed(() => this.data.neighbour(this.entryId(), -1));
@@ -547,9 +566,9 @@ export class CardDialog {
         this.ref.close({ entryId: this.entryId(), gone: true });
         return;
       }
-      // COLL-139 (d): a foil change removed the tile shown and `detail` shows the printing's other one: follow it.
+      // COLL-144 (d): a mark change emptied the tile shown and `detail` shows the one its copies went to: follow it.
       const shown = d.tile.entryId;
-      if (shown && untracked(this.foilSwitch) && shown !== untracked(this.entryId)) untracked(() => this.entryId.set(shown));
+      if (shown && untracked(this.changing) && shown !== untracked(this.entryId)) untracked(() => this.entryId.set(shown));
       const full = d.tile.fullUrl;
       if (full && full !== d.tile.thumbnailUrl && typeof Image !== 'undefined') {
         const img = new Image();
@@ -603,69 +622,85 @@ export class CardDialog {
     this.data.onRemove?.(this.entryId(), n);
   }
 
-  // ---- COLL-139 Foil copies (H-1641)
+  // ---- COLL-139 Foil copies (H-1641), COLL-143 Promo copies (H-1765), COLL-144
 
-  protected stepFoil(step: -1 | 1): void {
-    const fc = this.foil();
-    if (!fc) return;
-    const n = this.foilShown() + step;
-    if (n < 0 || n > fc.max) return; // disabledInteractive still sends the press
-    this.foilDraft.set(null);
-    this.setFoil(n);
+  /** The number a control shows: the one asked for while its write runs, else the stored one. */
+  private shownCopies(mark: MarkName): number {
+    const w = this.wanted()[mark];
+    return w && w.base === baseEntryId(this.entryId()) ? w.n : (this.controls[mark]()?.count ?? 0);
+  }
+
+  protected stepMark(mark: MarkName, step: -1 | 1): void {
+    // COLL-144 (e): a typed number is committed before a press applies (a browser may not blur the box on a press).
+    for (const m of MARKS) this.commitMark(m);
+    const c = this.controls[mark]();
+    if (!c) return;
+    const n = this.shownCopies(mark) + step;
+    if (n < 0 || n > c.max) return; // disabledInteractive still sends the press
+    this.setMark(mark, n);
   }
 
   /** COLL-139 (d): digits only; other keys do nothing. */
-  protected onFoilInput(e: Event): void {
+  protected onMarkInput(mark: MarkName, e: Event): void {
     const el = e.target as HTMLInputElement;
     const digits = el.value.replace(/\D/g, '');
     if (digits !== el.value) el.value = digits;
-    this.foilDraft.set(digits);
+    this.setDraft(mark, digits);
   }
 
-  protected onFoilKey(e: KeyboardEvent): void {
+  protected onMarkKey(mark: MarkName, e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault();
-      this.commitFoil();
-    } else if (e.key === 'Escape') this.foilDraft.set(null); // the dialog closes (its own key handler); nothing is saved
+      this.commitMark(mark);
+    } else if (e.key === 'Escape') this.setDraft(mark, undefined); // the dialog closes (its own key handler); nothing is saved
+  }
+
+  private setDraft(mark: MarkName, text: string | undefined): void {
+    this.drafts.update((d) => ({ ...d, [mark]: text }));
   }
 
   /** COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. */
-  protected commitFoil(): void {
-    const draft = this.foilDraft();
-    const fc = this.foil();
-    if (draft === null || !fc) return;
-    this.foilDraft.set(null);
-    const n = typedFoil(draft, fc.max);
-    const box = this.foilBox()?.nativeElement;
-    if (n === null || n === this.foilShown()) {
-      if (box) box.value = String(this.foilShown());
-      return;
-    }
+  protected commitMark(mark: MarkName): void {
+    const draft = this.drafts()[mark];
+    const c = this.controls[mark]();
+    if (draft === undefined || !c) return;
+    this.setDraft(mark, undefined);
+    const shown = this.shownCopies(mark);
+    const n = typedCopies(draft, c.max) ?? shown;
+    const box = this.host.querySelector<HTMLInputElement>(`.${mark}-box`);
     if (box) box.value = String(n);
-    this.setFoil(n);
+    if (n !== shown) this.setMark(mark, n);
   }
 
-  private setFoil(n: number): void {
-    const id = this.entryId();
-    const max = this.foil()?.max ?? n;
-    const seq = ++this.foilSeq;
-    this.foilWanted.set(n);
-    this.foilQueue = this.foilQueue.then(async () => {
-      this.foilSwitch.set(true);
+  /**
+   * COLL-144 (d), (e): queues one change. When its turn comes it applies from the tile then shown (which may no longer be
+   * the one pressed on: an earlier change can have emptied that), so it is never lost.
+   */
+  private setMark(mark: MarkName, n: number): void {
+    const pressed = this.entryId();
+    const base = baseEntryId(pressed);
+    const seq = ++this.markSeq;
+    this.wanted.update((w) => ({ ...w, [mark]: { base, n, seq } }));
+    this.markQueue = this.markQueue.then(async () => {
+      const id = baseEntryId(this.entryId()) === base ? this.entryId() : (this.leftOn.get(base) ?? pressed);
+      this.changing.set(mark);
       try {
-        await this.data.onSetFoil?.(id, n);
-        // COLL-139 (d): the tile it was on if the place still shows it, else the printing's other tile, in place.
-        const now = this.entryId();
-        const other = otherFoilTile(now);
-        if (this.data.shownHere && !this.data.shownHere(now) && other && this.data.shownHere(other)) this.entryId.set(other);
+        await this.data.onSetMark?.(id, mark, n);
+        // COLL-144 (d): the tile it was on while the place still shows it, else the one its copies went to, in place.
+        const other = otherMarkTile(id, mark);
+        const now = this.data.shownHere && !this.data.shownHere(id) && this.data.shownHere(other) ? other : id;
+        this.leftOn.set(base, now);
+        if (this.entryId() === id) this.entryId.set(now);
       } catch {
         // The write failed: the control shows the stored count again.
       } finally {
-        this.foilSwitch.set(false);
-        if (seq === this.foilSeq) this.foilWanted.set(null);
+        this.changing.set(null);
+        if (seq === this.markSeq) this.leftOn.clear();
       }
-      const fc = this.foil();
-      if (seq === this.foilSeq) this.announcer.announce(FOIL_TEXT.announce(fc?.count ?? n, fc?.max ?? max), 'polite');
+      if (this.wanted()[mark]?.seq !== seq) return; // a later press on this control shows and announces its own number
+      this.wanted.update((w) => ({ ...w, [mark]: undefined }));
+      const c = this.controls[mark]();
+      if (c && baseEntryId(this.entryId()) === base) this.announcer.announce(MARK_TEXT[mark].announce(c.count, c.max), 'polite');
     });
   }
 

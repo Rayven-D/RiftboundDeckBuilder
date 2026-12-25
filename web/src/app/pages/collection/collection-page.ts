@@ -51,7 +51,7 @@ import {
   CardDialog,
   CardDialogData,
   CardDialogResult,
-  FoilControl,
+  MarkControl,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
@@ -94,6 +94,7 @@ import {
   baseEntryId,
   copiesText,
   markedLabel,
+  tileHasMark,
 } from '../../shared/collection/collection-view';
 import {
   NO_PRICE_RANGE,
@@ -191,8 +192,9 @@ import {
   useForDecksNotice,
   type DeckBand,
 } from '../../shared/collection/places-view';
-import { foilCopiesIn, hasNonFoilVersion } from '../../shared/collection/foil-option';
-import type { FoilScope } from '../../core/copies/set-foil';
+import { hasNonFoilVersion, hasPromoVersion, markCopiesIn } from '../../shared/collection/foil-option';
+import type { MarkName, MarkScope } from '../../core/copies/set-mark';
+import { StandInData } from '../../core/prices/stand-in-data';
 import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../shared/collection/place-rail';
 import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
@@ -452,6 +454,8 @@ export class CollectionPage {
 
   /** Id of the newest `load()`; results of older ones are dropped (H-086 review 2). */
   private loadSeq = 0;
+  /** The newest `load`. */
+  private lastLoad: Promise<void> = Promise.resolve();
   /** A storage-event reload is scheduled for the next frame (bursts coalesce into one). */
   private reloadScheduled = false;
   /** View-state saves run one after another, so the last query always wins (H-086 review 4). */
@@ -506,6 +510,8 @@ export class CollectionPage {
   });
   /** SPEC-021 (H-1513): prices for this page (PRICE-112: asked for once the page shows). */
   protected readonly prices = inject(PriceData);
+  /** COLL-143, PRICE-146: holds the list of printings that have a promo version. */
+  private readonly standIns = inject(StandInData);
   // ---- COLL-141, COLL-142 (H-1733): with prices not shown (COLL-142 (g)) there are no price sorts, filter or chips.
   /** The Sort control's options. */
   protected readonly sorts = computed(() => (this.prices.shown() ? [...SORTS, ...PRICE_SORTS] : SORTS));
@@ -1000,7 +1006,11 @@ export class CollectionPage {
     else setTimeout(run, 0);
   }
 
-  private async load(first: boolean): Promise<void> {
+  private load(first: boolean): Promise<void> {
+    return (this.lastLoad = this.read(first));
+  }
+
+  private async read(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq;
     // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
@@ -1369,6 +1379,8 @@ export class CollectionPage {
   // ---------------------------------------------------------------- dialog
 
   protected openCard(entryId: string, historyToken: string | null = null): void {
+    const promoShown = { base: '' };
+    this.standIns.want(); // PRICE-145: the card details need to know whether the Promo row shows
     const data: CardDialogData = {
       entryId,
       historyToken,
@@ -1391,9 +1403,10 @@ export class CollectionPage {
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
       // SPEC-007 0.28 COLL-128 (H-1029): the Tags section, for the clicked entry's own tag target.
       tags: this.cardTags,
-      // SPEC-007 0.47 COLL-139, COLL-140 (H-1641): the Foil copies control.
+      // SPEC-007 0.49 COLL-139, COLL-140, COLL-143 (H-1641, H-1765): the Foil copies and Promo copies controls.
       foil: (id) => this.foilControl(id),
-      onSetFoil: (id, n) => this.setFoil(id, n),
+      promo: (id) => this.promoControl(id, promoShown),
+      onSetMark: (id, mark, n) => this.setMark(id, mark, n),
       shownHere: (id) => this.placeTilesAll().some((t) => t.entryId === id),
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
@@ -1756,41 +1769,80 @@ export class CollectionPage {
     });
   }
 
+  /** The tile `entryId` or, when a mark change has just taken its last copy, another tile of the same printing. */
+  private printingTile(entryId: string) {
+    const tiles = this.view()?.tiles ?? [];
+    const base = baseEntryId(entryId);
+    return tiles.find((t) => t.entryId === entryId) ?? tiles.find((t) => baseEntryId(t.entryId) === base);
+  }
+
+  /** COLL-140: the Foil copies control for a tile, or null where it is hidden. */
+  private foilControl(entryId: string): MarkControl | null {
+    return this.markControl(entryId, 'foil', (p) => hasNonFoilVersion(p, this.prices.shown() ? this.prices.doc() : null));
+  }
+
   /**
-   * SPEC-007 0.47 COLL-139 (a), (b), (g), COLL-140 (H-1641): the Foil copies control for a tile, or null where it is
-   * hidden: a PROMO or PROMO foil tile, a print with no non-foil version (the held price document's Normal price while
-   * prices are shown, else the variant kind), or the data unreadable (the collection, or the folders: nothing can be
-   * written then, COPY-026; builder reading). Copy key `u` follows the card's default printing (IMP-083 (m6)).
+   * COLL-143 (H-1765; RJ 2026-12-24): the Promo copies control, for a printing that has a promo version, or of which the
+   * user has a promo copy in any place. `shown` is the printing this dialog last showed the row for: it stays while the
+   * dialog is on that printing, also when its number reaches 0.
    */
-  private foilControl(entryId: string): FoilControl | null {
+  private promoControl(entryId: string, shown: { base: string }): MarkControl | null {
+    const base = baseEntryId(entryId);
+    if (shown.base !== base) shown.base = '';
+    return this.markControl(entryId, 'promo', (p, cardKey, ck) => {
+      const marks = this.loaded()?.ownership.collection?.cards[cardKey]?.marks?.[ck];
+      if (hasPromoVersion(p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
+      return shown.base === base;
+    });
+  }
+
+  /**
+   * SPEC-007 0.49 COLL-139 (a), (b), (g), COLL-143 (H-1641, H-1765): a mark control on any of a printing's four tiles, or
+   * null where it is hidden: a missing printing, a print that doesn't offer the mark, no copy here the app can change, or
+   * the data unreadable (the collection, or the folders: nothing can be written then, COPY-026). Copy key `u` follows
+   * the card's default printing (IMP-083 (m6)).
+   */
+  private markControl(
+    entryId: string,
+    mark: MarkName,
+    offered: (p: { printingId: string; variant: { kind: string } }, cardKey: string, ck: string) => boolean,
+  ): MarkControl | null {
     const loaded = this.loaded();
-    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    const tile = this.printingTile(entryId);
     if (!loaded || !tile || loaded.folders === null || this.phase() !== 'ready') return null;
-    if (tile.mark === 'p' || tile.mark === 'fp') return null;
     const catalog = loaded.ownership.catalog;
     const ck = copyKeyOf(entryId);
     const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
-    if (!hasNonFoilVersion(printing, this.prices.shown() ? this.prices.doc() : null)) return null;
-    const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
-    const c = foilCopiesIn(loaded.places, this.place(), tile.cardKey, ck, readOnly);
-    if (c.max < 1) return null;
-    return { count: c.count, max: c.max, printingLabel: tile.printingLabel };
+    if (!printing || !offered(printing, tile.cardKey, ck)) return null;
+    const held = this.copies.heldDecks();
+    const readOnly = (id: string) => held.some((d) => d.id === id) || (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
+    const gone = held.filter((h) => !loaded.decks.some((d) => d.id === h.id));
+    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly, gone);
+    return c.max < 1 ? null : { ...c, printingLabel: tile.printingLabel };
   }
 
-  /** COLL-139 (c), (d): one `setFoil` over the place in view (Master: every place), saved at once, no notice. */
-  private async setFoil(entryId: string, n: number): Promise<void> {
-    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
-    if (!tile) return;
+  /**
+   * COLL-139 (c), (d), COLL-144: one `setMark` over the place in view (Master: every place), saved at once, no notice; the
+   * copies whose other mark is as on tile `entryId` change first. Resolves once the page shows the result.
+   */
+  private async setMark(entryId: string, mark: MarkName, n: number): Promise<void> {
+    const tile = this.printingTile(entryId);
+    if (!tile) return; // no copy of the printing is left
     const sel = this.place();
-    const scope: FoilScope = sel.kind === 'master' || sel.kind === 'decks' ? sel : sel.kind === 'none' ? NONE : { kind: 'folder', folderId: sel.folderId };
+    const scope: MarkScope = sel.kind === 'master' || sel.kind === 'decks' ? sel : sel.kind === 'none' ? NONE : { kind: 'folder', folderId: sel.folderId };
+    const match = tileHasMark(entryId, mark === 'foil' ? 'promo' : 'foil');
     let r;
     try {
-      r = await this.copies.setFoil(tile.cardKey, copyKeyOf(entryId), scope, n);
+      r = await this.copies.setMark(tile.cardKey, copyKeyOf(entryId), scope, mark, n, match);
     } catch {
       r = 'unavailable' as const;
     }
     if (r === 'unavailable') return this.unavailable();
-    await this.load(false); // the dialog follows the new tiles before it reads them again
+    // The dialog follows the new tiles before it reads them again. A load that a later one replaced (the reload the write
+    // itself schedules) ends early, so wait for the newest.
+    let seen = this.load(false);
+    await seen;
+    while (seen !== this.lastLoad) await (seen = this.lastLoad);
   }
 
   /** COLL-116: the card dialog's place block and sections for an entry. */

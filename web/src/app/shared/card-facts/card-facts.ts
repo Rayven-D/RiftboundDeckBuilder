@@ -5,40 +5,63 @@
  */
 import { cardTypeLabel, domainDisplayName } from '../../core/cards/display-names';
 import type { PlayableCard } from '../../core/decks/types';
+import type { SymbolName } from '../card-text/symbol-art.types';
+import { runeSymbol, typeSymbol } from '../card-text/symbol-names';
 
-export type CardFactsInput = Pick<PlayableCard, 'category' | 'isChampionUnit' | 'domains' | 'stats' | 'text'>;
+export type CardFactsInput = Pick<PlayableCard, 'category' | 'type' | 'isChampionUnit' | 'domains' | 'stats' | 'text'>;
+
+/** A piece of a line: plain text, or a value with its symbol (SPEC-022 SYM-021, SYM-022). */
+export interface FactPart {
+  text: string;
+  /** Drawn before the text; a number is the energy circle, drawn in place of the text. */
+  symbol?: SymbolName | number | null;
+}
 
 export interface CardFacts {
   /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3`, in that order (OWN-014a). */
   lines: string[];
+  /** The same lines in pieces: the texts of a line's parts join to that line. */
+  parts: FactPart[][];
   /** The rules text, verbatim (OWN-014). */
   text: string;
 }
 
 /** OWN-014a (2): `Domain: Fury, Calm`; null domains -> `Unknown`, `[]` -> `None` (OWN-060). */
-function domainLine(domains: readonly string[] | null): string {
-  if (domains === null) return 'Domain: Unknown';
-  if (domains.length === 0) return 'Domain: None';
-  return `Domain: ${domains.map(domainDisplayName).join(', ')}`;
+function domainLine(domains: readonly string[] | null): FactPart[] {
+  if (domains === null) return [{ text: 'Domain: Unknown' }];
+  if (domains.length === 0) return [{ text: 'Domain: None' }];
+  return [{ text: 'Domain: ' }, ...runes(domains, ', ')];
 }
 
-/** OWN-014a (3): `Energy: X | Power: Y <Rune>`; a missing value drops only its part; null when both are absent. */
-function energyPowerLine(c: CardFactsInput): string | null {
-  const parts: string[] = [];
-  if (c.stats.energy !== null) parts.push(`Energy: ${c.stats.energy}`);
+/** The domains by name, each with its rune. */
+function runes(domains: readonly string[], separator: string): FactPart[] {
+  return domains.flatMap((d, i) => [...(i > 0 ? [{ text: separator }] : []), { text: domainDisplayName(d), symbol: runeSymbol(d) }]);
+}
+
+/** OWN-014a (3): `Energy: X | Power: Y <Rune>`; a missing value drops only its part; empty when both are absent. */
+function energyPowerLine(c: CardFactsInput): FactPart[] {
+  const { energy } = c.stats;
+  const parts: FactPart[] = energy === null ? [] : [{ text: 'Energy: ' }, { text: String(energy), symbol: energy }];
   const power = c.stats.power;
   if (power !== null && power !== 0) {
-    const runes = (c.domains ?? []).map(domainDisplayName).join(' / ');
-    parts.push(runes ? `Power: ${power} ${runes}` : `Power: ${power}`);
+    if (parts.length) parts.push({ text: ' | ' });
+    parts.push({ text: `Power: ${power}` });
+    if (c.domains?.length) parts.push({ text: ' ' }, ...runes(c.domains, ' / '));
   }
-  return parts.length ? parts.join(' | ') : null;
+  return parts;
+}
+
+/** SYM-021: the type line's symbol. SYM-022: a token has its stored type's (Bird: unit); Buff has no type and none. */
+function cardTypeSymbol(c: CardFactsInput): SymbolName | null {
+  if (c.category === 'token') return typeSymbol(c.type);
+  return c.category === 'unit' && c.isChampionUnit === true ? 'champion' : typeSymbol(c.category);
 }
 
 /** The OWN-014a lines of one catalog card. */
 export function cardFacts(c: CardFactsInput): CardFacts {
-  const lines = [`Card Type: ${cardTypeLabel(c)}`, domainLine(c.domains)];
+  const parts: FactPart[][] = [[{ text: 'Card Type: ' }, { text: cardTypeLabel(c), symbol: cardTypeSymbol(c) }], domainLine(c.domains)];
   const ep = energyPowerLine(c);
-  if (ep) lines.push(ep);
-  if (c.stats.might !== null) lines.push(`Might: ${c.stats.might}`);
-  return { lines, text: c.text };
+  if (ep.length) parts.push(ep);
+  if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
+  return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: c.text };
 }

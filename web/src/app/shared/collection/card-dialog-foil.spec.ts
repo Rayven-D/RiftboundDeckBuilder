@@ -58,7 +58,7 @@ function render(opts: { entryId?: string; foil0?: number; hidden?: boolean; plac
       ? { places: () => ({ lead: 'In Master', unavailable: null, canMove: true, remove: 0, deleteLabel: 'Delete from collection…', where: [], needs: [] }) as unknown as CardPlaceDetail }
       : {}),
     foil: () => (opts.hidden ? null : { count: foil(), max, printingLabel: 'OGN-012' }),
-    onSetFoil: async (_id, n) => {
+    onSetMark: async (_id, _mark, n) => {
       calls.push(n);
       await Promise.resolve();
       foil.set(n);

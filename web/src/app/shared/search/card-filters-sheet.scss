@@ -127,6 +127,12 @@
     box-shadow: 0 0 0 1px currentColor;
   }
 
+  // SPEC-022 SYM-020 (Brief H-1791 §4): 20 px, growing with the text; no ring around a disc.
+  .mark {
+    --symbol-size: 1.25rem;
+    margin-inline-end: var(--space-2);
+  }
+
   // Selected: accent fill plus the check mark, so it is never colour alone (brief A3, A8).
   &.opt--on,
   &.mode--on {

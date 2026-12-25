@@ -9,7 +9,7 @@ import { ION, ION_CATALOG, JINX, NO_LOCKS, NO_TAGS, ionDeck, ionFolders } from '
 import { copyPrice, deckTotals } from '../../shared/prices/prices';
 import type { TcgPriceDoc } from '@shared/tcg-prices';
 import { autoFill, computePlaces } from '../copies/copies';
-import { planSetFoil } from '../copies/set-foil';
+import { planSetMark } from '../copies/set-mark';
 import { deckOwnership } from './deck-ownership';
 import { computeDeckPool } from './copies-pool';
 import { availability } from './shared-pool';
@@ -82,11 +82,11 @@ describe('SPEC-005 0.49 OWN-173 / AC 99: a foil copy fills a deck slot like any 
     expect(copyPrice({ p: { [P]: { id: 1, n: 0.4, f: 0.7 } } } as unknown as TcgPriceDoc, P).cents).toBe(40);
   });
 
-  it('AC 99 / OWN-173 (b): marking the third copy foil (setFoil, foil 3) changes no deck figure and no copy the deck holds', () => {
+  it('AC 99 / OWN-173 (b): marking the third copy foil (setMark, foil 3) changes no deck figure and no copy the deck holds', () => {
     const folders = ionFolders({});
     const deck = { ...ionDeck(JINX, 'Jinx Aggro', 3), copies: { [ION]: { [P]: 3 } } };
     const input = { collection: coll(card({ [P]: { f: 2 } })), tags: NO_TAGS, folders, decks: [deck], locks: NO_LOCKS, catalog: ION_CATALOG };
-    const plan = planSetFoil(input, ION, P, { kind: 'master' }, 3, '2026-12-23T12:00:00.000Z');
+    const plan = planSetMark(input, ION, P, { kind: 'master' }, 'foil', 3, false, '2026-12-23T12:00:00.000Z');
     if (!plan || plan === 'refused') throw new Error('no plan');
     const after = plan.decks.find((d) => d.id === JINX) ?? deck;
     expect(after.copies).toEqual(deck.copies);
@@ -112,13 +112,13 @@ describe('SPEC-005 0.49 OWN-173 / AC 99: a foil copy fills a deck slot like any 
 });
 
 describe('SPEC-003 0.39 IMP-083 (m7): decks and counts are unchanged by an in-app foil mark (H-1652)', () => {
-  it('IMP-083 (m7): with 0, 1, 2 and 3 of 3 copies set foil by setFoil, the owned count and every deck figure equal the unmarked data (a foil copy is the same card); the deck\'s copies are untouched', () => {
+  it('IMP-083 (m7): with 0, 1, 2 and 3 of 3 copies set foil by setMark, the owned count and every deck figure equal the unmarked data (a foil copy is the same card); the deck\'s copies are untouched', () => {
     const folders = ionFolders({});
     const deck = { ...ionDeck(JINX, 'Jinx Aggro', 3), copies: { [ION]: { [P]: 3 } } };
     const plain = figures(card(), folders, [deck]);
     for (const n of [0, 1, 2, 3]) {
       const input = { collection: coll(card()), tags: NO_TAGS, folders, decks: [deck], locks: NO_LOCKS, catalog: ION_CATALOG };
-      const plan = planSetFoil(input, ION, P, { kind: 'master' }, n, '2026-12-23T12:00:00.000Z');
+      const plan = planSetMark(input, ION, P, { kind: 'master' }, 'foil', n, false, '2026-12-23T12:00:00.000Z');
       if (plan === 'refused') throw new Error('refused');
       const c = plan ? plan.collection.cards[ION] : card();
       const decks = plan ? [plan.decks.find((d) => d.id === JINX) ?? deck] : [deck];

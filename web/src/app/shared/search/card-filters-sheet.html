@@ -158,10 +158,15 @@
           @if (isOn(g.id, o.value)) {
             <app-icon name="check" />
           }
-          @if (g.id === 'domain') {
-            <app-domain-swatch class="swatch" [domain]="o.value" />
+          @if (symbols() && (g.id === 'domain' || g.id === 'cat')) {
+            <!-- SPEC-022 SYM-020: no blank here, a pill's word stays centered. -->
+            <span>@if (optionSymbol(g.id, o.value); as s) {<app-card-symbol class="mark" [draw]="s" />}{{ o.label }}</span>
+          } @else {
+            @if (g.id === 'domain') {
+              <app-domain-swatch class="swatch" [domain]="o.value" />
+            }
+            {{ o.label }}
           }
-          {{ o.label }}
         </button>
       }
     }

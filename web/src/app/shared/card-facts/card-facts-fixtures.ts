@@ -4,6 +4,7 @@ import type { CardFactsInput } from './card-facts';
 export function factsCard(over: Partial<Omit<CardFactsInput, 'stats'>> & { stats?: Partial<CardFactsInput['stats']> } = {}): CardFactsInput {
   return {
     category: over.category ?? 'spell',
+    type: over.type ?? '',
     isChampionUnit: over.isChampionUnit ?? null,
     domains: over.domains === undefined ? ['body'] : over.domains,
     stats: { energy: null, might: null, cost: null, power: null, ...over.stats },
