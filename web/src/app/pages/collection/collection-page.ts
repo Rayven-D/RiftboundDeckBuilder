@@ -94,6 +94,7 @@ import {
   baseEntryId,
   copiesText,
   markedLabel,
+  tagTargetOf,
   tileHasMark,
 } from '../../shared/collection/collection-view';
 import {
@@ -470,7 +471,7 @@ export class CollectionPage {
       items: searchItems(v, loaded.ownership.catalog.printings),
       sets: loaded.ownership.catalog.sets,
       banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
-      // SEARCH-036 (d): Your tags; an entry's id is its own tag target (`p:<printingId>`, `u:<cardKey>`).
+      // SEARCH-036 (d): Your tags; an entry's own tag target (`p:<printingId>`, `u:<cardKey>`).
       tags: loaded.ownership.tags,
     };
   });
@@ -618,14 +619,14 @@ export class CollectionPage {
     if (!loaded) return null;
     // H-1514: a printing's label, whichever of its tiles (unmarked or a mark tile) is there.
     const labels = new Map<string, string>();
-    for (const t of loaded.view.tiles) if (!labels.has(baseEntryId(t.entryId))) labels.set(baseEntryId(t.entryId), t.printingLabel);
+    for (const t of loaded.view.tiles) labels.set(`${t.cardKey}|${copyKeyOf(t.entryId)}`, t.printingLabel);
     const locked = new Set(Object.entries(loaded.places.byDeck).filter(([, d]) => d.locked).map(([id]) => id));
     return {
       folders: loaded.folders ?? [],
       decks: loaded.decks,
       locked,
       tags: loaded.ownership.tags,
-      printingLabel: (cardKey, ck) => labels.get(ck === 'u' ? `u:${cardKey}` : `p:${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
+      printingLabel: (cardKey, ck) => labels.get(`${cardKey}|${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
     };
   });
   /**
@@ -1581,7 +1582,7 @@ export class CollectionPage {
     const data: BulkTagsDialogData = {
       tags: computed(() => this.tagState() ?? EMPTY_TAGS),
       // COLL-137 (g): a mark tile's tags are its printing's; one target per printing.
-      targets: [...new Set(tiles.map((t) => baseEntryId(t.entryId) as TagTarget))],
+      targets: [...new Set(tiles.map((t) => tagTargetOf(t.entryId)))],
       copies: tiles.reduce((s, t) => s + t.count, 0),
       apply: (mode, pick) => this.applyBulkTags(data.targets, mode, pick),
     };

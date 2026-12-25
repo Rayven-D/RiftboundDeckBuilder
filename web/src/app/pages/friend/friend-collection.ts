@@ -153,13 +153,13 @@ export class FriendCollection {
     const ownership = { collection: st.collection, tags: EMPTY_TAGS, printingCodes: EMPTY_CODES, catalog };
     const view = buildCollectionView({ ownership, decks: st.decks, locks: st.locks.locks, folders: st.folders, banData: this.banData(), today: localToday() });
     const places = computePlaces({ collection: st.collection, tags: EMPTY_TAGS, folders: st.folders, decks: st.decks, locks: st.locks, catalog });
-    const labels = new Map(view.tiles.map((t) => [t.entryId, t.printingLabel] as const));
+    const labels = new Map(view.tiles.map((t) => [`${t.cardKey}|${copyKeyOf(t.entryId)}`, t.printingLabel] as const));
     const names: PlaceNames = {
       folders: st.folders.folders,
       decks: st.decks,
       locked: new Set(st.locks.locks.map((l) => l.deckId)),
       tags: EMPTY_TAGS,
-      printingLabel: (cardKey, ck) => labels.get(ck === 'u' ? `u:${cardKey}` : `p:${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
+      printingLabel: (cardKey, ck) => labels.get(`${cardKey}|${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
     };
     return { view, places, names, deckNames: new Map(st.decks.map((d) => [d.id, d.name] as const)) };
   });

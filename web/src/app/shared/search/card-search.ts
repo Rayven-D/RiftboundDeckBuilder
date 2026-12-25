@@ -84,6 +84,8 @@ export interface CardSearchQuery extends CardFilters {
 export interface SearchItem {
   /** `cardKey` (card-level) or the entry id (Collection). */
   readonly id: string;
+  /** Collection: the entry's stored tag target (SEARCH-036 (d)), when not `id`. */
+  readonly tagTarget?: string;
   readonly card: PlayableCard;
   /**
    * Card-level: every printing of the card (a printing-level filter matches when any does, SEARCH-002). Entry: the
@@ -362,8 +364,8 @@ function itemValues(item: SearchItem, id: MultiGroupId): readonly string[] {
 }
 
 /**
- * SEARCH-036 (d), (e): the ids of the user's tags an item carries. Collection: the entry's own target (its id,
- * `p:<printingId>` or `u:<cardKey>`); deck editor: any owned target of the card. Ids not among `tags.tags` are ignored.
+ * SEARCH-036 (d), (e): the ids of the user's tags an item carries. Collection: the entry's own target
+ * (`p:<printingId>` or `u:<cardKey>`); deck editor: any owned target of the card. Ids not among `tags.tags` are ignored.
  */
 function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly string[]) | null {
   const stored = input.tags;
@@ -372,7 +374,7 @@ function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly s
   const owned = input.ownedTargets;
   const targets =
     input.host === 'collection'
-      ? (i: SearchItem): readonly string[] => [i.id]
+      ? (i: SearchItem): readonly string[] => [i.tagTarget ?? i.id]
       : owned
         ? (i: SearchItem) => owned(i.card.cardKey)
         : null;

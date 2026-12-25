@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, effect, input, signal, untracked, viewChild } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../icon';
+import { tagTargetOf } from './collection-view';
 import type { StoredTags, TagId, TagTarget } from '../storage/records';
 import { TAG_TEXT, addedStatus, createOption, normalizeTagLabel, removedStatus, tagKeyOf, tagSuggestions, tagsOn } from './tag-edit';
 
@@ -264,8 +265,8 @@ let seq = 0;
   `,
 })
 export class CardTagsSection {
-  /** The clicked entry's tag target (the entry id: `p:<printingId>` or `u:<cardKey>`). */
-  readonly target = input.required<TagTarget>();
+  /** The clicked entry's tag target (`p:<printingId>` or `u:<cardKey>`), from its tile id. */
+  readonly target = input.required<TagTarget, string>({ transform: tagTargetOf });
   readonly api = input.required<CardDialogTags>();
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
 

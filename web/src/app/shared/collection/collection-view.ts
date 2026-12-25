@@ -1,4 +1,4 @@
-import type { StoredFolders } from '../storage/records';
+import type { StoredFolders, TagTarget } from '../storage/records';
 import { MARK_KINDS, type MarkKind, markOf, markedCount } from '@shared/marks';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
@@ -36,6 +36,7 @@ import type {
   UserDeck,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { catalogId } from '../../core/decks/printing-of';
 import { displayName, slugDisplayName } from '../../core/cards/display-names';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
@@ -46,7 +47,10 @@ import type { SearchItem } from '../search/card-search';
 export const STAND_IN_PICTURE_TEXT = 'Stand-in picture. This printing may look different.';
 
 export interface CollectionTile {
-  /** `p:<printingId>` or `u:<cardKey>` (SPEC-007 TagTarget). */
+  /**
+   * `p:<printingId>` or `u:<cardKey>` (SPEC-007 TagTarget). Where Riot gave the printing id to another card (CARD-087 (d))
+   * `p:<printingId>|<cardKey>`, so the two cards' tiles differ; `tagTargetOf` gives the stored target.
+   */
   readonly entryId: string;
   readonly kind: EntryKind;
   readonly cardKey: CardKey;
@@ -161,6 +165,11 @@ export const baseEntryId = (tileId: string): string => {
   const i = tileId.lastIndexOf('~');
   return i > 0 && MARK_KINDS.includes(tileId.slice(i + 1) as MarkKind) ? tileId.slice(0, i) : tileId;
 };
+/** The stored tag target of a tile id: without the `~kind` suffix and without the `|<cardKey>` of CARD-087 (d). */
+export const tagTargetOf = (tileId: string): TagTarget => {
+  const id = baseEntryId(tileId);
+  return id.startsWith('p:') ? id.split('|')[0] : id;
+};
 /** The mark kind of a tile id, or null for the unmarked copies. */
 export const markOfEntryId = (tileId: string): MarkKind | null => {
   const base = baseEntryId(tileId);
@@ -234,6 +243,8 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       const printing =
         e.kind === 'printing' && e.printingId ? (printingOf(catalog, cardKey, e.printingId) ?? null) : null;
       const shown = printing ?? def;
+      // CARD-087 (d): the other card can own a printing with the same stored id, so this card's tile gets its own id.
+      const ownId = e.printingId && catalogId(catalog, cardKey, e.printingId) !== e.printingId ? `${e.entryId}|${cardKey}` : e.entryId;
       let label: string;
       if (printing) {
         const v = variantLabel(printing);
@@ -266,7 +277,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
         kind: KIND_ORDER[e.kind],
         markRank: MARK_RANK[part.mark ?? 'n'],
         tile: {
-          entryId: markEntryId(e.entryId, part.mark),
+          entryId: markEntryId(ownId, part.mark),
           kind: e.kind,
           cardKey,
           name: displayName(card),
@@ -419,7 +430,7 @@ export function searchItems(view: CollectionView, printings: Readonly<Record<Pri
     const card = view.cards.get(t.cardKey)?.card;
     if (!card) continue;
     const p = t.kind === 'printing' && t.printingId ? printings[t.printingId] : undefined;
-    out.push({ id: t.entryId, card, printings: p ? [p] : [] });
+    out.push({ id: t.entryId, tagTarget: tagTargetOf(t.entryId), card, printings: p ? [p] : [] });
   }
   return out;
 }

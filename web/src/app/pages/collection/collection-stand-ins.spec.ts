@@ -6,7 +6,10 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { PRICE_READER } from '../../core/prices/price-notice';
 import { withStandIns } from '../../shared/cards/stand-ins';
 import { APHELIOS, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
-import type { CollectionCard } from '../../shared/storage/records';
+import { baseEntryId, buildCollectionView, otherMarkTile, searchItems, tagTargetOf } from '../../shared/collection/collection-view';
+import { copyKeyOf } from '../../shared/collection/places-view';
+import { type CardSearchInput, emptyFilters, searchCards } from '../../shared/search/card-search';
+import type { CollectionCard, StoredTags } from '../../shared/storage/records';
 import { P, clearOverlays, markPage } from './testing/mark-page';
 
 const VIEW = withStandIns(REAL, listDoc()).view;
@@ -147,5 +150,93 @@ describe('CollectionPage: promo stand-ins (H-1769, AC 108)', () => {
     await t.close();
     await t.open(`p:${P}`);
     expect(t.q('.stand-in-note')).toBeNull();
+  });
+});
+
+describe('CollectionPage: two owned cards under one stored id (CARD-087 (d))', () => {
+  const id = 'RAD-179*/167'; // Riot gave it to Jarvan IV; the Aphelios copies were stored while it was a stand-in
+  const [J, A] = [`p:${id}`, `p:${id}|${APHELIOS}`];
+  const VIEW_J = withStandIns(catalogWith(riotPrinting(id, JARVAN, 'RAD-176/167')), listDoc()).view;
+  const both = { cards: {} as typeof VIEW.cards, printings: {} as typeof VIEW.printings };
+  for (const k of [JARVAN, APHELIOS]) {
+    both.cards[k] = VIEW_J.cards[k];
+    for (const x of [...VIEW_J.cards[k].printingIds, id, `${id}!${APHELIOS}`]) both.printings[x] = VIEW_J.printings[x];
+  }
+  const doc = {
+    schemaVersion: 1, enabled: true, source: 'tcgcsv', categoryId: 89, currency: 'USD',
+    buildAt: '2026-12-14T20:06:31+0000', syncedAt: '2026-12-14T21:00:00.000Z',
+    p: { [P]: { id: 900012, n: 0.4 }, [id]: { id: 900099, f: 99 }, [`${id}!${APHELIOS}`]: { id: 900037, f: 5 } },
+    stats: { linked: 3, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
+  };
+  const bothOwned = (aphelios: CollectionCard = { quantity: 2, byPrinting: { [id]: 2 } }) =>
+    markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [JARVAN]: { quantity: 3, byPrinting: { [id]: 3 } }, [APHELIOS]: aphelios },
+      catalog: both,
+      url: '/collection?sort=price-asc',
+      signedIn: { showPrices: true },
+      providers: [{ provide: PRICE_READER, useValue: async () => doc }],
+    });
+  const title = (t: Awaited<ReturnType<typeof bothOwned>>) => t.q('#card-dialog-title')!.textContent!;
+
+  it('CARD-087 (d), COLL-001: each card has its own tile, price and details; every other tile id is as before', async () => {
+    const t = await bothOwned();
+    expect(t.tiles().sort()).toEqual([`p:${P}`, J, A].sort());
+    const text = (entry: string) => t.page().querySelector(`[data-entry="${entry}"]`)!.closest('app-collection-tile')!.textContent!;
+    expect(text(J)).toContain('$99');
+    expect(text(A)).toContain('$5');
+    expect(text(A)).not.toContain('$99');
+    await t.open(A);
+    expect(title(t)).toContain('Aphelios');
+    expect(t.heading()).toContain('2 copies');
+    await t.close();
+    await t.open(J);
+    expect(title(t)).toContain('Exemplar of Demacia');
+    expect(t.heading()).toContain('3 copies');
+  });
+
+  it.each([
+    [A, { [JARVAN]: { [id]: 3 }, [APHELIOS]: undefined }],
+    [J, { [JARVAN]: undefined, [APHELIOS]: { [id]: 2 } }],
+  ])('CARD-087 (d), COLL-118: selecting only the tile %s and deleting removes only that card’s copies', async (entry, left) => {
+    const t = await bothOwned();
+    t.page().querySelector<HTMLElement>('button.select-button')!.click();
+    await t.settle();
+    await t.open(entry); // in Select mode a press picks the tile
+    [...t.page().querySelectorAll<HTMLElement>('.selection-actions button.danger')].at(-1)!.click();
+    await t.settle();
+    document.querySelector<HTMLElement>('app-confirm-dialog .confirm')!.click();
+    await t.settle();
+    const { cards } = (await t.stores.collection.load())!;
+    expect({ [JARVAN]: cards[JARVAN]?.byPrinting, [APHELIOS]: cards[APHELIOS]?.byPrinting }).toEqual(left);
+    expect(cards['ion arc'].byPrinting).toEqual({ [P]: 1 });
+  });
+
+  it('CARD-087 (d), COLL-137: a foil tile keeps its own card, and its stored key and tag target stay the raw id', async () => {
+    const t = await bothOwned({ quantity: 2, byPrinting: { [id]: 2 }, marks: { [id]: { f: 1 } } });
+    expect(t.tiles().sort()).toEqual([`p:${P}`, J, A, `${A}~f`].sort());
+    await t.open(`${A}~f`);
+    expect(title(t)).toContain('Aphelios');
+    for (const x of [J, A, `${A}~f`, `${A}~fp`]) expect([copyKeyOf(x), tagTargetOf(x)], x).toEqual([id, `p:${id}`]);
+    expect([baseEntryId(`${A}~f`), otherMarkTile(`${A}~f`, 'foil')]).toEqual([A, A]);
+    expect([copyKeyOf(`u:${APHELIOS}`), tagTargetOf(`u:${APHELIOS}~p`)]).toEqual(['u', `u:${APHELIOS}`]);
+  });
+
+  it('SEARCH-036 (d), COLL-137 (g): Your tags finds these tiles, a foil tile too, by the stored target', () => {
+    const at = '2026-12-24T12:00:00.000Z';
+    const tags: StoredTags = {
+      schemaVersion: 3,
+      updatedAt: at,
+      tags: [{ id: 't_sell00', label: 'Sell', key: 'sell', colour: null, excludeFromDecks: false, createdAt: at }],
+      assignments: { [`p:${id}`]: ['t_sell00'] },
+    };
+    const collection = {
+      schemaVersion: 1 as const, updatedAt: at, catalogVersion: '',
+      cards: { [APHELIOS]: { quantity: 2, byPrinting: { [id]: 2 }, marks: { [id]: { f: 1 } } } },
+    };
+    const ownership = { catalog: VIEW_J, collection, tags, printingCodes: { schemaVersion: 1 as const, updatedAt: '', codes: {} } };
+    const view = buildCollectionView({ ownership, decks: [], locks: [], banData: null, today: '2026-12-24', splitMarks: true });
+    const input: CardSearchInput = { host: 'collection', items: searchItems(view, VIEW_J.printings), sets: VIEW_J.sets, banStatus: null, tags };
+    expect(searchCards(input, { ...emptyFilters(), tag: ['t_sell00'], text: '' }).results).toEqual([A, `${A}~f`]);
   });
 });
