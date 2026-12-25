@@ -102,8 +102,7 @@ The camera chrome is **dark in both themes** (SCAN-129 (c)), so the tab and the 
 ### 1.6 Place and fit (SCAN-160 (c))
 - Above the strip's top edge, right end, inset 14 px (§1.2). The strip, its slot and the guide box **never move or change size** when the tab shows or goes: the tab is positioned out of flow and takes no room.
 - **Never covers:** the status pill and "Scan anyway" (top of the stage, far away), notices (below the status row on a phone, centred over the camera on desktop), the strip's price chip and its 44 px hit area (left text column; the tab spans only the strip's right ~100 px, over the "Not right?" column), "Not right?" (inside the strip; the tab's 4 px hit reach ends 14 px above it), the count badge (top left of the strip).
-- **The guide box:** the gap between the box and the strip is at least 24 px (12 px band slack + 12 px `--space-3`), more on taller screens. So on short phones the 40 px tab **may overlap the guide box's bottom edge by up to 16 px, and only in the right part of the box**: computed 320 x 568 overlaps the right ~24 % of the box by 16 px; 390 x 667 the right ~17 % by about 9 px; 390 x 844 none. **It must never reach the left 60 % of the box's lower edge** (the reading band of SCAN-020 is bottom left). Measure it at 320 x 568, 390 x 667, 390 x 844 and 1440 x 900.
-- **Superseded (H-1656):** the gap figure and the 16 px overlap above are superseded by [[Camera Card Scan]] SCAN-160 (c) as amended (up to 28 px, right third only, from 66 % of the box's width or later; measured 27.0 px at 320 x 568, 19.4 px at 390 x 667, none at 390 x 844 and 1440 x 900).
+- **The guide box** ([[Camera Card Scan]] SCAN-160 (c), *default, proposed*): on short screens the 40 px tab **may overlap the guide box's lower edge by up to 28 px, in the box's right third only** (the overlap starts at 66 % of the box's width or later). **It must never reach the left 60 % of the box's lower edge** (the reading band of SCAN-020 is bottom left). The real gap between the box and the strip is the band's slack only: 12 px at 320 x 568, 19.6 px at 390 x 667. Measured (from the tab's left edge, after animations end): 27.0 px at 320 x 568, from 69.3 % of the width; 19.4 px at 390 x 667, from 78 %; none at 390 x 844 and 1440 x 900. Measure it again at all four sizes.
 - **Desktop (1440):** the strip is 420 px, centred in the stage; the tab sits on its right end, 14 px in. Same sizes. Nothing else changes in the side panel.
 - **Z-order:** the tab is above the video, the guide box's dim and frame, and the strip's wrapper; below sheets, dialogs and notices.
 
@@ -253,7 +252,7 @@ Copy notes for RJ (optional, not built unless he says so): the checked announcem
 1. **Scan, 390 x 844, a base card locked:** the tab shows at the strip's right end, 14 px in from the corner, 40 px tall; zoomed screenshot: no line where tab meets strip, shimmer on top and sides only, none at the bottom; "Foil" white; the strip, the slot and the guide box are where they were without the tab (1 px).
 2. **Check the box:** box teal with a dark check; badge shows the foil count; FOIL chip on the strip art; price is the Foil price; live region says "Foil. Wielder of Water, OGN-055/298, now 1 foil."; uncheck says "Not foil. …, now 1.".
 3. **Alt-art or overnumbered card locked:** no tab, no empty space above the strip.
-4. **320 x 568 and 390 x 667:** the tab covers neither the price chip, "Not right?", the badge nor the left 60 % of the guide box's lower edge; overlap with the box ≤ 16 px, right part only.
+4. **320 x 568 and 390 x 667:** the tab covers neither the price chip, "Not right?", the badge nor the left 60 % of the guide box's lower edge; overlap with the box ≤ 28 px, in its right third only, starting at 66 % of its width or later (SCAN-160 (c), *default, proposed*).
 5. **1440 x 900:** tab on the right end of the 420 px strip; same look.
 6. **Light theme:** tab and strip identical to dark (camera chrome is dark in both).
 7. **Reduced motion:** border colours still, no fade, no entrance. **Forced colours:** 1 px border on three edges.
@@ -268,12 +267,13 @@ Copy notes for RJ (optional, not built unless he says so): the checked announcem
 ---
 
 ## 7. Spec points for `spec-writer` (conflicts or gaps found; the brief's choice in brackets)
+**Settled:** [[Camera Card Scan]] 0.7.0 adopted the brief's choice for items 1, 2, 5 and 6; the wording quoted in them is the older spec text.
 1. **SCAN-160 (c)** says the tab's "right edge is the strip's right edge". The approved mockup (RJ Q66 "I like the design", Q67 "Follow the design we agreed upon") has the tab **inset** from the strip's corner, and a tab flush with a 14 px rounded corner cannot join without a seam. [Inset by `--radius-lg`, 14 px.] Suggest: "its right edge is the strip's corner radius in from the strip's right edge".
 2. **SCAN-161 (a)** puts the FOIL chip "in the row's thumbnail"; COLL-135 (c)'s chip size (18 to 20 px tall, 12 px text) does not fit the 32 px row art at 22.5rem and narrower. [Compact, centred chip on list rows: 16 px, 10 px text at ≤ 22.5rem.] Suggest a size exception for scan list thumbnails in SCAN-161 (a).
 3. **COLL-139 (b)** says "the app's quantity stepper (as the Move dialog's, COPY-021): a number box that can be typed in". The built Move dialog (and the card dialog's Remove stepper) show a plain number, not a typable box. [Same look, with a new typable box.] Suggest: "styled as the Move dialog's stepper, with a typable number box".
 4. **COLL-139 (a)** "directly under the printing heading block and above 'You own N across all printings'": in the built dialog the place block (Move…, Remove, Delete) sits between those two. [The row goes at the end of the heading section, above the place block.] Suggest naming the place block in (a).
 5. **SCAN-165 (e)** gives a 150 ms fade; the app's motion tokens are 120 / 220 ms. [`--dur-fast`, 120 ms.]
-6. **SCAN-160 (b)** "the tab about 44 px high" vs this brief's 40 px visible with a 44 px hit area (to keep the guide-box overlap at ≤ 16 px on 320 x 568). Both are *default, proposed*; SCAN-160 (c)'s "at least 44 px high and wide as a target" is met.
+6. **SCAN-160 (b)** "the tab about 44 px high" vs this brief's 40 px visible with a 44 px hit area (to keep the guide-box overlap small on short screens; the limit is SCAN-160 (c)'s 28 px, *default, proposed*). Both are *default, proposed*; SCAN-160 (c)'s "at least 44 px high and wide as a target" is met.
 
 ## 8. Open choices for RJ (all *default, proposed*; nothing blocks the build)
 - Shimmer speed 3 s per loop (the speed of the mockup RJ approved); slower (4 to 5 s) would be calmer.

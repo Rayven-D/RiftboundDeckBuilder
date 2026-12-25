@@ -1,4 +1,5 @@
 /**
+ * SPEC-021 PRICE-143 (H-1763), AC 40: `prices/standins` is read by signed-in users only (last block).
  * SPEC-021 PRICE-111 (H-1512), AC 8: `prices/tcgplayer` is public to read and no client can write it; only the
  * `syncTcgPrices` function (Admin SDK) does. Run with `npm run test:rules` (Firestore emulator, Java 21).
  * The document below is invented test data.
@@ -21,6 +22,18 @@ const PRICE_DOC = {
   stats: { linked: 1, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 8 },
 };
 
+const STAND_IN_DOC = {
+  schemaVersion: 1,
+  enabled: true,
+  source: 'tcgcsv',
+  categoryId: 89,
+  buildAt: '2026-12-14T20:06:31.000Z',
+  syncedAt: '2026-12-14T21:00:05.000Z',
+  s: { 'SFD-R01': { set: 'SFD', number: 'R01', name: 'Fury Rune', cardKey: 'fury rune', id: 900001, n: 0.1 } },
+  was: {},
+  promo: ['OGN-007/298'],
+};
+
 let env: RulesTestEnvironment;
 const db = (uid: string): Firestore => env.authenticatedContext(uid).firestore() as unknown as Firestore;
 const anon = (): Firestore => env.unauthenticatedContext().firestore() as unknown as Firestore;
@@ -37,6 +50,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const admin = ctx.firestore() as unknown as Firestore;
     await setDoc(doc(admin, 'prices/tcgplayer'), PRICE_DOC);
+    await setDoc(doc(admin, 'prices/standins'), STAND_IN_DOC);
     await setDoc(doc(admin, 'prices/other'), PRICE_DOC);
   });
 });
@@ -72,5 +86,28 @@ describe('PRICE-111 prices/tcgplayer rules (SPEC-021 AC 8, H-1512)', () => {
     await assertFails(getDocs(collection(db('uA'), 'prices')));
     await assertFails(getDoc(doc(anon(), 'prices/other')));
     await assertFails(getDoc(doc(db('uA'), 'prices/other')));
+  });
+});
+
+describe('PRICE-143 prices/standins rules (SPEC-021 AC 40, H-1763)', () => {
+  it('PRICE-143 AC 40: a signed-in get succeeds', async () => {
+    const snap = await assertSucceeds(getDoc(doc(db('uA'), 'prices/standins')));
+    expect(snap.data()).toEqual(STAND_IN_DOC);
+  });
+
+  it('PRICE-143 AC 40: a signed-out get is denied', async () => {
+    await assertFails(getDoc(doc(anon(), 'prices/standins')));
+  });
+
+  it('PRICE-143 AC 40: list, set, update and delete are denied, signed in or not, and a create on an empty path too', async () => {
+    for (const client of [db('uA'), anon()]) {
+      const ref = doc(client, 'prices/standins');
+      await assertFails(getDocs(collection(client, 'prices')));
+      await assertFails(setDoc(ref, { ...STAND_IN_DOC, enabled: false }));
+      await assertFails(updateDoc(ref, { enabled: false }));
+      await assertFails(deleteDoc(ref));
+    }
+    await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore() as unknown as Firestore, 'prices/standins')));
+    await assertFails(setDoc(doc(db('uA'), 'prices/standins'), STAND_IN_DOC));
   });
 });

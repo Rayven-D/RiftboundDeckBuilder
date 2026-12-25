@@ -6,6 +6,7 @@
  *
  * Wording is *default, proposed* (SEARCH-065, Open question 16 (d), (f), (g)).
  */
+import { printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine, printingCode, variantLabel } from '../collection/collection-view';
 import type { CardKey, CollectionCard, PrintingId } from '../storage/records';
@@ -113,7 +114,7 @@ export function printingLabel(p: Printing): string {
 export function listToImport(list: readonly (AddListLine & { readonly foil?: true })[], catalog: CollectionCatalogView): ResolvedCollectionImport {
   const cards: Record<CardKey, CollectionCard> = {};
   for (const l of list) {
-    const p = catalog.printings[l.printingId];
+    const p = printingOf(catalog, l.cardKey, l.printingId); // CARD-088 (4): never another card's printing
     const count = Math.min(ADD_LIST_MAX, Math.max(0, Math.trunc(l.count)));
     if (!p || count < 1) continue;
     const c = (cards[p.cardKey] ??= { quantity: 0, byPrinting: {} });

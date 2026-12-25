@@ -9,6 +9,8 @@ superseded_by: "[[Card Data Model]]"
 
 Moved out of [[Card Data Model]] on 2026-11-23 (H-039). Newest first. New changelog entries for the spec go here.
 
+- 0.7.3 (H-1482, 2026-12-14; text only, *default, proposed*, no RJ words): the Summary's default list (new item 6) and Open question 20's default list name the CARD-032 clause on a Legend's `nameKey(friendlyName)` colliding with another card's key. No requirement text changed. Builder: none.
+- 0.7.2 (2026-12-14; text only, no data change; RJ, chat, 2026-12-14, verbatim: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"; reverts v0.44's K2 one-line facts (SPEC-005 0.46, this spec 0.7.1)): CARD-058 (b) states the labelled card-facts rows of OWN-014a again. Builder: card-facts revert, loop/card-facts-revert.
 - 0.6.7 (2026-12-10, H-1131; research [[Riot Content API Live Shape]] L28 and Open question 1; no RJ words, *default, proposed*; `schemaVersion` stays `'0.3'`): CARD-055 media base pinned to `https://map.rgpub.io/public/riftbound/<data.version>/` (was `latest`), the ingest builds it from `data.version`, `RIOT_MEDIA_BASE_URL` still overrides; new CARD-072 (images by plain `<img>` only, no `fetch()` or canvas read, no CORS); AC 15 examples use `1.5.21` and a `1.5.22` case; data contract and glossary comments; Open question 25 settled in part (retention and hotlink permission stay `unverified`). Builder: see the board (From H-1131). Pins for consumers.
 
 ## Moved 2026-12-24

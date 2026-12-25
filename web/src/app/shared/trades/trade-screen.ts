@@ -15,6 +15,7 @@ import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks';
 import type { SearchItem } from '../search/card-search';
 import type { FriendView } from '../friends/friend-view';
+import { TRADE_BANNER_TEXT } from './trade-banner-text';
 import { copiesOf, viewerSides, type EmptySide, type TradeLine, type TradeRow } from './trades';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -127,9 +128,8 @@ export const TRADE_TEXT = {
   historyFailed: "Couldn't load your trade history. Check your connection and try again.",
   tryAgain: 'Try again',
   loadFailed: "Couldn't load your trades. Check your connection and try again.",
-  // Sign-in notice (TRADE-110a)
-  viewTrades: 'View trades',
-  dismiss: 'Dismiss',
+  // Sign-in notice (TRADE-110a): viewTrades, dismiss
+  ...TRADE_BANNER_TEXT,
   deletedAccount: 'Deleted account',
   offline: "You're offline.",
   pickerNone: (whose: string) => `${whose} no cards to trade.`,
@@ -450,8 +450,8 @@ export function pickSearchItems(
 ): SearchItem[] {
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
-    const printing = r.copyKey === 'u' ? undefined : catalog?.printings[r.copyKey];
-    return { id: pickId(r), card, printings: printing ? [printing] : [] };
+    const p = catalog?.printings[r.copyKey]; // none for `u`
+    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] }; // CARD-088 (4): never another card's
   });
 }
 

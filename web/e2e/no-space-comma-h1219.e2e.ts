@@ -9,7 +9,7 @@
  * rows need two users (friends-two-user.emu.ts, trades-two-user.emu.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 
@@ -39,14 +39,14 @@ async function sweep(page: Page, where: string, hits: Hit[]): Promise<void> {
     const name = (n.name?.value as string | undefined) ?? '';
     if (/\s,/.test(name)) hits.push({ where, role: (n.role?.value as string) ?? '', name });
   }
-  for (const line of (await page.locator('body').ariaSnapshot()).split('\n')) {
+  // SPEC-022 (H-1791): the snapshot puts a space around every element that isn't `display: inline`, so a keyword tag before
+  // a comma would read "Empowered , deal". The tags count as inline here; Chrome's own tree above is read as it is.
+  const inlineTags = await page.addStyleTag({ content: 'app-keyword-tag { display: inline !important; }' });
+  const snapshot = await page.locator('body').ariaSnapshot();
+  await inlineTags.evaluate((style) => (style as Element).remove());
+  for (const line of snapshot.split('\n')) {
     if (/\s,/.test(line)) hits.push({ where, role: 'ariaSnapshot', name: line.trim() });
   }
-}
-
-async function dismissNotice(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true }).catch(() => undefined);
 }
 
 async function go(page: Page, path: string): Promise<void> {

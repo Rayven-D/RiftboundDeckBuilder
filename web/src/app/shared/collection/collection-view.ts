@@ -1,5 +1,5 @@
-import type { StoredFolders } from '../storage/records';
-import { MARK_KINDS, type MarkKind, markedCount } from '@shared/marks';
+import type { StoredFolders, TagTarget } from '../storage/records';
+import { MARK_KINDS, type MarkKind, markOf, markedCount } from '@shared/marks';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
  * brain/04-UI/Collection.md rev 3; SPEC-008 holds and availability). Pure functions of the stored
@@ -16,6 +16,7 @@ import {
   cachedDeckOwnership,
   computeDeckPool,
   formatIsoDate,
+  printingOf,
   tileOwnership,
 } from '../../core/decks';
 import type {
@@ -24,6 +25,7 @@ import type {
   CardCategory,
   CardKey,
   AnyLock,
+  CollectionCatalogView,
   DeckOwnershipInput,
   EntryKind,
   IsoDate,
@@ -35,19 +37,28 @@ import type {
   UserDeck,
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
+import { catalogId } from '../../core/decks/printing-of';
 import { displayName, slugDisplayName } from '../../core/cards/display-names';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
 // ---------------------------------------------------------------- shapes
 
+/** SPEC-001 CARD-086: wherever a stand-in's picture is shown as that printing. */
+export const STAND_IN_PICTURE_TEXT = 'Stand-in picture. This printing may look different.';
+
 export interface CollectionTile {
-  /** `p:<printingId>` or `u:<cardKey>` (SPEC-007 TagTarget). */
+  /**
+   * `p:<printingId>` or `u:<cardKey>` (SPEC-007 TagTarget). Where Riot gave the printing id to another card (CARD-087 (d))
+   * `p:<printingId>|<cardKey>`, so the two cards' tiles differ; `tagTargetOf` gives the stored target.
+   */
   readonly entryId: string;
   readonly kind: EntryKind;
   readonly cardKey: CardKey;
   readonly name: string;
   readonly printingId: PrintingId | null;
+  /** The id its price is under, where that isn't `printingId` (CARD-087 (d): Riot gave that id to another card). */
+  readonly priceId?: PrintingId;
   /** "OGN-007a Showcase" · "Printing not specified" · "Printing no longer found: OGN-005". */
   readonly printingLabel: string;
   /** COLL-103 (c): "Origins (OGN) 007a" (rarity on its own line) for a printing entry; null for unassigned and missing. */
@@ -66,6 +77,8 @@ export interface CollectionTile {
   readonly variantRecordTypes?: readonly string[] | null;
   /** Unassigned and missing-printing tiles show the default printing with a dashed frame. */
   readonly standIn: boolean;
+  /** SPEC-001 CARD-086 (H-1764): the printing is a stand-in, so its picture is a Riot printing's and the dialog says so. */
+  readonly standInPicture?: true;
   /**
    * SPEC-007 COLL-137 (H-1514): a mark tile's kind (`f` FOIL, `p` PROMO, `fp` PROMO foil); absent = the unmarked copies.
    * A mark tile's `entryId` is the entry's id plus `~<kind>` (`markEntryId`); `printingLabel` stays the printing's.
@@ -155,11 +168,24 @@ export const baseEntryId = (tileId: string): string => {
   const i = tileId.lastIndexOf('~');
   return i > 0 && MARK_KINDS.includes(tileId.slice(i + 1) as MarkKind) ? tileId.slice(0, i) : tileId;
 };
+/** The stored tag target of a tile id: without the `~kind` suffix and without the `|<cardKey>` of CARD-087 (d). */
+export const tagTargetOf = (tileId: string): TagTarget => {
+  const id = baseEntryId(tileId);
+  return id.startsWith('p:') ? id.split('|')[0] : id;
+};
 /** The mark kind of a tile id, or null for the unmarked copies. */
 export const markOfEntryId = (tileId: string): MarkKind | null => {
   const base = baseEntryId(tileId);
   return base === tileId ? null : (tileId.slice(base.length + 1) as MarkKind);
 };
+/** Whether a tile's copies carry the foil or the promo mark (`fp` carries both). */
+export const tileHasMark = (tileId: string, mark: 'foil' | 'promo'): boolean => {
+  const kind = markOfEntryId(tileId);
+  return kind === 'fp' || kind === (mark === 'foil' ? 'f' : 'p');
+};
+/** COLL-144 (d): the tile of the same printing that differs only in `mark` (`p:X~p` and foil: `p:X~fp`). */
+export const otherMarkTile = (tileId: string, mark: 'foil' | 'promo'): string =>
+  markEntryId(baseEntryId(tileId), markOf(tileHasMark(tileId, 'foil') !== (mark === 'foil'), tileHasMark(tileId, 'promo') !== (mark === 'promo')));
 
 /**
  * COLL-004: the variant label when `variant.kind` is not base / unknown: the printing's own `variant.label` ("Alt Art"),
@@ -218,8 +244,12 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       const parts: { mark: MarkKind | null; count: number }[] = [{ mark: null, count: Math.max(0, e.count - markedCount(marks)) }];
       for (const k of MARK_KINDS) if (marks?.[k]) parts.push({ mark: k, count: Math.min(marks[k]!, e.count) });
       const printing =
-        e.kind === 'printing' && e.printingId ? catalog.printings[e.printingId] : null;
+        e.kind === 'printing' && e.printingId ? (printingOf(catalog, cardKey, e.printingId) ?? null) : null;
       const shown = printing ?? def;
+      // CARD-087 (d): the other card can own a printing with the same stored id, so this card's tile gets its own id.
+      const readAs = e.printingId && catalogId(catalog, cardKey, e.printingId);
+      const taken = !!readAs && readAs !== e.printingId;
+      const ownId = taken ? `${e.entryId}|${cardKey}` : e.entryId;
       let label: string;
       if (printing) {
         const v = variantLabel(printing);
@@ -229,10 +259,10 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       } else {
         label = e.printingCode
           ? `Printing no longer found: ${e.printingCode}`
-          : `Printing no longer found (id ${e.printingId})`;
+          : `Printing no longer found (id ${e.printingId?.split('!')[0]})`; // CARD-082: never the part from "!"
       }
       const setName = printing
-        ? (catalog.sets.find((x) => x.code === printing.setCode)?.name ?? null)
+        ? (catalog.sets.find((x) => x.code === printing.setCode)?.name ?? printing.setName ?? null)
         : null;
       const details = printing
         ? [
@@ -252,11 +282,12 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
         kind: KIND_ORDER[e.kind],
         markRank: MARK_RANK[part.mark ?? 'n'],
         tile: {
-          entryId: markEntryId(e.entryId, part.mark),
+          entryId: markEntryId(ownId, part.mark),
           kind: e.kind,
           cardKey,
           name: displayName(card),
           printingId: e.printingId,
+          ...(taken ? { priceId: readAs } : {}),
           printingLabel: label,
           details,
           rarityLine,
@@ -267,6 +298,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           variantKind: shown?.variant.kind ?? null,
           variantRecordTypes: shown?.recordTypes ?? null,
           standIn: e.kind !== 'printing',
+          ...(printing?.standIn ? { standInPicture: true as const } : {}),
           ...(part.mark ? { mark: part.mark } : {}),
         },
       });
@@ -325,12 +357,19 @@ const cmp = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
 
 // ---------------------------------------------------------------- search and sort
 
-export type CollectionSort = 'set' | 'name' | 'copies';
+export type CollectionSort = 'set' | 'name' | 'copies' | 'price-asc' | 'price-desc';
 export const SORTS: readonly { value: CollectionSort; label: string }[] = [
   { value: 'set', label: 'Set & number' },
   { value: 'name', label: 'Name' },
   { value: 'copies', label: 'Copies' },
 ];
+/** COLL-141 (H-1733): offered after Copies, only while prices are shown (COLL-142 (g)). */
+export const PRICE_SORTS: readonly { value: CollectionSort; label: string }[] = [
+  { value: 'price-asc', label: 'Price: low to high' },
+  { value: 'price-desc', label: 'Price: high to low' },
+];
+export const isPriceSort = (sort: CollectionSort): sort is 'price-asc' | 'price-desc' =>
+  sort === 'price-asc' || sort === 'price-desc';
 
 /**
  * COLL-040 / SPEC-001 CARD-038: every token of `nameKey(query)` (or of `looseKey(query)`, a leading "a" / "the"
@@ -354,10 +393,27 @@ export function queryTiles(
   return sortTiles(match ? tiles.filter((t) => match(t.cardKey, t.name)) : tiles, sort);
 }
 
-/** One of the three sorts (COLL-108 (b)) over already filtered tiles; ties keep the default order. */
-export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort): CollectionTile[] {
+/**
+ * One of the sorts (COLL-108 (b), COLL-141) over already filtered tiles; ties keep the default order. The price sorts
+ * read `priceOf` (one copy's cents, PRICE-130; null = no price, last in both orders); without it they keep the default
+ * order.
+ */
+export function sortTiles(
+  tiles: readonly CollectionTile[],
+  sort: CollectionSort,
+  priceOf?: (tile: CollectionTile) => number | null,
+): CollectionTile[] {
   const out = [...tiles];
-  if (sort === 'name')
+  if (isPriceSort(sort)) {
+    const dir = sort === 'price-asc' ? 1 : -1;
+    const cents = (t: CollectionTile) => priceOf?.(t) ?? null;
+    out.sort((a, b) => {
+      const x = cents(a);
+      const y = cents(b);
+      if (x === null || y === null) return Number(x === null) - Number(y === null) || a.order - b.order;
+      return (x - y) * dir || a.order - b.order;
+    });
+  } else if (sort === 'name')
     out.sort((a, b) => nameCollator.compare(a.name, b.name) || a.order - b.order);
   else if (sort === 'copies') {
     // COLL-137 (b): a printing's tiles share its sort key (all its copies here) and stay together.
@@ -374,13 +430,13 @@ export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort
  * carries its own printing; unassigned and missing-printing entries carry none, so their printing-level fields are
  * Unknown (SEARCH-002, COLL-012).
  */
-export function searchItems(view: CollectionView, printings: Readonly<Record<PrintingId, Printing>>): SearchItem[] {
+export function searchItems(view: CollectionView, catalog: CollectionCatalogView): SearchItem[] {
   const out: SearchItem[] = [];
   for (const t of view.tiles) {
     const card = view.cards.get(t.cardKey)?.card;
     if (!card) continue;
-    const p = t.kind === 'printing' && t.printingId ? printings[t.printingId] : undefined;
-    out.push({ id: t.entryId, card, printings: p ? [p] : [] });
+    const p = t.kind === 'printing' && t.printingId ? printingOf(catalog, t.cardKey, t.printingId) : undefined;
+    out.push({ id: t.entryId, tagTarget: tagTargetOf(t.entryId), card, printings: p ? [p] : [] });
   }
   return out;
 }
@@ -405,7 +461,8 @@ export function parseUrlQuery(params: { q?: string | null; sort?: string | null 
   const text = params.q ?? '';
   const raw = params.sort ?? null;
   if (raw === null || raw === '' || raw === 'set') return { text, sort: 'set', ignored: 0 };
-  if (raw === 'name' || raw === 'copies') return { text, sort: raw, ignored: 0 };
+  if (raw === 'name' || raw === 'copies' || raw === 'price-asc' || raw === 'price-desc')
+    return { text, sort: raw, ignored: 0 };
   return { text, sort: 'set', ignored: 1 };
 }
 
@@ -423,8 +480,9 @@ export function ignoredNotice(n: number): string | null {
   return `${n} filter ${n === 1 ? 'value' : 'values'} not found and ${n === 1 ? 'was' : 'were'} ignored`;
 }
 
-/** SPEC-007 `CollectionQuery.sort` stored in the view state for each of the three sorts. */
+/** SPEC-007 `CollectionQuery.sort` stored in the view state for each of the sorts. */
 export function storedSort(sort: CollectionSort): { field: string; dir: 'asc' | 'desc' } {
+  if (isPriceSort(sort)) return { field: 'price', dir: sort === 'price-asc' ? 'asc' : 'desc' };
   return sort === 'name'
     ? { field: 'name', dir: 'asc' }
     : sort === 'copies'
@@ -433,7 +491,8 @@ export function storedSort(sort: CollectionSort): { field: string; dir: 'asc' | 
 }
 
 export function sortFromStored(v: unknown): CollectionSort {
-  const field = (v as { field?: unknown } | null)?.field;
+  const { field, dir } = (v ?? {}) as { field?: unknown; dir?: unknown };
+  if (field === 'price') return dir === 'desc' ? 'price-desc' : 'price-asc';
   return field === 'name' ? 'name' : field === 'quantity' ? 'copies' : 'set';
 }
 

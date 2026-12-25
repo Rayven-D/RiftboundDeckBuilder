@@ -188,7 +188,7 @@ export class CollectionImport implements ImportCommitter {
     }
     const at = nextUpdatedAt(Date.now(), before?.updatedAt);
     const after =
-      mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at);
+      mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at, before, prepared.catalog);
     // TEST-033: the test decks and test folders go in this commit, so they hold nothing to ask about (their copies
     // count as Card Inbox). The folders record that is written (and put back when a write fails) stays whole:
     // `removeTestDecks` takes the test folders out after the collection write.

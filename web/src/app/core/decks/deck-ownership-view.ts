@@ -1,6 +1,7 @@
 import { displayName } from '../cards/display-names';
 import { banStatus } from './ban-status';
 import { cachedDeckOwnership } from './deck-ownership';
+import { printingOf } from './printing-of';
 import {
   ZONE_ORDER,
   availability,
@@ -142,7 +143,7 @@ export function computeDeckOwnership(
       const printingsOwned: OwnedPrintingRow[] = [];
       const excludedPrintings: OwnedPrintingRow[] = [];
       for (const e of owned?.entries ?? []) {
-        (e.excluded ? excludedPrintings : printingsOwned).push(printingRow(e, ok.input, tagLabels));
+        (e.excluded ? excludedPrintings : printingsOwned).push(printingRow(k, e, ok.input, tagLabels));
       }
       info.set(k, {
         required,
@@ -342,6 +343,7 @@ function cardBan(
 }
 
 function printingRow(
+  cardKey: string,
   e: DeckOwnership['entries'][number],
   input: DeckOwnershipInput,
   labels: ReadonlyMap<string, string>,
@@ -352,7 +354,7 @@ function printingRow(
     printingCode: e.printingCode,
     variantLabel:
       e.kind === 'printing' && e.printingId
-        ? (input.catalog.printings[e.printingId]?.variant.label ?? null)
+        ? (printingOf(input.catalog, cardKey, e.printingId)?.variant.label ?? null)
         : null,
     count: e.count,
     excludedByTagIds: e.excludedByTagIds,

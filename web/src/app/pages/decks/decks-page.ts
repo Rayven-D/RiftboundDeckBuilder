@@ -23,7 +23,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map, merge, take } from 'rxjs';
+import { map, merge } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import type { FormatName, StoredPrintingCodes, StoredTags, UserDeck } from '../../core/decks';
 import { CollectionImport } from '../../core/import/collection-import';
@@ -78,6 +78,7 @@ import { FileDrop } from '../../shared/import/file-drop';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared/import/import-dialog';
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { PageFab } from '../../shared/page-fab';
+import { readyForDialog } from '../../shared/route-transition';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
 import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
 import { DIALOG_MOTION } from '../../shared/motion';
@@ -346,7 +347,7 @@ export class DecksPage {
       if (decision === 'none' || decision === 'wait') return;
       untracked(() => {
         this.dropImportParam();
-        if (decision === 'open') this.openWhenFree();
+        if (decision === 'open') void this.openWhenFree();
       });
     });
     // The sticky toolbar's border shows once it is stuck under the header.
@@ -692,11 +693,12 @@ export class DecksPage {
 
   /**
    * A dialog opened by the address waits for any dialog already open (e.g. the SYNC-154 username prompt of a new
-   * account, which opens during the first sync) to close, so the two never stack.
+   * account, which opens during the first sync) to close, so the two never stack. H-1505: also for `dropImportParam`'s
+   * same-route view transition (and the one that led here) to finish. Left the page or signed out meanwhile: nothing opens.
    */
-  private openWhenFree(): void {
-    if (this.dialog.openDialogs.length === 0) return this.openImport();
-    this.dialog.afterAllClosed.pipe(take(1)).subscribe(() => this.openImport());
+  private async openWhenFree(): Promise<void> {
+    if (!(await readyForDialog(this.dialog, this.router))) return;
+    if (!this.destroyed && this.ready()) this.openImport();
   }
 
   /**

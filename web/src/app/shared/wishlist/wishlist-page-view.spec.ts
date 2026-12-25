@@ -6,6 +6,8 @@
 import type { CardPlaces } from '../../core/copies/types';
 import type { CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
+import { withStandIns } from '../cards/stand-ins';
+import { APHELIOS, ENTRIES, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import type { Folder, UserDeck, WishlistEntry } from '../storage/records';
 import {
   WISHLIST_SORTS,
@@ -14,6 +16,7 @@ import {
   ownLead,
   ownRows,
   parseWishSort,
+  printingChoice,
   printingOptions,
   sortWishlist,
   tileAccessibleName,
@@ -183,6 +186,18 @@ describe('Wishlist page helpers (H-728)', () => {
     ]);
   });
 
+  it('WISH-006, WISH-020, SPEC-001 CARD-087 (d): an entry whose stored id is now another card’s sorts and is searched by its own printing', () => {
+    const own = 'OGN-012a!ion arc';
+    const catalog: CollectionCatalogView = {
+      ...CATALOG,
+      printings: { ...CATALOG.printings, [own]: { ...printing('OGN-012a', ION), printingId: own }, 'OGN-012a': printing('OGN-012a', RUSH, 'OGN', '500') },
+    };
+    const ion = view({ id: 'w_000002', anyPrinting: false, printingId: 'OGN-012a' });
+    const rush = view({ id: 'w_000003', cardKey: RUSH, printingId: 'OGN-030' });
+    expect(sortWishlist([rush, ion], 'set', catalog).map((v) => v.entry.id)).toEqual(['w_000002', 'w_000003']);
+    expect(wishlistSearchItems([ion], catalog)[0].printings.map((p) => [p.cardKey, p.collectorNumber])).toEqual([[ION, '012a']]);
+  });
+
   it('WISH-032 (e) / WISH-034: previous and next in the shown order, null at the ends', () => {
     const order = ['a', 'b', 'c'];
     expect(neighbourEntry(order, 'b', -1)).toBe('a');
@@ -242,6 +257,49 @@ describe('Wishlist page helpers (H-728)', () => {
       { value: 'OGN-012', label: 'OGN-012!' },
       { value: 'OGN-012a', label: 'OGN-012a!' },
     ]);
+  });
+
+  describe('H-1774: a specific entry never reads "Any printing"', () => {
+    const e = (cardKey: string, printingId: string, printingLabel: string) => view({ cardKey, printingId, anyPrinting: false }, { printingLabel });
+    const last = (v: WishlistEntryView, catalog: CollectionCatalogView) => printingOptions(v, catalog, (id) => id).at(-1);
+    const values = (v: WishlistEntryView, catalog: CollectionCatalogView) => printingOptions(v, catalog, (id) => id).map((o) => o.value);
+
+    it('WISH-012, CARD-090: a stand-in that is gone is the last option, with its label, and is the one chosen', () => {
+      const gone = withStandIns(REAL, listDoc({ s: { [R01]: { ...ENTRIES[R01], gone: true } } })).view;
+      const v = e(FURY, R01, 'SFD-R01');
+      expect(gone.cards[FURY].printingIds).not.toContain(R01);
+      expect(printingChoice(v, gone)).toBe(R01);
+      expect(last(v, gone)).toEqual({ value: R01, label: 'SFD-R01' });
+      expect(values(view({ cardKey: FURY, printingId: R01, anyPrinting: true }), gone)).not.toContain(R01); // an Any entry adds none
+    });
+
+    it('WISH-012, CARD-091: with the list off the Riot printing the entry shows as is chosen, with no second option', () => {
+      const off = withStandIns(REAL, listDoc({ enabled: false })).view;
+      const v = e(FURY, R01, 'x');
+      expect(printingChoice(v, off)).toBe(REAL.cards[FURY].defaultPrintingId);
+      expect(values(v, off)).toEqual(['any', ...REAL.cards[FURY].printingIds]);
+    });
+
+    it('WISH-012, CARD-088: an id Riot replaced chooses Riot’s printing', () => {
+      const riot = withStandIns(catalogWith({ ...riotPrinting('SFD-R01/221', FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view;
+      const v = e(FURY, R01, 'x');
+      expect(printingChoice(v, riot)).toBe('SFD-R01/221');
+      expect(values(v, riot)).not.toContain(R01);
+    });
+
+    it('WISH-012, CARD-087 (d): an id Riot gave to another card chooses this card’s own printing', () => {
+      const id = 'RAD-179*/167';
+      const reused = withStandIns(catalogWith(riotPrinting(id, JARVAN, 'RAD-176/167')), listDoc()).view;
+      const v = e(APHELIOS, id, 'x');
+      expect(printingChoice(v, reused)).toBe(`${id}!${APHELIOS}`);
+      expect(values(v, reused).filter((x) => x.startsWith(id))).toEqual([`${id}!${APHELIOS}`]);
+    });
+
+    it('WISH-012, CARD-082: an id found nowhere is an option by its code, never with the part from "!"', () => {
+      const v = e(ION, 'OGN-999!ion arc', 'Printing no longer found: OGN-999');
+      expect(printingChoice(v, CATALOG)).toBe('OGN-999!ion arc');
+      expect(last(v, CATALOG)).toEqual({ value: 'OGN-999!ion arc', label: 'OGN-999' });
+    });
   });
 
   it('Brief H-708 §7: the page strings', () => {

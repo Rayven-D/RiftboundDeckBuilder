@@ -82,6 +82,41 @@
     <div class="row row--groups" role="group" aria-label="Filters">
       @for (b of buttons(); track b.id) {
         @let n = count(b);
+        @if (b.id === 'more' && price(); as p) {
+          <!-- COLL-142 (H-1733, Brief H-1733 §2): after Keywords, before More; a panel, not a menu (arrow keys move the
+               slider). -->
+          <button
+            #priceOrigin="cdkOverlayOrigin"
+            cdkOverlayOrigin
+            type="button"
+            class="filter-button price-button"
+            [class.filter-button--active]="priceOn()"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="priceOpen()"
+            [disabled]="disabled()"
+            (click)="priceOpen.set(!priceOpen())"
+          >
+            <span>Price@if (priceOn()) {<app-meta-chip class="n" text="1" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, 1 active</span>}</span><app-icon name="expand_more" />
+          </button>
+          <ng-template
+            cdkConnectedOverlay
+            [cdkConnectedOverlayOrigin]="priceOrigin"
+            [cdkConnectedOverlayOpen]="priceOpen()"
+            [cdkConnectedOverlayPositions]="panelPositions"
+            [cdkConnectedOverlayPush]="true"
+            [cdkConnectedOverlayViewportMargin]="8"
+            [cdkConnectedOverlayHasBackdrop]="true"
+            cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+            [cdkConnectedOverlayDisableClose]="true"
+            (attach)="focusPanel()"
+            (backdropClick)="closePrice()"
+            (detach)="priceOpen.set(false)"
+          >
+            <div class="price-panel" role="dialog" aria-label="Price filter" tabindex="-1" (keydown)="onPanelKey($event)">
+              <app-price-filter [range]="p" (rangeChange)="priceChange.emit($event)" />
+            </div>
+          </ng-template>
+        }
         <button
           type="button"
           class="filter-button"
@@ -206,12 +241,19 @@
                           <app-icon name="check" />
                         }
                       </span>
-                      <span class="row-label">
-                        @if (g.id === 'domain') {
-                          <app-domain-swatch [domain]="o.value" />
-                        }
-                        {{ o.label }}
-                      </span>
+                      <!-- SPEC-022 SYM-020: a symbol, or its blank so names line up; symbols off: the domain swatch. -->
+                      @if (symbols() && (g.id === 'domain' || g.id === 'cat')) {
+                        <span class="row-label row-label--symbol"
+                          ><span class="mark">@if (optionSymbol(g.id, o.value); as s) {<app-card-symbol [draw]="s" />}</span>{{ o.label }}</span
+                        >
+                      } @else {
+                        <span class="row-label">
+                          @if (g.id === 'domain') {
+                            <app-domain-swatch [domain]="o.value" />
+                          }
+                          {{ o.label }}
+                        </span>
+                      }
                       <span class="row-count">{{ o.count }}</span>
                     </button>
                   }
@@ -238,12 +280,13 @@
           [attr.aria-label]="'Remove filter: ' + c.text"
           (click)="remove(c, i)"
         >
-          @for (d of c.swatches ?? []; track $index) {
+          @let marks = symbols() ? chipSymbols(c.key, c.swatches) : [];
+          @for (d of symbols() ? [] : (c.swatches ?? []); track $index) {
             @if (hasSwatch(d)) {
               <app-domain-swatch [domain]="d" />
             }
           }
-          <span>{{ c.text }}</span><app-icon name="close" />
+          <span>@for (s of marks; track $index) {<app-card-symbol class="chip-mark" [draw]="s" [plain]="s === 'any'" />}{{ c.text }}</span><app-icon name="close" />
         </button>
       }
       <button type="button" class="clear-all" (click)="clearAll()">Clear all</button>

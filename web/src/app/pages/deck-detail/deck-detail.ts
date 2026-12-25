@@ -66,7 +66,7 @@ import {
 import { DeckCardRow } from '../../shared/deck-detail/deck-card-row';
 import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { routeTransitionDone } from '../../shared/route-transition';
+import { routeSettled } from '../../shared/route-transition';
 import { startScopedTransition } from '../../shared/scoped-transition';
 import { longJumpStart, playEnter, playHeight } from '../../shared/motion';
 import { SectionBox, anchorScrollDelta, captureAnchor } from '../../shared/deck-detail/view-anchor';
@@ -121,6 +121,7 @@ import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
 import { EDITOR_TEXT } from '../../shared/deck-editor/editor-draft';
 import { type DeckFormats, type DeckZones, deckFormats, formatLegality } from '../../shared/deck-detail/format-legality';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
+import { openTestDraw } from '../../shared/test-draw/open-test-draw';
 import { SHARING_TEXT, SHARING_UNDO_MS, Sharing } from '../../core/sharing/sharing.service';
 import { HiddenBadge } from '../../shared/deck/hidden-badge';
 import { isDeckHidden } from '@shared/sharing';
@@ -131,6 +132,7 @@ import { PriceChip } from '../../shared/prices/price-chip';
 import { PriceAttribution } from '../../shared/prices/card-price';
 import { type DeckStep, deckChipName, deckChipText, deckTotalOnly, deckTotals, nextStep, noPriceText } from '../../shared/prices/prices';
 import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
+import { catalogId } from '../../core/decks/printing-of';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
 
@@ -321,7 +323,8 @@ export class DeckDetail {
       const t = deckTotalOnly(doc, need, def);
       return { cycles: false, text: deckChipText('deck', t), label: deckChipName('deck', t, false), tooltip: noPriceText(t.noPrice) || null, reserve: [] as string[] };
     }
-    const totals = deckTotals(doc, holdings, def);
+    const catalog = d.catalog;
+    const totals = deckTotals(doc, holdings, def, (k, id) => catalogId(catalog, k, id));
     const step = this.deckStep();
     const t = totals[step];
     // Brief H-1511 §3.1: the other two texts are reserved, so the row never shifts.
@@ -606,7 +609,7 @@ export class DeckDetail {
             this.tab.set('card');
           } else {
             // After the route's view transition: an overlay added mid-transition crashed Chromium (H-699 e2e).
-            void routeTransitionDone().then(() => {
+            void routeSettled(this.router).then(() => {
               if (!this.destroyed && this.loadedId === id && this.dialog.openDialogs.length === 0) this.openCard(reopen.id, reopen.token);
             });
           }
@@ -1101,6 +1104,12 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d) return;
     openRuleCheck(this.dialog, d.formats.main.ruleCheck);
+  }
+
+  /** SPEC-023 DRAW-010: Test draw, from the stored deck. */
+  protected testDraw(e: Event): void {
+    const d = this.loaded();
+    if (d) void openTestDraw(this.dialog, { main: d.deck.main, catalog: d.catalog }, e.currentTarget as HTMLElement);
   }
 
   /** RJ 2026-12-01: the compact header card's Expand opens the full Deck stats in a dialog. */

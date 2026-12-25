@@ -80,6 +80,11 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**Price sorts and filter (H-1733, 2026-12-24; [[H-1733 Price Filter Brief]]):** while prices are shown, Sort also lists
+`Price: low to high` and `Price: high to low`, and a `Price` button after Keywords opens a 320 px panel (phones: a
+section of the Filters sheet) with `app-price-filter`: heading and range text, `app-price-slider` (two handles, 44 px
+targets, loaded with `@defer`), the "Include cards with no price info" checkbox.
+
 **As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
 [[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
 plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
@@ -137,6 +142,10 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   | Tile width | ~151px | ~152px | ~175px | ~173px |
   The art height follows `--card-aspect-ratio` (63/88), so each row's height = tile width × 88/63 + gap. Measure it once per resize for the virtual scroll.
 - **Button reset:** no background, border or padding, `display:block; width:100%`, `border-radius: var(--radius-md)`, `cursor: pointer`.
+- **Price chip (H-1733, only in a price sort):** `app-price-chip`, 20 px high, over the art's bottom left, 4 px in, on
+  `--color-surface-raised`; the count badge moves up 24 px above it. It is a **sibling** of the button (both inside a
+  `.box` that takes the lift and press), a link to TCGplayer named as the dialog's chip; plain (and `aria-hidden`, the
+  tile name saying the price) with no product or in Select mode. The grid stays one Tab stop plus the current tile's chip.
 - **Variants:**
   | Variant | Art | Extra |
   |---|---|---|
@@ -190,7 +199,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 `--font-size-sm`, weight 600, `--color-text-muted`, margin-bottom `--space-2`):
 
 1. **Printing line** (no heading): `<p class="printing">` at `--font-size-lg`, weight 600, `--color-text`.
-   - **Foil copies row (H-1641, [[My Collection]] 0.47 COLL-139, [[H-1640 Foil Marking Brief]] §3):** the last row of the heading block, above the place block: label "Foil copies", then `−` / a 5ch digits-only box / `+` and "of <m>" (group "Foil copies of <printing>"; buttons "Fewer foil copies" / "More foil copies", `disabledInteractive` at the ends). Hidden (not rendered) on a promo tile, a print with no non-foil version (COLL-140) or with nothing to mark. A change saves at once and announces "Foil copies: n of m"; the dialog switches in place between the unmarked and the FOIL tile when the one shown goes.
+   - **Foil copies and Promo copies rows (H-1641, H-1765, [[My Collection]] COLL-139, COLL-143, COLL-144, [[H-1640 Foil Marking Brief]] §3):** the last rows of the heading block, above the place block, Promo directly under Foil with the same look (`.mark-row`), on all four tiles. Promo shows only for a printing with a promo version or with a promo copy in any place, and stays while the dialog is on that printing. Foil: label "Foil copies", then `−` / a 5ch digits-only box / `+` and "of <m>" (group "Foil copies of <printing>"; buttons "Fewer foil copies" / "More foil copies", `disabledInteractive` at the ends). Hidden (not rendered) for a print with no non-foil version (COLL-140) or with nothing to mark. A change saves at once and announces "Foil copies: n of m" ("Promo copies: n of m"); when it empties the tile shown, the dialog switches in place to the tile that differs only in that mark.
    - Copy: `OGN-007a Showcase · 3 copies` · `OGN-007 · 1 copy` · `Printing not specified · 3 copies` · `Printing no longer found: OGN-005 · 1 copy`.
    - Excluded copies: no line (removed in v0.44, H-1421; the tag chip and the Where row say it).
 2. **All printings** (only when the card has ≥ 2 entries): heading `You own 6 across all printings`, then `<ul>` of rows in set order.

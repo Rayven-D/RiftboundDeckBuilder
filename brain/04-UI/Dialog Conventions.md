@@ -1,6 +1,6 @@
 ---
 tags: [ui, dialogs, conventions]
-updated: 2026-12-10 (H-1191: the shared Add cards element in What uses what)
+updated: 2026-12-24 (H-1505: the dialogs the app opens on its own)
 status: built, conventions *default, proposed*
 ---
 # Dialog Conventions
@@ -44,11 +44,32 @@ shell's Material title and content for its drag zones, so nothing changed there.
 
 9. **Surface, corners and scrim (Redesign B, 2026-12-04; all *default, proposed*, RJ decided none of the values).** Menus and dialogs share one surface: a hairline edge and the deeper lift shadow, with the action buttons on their own ruled footer strip. A desktop dialog has **20 px corners** (`--radius-xl`); a phone sheet has 20 px top corners and square bottom corners; a menu has 14 px corners with rounded item rows inset from its edge. Buttons in dialogs use the 10 px control corner (`--radius-control`). The scrim is cooler and fades in on `--dur-med` and **out on `--dur-fast`**, so it reaches 0 no later than the surface leaves ([[Brief H-733 Motion Fluidity]] §10 rule 4). The dark dialog border token value changed with the new surface colours. Sheets are `width: 100%` of the overlay; in a 390 px desktop window with classic scrollbars a 10 px strip of page shows at the right (the reserved scrollbar gutter, an open item, RP-08); on real phones the sheet is 0 to 390.
 
+## Dialogs the app opens on its own (H-1505)
+A dialog that opens inside a route view transition crashed Chromium's renderer (H-1322, H-699), so each one waits.
+Found by reading every `dialog.open` in `web/src/app` on 2026-12-24:
+
+| Dialog | Opened by | Waits with |
+|---|---|---|
+| Set a password | a sign-in without a password | `routeSettled()` (H-1322) |
+| Choose a username, Choose a new username | a sign-in, a released name | `routeSettled()` (H-1322) |
+| What's new | a sync pass with an unseen release | `routeSettled()` (H-1507) |
+| Finish signing in | an email link opened on another device | `routeSettled()` (H-1505) |
+| Import deck | `/decks?import=1` | `readyForDialog()`, which uses `routeSettled()` (H-1505) |
+| Add menu | `/collection?add=1` | `readyForDialog()` (H-1505) |
+| Card dialog, reopened by Back | Collection and Deck detail | `routeSettled()` (H-699, H-1751) |
+
+Two more can open without a press on the page. They don't wait, because no navigation has just finished:
+- **The scan's card picker** (SCAN-053) opens after an uncertain read, on a scan screen that is already open.
+- **Discard changes?** in the deck and trade editors also opens on the browser's Back. It holds that navigation until the
+  player answers, so waiting for the navigation to end would never open it.
+
+Every other dialog follows a press or a key. Notices (snack bars) are not on this list and don't wait.
+
 ## What uses what
 - **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,
   TEST-050, TEST-032), the editor's Discard changes, Overwrite or reload, Restore version (DECK-120, DECK-094, DECK-132).
 - **DialogShell:** Sign in, Finish signing in, Sign out (`stackActions` while the unsynced warning shows), Delete
-  account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, New / Edit folder, Move,
+  account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, Test draw ([[Test Draw]]), New / Edit folder, Move,
   Delete copies (no title: named by its question), the import Replace / Undo confirmation with its removal step.
 - **Add cards element** ([[Card Search and Filters]] SEARCH-066 to SEARCH-069, H-1191): one shell, body and tile frame in `web/src/app/shared/add-cards/` for the Wishlist's Add cards, Collection's Search for a card (with its list footer) and the two trade pickers (Add your cards, Add `<friend>`'s cards); the deck editor keeps its own search (RJ). A card-sheet-family dialog (Back, swipe), so not `DialogShell`; what differs per host is SPEC-014's host table.
 - **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor

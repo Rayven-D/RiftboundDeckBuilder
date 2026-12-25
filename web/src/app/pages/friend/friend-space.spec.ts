@@ -23,7 +23,11 @@ import { DeckStoreError } from '../../core/storage/local-stores';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
+import type { CollectionCatalogView } from '../../core/decks/types';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, R01, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { generateLargeSample } from '../../shared/collection/sample-data';
+import type { StoredCollection } from '../../shared/storage/records';
 
 const sample = generateLargeSample(30);
 const keys = Object.keys(sample.catalog.cards);
@@ -106,7 +110,7 @@ let gateOpen: WritableSignal<boolean>;
 
 async function setup(
   path: string,
-  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void> } = {},
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards'] } = {},
 ): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
@@ -124,17 +128,17 @@ async function setup(
   // H-834: the trade screen reads trades. `uid: null` is a cold load: the gate is open from the sync log, the session not restored yet.
   sync = withTrades(fakeSync(remote, { username: 'RJ Smith', uid: opts.uid === undefined ? 'uA' : opts.uid }), new FakeTradesRemote());
   stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
-  if (opts.mine) {
-    // The viewer owns 2 of A (any printing) and none of C.
-    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
+  if (opts.mine || opts.myCards) {
+    // The viewer owns 2 of A (any printing) and none of C, or the test's own cards.
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: opts.myCards ?? { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
   }
   notices = [];
   clipboard = [];
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void clipboard.push(t) }, configurable: true });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
+    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
     loadBans: async () => null,
     loadLegalityData: async () => null,
   };
@@ -229,6 +233,29 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
     expect(input.placeholder).toBe('Search');
     expect(txt(input.closest('label')!)).toBe('Search');
+  });
+
+  it('SEARCH-015, SPEC-001 CARD-087 (d): a number search reads a tile’s own printing where its stored id is now another card’s', async () => {
+    const { cards, printings } = sample.catalog;
+    const own = `${pA}!${kA}`;
+    const mine = printings[pA];
+    const catalog = {
+      ...sample.catalog,
+      cards: { ...cards, [kA]: { ...cards[kA], defaultPrintingId: own, printingIds: cards[kA].printingIds.map((id) => (id === pA ? own : id)) } },
+      printings: { ...printings, [own]: { ...mine, printingId: own }, [pA]: { ...mine, cardKey: kB, collectorNumber: '900' } },
+    };
+    const h = await setup('/friends/uB/collection', { catalog });
+    const find = async (text: string) => {
+      const box = el(h).querySelector<HTMLInputElement>('.search input')!;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      await settle(h);
+      return Array.from(el(h).querySelectorAll('app-collection-tile button')).map((b) => b.getAttribute('aria-label')!);
+    };
+    expect(await find(`${mine.setCode}-900`)).toEqual([]);
+    const found = await find(`${mine.setCode}-${mine.collectorNumber}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(nameOf(kA));
   });
 
   it('H-902 the place rail links stay in the friend space; a click changes the address (a history entry), Master collection returns', async () => {
@@ -842,10 +869,49 @@ describe('Friend space (SPEC-018, H-860)', () => {
     }
   });
 
+  it('SPEC-007 COLL-143 (a) / AC 105 (H-1765): the details on a friend\'s collection, deck and wishlist have no Foil copies or Promo copies row, for printings on the promo list', async () => {
+    const doc = { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: [pA, pB, pC] };
+    localStorage.setItem('riftPrices.standins', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      for (const [path, tile] of [
+        ['/friends/uB/collection', 'app-collection-tile button'],
+        [`/friends/uB/decks/${DECK}`, 'button.card-press'],
+        ['/friends/uB/wishlist', '.wish-cell app-wishlist-tile button'],
+      ] as const) {
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+        const h = await setup(path, { mine: true });
+        await press(h, el(h).querySelector<HTMLButtonElement>(tile)!);
+        expect(dlgTitle(), path).not.toBe('');
+        expect(overlay()!.querySelector('.mark-row'), path).toBeNull();
+        expect(txt(overlay()), path).not.toMatch(/Promo copies|Foil copies/);
+      }
+    } finally {
+      localStorage.removeItem('riftPrices.standins');
+    }
+  });
+
   it('FRND-071 AC 27: the friend deck list keeps opening the deck (deck tiles are links, no card details)', async () => {
     const h = await setup('/friends/uB/decks');
     expect(el(h).querySelector('button.card-press')).toBeNull();
     expect(el(h).querySelector(`app-deck-tile a[href="/friends/uB/decks/${DECK}"]`)).not.toBeNull();
+  });
+
+  it('SPEC-001 CARD-088, FRND-056 (H-1764): a friend wants a stand-in and your copy is under the id Riot gave it later: "1 Owned by you", and never "All in locked decks"', async () => {
+    const riotId = 'SFD-R01/221';
+    const h = await setup('/friends/uB/wishlist', {
+      catalog: withStandIns(catalogWith({ ...riotPrinting(riotId, FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view,
+      myCards: { [FURY]: { quantity: 1, byPrinting: { [riotId]: 1 } } },
+      reply: () => ({
+        ok: true,
+        view: zoe((i) => {
+          i.wishlist = { entries: [{ id: 'w_cccccc', cardKey: FURY, printingId: R01, anyPrinting: false, want: 1, createdAt: '2026-12-02T00:00:00.000Z' }] };
+        }),
+      }),
+    });
+    const cell = el(h).querySelector('.wish-cell');
+    expect(txt(cell?.querySelector('.owned-chip'))).toContain('1 Owned by you');
+    expect(txt(cell)).not.toContain('All in locked decks');
   });
 
   it('FRND-071 AC 28: a friend wishlist tile opens the read-only details: Wants n, the printing, Owned by you, Trade, Card facts; Previous / Next in page order; no stepper, select, Remove or Needed for', async () => {

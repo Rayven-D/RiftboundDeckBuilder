@@ -5,11 +5,25 @@ import type { TcgPrice, TcgPriceStats } from '../../shared/tcg-prices';
 /** What linking needs of a printing (from the card snapshot, ADR-0013). */
 export interface PrintingRef {
   printingId: string;
+  /** The card it counts as; linking ignores it, stand-ins need it (SPEC-001 CARD-081, H-1763). */
+  cardKey: string;
   setCode: string;
   /** CARD-010: the part of the id after `SET-`, e.g. `027a/298`. */
   collectorNumber: string;
   /** The card's `name`, `friendlyName` and `riotName` that are set (CARD-019). */
   names: string[];
+}
+
+/** A Riot set and its size (SPEC-001 `CardSet`); only stand-ins use it (CARD-081 (d)). */
+export interface SetSize {
+  code: string;
+  size: number | null;
+}
+
+/** What the build extracts from the snapshot for the daily run (tools/price-printings.ts). */
+export interface SnapshotRefs {
+  sets: SetSize[];
+  printings: PrintingRef[];
 }
 
 /** The TCGCSV shapes we read (TCGplayer JSON as-is; only these fields are used). */
@@ -43,8 +57,9 @@ export interface LinkResult {
   sharedProduct: string[];
 }
 
-/** Snapshot file shape, only the fields `printingRefs` reads. */
+/** Snapshot file shape, only the fields `printingRefs` and `setSizes` read. */
 export interface CardSnapshotLike {
+  sets: { code: string; size: number | null }[];
   cards: { cardKey: string; name: string; friendlyName?: string | null; riotName?: string | null }[];
   printings: { printingId: string; cardKey: string; setCode: string; collectorNumber: string }[];
 }
@@ -55,8 +70,13 @@ export function printingRefs(snap: CardSnapshotLike): PrintingRef[] {
   return snap.printings.map((pr) => {
     const c = cards.get(pr.cardKey);
     const names = c ? [c.name, c.friendlyName, c.riotName].filter((n): n is string => typeof n === 'string' && n !== '') : [];
-    return { printingId: pr.printingId, setCode: pr.setCode, collectorNumber: pr.collectorNumber, names };
+    return { printingId: pr.printingId, cardKey: pr.cardKey, setCode: pr.setCode, collectorNumber: pr.collectorNumber, names };
   });
+}
+
+/** The sets and their sizes from the snapshot; never a hand-written table (SPEC-001 CARD-081 (d)). */
+export function setSizes(snap: CardSnapshotLike): SetSize[] {
+  return snap.sets.map((x) => ({ code: x.code, size: x.size }));
 }
 
 /** PRICE-020: the product's extended-data `Number`, or null (sealed products have none). */

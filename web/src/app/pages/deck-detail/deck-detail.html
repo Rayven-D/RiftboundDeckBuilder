@@ -132,6 +132,8 @@
                 </span>
                 <button type="button" class="text-button" aria-haspopup="dialog" (click)="openRuleCheck()">Rule check</button>
               }
+              <!-- SPEC-023 DRAW-010 -->
+              <button type="button" class="text-button" aria-haspopup="dialog" (click)="testDraw($event)">Test draw</button>
             </p>
             @if (d.deck.notes) {
               <div class="description">
