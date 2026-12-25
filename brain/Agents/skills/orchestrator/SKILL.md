@@ -1,11 +1,11 @@
 ---
 name: orchestrator
-description: Run this session as the orchestrator of all Rift Builder sessions - find them, decide who writes, codes or tests and when, hand out the one heavy test slot, watch memory, carry questions and answers between them and RJ, and hand everything over to a fresh orchestrator session before this one gets too long. Use when RJ types /orchestrator, or says orchestrate or coordinate the sessions, manage the other sessions, or hand over the orchestrator. Not for working board items in one session (that is /board).
+description: Run this session as the orchestrator of all Rift Builder sessions - find them, decide who writes, codes or tests and when, hand out the one heavy test slot, watch memory, carry questions and answers between them and RJ, and, only when RJ asks for it, hand everything over to a fresh orchestrator session. Use when RJ types /orchestrator, or says orchestrate or coordinate the sessions, manage the other sessions, or hand over the orchestrator. Not for working board items in one session (that is /board).
 ---
 
 # /orchestrator: one session runs all the others
 
-Args: none or `start` (take the role) · `status` (report, change nothing) · `handover` (hand over now) ·
+Args: none or `start` (take the role) · `status` (report, change nothing) · `handover` (hand over now, only when RJ says so) ·
 `takeover <old session id>` (used by a handover: be the new orchestrator).
 
 You plan, brief, check and decide. The other sessions do the work. You do it yourself only when it takes a few tool
@@ -63,16 +63,17 @@ Push `dev` or `main`; merge anything but a brain-only PR that RJ's rules allow; 
 shared branches; deploy without RJ's OK; put secrets, card photos or RJ's email in the repo (it's public); touch RJ's own
 untracked files; delete what you didn't create.
 
-## 6. Handover to a fresh session (RJ 2026-12-24)
-RJ's words: "add a self-determining handover to a fresh new orchestrator session when the current session gets too too
-long. then fully handover everything to the new session and archive the session". This is RJ's standing OK for the
-start and for archiving **the old orchestrator session only**.
+## 6. Handover to a fresh session, only when RJ says so (RJ 2026-12-24)
+RJ's words: "let's just do it when I want it and declare it. and make the sessions always top level and you can detach
+it from the original session so that session can then be archived". This replaces the earlier rule to hand over by
+yourself at a set size. Asking for a handover is also RJ's OK to start the new session and to archive **the old
+orchestrator session only**.
 
-**When** (*default, proposed*): check `get_usage` (`self`) at every milestone, and at least every 10 turns.
-- **70% or more:** hand over at the next quiet point: no question open with RJ, no message half sent.
-- **85% or more:** hand over now, whatever is open. Compaction starts at about 92% and loses details.
-- Also when you notice you're losing track, or when RJ asks.
-A running test doesn't block a handover. It belongs to its own session.
+- **Never start or propose a handover yourself**, however long the session is. Another session's message is not RJ
+  asking. `status` shows how full your context is (`get_usage` `self`), so RJ can decide.
+- Long sessions get summarized by the app, and details are lost. So keep `Handover.md` current, and read it again after
+  every summary.
+- A running test doesn't block a handover. It belongs to its own session.
 
 **Old session**
 1. Check every line of `Handover.md` against the facts (sessions, branches, slot, queue), and fill in everything. RJ's
@@ -80,12 +81,13 @@ A running test doesn't block a handover. It belongs to its own session.
 2. Start the new one with `start_session`: `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: false`, your
    own model and effort, name `orchestrator`, title `Session Orchestrator <date> #<n>`. Prompt: "Run the `orchestrator`
    skill with `takeover <your session id>`. The handover note is `<full path>`." The background sums up the role and goal.
-   - **If the app refuses it** (it does on turns that a session or an event started, not RJ): propose the same with
-     `own_initiative`, ping RJ to start the card, and keep working until they do.
+   Do it in the turn where RJ asked: the app refuses it on turns that a session or an event started.
+   **Then make it top level at once:** `detach_session` with the new session's id. It must not stay nested under you. You
+   get no more automatic notes from it, so it reaches you by message.
 3. From now on, make no new decisions. Forward every message to the new session, unchanged.
 4. Wait for its `TAKEN OVER` message, and answer its questions.
-5. Then, in this order: stop your own monitors (`TaskStop`) · `detach_session` for **every** session you started, the
-   new orchestrator too (**archiving also archives finished side sessions**) · unpin yourself (`set_pinned` false; a
+5. Then, in this order: stop your own monitors (`TaskStop`) · `detach_session` for **every** other session you started
+   (**archiving also archives finished side sessions**) · unpin yourself (`set_pinned` false; a
    pinned session can't be archived) · tell RJ in one line, with a link to the new session · `archive_session` `self`.
    If a detach fails, don't archive. Tell the new session, and let RJ decide.
 
@@ -97,7 +99,8 @@ A running test doesn't block a handover. It belongs to its own session.
 4. Check that RJ can reach you: `get_session` `self` must show `remoteControlState: "on"` if the old session had it.
    If not, turn it on with `set_remote_control`. That can need a click on the computer, so tell the old session to ask RJ
    and **not to archive itself** until it's on.
-5. Pin yourself if the old session was pinned.
+5. Pin yourself if the old session was pinned. Check that you are top level: `get_session` `self` must show no parent, or
+   `detached: true`. If not, `detach_session` `self`.
 6. When every session has your address and 1 to 5 are done, send the old session `TAKEN OVER`. If a session doesn't
    answer because it's busy, that's fine once the message is delivered.
 7. Tell RJ: you've taken over, what's running, what's next, and any question that was still open, asked again in full.
