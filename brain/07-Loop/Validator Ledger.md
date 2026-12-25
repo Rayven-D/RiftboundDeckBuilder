@@ -837,3 +837,24 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1780 (spec) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 2 | — | L-001, L-003, L-011 |
 | 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | FAIL | try 3 | spec-drift, a11y | L-001, L-003, L-011 |
 | 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 4 | — | L-001, L-003, L-011 |
+| 2026-12-24 | H-1760 (spec) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift | — |
+| 2026-12-24 | H-1762 (spec, SPEC-007) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift | — |
+| 2026-12-24 | H-1760 (spec) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1762 (spec, SPEC-007 and SPEC-003) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1762 (spec, SPEC-020 scan draft) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift, strings | — |
+| 2026-12-24 | H-1760 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | FAIL | try 3 | spec-drift, docs | — |
+| 2026-12-24 | H-1762 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | FAIL | try 3 | spec-drift | — |
+| 2026-12-24 | H-1762 (spec, SPEC-020 scan draft) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1760 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | PASS | try 4 | — | — |
+| 2026-12-24 | H-1762 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | PASS | try 4 | — | — |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | FAIL | try 1 | spec-drift, spec-drift, pins, scope | L-014 |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 2 | — | — |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 3 | — | — |
+| 2026-12-24 | H-1690 | builder | opus | PASS | try 2 | — | L-020 |
+| 2026-12-24 | H-1730 | builder | opus | PASS | try 2 | test-fail (old tests, H-1743, H-1744) | L-002, L-020, L-030 |
+| 2026-12-24 | H-1734 | builder | opus | PASS | try 1 | — | L-030 |
+| 2026-12-24 | H-1743 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-24 | H-1744 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 4 | — | — |
+| 2026-12-24 | H-1767 (SPEC-003 IMP-055 5a) | spec-writer | not recorded | FAIL | try 5 | spec-drift | — |
+| 2026-12-24 | H-1767 (SPEC-003 AC 84, IMP-055 5a) | spec-writer | not recorded | PASS | try 6 | — | — |
