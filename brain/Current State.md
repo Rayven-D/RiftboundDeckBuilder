@@ -42,7 +42,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-007 [[My Collection]] | 0.52 `review` | FOIL / PROMO chips and mark tiles; Promo copies in the card details; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.44 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
+| SPEC-010 [[Accounts and Sync]] | 0.45 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
 | SPEC-011 [[Keyword Explanations]] | 0.5.0 `review` | Keywords on own deck card details; Definitions from Riot reminder text (ADR-0008); object keywords borrow by object phrase (*default, proposed*) |
 | SPEC-012 [[Changelog]] | 0.3.0 draft | Public What's new page; What's new dialog on load for signed-in users |
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
@@ -60,7 +60,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 ## Waiting on RJ
 - **In `dev` since 2026-12-25, to try on staging:** the Collection price sorts and price slider ([[My Collection]] Open question 33), Test draw ([[Test Draw]] Open question 2). On your phone: tap the slider's track, then drag the handle at once.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
-- **Also in `dev` since 2026-12-25, to try on staging:** Promo copies in the card details, keyword tags and icons, labels for special sets, and the scanner's automatic extra copy ([[Camera Card Scan]] SCAN-167 to SCAN-172): scan a quickly laid pile, and swap different cards while the phone moves.
+- **Also in `dev` since 2026-12-25, to try on staging:** Promo copies in the card details, keyword tags and icons, labels for special sets, and the scanner's automatic extra copy ([[Camera Card Scan]] SCAN-167 to SCAN-172): scan a quickly laid pile, and swap different cards while the phone moves. Short messages cover the top bar on phones (H-1460).
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
 - **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
@@ -86,7 +86,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next, in one combined PR:** short messages over the top bar on phones (H-1460), and the fix for a removed or skipped card that can come back after "Scan anyway" (H-1757; the fault is also in `main`). **Stand-in cards and their label (H-1764, H-1810) are in `dev` but don't show yet:** the daily function and the Firestore rules (H-1763) must be deployed first. **Don't deploy them without RJ's OK.** H-1221 waits for its desktop branch.
+**Next:** the board run on `loop/board-2026-12-25-run2`, then the one staging push (not done yet). **Stand-in list, deployed 2026-12-25 from dev 5222a9dc** (RJ, relayed: "Yes those can go live", "The daily price job and db access"): the Firestore rules at 14:33 UTC and `syncTcgPrices` at 14:44 UTC. **Still to check:** its first run, at 21:00 UTC that day (`prices/standins` exists with `enabled: true`). Stand-ins (H-1764, H-1810) need the new web app, so the public site doesn't show them before the next release. The "Scan anyway" fault (H-1757) is fixed in `dev`, not yet in `main`. H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

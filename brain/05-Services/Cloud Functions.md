@@ -100,6 +100,7 @@ The table above was written for the release with marks and prices. For the stand
 - **Step 5 (first run):** also check that `prices/standins` exists with `enabled: true`. To switch stand-ins off, set `enabled: false` there; browsers follow within 24 hours.
 - **Before `sync-test`:** steps 3 to 5 come first here too. Until the release, today's public app shows a stand-in someone added on `sync-test` as "Printing no longer found" (read in the code, not tried); the copy stays saved.
 - Each deploy needs RJ's OK, and so does the push to `sync-test`.
+- **Status 2026-12-25:** steps 3 and 4 done from dev 5222a9dc with RJ's OK (rules 14:33 UTC, `syncTcgPrices` 14:44 UTC). Step 5, the first run at 21:00 UTC, is not checked yet.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
