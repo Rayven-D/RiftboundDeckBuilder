@@ -63,7 +63,7 @@ const BOTH = own({ ...RUNES, gust: { [R09]: 1 } });
 
 describe('Decks and copies: a tag under another id of the same printing (H-1775)', () => {
   for (const [name, on] of [['old', OLD], ['new', NEW]] as const)
-    it(`CARD-088, COLL-081: with the exclude tag on the ${name} id, the copies under both ids don't count for decks; another printing does`, () => {
+    it(`AC 112 / CARD-088, COLL-081: with the exclude tag on the ${name} id, the copies under both ids don't count for decks; another printing does`, () => {
       const input = ownership(own(RUNES), tagged({ [on]: [TAG] }), MOVED);
       const fury = deckOwnership(input, FURY);
       expect([fury.owned, fury.ownedExcluded, fury.ownedForDecks]).toEqual([4, 3, 1]);
@@ -76,7 +76,7 @@ describe('Decks and copies: a tag under another id of the same printing (H-1775)
     expect(deckOwnership(ownership(BOTH, tagged({ [OLD]: [TAG] }), MOVED), 'gust')).toMatchObject({ owned: 1, ownedExcluded: 0, ownedForDecks: 1 });
   });
 
-  it('COPY-040, CARD-088: the places say the same, and Fill takes no copy under either id', () => {
+  it('AC 112 / COPY-040, CARD-088: the places say the same, and Fill takes no copy under either id', () => {
     const deck: UserDeck = { ...ionDeck(JINX, 'Jinx Aggro', 1), main: [], runes: [{ cardKey: FURY, name: 'Fury Rune', qty: 4 }] };
     const input = { collection: BOTH, tags: tagged({ [OLD]: [TAG] }), folders: ionFolders({}), decks: [deck], locks: null, catalog: MOVED };
     const rows = (k: string) => Object.fromEntries(computePlaces(input).byCard[k].rows.map((r) => [r.copyKey, r.excluded]));
@@ -85,7 +85,7 @@ describe('Decks and copies: a tag under another id of the same printing (H-1775)
     expect(autoFill(input, JINX).moves).toMatchObject([{ cardKey: FURY, copyKey: RUNE, count: 1, to: deckPlace(JINX) }]);
   });
 
-  it('CARD-082, CARD-088: a tag on Aphelios’s stand-in never reaches Jarvan IV’s, whose id has the same code', () => {
+  it('AC 112 / CARD-082, CARD-088: a tag on Aphelios’s stand-in never reaches Jarvan IV’s, whose id has the same code', () => {
     const c = own({ [APHELIOS]: { [SHARED]: 1 }, [JARVAN]: { [JARVAN_ID]: 1 } });
     const input = ownership(c, tagged({ [`p:${SHARED}`]: [TAG] }), MOVED);
     expect([deckOwnership(input, APHELIOS).ownedForDecks, deckOwnership(input, JARVAN).ownedForDecks]).toEqual([0, 1]);
@@ -108,7 +108,7 @@ describe('Decks and copies: a tag under another id of the same printing (H-1775)
 });
 
 describe('Your tags filter (H-1775)', () => {
-  it('SEARCH-036 (d), CARD-088: Collection finds the tiles of both ids, not the other card’s', () => {
+  it('AC 112 / SEARCH-036 (d), CARD-088: Collection finds the tiles of both ids, not the other card’s', () => {
     const tags = tagged({ [OLD]: [TAG] });
     const view = buildCollectionView({ ownership: ownership(BOTH, tags, MOVED), decks: [], locks: [], banData: null, today: '2026-12-25' });
     const input = { host: 'collection' as const, items: searchItems(view, MOVED), sets: MOVED.sets, banStatus: null, tags };
@@ -119,7 +119,7 @@ describe('Your tags filter (H-1775)', () => {
 describe('Tag counts (H-1775)', () => {
   const owned = ownedTargets(BOTH, MOVED);
 
-  it('COLL-127 (b), (d), CARD-088: copies under both ids are counted, each once, also when the tag is stored on both', () => {
+  it('AC 113 / COLL-127 (b), (d), CARD-088: copies under both ids are counted, each once, also when the tag is stored on both', () => {
     for (const assignments of [{ [OLD]: [TAG] }, { [OLD]: [TAG], [`${NEW}!${FURY}`]: [TAG] }]) {
       expect(tagUsage(tagged(assignments), owned, TAG)).toEqual({ cards: 1, copies: 3 });
       expect(flagEffect(tagged(assignments), owned, TAG)).toEqual({ cards: 1, copies: 3 });
@@ -134,7 +134,7 @@ describe('Tag counts (H-1775)', () => {
     expect(flagEffect(stored, alone, TAG)).toEqual({ cards: 0, copies: 0 });
   });
 
-  it('COLL-127 (b), (d), CARD-087 (d): two cards that share one id are both counted, each once', () => {
+  it('AC 113 / COLL-127 (b), (d), CARD-087 (d): two cards that share one id are both counted, each once', () => {
     const c = own({ [JARVAN]: { [SHARED]: 3 }, [APHELIOS]: { [SHARED]: 2 } });
     for (const catalog of [null, TAKEN]) {
       expect(tagUsage(tagged({ [`p:${SHARED}`]: [TAG] }), ownedTargets(c, catalog), TAG)).toEqual({ cards: 2, copies: 5 });
@@ -171,7 +171,7 @@ describe('Tag edits on a printing with an old id (H-1775)', () => {
     expect(tagsOn(start, `p:${RUNE}`, owned)).toEqual([]);
   });
 
-  it('COLL-128 (b), CARD-088: taking it off under either id takes it off the printing, and its copies count for decks again', () => {
+  it('AC 112 / COLL-128 (b), CARD-088: taking it off under either id takes it off the printing, and its copies count for decks again', () => {
     const twice = tagged({ [OLD]: [TAG], [NEW]: [TAG], [`p:${RUNE}`]: [TAG] });
     for (const target of [OLD, NEW]) {
       const r = unassignTag(twice, target, TAG, NOW, owned);
@@ -182,7 +182,20 @@ describe('Tag edits on a printing with an old id (H-1775)', () => {
     expect(twice.assignments).toEqual({ [OLD]: [TAG], [NEW]: [TAG], [`p:${RUNE}`]: [TAG] }); // never mutated
   });
 
-  it('COLL-027 (d) to (g), CARD-088: removing it in bulk from the new id’s tile counts every copy, and Undo puts it back where it was stored', () => {
+  it('AC 113 / COLL-022, CARD-088: the limit of 20 tags counts the tags under all ids of the printing', () => {
+    const ids = Array.from({ length: 21 }, (_, i) => `t_many${String(i).padStart(2, '0')}`);
+    const full: StoredTags = {
+      ...tagged({ [OLD]: ids.slice(0, 12), [NEW]: ids.slice(12, 20) }),
+      tags: ids.map((id) => ({ id, label: id, key: id, colour: null, excludeFromDecks: false, createdAt: NOW })),
+    };
+    const error = 'A printing can have at most 20 tags.';
+    expect(assignTag(full, NEW, ids[20], NOW, owned)).toEqual({ ok: false, error });
+    expect(addTagByLabel(full, NEW, 'One more', NOW, undefined, undefined, owned)).toEqual({ ok: false, error });
+    expect(bulkTag(full, [NEW], 'add', { id: ids[20] }, NOW, undefined, undefined, owned).ok).toBe(false);
+    expect(assignTag({ ...full, assignments: { [OLD]: ids.slice(0, 12), [NEW]: ids.slice(12, 19) } }, NEW, ids[20], NOW, owned).ok).toBe(true);
+  });
+
+  it('AC 113 / COLL-027 (d) to (g), CARD-088: removing it in bulk from the new id’s tile counts every copy, and Undo puts it back where it was stored', () => {
     expect(bulkCount(start, [NEW, `p:${RUNE}`], TAG, owned)).toBe(1);
     expect(bulkRemoveOptions(start, [NEW], owned).map((o) => o.k)).toEqual([1]);
     const r = done(bulkTag(start, [NEW], 'remove', { id: TAG }, NOW, undefined, undefined, owned));
@@ -216,7 +229,7 @@ describe('No tag is lost or moves to another card (H-1775)', () => {
     return r.tags.assignments;
   };
 
-  it('CARD-087 (d), COLL-081: a tag stored on RAD-179*/167 before Riot took the code still excludes the Aphelios copies there, and not Jarvan IV’s under his own id', () => {
+  it('AC 114 / CARD-087 (d), COLL-081: a tag stored on RAD-179*/167 before Riot took the code still excludes the Aphelios copies there, and not Jarvan IV’s under his own id', () => {
     for (const catalog of [LIST, TAKEN]) {
       expect(excluded(BEFORE, S, catalog)).toEqual([2, 0]);
       expect(tagUsage(tagged({ [S]: [TAG] }), ownedTargets(BEFORE, catalog), TAG)).toEqual({ cards: 1, copies: 2 });
@@ -231,7 +244,7 @@ describe('No tag is lost or moves to another card (H-1775)', () => {
     }
   });
 
-  it('CARD-087 (d), COLL-128 (b): taking a tag off one card’s copies, under its "!" id or RAD-179*/167, leaves the other card’s tags alone', () => {
+  it('AC 114 / CARD-087 (d), COLL-128 (b): taking a tag off one card’s copies, under its "!" id or RAD-179*/167, leaves the other card’s tags alone', () => {
     const before = ownedTargets(BEFORE, TAKEN);
     expect(left(unassignTag(tagged({ [S]: [TAG], [J]: [TAG] }), J, TAG, NOW, before))).toEqual({ [S]: [TAG] });
     expect(left(unassignTag(tagged({ [S]: [TAG], [J]: [TAG] }), S, TAG, NOW, before))).toEqual({ [J]: [TAG] });
