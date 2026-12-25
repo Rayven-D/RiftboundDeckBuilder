@@ -18,6 +18,7 @@ import type { UserDeck } from '../../core/decks';
 import { makeInput } from '../../core/decks/engine-fixtures';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
 import type { BanListFile, FormatsFile, LegalityData } from '../../core/legality/types';
+import { AppStores } from '../../core/storage/app-stores';
 import { type BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
@@ -608,6 +609,20 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
     await click(h, plus(h, PLAIN[0]));
     expect(kept()).toBeNull();
+  });
+
+  it('DECK-166 (c) AC 82 SYNC-091 a new deck still on screen after another tab switched account or signed out is kept for nobody', async () => {
+    const h = await setup('/decks/new');
+    await click(h, plus(h, AHRI));
+    const log = TestBed.inject(AppStores).account.log;
+    for (const uid of ['u2', null]) {
+      sessionStorage.clear(); // what the app-wide guard does (kept-draft-guard)
+      await log.save({ ...emptySyncLog(), uid, sessionExpected: uid !== null });
+      await click(h, step(h, 'main'));
+      await click(h, plus(h, PLAIN[uid ? 0 : 1]));
+      expect(row(h, 'main', PLAIN[uid ? 0 : 1])).not.toBeNull();
+      expect(Object.keys(sessionStorage)).toEqual([]);
+    }
   });
 
   it('DECK-166 a broken kept value is ignored: an empty new deck, no line', async () => {

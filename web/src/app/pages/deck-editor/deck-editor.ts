@@ -425,6 +425,8 @@ export class DeckEditor {
   });
   /** The kept draft was looked for (it needs the card data); before that nothing may overwrite it. */
   private readonly keptRead = signal(false);
+  /** The account whose draft this is: the one signed in when the page loaded. */
+  private keptUid: string | null = null;
 
   private readonly ownership = computed((): GuideOwned | null => {
     const l = this.loaded();
@@ -662,6 +664,7 @@ export class DeckEditor {
     this.checkedDraft.set(null);
     this.keptFrom.set(null);
     this.keptRead.set(false);
+    this.keptUid = this.signedInUid();
     if (id === null) this.restoreKept();
     this.decideGuide();
     this.openStep.set(this.defaultStep());
@@ -739,7 +742,13 @@ export class DeckEditor {
 
   /** DECK-166 (a), (f): per signed-in user; test data (guest) keeps nothing. */
   private keptStore(): KeptDraftStore {
-    return new KeptDraftStore(sessionStore(), this.guest() ? null : (this.app.account.log.peek()?.uid ?? null));
+    // Another tab may have signed out or switched account while this deck is on screen: it is never kept for them.
+    const uid = this.signedInUid();
+    return new KeptDraftStore(sessionStore(), this.guest() || uid !== this.keptUid ? null : uid);
+  }
+
+  private signedInUid(): string | null {
+    return this.app.account.log.peek()?.uid ?? null;
   }
 
   /** DECK-166 (b): the kept draft becomes the draft. It needs the card data, to give the cards their names. */
