@@ -9,7 +9,8 @@ import { APHELIOS, FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDo
 import { NO_TAGS } from '../deck-detail/copies-fixtures';
 import type { CollectionCard, StoredCollection } from '../storage/records';
 import { replaceCollection, resolveCollectionImport } from './collection-commit';
-import { parseCardText, readImportFile } from './parse-card-list';
+import { prepareDeckImport } from './deck-import';
+import { parseCardText, readImportFile, sourceLines } from './parse-card-list';
 
 const VIEW = withStandIns(REAL, listDoc()).view;
 const OFF = withStandIns(REAL, listDoc({ enabled: false })).view;
@@ -41,6 +42,31 @@ describe('SPEC-003 AC 83: special-set codes in an import (H-1769)', () => {
     expect(parseCardText('1 Gust t1s 001/005').entries[0].printing).toMatchObject({ collectorNumber: '001/005' });
     expect(resolve('1 Gust t1s 001/005').cards['gust'].byPrinting).toEqual({ 'T1S-001/005': 1 });
     expect(parseCardText('1 Gust T1X 001/005').entries[0]?.printing ?? null).toBeNull();
+  });
+});
+
+describe('SPEC-003 IMP-067 (2), CARD-089 (b): the S spelling of a signed number two cards’ stand-ins share', () => {
+  for (const code of ['RAD-179S/167', 'RAD 179s/167']) {
+    it(`IMP-067 (2): with a name, ${code} is that card’s stand-in`, () => {
+      const r = resolve(`1 Aphelios, Exalted ${code}\n2 Exemplar of Demacia ${code}`);
+      expect(r.cards[APHELIOS]).toEqual({ quantity: 1, byPrinting: { 'RAD-179*/167': 1 } });
+      expect(r.cards[JARVAN]).toEqual({ quantity: 2, byPrinting: { [JARVAN_ID]: 2 } });
+      expect(r.toPick).toEqual([]);
+    });
+  }
+
+  it('IMP-067 (2): the code alone waits for the user’s pick between the two cards; no ordinary printing is counted', () => {
+    const r = resolve('1 RAD-179S/167');
+    expect(r.cards).toEqual({});
+    expect(issues(r)).toEqual([['AMBIGUOUS_PRINTING']]);
+    expect(r.toPick[0].suggestions.map((s) => [s.cardKey, s.printingId])).toEqual([[APHELIOS, 'RAD-179*/167'], [JARVAN, JARVAN_ID]]);
+  });
+
+  it('IMP-067 (2), DECK-015: in a deck list the name decides too, and the code alone is asked', () => {
+    const text = 'MainDeck:\n1 Aphelios, Exalted RAD-179S/167\n1 RAD-179S/167';
+    const [named, alone] = prepareDeckImport(parseCardText(text), sourceLines(text), VIEW).lines;
+    expect([named.card?.cardKey, named.attention, named.note]).toEqual([APHELIOS, null, null]);
+    expect([alone.attention?.code, alone.choices.map((c) => c.cardKey).sort()]).toEqual(['AMBIGUOUS_PRINTING', [APHELIOS, JARVAN]]);
   });
 });
 

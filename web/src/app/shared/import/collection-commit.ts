@@ -204,7 +204,8 @@ export function lookupHint(
   const altNumber = hint.altCollectorNumber ?? signedAlternative(number);
   if (altNumber && found.status === 'found' && found.variantUnmapped) {
     const alt = lookup(hint.setCode, altNumber);
-    if (alt.status === 'found' && !alt.variantUnmapped) found = alt;
+    // Two cards' stand-ins can share the signed number (CARD-089 (b)): then the name decides, or the user picks.
+    if (alt.status === 'ambiguous' || (alt.status === 'found' && !alt.variantUnmapped)) found = alt;
   }
   return found;
 }
