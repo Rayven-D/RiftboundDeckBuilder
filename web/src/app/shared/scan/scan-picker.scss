@@ -117,6 +117,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+// SCAN-181 (c) (H-1777): "Stand-in picture" under the code; two lines in a narrow column, never cut.
+.stand-in {
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--color-text-muted);
+}
+
 .others-label {
   margin: 0;
   font-size: 12px;

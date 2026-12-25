@@ -633,7 +633,19 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(notice(b)).toContainText('Done. 2 cards in your Card Inbox.', { timeout: 60_000 });
   // TRADE-113: A is told, with the wishlist sentence from A's receipt.
   await expect(notice(a)).toContainText(`${B.name} accepted your trade.`);
-  await expect(notice(a)).toContainText('1 card removed: you have it now.');
+  await expect(notice(a)).toContainText('1 card removed from your wishlist: you have it now.');
+  // H-1759: the longer text isn't cut off, nor pushes a button out, on narrow phones.
+  for (const width of [320, 375, 390]) {
+    await a.setViewportSize({ width, height: 844 });
+    const fits = () =>
+      notice(a).evaluate((n) =>
+        [n, ...n.querySelectorAll('*')].every((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left >= 0 && r.right <= document.documentElement.clientWidth;
+        }),
+      );
+    await expect.poll(fits, { message: `trade notice at ${width}` }).toBe(true);
+  }
   // H-900 at 390: View and Dismiss; Dismiss by keyboard closes it and focus isn't lost.
   await expect(notice(a).getByRole('button', { name: 'View' })).toBeVisible();
   const dismissA = notice(a).getByRole('button', { name: 'Dismiss' });

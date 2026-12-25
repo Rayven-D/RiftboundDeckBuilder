@@ -31,7 +31,7 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
   display: inline-block; box-sizing: border-box; max-width: 100%;
   margin-bottom: var(--space-1); padding: 2px 0.95em;
   font-size: var(--font-size-sm); font-weight: 700; line-height: 1.4;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   background: var(--kw-other); color: var(--kw-text);
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
 }
@@ -40,7 +40,7 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
 - Same size at desktop and phone: 14 px text, about 24 px high. The gaps stay: `--space-1` to the reminder, `--space-3` between rows.
 - App font, spelling as printed. No capitals, no slanted letters, no arrow end (rules text gets one: [[Brief H-1791 Card Symbols]]).
 - Values stay inside the tag: `Shield 3`, `Level 3, 6`. A value never changes the color.
-- A long name wraps inside the tag. It is never cut or shortened.
+- A tag is one unbroken piece, as in [[Brief H-1791 Card Symbols]] section 6: the longest fits a 390 px screen at 200% text, and there is no sideways scroll. It is never cut or shortened. (Changed 2026-12-25, H-1746: this said a long name wraps inside the tag; the build keeps it on one line.)
 
 ## 3. Colors
 Color comes from `keywordId` (already lower-case, value removed). **A keyword that is not in the list is grey.** Add the four fills and one shared `--kw-text: #ffffff` to `web/src/styles.scss`, the same in both themes.

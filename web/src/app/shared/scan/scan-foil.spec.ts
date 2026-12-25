@@ -14,7 +14,7 @@ import {
   keyFoil,
   keyOfLine,
   keyPrinting,
-  moveFoil,
+  moveMark,
   parseScanList,
   printingListed,
   removeOneOf,
@@ -49,7 +49,7 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
   it('SCAN-161 (d) / AC 172: every scan adds an unmarked copy; a printing with both kinds is two rows; the total counts every copy, cards by card', () => {
     let list: ScanList = addScanned([], W);
     expect(list).toEqual([{ ...W, count: 1 }]);
-    list = moveFoil(list, W.printingId, true) as ScanList; // AC 172: checking makes the one row the foil row
+    list = moveMark(list, W.printingId, 'foil') as ScanList; // AC 172: checking makes the one row the foil row
     expect(list).toEqual([{ ...W, count: 1, foil: true }]);
     list = addScanned(list, W); // "Scan anyway": an unmarked copy, a second row on top
     expect(list).toEqual([{ ...W, count: 1 }, { ...W, count: 1, foil: true }]);
@@ -61,15 +61,15 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
   });
 
   it('SCAN-160 (d) / AC 172: unchecking moves the one copy back; the row it leaves goes at 0', () => {
-    const foil = moveFoil(addScanned([], W), W.printingId, true) as ScanList;
-    expect(moveFoil(foil, W.printingId, false)).toEqual([{ ...W, count: 1 }]);
+    const foil = moveMark(addScanned([], W), W.printingId, 'foil') as ScanList;
+    expect(moveMark(foil, WF, 'foil')).toEqual([{ ...W, count: 1 }]);
   });
 
   it('SCAN-161 (b): a copy moved to foil makes the foil row the newest (top) when it is new, else only raises its count', () => {
     let list: ScanList = [{ ...J, count: 1 }, { ...W, count: 3 }];
-    list = moveFoil(list, W.printingId, true) as ScanList;
+    list = moveMark(list, W.printingId, 'foil') as ScanList;
     expect(list).toEqual([{ ...W, count: 1, foil: true }, { ...J, count: 1 }, { ...W, count: 2 }]);
-    list = moveFoil(list, W.printingId, true) as ScanList;
+    list = moveMark(list, W.printingId, 'foil') as ScanList;
     expect(list).toEqual([{ ...W, count: 2, foil: true }, { ...J, count: 1 }, { ...W, count: 1 }]);
   });
 
@@ -85,7 +85,7 @@ describe('SPEC-020 0.7.0 SCAN-161 (a): rows per printing and kind (H-1641; RJ Q6
     let list: ScanList = addScanned([], W);
     let order = markAdded([], W.printingId);
     expect(stripPrinting(order, list)).toBe(W.printingId);
-    list = moveFoil(list, W.printingId, true) as ScanList;
+    list = moveMark(list, W.printingId, 'foil') as ScanList;
     order = markAdded(order, WF);
     expect(stripPrinting(order, list)).toBe(WF);
   });
@@ -114,8 +114,8 @@ describe('SPEC-020 0.7.0 SCAN-162: the tab with the other list actions (H-1641)'
   });
 
   it('SCAN-162 (f) / AC 175: checking when the foil row is at 99 is refused, and so is unchecking when the unmarked row is at 99', () => {
-    expect(moveFoil([{ ...W, count: 2 }, { ...W, count: 99, foil: true }], W.printingId, true)).toBe('full');
-    expect(moveFoil([{ ...W, count: 99 }, { ...W, count: 1, foil: true }], W.printingId, false)).toBe('full');
+    expect(moveMark([{ ...W, count: 2 }, { ...W, count: 99, foil: true }], W.printingId, 'foil')).toBe('full');
+    expect(moveMark([{ ...W, count: 99 }, { ...W, count: 1, foil: true }], WF, 'foil')).toBe('full');
     expect(SCAN_TEXT.foilOn('Wielder of Water', 'OGN-055/298', 1)).toBe('Foil. Wielder of Water, OGN-055/298, now 1 foil.');
   });
 
@@ -164,17 +164,17 @@ describe('SPEC-020 0.7.0 SCAN-160 (f), SCAN-161 (a), (c), SCAN-165 (b): the stri
     expect(SCAN_TEXT.foilTab).toBe('Foil');
     expect(SCAN_TEXT.foilDescribe('Wielder of Water', 'OGN-055/298')).toBe('Mark Wielder of Water, OGN-055/298 as foil');
     expect(SCAN_TEXT.foilOff('Wielder of Water', 'OGN-055/298', 1)).toBe('Not foil. Wielder of Water, OGN-055/298, now 1.');
-    expect(SCAN_TEXT.addedAnnounce('Wielder of Water', 'OGN-055/298', 1) + SCAN_TEXT.foilAvailable).toBe('Added Wielder of Water, OGN-055/298. Now 1. Foil box available.');
+    expect(SCAN_TEXT.addedAnnounce('Wielder of Water', 'OGN-055/298', 1) + SCAN_TEXT.boxesAvailable(true, false)).toBe('Added Wielder of Water, OGN-055/298. Now 1. Foil box available.');
   });
 
   it('SCAN-161 (a), (c): a foil row\'s control names and "Not right?" end ", foil"', () => {
-    const n = `Wielder of Water${SCAN_TEXT.foilSuffix}`;
+    const n = `Wielder of Water${SCAN_TEXT.markSuffix('f')}`;
     expect([SCAN_TEXT.changeOf(n), SCAN_TEXT.oneFewer(n), SCAN_TEXT.oneMore(n), SCAN_TEXT.remove(n)]).toEqual([
       'Change printing of Wielder of Water, foil',
       'One fewer Wielder of Water, foil',
       'One more Wielder of Water, foil',
       'Remove Wielder of Water, foil',
     ]);
-    expect(SCAN_TEXT.notRightName('Wielder of Water', `OGN-055/298${SCAN_TEXT.foilSuffix}`)).toBe('Not right? Wielder of Water, OGN-055/298, foil');
+    expect(SCAN_TEXT.notRightName('Wielder of Water', `OGN-055/298${SCAN_TEXT.markSuffix('f')}`)).toBe('Not right? Wielder of Water, OGN-055/298, foil');
   });
 });

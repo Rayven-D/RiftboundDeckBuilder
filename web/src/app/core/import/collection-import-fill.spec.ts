@@ -309,8 +309,8 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
       await flush();
       expect(snackText()).toContain(
         answer === 'fill'
-          ? 'Added 1 copy of 1 card. 1 copy went into 1 deck. 1 card removed: you have it now.'
-          : 'Added 1 copy of 1 card. 1 card removed: you have it now.',
+          ? 'Added 1 copy of 1 card. 1 copy went into 1 deck. 1 card removed from your wishlist: you have it now.'
+          : 'Added 1 copy of 1 card. 1 card removed from your wishlist: you have it now.',
       );
       TestBed.inject(MatSnackBar).dismiss();
       document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));

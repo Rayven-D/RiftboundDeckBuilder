@@ -22,11 +22,14 @@
  * 0.8.0 (H-1780, SCAN-167 to SCAN-171): while that message shows its 2 s run (`extraFrom`), then the screen adds one more copy
  * (`extraDue`, `extraAdded`). Movement or another card stops them; a missed check or a blur does not. After 3 copies in a row
  * with no movement (`extras`) scanning pauses instead.
+ *
+ * 0.9.0 (H-1777, SCAN-177, SCAN-178): stand-ins are matched beside Riot's printings by the same rules. A code that two cards share
+ * (`Snap.shared`, today only stand-ins) never locks by itself: one of their names does (rule 1), else the app asks (`sharedCode`).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
-import { editDistance, hasAddedCharacter, matchNames, nameScore, plainCode, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
+import { editDistance, hasAddedCharacter, matchNames, nameScore, nearestOf, plainCode, printingsRead, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
 import type { Seen } from './scan-jobs';
 import { PictureStreak, ReadPace, changedTiles, detailOf, type Picture } from './scan-watch';
 
@@ -120,6 +123,8 @@ export interface PickerRequest {
   readonly otherName?: string;
   /** SCAN-131 (a): it questions a confident lock, whose triad and buzz already played: no two-note. */
   readonly quiet?: boolean;
+  /** SCAN-178 (b): the printings of the one code it asks about; after a choice or a Skip all of them are the card in view. */
+  readonly shared?: readonly ScanPrinting[];
 }
 
 /** The status the screen shows while nothing locks (SCAN-014, SCAN-029, SCAN-028). */
@@ -138,6 +143,8 @@ export const PICKER_REASONS = {
   partial: (code: string) => `Only part of the code was readable (${code}). Tap the right card.`,
   /** SCAN-052 (e) (0.6.4, H-1710, Open question 34 (h), *default, proposed*). */
   lowConfidence: (code: string) => `Read with low confidence (${code}). Tap the right card.`,
+  /** SCAN-178 (b) (*default, proposed*). */
+  shared: (code: string) => `Two cards have this code (${code}). Tap the right one.`,
 } as const;
 
 /** "SFD-203/2" as printed, "SFD 203/2". */
@@ -151,9 +158,8 @@ export function printedCode(code: string): string {
  */
 export function snapFor(text: string, o: Orientation, index: CodeIndex): Snap {
   const snap = snapCode(text, index, SCAN_TUNING.maxDist);
-  if (snap.printing && snap.printing.landscape !== ORIENTATIONS[o].landscape) {
-    return { ...snap, printing: null, reason: `orientation mismatch (${snap.printing.code} read ${o})` };
-  }
+  const wrong = printingsRead(snap).find((p) => p.landscape !== ORIENTATIONS[o].landscape);
+  if (wrong) return { ...snap, printing: null, shared: undefined, reason: `orientation mismatch (${wrong.code} read ${o})` };
   return snap;
 }
 
@@ -163,20 +169,19 @@ export function snapFor(text: string, o: Orientation, index: CodeIndex): Snap {
  */
 export function snapOnTop(text: string, o: Orientation, index: CodeIndex, old: (p: ScanPrinting) => boolean, held: (p: ScanPrinting) => boolean = () => false): Snap {
   const snap = snapFor(text, o, index);
-  if (!snap.printing || !old(snap.printing)) return snap;
-  const rest = text.split('\n').filter((line) => {
-    const p = snapFor(line, o, index).printing;
-    return !p || !old(p);
-  });
+  const isOld = (s: Snap) => printingsRead(s).some(old);
+  if (!isOld(snap)) return snap;
+  const rest = text.split('\n').filter((line) => !isOld(snapFor(line, o, index)));
   const other = snapFor(rest.join('\n'), o, index);
-  if (other.printing && !other.partial && !old(other.printing)) return other;
+  if (printingsRead(other).length && !other.partial && !isOld(other)) return other;
   // Only codes of the pile: the held card's own, if it is one of them.
   const lines = text.split('\n').map((line) => snapFor(line, o, index));
-  const own = lines.find((x) => x.printing && !x.partial && held(x.printing));
+  const isHeld = (s: Snap) => printingsRead(s).some(held);
+  const own = lines.find((x) => !x.partial && isHeld(x));
   if (!own) return snap;
   // H-1607 (SCAN-025, SCAN-152 "A, B, A"): another pile card's full code beside it may be the card laid back on top. It stays a
   // candidate, so that card's own name can still add it by code and name; alone it adds nothing.
-  const others = lines.filter((x) => x !== own && x.printing && !x.partial && !held(x.printing)).map((x) => ({ printing: x.printing!, dist: x.dist ?? 0 }));
+  const others = lines.filter((x) => x !== own && !x.partial && !isHeld(x)).flatMap((x) => printingsRead(x).map((printing) => ({ printing, dist: x.dist ?? 0 })));
   return others.length ? { ...own, top: [...own.top, ...others] } : own;
 }
 
@@ -202,7 +207,7 @@ export function optionList(best: ScanPrinting, groups: readonly (readonly ScanPr
 export function confirmOptions(best: ScanPrinting, snapTop: readonly { readonly printing: ScanPrinting }[], matches: readonly NameMatch[], printingsOf: (cardKey: string) => readonly ScanPrinting[]): ScanPrinting[] {
   return optionList(
     best,
-    [...matches.filter((m) => m.card.name !== best.name && m.score >= SCAN_TUNING.nameOption).map((m) => m.card.printings), snapTop.map((t) => t.printing)],
+    [...matches.filter((m) => m.card.name !== best.name && m.score >= SCAN_TUNING.nameOption).map((m) => m.card.printings), nearestOf(snapTop)],
     printingsOf,
   );
 }
@@ -526,7 +531,7 @@ export class ScanDecider {
     for (let i = this.recent.length - 1; i >= 0; i--) {
       const r = this.recent[i].read;
       // Not from part of a code, or a far one: rules text reads like those in any direction.
-      if (r?.snap.printing && !r.snap.partial && (r.snap.dist ?? Infinity) <= 1) return { o: r.orient, bin: r.bin };
+      if (r && printingsRead(r.snap).length && !r.snap.partial && (r.snap.dist ?? Infinity) <= 1) return { o: r.orient, bin: r.bin };
     }
     for (let i = this.evidence.length - 1; i >= 0; i--) {
       const e = this.evidence[i];
@@ -806,7 +811,7 @@ export class ScanDecider {
   preferredOrientation(): Orientation {
     for (let i = this.recent.length - 1; i >= 0; i--) {
       const r = this.recent[i].read;
-      if (r?.snap.printing) return r.orient;
+      if (r && printingsRead(r.snap).length) return r.orient;
     }
     return this.lastOrient;
   }
@@ -885,6 +890,7 @@ export class ScanDecider {
     }
     // SCAN-025 (H-1604): the card is known, its printing is not yet: another read of its code.
     if (agree) return agree.ask ? this.picker(this.partialPicker(agree.read, now, agree.p)) : reading;
+    if (read?.snap.shared) return this.sharedCode(read, read.snap.shared, now);
     const named = this.strongName(now);
     // SCAN-155: its code is looked for first.
     if (named && this.noLockMs(now) >= this.t.namePickerMs) return this.picker(this.namePicker(named, now), named.pic);
@@ -961,10 +967,38 @@ export class ScanDecider {
    */
   private pileCode(read: CodeRead, p: ScanPrinting, now: number): Decision {
     if (this.sawLower(read, p) && !this.nameRead(now) && this.ownCodeAt < this.lookFrom && this.noLockMs(now) >= this.t.namePickerMs) {
-      const options = optionList(p, [read.snap.top.map((t) => t.printing)], this.printingsOf);
+      const options = optionList(p, [nearestOf(read.snap.top)], this.printingsOf);
       return this.picker({ mode: 'confirm', best: p, options, reason: PICKER_REASONS.confirmNone });
     }
     return { kind: 'idle', status: 'looking' };
+  }
+
+  /**
+   * SCAN-178 (b) (2): a code, or part of one, that is on more than one card, with none of their names read (a name locks as code and
+   * name, SCAN-025). It never locks: on 2 of the last 3 reads, 2.5 s after the sharp stretch began, the app asks. Not while the card
+   * just added lies unmoved, nor for the last card (a choice or a Skip makes all of them that); one of the pile asks as the pile's
+   * own codes do (SCAN-152).
+   */
+  private sharedCode(read: CodeRead, cards: readonly ScanPrinting[], now: number): Decision {
+    const looking: Decision = { kind: 'idle', status: 'looking' };
+    if (this.unmoved || cards.some(this.isLast)) return looking;
+    const lower = cards.find(this.inPile);
+    if (lower) {
+      if (!this.sawLower(read, lower) || this.nameRead(now) || this.ownCodeAt >= this.lookFrom || this.noLockMs(now) < this.t.namePickerMs) return looking;
+      return this.picker(this.sharedPicker(read, cards, now));
+    }
+    this.pushRecent(read);
+    const n = this.recent.filter((x) => x.read?.snap.shared?.[0] === cards[0]).length;
+    if (n >= this.t.readsToLock && this.noLockMs(now) >= this.t.partialPickerMs) return this.picker(this.sharedPicker(read, cards, now));
+    return { kind: 'idle', status: 'reading' };
+  }
+
+  /** The first of the shared code's printings is the guess, the other cards' come next, then SCAN-051's rule. */
+  private sharedPicker(read: CodeRead, cards: readonly ScanPrinting[], now: number): PickerRequest {
+    const [best, ...others] = cards;
+    const { options } = this.partialPicker(read, now, best);
+    const list = [...others, ...options.filter((p) => !others.includes(p))].slice(0, this.t.pickerMaxOptions);
+    return { mode: 'partial', best, options: list, reason: PICKER_REASONS.shared(printedCode(best.code)), shared: cards };
   }
 
   /** Any card's name was read in the last 5 s. */
@@ -1069,8 +1103,10 @@ export class ScanDecider {
   /** Evidence from one code read, kept 5 s for SCAN-025 (only while scanning). */
   noteCode(read: CodeRead, now: number, frameAt = now): void {
     if (!this.readsCount() || this.pending || frameAt < this.evidenceFloor) return;
-    const p = read.snap.printing;
-    if (p && !read.snap.partial) this.noteFull(read, p, frameAt);
+    const { printing, shared, partial } = read.snap;
+    // SCAN-178 (b): of a code on several cards, the last card's own print or another print of it says the most.
+    const p = printing ?? shared?.find(this.isLast) ?? shared?.find((x) => this.isLastName(x.name)) ?? shared?.find(this.inPile) ?? shared?.[0];
+    if (p && !partial) this.noteFull(read, p, frameAt);
     const near = read.snap.top
       .filter((x) => x.dist <= this.t.maxDist && x.printing.landscape === ORIENTATIONS[read.orient].landscape)
       .map((x) => ({ p: x.printing, d: x.dist }));
@@ -1155,7 +1191,9 @@ export class ScanDecider {
         const s = names.get(c.p.name);
         if (s == null || this.isLastName(c.p.name)) continue;
         const key = c.d - s;
-        if (!best || key < best.key) best = { key, p: c.p, d: c.d, read: e.read };
+        // SCAN-178 (c): of its printings equally near, Riot's before a stand-in.
+        const better = !best || (Math.abs(key - best.key) < 0.001 && c.p.standIn !== best.p.standIn ? best.p.standIn : key < best.key);
+        if (better) best = { key, p: c.p, d: c.d, read: e.read };
       }
     }
     return best;
@@ -1216,10 +1254,10 @@ export class ScanDecider {
     return null;
   }
 
-  /** SCAN-052 (b): the card's printings, then other names that matched, then code candidates seen. */
+  /** SCAN-052 (b): the card's printings (Riot's first), then other names that matched, then code candidates seen. */
   private namePicker(named: NameEvidence, now: number): PickerRequest {
     const card = named.names[0].card;
-    const best = card.printings[0];
+    const best = card.printings.find((p) => !p.standIn) ?? card.printings[0];
     const codes = this.fresh(now).flatMap((e) => (e.kind === 'code' ? e.codes.map((c) => c.p) : []));
     const others = named.names.slice(1).filter((m) => m.score >= this.t.nameOption).map((m) => m.card.printings);
     return { mode: 'name', best, options: optionList(best, [...others, codes], this.printingsOf), reason: PICKER_REASONS.name };
@@ -1230,7 +1268,7 @@ export class ScanDecider {
    * sheet of SCAN-052 (d) and (e) too, with their own reason (`reason`).
    */
   private partialPicker(read: CodeRead, now: number, best = read.snap.printing!, reason?: string): PickerRequest {
-    const near = read.snap.top.filter((t) => t.dist <= this.t.maxDist).map((t) => t.printing);
+    const near = nearestOf(read.snap.top.filter((t) => t.dist <= this.t.maxDist));
     const names = this.fresh(now).flatMap((e) => (e.kind === 'name' ? e.names.map((m) => m.card.printings) : []));
     const options = optionList(best, [near, ...near.map((p) => this.printingsOf(p.cardKey)), ...names], this.printingsOf);
     return { mode: 'partial', best, options, reason: reason ?? PICKER_REASONS.partial(printedCode(read.snap.parsed?.code ?? best.code)) };
@@ -1355,7 +1393,8 @@ export class ScanDecider {
    */
   chosen(request: PickerRequest, choice: ScanPrinting | null, now: number): void {
     // Skipped by its name: any printing of that card may be the one in view.
-    const cards = choice ? [request.best, choice] : request.mode === 'name' ? [request.best, ...this.printingsOf(request.best.cardKey)] : [request.best];
+    const asked = request.shared ?? [request.best]; // SCAN-178 (b)
+    const cards = choice ? [...asked, choice] : request.mode === 'name' ? [request.best, ...this.printingsOf(request.best.cardKey)] : asked;
     this.clock = now;
     if (choice) {
       this.lastLockAt = now;

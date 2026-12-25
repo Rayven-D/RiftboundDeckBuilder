@@ -193,6 +193,13 @@
   overflow-wrap: anywhere;
 }
 
+// SCAN-181 (b) (H-1777): "Stand-in picture" on its own line under the code; only such a row gets taller.
+.row-stand-in {
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--color-text-muted);
+}
+
 // SCAN-096 (b): at 320 wide the row gives its text the room (smaller art and gaps; the buttons keep 44 px).
 @media (max-width: 22.5rem) {
   .row {
