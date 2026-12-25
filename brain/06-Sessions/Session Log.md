@@ -7,8 +7,8 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 3, thirteen items (laptop, `loop/board-2026-12-25-run3`, PR 290)
-- PASS, closed: H-1484, H-1746, H-1753, H-1755, H-1759, H-1761, H-1765, H-1775, H-1782, H-1825, H-1828. PASS, but the look waits for RJ: H-1762, H-1777. H-1745 waits for its check on the PR ([[Validation Board Run 2026-12-25-3]]).
+## 2026-12-25: Board run 3, fourteen items (laptop, `loop/board-2026-12-25-run3`, PR 290)
+- PASS, closed: H-1484, H-1746, H-1753, H-1755, H-1759, H-1761, H-1765, H-1775, H-1782, H-1825, H-1828. PASS, but the look waits for RJ: H-1762, H-1777. H-1745 passed once its check was green on the PR ([[Validation Board Run 2026-12-25-3]]).
 - The first pass, by reading, found faults in H-1753, H-1765, H-1775, H-1777 and H-1782; all were fixed before the verdict. H-1775's Accept was narrowed by the Session Orchestrator, not RJ; the rest is H-1850 and H-1851.
 - Real card pictures showed two older scanner faults: a missed small "a" (H-1852, RJ decides) and a second row for the card just added (H-1853).
 
