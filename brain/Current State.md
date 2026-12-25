@@ -28,7 +28,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): Riot card ingest, `/api/health`, `/api/sets`, `/api/cards`; tested on the fixture only. Card data ships as a static snapshot, not hosted ([[ADR-0013 Card Data Snapshot]]); hosting stays on Firebase (ADR-0004). |
-| `data/` | Live snapshot `data/cards.json` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings). Refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io`. |
+| `data/` | Live snapshot `data/cards.json` (Riot data 2026-12-16, version 1.5.23: 6 sets, 1,108 cards, 1,415 printings). Refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io`. |
 
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |

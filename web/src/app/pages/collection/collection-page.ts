@@ -35,7 +35,7 @@ import {
 } from '../../shared/import/collection-add-dialog';
 import { COMMIT_TEXT } from '../../core/import/collection-import';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { firstValueFrom, map, merge, take } from 'rxjs';
+import { firstValueFrom, map, merge } from 'rxjs';
 import { GuestBanner } from './guest-banner';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
@@ -50,7 +50,7 @@ import {
   CardDialog,
   CardDialogData,
   CardDialogResult,
-  FoilControl,
+  MarkControl,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
@@ -65,12 +65,14 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
-import { routeTransitionDone } from '../../shared/route-transition';
+import { readyForDialog, routeTransitionDone } from '../../shared/route-transition';
 import {
   CollectionSort,
   CollectionView,
   DECKS_UNREADABLE,
+  PRICE_SORTS,
   SORTS,
+  isPriceSort,
   buildCollectionView,
   cardDetail,
   chunkRows,
@@ -91,11 +93,31 @@ import {
   baseEntryId,
   copiesText,
   markedLabel,
+  tileHasMark,
 } from '../../shared/collection/collection-view';
+import {
+  NO_PRICE_RANGE,
+  PRICE_PARAM_KEYS,
+  type PriceRange,
+  parsePriceParams,
+  priceActive,
+  priceMatches,
+  priceParams,
+  samePrice,
+  tilePrice,
+} from '../../shared/collection/price-filter';
 import { PriceData } from '../../core/prices/price-data';
 import { PriceAttribution } from '../../shared/prices/card-price';
 import { PriceChip } from '../../shared/prices/price-chip';
-import { type Total, collectionTotal, formatUsd, noPricePart, noPriceText, placeTotal } from '../../shared/prices/prices';
+import {
+  type CopyPrice,
+  type Total,
+  collectionTotal,
+  formatUsd,
+  noPricePart,
+  noPriceText,
+  placeTotal,
+} from '../../shared/prices/prices';
 import { kindCount, markedCount } from '@shared/marks';
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import {
@@ -169,8 +191,9 @@ import {
   useForDecksNotice,
   type DeckBand,
 } from '../../shared/collection/places-view';
-import { foilCopiesIn, hasNonFoilVersion } from '../../shared/collection/foil-option';
-import type { FoilScope } from '../../core/copies/set-foil';
+import { hasNonFoilVersion, hasPromoVersion, markCopiesIn } from '../../shared/collection/foil-option';
+import type { MarkName, MarkScope } from '../../core/copies/set-mark';
+import { StandInData } from '../../core/prices/stand-in-data';
 import { PlaceRail, PlaceSheet, PlaceSheetData, PlaceSheetResult } from '../../shared/collection/place-rail';
 import { FolderDialog, FolderDialogData, FolderDialogResult } from '../../shared/collection/folder-dialog';
 import { MoveDialog, MoveDialogData, MoveItem } from '../../shared/collection/move-dialog';
@@ -264,6 +287,12 @@ function storedFilters(v: unknown): Record<string, string> | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** The remembered price range (COLL-142 (e)): kept with the filters, read like the address. */
+function storedPrice(v: unknown): PriceRange {
+  const record = (v ?? {}) as Record<string, unknown>;
+  return parsePriceParams((k) => (typeof record[k] === 'string' ? (record[k] as string) : null)).range;
+}
+
 /** Local calendar date as `YYYY-MM-DD` (SPEC-002 LEGAL-R02 "today"). */
 function localToday(): string {
   const d = new Date();
@@ -346,7 +375,6 @@ export class CollectionPage {
   protected readonly sharingText = SHARING_TEXT;
   protected readonly hidden = computed(() => hiddenSets(this.sharing()));
 
-  protected readonly sorts = SORTS;
   protected readonly phase = signal<Phase>('loading');
   /** COLL-093 (e): a Back navigation to this page restores the list's scroll position once the rows are shown. */
   private restoreScroll = keepListScroll('/collection', () => this.phase() === 'ready', COLLECTION_TILES);
@@ -365,9 +393,8 @@ export class CollectionPage {
   private sortIgnored = 0;
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
   protected readonly sort = signal<CollectionSort>('set');
-  protected readonly sortLabel = computed(
-    () => SORTS.find((s) => s.value === this.sort())?.label ?? '',
-  );
+  /** COLL-142 (H-1733): the price range and toggle as chosen, linked or remembered; kept while prices aren't shown. */
+  private readonly price = signal<PriceRange>(NO_PRICE_RANGE, { equal: samePrice });
   private queryReady = false;
 
   protected readonly urlNotice = signal<string | null>(null);
@@ -425,6 +452,8 @@ export class CollectionPage {
 
   /** Id of the newest `load()`; results of older ones are dropped (H-086 review 2). */
   private loadSeq = 0;
+  /** The newest `load`. */
+  private lastLoad: Promise<void> = Promise.resolve();
   /** A storage-event reload is scheduled for the next frame (bursts coalesce into one). */
   private reloadScheduled = false;
   /** View-state saves run one after another, so the last query always wins (H-086 review 4). */
@@ -449,9 +478,9 @@ export class CollectionPage {
     const input = this.searchInput();
     return input ? buildGroups(input) : [];
   });
-  protected readonly filtering = computed(() => hasFilters(this.filters()));
+  protected readonly filtering = computed(() => hasFilters(this.filters()) || !!this.activePrice());
   /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
-  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
+  protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()) || !!this.activePrice());
 
   // ---- H-723 places (SPEC-015 COPY-075, SPEC-007 COLL-112…119; Brief H-707)
   /** The `in` value as the URL has it; resolved against the folders once they are read. */
@@ -479,6 +508,37 @@ export class CollectionPage {
   });
   /** SPEC-021 (H-1513): prices for this page (PRICE-112: asked for once the page shows). */
   protected readonly prices = inject(PriceData);
+  /** COLL-143, PRICE-146: holds the list of printings that have a promo version. */
+  private readonly standIns = inject(StandInData);
+  // ---- COLL-141, COLL-142 (H-1733): with prices not shown (COLL-142 (g)) there are no price sorts, filter or chips.
+  /** The Sort control's options. */
+  protected readonly sorts = computed(() => (this.prices.shown() ? [...SORTS, ...PRICE_SORTS] : SORTS));
+  /** The order the list is in: a price sort with no prices to read is the default order. */
+  protected readonly shownSort = computed((): CollectionSort =>
+    isPriceSort(this.sort()) && !this.prices.shown() ? 'set' : this.sort(),
+  );
+  /** The bar's price filter; null = not offered. */
+  protected readonly priceFilter = computed(() => (this.prices.shown() ? this.price() : null));
+  private readonly activePrice = computed(() => {
+    const p = this.priceFilter();
+    return p && priceActive(p) ? p : null;
+  });
+  /** PRICE-130: each tile's one-copy price, from the document already held; null while prices aren't shown. */
+  private readonly tilePrices = computed((): ReadonlyMap<string, CopyPrice> | null => {
+    const v = this.view();
+    if (!v || !this.prices.shown()) return null;
+    const doc = this.prices.doc();
+    return new Map(
+      v.tiles.map((t) => [t.entryId, tilePrice(doc, t, v.cards.get(t.cardKey)?.card.defaultPrintingId)]),
+    );
+  });
+  private centsOf(entryId: string): number | null {
+    return this.tilePrices()?.get(entryId)?.cents ?? null;
+  }
+  /** PRICE-131: the tile's price chip, only while a price sort is on. */
+  protected chipPrice(entryId: string): CopyPrice | null {
+    return isPriceSort(this.shownSort()) ? (this.tilePrices()?.get(entryId) ?? null) : null;
+  }
   /**
    * PRICE-064 / PRICE-065: a place's total, every copy with that place's marks, whatever the search and filters; null
    * while prices are not shown. Without readable folders only Master exists (COLL-119), from the collection record.
@@ -649,9 +709,17 @@ export class CollectionPage {
     if (!v || !input) return [];
     const ids = new Set(matchItems(input, this.groups(), { ...this.filters(), text: this.query() }));
     const excludedOnly = this.excludedOnly();
+    // COLL-142 (d): tested per tile, so a printing's FOIL tile can match while its unmarked tile does not.
+    const price = this.activePrice();
     return sortTiles(
-      this.placeTilesAll().filter((t) => ids.has(t.entryId) && (!excludedOnly || this.excludedHere(t.cardKey, t.entryId))),
-      this.sort(),
+      this.placeTilesAll().filter(
+        (t) =>
+          ids.has(t.entryId) &&
+          (!price || priceMatches(this.centsOf(t.entryId), price)) &&
+          (!excludedOnly || this.excludedHere(t.cardKey, t.entryId)),
+      ),
+      this.shownSort(),
+      (t) => this.centsOf(t.entryId),
     );
   });
   /** COLL-015: the name search applies to unresolved cards; they have no card data, so no filter can match them. */
@@ -670,11 +738,13 @@ export class CollectionPage {
    * The phone sheet's live "Show n cards" (SEARCH-053): the distinct cards (not tiles: a tile is one printing) a pending
    * filter set would show with today's text, the unit of the count line (UI sweep 2026-12-13 finding 3).
    */
-  protected readonly countMatches = (f: CardFilters): number => {
+  protected readonly countMatches = (f: CardFilters, price?: PriceRange | null): number => {
     const input = this.searchInput();
     if (!input) return 0;
     const cardOf = this.cardKeyOf();
-    return new Set(matchItems(input, this.groups(), { ...f, text: this.query() }).map((id) => cardOf.get(id) ?? id)).size;
+    let ids = matchItems(input, this.groups(), { ...f, text: this.query() });
+    if (price && priceActive(price)) ids = ids.filter((id) => priceMatches(this.centsOf(id), price));
+    return new Set(ids.map((id) => cardOf.get(id) ?? id)).size;
   };
   /** entryId -> cardKey over every tile (for counting distinct cards). */
   private readonly cardKeyOf = computed(() => new Map((this.view()?.tiles ?? []).map((t) => [t.entryId, t.cardKey])));
@@ -766,7 +836,7 @@ export class CollectionPage {
       this.addHandled = true;
       untracked(() => {
         this.mirrorUrl();
-        if (decision === 'open') afterNextRender(() => this.openWhenFree(), { injector: this.injector });
+        if (decision === 'open') afterNextRender(() => void this.openWhenFree(), { injector: this.injector });
       });
     });
     // COLL-133 (a): the Add menu closes when the page stops being importable (sign-out, a banner, Select mode) or the
@@ -803,9 +873,10 @@ export class CollectionPage {
       const q = this.query();
       const sort = this.sort();
       const filters = this.filters();
+      const price = this.price();
       if (!this.queryReady) return;
       untracked(() => {
-        this.persistQuery(q, sort, filters);
+        this.persistQuery(q, sort, filters, price);
         // COLL-093 (d), but never while a COLL-093 (e) Back restore is still waiting for the rows.
         if (this.restoreScroll === null) this.scrollListToTop();
       });
@@ -933,7 +1004,11 @@ export class CollectionPage {
     else setTimeout(run, 0);
   }
 
-  private async load(first: boolean): Promise<void> {
+  private load(first: boolean): Promise<void> {
+    return (this.lastLoad = this.read(first));
+  }
+
+  private async read(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq;
     // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
@@ -1035,7 +1110,7 @@ export class CollectionPage {
     const q = p.get('q');
     const sort = p.get('sort');
     const keys = FILTER_PARAM_KEYS.filter((k) => p.has(k));
-    if (q === null && sort === null && keys.length === 0) {
+    if (q === null && sort === null && keys.length === 0 && !PRICE_PARAM_KEYS.some((k) => p.has(k))) {
       if (!this.queryReady) {
         // COLL-063 / SEARCH-071: no URL params on first load → the remembered query (filters wait for the groups).
         try {
@@ -1043,11 +1118,13 @@ export class CollectionPage {
           const text = typeof stored?.query['text'] === 'string' ? stored.query['text'] : '';
           this.setQuery(text, sortFromStored(stored?.query['sort']));
           this.pendingFilters = storedFilters(stored?.query['filters']);
+          this.price.set(storedPrice(stored?.query['filters']));
         } catch {
           // an unreadable view state is left alone (COLL-071)
         }
       } else {
         this.filters.set(emptyFilters()); // a link to the bare `/collection` while the page is open
+        this.price.set(NO_PRICE_RANGE);
       }
       this.queryReady = true;
       this.applyPendingNow();
@@ -1056,16 +1133,20 @@ export class CollectionPage {
     }
     const parsed = parseUrlQuery({ q, sort });
     this.setQuery(parsed.text, parsed.sort);
+    // COLL-142 (e): the price keys need no card data, so they apply at once.
+    const price = parsePriceParams((k) => p.get(k));
+    this.price.set(price.range);
+    const ignored = parsed.ignored + price.ignored;
     this.queryReady = true;
     if (keys.length === 0) {
       this.pendingFilters = null;
       this.filters.set(emptyFilters());
-      this.showIgnored(parsed.ignored);
-      if (parsed.ignored) this.mirrorUrl();
+      this.showIgnored(ignored);
+      if (ignored) this.mirrorUrl();
       return;
     }
     this.pendingFilters = Object.fromEntries(keys.map((k) => [k, p.get(k) ?? '']));
-    this.sortIgnored = parsed.ignored;
+    this.sortIgnored = ignored;
     this.applyPendingNow();
   }
 
@@ -1107,16 +1188,20 @@ export class CollectionPage {
     // H-723: an `in` that named no folder was dropped (COLL-062); a valid one stays beside the search keys.
     if (this.rawPlace() === null) others.delete('in');
     for (const k of FILTER_PARAM_KEYS) others.delete(k);
+    for (const k of PRICE_PARAM_KEYS) others.delete(k);
     if (this.addHandled && others.get(IMPORT_PARAMS.collection) === '1') others.delete(IMPORT_PARAMS.collection);
-    const query = [queryString(want, filters), this.excludedOnly() ? 'excluded=1' : '', others.toString()].filter(Boolean).join('&');
+    const price = priceParams(this.price()).map(([k, v]) => `${k}=${v}`);
+    const query = [queryString(want, filters), ...price, this.excludedOnly() ? 'excluded=1' : '', others.toString()]
+      .filter(Boolean)
+      .join('&');
     if (this.location.path() === (query ? `${path}?${query}` : path)) return;
     this.location.replaceState(path, query);
   }
 
-  private persistQuery(text: string, sort: CollectionSort, filters: CardFilters): void {
+  private persistQuery(text: string, sort: CollectionSort, filters: CardFilters, price: PriceRange): void {
     this.mirrorUrl();
     // Filters still waiting for the card data are remembered as they came (not as the empty set shown meanwhile).
-    const record = this.pendingFilters ?? filterRecord(filters);
+    const record = { ...(this.pendingFilters ?? filterRecord(filters)), ...Object.fromEntries(priceParams(price)) };
     this.saveChain = this.saveChain.then(() => this.saveQuery(text, sort, record));
   }
 
@@ -1167,6 +1252,17 @@ export class CollectionPage {
     this.urlNotice.set(null);
   }
 
+  /** COLL-142: a released handle, the toggle, the chip's remove or Clear all. */
+  protected setPrice(price: PriceRange): void {
+    this.price.set(price);
+    this.urlNotice.set(null);
+  }
+
+  /** Clear all: the range is full and the toggle off, also while prices aren't shown (COLL-142 (c), (g)). */
+  protected clearPrice(): void {
+    this.price.set(NO_PRICE_RANGE);
+  }
+
   protected setSort(sort: CollectionSort): void {
     this.sort.set(sort);
     this.urlNotice.set(null);
@@ -1201,8 +1297,13 @@ export class CollectionPage {
 
   // ---------------------------------------------------------------- grid keyboard
 
+  /** The tile's button of the list item `el` is in: also from its price chip, a sibling of the button (PRICE-131). */
+  private tileButton(el: EventTarget | null): HTMLElement | null {
+    return (el as HTMLElement).closest('app-collection-tile')?.querySelector<HTMLElement>('[data-entry]') ?? null;
+  }
+
   protected onGridKey(e: KeyboardEvent): void {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-entry]');
+    const target = this.tileButton(e.target);
     if (!target) return;
     const index = this.indexOf().get(target.dataset['entry'] ?? '') ?? this.activeIndex();
     const next = gridMove(e.key, e.ctrlKey || e.metaKey, index, this.results().length, this.cols());
@@ -1213,7 +1314,7 @@ export class CollectionPage {
   }
 
   protected onGridFocus(e: FocusEvent): void {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-entry]')?.dataset['entry'];
+    const id = this.tileButton(e.target)?.dataset['entry'];
     const i = id ? this.indexOf().get(id) : undefined;
     if (i !== undefined) this.activeIndex.set(i);
   }
@@ -1264,6 +1365,8 @@ export class CollectionPage {
   // ---------------------------------------------------------------- dialog
 
   protected openCard(entryId: string, historyToken: string | null = null): void {
+    const promoShown = { base: '' };
+    this.standIns.want(); // PRICE-145: the card details need to know whether the Promo row shows
     const data: CardDialogData = {
       entryId,
       historyToken,
@@ -1286,9 +1389,10 @@ export class CollectionPage {
       onHide: (cardKey, hide) => void this.runHide('card', [cardKey], hide, false),
       // SPEC-007 0.28 COLL-128 (H-1029): the Tags section, for the clicked entry's own tag target.
       tags: this.cardTags,
-      // SPEC-007 0.47 COLL-139, COLL-140 (H-1641): the Foil copies control.
+      // SPEC-007 0.49 COLL-139, COLL-140, COLL-143 (H-1641, H-1765): the Foil copies and Promo copies controls.
       foil: (id) => this.foilControl(id),
-      onSetFoil: (id, n) => this.setFoil(id, n),
+      promo: (id) => this.promoControl(id, promoShown),
+      onSetMark: (id, mark, n) => this.setMark(id, mark, n),
       shownHere: (id) => this.placeTilesAll().some((t) => t.entryId === id),
     };
     const ref = this.dialog.open<CardDialog, CardDialogData, CardDialogResult>(CardDialog, {
@@ -1651,41 +1755,78 @@ export class CollectionPage {
     });
   }
 
+  /** The tile `entryId` or, when a mark change has just taken its last copy, another tile of the same printing. */
+  private printingTile(entryId: string) {
+    const tiles = this.view()?.tiles ?? [];
+    const base = baseEntryId(entryId);
+    return tiles.find((t) => t.entryId === entryId) ?? tiles.find((t) => baseEntryId(t.entryId) === base);
+  }
+
+  /** COLL-140: the Foil copies control for a tile, or null where it is hidden. */
+  private foilControl(entryId: string): MarkControl | null {
+    return this.markControl(entryId, 'foil', (p) => hasNonFoilVersion(p, this.prices.shown() ? this.prices.doc() : null));
+  }
+
   /**
-   * SPEC-007 0.47 COLL-139 (a), (b), (g), COLL-140 (H-1641): the Foil copies control for a tile, or null where it is
-   * hidden: a PROMO or PROMO foil tile, a print with no non-foil version (the held price document's Normal price while
-   * prices are shown, else the variant kind), or the data unreadable (the collection, or the folders: nothing can be
-   * written then, COPY-026; builder reading). Copy key `u` follows the card's default printing (IMP-083 (m6)).
+   * COLL-143 (H-1765; RJ 2026-12-24): the Promo copies control, for a printing that has a promo version, or of which the
+   * user has a promo copy in any place. `shown` is the printing this dialog last showed the row for: it stays while the
+   * dialog is on that printing, also when its number reaches 0.
    */
-  private foilControl(entryId: string): FoilControl | null {
+  private promoControl(entryId: string, shown: { base: string }): MarkControl | null {
+    const base = baseEntryId(entryId);
+    if (shown.base !== base) shown.base = '';
+    return this.markControl(entryId, 'promo', (p, cardKey, ck) => {
+      const marks = this.loaded()?.ownership.collection?.cards[cardKey]?.marks?.[ck];
+      if (hasPromoVersion(p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
+      return shown.base === base;
+    });
+  }
+
+  /**
+   * SPEC-007 0.49 COLL-139 (a), (b), (g), COLL-143 (H-1641, H-1765): a mark control on any of a printing's four tiles, or
+   * null where it is hidden: a missing printing, a print that doesn't offer the mark, no copy here the app can change, or
+   * the data unreadable (the collection, or the folders: nothing can be written then, COPY-026). Copy key `u` follows
+   * the card's default printing (IMP-083 (m6)).
+   */
+  private markControl(
+    entryId: string,
+    mark: MarkName,
+    offered: (p: { printingId: string; variant: { kind: string } }, cardKey: string, ck: string) => boolean,
+  ): MarkControl | null {
     const loaded = this.loaded();
-    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
+    const tile = this.printingTile(entryId);
     if (!loaded || !tile || loaded.folders === null || this.phase() !== 'ready') return null;
-    if (tile.mark === 'p' || tile.mark === 'fp') return null;
     const catalog = loaded.ownership.catalog;
     const ck = copyKeyOf(entryId);
     const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
-    if (!hasNonFoilVersion(printing, this.prices.shown() ? this.prices.doc() : null)) return null;
+    if (!printing || !offered(printing, tile.cardKey, ck)) return null;
     const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
-    const c = foilCopiesIn(loaded.places, this.place(), tile.cardKey, ck, readOnly);
-    if (c.max < 1) return null;
-    return { count: c.count, max: c.max, printingLabel: tile.printingLabel };
+    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly);
+    return c.max < 1 ? null : { ...c, printingLabel: tile.printingLabel };
   }
 
-  /** COLL-139 (c), (d): one `setFoil` over the place in view (Master: every place), saved at once, no notice. */
-  private async setFoil(entryId: string, n: number): Promise<void> {
-    const tile = this.view()?.tiles.find((t) => t.entryId === entryId);
-    if (!tile) return;
+  /**
+   * COLL-139 (c), (d), COLL-144: one `setMark` over the place in view (Master: every place), saved at once, no notice; the
+   * copies whose other mark is as on tile `entryId` change first. Resolves once the page shows the result.
+   */
+  private async setMark(entryId: string, mark: MarkName, n: number): Promise<void> {
+    const tile = this.printingTile(entryId);
+    if (!tile) return; // no copy of the printing is left
     const sel = this.place();
-    const scope: FoilScope = sel.kind === 'master' || sel.kind === 'decks' ? sel : sel.kind === 'none' ? NONE : { kind: 'folder', folderId: sel.folderId };
+    const scope: MarkScope = sel.kind === 'master' || sel.kind === 'decks' ? sel : sel.kind === 'none' ? NONE : { kind: 'folder', folderId: sel.folderId };
+    const match = tileHasMark(entryId, mark === 'foil' ? 'promo' : 'foil');
     let r;
     try {
-      r = await this.copies.setFoil(tile.cardKey, copyKeyOf(entryId), scope, n);
+      r = await this.copies.setMark(tile.cardKey, copyKeyOf(entryId), scope, mark, n, match);
     } catch {
       r = 'unavailable' as const;
     }
     if (r === 'unavailable') return this.unavailable();
-    await this.load(false); // the dialog follows the new tiles before it reads them again
+    // The dialog follows the new tiles before it reads them again. A load that a later one replaced (the reload the write
+    // itself schedules) ends early, so wait for the newest.
+    let seen = this.load(false);
+    await seen;
+    while (seen !== this.lastLoad) await (seen = this.lastLoad);
   }
 
   /** COLL-116: the card dialog's place block and sections for an entry. */
@@ -1961,15 +2102,12 @@ export class CollectionPage {
 
   /**
    * `?add=1` (COLL-132 (c)): the Add menu, focus on its first pill. Waits for a dialog already open (e.g. the SYNC-154
-   * username prompt) to close, so they never stack.
+   * username prompt) to close, so they never stack, and (H-1505) for the view transition of the navigation that led here
+   * (Home's Add to your collection). `openAddMenu` checks the page again: left or no longer importable opens nothing.
    */
-  private openWhenFree(): void {
-    if (this.destroyed) return;
-    const open = () => this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
-    if (this.dialog.openDialogs.length === 0) return open();
-    this.dialog.afterAllClosed.pipe(take(1)).subscribe(() => {
-      if (!this.destroyed) afterNextRender(open, { injector: this.injector });
-    });
+  private async openWhenFree(): Promise<void> {
+    if (!(await readyForDialog(this.dialog, this.router))) return;
+    this.openAddMenu(this.phase() === 'empty' ? 'inline' : 'fab', true);
   }
 
   // ---------------------------------------------------------------- the Add menu (SPEC-007 COLL-131 to COLL-134)

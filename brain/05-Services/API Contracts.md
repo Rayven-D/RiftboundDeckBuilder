@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.103
+version: 1.107
 ---
 # API Contracts
 
@@ -1007,6 +1007,25 @@ mode (H-728) reuse it unchanged.
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
 
+### Collection price sorts and price filter (SPEC-007 0.48 COLL-141, COLL-142; SPEC-021 0.2.9 PRICE-130, PRICE-131; H-1733; v1.104)
+Collection only, and only while prices are shown (`PriceData.shown()`); no endpoint, document, rules or storage-shape
+change, and no price read beyond PRICE-112.
+- **Pure** (`shared/collection/price-filter.ts`): `PRICE_STOPS` (14 stops in cents, $0 to $1,000); `PriceRange { min:
+  number | null; max: number | null; noPrice: boolean }` (cents; null = no limit; a filter is on only with `min` or
+  `max`); `tilePrice(doc, tile, defaultPrintingId) → CopyPrice` (the tile's mark kind; no printing = the default one);
+  `priceMatches(cents | null, range)` (both ends included; no price only with `noPrice`); `parsePriceParams(get) →
+  { range, ignored }`, `priceParams(range)`.
+- **URL and memory:** `sort=price-asc|price-desc`, `priceMin`, `priceMax` (dollars that are stops), `noPrice=1`, e.g.
+  `/collection?sort=price-desc&priceMin=1&priceMax=5&noPrice=1`. A value that is not a stop, or `priceMin` not below
+  `priceMax`, is dropped with "Some link filters were ignored."; `noPrice` with no range is ignored silently. The view
+  state keeps the sort as `{ field: 'price', dir }` and the price keys inside its `filters` record.
+- **`app-card-search`** gains `price: PriceRange | null` (null = not offered), `priceChange`, `cleared` (Clear all in the
+  row or the sheet); `countMatches` is `(filters, price?) → number`. The phone sheet closes with `CardFiltersSheetResult
+  { filters, price, cleared }`.
+- **Components:** `app-price-filter` (heading, slider, toggle) loads `app-price-slider` with `@defer`;
+  `app-collection-tile` gains `price: CopyPrice | null` (a chip beside its button, a link unless there is no product or
+  Select mode is on); `app-price-chip` gains `tabStop`.
+
 ## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
 Pure module `web/src/app/core/cards/keywords.ts` (no Angular, no runtime imports). Shapes are SPEC-011's data contract:
@@ -1248,27 +1267,44 @@ foiled."; "Only show it if that specific card print has a non foil version"; "Bu
 in decks"; scan Q63 to Q67 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
 *default, proposed* (the specs' Open questions). No endpoint, no new document, no new field, no `firestore.rules` change.
 
-- **Engine (`core/copies/set-foil.ts`, pure):** `FoilScope = { kind: 'master' } | { kind: 'decks' } | PlaceRef`.
-  `foilPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox, folders in folder order, then
-  writable decks in Decks list order; In decks: those decks; a place: itself). A deck the app can only read
-  (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count. `foilCount(input, cardKey, ck,
-  scope) → { foil, max }` (`max` = unmarked + foil copies; promo `p` / `fp` never counted). `planSetFoil(input,
-  cardKey, ck, scope, n, now) → FoilPlan | null | 'refused'`: refused for a non-integer, `n < 0` or `n > max`; null when
-  `n` = foil now; else `{ collection, folders | null, decks[], before, after, max }`. A raise marks unmarked copies in
-  place order, a lowering unmarks foil copies in reverse order (IMP-083 (m2)); no copy moves; the collection's
-  `marks[ck].f` changes by the total (Card Inbox's marks are the remainder, COPY-108); folder placements change
-  `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks included).
-- **Service:** `Copies.setFoil(cardKey, ck, scope, n) → Promise<{ foil, max } | 'unavailable' | 'refused'>`. One write
-  set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every changed card,
-  placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never through
-  `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
+**v1.105 (H-1765; SPEC-003 0.40, SPEC-007 0.49 COLL-139, COLL-140, COLL-143, COLL-144):** foil and promo are two
+independent marks set by one operation, `setMark` (was `setFoil`, foil only).
+
+- **Engine (`core/copies/set-mark.ts`, pure):** `MarkName = 'foil' | 'promo'`; `MarkScope = { kind: 'master' } |
+  { kind: 'decks' } | PlaceRef`. `markPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox,
+  folders in folder order, then writable decks in Decks list order; In decks: those decks; a place: itself). A deck the
+  app can only read (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count.
+  `markCount(input, cardKey, ck, scope, mark) → { count, max }`: foil = `f` + `fp`, promo = `p` + `fp`, `max` = every
+  copy in the scope. `planSetMark(input, cardKey, ck, scope, mark, n, match, now) → MarkPlan | null | 'refused'`:
+  refused for a non-integer, `n < 0` or `n > max`; null when `n` = the count now; else `{ collection, folders | null,
+  decks[], before, after, max }`. The mark is turned on or off on copies already there (foil: unmarked ↔ `f`, `p` ↔ `fp`;
+  promo: unmarked ↔ `p`, `f` ↔ `fp`), so the other mark's number and every count stay. `match` = the copies whose other
+  mark is on change first; that group is taken from every place (a raise in place order, a lowering in reverse) before
+  the rest. The collection's `marks[ck]` changes by the totals (Card Inbox's marks are the remainder, COPY-108); folder
+  placements change `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks
+  included).
+- **Service:** `Copies.setMark(cardKey, ck, scope, mark, n, match) → Promise<{ count, max } | 'unavailable' |
+  'refused'>`. One write set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every
+  changed card, placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never
+  through `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
   `'unavailable'` when the folders record can't be read (COPY-026).
-- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` adds `foil?(entryId) → FoilControl | null`
-  (`{ count, max, printingLabel }`, null = no control), `onSetFoil?(entryId, n) → Promise<void>` and
-  `shownHere?(entryId) → boolean` (the dialog switches in place between `p:<id>` and `p:<id>~f` when its tile goes).
-  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry decides by `n`;
-  else base only), `foilCopiesIn(places, selection, cardKey, ck, readOnlyDeck?)`, `typedFoil(text, max)`, `FOIL_TEXT`.
-  The Collection page passes `doc` only while prices are shown (`PriceData.shown()`).
+- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` has `foil?(entryId)` and `promo?(entryId)` →
+  `MarkControl | null` (`{ count, max, printingLabel }`, null = no row), `onSetMark?(entryId, mark, n) → Promise<void>`
+  and `shownHere?(entryId) → boolean`. The dialog queues the changes of both rows and sends each from the tile then
+  shown; when a change empties that tile it shows `otherMarkTile(entryId, mark)` in place (COLL-144 (d), (e)).
+  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry with a price
+  decides; else every kind but `alt-art`, `overnumbered`, `special-alt`, `signature`), `hasPromoVersion(printingId,
+  promo)` (COLL-143: on the list; false without one; for the row and the scan screen), `markCopiesIn(places, selection,
+  cardKey, ck, mark, readOnlyDeck?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
+  `doc` only while prices are shown (`PriceData.shown()`).
+- **The stand-in list in the browser (v1.107; SPEC-021 PRICE-145, PRICE-146, SPEC-001 CARD-092):** `StandInData`
+  (`core/prices/stand-in-data.ts`), one for the whole app. `want()`: reads `prices/standins` through
+  `SyncService.readStandInDoc()` for a signed-in user only, whatever the price switch says: at most once per 24 hours per
+  browser, 1 hour after a missing document, 5 minutes after a failed read (the cached list stays). `doc()`: the
+  `StandInDoc | null` (`readStandInDoc`, null when missing or unusable; `enabled` false when off). `promo()`: the ids
+  for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
+  `{ readAt, doc }`, kept through sign-out as the price document's. Asked for only when a Collection card dialog opens;
+  the early re-read and the other screens are H-1764. Tests replace the read with `STAND_IN_READER`.
 - **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
   `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
   row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
@@ -1985,21 +2021,37 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.8 PRICE-001…025, PRICE-031, PRICE-033, PRICE-061, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.3.0 PRICE-001…025, PRICE-031, PRICE-033, PRICE-061, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * *` in `UTC`, every day at 21:00 UTC (PRICE-010; daily since v1.99, H-1620), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
-- **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
+- **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt` of **both** documents (a missing one never skips; with an unusable stand-in list the price document alone decides; v1.106), log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). A failed read of the stored documents stops the run the same way and logs `{ document, reason, requests }` (v1.106). A fault in the stand-in step never stops the prices: see "Stand-in list". Otherwise one transaction with a `set()` of each whole document (this one and `prices/standins`) and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests, standIns }` (PRICE-014; `standIns` in "Stand-in list").
 - **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
 - **Linking** (`functions/src/price-link.ts`, pure): `linkPrices(printings, groups)`: candidates = products of the group whose `abbreviation` is the set code with extended-data `Number` equal to the `collectorNumber`; exactly one links; pair products (`T01 // T02`) and duplicates are no match; name check on the name with all trailing `(…)` groups removed, NFD, accents dropped, lower case, letters and digits only, against `name`, `friendlyName`, `riotName`; a failed check keeps the link in `nameMismatch`; a product two printings would share links neither (PRICE-025); every product with a `Number` nobody links counts in `unlinkedProducts`. On the 2026-12-14 cache: 1,394 / 7 / 14, 412 unlinked (`functions/test/price-link-cache.test.ts`, runs only where the git-ignored cache exists).
-- **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
-- **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
+- **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (`{ sets: { code, size }[], printings: { printingId, cardKey, setCode, collectorNumber, names }[] }`, `SnapshotRefs`; `sets` and `cardKey` are for the stand-in list, v1.106) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
+- **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; the only other path under `prices/` is `prices/standins`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
 - **Browser (v1.92, H-1513; v1.93, H-1541; v1.96, H-1610):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.94; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.95, H-1586); chips, also on that screen, call plain `want()` and wait. The scan screen reserves no room for prices: the strip and the list show them as soon as they are there (SPEC-020 0.6.1 SCAN-108 (h), v1.96). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Collection sorts, filter and tile chips (v1.104, H-1733):** they read the same document; see "Collection price sorts and price filter" under "Card search and filters".
 - **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
+
+## Stand-in list: `prices/standins` (SPEC-001 0.9.0 CARD-080…083, 088, 090; SPEC-021 0.3.0 PRICE-011, 013, 014, 140…144, 146; ADR-0017; H-1763; v1.106)
+- **Document** `prices/standins` = `StandInDoc` (repo-root `shared/stand-ins.ts`, also `StandInEntry`, `STAND_IN_DOC_PATH`, `STAND_IN_SCHEMA_VERSION` = 1): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, buildAt, syncedAt, s, was, promo }`. `buildAt` and `syncedAt` equal the price document's of the same run.
+  - `s: Record<printingId, { set, number, name, cardKey, id, n?, f?, gone?: true }>`: `number` and `name` are TCGplayer's (`name` is never shown; `number` with block letters in upper and suffix in lower case, as Riot writes ids), `id` the `productId`, `n` / `f` the Normal / Foil market price as in `TcgPrice`, absent when there is none and on a `gone` entry. The key is `<set>-<number>`, or `<set>-<number>!<cardKey>` (CARD-082); read the card from `cardKey`, never from the key. Entries are never removed. Example (invented id and price): `s["SFD-R01"] = { "set": "SFD", "number": "R01", "name": "Fury Rune", "cardKey": "fury rune", "id": 900001, "n": 0.1 }`.
+  - `was: Record<oldId, currentId>`: TCGplayer renumbering only; every value is a key of `s`, no key is.
+  - `promo: string[]`: Riot printing ids with a promo version (a product in group `OPP`, `PR` or `JDG`, `PROMO_GROUPS`, on that printing's code and card), sorted, each once, rebuilt by every run (PRICE-146).
+- **Function side** (`functions/src/stand-ins.ts`, pure): `buildStandIns(groups, printings, sets, stored)` returns `{ s, was, promo, stats }`; `readStandInList(raw)` checks the stored document (another `schemaVersion`, no `s` or `was`, an entry without its fields, or a `was` value that is no entry makes it unusable).
+- **A fault in the stand-in step** (an unusable stored list, or `buildStandIns` throwing) never stops the prices: `prices/standins` stays exactly as stored, `prices/tcgplayer` is written as usual, the error log `syncTcgPrices: stand-in list left as stored` has `{ document, reason, requests }`, and the result has `standIns: null` and `standInsSkipped: <reason>` (PRICE-013).
+- **Off switch:** `enabled` is set by hand in the console. The function writes `true` only when the document or field does not exist; it reads the field again inside the write's transaction, so a change made during a run is kept (PRICE-142).
+- **Run log:** `standIns: { listed, codes, gone[], wasAdded[], leftOut: { pair, noSet, name }, promo }` (`listed` includes the gone ones; `promo` is a count), or `{ skipped: <reason> }` after a fault.
+- **Rules** (H-1763 block, PRICE-143): `get` when signed in; no `list` or client write. Tests: `web/rules-tests/prices.test.ts`.
+- **Errors to the client:** none. **Browser:** not built yet (H-1764).
 
 ## Changelog
 Oldest first; the 3 newest entries stay here.
-- v1.101 (2026-12-23, H-1577): `applyPickerChoice(list, request, choice, guessAdded = true)` (`scan-list.ts`): for the name check's picker after a lock that found its printing at 99 and added nothing (`guessAdded` false), Skip and another choice take no copy of the guess back; keeping the guess announces the 99 limit (`ADD_LIST_TEXT.atMax`, SPEC-020 0.6.3 SCAN-053, AC 169 and Open question 35 (r6), recorded there as built), not "Added ... Now 99.".
 - v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
 - v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
+- v1.104 (2026-12-24, H-1733): no endpoint, document or rules change. New subsection "Collection price sorts and price filter" under "Card search and filters": two price sorts, the price range and toggle with their URL keys, `app-card-search` inputs `price` / outputs `priceChange`, `cleared`, the price chip on Collection tiles (SPEC-007 0.48, SPEC-021 0.2.9).
+- v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`; `hasNonFoilVersion` by SPEC-007 0.49.
+- v1.106 (2026-12-24, H-1763): new document `prices/standins` (`StandInDoc`, `shared/stand-ins.ts`) written by `syncTcgPrices` in one transaction with `prices/tcgplayer`, whose shape and content do not change; signed-in `get` only. New section "Stand-in list". The run skips only when both documents are current; a fault in the stand-in step leaves the list as stored and never stops the prices.
+- v1.107 (2026-12-24, H-1765): no document or rules change. The app reads `prices/standins`: `StandInData`, `SyncService.readStandInDoc`, browser cache `riftPrices.standins` (section "In-app foil marking").
 
 History: [[API Contracts changelog]]

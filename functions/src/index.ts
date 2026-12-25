@@ -37,6 +37,7 @@ export { acceptTrade, cancelTrade, counterTrade, declineTrade, proposeTrade } fr
 // ---- end H-880 ----
 
 // ---- H-1512 TCGplayer prices (SPEC-021 PRICE-010…025, PRICE-110) ----
-// syncTcgPrices: daily TCGCSV pull (21:00 UTC), the only writer of prices/tcgplayer.
+// syncTcgPrices: daily TCGCSV pull (21:00 UTC), the only writer of prices/tcgplayer and,
+// since H-1763 (SPEC-021 PRICE-140), of the stand-in list prices/standins, both in one atomic write.
 export { syncTcgPrices } from './price-sync';
 // ---- end H-1512 ----

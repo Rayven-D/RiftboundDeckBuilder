@@ -48,6 +48,8 @@ export type AdapterLoader = () => Promise<{
   trades?: TradesRemote;
   /** SPEC-021 PRICE-112 (H-1513): the public price document's reader. */
   prices?: { read(): Promise<unknown> };
+  /** SPEC-021 PRICE-145 (H-1765): the stand-in list's reader. */
+  standIns?: { read(): Promise<unknown> };
 }>;
 
 /**
@@ -271,6 +273,12 @@ export class SyncService {
    */
   async readPriceDoc(): Promise<unknown> {
     const reader = (await this.adapters()).prices;
+    return reader ? reader.read() : null;
+  }
+
+  /** SPEC-021 PRICE-145 (H-1765): one read of `prices/standins`, for a signed-in user only; throws when it fails. */
+  async readStandInDoc(): Promise<unknown> {
+    const reader = (await this.adapters()).standIns;
     return reader ? reader.read() : null;
   }
 
@@ -628,6 +636,10 @@ export class SyncService {
    * (100vw - 32px under 600px) keeps it the Sign in dialog's width.
    */
   private async confirmEmail(): Promise<string | undefined> {
+    // H-1505: not inside a route view transition (`/decks?import=1` drops its parameter while the session restores).
+    await routeSettled(this.router);
+    // The user went to another page meanwhile: the link is gone from the address, so there is nothing to finish.
+    if (this.destroyed || !isEmailLinkUrl(location.href)) return undefined;
     const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, dialogConfig('small', { restoreFocus: false }));
     const email = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) focusDocumentStart();

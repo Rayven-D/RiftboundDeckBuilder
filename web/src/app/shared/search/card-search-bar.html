@@ -82,6 +82,41 @@
     <div class="row row--groups" role="group" aria-label="Filters">
       @for (b of buttons(); track b.id) {
         @let n = count(b);
+        @if (b.id === 'more' && price(); as p) {
+          <!-- COLL-142 (H-1733, Brief H-1733 §2): after Keywords, before More; a panel, not a menu (arrow keys move the
+               slider). -->
+          <button
+            #priceOrigin="cdkOverlayOrigin"
+            cdkOverlayOrigin
+            type="button"
+            class="filter-button price-button"
+            [class.filter-button--active]="priceOn()"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="priceOpen()"
+            [disabled]="disabled()"
+            (click)="priceOpen.set(!priceOpen())"
+          >
+            <span>Price@if (priceOn()) {<app-meta-chip class="n" text="1" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, 1 active</span>}</span><app-icon name="expand_more" />
+          </button>
+          <ng-template
+            cdkConnectedOverlay
+            [cdkConnectedOverlayOrigin]="priceOrigin"
+            [cdkConnectedOverlayOpen]="priceOpen()"
+            [cdkConnectedOverlayPositions]="panelPositions"
+            [cdkConnectedOverlayPush]="true"
+            [cdkConnectedOverlayViewportMargin]="8"
+            [cdkConnectedOverlayHasBackdrop]="true"
+            cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+            [cdkConnectedOverlayDisableClose]="true"
+            (attach)="focusPanel()"
+            (backdropClick)="closePrice()"
+            (detach)="priceOpen.set(false)"
+          >
+            <div class="price-panel" role="dialog" aria-label="Price filter" tabindex="-1" (keydown)="onPanelKey($event)">
+              <app-price-filter [range]="p" (rangeChange)="priceChange.emit($event)" />
+            </div>
+          </ng-template>
+        }
         <button
           type="button"
           class="filter-button"

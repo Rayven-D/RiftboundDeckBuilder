@@ -6,7 +6,7 @@
  * unless a test says otherwise. The same rules as pure tests: `src/app/shared/scan/scan-strip.spec.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
 import {
   attachScanLog,
   camState,
@@ -211,9 +211,7 @@ const toggleList = async (page: Page, open: boolean) => {
 /** The sheet's handle dragged down. */
 async function swipeDown(page: Page): Promise<void> {
   // The sync notice of this offline page lies over the handle.
-  const ok = page.getByRole('button', { name: 'OK', exact: true });
-  if (await ok.count()) await ok.click();
-  await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  await dismissNotice(page);
   const handle = (await page.locator('.dialog-sheet-handle').boundingBox())!;
   const x = handle.x + handle.width / 2;
   const y = handle.y + handle.height / 2;
