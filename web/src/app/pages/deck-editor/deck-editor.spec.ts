@@ -406,7 +406,9 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(q(h, 'h1'))).toBe('New deck');
     // H-1829 (DECK-151, DECK-153): New deck opens the guide; the rest of this test is the full editor, one press away.
     expect(q(h, 'app-guide')).not.toBeNull();
-    q(h, 'button.switch-editor')!.click();
+    q(h, 'button.deck-options')!.click();
+    await settle(h);
+    [...document.querySelectorAll<HTMLElement>('[mat-menu-item]')].find((b) => text(b) === 'Full editor')!.click();
     await settle(h);
     expect(url()).toBe('/decks/new?editor=full');
     expect(text(q(h, 'h1'))).toBe('New deck');

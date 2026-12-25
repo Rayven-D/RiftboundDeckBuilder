@@ -19,6 +19,7 @@ import {
   removedCount,
   runeDown,
   runeUp,
+  runesText,
   setChampion,
   setLegend,
 } from './guided-deck';
@@ -147,10 +148,12 @@ export class GuideActions {
     this.host.say(this.line(zone, cardKey));
   }
 
-  /** DECK-161 (d): "Main Deck, 26 of 40. 1 missing." (the missing copies of the card just changed). */
+  /** DECK-162 (c): "Runes, 7 Calm, 5 Mind."; DECK-161 (d): "Main Deck, 26 of 40. 1 missing." (the missing copies of the card just changed). */
   private line(zone: DeckZone, cardKey: string): string {
     const d = this.host.draft();
-    const r = this.host.rules()!.rules;
+    const g = this.host.rules()!;
+    if (zone === 'runes') return `${ZONE_LABEL.runes}, ${runesText(g, d)}.`;
+    const r = g.rules;
     const size: Record<DeckZone, number> = { legend: 1, champion: 1, main: r.mainDeckSize, battlefields: r.battlefieldCount, runes: r.runeDeckSize, sideboard: r.sideboardMax };
     const count = `${ZONE_LABEL[zone]}, ${zone === 'main' ? mainCount(d) : zoneCount(d, zone)} of ${size[zone]}.`;
     const own = this.host.ownership();

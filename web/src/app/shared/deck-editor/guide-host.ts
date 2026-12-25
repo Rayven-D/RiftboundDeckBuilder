@@ -61,6 +61,8 @@ export interface GuideHost {
 /** DECK-160 (c), DECK-165 (e): the switch and each step's search, kept until the guide closes. */
 export class GuideQueries {
   readonly scope = signal<'mine' | 'all'>('mine');
+  /** DECK-169 (c): the panel already opened by itself in this visit to the guide. */
+  panelShown = false;
   readonly steps: Readonly<Record<CardStep, ReturnType<typeof newQuery>>> = {
     legend: newQuery(),
     champion: newQuery(),
@@ -82,6 +84,7 @@ export class GuideQueries {
   reset(): void {
     this.clear(true);
     this.scope.set('mine');
+    this.panelShown = false;
     for (const q of Object.values(this.steps)) q.sort.set('name');
   }
 }

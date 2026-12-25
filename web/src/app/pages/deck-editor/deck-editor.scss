@@ -14,6 +14,63 @@
   white-space: nowrap;
 }
 
+// DECK-171 (H-1829): the guided New deck's name line, projected into app-guide.
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-bottom: var(--space-1);
+
+  .unsaved {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    line-height: 1.2;
+  }
+
+  .deck-options {
+    flex: none;
+    margin-right: calc(-1 * var(--space-2));
+  }
+
+  .open-deck {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.name-main {
+  flex: 1;
+  min-width: 0;
+
+  .name-field {
+    width: 100%;
+  }
+}
+
+.guide-name {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-lg);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skeleton-chain {
+  display: flex;
+  gap: 3px;
+  margin-bottom: var(--space-4);
+
+  span {
+    flex: 1;
+    height: 36px;
+    background: var(--color-surface-raised);
+    clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  }
+}
+
 // H-1829 (DECK-153): the switch between the guide and the full editor, at the right of the name.
 .text-button.switch-editor {
   flex: none;

@@ -1,5 +1,5 @@
 /**
- * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-168 (ACs 71 to 83) and SPEC-014 SEARCH-074
+ * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-172 (ACs 71 to 89) and SPEC-014 SEARCH-074
  * (AC 28), end to end over real tracked stores with the shipped card, ban and format data. The rules themselves are in
  * `shared/deck-editor/guided-deck.spec.ts`; browser Back, real reloads, widths and layout in `e2e/guided-deck-h1829.e2e.ts`.
  */
@@ -149,13 +149,23 @@ const step = (h: H, id: string) => q(h, `button[data-step="${id}"]`)!;
 const current = (h: H) => qa(h, 'button[aria-current="step"]').map((b) => b.dataset['step']);
 const tiles = (h: H) => qa(h, '[data-result]').map((t) => t.dataset['result']!);
 const tile = (h: H, k: string) => q(h, `[data-result="${k}"]`)!;
-const plus = (h: H, k: string) => tile(h, k).querySelector<HTMLElement>('.plus')!;
-const minus = (h: H, k: string) => tile(h, k).querySelector<HTMLElement>('.minus');
+/** The card itself: a press chooses it, adds a copy, or takes a battlefield out. */
+const art = (h: H, k: string) => tile(h, k).querySelector<HTMLElement>('.card')!;
+/** (i), or the count tag. */
+const corner = (h: H, k: string) => tile(h, k).querySelector<HTMLElement>('.corner')!;
+const count = (h: H, k: string) => text(tile(h, k).querySelector('app-count-badge'));
+const facts = (h: H, k: string) => [...tile(h, k).querySelectorAll('.fact')].map(text);
+const panel = (h: H) => q(h, '#guide-panel');
+const inPanel = (h: H, sel: string) => panel(h)!.querySelector<HTMLElement>(sel)!;
 const row = (h: H, zone: string, k: string) => q(h, `[data-row="${zone}|${k}"]`);
+/** The panel under a row of the deck list (DECK-172). */
+const rowPanel = (h: H, sel: string) => q(h, `app-guide-deck-list app-guide-panel ${sel}`)!;
 const lines = (h: H) => qa(h, 'app-guide .line').map(text);
 const reason = (b: HTMLElement) => (b.getAttribute('aria-describedby') ? text(document.getElementById(b.getAttribute('aria-describedby')!)) : null);
 const polite = (h: H) => text(q(h, 'p[role="status"]'));
-const scope = (h: H, label: string) => qa(h, '.switch button').find((b) => text(b) === label)!;
+const mine = (h: H) => q(h, 'button.mine')!;
+const mineOn = (h: H) => mine(h).getAttribute('aria-pressed') === 'true';
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('.mat-mdc-menu-panel [mat-menu-item]')];
 const bar = (h: H) => searchBarIn(q(h, 'app-guide')!);
 const groupIds = (h: H) => bar(h).groups().map((g) => g.id as string);
 const kept = () => sessionStorage.getItem(KEY);
@@ -166,7 +176,18 @@ async function click(h: H, el: HTMLElement | null | undefined): Promise<void> {
   el!.click();
   await settle(h);
 }
-const next = (h: H) => click(h, q(h, '.bar .forward'));
+const next = (h: H) => click(h, q(h, '.forward'));
+/** An entry of Deck options (DECK-171), or of the menu that `button` opens. */
+async function menu(h: H, label: string, button = q(h, 'button.deck-options')): Promise<void> {
+  await click(h, button);
+  await click(h, menuItems().find((b) => text(b) === label));
+}
+async function key(h: H, name: string, at: EventTarget = document.activeElement ?? document.body): Promise<KeyboardEvent> {
+  const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+  at.dispatchEvent(e);
+  await settle(h);
+  return e;
+}
 
 describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   beforeEach(() => sessionStorage.clear());
@@ -175,36 +196,35 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     sessionStorage.clear();
   });
 
-  it('DECK-151 DECK-154 DECK-155 AC 71 /decks/new opens at Legend: "New deck", no Back, no format, steps 2 to 6 and Next off; Next says "Choose a Legend first."', async () => {
+  it('DECK-151 DECK-154 DECK-155 DECK-171 AC 71 AC 88 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 and Next off, with "Choose a Legend first."', async () => {
     const h = await setup('/decks/new');
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
     expect(document.title).toContain('New deck');
-    expect(heading(h)).toMatch(/^Legend/);
+    expect(heading(h)).toBe('Legend, Choose a Legend');
     expect(q(h, 'nav[aria-label="Steps"] ol')).not.toBeNull();
     expect(qa(h, '.step-name').map(text)).toEqual(['Legend', 'Champion', 'Main Deck', 'Battlefields', 'Sideboard', 'Review']);
     expect(current(h)).toEqual(['legend']);
     expect(qa(h, 'button[data-step]').map((b) => b.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', 'true', 'true', 'true']);
-    expect(q(h, '.bar .back')).toBeNull();
-    expect(q(h, '.format-select')).toBeNull();
-    expect(q(h, '.verdict')).toBeNull();
-    expect(q(h, 'button.save')).toBeNull();
-    const forward = q(h, '.bar .forward')!;
-    expect([text(forward), forward.getAttribute('aria-disabled'), forward.classList.contains('button--outlined')]).toEqual(['Next', 'true', true]);
+    expect([reason(step(h, 'legend')), reason(step(h, 'main'))]).toEqual([null, 'Choose a Legend first.']);
+    for (const gone of ['.back-link', '.format-select', '.verdict', 'button.save', 'button.discard', 'button[aria-label="Rename deck"]', 'button.open-deck']) expect(q(h, gone), gone).toBeNull();
+    const forward = q(h, '.forward')!;
+    expect([text(forward), forward.getAttribute('aria-disabled'), forward.classList.contains('button--outlined')]).toEqual(['Next: Champion', 'true', true]);
     await click(h, forward);
     expect(snack()).toBe('Choose a Legend first.');
     await click(h, step(h, 'main'));
     expect(current(h)).toEqual(['legend']);
     expect(text(document.body)).not.toContain('Guided deck');
-    // Every tile is a Legend, with "Choose <name>".
+    expect(text(document.body)).not.toMatch(/press/i); // no explaining sentences (RJ)
+    // Every card is a Legend, with "Choose <name>"; its corner is always (i).
     expect(tiles(h).every((k) => card(k).category === 'legend')).toBe(true);
-    expect(plus(h, AHRI).getAttribute('aria-label')).toBe('Choose Ahri, Nine-Tailed Fox');
+    expect([art(h, AHRI), corner(h, AHRI)].map((b) => b.getAttribute('aria-label'))).toEqual(['Choose Ahri, Nine-Tailed Fox', 'Card details: Ahri, Nine-Tailed Fox']);
   });
 
   it('DECK-153 (a) DECK-155 (c) AC 71 an address with a later step and no Legend opens at Legend, and choosing one jumps nowhere', async () => {
     const h = await setup('/decks/new?step=main');
     expect([url(), current(h)]).toEqual(['/decks/new?step=legend', ['legend']]);
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     expect([url(), current(h)]).toEqual(['/decks/new?step=legend', ['legend']]);
   });
 
@@ -220,87 +240,156 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([url(), current(h)]).toEqual([`${EDIT}?step=main`, ['main']]);
   });
 
-  it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, Save appears, the name follows', async () => {
+  it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows', async () => {
     const h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     expect(url()).toBe('/decks/new?step=legend');
     expect(current(h)).toEqual(['legend']);
     expect(text(q(h, 'h1'))).toBe('Ahri, Nine-Tailed Fox');
     expect(document.title).toContain('Ahri, Nine-Tailed Fox'); // DECK-151
-    expect([text(plus(h, AHRI)), plus(h, AHRI).getAttribute('aria-disabled')]).toEqual(['Chosen', 'true']);
-    expect(text(tile(h, AHRI).querySelector('.in-deck'))).toBe('Chosen');
-    expect(lines(h)).toContain('Runes added: 6 Calm, 6 Mind');
-    expect(text(row(h, 'runes', 'calm rune')!.querySelector('.qty'))).toBe('6');
+    expect(heading(h)).toBe('Legend, Ahri, Nine-Tailed Fox');
+    expect([text(tile(h, AHRI).querySelector('.tag')), art(h, AHRI).getAttribute('aria-pressed')]).toEqual(['Chosen', 'true']);
+    expect(lines(h)).toEqual(["You don't own any legends yet. Showing all."]); // it comes before the runes
+    expect(row(h, 'runes', 'calm rune')!.getAttribute('aria-label')).toBe('Calm Rune, 6 in Runes, 6 missing');
     expect(polite(h)).toBe('Ahri, Nine-Tailed Fox is now the Legend.');
-    expect(q(h, '.actions button.save')).not.toBeNull();
     expect(text(q(h, '.unsaved'))).toBe('Unsaved');
-    expect(q(h, '.bar .forward')!.classList.contains('button--outlined')).toBe(false);
+    expect(q(h, '.forward')!.classList.contains('button--outlined')).toBe(false);
+    expect(step(h, 'champion').classList.contains('tag--next')).toBe(true);
     expect(step(h, 'legend').getAttribute('aria-label')).toBe('Step 1, Legend, complete');
     expect(step(h, 'main').getAttribute('aria-label')).toBe(`Step 3, Main Deck, 0 of ${R.mainDeckSize}`);
-    expect(row(h, 'legend', AHRI)).not.toBeNull();
-    // DECK-163: the Legend's row has no Remove from deck.
-    await click(h, row(h, 'legend', AHRI)!.querySelector<HTMLElement>('.more'));
-    expect(Array.from(document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')).map(text)).toEqual(['Card details']);
+    // DECK-163, DECK-172 (b): the Legend's row only opens Card details.
+    await click(h, row(h, 'legend', AHRI));
+    expect(text(dialog())).toContain('Ahri, Nine-Tailed Fox');
+  });
+
+  it('DECK-154 DECK-157 a press on the chosen card does nothing; with an own Legend the line names the runes', async () => {
+    const h = await setup('/decks/new', { owned: { [AHRI]: 1 } });
+    await click(h, art(h, AHRI));
+    expect(lines(h)).toEqual(['Runes added: 6 Calm, 6 Mind']);
+    const before = kept();
+    await click(h, art(h, AHRI));
+    expect([dialog(), kept(), snack()]).toEqual([null, before, null]);
   });
 
   it('DECK-156 DECK-157 DECK-160 AC 73 SEARCH-074 AC 28 the champion step: only her champion units, own ones first, no search, filters or switch', async () => {
     const champs = fitting('champion');
     const own = champs[champs.length - 1];
     const h = await setup('/decks/new', { owned: { [own]: 2 } });
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     await next(h);
     expect(url()).toBe('/decks/new?step=champion');
     expect(document.activeElement).toBe(q(h, '#guide-heading'));
     expect(tiles(h)).toEqual([own, ...champs.filter((k) => k !== own)]);
     expect(q(h, 'app-card-search')).toBeNull();
-    expect(q(h, '.switch')).toBeNull();
+    expect(q(h, 'button.mine')).toBeNull();
+    expect(heading(h)).toBe('Chosen Champion, Choose a champion');
+    expect(facts(h, own)).toEqual(['Own 2']);
     expect(lines(h)).toContain('Runes added: 6 Calm, 6 Mind');
-    await click(h, plus(h, ALLURING));
+    await click(h, art(h, ALLURING));
     expect(polite(h)).toBe('Ahri, Alluring is now your Chosen Champion.');
     expect(row(h, 'champion', ALLURING)).not.toBeNull();
     expect(step(h, 'main').getAttribute('aria-label')).toBe(`Step 3, Main Deck, 1 of ${R.mainDeckSize}`);
     // DECK-163: another champion, no question; the first one leaves the deck.
     const other = champs.find((k) => k !== ALLURING)!;
-    await click(h, plus(h, other));
+    await click(h, art(h, other));
     expect(dialog()).toBeNull();
     expect([row(h, 'champion', other) !== null, row(h, 'champion', ALLURING), row(h, 'main', ALLURING)]).toEqual([true, null, null]);
   });
 
-  it('DECK-158 DECK-159 AC 75 DECK-168 Main Deck: Add becomes − and + with focus on +, "Max" with its sentence, back to Add at 0', async () => {
+  it('DECK-158 DECK-159 DECK-170 AC 75 AC 85 Main Deck: a press on the card adds a copy; the corner turns from (i) into the count; "Max" at 3 with its sentence', async () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
-    expect(lines(h)).toContain('1 spot is kept for your Chosen Champion.');
-    expect([text(plus(h, a)), plus(h, a).getAttribute('aria-label')]).toEqual([expect.stringContaining('Add'), `Add ${shown(a)} to Main Deck`]);
-    plus(h, a).focus();
-    await click(h, plus(h, a));
-    expect(document.activeElement).toBe(plus(h, a));
-    expect([minus(h, a)!.getAttribute('aria-label'), plus(h, a).getAttribute('aria-label')]).toEqual([`Remove one ${shown(a)}`, `Add one ${shown(a)}`]);
+    await click(h, mine(h)); // off for good: this account owns nothing
+    expect(heading(h)).toBe(`Main Deck, 0 of ${R.mainDeckSize}`);
+    expect(art(h, a).getAttribute('aria-label')).toBe(`Add ${shown(a)} to Main Deck, not owned`);
+    expect([corner(h, a).getAttribute('aria-label'), corner(h, a).getAttribute('aria-expanded')]).toEqual([`Card details: ${shown(a)}`, null]);
+    art(h, a).focus();
+    const same = corner(h, a);
+    await click(h, art(h, a));
+    expect(document.activeElement).toBe(art(h, a));
+    expect(corner(h, a)).toBe(same); // so focus on it stays
+    expect(count(h, a)).toBe('×1');
+    expect(corner(h, a).getAttribute('aria-label')).toBe(`${shown(a)}, 1 in Main Deck. Change number or see details`);
+    expect(art(h, a).getAttribute('aria-label')).toBe(`Add one ${shown(a)}, 1 in deck, not owned, 1 missing`);
     expect(polite(h)).toBe(`Main Deck, 1 of ${R.mainDeckSize}. 1 missing.`);
-    for (let i = 1; i < R.copyLimit!; i++) await click(h, plus(h, a));
-    expect([text(plus(h, a)), plus(h, a).getAttribute('aria-disabled'), reason(plus(h, a))]).toEqual(['Max', 'true', '3 copies is the limit.']);
-    await click(h, plus(h, a));
+    for (let i = 1; i < R.copyLimit!; i++) await click(h, art(h, a));
+    expect([art(h, a).getAttribute('aria-disabled'), reason(art(h, a))]).toEqual(['true', '3 copies is the limit.']);
+    await click(h, art(h, a));
     expect(snack()).toBe('3 copies is the limit.');
-    expect(text(tile(h, a).querySelector('app-count-badge'))).toBe('×3');
+    expect(count(h, a)).toBe('×3');
+    expect([text(inPanel(h, '.plus')), reason(inPanel(h, '.plus'))]).toEqual(['Max', '3 copies is the limit.']);
     // The same limit on + in the deck list.
-    const inList = row(h, 'main', a)!.querySelector<HTMLElement>('.guide-step')!;
-    expect([text(inList), inList.getAttribute('aria-disabled'), reason(inList)]).toEqual(['Max', 'true', '3 copies is the limit.']);
-    await click(h, inList);
-    expect(text(row(h, 'main', a)!.querySelector('.qty'))).toBe('3');
-    for (let i = 0; i < R.copyLimit!; i++) await click(h, minus(h, a));
-    expect([minus(h, a), text(plus(h, a))]).toEqual([null, expect.stringContaining('Add')]);
-    expect(document.activeElement).toBe(plus(h, a));
-    expect(row(h, 'main', a)).toBeNull();
+    await click(h, row(h, 'main', a));
+    expect([text(rowPanel(h, '.plus')), rowPanel(h, '.plus').getAttribute('aria-disabled'), reason(rowPanel(h, '.plus'))]).toEqual(['Max', 'true', '3 copies is the limit.']);
+    await click(h, rowPanel(h, '.plus'));
+    expect(text(row(h, 'main', a)!.querySelector('.qty'))).toBe('×3');
   });
 
-  it('DECK-159 AC 75 a full Main Deck reads "Full" on tiles and in Card details, and "Move to" lists only moves that fit', async () => {
+  it('DECK-169 AC 84 the panel opens by itself on the first copy, stays on other cards and at 0, and only once', async () => {
+    const [a, b] = PLAIN;
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 3 } });
+    await click(h, mine(h));
+    await click(h, art(h, a));
+    expect(panel(h)!.previousElementSibling).toBe(tile(h, a)); // next in Tab order
+    expect([corner(h, a).getAttribute('aria-expanded'), corner(h, a).getAttribute('aria-controls')]).toEqual(['true', 'guide-panel']);
+    expect(inPanel(h, 'app-guide-panel, [role="group"]').getAttribute('aria-label')).toBe(shown(a));
+    expect([text(inPanel(h, '.name')), text(inPanel(h, '.own')), text(inPanel(h, '.qty'))]).toEqual([shown(a), 'Own 3', '1']);
+    expect([...panel(h)!.querySelectorAll('button')].map((x) => x.getAttribute('aria-label') ?? text(x))).toEqual([`Remove one ${shown(a)}`, `Add one ${shown(a)}`, 'Card details']);
+    await click(h, art(h, a));
+    expect(text(inPanel(h, '.qty'))).toBe('2');
+    await click(h, art(h, b));
+    expect([panel(h)!.previousElementSibling, count(h, b)]).toEqual([tile(h, a), '×1']);
+    await click(h, inPanel(h, '.minus'));
+    await click(h, inPanel(h, '.minus'));
+    expect([text(inPanel(h, '.qty')), inPanel(h, '.minus').getAttribute('aria-disabled'), corner(h, a).getAttribute('aria-label')]).toEqual(['0', 'true', `Card details: ${shown(a)}`]);
+    await click(h, inPanel(h, '.minus'));
+    await click(h, inPanel(h, '.plus'));
+    expect(count(h, a)).toBe('×1');
+    await click(h, step(h, 'sideboard'));
+    expect(panel(h)).toBeNull();
+    await click(h, art(h, a));
+    expect([count(h, a), panel(h)]).toEqual(['×1', null]);
+  });
+
+  it('DECK-169 (e), (g) AC 84 closes by its tag, Escape, an empty place, another tag and when its card leaves the list', async () => {
+    const [a, b] = PLAIN;
+    const deck = saved((d) => ({ ...d, main: [a, b].map((k) => ({ cardKey: k, name: card(k).name, qty: 1 })) }));
+    const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 1, [b]: 1 } });
+    expect(panel(h)).toBeNull();
+    await click(h, corner(h, a));
+    expect([panel(h) !== null, document.activeElement]).toEqual([true, corner(h, a)]);
+    await click(h, corner(h, a));
+    expect([panel(h), document.activeElement]).toEqual([null, corner(h, a)]);
+    await click(h, corner(h, a));
+    inPanel(h, '.plus').focus();
+    expect((await key(h, 'Escape')).defaultPrevented).toBe(true);
+    expect([panel(h), document.activeElement]).toEqual([null, corner(h, a)]);
+    await click(h, corner(h, a));
+    await click(h, corner(h, b));
+    expect([qa(h, '.panel-row').length, panel(h)!.previousElementSibling]).toEqual([1, tile(h, b)]);
+    await click(h, inPanel(h, '.name'));
+    expect(panel(h)).not.toBeNull();
+    await click(h, q(h, '.end'));
+    expect(panel(h)).toBeNull();
+    await click(h, corner(h, a));
+    // Card details above the panel take the first Escape.
+    await click(h, inPanel(h, '.details'));
+    await key(h, 'Escape', document.body);
+    expect(panel(h)).not.toBeNull();
+    bar(h).text.set(shown(b));
+    await settle(h);
+    expect(panel(h)).toBeNull();
+  });
+
+  it('DECK-159 AC 75 a full Main Deck reads "Full" in the tools row and in Card details, and "Move to" lists only moves that fit', async () => {
     const deck = saved((d) => fill(champion(d), 'main'));
     const h = await setup(`${EDIT}?step=main`, { decks: [deck] });
-    expect(q(h, '#guide-heading app-meta-chip .t')!.textContent).toBe(`${R.mainDeckSize} / ${R.mainDeckSize}`);
+    expect(heading(h)).toBe(`Main Deck, ${R.mainDeckSize} of ${R.mainDeckSize}, Full`);
     const free = tiles(h).find((k) => !deck.main.some((e) => e.cardKey === k) && PLAIN.includes(k))!;
-    expect([text(plus(h, free)), reason(plus(h, free))]).toEqual(['Full', 'Main Deck is full. Remove a card to add another.']);
-    await click(h, plus(h, free));
-    expect(snack()).toBe('Main Deck is full. Remove a card to add another.');
-    await click(h, tile(h, free).querySelector<HTMLElement>('button.body'));
+    expect([art(h, free).getAttribute('aria-disabled'), reason(art(h, free))]).toEqual(['true', 'Main Deck is full. Remove a card to add another.']);
+    await click(h, art(h, free));
+    expect([snack(), panel(h)]).toEqual(['Main Deck is full. Remove a card to add another.', null]);
+    await click(h, corner(h, free));
     const add = dialogButton('Add to Main Deck');
     expect([add.getAttribute('aria-disabled'), reason(add)]).toEqual(['true', 'Main Deck is full. Remove a card to add another.']);
     add.click();
@@ -313,111 +402,187 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(row(h, 'sideboard', free)).not.toBeNull();
     document.querySelector<HTMLElement>('mat-dialog-container .close-button')!.click();
     await settle(h);
-    await click(h, row(h, 'sideboard', free)!.querySelector<HTMLElement>('.more'));
-    expect(Array.from(document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')).map(text)).toEqual(['Card details', 'Remove from deck']);
+    await click(h, row(h, 'sideboard', free));
+    await click(h, rowPanel(h, '.more'));
+    expect(menuItems().map(text)).toEqual(['Remove from deck']);
   });
 
-  it('DECK-154 DECK-158 (b) DECK-159 AC 75 battlefields: Add and Remove, "Full" at the format’s number', async () => {
+  it('DECK-154 DECK-158 (b) DECK-159 AC 75 battlefields: a press adds, a second takes out, a fourth is refused; always (i), never a panel', async () => {
     const h = await setup(`${EDIT}?step=battlefields`, { decks: [saved((d) => d)] });
-    for (const k of FIELDS.slice(0, R.battlefieldCount)) await click(h, plus(h, k));
-    expect([text(plus(h, FIELDS[0])), plus(h, FIELDS[0]).getAttribute('aria-label')]).toEqual(['Remove', `Remove ${shown(FIELDS[0])}`]);
+    const [first] = FIELDS;
+    expect(art(h, first).getAttribute('aria-label')).toBe(`Add ${shown(first)}`);
+    for (const k of FIELDS.slice(0, R.battlefieldCount)) await click(h, art(h, k));
+    expect([art(h, first).getAttribute('aria-label'), art(h, first).getAttribute('aria-pressed'), text(tile(h, first).querySelector('.tag'))]).toEqual([`Remove ${shown(first)}`, null, 'In deck']);
+    expect([corner(h, first).getAttribute('aria-label'), panel(h)]).toEqual([`Card details: ${shown(first)}`, null]);
     expect(step(h, 'battlefields').getAttribute('aria-label')).toBe('Step 4, Battlefields, complete');
+    expect(heading(h)).toBe('Battlefields, 3 of 3, Full');
     const fourth = FIELDS[R.battlefieldCount];
-    expect(text(plus(h, fourth))).toBe('Full');
-    await click(h, plus(h, fourth));
+    expect(art(h, fourth).getAttribute('aria-disabled')).toBe('true');
+    await click(h, art(h, fourth));
     expect(snack()).toBe('You have 3 battlefields. Remove one to add another.');
-    await click(h, plus(h, FIELDS[0]));
-    expect([row(h, 'battlefields', FIELDS[0]), text(plus(h, fourth))]).toEqual([null, expect.stringContaining('Add')]);
+    await click(h, art(h, first));
+    expect([row(h, 'battlefields', first), art(h, fourth).getAttribute('aria-disabled')]).toEqual([null, null]);
   });
 
-  it('DECK-154 DECK-155 (a) DECK-158 (c) Sideboard: "Optional", Next always filled, its count is its own and "n in deck" the whole deck’s', async () => {
+  it('DECK-154 DECK-155 (a) DECK-158 (c) DECK-170 (d) Sideboard: "Optional", Next always filled, its count is its own and "in deck" the whole deck’s', async () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=sideboard`, { decks: [saved((d) => guideAdd(G, d, card(a), 'main')!)], owned: { [a]: 3 } });
-    expect(heading(h)).toContain('Optional');
-    expect(q(h, '.bar .forward')!.classList.contains('button--outlined')).toBe(false);
-    expect(text(tile(h, a).querySelector('app-count-badge'))).toBe('');
-    await click(h, plus(h, a));
-    expect(text(tile(h, a).querySelector('app-count-badge'))).toBe('×1');
-    expect(text(tile(h, a).querySelector('.own'))).toContain('2 in deck');
+    expect(heading(h)).toBe(`Sideboard, 0 of ${R.sideboardMax}, Optional`);
+    expect(q(h, '.forward')!.classList.contains('button--outlined')).toBe(false);
+    expect([count(h, a), facts(h, a)]).toEqual(['', ['1 in Main Deck', 'Own 3']]);
+    expect(art(h, a).getAttribute('aria-label')).toBe(`Add ${shown(a)} to Sideboard, 1 in deck, own 3`);
+    await click(h, art(h, a));
+    expect(count(h, a)).toBe('×1');
+    expect(art(h, a).getAttribute('aria-label')).toBe(`Add one ${shown(a)}, 2 in deck, own 3`);
   });
 
   it('DECK-160 SEARCH-074 AC 76 AC 28 starts on My cards with Show all cards last; the choice holds for the next steps; no Owned or Ban status filter', async () => {
     const [a, b] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1, [b]: 2, [FIELDS[0]]: 1 } });
-    expect(scope(h, 'My cards').getAttribute('aria-pressed')).toBe('true');
+    expect(mineOn(h)).toBe(true);
     expect(tiles(h).sort()).toEqual([a, b].sort());
     expect(groupIds(h)).toEqual(expect.arrayContaining(['domain', 'cat', 'set']));
     expect(groupIds(h)).not.toContain('owned');
     expect(groupIds(h)).not.toContain('ban');
     expect(bar(h).groups().every((g) => g.options.length > 1)).toBe(true);
-    await click(h, q(h, 'app-editor-search .more'));
-    expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
+    await click(h, qa(h, '.end button').find((x) => text(x) === 'Show all cards'));
+    expect(mineOn(h)).toBe(false);
     expect(tiles(h).length).toBeGreaterThan(2);
-    expect(document.activeElement).toBe(scope(h, 'All cards')); // the pressed button is gone
+    expect(document.activeElement).toBe(mine(h)); // the pressed button is gone
     await click(h, step(h, 'battlefields'));
-    expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
+    expect(mineOn(h)).toBe(false);
     expect(groupIds(h)).toEqual(['set']);
     await click(h, step(h, 'legend'));
     expect(groupIds(h)).toEqual(['domain', 'set']);
     await click(h, step(h, 'battlefields'));
-    await click(h, scope(h, 'My cards'));
+    await click(h, mine(h));
     expect(tiles(h)).toEqual([FIELDS[0]]);
   });
 
-  it('DECK-160 (b) AC 76 an account with no cards: every step opens on All cards with its own line', async () => {
+  it('SEARCH-074 (e) AC 28 no match on My cards offers Show all cards only when all cards have one', async () => {
+    const [a, b] = PLAIN;
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1 } });
+    bar(h).text.set(shown(b));
+    await settle(h);
+    expect(qa(h, 'app-empty-state button').map(text)).toEqual(['Clear search', 'Show all cards']);
+    bar(h).text.set('zzzz');
+    await settle(h);
+    expect(qa(h, 'app-empty-state button').map(text)).toEqual(['Clear search']);
+  });
+
+  it('SEARCH-074 (f), (g) AC 28 phones: search behind its icon; Filter and sort has the sort, applied by Show', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], width: 'phone' });
+    const icon = q(h, '.search-button')!;
+    expect([icon.getAttribute('aria-label'), icon.getAttribute('aria-expanded'), q(h, 'app-card-search input')]).toEqual(['Search', 'false', null]);
+    await click(h, icon);
+    const field = q(h, 'app-card-search input') as HTMLInputElement;
+    expect([icon.getAttribute('aria-expanded'), document.activeElement]).toEqual(['true', field]);
+    await key(h, 'Escape', field);
+    expect([q(h, 'app-card-search input'), document.activeElement]).toEqual([null, icon]);
+    await click(h, q(h, 'button[aria-label="Filter and sort"]'));
+    expect(text(dialog()!.querySelector('h2'))).toBe('Filter and sort');
+    const [name, set] = [...dialog()!.querySelectorAll<HTMLElement>('[aria-labelledby="filters-sheet-sort"] [role="radio"]')];
+    expect([name.getAttribute('aria-checked'), set.getAttribute('aria-checked')]).toEqual(['true', 'false']);
+    set.click();
+    await settle(h);
+    expect(bar(h).sort()).not.toBe('set');
+    [...dialog()!.querySelectorAll<HTMLElement>('button')].find((x) => text(x).startsWith('Show'))!.click();
+    await settle(h);
+    expect(bar(h).sort()).toBe(bar(h).sorts()[1].value);
+  });
+
+  it('DECK-160 (b) AC 76 an account with no cards: every step shows all cards, My cards is off with its own line', async () => {
     const h = await setup('/decks/new');
-    expect(lines(h)).toContain("You don't own any legends yet.");
-    await click(h, plus(h, AHRI));
+    const check = (s: string, line: string) => {
+      expect(lines(h), s).toEqual([line]);
+      expect([mineOn(h), mine(h).getAttribute('aria-disabled'), reason(mine(h))], s).toEqual([false, 'true', line]);
+      expect(tiles(h).length, s).toBeGreaterThan(0);
+    };
+    check('legend', "You don't own any legends yet. Showing all.");
+    await click(h, art(h, AHRI));
     for (const [s, line] of [
-      ['main', "You don't own any cards for this step yet."],
-      ['battlefields', "You don't own any battlefields yet."],
-      ['sideboard', "You don't own any cards for this step yet."],
+      ['main', "You don't own any cards for this step yet. Showing all."],
+      ['battlefields', "You don't own any battlefields yet. Showing all."],
+      ['sideboard', "You don't own any cards for this step yet. Showing all."],
     ]) {
       await click(h, step(h, s));
-      expect(lines(h), s).toContain(line);
-      expect(scope(h, 'All cards').getAttribute('aria-pressed'), s).toBe('true');
-      expect(tiles(h).length, s).toBeGreaterThan(0);
+      check(s, line);
     }
   });
 
-  it('DECK-161 AC 77 DECK-160 (f) the second copy of a card owned once adds "1 missing", also as the phone line, the tile’s name and the polite line; − takes it away', async () => {
+  it('DECK-161 AC 77 DECK-160 (f) the second copy of a card owned once adds "1 missing", also in the names, the panel, the deck row and the polite line; − takes it away', async () => {
     const [a] = PLAIN;
-    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1 }, width: 'phone' });
-    const phoneLine = () => text(tile(h, a).querySelector('.own-phone'));
-    expect(phoneLine()).toBe('Own 1');
-    await click(h, plus(h, a));
-    expect(phoneLine()).toBe('Own 1');
-    await click(h, plus(h, a));
-    expect(phoneLine()).toBe('1 missing');
-    expect(tile(h, a).querySelector('button.body')!.getAttribute('aria-label')).toBe(`${shown(a)}, Own 1, 2 in deck, 1 missing, in deck`);
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1 } });
+    expect(facts(h, a)).toEqual(['Own 1']);
+    await click(h, art(h, a));
+    expect(facts(h, a)).toEqual(['Own 1']);
+    await click(h, art(h, a));
+    expect(facts(h, a)).toEqual(['1 missing', 'Own 1']); // phones show the first
+    expect(art(h, a).getAttribute('aria-label')).toBe(`Add one ${shown(a)}, 2 in deck, own 1, 1 missing`);
+    expect(text(inPanel(h, '.own'))).toBe('Own 1, 1 missing');
+    expect(row(h, 'main', a)!.getAttribute('aria-label')).toBe(`${shown(a)}, 2 in Main Deck, 1 missing`);
     expect(polite(h)).toBe(`Main Deck, 2 of ${R.mainDeckSize}. 1 missing.`);
-    await click(h, minus(h, a));
-    expect(phoneLine()).toBe('Own 1');
+    await click(h, inPanel(h, '.minus'));
+    expect(facts(h, a)).toEqual(['Own 1']);
     expect(polite(h)).toBe(`Main Deck, 1 of ${R.mainDeckSize}.`);
   });
 
-  it('DECK-164 DECK-162 AC 77 AC 78 AC 80 Review: name, "Legal in Standard", Edit per zone, linked runes, Missing; Save is in the bottom bar and writes a manual deck', async () => {
+  it('DECK-172 AC 89 the deck list: a row is one button with one panel under it; at 0 focus goes to the zone; a move and a rune', async () => {
+    const [a, b] = PLAIN;
+    const deck = saved((d) => ({ ...champion(d), main: [a, b].map((k) => ({ cardKey: k, name: card(k).name, qty: 1 })) }));
+    const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 1, [b]: 1 } });
+    expect(qa(h, 'app-guide-deck-list h3').map((x) => x.dataset['zone'])).toEqual(['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard']);
+    await click(h, row(h, 'main', a));
+    expect([row(h, 'main', a)!.getAttribute('aria-expanded'), row(h, 'main', a)!.nextElementSibling!.localName]).toEqual(['true', 'app-guide-panel']);
+    await click(h, row(h, 'main', b));
+    expect([row(h, 'main', a)!.getAttribute('aria-expanded'), qa(h, 'app-guide-deck-list app-guide-panel').length]).toEqual(['false', 1]);
+    await menu(h, 'Move to Sideboard', rowPanel(h, '.more'));
+    expect([row(h, 'main', b), row(h, 'sideboard', b) !== null, document.activeElement]).toEqual([null, true, q(h, 'h3[data-zone="main"]')]);
+    await click(h, row(h, 'main', a));
+    await click(h, rowPanel(h, '.minus'));
+    expect([row(h, 'main', a), document.activeElement]).toEqual([null, q(h, 'h3[data-zone="main"]')]);
+    // DECK-162 (e): − gives the rune to the other; no ⋮.
+    await click(h, row(h, 'runes', 'mind rune'));
+    expect(q(h, 'app-guide-deck-list .more')).toBeNull();
+    await click(h, rowPanel(h, '.minus'));
+    expect(['calm rune', 'mind rune'].map((k) => text(row(h, 'runes', k)!.querySelector('.qty')))).toEqual(['×7', '×5']);
+    expect(polite(h)).toBe('Runes, 7 Calm, 5 Mind.');
+    await key(h, 'Escape', row(h, 'runes', 'mind rune')!);
+    expect([q(h, 'app-guide-deck-list app-guide-panel'), document.activeElement]).toEqual([null, row(h, 'runes', 'mind rune')]);
+    // The champion: Card details and ⋮, no − or +.
+    await click(h, row(h, 'champion', ALLURING));
+    expect([q(h, 'app-guide-deck-list .plus'), rowPanel(h, '.more') !== null]).toEqual([null, true]);
+  });
+
+  it('DECK-164 DECK-162 AC 77 AC 78 AC 80 Review: "Legal in Standard", pictures with counts, linked runes, missing copies; Save writes a manual deck', async () => {
     // One battlefield short, so the deck opens in the guide.
     const deck = saved((d) => fill(finished(d), 'battlefields'));
     const last = deck.battlefields[deck.battlefields.length - 1].cardKey;
     const h = await setup(EDIT, { decks: [{ ...deck, battlefields: deck.battlefields.slice(0, -1) }] });
     expect(current(h)).toEqual(['battlefields']);
-    await click(h, plus(h, last));
+    await click(h, art(h, last));
     // DECK-152 (e): finishing it doesn't leave the guide.
     await click(h, step(h, 'review'));
     expect(text(q(h, '.verdict'))).toBe('Legal in Standard');
     expect(q(h, '#guide-deck-name')).toBeNull(); // a saved deck is renamed on Deck detail
-    expect(q(h, '.actions button.save')).toBeNull();
-    expect(qa(h, '.parts .text-button').map((b) => b.getAttribute('aria-label'))).toEqual(['Edit Legend', 'Edit Chosen Champion', 'Edit Main Deck', 'Edit Battlefields', 'Edit Sideboard']);
+    expect([text(q(h, '#guide-heading')), q(h, '.forward')]).toEqual(['Review', null]);
     const total = 1 + R.mainDeckSize + R.battlefieldCount + R.runeDeckSize;
-    expect(text(q(h, '.missing'))).toContain(`${total} copies`);
+    expect(text(q(h, '.missing'))).toBe(`${total} copies missing`);
+    const part = (id: string) => q(h, `[data-part="${id}"]`)!;
+    expect(['main', 'battlefields', 'sideboard', 'runes'].map((id) => text(part(id).querySelector('h3')))).toEqual(['Main Deck 40 of 40', 'Battlefields 3 of 3', 'Sideboard 0 of 10', 'Runes 12 of 12']);
+    expect([part('main').querySelectorAll('li').length, part('battlefields').querySelectorAll('li').length]).toEqual([deck.main.length, R.battlefieldCount]);
+    expect([part('main').querySelector('app-count-badge') !== null, part('battlefields').querySelector('app-count-badge'), part('main').querySelector('button')]).toEqual([true, null, null]);
     const rune = (k: string) => q(h, `[data-rune="${k}"]`)!;
-    await click(h, rune('calm rune').querySelector<HTMLElement>('button[aria-label^="Add one"]'));
-    expect(['calm rune', 'mind rune'].map((k) => text(rune(k).querySelector('.qty')))).toEqual(['7', '5']);
-    await click(h, qa(h, '.parts .text-button')[3]);
-    expect(url()).toBe(`${EDIT}?step=battlefields`);
-    await click(h, step(h, 'review'));
-    await click(h, q(h, '.bar .save'));
+    const add = rune('calm rune').querySelector<HTMLElement>('button')!;
+    expect([add.getAttribute('aria-label'), rune('calm rune').querySelectorAll('button').length]).toEqual(['Add one Calm Rune, remove one Mind Rune', 1]);
+    await click(h, add);
+    expect(['calm rune', 'mind rune'].map((k) => text(rune(k).querySelector('b')))).toEqual(['7', '5']);
+    expect(polite(h)).toBe('Runes, 7 Calm, 5 Mind.');
+    // DECK-171 (b): Save is here, so not in the menu.
+    await click(h, q(h, 'button.deck-options'));
+    expect(menuItems().map(text)).toEqual(['Full editor', 'Discard']);
+    await key(h, 'Escape', menuItems()[0]);
+    await click(h, q(h, 'app-guide-review .save'));
     expect(url()).toBe(`/decks/${ID}`);
     expect(snack()).toBe('Deck saved.');
     const now = (await stores.raw.decks.get(ID))!;
@@ -427,7 +592,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-164 DECK-165 AC 81 a new deck: the typed name, nothing missing hides Missing, problems show only on Review, an unfinished deck saves with no question', async () => {
     const h = await setup('/decks/new', { owned: { [AHRI]: 1, 'calm rune': 6, 'mind rune': 6 } });
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     await click(h, step(h, 'review'));
     expect(q(h, '.verdict')!.textContent).toContain('Not legal in Standard');
     expect(qa(h, '.problems li').length).toBeGreaterThan(0);
@@ -445,7 +610,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     name.value = 'Fox fire';
     name.dispatchEvent(new Event('change'));
     await settle(h);
-    await click(h, q(h, '.bar .save'));
+    await click(h, q(h, 'app-guide-review .save'));
     expect(dialog()).toBeNull();
     const [deck] = await stores.raw.decks.list();
     expect(deck).toMatchObject({ name: 'Fox fire', sourceFormat: 'manual', format: 'standard' });
@@ -457,7 +622,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const out = setLegend(G, deck, card(BODY_ORDER), REAL);
     const n = out.cards + 1;
     const h = await setup(`${EDIT}?step=legend`, { decks: [deck] });
-    await click(h, plus(h, BODY_ORDER));
+    await click(h, art(h, BODY_ORDER));
     expect(text(dialog()!.querySelector('h2'))).toBe(`Change Legend to ${shown(BODY_ORDER)}?`);
     expect(text(dialog()!.querySelector('.confirm-body'))).toBe(`${n} cards don't fit and will be removed.`);
     dialogButton('Cancel').click();
@@ -467,7 +632,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     bar(h).text.set(shown(BODY_ORDER));
     await settle(h);
     expect(tiles(h)).toEqual([BODY_ORDER]);
-    await click(h, plus(h, BODY_ORDER));
+    await click(h, art(h, BODY_ORDER));
     dialogButton('Change Legend').click();
     await settle(h);
     expect(qa(h, '[data-row^="main|"]')).toHaveLength(out.deck.main.length);
@@ -488,7 +653,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-163 AC 79 with only a champion and runes to lose there is no question, only "Choose a new Chosen Champion."', async () => {
     const h = await setup(`${EDIT}?step=legend`, { decks: [saved(champion)] });
-    await click(h, plus(h, BODY_ORDER));
+    await click(h, art(h, BODY_ORDER));
     expect(dialog()).toBeNull();
     expect(snack()).toBe('Choose a new Chosen Champion.');
     expect(qa(h, '[data-row^="champion|"]')).toEqual([]);
@@ -521,10 +686,9 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-153 (b), (c), (d) AC 81 Full editor and Back to steps keep every change and the step; Back to steps goes while the draft has something the guide doesn’t allow', async () => {
     const h = await setup(EDIT, { decks: [saved((d) => fill(champion(d), 'main'))] });
-    await click(h, plus(h, FIELDS[0]));
+    await click(h, art(h, FIELDS[0]));
     const button = () => q(h, 'button.switch-editor');
-    expect(text(button())).toBe('Full editor');
-    await click(h, button());
+    await menu(h, 'Full editor');
     expect(url()).toBe(`${EDIT}?editor=full`);
     expect(q(h, 'app-guide')).toBeNull();
     expect(row(h, 'battlefields', FIELDS[0])).not.toBeNull();
@@ -535,6 +699,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await click(h, qa(h, '[data-row^="main|"] button[aria-label^="Remove one"]')[0]);
     await click(h, button());
     expect(url()).toBe(`${EDIT}?step=battlefields`);
+    expect(document.activeElement).toBe(q(h, 'button.deck-options'));
     expect(row(h, 'battlefields', FIELDS[0])).not.toBeNull();
   });
 
@@ -557,7 +722,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     let finish!: () => void;
     trackRouteTransition(new Promise<void>((done) => (finish = done)));
     const [a, b] = PLAIN;
-    for (const k of [a, b]) tile(h, k).querySelector<HTMLElement>('button.body')!.click();
+    for (const k of [a, b]) corner(h, k).click();
     await tick(h);
     expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(0);
     finish();
@@ -572,16 +737,17 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const gone = deck.main.find((e) => !kept.has(e.cardKey))!;
     const h = await setup(`${EDIT}?step=legend`, { decks: [deck] });
     const asked = () => Number(/\d+/.exec(text(dialog()!.querySelector('.confirm-body')))![0]);
-    await click(h, plus(h, BODY_ORDER));
+    await click(h, art(h, BODY_ORDER));
     const n = asked();
     dialogButton('Cancel').click();
     await settle(h);
+    await click(h, row(h, 'main', gone.cardKey));
     let finish!: () => void;
     trackRouteTransition(new Promise<void>((done) => (finish = done)));
-    plus(h, BODY_ORDER).click();
+    art(h, BODY_ORDER).click();
     await tick(h);
     expect(dialog()).toBeNull();
-    [...row(h, 'main', gone.cardKey)!.querySelectorAll('button')].find((x) => /^Remove /.test(x.getAttribute('aria-label') ?? ''))!.click();
+    rowPanel(h, '.minus').click();
     await tick(h);
     finish();
     await tick(h);
@@ -590,7 +756,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-165 (b) two leaves while a step change still runs ask once', async () => {
     const h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     let finish!: () => void;
     trackRouteTransition(new Promise<void>((done) => (finish = done)));
     const router = TestBed.inject(Router);
@@ -610,14 +776,14 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-120 a change taken back while a leave waits for a step change: no question, the page is left', async () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => fill(d, 'main', 1))] });
     const k = saved((d) => fill(d, 'main', 1)).main[0].cardKey;
-    const press = (label: RegExp) => [...row(h, 'main', k)!.querySelectorAll('button')].find((x) => label.test(x.getAttribute('aria-label') ?? ''))!.click();
-    press(/^Remove /);
+    await click(h, row(h, 'main', k));
+    rowPanel(h, '.minus').click();
     await tick(h);
     let finish!: () => void;
     trackRouteTransition(new Promise<void>((done) => (finish = done)));
     void TestBed.inject(Router).navigateByUrl('/decks');
     await tick(h);
-    press(/^Add one /);
+    rowPanel(h, '.plus').click();
     await tick(h);
     finish();
     await tick(h);
@@ -629,12 +795,14 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-094 DECK-155 (f) Save on a page left while it waits for a step change opens no question', async () => {
     const deck = saved((d) => fill(d, 'main', 1));
     const h = await setup(`${EDIT}?step=main`, { decks: [deck] });
-    [...row(h, 'main', deck.main[0].cardKey)!.querySelectorAll('button')].find((x) => /^Remove /.test(x.getAttribute('aria-label') ?? ''))!.click();
+    await click(h, row(h, 'main', deck.main[0].cardKey));
+    rowPanel(h, '.minus').click();
     await tick(h);
     await stores.raw.decks.put({ ...deck, updatedAt: '2026-12-21T10:00:00.000Z' }); // changed in another tab
+    await click(h, q(h, 'button.deck-options'));
     let finish!: () => void;
     trackRouteTransition(new Promise<void>((done) => (finish = done)));
-    q(h, 'button.save')!.click();
+    menuItems().find((b) => text(b) === 'Save')!.click();
     await tick(h);
     expect(dialog()).toBeNull();
     h.fixture.destroy();
@@ -645,18 +813,20 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-165 AC 81 a step change never asks; Discard asks, goes to Decks and leaves nothing in session storage', async () => {
     const h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     for (const s of ['champion', 'main', 'legend']) await click(h, step(h, s));
     expect(dialog()).toBeNull();
     expect(kept()).not.toBeNull();
-    q(h, 'button.discard')!.click();
+    await click(h, q(h, 'button.deck-options'));
+    menuItems().find((b) => text(b) === 'Discard')!.click();
     await tick(h);
     expect(text(dialog()!.querySelector('h2'))).toBe('Discard changes?');
     dialogButton('Keep editing').click();
     await tick(h);
     await settle(h);
     expect([kept() !== null, q(h, 'app-guide') !== null]).toEqual([true, true]);
-    q(h, 'button.discard')!.click();
+    await click(h, q(h, 'button.deck-options'));
+    menuItems().find((b) => text(b) === 'Discard')!.click();
     await tick(h);
     dialogButton('Discard changes').click();
     await tick(h);
@@ -671,7 +841,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     await click(h, step(h, 'battlefields'));
     expect(bar(h).text()).toBe('');
-    await click(h, q(h, 'button.switch-editor'));
+    await menu(h, 'Full editor');
     await click(h, q(h, 'button.switch-editor'));
     await click(h, step(h, 'main'));
     expect(bar(h).text()).toBe(shown(PLAIN[0]));
@@ -679,26 +849,26 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-166 AC 82 a reload brings the cards, the typed name and the step back with "Earlier deck kept."; the line goes with the first change', async () => {
     let h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     await click(h, step(h, 'main'));
-    await click(h, plus(h, PLAIN[0]));
-    await click(h, q(h, 'button[aria-label="Rename deck"]'));
+    await click(h, art(h, PLAIN[0]));
+    await menu(h, 'Rename deck');
     const field = q(h, '#deck-name-field') as HTMLInputElement;
     field.value = 'Storm';
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await settle(h);
     expect(kept()).toContain('Storm');
     h = await setup(url()); // a new app with the same session storage
-    expect([text(q(h, 'h1')), current(h)]).toEqual(['Storm', ['main']]);
+    expect([text(q(h, 'h1')), q(h, 'h1')!.title, current(h)]).toEqual(['Storm', 'Storm', ['main']]);
     expect(row(h, 'main', PLAIN[0])).not.toBeNull();
     expect(text(q(h, 'app-guide .line'))).toBe('Earlier deck kept. Start over');
-    await click(h, plus(h, PLAIN[1]));
+    await click(h, art(h, PLAIN[1]));
     expect(lines(h).join()).not.toContain('Earlier deck kept.');
   });
 
   it('DECK-166 (b) AC 82 with no step in the address a kept draft opens at its first unfinished step; the line goes with the first step; Start over asks, then an empty deck at Legend', async () => {
     let h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     h = await setup('/decks/new');
     expect(current(h)).toEqual(['champion']);
     expect(lines(h).join()).toContain('Earlier deck kept.');
@@ -721,19 +891,19 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(text(q(h, '.kept'))).toBe('Earlier deck kept. Start over');
     sessionStorage.clear();
     h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
-    await click(h, plus(h, PLAIN[0]));
+    await click(h, art(h, PLAIN[0]));
     expect(kept()).toBeNull();
   });
 
   it('DECK-166 (c) AC 82 SYNC-091 a new deck still on screen after another tab switched account or signed out is kept for nobody', async () => {
     const h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     const log = TestBed.inject(AppStores).account.log;
     for (const uid of ['u2', null]) {
       sessionStorage.clear(); // what the app-wide guard does (kept-draft-guard)
       await log.save({ ...emptySyncLog(), uid, sessionExpected: uid !== null });
       await click(h, step(h, 'main'));
-      await click(h, plus(h, PLAIN[uid ? 0 : 1]));
+      await click(h, art(h, PLAIN[uid ? 0 : 1]));
       expect(row(h, 'main', PLAIN[uid ? 0 : 1])).not.toBeNull();
       expect(Object.keys(sessionStorage)).toEqual([]);
     }
@@ -768,7 +938,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-167 card data not loaded: "Card data not loaded." with Try again, steps off, the kept draft stays and comes back', async () => {
     let h = await setup('/decks/new');
-    await click(h, plus(h, AHRI));
+    await click(h, art(h, AHRI));
     const before = kept();
     let on = false;
     h = await setup('/decks/new?step=legend', { catalog: () => on });
@@ -782,25 +952,65 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-167 AC 83 an unreadable collection: all cards, no switch, no ownership text, no missing', async () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], unreadable: true });
-    expect(q(h, '.switch')).toBeNull();
+    expect(q(h, 'button.mine')).toBeNull();
     expect(tiles(h).length).toBeGreaterThan(2);
-    await click(h, plus(h, PLAIN[0]));
-    expect(text(tile(h, PLAIN[0]).querySelector('.own'))).toBe('');
-    expect(tile(h, PLAIN[0]).querySelector('.own-phone')).toBeNull();
+    await click(h, art(h, PLAIN[0]));
+    expect(facts(h, PLAIN[0])).toEqual([]);
+    expect(art(h, PLAIN[0]).getAttribute('aria-label')).toBe(`Add one ${shown(PLAIN[0])}, 1 in deck`);
+    expect(panel(h)!.querySelector('.own')).toBeNull();
     expect(text(q(h, 'app-guide'))).not.toContain('Not owned');
     await click(h, step(h, 'review'));
     expect(q(h, '.missing')).toBeNull();
   });
 
-  it('DECK-155 (g) DECK-159 on a phone the deck opens from the bottom bar with all six zones, and its + stops at the same limit', async () => {
+  it('DECK-155 (g) DECK-159 DECK-172 AC 89 on a phone the deck opens from the name line with all six zones; its + stops at the same limit; Escape closes its panel first', async () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => ({ ...d, main: [{ cardKey: a, name: card(a).name, qty: 3 }] }))], width: 'phone' });
     expect(q(h, 'aside')).toBeNull();
-    const deck = q(h, '.bar .deck')!;
-    expect(text(deck)).toContain('Deck');
+    const deck = q(h, 'button.open-deck')!;
+    expect([text(deck), deck.getAttribute('aria-label')]).toEqual([`Deck ${1 + 3 + R.runeDeckSize}`, `Deck, ${1 + 3 + R.runeDeckSize} cards`]);
     await click(h, deck);
     expect(Array.from(dialog()!.querySelectorAll('.zone')).map((z) => z.getAttribute('aria-label'))).toEqual(['Legend', 'Chosen Champion', 'Main Deck', 'Battlefields', 'Runes', 'Sideboard']);
-    const add = dialog()!.querySelector<HTMLElement>(`[data-row="main|${a}"] .guide-step`)!;
+    const line = dialog()!.querySelector<HTMLElement>(`[data-row="main|${a}"]`)!;
+    await click(h, line);
+    const add = dialog()!.querySelector<HTMLElement>('app-guide-panel .plus')!;
     expect([add.getAttribute('aria-disabled'), reason(add)]).toEqual(['true', '3 copies is the limit.']);
+    await key(h, 'Escape', add);
+    expect([dialog()!.querySelector('app-guide-panel'), document.activeElement]).toEqual([null, line]);
+    await key(h, 'Escape', line);
+    expect(dialog()).toBeNull();
+  });
+
+  it('DECK-171 AC 88 Deck options: its entries by deck and step; Rename keeps with Enter, cancels with Escape, focus back on ⋮; Start over asks', async () => {
+    const h = await setup('/decks/new');
+    const entries = async () => {
+      await click(h, q(h, 'button.deck-options'));
+      const all = menuItems().map(text);
+      await key(h, 'Escape', menuItems()[0]);
+      return all;
+    };
+    expect(await entries()).toEqual(['Rename deck', 'Full editor', 'Discard']);
+    await click(h, art(h, AHRI));
+    expect(await entries()).toEqual(['Rename deck', 'Full editor', 'Save', 'Start over', 'Discard']);
+    for (const [name, end, now] of [
+      ['Fox fire', 'Enter', 'Fox fire'],
+      ['Other', 'Escape', 'Fox fire'],
+    ]) {
+      await menu(h, 'Rename deck');
+      const field = q(h, '#deck-name-field') as HTMLInputElement;
+      expect(document.activeElement).toBe(field);
+      field.value = name;
+      await key(h, end, field);
+      expect([text(q(h, 'h1')), document.activeElement]).toEqual([now, q(h, 'button.deck-options')]);
+    }
+    await click(h, step(h, 'review'));
+    expect(await entries()).toEqual(['Rename deck', 'Full editor', 'Start over', 'Discard']);
+    await menu(h, 'Start over');
+    dialogButton('Discard changes').click();
+    await settle(h);
+    expect([text(q(h, 'h1')), current(h)]).toEqual(['New deck', ['legend']]);
+    const old = await setup(EDIT, { decks: [saved(champion)] });
+    await click(old, q(old, 'button.deck-options'));
+    expect(menuItems().map(text)).toEqual(['Full editor', 'Save', 'Discard']);
   });
 });

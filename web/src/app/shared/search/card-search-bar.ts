@@ -14,6 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition } from '@angular/cdk/overlay';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -41,7 +42,7 @@ import {
   toggleValue,
 } from './card-search';
 import { SearchButton, buttonCount, searchButtons } from './search-sections';
-import { CardFiltersSheetData, CardFiltersSheetResult, openFiltersSheet } from './card-filters-sheet';
+import { CardFiltersSheetData, CardFiltersSheetResult, FILTER_AND_SORT, openFiltersSheet } from './card-filters-sheet';
 
 export interface SearchSort {
   readonly value: string;
@@ -92,10 +93,12 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
     MatOption,
     CdkConnectedOverlay,
     CdkOverlayOrigin,
+    NgTemplateOutlet,
     PriceFilterBody,
   ],
   templateUrl: './card-search-bar.html',
   styleUrl: './card-search-bar.scss',
+  host: { '[class.tools]': 'tools()' },
 })
 export class CardSearchBar {
   private readonly dialog = inject(MatDialog);
@@ -114,6 +117,12 @@ export class CardSearchBar {
   readonly disabled = input(false);
   /** At 40rem and below: Filters button, sheet and icon Sort (SEARCH-053). */
   readonly phone = input(false);
+  /**
+   * SPEC-014 SEARCH-074 (H-1829): the guided New deck's layout. One row, not sticky, with the host's heading
+   * (`searchLead`) and switch (`searchSwitch`), the field behind an icon on phones, and one Filter and sort button for
+   * the sheet (a dialog above phones) with the sort in it.
+   */
+  readonly tools = input(false);
   /** The bar is stuck under the header (its bottom border fades in). */
   readonly stuck = input(false);
   /** Results for a filter set with the current text: the sheet's "Show n cards" (SEARCH-053). */
@@ -154,7 +163,7 @@ export class CardSearchBar {
   protected readonly panelPositions = PANEL_POSITIONS;
   protected readonly activeFilters = computed(() => this.chips().length);
   protected readonly filtersLabel = computed(() =>
-    this.activeFilters() > 0 ? `Filters, ${this.activeFilters()} active` : 'Filters',
+    `${this.tools() ? FILTER_AND_SORT : 'Filters'}${this.activeFilters() > 0 ? `, ${this.activeFilters()} active` : ''}`,
   );
   protected readonly domainModes = DOMAIN_MODES;
   /** SEARCH-056 (d): a chip shows a swatch only for a domain that has a colour. */
@@ -168,6 +177,10 @@ export class CardSearchBar {
   protected readonly kwFilter = signal('');
 
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  /** SEARCH-074 (f), phones: the field shows while it was opened or has text. */
+  private readonly opened = signal(false);
+  protected readonly fieldOpen = computed(() => this.opened() || this.draft() !== '');
+  protected readonly searching = computed(() => this.draft().trim() !== '' || this.activeFilters() > 0);
   private sheetOpen = false;
   private destroyed = false;
 
@@ -242,10 +255,13 @@ export class CardSearchBar {
     clearTimeout(this.debounce);
     this.draft.set('');
     this.text.set('');
-    if (focus) this.focus();
+    if (!focus) return;
+    this.opened.set(true); // an emptied field stays while it is used
+    this.focus();
   }
 
   protected onInput(value: string): void {
+    this.opened.set(true);
     this.draft.set(value);
     clearTimeout(this.debounce);
     this.debounce = setTimeout(() => this.text.set(value), DEBOUNCE_MS);
@@ -256,7 +272,17 @@ export class CardSearchBar {
     if (e.key !== 'Escape') return;
     e.preventDefault();
     if (this.draft()) this.clear();
+    else if (this.tools() && this.phone()) this.toggleField();
     else this.field()?.nativeElement.blur();
+  }
+
+  /** SEARCH-074 (f): the icon opens the field with the cursor in it; an empty field closes, with focus on the icon. */
+  protected toggleField(): void {
+    const close = this.opened() && this.draft() === '';
+    this.opened.set(!close);
+    afterNextRender(() => (close ? this.host.querySelector<HTMLElement>('.search-button') : this.field()?.nativeElement)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   // ---------------------------------------------------------------- menus (desktop, applied at once)
@@ -346,7 +372,7 @@ export class CardSearchBar {
       () => {
         const chips = this.host.querySelectorAll<HTMLElement>('.chip');
         const next = chips.item(Math.min(index, chips.length - 1));
-        (next ?? this.host.querySelector<HTMLElement>('.clear-all') ?? this.field()?.nativeElement)?.focus();
+        (next ?? this.host.querySelector<HTMLElement>('.clear-all') ?? this.field()?.nativeElement ?? this.host.querySelector<HTMLElement>('.filters-button'))?.focus();
       },
       { injector: this.injector },
     );
@@ -356,7 +382,8 @@ export class CardSearchBar {
   clearAll(): void {
     this.filters.set(emptyFilters());
     this.cleared.emit();
-    afterNextRender(() => this.focus(), { injector: this.injector });
+    // With the field behind its icon, the chips' own button is the nearest one left.
+    afterNextRender(() => (this.field()?.nativeElement ?? this.host.querySelector<HTMLElement>('.filters-button'))?.focus(), { injector: this.injector });
   }
 
   // ---------------------------------------------------------------- phone sheet (SEARCH-053)
@@ -368,9 +395,10 @@ export class CardSearchBar {
       filters: this.filters(),
       count: this.countMatches(),
       price: this.price(),
+      ...(this.tools() && { sort: { options: this.sorts(), value: this.sort() } }),
     };
     const opener = this.host.querySelector<HTMLElement>('.filters-button');
-    const ref = openFiltersSheet(this.dialog, data);
+    const ref = openFiltersSheet(this.dialog, data, this.phone() || !this.tools());
     this.sheetOpen = true;
     ref.afterClosed().subscribe((result) => {
       this.sheetOpen = false;
@@ -383,6 +411,7 @@ export class CardSearchBar {
 
   private apply(result: CardFiltersSheetResult): void {
     this.filters.set(result.filters);
+    if (result.sort !== undefined) this.sort.set(result.sort);
     if (result.cleared) this.cleared.emit();
     if (result.price) this.priceChange.emit(result.price);
   }

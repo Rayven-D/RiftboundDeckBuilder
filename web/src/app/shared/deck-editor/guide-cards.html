@@ -1,0 +1,94 @@
+@let c = ctx();
+<ng-template #head>
+  @let h = heading();
+  <h2 id="guide-heading" tabindex="-1">
+    <span class="title" [class.title--plain]="h.plain">{{ h.title }}@if (h.value) {<span class="visually-hidden sr-comma">, </span>}</span>@if (h.value) {<span class="value">{{ h.value }}</span>}@if (h.note) {<span class="visually-hidden sr-comma">, </span><span class="note">{{ h.note }}</span>}
+  </h2>
+</ng-template>
+
+@if (c.step === 'champion') {
+  <div class="plain-tools"><ng-container *ngTemplateOutlet="head" /></div>
+} @else {
+  <app-card-search
+    [tools]="true"
+    [text]="c.text()"
+    (textChange)="c.text.set($event)"
+    [filters]="c.filters()"
+    (filtersChange)="c.filters.set($event)"
+    [groups]="c.groups()"
+    [sorts]="sorts"
+    [sort]="c.sort()"
+    (sortChange)="c.sort.set($event)"
+    [phone]="c.phone()"
+    [countMatches]="c.countMatches()"
+    [countText]="c.countText()"
+    countId="editor-search-count"
+  >
+    <div searchLead class="lead"><ng-container *ngTemplateOutlet="head" /></div>
+    @if (c.mine(); as m) {
+      <button
+        searchSwitch
+        type="button"
+        class="mine"
+        [attr.aria-pressed]="m.on"
+        [attr.aria-disabled]="m.off ? 'true' : null"
+        [attr.aria-describedby]="m.off && status() ? statusId : null"
+        (click)="m.off || c.setMine(!m.on)"
+      >
+        <span class="pill"><span class="box">@if (m.on) {<app-icon name="check" />}</span>My cards</span>
+      </button>
+    }
+  </app-card-search>
+}
+
+@if (status(); as s) {
+  <p class="line"><span [id]="statusId">{{ s.text }}</span>@if (s.startOver) { <button type="button" class="text-button" (click)="startOver.emit()">Start over</button>}</p>
+}
+
+@if (shown().length === 0) {
+  @if (filtering() || c.text().trim()) {
+    <app-empty-state [heading]="filtering() ? noMatchFilters : 'No cards match “' + c.text().trim() + '”.'">
+      @if (filtering()) {
+        <button type="button" class="button button--outlined" (click)="c.filters.set(clear())">Clear all</button>
+      } @else {
+        <button type="button" class="button" (click)="c.text.set('')">Clear search</button>
+      }
+      @if (c.allWouldMatch()) {
+        <button type="button" class="button button--outlined" (click)="showAll()">Show all cards</button>
+      }
+    </app-empty-state>
+  } @else {
+    <app-empty-state heading="No cards for this step." />
+  }
+} @else {
+  <button type="button" class="skip" (click)="skip()">Skip to Next</button>
+  <ul
+    class="cards"
+    [class.cards--two]="c.step === 'legend' || c.step === 'champion'"
+    [class.cards--fields]="c.step === 'battlefields'"
+    role="list"
+    [attr.aria-label]="c.label"
+    [attr.aria-describedby]="c.step === 'champion' ? null : 'editor-search-count'"
+  >
+    @for (r of shown(); track r.cardKey) {
+      <li [attr.data-result]="r.cardKey">
+        <app-guide-card [card]="r" [panelId]="open() === r.cardKey ? panelId : null" (press)="press(r)" (corner)="corner(r)" />
+      </li>
+      @if (open() === r.cardKey) {
+        <!-- DECK-169 (a): right after its card in the list, so it follows it in Tab order; the grid puts it under the row. -->
+        <li class="panel-row" [id]="panelId" [style.--point.px]="point()">
+          <app-guide-panel [name]="r.name" [titled]="true" [ownership]="r.ownership" [count]="r.count" [block]="r.block" (inc)="c.inc(r.cardKey)" (dec)="c.dec(r.cardKey)" (details)="c.details(r.cardKey)" />
+        </li>
+      }
+    }
+  </ul>
+}
+
+<div class="end">
+  @if (c.cards().length > limit()) {
+    <button type="button" class="button button--outlined" (click)="more()">Show more cards</button>
+  } @else if (shown().length > 0 && c.mine()?.on) {
+    <button type="button" class="text-button" (click)="showAll()">Show all cards</button>
+  }
+  <button #forward type="button" class="button forward" [class.button--outlined]="!complete()" [attr.aria-disabled]="canNext() ? null : 'true'" (click)="next.emit()">{{ nextLabel() }}</button>
+</div>

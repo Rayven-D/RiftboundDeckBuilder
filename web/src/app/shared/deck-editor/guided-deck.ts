@@ -13,7 +13,7 @@ import { evaluateLegality, legalityCatalog, supportedFormat } from '../../core/l
 import { fits, isChampionUnit } from '../../core/legality/rules';
 import type { DeckRules, LegalityCardView, LegalityData } from '../../core/legality/types';
 import type { FormatId } from '../storage/records';
-import { addToZone, copiesInDeck, entryOf, moveCard, ownershipText, removeEntry, setQty, totalCopies, zoneCount, type DraftZones } from './editor-draft';
+import { addToZone, copiesInDeck, entryOf, moveCard, removeEntry, setQty, totalCopies, zoneCount, type DraftZones } from './editor-draft';
 
 // ---------------------------------------------------------------- steps (DECK-153, DECK-154)
 
@@ -31,6 +31,7 @@ export const isGuideStep = (v: string | null | undefined): v is GuideStep => (GU
 export const stepOpen = (step: GuideStep, draft: DraftZones): boolean => step === 'legend' || draft.legend !== null;
 
 export const GUIDE_TEXT = {
+  choose: { legend: 'Choose a Legend', champion: 'Choose a champion' },
   chooseLegend: 'Choose a Legend first.',
   chooseChampion: 'Choose a new Chosen Champion.',
   nowChampion: (name: string) => `${name} is now your Chosen Champion.`,
@@ -274,8 +275,9 @@ export function runeDown(g: GuideRules, d: UserDeck, cardKey: CardKey, catalog: 
 }
 
 /** "6 Calm, 6 Mind"; null when the rune deck is not full (DECK-162 (b)). */
-export function runesLine(g: GuideRules, d: DraftZones): string | null {
-  if (zoneCount(d, 'runes') < g.rules.runeDeckSize) return null;
+export const runesLine = (g: GuideRules, d: DraftZones): string | null => (zoneCount(d, 'runes') < g.rules.runeDeckSize ? null : runesText(g, d));
+
+export function runesText(g: GuideRules, d: DraftZones): string {
   return d.runes.map((e) => `${e.qty} ${domainDisplayName(g.cards[e.cardKey]?.domains?.[0] ?? e.name)}`).join(', ');
 }
 
@@ -357,12 +359,4 @@ export const missingOf = (inDeck: number, free: number): number => Math.max(0, i
 export function missingInDeck(d: DraftZones, free: (cardKey: CardKey) => number): number {
   const keys = new Set(ZONE_ORDER.flatMap((z) => zoneEntries(d as UserDeck, z).map((e) => e.cardKey)));
   return [...keys].reduce((n, k) => n + missingOf(copiesInDeck(d, k), free(k)), 0);
-}
-
-/** DECK-160 (e), DECK-161 (a): the DECK-125 parts, then "2 in deck" also for a card not owned, then "1 missing". */
-export function guideOwnership(owned: number, inDeck: number, free: number): readonly string[] {
-  const missing = missingOf(inDeck, free);
-  const parts = [...ownershipText(owned, inDeck, free)];
-  if (owned <= 0 && inDeck > 0) parts.push(`${inDeck} in deck`);
-  return missing > 0 ? [...parts, GUIDE_TEXT.missing(missing)] : parts;
 }

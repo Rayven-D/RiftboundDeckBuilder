@@ -14,22 +14,6 @@ export const EDITOR_SORTS: readonly SearchSort[] = [
 /** How many result tiles render before "Show more cards" (the whole catalog is about 1,200 cards). */
 export const RESULT_PAGE = 60;
 
-/** SPEC-014 SEARCH-074 (H-1829): what the search area shows differently in one step of the guided New deck. */
-export interface GuideSearch {
-  /** false = no search box, filters or sort (Chosen Champion). */
-  readonly bar: boolean;
-  /** Phones: two tiles across instead of three. */
-  readonly wide: boolean;
-  /** The list's name for screen readers. */
-  readonly label: string;
-  /** On My cards: the button after the last tile that shows all cards (DECK-160 (d)). */
-  readonly showAll: Signal<boolean>;
-  /** On My cards with no match: all cards would have one (SEARCH-074 (e)). */
-  readonly allWouldMatch: Signal<boolean>;
-  all(): void;
-  dec(cardKey: string): void;
-}
-
 /**
  * The editor's search state and results, owned by the editor page so the query survives the phone sheet closing and
  * reopening (SEARCH-072) and the tablet tab switch.
@@ -46,8 +30,6 @@ export interface EditorSearchContext {
   /** Card data is not loaded (Brief H-706 B10). */
   readonly catalogMissing: Signal<boolean>;
   add(cardKey: string): void;
-  /** The guided New deck's differences (SEARCH-074); absent = the full editor. */
-  readonly guide?: GuideSearch;
   details(cardKey: string): void;
   retry(): void;
 }
@@ -68,7 +50,6 @@ export interface EditorSearchContext {
         <button type="button" class="button button--outlined" (click)="c.retry()">Try again</button>
       </div>
     } @else {
-      @if (c.guide?.bar ?? true) {
       <app-card-search
         #bar
         [text]="c.text()"
@@ -84,40 +65,29 @@ export interface EditorSearchContext {
         [countText]="c.countText()"
         countId="editor-search-count"
       />
-      }
       @if (c.results().length === 0) {
         @if (filtering()) {
           <app-empty-state [heading]="noMatchFilters">
             <button type="button" class="button button--outlined" (click)="c.filters.set(clear())">Clear all</button>
-            @if (c.guide?.allWouldMatch?.()) {
-              <button type="button" class="button button--outlined" (click)="c.guide!.all()">{{ showAll }}</button>
-            }
           </app-empty-state>
         } @else if (c.text().trim()) {
           <app-empty-state [heading]="'No cards match “' + c.text().trim() + '”.'">
             <button type="button" class="button" (click)="c.text.set('')">Clear search</button>
-            @if (c.guide?.allWouldMatch?.()) {
-              <button type="button" class="button button--outlined" (click)="c.guide!.all()">{{ showAll }}</button>
-            }
           </app-empty-state>
-        } @else if (c.guide) {
-          <app-empty-state heading="No cards for this step." />
         }
       } @else {
         @if (showSkip()) {
-          <button type="button" class="skip" (click)="skip.emit()">{{ c.guide ? 'Skip to Next' : 'Skip to deck' }}</button>
+          <button type="button" class="skip" (click)="skip.emit()">Skip to deck</button>
         }
-        <ul class="results" role="list" [class.results--wide]="c.guide?.wide" [attr.aria-label]="c.guide?.label ?? 'Cards to add'" [attr.aria-describedby]="(c.guide?.bar ?? true) ? 'editor-search-count' : null">
+        <ul class="results" role="list" aria-label="Cards to add" aria-describedby="editor-search-count">
           @for (r of shown(); track r.cardKey) {
             <li [attr.data-result]="r.cardKey">
-              <app-editor-result [result]="r" (add)="c.add(r.cardKey)" (dec)="c.guide?.dec(r.cardKey)" (details)="c.details(r.cardKey)" />
+              <app-editor-result [result]="r" (add)="c.add(r.cardKey)" (details)="c.details(r.cardKey)" />
             </li>
           }
         </ul>
         @if (c.results().length > limit()) {
           <button type="button" class="button button--outlined more" (click)="more()">Show more cards</button>
-        } @else if (c.guide?.showAll?.()) {
-          <button type="button" class="button button--outlined more" (click)="c.guide!.all()">{{ showAll }}</button>
         }
       }
     }
@@ -158,11 +128,6 @@ export interface EditorSearchContext {
       .results {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: var(--space-2);
-      }
-      /* DECK-160 (f): Legend, Chosen Champion and Battlefields two across, with the name. */
-      .results--wide {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--space-4) var(--space-3);
       }
     }
     .skip {
@@ -209,7 +174,6 @@ export class EditorSearch {
   protected readonly text = EDITOR_TEXT;
   protected readonly sorts = EDITOR_SORTS;
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
-  protected readonly showAll = 'Show all cards';
   protected readonly limit = signal(RESULT_PAGE);
   protected readonly shown = computed(() => this.ctx().results().slice(0, this.limit()));
   /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */

@@ -22,6 +22,8 @@ import {
   PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatIconButton } from '@angular/material/button';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
@@ -175,7 +177,7 @@ function localToday(): string {
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [BackLink, GuideView, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection, PriceAttribution],
+  imports: [BackLink, GuideView, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption, DeckStatsSection, PriceAttribution],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -408,7 +410,9 @@ export class DeckEditor {
     return !g || guideAllows(g, this.draft());
   });
   protected readonly guided = computed(() => this.guideDeck() && this.editorParam() !== 'full' && this.guideFits());
-  /** DECK-153 (c), (d): Full editor in the guide; Back to steps in the full editor. */
+  /** DECK-167: which skeleton shows: a new deck, or an address with a step, is the guide's. */
+  protected readonly guideLoading = computed(() => this.editorParam() !== 'full' && (this.isNew() || isGuideStep(this.stepParam())));
+  /** DECK-153 (d): Back to steps in the full editor. */
   protected readonly canSwitch = computed(() => this.guideDeck() && this.guideFits());
   /** The step when the address has none that can show: Legend, or the first unfinished one (DECK-151, DECK-152). */
   private readonly openStep = signal<GuideStep>('legend');
@@ -755,7 +759,7 @@ export class DeckEditor {
     this.moveOn(this.switchEditor());
   }
 
-  /** DECK-153 (c), (d): the other view with the same draft; focus stays on the button that switches back. */
+  /** DECK-153 (c), (d): the other view with the same draft; focus goes to what switches back. */
   private async switchEditor(): Promise<void> {
     const full = this.guided();
     if (full) {
@@ -764,7 +768,7 @@ export class DeckEditor {
       if (this.destroyed) return;
     }
     await this.navigate(full ? { editor: 'full' } : { step: this.leftStep && stepOpen(this.leftStep, this.draft()) ? this.leftStep : this.defaultStep() }).then((ok) => {
-      if (ok && !this.destroyed) this.focusAfter('.switch-editor');
+      if (ok && !this.destroyed) this.focusAfter(full ? '.switch-editor' : '.deck-options');
     });
   }
 
@@ -909,13 +913,11 @@ export class DeckEditor {
   }
 
   protected onRenameKey(e: KeyboardEvent, value: string): void {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      this.commitRename(value);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      this.renaming.set(false);
-    }
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    if (e.key === 'Enter') this.commitRename(value);
+    else this.renaming.set(false);
+    if (this.guided()) this.focusAfter('.deck-options'); // DECK-171 (c)
   }
 
   // ---------------------------------------------------------------- problems (DECK-117)

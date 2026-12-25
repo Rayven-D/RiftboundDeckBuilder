@@ -21,7 +21,6 @@ import {
   guideAllows,
   guideMove,
   guideMoves,
-  guideOwnership,
   guideRemove,
   guideRules,
   isGuideStep,
@@ -390,12 +389,7 @@ describe('Guided deck: which one opens (DECK-152, DECK-153, DECK-154)', () => {
 });
 
 describe('Guided deck: missing copies (DECK-161)', () => {
-  it('DECK-161 (a), (b) AC 77 "n missing" from the first copy with no free copy, never below 0', () => {
-    expect(guideOwnership(1, 1, 1)).toEqual(['Own 1', '1 in deck']);
-    expect(guideOwnership(1, 2, 1)).toEqual(['Own 1', '2 in deck', '1 missing']);
-    expect(guideOwnership(0, 0, 0)).toEqual(['Not owned']);
-    expect(guideOwnership(0, 1, 0)).toEqual(['Not owned', '1 in deck', '1 missing']);
-    expect(guideOwnership(3, 2, 1)).toEqual(['Own 3', '2 in deck', '1 free', '1 missing']);
+  it('DECK-161 (b) AC 77 missing = copies in the deck minus the free ones, never below 0', () => {
     expect([missingOf(0, 2), missingOf(3, 1)]).toEqual([0, 2]);
   });
 

@@ -6,24 +6,11 @@ import type { DeckCard, DeckZone } from '../../core/decks';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
 import { Icon } from '../icon';
 import { LIMITS } from '../storage/records';
-import type { AddBlock } from './guided-deck';
 
 export interface RowMove {
   readonly to: DeckZone;
   readonly count: number | 'all';
 }
-
-/** SPEC-006 DECK-159, DECK-163 (H-1829): a row's limits in the guided New deck. */
-export interface GuideRow {
-  /** Why + adds no more; null = it does. */
-  readonly block: AddBlock | null;
-  /** The zones "Move 1 to" lists (`moves` are the ones for all copies). */
-  readonly moveOne: readonly DeckZone[];
-  /** false: no Remove from deck (the Legend is changed by choosing another). */
-  readonly removable: boolean;
-}
-
-let nextReason = 0;
 
 /**
  * `app-editor-row` (Brief H-706 B3; SPEC-006 DECK-115, DECK-116, DECK-126): one draft entry in the deck panel, full
@@ -32,7 +19,6 @@ let nextReason = 0;
  */
 @Component({
   selector: 'app-editor-row',
-  host: { '[class.counted]': '!slot()' },
   imports: [Icon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, MatDivider],
   template: `
     @let e = entry();
@@ -51,30 +37,9 @@ let nextReason = 0;
           <app-icon [name]="e.qty <= 1 ? 'delete' : 'remove'" />
         </button>
         <span class="qty">{{ e.qty }}</span>
-        @if (guide(); as g) {
-          <!-- DECK-159: one button that stays focusable at a limit, with the reason as its description. -->
-          @if (g.block; as b) {
-            <span hidden [id]="reasonId">{{ b.text }}</span>
-          }
-          <button
-            type="button"
-            class="guide-step"
-            [attr.aria-label]="'Add one ' + e.name"
-            [attr.aria-disabled]="g.block ? 'true' : null"
-            [attr.aria-describedby]="g.block ? reasonId : null"
-            (click)="inc.emit()"
-          >
-            @if (g.block; as b) {
-              {{ b.word }}
-            } @else {
-              <app-icon name="add" />
-            }
-          </button>
-        } @else {
-          <button matIconButton type="button" class="step" [attr.aria-label]="'Add one ' + e.name" [disabled]="e.qty >= max" (click)="inc.emit()">
-            <app-icon name="add" />
-          </button>
-        }
+        <button matIconButton type="button" class="step" [attr.aria-label]="'Add one ' + e.name" [disabled]="e.qty >= max" (click)="inc.emit()">
+          <app-icon name="add" />
+        </button>
       </span>
     }
     <button matIconButton type="button" class="more" [attr.aria-label]="'More actions for ' + e.name" [matMenuTriggerFor]="menu">
@@ -85,17 +50,15 @@ let nextReason = 0;
         <button mat-menu-item type="button" (click)="move.emit({ to: z, count: 'all' })">Move to {{ label[z] }}</button>
       }
       @if (e.qty > 1) {
-        @for (z of guide()?.moveOne ?? moves(); track z) {
+        @for (z of moves(); track z) {
           <button mat-menu-item type="button" (click)="move.emit({ to: z, count: 1 })">Move 1 to {{ label[z] }}</button>
         }
       }
-      @if (moves().length > 0 || (e.qty > 1 && guide()?.moveOne?.length)) {
+      @if (moves().length > 0) {
         <mat-divider />
       }
       <button mat-menu-item type="button" (click)="details.emit()">Card details</button>
-      @if (guide()?.removable ?? true) {
-        <button mat-menu-item type="button" class="danger" (click)="remove.emit()">Remove from deck</button>
-      }
+      <button mat-menu-item type="button" class="danger" (click)="remove.emit()">Remove from deck</button>
     </mat-menu>
   `,
   styles: `
@@ -163,15 +126,12 @@ let nextReason = 0;
       color: var(--color-text-muted);
       overflow: hidden;
     }
-    /* Two lines, so names that start the same can be told apart. */
     .name {
-      display: -webkit-box;
       overflow: hidden;
       font-size: var(--font-size-sm);
       font-weight: 600;
-      line-height: 1.3;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .stepper {
       display: inline-flex;
@@ -190,47 +150,6 @@ let nextReason = 0;
       height: 44px;
       padding: 10px;
     }
-    .guide-step {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: inherit;
-      font: inherit;
-      font-size: 24px;
-      cursor: pointer;
-    }
-    .guide-step:hover {
-      background: var(--color-surface-raised);
-    }
-    .guide-step[aria-disabled='true'] {
-      background: none;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-xs);
-      font-weight: 600;
-      cursor: default;
-    }
-    /* On the narrowest phones the name has its own line, with the count and the menu below it. */
-    @media (max-width: 22.5rem) {
-      :host(.counted) {
-        flex-wrap: wrap;
-        row-gap: 0;
-      }
-      :host(.counted) .open {
-        flex: 1 0 100%;
-      }
-      .stepper {
-        margin-left: calc(32px + var(--space-2)); /* under the name */
-      }
-      :host(.counted) .more {
-        margin-left: auto;
-      }
-    }
     .danger {
       color: var(--color-danger);
     }
@@ -242,15 +161,12 @@ export class EditorRow {
   readonly imageUrl = input<string | null>(null);
   /** DECK-114: the other zones the card may go to. */
   readonly moves = input<readonly DeckZone[]>([]);
-  /** The guided New deck's limits; null = the full editor. */
-  readonly guide = input<GuideRow | null>(null);
   readonly inc = output<void>();
   readonly dec = output<void>();
   readonly remove = output<void>();
   readonly move = output<RowMove>();
   readonly details = output<void>();
 
-  protected readonly reasonId = `row-reason-${++nextReason}`;
   protected readonly label = ZONE_LABEL;
   protected readonly max = LIMITS.maxDeckQty;
   /** DECK-115: Legend and Chosen Champion have no stepper. */

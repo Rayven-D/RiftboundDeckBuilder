@@ -1,20 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { displayName, domainDisplayName } from '../../core/cards/display-names';
-import { ZONE_ORDER, type DeckZone } from '../../core/decks';
+import { displayName } from '../../core/cards/display-names';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
-import { zoneTarget } from '../deck-detail/format-legality';
+import { KEYWORD_FILLS } from '../card-text/keyword-colors';
 import { Icon } from '../icon';
-import { MetaChip } from '../meta-chip';
 import { PriceAttribution } from '../prices/card-price';
 import { type CardFilters, type CardSearchInput, type SearchItem, buildGroups, cardCountLine, catalogItems, hasFilters, matchItems } from '../search/card-search';
-import { DomainSwatch } from '../search/domain-swatch';
-import { LIMITS } from '../storage/records';
-import { EDITOR_TEXT, copiesInDeck, entryOf, totalCopies, zoneCount } from './editor-draft';
+import { stuckUnderHeader } from '../search/sticky-bar';
+import { EDITOR_TEXT, copiesInDeck, entryOf } from './editor-draft';
 import { EDITOR_LEGALITY_TEXT } from './editor-legality';
-import type { EditorResultView, GuideTile } from './editor-result';
-import { EditorSearch, type EditorSearchContext } from './editor-search';
 import { sortEditorItems } from './editor-sort';
 import {
   GUIDE_STEPS,
@@ -23,21 +18,20 @@ import {
   type GuideStep,
   addBlock,
   fitsZone,
-  guideOwnership,
-  mainCount,
-  missingInDeck,
   missingOf,
   runesLine,
-  runesOf,
   stepCount,
   stepOpen,
 } from './guided-deck';
-import { GuideActions } from './guide-actions';
+import { GuideActions, shownName } from './guide-actions';
+import type { GuideCardView, GuideFact } from './guide-card';
+import { GUIDE_STATUS_ID, GuideCards, type GuideCardsContext, type GuideHeading, type GuideStatus } from './guide-cards';
 import { GuideDeckList, openGuideDeck } from './guide-deck-list';
 import type { GuideHost } from './guide-host';
+import { GuideReview } from './guide-review';
 
 const CARD_STEPS = GUIDE_STEPS.filter((s): s is CardStep => s !== 'review');
-/** The short names of the step row; everywhere else a step has its zone's usual name. */
+/** The short names of the chain; everywhere else a step has its zone's usual name. */
 const STEP_NAME: Readonly<Record<GuideStep, string>> = {
   legend: 'Legend',
   champion: 'Champion',
@@ -51,25 +45,27 @@ const STEP_GROUPS: Readonly<Record<CardStep, readonly string[] | null>> = { lege
 const LEFT_OUT: readonly string[] = ['owned', 'ban'];
 /** DECK-160 (b). */
 const NONE_OWNED: Readonly<Record<CardStep, string>> = {
-  legend: "You don't own any legends yet.",
+  legend: "You don't own any legends yet. Showing all.",
   champion: '',
-  main: "You don't own any cards for this step yet.",
-  battlefields: "You don't own any battlefields yet.",
-  sideboard: "You don't own any cards for this step yet.",
+  main: "You don't own any cards for this step yet. Showing all.",
+  battlefields: "You don't own any battlefields yet. Showing all.",
+  sideboard: "You don't own any cards for this step yet. Showing all.",
 };
 
 const nameOf = (step: GuideStep) => (step === 'review' ? STEP_NAME.review : ZONE_LABEL[step]);
 
 /**
- * `app-guide` (SPEC-006 P2 DECK-151 to DECK-168, SPEC-014 SEARCH-074; Brief H-1829): the guided New deck's six steps, the
- * bottom bar, the deck so far and Review. The deck editor page is its host: the draft, Save, the leave guard and the
- * name row are there and shared with the full editor. The search and tiles are the editor's (`app-editor-search`).
+ * `app-guide` (SPEC-006 P2 DECK-151 to DECK-172, SPEC-014 SEARCH-074; Brief H-1829 "Second look (A)"): the guided New
+ * deck: the chain of six steps, the step itself (`app-guide-cards` or `app-guide-review`) and the deck so far. The deck
+ * editor page is its host: the draft, Save, the leave guard and the name line (projected here, so it can stand above
+ * the deck list on a desktop) are there and shared with the full editor.
  */
 @Component({
   selector: 'app-guide',
-  imports: [DomainSwatch, EditorSearch, GuideDeckList, Icon, MetaChip, PriceAttribution],
+  imports: [GuideCards, GuideDeckList, GuideReview, Icon, PriceAttribution],
   templateUrl: './guide-view.html',
   styleUrl: './guide-view.scss',
+  host: { '[style.--tag-green]': 'tagGreen' },
 })
 export class GuideView implements OnInit {
   readonly host = input.required<GuideHost>();
@@ -77,15 +73,17 @@ export class GuideView implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
-  private readonly forward = viewChild<ElementRef<HTMLElement>>('forward');
+  private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
 
   protected actions!: GuideActions;
   protected readonly text = GUIDE_TEXT;
   protected readonly noCatalog = EDITOR_TEXT.noCatalog;
   protected readonly noRules = EDITOR_LEGALITY_TEXT.notLoaded;
-  protected readonly zoneLabel = ZONE_LABEL;
-  protected readonly maxName = LIMITS.maxDeckName;
+  protected readonly statusId = GUIDE_STATUS_ID;
+  /** The keyword tags' green, in both themes; the count tag (COLL-125) has the same. */
+  protected readonly tagGreen = KEYWORD_FILLS.timing;
+  /** The chain is stuck under the app header. */
+  protected readonly stuck = stuckUnderHeader(this.sentinel);
   /** The way the last step change went, for the step's slide; null = none yet. */
   protected readonly turn = signal<'next' | 'back' | null>(null);
 
@@ -96,47 +94,58 @@ export class GuideView implements OnInit {
   });
   protected readonly ready = computed(() => this.host().rules() !== null);
 
-  // ---------------------------------------------------------------- the step row and the heading
+  // ---------------------------------------------------------------- the chain and the tools row (DECK-154)
 
   protected readonly steps = computed(() => {
     const h = this.host();
     const g = h.rules();
     const d = h.draft();
+    const at = GUIDE_STEPS.indexOf(h.step());
+    const ready = this.complete();
     return GUIDE_STEPS.map((id, i) => {
       const n = g && id !== 'review' ? stepCount(g, d, id) : null;
-      // An empty Sideboard is never unfinished, but it has nothing to tick off yet (the brief's drawings).
+      // An empty Sideboard is never unfinished, but it has nothing to tick off yet.
       const done = !!n?.complete && n.count > 0;
       const state = !n ? '' : done && id !== 'sideboard' ? ', complete' : `, ${n.count} of ${n.target}`;
-      return { id, number: i + 1, name: STEP_NAME[id], done, off: !g || !stepOpen(id, d), current: id === h.step(), label: `Step ${i + 1}, ${nameOf(id)}${state}` };
+      const off = !g || !stepOpen(id, d);
+      const current = i === at;
+      const look = off ? 'off' : current ? 'current' : done ? 'done' : ready && i === at + 1 ? 'next' : 'todo';
+      return { id, number: i + 1, name: STEP_NAME[id], done, off, current, look, label: `Step ${i + 1}, ${nameOf(id)}${state}` };
     });
   });
 
-  protected readonly title = computed(() => {
-    const h = this.host();
-    const g = h.rules();
-    const step = this.cardStep();
-    return { name: nameOf(this.step()), count: g && step ? this.count(step) : null };
-  });
-
-  /** "25 / 40"; "1" for the Legend and Chosen Champion, as in the editor (DECK-117). */
-  private count(zone: DeckZone): string {
-    const h = this.host();
-    const n = zone === 'main' ? mainCount(h.draft()) : zoneCount(h.draft(), zone);
-    const target = zoneTarget(h.rules()?.rules ?? null, zone);
-    return target ? `${n} / ${target}` : `${n}`;
-  }
-
-  /** The muted line under the heading (DECK-158 (a), DECK-162 (b)). */
-  protected readonly line = computed(() => {
+  protected readonly heading = computed((): GuideHeading => {
     const h = this.host();
     const g = h.rules();
     const d = h.draft();
-    if (!g || !d.legend) return null;
-    if (this.step() === 'legend' || this.step() === 'champion') {
-      const runes = runesLine(g, d);
-      return runes ? `Runes added: ${runes}` : null;
+    const step = this.step();
+    const title = nameOf(step);
+    if (!g || step === 'review') return { title, value: null, note: null, plain: false };
+    if (step === 'legend' || step === 'champion') {
+      const e = d[step];
+      return { title, value: e ? shownName(h.catalog()?.cards[e.cardKey], e.name) : GUIDE_TEXT.choose[step], note: null, plain: !e };
     }
-    return this.step() === 'main' && !d.champion ? GUIDE_TEXT.championSpot : null;
+    const n = stepCount(g, d, step);
+    return { title, value: `${n.count} of ${n.target}`, note: n.count >= n.target ? 'Full' : step === 'sideboard' ? 'Optional' : null, plain: false };
+  });
+
+  /** The one line under the tools row; the first that applies (DECK-154). */
+  protected readonly status = computed((): GuideStatus | null => {
+    const h = this.host();
+    const g = h.rules();
+    const d = h.draft();
+    const step = this.cardStep();
+    const say = (text: string | null) => (text ? { text, startOver: false } : null);
+    if (h.kept()) return { text: GUIDE_TEXT.kept, startOver: true };
+    if (!g || !step) return null;
+    const { all, mine } = this.sources[step];
+    if (step !== 'champion' && mine()?.length === 0 && all().length > 0) return say(NONE_OWNED[step]);
+    if (!d.legend) return null;
+    if (step === 'legend' || step === 'champion') {
+      const runes = runesLine(g, d);
+      return say(runes && `Runes added: ${runes}`);
+    }
+    return say(step === 'main' && !d.champion ? GUIDE_TEXT.championSpot : null);
   });
 
   // ---------------------------------------------------------------- cards of a step (DECK-156, DECK-160, SEARCH-074)
@@ -148,7 +157,7 @@ export class GuideView implements OnInit {
   });
 
   private readonly sources = Object.fromEntries(CARD_STEPS.map((s) => [s, this.source(s)])) as Record<CardStep, ReturnType<GuideView['source']>>;
-  protected readonly contexts = Object.fromEntries(CARD_STEPS.map((s) => [s, this.context(s)])) as Record<CardStep, EditorSearchContext>;
+  protected readonly contexts = Object.fromEntries(CARD_STEPS.map((s) => [s, this.context(s)])) as Record<CardStep, GuideCardsContext>;
 
   /** The step's cards: all that fit, the user's own, and which of the two show. */
   private source(step: CardStep) {
@@ -177,7 +186,7 @@ export class GuideView implements OnInit {
     return { all, mine, scope, shown, input, groups };
   }
 
-  private context(step: CardStep): EditorSearchContext {
+  private context(step: CardStep): GuideCardsContext {
     const src = this.sources[step];
     const q = computed(() => this.host().queries.steps[step]);
     const match = (items: readonly SearchItem[], filters: CardFilters) => {
@@ -197,8 +206,10 @@ export class GuideView implements OnInit {
       const mine = new Set((src.mine() ?? []).map((i) => i.id)); // DECK-157: the user's own first
       return [...sorted.filter((i) => mine.has(i.id)), ...sorted.filter((i) => !mine.has(i.id))];
     });
-    const results = computed(() => matched().map((i) => this.tile(step, i)));
+    const cards = computed(() => matched().map((i) => this.card(step, i)));
     return {
+      step,
+      label: `Cards for ${ZONE_LABEL[step]}`,
       // Signals of the step's own query (DECK-165 (e)); read through, since the host is an input.
       get text() {
         return q().text;
@@ -214,99 +225,99 @@ export class GuideView implements OnInit {
         const items = src.shown();
         return (f: CardFilters) => match(items, f).length;
       }),
-      results,
-      countText: computed(() => cardCountLine(results().length, src.shown().length, hasFilters(q().filters()) || q().text().trim() !== '')),
+      cards,
+      countText: computed(() => cardCountLine(cards().length, src.shown().length, hasFilters(q().filters()) || q().text().trim() !== '')),
       phone: computed(() => this.host().phone()),
-      catalogMissing: computed(() => false), // the guide has its own banner (DECK-167)
-      add: (k) => this.add(step, k),
+      mine: computed(() => {
+        const own = step === 'champion' ? null : src.mine();
+        return own && { on: src.scope() === 'mine', off: own.length === 0 };
+      }),
+      allWouldMatch: computed(() => src.scope() === 'mine' && match(src.all(), q().filters()).length > 0),
+      setMine: (on) => this.host().queries.scope.set(on ? 'mine' : 'all'),
+      press: (c) => this.press(step, c),
+      inc: (k) => this.actions.inc(step, k),
+      dec: (k) => this.actions.dec(step, k),
       details: (k) => void this.actions.details(k),
-      retry: () => this.host().retryCatalog(),
-      guide: {
-        bar: step !== 'champion',
-        wide: step === 'legend' || step === 'champion' || step === 'battlefields',
-        label: `Cards for ${ZONE_LABEL[step]}`,
-        showAll: computed(() => src.scope() === 'mine'),
-        allWouldMatch: computed(() => src.scope() === 'mine' && match(src.all(), q().filters()).length > 0),
-        all: () => this.showAll(),
-        dec: (k) => this.actions.dec(step, k),
+      firstPanel: () => {
+        const queries = this.host().queries;
+        const first = !queries.panelShown;
+        queries.panelShown = true;
+        return first;
       },
     };
   }
 
-  /** DECK-160 (d): the pressed Show all cards goes away; focus moves to All cards, above the new list. */
-  private showAll(): void {
-    this.host().queries.scope.set('all');
-    afterNextRender(() => this.doc.querySelector<HTMLElement>('app-guide .switch [aria-pressed="true"]')?.focus(), { injector: this.injector });
-  }
-
-  private tile(step: CardStep, { card, id }: SearchItem): EditorResultView {
+  private card(step: CardStep, { card, id }: SearchItem): GuideCardView {
     const h = this.host();
     const g = h.rules()!;
     const d = h.draft();
     const own = h.ownership();
     const name = displayName(card);
+    const zone = ZONE_LABEL[step];
+    const mode = step === 'legend' || step === 'champion' ? 'choose' : step === 'battlefields' ? 'toggle' : 'count';
+    const here = entryOf(d, step, id)?.qty ?? 0;
+    const on = mode !== 'count' && here > 0;
+    const count = mode === 'count' ? here : 0;
     const inDeck = copiesInDeck(d, id);
-    const held = entryOf(d, step, id);
-    const ownership = own ? guideOwnership(own.owned(id), inDeck, own.free(id)) : [];
+    const owned = own?.owned(id) ?? 0;
     const missing = own ? missingOf(inDeck, own.free(id)) : 0;
-    const mode = step === 'legend' || step === 'champion' ? 'choose' : step === 'battlefields' ? 'toggle' : 'split';
-    const on = mode !== 'split' && held !== null;
-    const guide: GuideTile = {
-      mode,
-      on,
-      count: mode === 'split' ? (held?.qty ?? 0) : 0,
-      block: on || mode === 'choose' ? null : addBlock(g, d, id, step),
-      banSoon: g.banSoon(id),
-      phoneLine: own ? (missing > 0 ? GUIDE_TEXT.missing(missing) : ownership[0]) : null,
-      named: mode !== 'split',
-    };
+    const ownText = owned > 0 ? `Own ${owned}` : 'Not owned';
+
+    const facts: GuideFact[] = [];
+    if (missing > 0) facts.push({ text: GUIDE_TEXT.missing(missing), kind: 'missing' });
+    if (mode === 'count') {
+      const other = step === 'main' ? 'sideboard' : 'main';
+      const there = entryOf(d, other, id)?.qty ?? 0;
+      if (there > 0) facts.push({ text: `${there} in ${ZONE_LABEL[other]}`, kind: 'place' });
+      if (d.champion?.cardKey === id) facts.push({ text: 'Champion', kind: 'place' });
+    }
+    if (own) facts.push({ text: ownText, kind: 'owned' });
+
+    const verb = mode === 'choose' ? `Choose ${name}` : mode === 'toggle' ? `${on ? 'Remove' : 'Add'} ${name}` : count > 0 ? `Add one ${name}` : `Add ${name} to ${zone}`;
+    const said = [verb];
+    if (mode === 'count') {
+      if (inDeck > 0) said.push(`${inDeck} in deck`);
+      if (own) said.push(ownText.toLowerCase());
+      if (missing > 0) said.push(GUIDE_TEXT.missing(missing));
+    }
+    const free = own?.free(id) ?? 0;
     return {
       cardKey: id,
       name,
       imageUrl: h.catalog()?.printings[card.defaultPrintingId]?.art.thumbnailUrl ?? null,
-      landscape: card.category === 'battlefield',
-      inDeck,
-      ownership,
-      addLabel: `Add ${name} to ${ZONE_LABEL[step]}`,
-      banned: null,
-      guide,
+      wide: step === 'battlefields',
+      mode,
+      on,
+      count,
+      block: on || mode === 'choose' ? null : addBlock(g, d, id, step),
+      banSoon: g.banSoon(id),
+      label: said.join(', '),
+      cornerLabel: count > 0 ? `${name}, ${count} in ${zone}. Change number or see details` : `Card details: ${name}`,
+      facts,
+      ownership: own && [ownText, ...(owned > 0 && free !== owned ? [`${free} free`] : []), ...(missing > 0 ? [GUIDE_TEXT.missing(missing)] : [])].join(', '),
     };
   }
 
-  /** The switch My cards | All cards, and the line when none of the user's cards fit (DECK-160). */
-  protected readonly switcher = computed(() => {
-    const step = this.cardStep();
-    if (!step || step === 'champion' || !this.ready()) return null;
-    const { all, mine, scope } = this.sources[step];
-    const own = mine();
-    return own === null ? null : { scope: scope(), none: own.length === 0 && all().length > 0 ? NONE_OWNED[step] : null };
-  });
-
-  private add(step: CardStep, cardKey: string): void {
+  private press(step: CardStep, { cardKey, on }: GuideCardView): void {
     if (step === 'legend') void this.actions.chooseLegend(cardKey);
     else if (step === 'champion') this.actions.chooseChampion(cardKey);
+    else if (step === 'battlefields' && on) this.actions.dec(step, cardKey);
     else this.actions.inc(step, cardKey);
   }
 
-  // ---------------------------------------------------------------- the bottom bar
+  // ---------------------------------------------------------------- Next, and the deck on phones and tablets (DECK-155)
 
-  protected readonly total = computed(() => {
-    const n = totalCopies(this.host().draft());
-    return `${n} ${n === 1 ? 'card' : 'cards'}`;
-  });
   protected readonly canNext = computed(() => this.ready() && this.host().draft().legend !== null);
   protected readonly complete = computed(() => {
     const g = this.host().rules();
     const step = this.cardStep();
     return !!g && !!step && stepCount(g, this.host().draft(), step).complete;
   });
+  private readonly following = computed((): GuideStep => GUIDE_STEPS[GUIDE_STEPS.indexOf(this.step()) + 1] ?? 'review');
+  protected readonly nextLabel = computed(() => `Next: ${STEP_NAME[this.following()]}`);
 
   protected next(): void {
-    this.open(GUIDE_STEPS[GUIDE_STEPS.indexOf(this.step()) + 1]);
-  }
-
-  protected back(): void {
-    this.open(GUIDE_STEPS[GUIDE_STEPS.indexOf(this.step()) - 1]);
+    this.open(this.following());
   }
 
   protected open(step: GuideStep): void {
@@ -315,46 +326,9 @@ export class GuideView implements OnInit {
     else this.host().notice(GUIDE_TEXT.chooseLegend);
   }
 
-  protected async openDeck(): Promise<void> {
+  /** The Deck button in the page's name line. */
+  async openDeck(): Promise<void> {
     if (await this.host().mayOpen()) openGuideDeck(this.dialog, this.host().phone(), { host: this.host(), actions: this.actions });
-  }
-
-  protected skipToNext(): void {
-    this.forward()?.nativeElement.focus();
-  }
-
-  // ---------------------------------------------------------------- Review (DECK-164)
-
-  protected readonly zones = computed(() => ZONE_ORDER.map((zone) => ({ zone, label: ZONE_LABEL[zone], count: this.count(zone), step: zone === 'runes' ? null : zone })));
-
-  protected readonly runes = computed(() => {
-    const h = this.host();
-    const g = h.rules();
-    const d = h.draft();
-    if (!g) return [];
-    return runesOf(g, d.legend?.cardKey ?? null).map((c) => ({
-      cardKey: c.cardKey,
-      name: c.name,
-      domain: domainDisplayName(c.domains?.[0] ?? ''),
-      qty: entryOf(d, 'runes', c.cardKey)?.qty ?? 0,
-      block: addBlock(g, d, c.cardKey, 'runes'),
-    }));
-  });
-
-  protected readonly missing = computed(() => {
-    const h = this.host();
-    const own = h.ownership();
-    const n = own ? missingInDeck(h.draft(), (k) => own.free(k)) : 0;
-    return n > 0 ? `${n} ${n === 1 ? 'copy' : 'copies'}` : null;
-  });
-
-  protected problems(n: number): string {
-    return `${n} ${n === 1 ? 'problem' : 'problems'}`;
-  }
-
-  protected rename(field: HTMLInputElement): void {
-    this.host().rename(field.value);
-    field.value = this.host().name(); // an emptied field shows the Legend's name again
   }
 
   // ---------------------------------------------------------------- moving between steps (DECK-168)
@@ -371,7 +345,7 @@ export class GuideView implements OnInit {
         afterNextRender(
           () => {
             this.doc.defaultView?.scrollTo?.(0, 0);
-            this.heading()?.nativeElement.focus({ preventScroll: true });
+            this.doc.getElementById('guide-heading')?.focus({ preventScroll: true });
           },
           { injector: this.injector },
         );
