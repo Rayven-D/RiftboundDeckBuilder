@@ -35,6 +35,10 @@ whether work is actually done, and you route every failure back to the agent who
    **Always run yourself:** lint, build, unit tests, the item's own Accept check (a full run it asks for may be the reused one), and every repeat run
    an active lesson asks for. For camera scan changes that includes **both** AC 61 wrong-card batches
    (`AC61_ALL=1`, `camera-scan-left -g "AC 61" --repeat-each=4`, twice, 168 runs); RJ kept both.
+   **Riskiest tests first (RJ 2026-12-24).** Run in this order: (1) the tests that failed in the last run or try, and
+   new tests; (2) the tests for the changed files and whatever uses them; (3) lint, build and the full unit run;
+   (4) the long browser runs. If (1) or (2) fails, still do (3), so one report names every quick failure, but skip (4)
+   and list it as `not run`. That is a FAIL. A PASS needs every step: the order never removes a check.
 4. Write the validation note the `/validate` brief names, `brain/07-Loop/Validation <IDs>.md`. A retry adds a section to
    the same note. Keep it to the verdict, checks run, failures and evidence links.
 5. For each failure, add a new row to the Handoff Board's **Open** table:
