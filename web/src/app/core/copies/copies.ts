@@ -24,6 +24,7 @@ import type {
   TagId,
   UserDeck,
 } from '../../shared/storage/records';
+import { printingOf } from '../decks/printing-of';
 import { deckNeeds } from '../decks/shared-pool';
 import type { CollectionCatalogView } from '../decks/types';
 import type {
@@ -83,8 +84,8 @@ export function takeOrder(catalog: CollectionCatalogView | null, cardKey: CardKe
   const pos = new Map(ids.map((id, i) => [id, i]));
   const rank = (c: CopyKey): [number, number, string] => {
     if (c === 'u') return [0, 0, ''];
-    const p = catalog?.printings[c];
     if (!catalog) return [1, 0, c];
+    const p = printingOf(catalog, cardKey, c);
     if (!p) return [3, 0, c];
     return [p.variant.kind === 'base' ? 1 : 2, pos.get(c) ?? Number.MAX_SAFE_INTEGER, c];
   };

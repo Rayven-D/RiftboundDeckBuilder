@@ -24,7 +24,7 @@ import { CardFactsSection } from '../card-facts/card-facts-section';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { StatusLabel } from '../status-label';
-import { CardDetail, DECKS_UNREADABLE, baseEntryId, landscapeFor, markNameSuffix, otherMarkTile } from './collection-view';
+import { CardDetail, DECKS_UNREADABLE, STAND_IN_PICTURE_TEXT, baseEntryId, landscapeFor, markNameSuffix, otherMarkTile } from './collection-view';
 import { CardPrice } from '../prices/card-price';
 import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
@@ -196,6 +196,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               [landscape]="landscape()"
             />
           </div>
+          @if (d.tile.standInPicture) {<p class="muted stand-in-note">{{ standInPictureText }}</p>}
           @if (d.ban; as ban) {
             <app-status-label class="ban" [variant]="ban.variant" [text]="ban.text" />
           }
@@ -209,7 +210,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
             <app-card-price
               [cardName]="d.card.name"
               [printingLabel]="d.tile.printingLabel + markSuffix(d.tile.mark)"
-              [printingId]="d.tile.printingId ?? d.card.card.defaultPrintingId"
+              [printingId]="d.tile.priceId ?? d.tile.printingId ?? d.card.card.defaultPrintingId"
               [mark]="d.tile.mark ?? null"
             />
             @if (cardHidden()) {
@@ -502,6 +503,7 @@ export class CardDialog {
     return this.data.detail(otherMarkTile(id, mark));
   });
   protected readonly markSuffix = markNameSuffix;
+  protected readonly standInPictureText = STAND_IN_PICTURE_TEXT;
   /** COLL-137 (g) (H-1514): a mark tile shows and edits its printing's tags (the entry id without `~kind`). */
   protected readonly tagTarget = computed(() => baseEntryId(this.entryId()) as TagTarget);
   protected readonly landscape = computed(() => landscapeFor(this.detail()?.card.card.category));
@@ -631,13 +633,25 @@ export class CardDialog {
   }
 
   protected stepMark(mark: MarkName, step: -1 | 1): void {
-    // COLL-144 (e): a typed number is committed before a press applies (a browser may not blur the box on a press).
-    for (const m of MARKS) this.commitMark(m);
+    this.commitMarks();
     const c = this.controls[mark]();
     if (!c) return;
     const n = this.shownCopies(mark) + step;
     if (n < 0 || n > c.max) return; // disabledInteractive still sends the press
     this.setMark(mark, n);
+  }
+
+  /** COLL-144 (e): typed numbers are committed before a press applies (a browser may not blur the box on a press). */
+  private commitMarks(): void {
+    for (const m of MARKS) this.commitMark(m);
+  }
+
+  /** H-1773: the boxes show the new card's own numbers, also when a typed text was never rendered (`[value]` sees no change). */
+  private resetBoxes(): void {
+    for (const r of this.markRows()) {
+      const box = this.host.querySelector<HTMLInputElement>(`.${r.mark}-box`);
+      if (box) box.value = r.draft ?? String(r.shown);
+    }
   }
 
   /** COLL-139 (d): digits only; other keys do nothing. */
@@ -659,12 +673,16 @@ export class CardDialog {
     this.drafts.update((d) => ({ ...d, [mark]: text }));
   }
 
-  /** COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. */
+  /**
+   * COLL-139 (d): Enter and blur commit; empty or unchanged writes nothing; above `<m>` becomes `<m>`. A number whose row
+   * is gone is dropped, so it never applies to another card (H-1773).
+   */
   protected commitMark(mark: MarkName): void {
     const draft = this.drafts()[mark];
-    const c = this.controls[mark]();
-    if (draft === undefined || !c) return;
+    if (draft === undefined) return;
     this.setDraft(mark, undefined);
+    const c = this.controls[mark]();
+    if (!c) return;
     const shown = this.shownCopies(mark);
     const n = typedCopies(draft, c.max) ?? shown;
     const box = this.host.querySelector<HTMLInputElement>(`.${mark}-box`);
@@ -719,13 +737,21 @@ export class CardDialog {
   }
 
   protected show(entryId: string): void {
+    this.commitMarks(); // to the printing still shown (H-1773)
     this.entryId.set(entryId);
     this.removing.set(false);
-    afterNextRender(() => this.printingLine()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        this.resetBoxes();
+        this.printingLine()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Brief H-733 S6: the content enters from the side you moved to (12 px, --dur-med), the title fades; body to top. */
   protected step(dir: -1 | 1): void {
+    this.commitMarks(); // to the tile still shown (H-1773)
     const id = dir === -1 ? this.prev() : this.next();
     if (!id) return;
     this.entryId.set(id);
@@ -733,6 +759,7 @@ export class CardDialog {
     this.surface()?.scrollTo?.({ top: 0 });
     afterNextRender(
       () => {
+        this.resetBoxes();
         playEnter(this.content()?.nativeElement, { axis: 'x', shift: '--move-shift', sign: dir });
         playEnter(this.title()?.nativeElement, { dur: '--dur-fast' });
       },

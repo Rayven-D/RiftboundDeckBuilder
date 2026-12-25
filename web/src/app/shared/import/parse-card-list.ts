@@ -216,7 +216,7 @@ const anyCase = (w: string) => [...w].map((c) => `[${c}${c.toUpperCase()}]`).joi
 const FOIL = anyCase('foil');
 const SUFFIX = String.raw`(-(?:${SUFFIX_WORDS.map(anyCase).join('|')})(?:-${FOIL})?|-${FOIL})`;
 /** A printing code; groups: whole code, set code, collector number, suffix text (or undefined). */
-const CODE = String.raw`(([A-Za-z]{3})(?:-|\s+)?(${NUM})${SUFFIX}?)`;
+const CODE = String.raw`(([A-Za-z]{3}|[Tt]1[AaSs])(?:-|\s+)?(${NUM})${SUFFIX}?)`; // T1A, T1S: IMP-064 (H-1767)
 /** Capture groups in one `CODE`. */
 const CODE_GROUPS = 4;
 const SEP = String.raw`(?:\s+-\s+|\s*,\s*|\s+)`;

@@ -8,7 +8,7 @@ import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types
 import { deckListOrder, folderOrder } from '../../core/copies/copies';
 import type { CardKey, CopyKey, Folder, FolderIcon, StoredTags, UserDeck } from '../storage/records';
 import type { IconName } from '../icon';
-import { type CollectionTile, type CollectionView, baseEntryId, copiesText, countLine } from './collection-view';
+import { type CollectionTile, type CollectionView, copiesText, countLine, tagTargetOf } from './collection-view';
 import { type MarkCounts, type PlaceMark, kindCount, markedCount } from '@shared/marks';
 
 // ---------------------------------------------------------------- places and the URL (COPY-075, COLL-112)
@@ -68,13 +68,11 @@ export function placeRefOf(p: PlaceSel): PlaceRef | null {
 
 // ---------------------------------------------------------------- tiles per place (COPY-076, COLL-115)
 
-/** SPEC-007 entry id → SPEC-015 copy key: `p:<printingId>` → the printing id, `u:<cardKey>` → `u`. */
+/** Tile id → SPEC-015 copy key: `p:<printingId>` → the stored printing id, `u:<cardKey>` → `u`. */
 export const copyKeyOf = (entryId: string): CopyKey => {
-  const id = baseEntryId(entryId); // H-1514: a mark tile's `~kind` is not part of the copy key
+  const id = tagTargetOf(entryId); // H-1514: a mark tile's `~kind` is not part of the copy key
   return id.startsWith('p:') ? id.slice(2) : 'u';
 };
-/** The SPEC-007 entry id of a copy key of a card. */
-export const entryIdOf = (cardKey: CardKey, ck: CopyKey): string => (ck === 'u' ? `u:${cardKey}` : `p:${ck}`);
 
 const rowIn = (r: CardPlaceRow, sel: PlaceSel): boolean =>
   sel.kind === 'none'

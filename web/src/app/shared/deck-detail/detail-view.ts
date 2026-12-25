@@ -307,13 +307,16 @@ export function breakdownLines(card: OwnershipCard): string[] {
   return lines;
 }
 
+/** A printing row's code, else its id without the part from "!" (CARD-082); null = neither. */
+const rowCode = (row: OwnedPrintingRow): string | null => row.printingCode ?? row.printingId?.split('!')[0] ?? null;
+
 /** OWN-041 v0.42 (H-1212): one printing row, e.g. "OGN-012 Foil ×1", "Printing not specified ×2"; its tags are chips
  *  (`printingRowTags`). */
 export function printingRowText(row: OwnedPrintingRow): string {
   let head: string;
   if (row.kind === 'unassigned') head = 'Printing not specified';
-  else if (row.kind === 'missing-printing') head = `Printing no longer found (${row.printingCode ?? row.printingId ?? '?'})`;
-  else head = [row.printingCode ?? row.printingId ?? 'Unknown printing', row.variantLabel].filter(Boolean).join(' ');
+  else if (row.kind === 'missing-printing') head = `Printing no longer found (${rowCode(row) ?? '?'})`;
+  else head = [rowCode(row) ?? 'Unknown printing', row.variantLabel].filter(Boolean).join(' ');
   return `${head} ×${row.count}`;
 }
 
@@ -328,8 +331,8 @@ export function printingRowLabel(row: OwnedPrintingRow): string {
     row.kind === 'unassigned'
       ? 'Printing not specified'
       : row.kind === 'missing-printing'
-        ? `Printing no longer found (${row.printingCode ?? row.printingId ?? '?'})`
-        : (row.printingCode ?? row.printingId ?? 'Unknown printing');
+        ? `Printing no longer found (${rowCode(row) ?? '?'})`
+        : (rowCode(row) ?? 'Unknown printing');
   return `Show in Collection: ${head}, ${row.count} ${row.count === 1 ? 'copy' : 'copies'}`;
 }
 
