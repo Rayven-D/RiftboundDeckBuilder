@@ -919,14 +919,14 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1757 | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1464 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1766 | builder | sonnet, by opus | PASS | try 1 | — | — |
-| 2026-12-25 | H-1747 | builder | sonnet, by opus | PASS | try 1 | — | — |
-| 2026-12-25 | H-1821 | builder | sonnet, by opus | PASS | try 1 | — | — |
-| 2026-12-25 | H-1811 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1747 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-25 | H-1821 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-25 | H-1811 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
 | 2026-12-25 | H-1812 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1778 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1822 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1813 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
-| 2026-12-25 | H-1776 | builder | sonnet, by opus | FAIL | try 1 | scope, spec-drift | L-011 |
+| 2026-12-25 | H-1776 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
 | 2026-12-25 | H-1776 | builder | opus, by opus | PASS | try 2 | — | — |
 | 2026-12-25 | H-1826 | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1827 | spec-writer | opus, by opus | PASS | try 1 | — | — |
