@@ -52,13 +52,13 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-017 [[Home Page]] | 0.2.3 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
 | SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.25 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.7.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
+| SPEC-020 [[Camera Card Scan]] | 0.8.0 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.4.0 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
 | SPEC-022 [[Card Symbols and Keyword Tags]] | 0.2.0 draft | Keyword tags and Riot's symbols in card text, Card facts, filters and chips; one switch turns the icons off; Riot has not allowed them (ADR-0018) |
 | SPEC-023 [[Test Draw]] | 0.1.1 draft | A dialog on Deck detail and in the deck editor that draws 4 random Main Deck cards; one mulligan of up to 2; nothing is saved |
 
 ## Waiting on RJ
-- **In `dev` since 2026-12-25, to try on staging:** the Collection price sorts and price slider ([[My Collection]] Open question 33), Promo copies in the card details, keyword tags and icons, labels for special sets, Test draw ([[Test Draw]] Open question 2). On your phone: tap the slider's track, then drag the handle at once.
+- **In `dev` since 2026-12-25, to try on staging:** the Collection price sorts and price slider ([[My Collection]] Open question 33), Promo copies in the card details, keyword tags and icons, labels for special sets, the scanner's automatic extra copy ([[Camera Card Scan]] SCAN-167 to SCAN-172), Test draw ([[Test Draw]] Open question 2). On your phone: tap the slider's track, then drag the handle at once; scan a quickly laid pile, and swap different cards while the phone moves.
 - **Board run 2026-12-25:** H-1460 is decided (RJ: short messages cover the top bar on phones only) and in build.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
@@ -86,7 +86,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next, one PR each:** scanner (H-1780), stand-in picture label (H-1810). **Stand-in cards (H-1764) are in `dev` but don't show yet:** the daily function and the Firestore rules (H-1763) must be deployed first. **Don't deploy them without RJ's OK.** H-1221 waits for its desktop branch.
+**Next, one PR each:** stand-in picture label (H-1810), short messages over the top bar on phones (H-1460). **Stand-in cards (H-1764) are in `dev` but don't show yet:** the daily function and the Firestore rules (H-1763) must be deployed first. **Don't deploy them without RJ's OK.** H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
