@@ -165,7 +165,14 @@ for (const [label, size, scheme] of [
         if (await badge.count()) expect(meet(c, (await badge.boundingBox())!), id).toBe(false);
         for (const ribbon of await tile(page, id).locator('.ribbon').all())
           expect(meet(c, (await ribbon.boundingBox())!), id).toBe(false);
-        expect(await chip(page, id).evaluate((e) => e.scrollWidth <= e.clientWidth), id).toBe(true);
+        // Measured on the content: `scrollWidth` also counts the larger touch area (PRICE-055), which is meant to stick out.
+        const fits = await chip(page, id).evaluate((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const [content, box] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+          return content.width > 0 && content.left >= box.left && content.right <= box.right;
+        });
+        expect(fits, `${id}: the text fits its chip`).toBe(true);
       }
       await page.screenshot({ path: test.info().outputPath('tiles-price-asc.png') });
 
