@@ -83,7 +83,7 @@ import { copiesText } from './collection-view';
     .badge.top-left {
       --slant: 6px;
       inset: 4px auto auto 4px;
-      /* px, as the strip's picture and text: at every text size it stays clear of the variant chip below it. */
+      /* px, as the strip's picture, name and code: at every text size it stays clear of the variant chip below it. */
       height: 24px;
       padding: 0 8px;
       font-size: 14px;
