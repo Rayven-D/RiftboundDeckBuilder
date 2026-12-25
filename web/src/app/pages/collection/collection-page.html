@@ -1,4 +1,5 @@
-<header class="page-header head" [class.head--switcher]="phoneSwitcher()">
+<!-- H-1749: the phone spacing while loading too, so nothing below moves when the location switcher comes in. -->
+<header class="page-header head" [class.head--switcher]="phoneSwitcher() || (isPhone() && phase() === 'loading')">
   <div class="page-title-row">
     <!-- COLL-121 (a): on phones the location switcher is the heading row; the one h1 stays for the outline, hidden. -->
     <h1 #pageHeading tabindex="-1" [class.visually-hidden]="phoneSwitcher()">Collection</h1>
