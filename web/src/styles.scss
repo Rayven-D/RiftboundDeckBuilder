@@ -990,6 +990,26 @@ h1 {
     transform: translateY(-1px);
   }
 
+  /* H-1897: a raised button keeps the pixel row it left, or a pointer resting there would lose the button, drop it and
+     raise it again on every frame, and presses there are lost. One row (plus the 1px edge, if it has one) below the
+     raised button, so it ends where the button ended; the same below Material's touch target, which reaches 4px further
+     down than a 40px button. No specificity: a button's own ::after wins (friends/_tile.scss). */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(
+        .button:hover:not(:active),
+        .mat-mdc-button-base:hover:not(:active, [disabled]),
+        .mat-mdc-button-base:hover:not(:active, [disabled]) > .mat-mdc-button-touch-target
+      )::after {
+      content: '';
+      position: absolute;
+      inset: 100% 0 -1px;
+    }
+
+    :where(.button--outlined:hover:not(:active), .mat-mdc-outlined-button:hover:not(:active, [disabled]))::after {
+      inset: 100% -1px -2px;
+    }
+  }
+
   .lift:hover:not(:active) {
     transform: translateY(-2px);
     box-shadow: var(--shadow-lift);
