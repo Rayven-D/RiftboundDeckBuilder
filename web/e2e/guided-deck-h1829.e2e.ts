@@ -232,6 +232,56 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
   await expect(page).toHaveURL(/editor=full$/);
 });
 
+/** What lies on the middle of each button of the bar, where it isn't the button itself. */
+const covered = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('.bar button')).flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit && b.contains(hit) ? [] : [`${b.textContent?.trim()} at ${Math.round(r.top)} of ${innerHeight}: ${hit ? `${hit.tagName}.${hit.className}` : 'outside the window'}`];
+    }),
+  );
+
+for (const size of [{ label: '320', width: 320, height: 640 }, ...SIZES]) {
+  test(`DECK-155 (a) DECK-168 (${size.label}): on every step, at the top and at the end of the page, nothing lies on Back, Deck and Next`, async ({ page }) => {
+    await open(page, size);
+    const check = async (id: string) => {
+      for (const end of [false, true]) {
+        await page.evaluate((e) => scrollTo({ top: e ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), end);
+        await expect.poll(() => covered(page), { message: `${id}, ${end ? 'end' : 'top'}` }).toEqual([]);
+      }
+    };
+    await check('legend, nothing chosen');
+    await chooseLegend(page);
+    for (const id of ['legend', 'champion', 'main', 'battlefields', 'sideboard', 'review']) {
+      await step(page, id).click();
+      await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
+      await check(id);
+      const all = page.locator('.switch button', { hasText: 'All cards' });
+      if (!(await all.count())) continue;
+      await all.click(); // the long list
+      await check(`${id}, all cards`);
+      await page.locator('.switch button', { hasText: 'My cards' }).click(); // the short one
+      await check(`${id}, my cards`);
+    }
+    // The full editor's own bar on phones is sticky in the page too.
+    await page.locator('button.switch-editor').click();
+    await expect(page).toHaveURL(/editor=full$/);
+    if (size.width > 640) return;
+    for (const end of [false, true]) {
+      await page.evaluate((e) => scrollTo({ top: e ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), end);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const r = document.querySelector('.phone-bar .add-cards')!.getBoundingClientRect();
+            return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.add-cards');
+          }),
+        )
+        .toBe(true);
+    }
+  });
+}
+
 test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bottom bar sits on the tab bar and its buttons are at least 44 px', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, { width: 320, height: 640 });
@@ -241,8 +291,9 @@ test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bott
     await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
     if (id === 'main') await page.locator('app-editor-result .plus').first().click(); // − and + side by side
     await noSidewaysScroll(page);
-    // Short steps too: the bar ends where the tab bar begins.
+    // Short steps too: from the top of the page the bar ends where the tab bar begins.
     const gap = await page.evaluate(() => {
+      scrollTo({ top: 0, behavior: 'instant' });
       const root = getComputedStyle(document.documentElement);
       const tabs = parseFloat(root.getPropertyValue('--tabbar-height')) * (root.getPropertyValue('--tabbar-height').includes('rem') ? parseFloat(root.fontSize) : 1);
       return innerHeight - document.querySelector('.bar')!.getBoundingClientRect().bottom - tabs;

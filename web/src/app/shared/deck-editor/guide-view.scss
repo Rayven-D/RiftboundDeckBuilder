@@ -83,10 +83,13 @@
   min-width: 0;
 }
 
-// A step with few cards still has the bar at the bottom of the window, so Next stays in place (24rem: all around it).
+// A step with few cards still has the bar at the bottom of the window, so Next stays in place. The bar stays sticky, in
+// the page: a fixed one shares its place with the footer, which paints over all of <main> (both are transition groups).
 .step-body {
-  @media (min-width: 40.01rem) {
-    min-height: calc(100dvh - 24rem);
+  min-height: calc(100dvh - 24rem); // everything around it on desktop; on phones a little less, so sticky decides
+
+  @media (max-width: 40rem) {
+    min-height: calc(100dvh - 22rem);
   }
 }
 
@@ -372,9 +375,8 @@ h2 {
   }
 
   .bar {
-    position: fixed;
-    inset-inline: 0;
     bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
+    margin-inline: calc(-1 * var(--content-gutter));
     padding-inline: var(--content-gutter);
   }
 
@@ -387,7 +389,6 @@ h2 {
   .main-col {
     margin-inline: calc(-1 * var(--content-gutter));
     padding-inline: var(--content-gutter);
-    padding-bottom: calc(var(--guide-bar) + var(--space-4));
     overflow-x: clip;
   }
 }
