@@ -585,6 +585,18 @@ describe('H-1733 faults the browser tests found', () => {
     expect(order(h)).toEqual([RUSH_T, ALT, FOIL]);
   });
 
+  it('PRICE-131: an arrow key moves the Tab stop, tile and price link, at once, before the next render', async () => {
+    const h = await setup('/collection?sort=price-asc');
+    const tabindex = (id: string) => chip(h, id)!.getAttribute('tabindex');
+    tile(h, BASE).focus();
+    await settle(h);
+    expect([tabindex(BASE), tabindex(FOIL)]).toEqual([null, '-1']);
+    tile(h, BASE).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(tile(h, FOIL)); // nothing awaited: a Tab may follow at once
+    expect([tile(h, BASE).tabIndex, tile(h, FOIL).tabIndex]).toEqual([-1, 0]);
+    expect([tabindex(BASE), tabindex(FOIL)]).toEqual(['-1', null]);
+  });
+
   it('COLL-142 (a): a tap on the bare track needs no click event; a swipe or a cancelled press changes nothing', async () => {
     const h = await setup('/collection');
     await openPanel(h);
