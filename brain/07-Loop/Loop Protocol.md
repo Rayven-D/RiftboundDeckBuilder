@@ -58,7 +58,8 @@ actionable, so it waits too. The loop never treats a parked item as approved.
 Gate 5 is a **hard stop**: the run ends at once.
 
 5. Anything destructive or irreversible, or anything that would touch outside services or accounts
-   (deploy, Firebase, Riot API keys, paid services, any push other than a `loop/*` branch for its PR)
+   (deploy, Firebase, Riot API keys, paid services, any push other than a `loop/*` branch for its PR,
+   except the test copies below)
 
 ## Git policy
 - `main`: only RJ merges into it, from `dev`.
@@ -74,6 +75,15 @@ Gate 5 is a **hard stop**: the run ends at once.
 - An item counts as `done` for other runs once its PR is merged into `dev`. An item with an open PR is never picked again.
 - Commit messages start with the item ID. Never force, never rebase `dev` or `main`, never enable auto-merge.
   A failed push or `gh` call parks a `needs-RJ` item.
+
+## Tests on GitHub
+RJ, 2026-12-25: "You can always run tests on GitHub without my permission. The first priority would always be PC, but in
+the event there's not enough power, you can run on GitHub". And: "use your own [discretion] when sending over to GitHub
+actions. Tasks that require security or may have sensitive information will be tested locally only".
+- The PC comes first. When it lacks the power, push a `ci/*` test copy of the branch; no question to RJ.
+- Security work, and anything that may hold sensitive information, is tested on the PC only. Look at the diff before each copy.
+- The repo is public: check the copy for secrets and private data before every push, and let only text out, no pictures or traces.
+- This covers test copies only: not a permanent workflow (H-1745), not merges, not deploys.
 
 ## Round cap
 Default 5 rounds per `/board` run (`/board 10` for more). A round is one group of related items.
