@@ -5,7 +5,7 @@
  * the search sheet and adding keeps it open. No console errors. Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressInPlace, seedStorage } from './fixtures';
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -127,9 +127,10 @@ test('H-1829 phone (390): closing Add cards keeps the place in the deck', async 
   await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(300);
   for (const close of ['Done', 'Escape', 'Back']) {
-    await open.click();
+    await pressInPlace(page, open);
     const sheet = page.getByRole('dialog');
     await expect(sheet.locator('app-editor-result').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.style.top), `${close}: opened`).toBe('-300px');
     if (close === 'Done') await sheet.getByRole('button', { name: 'Done' }).click();
     else if (close === 'Escape') await page.keyboard.press('Escape');
     else await page.goBack();

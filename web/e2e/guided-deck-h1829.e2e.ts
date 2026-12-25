@@ -5,7 +5,7 @@
  * draft, and no sideways scroll at 320. Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, dismissNotice, seedStorage } from './fixtures';
+import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const LEGEND = 'ninetailed fox';
@@ -356,9 +356,11 @@ for (const width of [320, 390])
       expect(await page.evaluate(() => scrollY)).toBe(500);
     }
     for (const close of ['button', 'Escape', 'Back', 'outside']) {
-      await page.locator('.bar .deck').click();
+      await pressInPlace(page, page.locator('.bar .deck'));
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);
+      // Opening moves nothing either: the page is held where it was.
+      expect(await page.evaluate(() => document.documentElement.style.top), `${close}: opened`).toBe('-500px');
       const names = sheet.locator('[data-row^="main|"] .name', { hasText: /^Ahri, / });
       expect(await names.count()).toBeGreaterThan(1);
       for (const n of await names.all()) expect(await n.evaluate((e) => [e.textContent, e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth])).toEqual([await n.textContent(), true]);
