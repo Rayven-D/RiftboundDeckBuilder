@@ -63,7 +63,7 @@ describe('SPEC-022 card text pieces (H-1791)', () => {
     expect(brief(piecesOf('Arise!'))).toContain('Might');
   });
 
-  it('A8 / SYM-008: unknown tokens and a stray mark stay as typed; a new word is a tag', () => {
+  it('A8 / SYM-002 / SYM-008: unknown tokens and a stray mark stay as typed; a new word is a tag', () => {
     const pieces = cardTextPieces('[Q] [a] [>] [Newword]', ['fury']);
     expect(pieces.map((p) => p.kind)).toEqual(['text', 'tag']);
     expect(pieces[0].raw).toBe('[Q] [a] [>] ');

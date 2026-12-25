@@ -78,7 +78,7 @@ describe('SPEC-022 symbols in filters and chips (H-1793)', () => {
     expect(labels.get('Token')!.querySelector('.mark')).not.toBeNull();
   });
 
-  it('SYM-020 / SYM-023: phone sheet: Domain and Type pills only, names unchanged, no blank', async () => {
+  it('SYM-020 / SYM-023 / SYM-024: phone sheet: Domain and Type pills only, number buttons as before, names unchanged, no blank', async () => {
     TestBed.configureTestingModule({
       providers: [
         animations,

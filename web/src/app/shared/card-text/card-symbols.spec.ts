@@ -18,7 +18,7 @@ describe('SPEC-022 card symbols switch and art (H-1792)', () => {
     expect([...Object.keys(SYMBOL_ART), ...files].filter((name) => /logo|word-?mark|riot|riftbound|league/i.test(name))).toEqual([]);
   });
 
-  it('A13 / SYM-032: the committed art has all 16 symbols and nothing else', () => {
+  it('A13 / SYM-030 / SYM-032: the committed art has all 16 symbols and nothing else', () => {
     expect(SYMBOL_NAMES).toHaveLength(16);
     expect(Object.keys(SYMBOL_ART).sort()).toEqual([...SYMBOL_NAMES].sort());
     expect(isCompleteArt(SYMBOL_ART)).toBe(true);
