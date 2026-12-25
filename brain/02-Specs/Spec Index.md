@@ -20,7 +20,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-007 | [[My Collection]] | 0.54 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
-| SPEC-010 | [[Accounts and Sync]] | 0.45 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
+| SPEC-010 | [[Accounts and Sync]] | 0.45.1 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
 | SPEC-011 | [[Keyword Explanations]] | 0.5.0 | review | [[Card Keywords]], [[Card Data & Images]], [[Keyword Definitions in the Riot API]], [[ADR-0008 Keyword Glossary Source]] |
 | SPEC-012 | [[Changelog]] | 0.3.0 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
@@ -30,7 +30,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-017 | [[Home Page]] | 0.2.3 | draft | [[UI Redesign Review 2026-12-01]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.3.5 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.27 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
-| SPEC-020 | [[Camera Card Scan]] | 0.9.0 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
+| SPEC-020 | [[Camera Card Scan]] | 0.9.1 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
 | SPEC-021 | [[TCGplayer Prices]] | 0.4.0 | draft | [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-022 | [[Card Symbols and Keyword Tags]] | 0.2.0 | draft | [[Riot Card Design Elements 2026-12-24]], [[ADR-0018 Riot Icons and Keyword Colors]], [[Brief H-1790 Keyword Tags]], [[Brief H-1791 Card Symbols]] |
 | SPEC-023 | [[Test Draw]] | 0.1.1 | draft | [[Rules Overview]], [[Deck Construction Rules]] |
