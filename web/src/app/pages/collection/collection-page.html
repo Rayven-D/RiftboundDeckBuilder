@@ -242,9 +242,10 @@
 @if (guest()) {
   <!-- SPEC-013 v0.2 TEST-063: guest test data (memory only) has its own banner, with Change set and Remove. -->
   <app-guest-banner />
-} @else if (testData() && phase() === 'ready') {
+} @else if (testData() && (phase() === 'ready' || phase() === 'loading')) {
   <!-- SPEC-013 TEST-010: always visible while test data is present (not dismissible), also with no search results,
-       and with the flag off (TEST-041; Change set only while the flag is on). -->
+       and with the flag off (TEST-041; Change set only while the flag is on). Also over the loading skeleton (H-1749),
+       so the page doesn't move down when the cards come in. -->
   <div class="banner banner--warning banner--test" role="status">
     <app-icon name="warning" />
     <p>{{ testText.banner }}</p>

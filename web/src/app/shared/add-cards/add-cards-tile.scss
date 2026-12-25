@@ -76,6 +76,12 @@
   }
 }
 
+// H-1461 (Wishlist finding 3, H-1423): while a half has the keyboard ring, the overlay rises above the ×N badge, so the
+// 3 px ring is never covered; the badge stays visible under the scrim. Every host.
+.face:has(.half:focus-visible) .overlay {
+  z-index: 3;
+}
+
 .half {
   position: absolute;
   left: 0;
