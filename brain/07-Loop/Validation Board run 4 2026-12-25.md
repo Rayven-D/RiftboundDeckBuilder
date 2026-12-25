@@ -4,7 +4,7 @@ updated: 2026-12-25
 ---
 # Validation Board run 4 2026-12-25
 
-H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS, see "Second pass" at the end for the current verdicts.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
+H-1880 to H-1893 · `loop/board-2026-12-25-run4` at 944dfea9 (code and tests as at 0507c244), base dev 92c972e5 · **IN PROGRESS, see "Final pass" at the end for the current verdicts.** First pass, by reading only: H-1887 fails, H-1892 has one approval to clear up, the other twelve show no fault and wait for the runs.
 
 Nothing was run here except the pre-check: no tests, build, types, lint, servers or browsers.
 
@@ -108,3 +108,51 @@ At 520134e1, by reading and from saved results; nothing was run here except the 
 
 ### Proposed lesson
 An Accept that names a real condition (network blocked, a 20-character name, scrolled) needs a run or picture with that very condition; list the condition beside the test that has it before calling the item passed.
+
+## Final pass
+At c4a4031e, by reading, git and saved output; only the pre-check was run here (PASS, 0 fail, 0 warn). **16 of 17 pass. H-1893 fails on one sentence of SYNC AC 141**, about the page and not the bar.
+
+### Commits since the second pass
+- **52517a2d:** the "Read-only" chip now starts the line when the count is only spoken. By reading; no picture of that case.
+- **b9d8dbf1:** "Last updated" holds the release marker, "Effective" is unchanged, and SYNC-174 (f), AC 145 and both test files agree. The release check fails until the date is set, as intended.
+- **Merge aec1e360:** in `card-search.ts`, `trade-screen.ts` and `trades-two-user.emu.ts` the changes of both runs are there in full, with nothing added. No conflict marks in the repo. My Collection 0.55, Wishlist 0.3.5; pins pass the pre-check.
+- **Merge c4a4031e:** brain only.
+
+### Results used (output opened here)
+- **GitHub run 51847405389** (aec1e360 plus five test-workflow files), green: unit 4974, speed 2; main browser set 494 passed, 1 skipped; `friends-two-user` 10 of 10 three times; `trades-two-user` three times; `stand-in-label` 2; prices 15; both AC 61 batches 84 of 84; lint and build. One known failure, H-1779. The idle-heat file was skipped.
+- **PC, at the tip:** displayed cards 5, password 16, scan sign-out 4, marks 9, all passed. The new app on dev's rules and functions: no ⋮, tiles and friend pages work, no errors.
+
+### The four steps that failed in the first check run
+- **H-1885, script fault:** it measured hidden actions, which have size 0.
+- **H-1880, script limit:** the bar left with its list because the Wishlist held one card. In the second run the script made the list 3,000 px tall and the bar stayed at 64 px. A really long friend's Wishlist was not tried.
+- **H-1889, inconclusive:** Send was never reached, so it says nothing about focus. The old script isn't saved, so the cause can't be checked. The second run reached both Sends and focus was on the `h1`.
+- **H-1882 trades, follows from H-1889:** no trade had been made, so none could come back.
+- **Missed in the same run:** the H-1893 step printed the page's extra width but never tested it, so it said OK (see below).
+
+### Verdicts
+| Item | Verdict | New evidence |
+|---|---|---|
+| H-1880 | PASS | the bar stays in view on both pages, 1440 and 390 |
+| H-1881, H-1883, H-1884, H-1886, H-1888, H-1890, H-1891 | PASS | as in the second pass, again at the merge |
+| H-1882 | PASS | requests blocked: loading rows, then the banner, never "none yet"; both lists came back by themselves |
+| H-1885 | PASS | a 20-character name and both actions on one row; the section links stay at 200 px while loading |
+| H-1887 | PASS | the gap is in the pictures, both sizes and themes |
+| H-1889 | PASS | `h1` after Send trade and after Send counter-offer |
+| H-1892 | PASS | a tile with picked cards seen; notice marker right; old server safe |
+| **H-1893** | **FAIL**, one sentence of AC 141 | the bar itself is right in every case measured |
+| H-1895, H-1896, H-1897 | PASS | tests in the full round; fix on and off measured on one button |
+| H-1898 | stays open | floating Add and lifted cards: 0 of 60 frames moved on three rows; the control button with the fix off moved in 59 |
+
+### Failure
+**H-1893 · SYNC AC 141 · signed out, text at 200 %.** Expected: "the page has no sideways scroll". Actual on `/`: the page is 107 px too wide at 390 and 122 px at 360. Signed in on `/friends` it fits with the same bar, and neither run changed the Home page, so Home's own content is the likely cause, probably older than this branch (not measured on dev). **To close:** a row for Home at 200 % text, and AC 141 limited to the bar; or fix Home here.
+
+### Notes (no rows)
+- The tail of the "g" in "Sign in" is cut off in the bar, at 100 % and 200 % (`account-menu.ts`, `.account-tab .tab-label`: hidden overflow with line height 1.2). The rule is older than this branch.
+- With requests blocked on Trades, the banner stands above the loading rows from 0.4 s to 10 s, because the History read fails at once.
+- On Friends the banner came after 10.5 s in one run and 14.7 s in the other.
+
+### Proposed ledger line
+`Board run 4 final pass (c4a4031e) | 16 PASS, 1 FAIL | H-1893: SYNC AC 141, Home scrolls sideways signed out at 200 % text`
+
+### Proposed lesson
+When a check script prints a measurement, make sure it also tests it. "OK" only covers what is asserted: read the printed numbers against the requirement.
