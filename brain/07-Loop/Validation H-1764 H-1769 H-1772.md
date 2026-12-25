@@ -4,7 +4,7 @@ board: H-1764, H-1769, H-1772
 ---
 # Validation H-1764 H-1769 H-1772
 
-2026-12-24 · stand-ins in the app, special sets and promo stand-ins, a bad list entry never stops the prices · commit e1f8c443, `loop/H-1764-stand-ins-app` · **H-1764 FAIL · H-1769 PASS · H-1772 PASS**
+2026-12-24 · stand-ins in the app, special sets and promo stand-ins, a bad list entry never stops the prices · commit e1f8c443, `loop/H-1764-stand-ins-app` · **H-1764 FAIL (PASS on retry 2, below) · H-1769 PASS · H-1772 PASS**
 
 H-1764 fails on missing proof, not on a fault found: 15 browser test files, the scan tests among them, have not run on this branch.
 The validator ran no tests, build or lint (limit of this run). All test results are reused from GitHub.
@@ -35,3 +35,23 @@ The validator ran no tests, build or lint (limit of this run). All test results 
 - **Known items, none blocks dev:** without a deployed list no stand-in shows. Before the list goes live for users, H-1761's picture label outside Collection (CARD-086 is a MUST) and H-1773 (a typed number moving to another card) should be done.
 - **Two small cases for H-1770 or H-1775:** where Riot reused an id, a trade picker row of the first card is not found by number (`trade-screen.ts:453`), and the tag usage count takes one of the two cards that share the id (`tag-edit.ts:227`). No data is lost.
 - The pre-check's 7 version pins are in files other sessions own.
+
+## Retry 2
+2026-12-25 · H-1764 only · commit 0d515e4e · **H-1764 PASS** against its new Accept (scan matching is H-1777). H-1769 and H-1772 stay PASS.
+The validator ran no tests (limit of this run); every result is reused, from logs it read.
+
+- **Diff since e1f8c443:** no app code. Only this note and `collection-stand-ins.spec.ts` changed. The GitHub commits 86232869 and b53dc557 add only workflow files to 0d515e4e.
+- **GitHub, run 51729992705:** types pass; unit 4396 of 4396 in 271 files; the 15 missing browser files: 394 passed, 1 skipped, 3 failed. `camera-scan-stack-h1600:223` (320 wide, 3 s a read) is among the passes as a declared `test.fail` known limit.
+- **New tests:** SPEC-021 AC 41 (5 cases: listed, gone, list off, switch off, document off) and SPEC-007 AC 96's last clause (2 cases) assert what the ACs say. The page file passed, 20 of 20. They close the AC 41 note above.
+- **Scan code:** H-1764 changes no scan file. The shared code the scanner uses did change (`add-list`, `card-search`, `foil-option`, `card-art`, `price-data`), and by reading none of it sets focus, handles Enter or decides when a card is read or asked about.
+
+The three failures do not leave "existing scan tests still pass" unproven. Each fails with the same message on a commit without H-1764's code, and each passes on the laptop at 0d515e4e (21 of 21: 3 rounds).
+
+| Test | 0d515e4e on GitHub | Without H-1764, on GitHub |
+|---|---|---|
+| `camera-scan-strip-h1569:607` (AC 85) | full run failed; repeats 3 of 10 failed | e4af3620: 2 of 10 failed |
+| `camera-scan-strip-h1569:1781` (AC 109, "another name, then its own") | full run failed; repeats 1 of 10 failed | e4af3620: 0 of 10; 519ab938: failed in the full run, then 0 of 10 |
+| `camera-scan-low-confidence-h1710:58` (AC 170) | failed, picker after 1470 ms, not 2500 | 99a60887: failed, 925 ms; 519ab938: failed, 900 ms |
+
+- **Limits:** the proof for `:1781` is the thinnest, one failure without H-1764, on the scanner branch, whose scan code differs. The causes given for the two strip tests are not shown by the logs, and their fixes have not run.
+- **`:58` is not a rare flake:** it failed in all 3 GitHub runs read, always too early. Either the test's clock or the 2.5 s rule is wrong there; a row is proposed.
