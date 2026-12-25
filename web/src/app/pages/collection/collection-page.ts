@@ -1800,8 +1800,10 @@ export class CollectionPage {
     const ck = copyKeyOf(entryId);
     const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
     if (!printing || !offered(printing, tile.cardKey, ck)) return null;
-    const readOnly = (id: string) => (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
-    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly);
+    const held = this.copies.heldDecks();
+    const readOnly = (id: string) => held.some((d) => d.id === id) || (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
+    const gone = held.filter((h) => !loaded.decks.some((d) => d.id === h.id));
+    const c = markCopiesIn(loaded.places, this.place(), tile.cardKey, ck, mark, readOnly, gone);
     return c.max < 1 ? null : { ...c, printingLabel: tile.printingLabel };
   }
 
