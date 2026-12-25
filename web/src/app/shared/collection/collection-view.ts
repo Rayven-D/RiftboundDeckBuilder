@@ -38,6 +38,7 @@ import type {
 } from '../../core/decks';
 import { printingRanks } from './printing-sort';
 import { catalogId } from '../../core/decks/printing-of';
+import { tagTargets } from '../../core/decks/tag-targets';
 import { displayName, slugDisplayName } from '../../core/cards/display-names';
 import { standInNameSuffix } from '../cards/stand-in-text';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
@@ -434,7 +435,7 @@ export function searchItems(view: CollectionView, catalog: CollectionCatalogView
     const card = view.cards.get(t.cardKey)?.card;
     if (!card) continue;
     const p = t.kind === 'printing' && t.printingId ? printingOf(catalog, t.cardKey, t.printingId) : undefined;
-    out.push({ id: t.entryId, tagTarget: tagTargetOf(t.entryId), card, printings: p ? [p] : [] });
+    out.push({ id: t.entryId, tagTargets: tagTargets(catalog, t.cardKey, t.printingId), card, printings: p ? [p] : [] });
   }
   return out;
 }

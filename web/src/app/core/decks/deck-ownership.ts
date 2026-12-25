@@ -8,6 +8,7 @@ import type {
   TagTarget,
 } from './types';
 import { printingOf } from './printing-of';
+import { tagIdsOn, tagTargets } from './tag-targets';
 
 /**
  * SPEC-007 COLL-081 `deckOwnership(input, cardKey)`, the minimal pure piece the Decks engine needs
@@ -15,7 +16,8 @@ import { printingOf } from './printing-of';
  * carrying at least one tag with `excludeFromDecks`, `ownedForDecks = owned − ownedExcluded`, and the
  * per-entry breakdown in printingSortKey order: resolved printings by the card's `printingIds`
  * (CARD-070), the unassigned entry right after the default printing (COLL-012), then missing-printing
- * entries (COLL-014). Tag ids with no matching `Tag` don't exclude.
+ * entries (COLL-014). Tag ids with no matching `Tag` don't exclude. A tag under another id of the same printing counts
+ * (CARD-088).
  */
 export function deckOwnership(input: DeckOwnershipInput, cardKey: CardKey): DeckOwnership {
   const record = input.collection.cards[cardKey];
@@ -36,7 +38,7 @@ export function deckOwnership(input: DeckOwnershipInput, cardKey: CardKey): Deck
     printingCode: string | null,
     count: number,
   ): DeckOwnershipEntry => {
-    const excludedByTagIds = (input.tags.assignments[entryId] ?? []).filter((id) =>
+    const excludedByTagIds = tagIdsOn(input.tags, tagTargets(input.catalog, cardKey, printingId)).filter((id) =>
       excludingTags.has(id),
     );
     return {

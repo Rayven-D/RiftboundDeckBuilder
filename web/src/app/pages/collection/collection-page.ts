@@ -412,7 +412,10 @@ export class CollectionPage {
   /** COLL-126 (c): on the list and on the empty collection, not on the COLL-071 / COLL-090 banners. */
   protected readonly canEditTags = computed(() => (this.phase() === 'ready' || this.phase() === 'empty') && this.tagState() !== null);
   /** The owned entries by tag target, for the "`<c>` copies" counts and the confirmations (COLL-127). */
-  private readonly ownedByTarget = computed(() => ownedTargets(this.loaded()?.ownership.collection ?? null));
+  private readonly ownedByTarget = computed(() => {
+    const own = this.loaded()?.ownership;
+    return ownedTargets(own?.collection ?? null, own?.catalog);
+  });
   private readonly tagsButton = viewChild<ElementRef<HTMLElement>>('tagsButton');
   /** COLL-027 (a): Select mode's Tags… action (focus comes back to it, (h)). */
   private readonly bulkTagsButton = viewChild('bulkTagsButton', { read: ElementRef<HTMLElement> });
@@ -1599,6 +1602,7 @@ export class CollectionPage {
       tags: computed(() => this.tagState() ?? EMPTY_TAGS),
       // COLL-137 (g): a mark tile's tags are its printing's; one target per printing.
       targets: [...new Set(tiles.map((t) => tagTargetOf(t.entryId)))],
+      owned: () => this.ownedByTarget(),
       copies: tiles.reduce((s, t) => s + t.count, 0),
       apply: (mode, pick) => this.applyBulkTags(data.targets, mode, pick),
     };
@@ -1615,13 +1619,13 @@ export class CollectionPage {
     const before = this.tagState();
     if (!before) return null;
     // (f): a dry run on the page's record decides the confirmation; the write below re-applies on the stored record.
-    const dry = bulkTag(before, targets, mode, pick, new Date().toISOString());
+    const dry = bulkTag(before, targets, mode, pick, new Date().toISOString(), undefined, undefined, this.ownedByTarget());
     if (!dry.ok) return dry.error;
     const ask = bulkConfirm(mode, bulkFlagEffect(before, this.ownedByTarget(), dry));
     if (ask && !(await confirmDialog(this.dialog, { body: ask.body, confirm: ask.confirm }))) return null;
     this.selectBusy.set(true);
     try {
-      const r = await this.editTags((s, now, taken) => bulkTag(s, targets, mode, pick, now, undefined, taken));
+      const r = await this.editTags((s, now, taken) => bulkTag(s, targets, mode, pick, now, undefined, taken, this.ownedByTarget()));
       if (r === null) return null;
       if (!r.ok) return r.error;
       const done = r;
@@ -1640,14 +1644,15 @@ export class CollectionPage {
   /** COLL-128: what the card dialog's Tags section calls (reads the page's signal, so it follows every change). */
   private readonly cardTags: CardDialogTags = {
     tags: () => this.tagState(),
+    owned: () => this.ownedByTarget(),
     add: async (target: TagTarget, pick): Promise<CardTagResult> => {
       const r = await this.editTags((s, now, taken) =>
-        'id' in pick ? assignTag(s, target, pick.id, now) : addTagByLabel(s, target, pick.text, now, undefined, taken),
+        'id' in pick ? assignTag(s, target, pick.id, now, this.ownedByTarget()) : addTagByLabel(s, target, pick.text, now, undefined, taken, this.ownedByTarget()),
       );
       return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
     },
     remove: async (target, id): Promise<CardTagResult> => {
-      const r = await this.editTags((s, now) => unassignTag(s, target, id, now));
+      const r = await this.editTags((s, now) => unassignTag(s, target, id, now, this.ownedByTarget()));
       return r === null ? { ok: false, error: null } : r.ok ? { ok: true, label: r.tag.label } : { ok: false, error: r.error };
     },
   };

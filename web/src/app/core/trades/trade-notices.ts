@@ -12,8 +12,8 @@ import {
   friendName,
   friendOf,
   signInNoticeText,
-  wishlistSentence,
 } from '../../shared/trades/trade-screen';
+import { wishlistLeftSentence } from '../../shared/storage/wishlist-entries';
 import type { TradeRow } from '../../shared/trades/trades';
 import { FriendsService } from '../friends/friends.service';
 import { SyncService } from '../sync/sync.service';
@@ -213,7 +213,7 @@ export class TradeNotices {
     if (after.status === 'accepted') {
       // TRADE-113: the same deck and wishlist sentences after the TRADE-103 sync, from my receipt.
       const receipt = await this.trades.receipt(after.id).catch(() => null);
-      if (receipt) text += deckShortText(receipt.decksShort) + wishlistSentence(receipt.wishlistRemoved);
+      if (receipt) text += deckShortText(receipt.decksShort) + wishlistLeftSentence(receipt.wishlistRemoved);
     }
     // H-900: **Dismiss** too. H-932 (TRADE-113): closes after 10 s like other notices with an action (SYNC-161); the badge stays.
     this.snackBar.openFromComponent(TradeNoticeBody, {
