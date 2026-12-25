@@ -219,7 +219,7 @@ export class GuideView implements OnInit {
       phone: computed(() => this.host().phone()),
       catalogMissing: computed(() => false), // the guide has its own banner (DECK-167)
       add: (k) => this.add(step, k),
-      details: (k) => this.actions.details(k),
+      details: (k) => void this.actions.details(k),
       retry: () => this.host().retryCatalog(),
       guide: {
         bar: step !== 'champion',
@@ -315,8 +315,8 @@ export class GuideView implements OnInit {
     else this.host().notice(GUIDE_TEXT.chooseLegend);
   }
 
-  protected openDeck(): void {
-    openGuideDeck(this.dialog, this.host().phone(), { host: this.host(), actions: this.actions });
+  protected async openDeck(): Promise<void> {
+    if (await this.actions.mayOpen()) openGuideDeck(this.dialog, this.host().phone(), { host: this.host(), actions: this.actions });
   }
 
   protected skipToNext(): void {

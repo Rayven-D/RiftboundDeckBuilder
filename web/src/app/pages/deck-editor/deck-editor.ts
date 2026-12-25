@@ -53,7 +53,7 @@ import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { dialogEntryRemoved } from '../../shared/dialog-history';
-import { routeTransitionDone } from '../../shared/route-transition';
+import { routeSettled, routeTransitionDone } from '../../shared/route-transition';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
 import {
   DECK_FORMATS,
@@ -466,6 +466,7 @@ export class DeckEditor {
     startOver: () => void this.startOver(),
     retryCatalog: () => void this.retryCatalog(),
     retryRules: () => void this.retryRules(),
+    settled: () => this.settled(),
     say: (text) => {
       clearTimeout(this.sayTimer);
       this.sayTimer = setTimeout(() => this.announce(text), this.sayMs);
@@ -713,14 +714,27 @@ export class DeckEditor {
     if (!this.naming && this.stepParam() === this.step()) return Promise.resolve();
     return (this.naming ??= (async () => {
       try {
-        if (this.dialog.openDialogs.length > 0) await firstValueFrom(this.dialog.afterAllClosed);
-        await dialogEntryRemoved();
+        do {
+          if (this.dialog.openDialogs.length > 0) await firstValueFrom(this.dialog.afterAllClosed);
+          await dialogEntryRemoved();
+        } while (this.dialog.openDialogs.length > 0);
         if (this.destroyed || this.leaving || !this.guided() || this.stepParam() === this.step()) return;
         await this.navigate({ step: this.step() }, true);
       } finally {
         this.naming = null;
       }
     })());
+  }
+
+  /**
+   * Before the guide opens a dialog: a step change, and the step still to be written to the address, have finished with
+   * their transition (a dialog opened during one crashes Chromium, shared/route-transition.ts). From inside a dialog the
+   * address waits for that dialog, so only a running navigation counts. False when the page is gone.
+   */
+  private async settled(): Promise<boolean> {
+    if (this.dialog.openDialogs.length === 0) await this.naming;
+    await routeSettled(this.router);
+    return !this.destroyed;
   }
 
   /** DECK-153 (c), (d): the other view with the same draft; focus stays on the button that switches back. */
@@ -742,6 +756,7 @@ export class DeckEditor {
 
   /** DECK-166 (b): asks, then an empty new deck at Legend. */
   protected async startOver(): Promise<void> {
+    if (!(await this.settled()) || this.dialog.openDialogs.length > 0) return;
     if (!(await confirmDiscard(this.dialog)) || this.destroyed) return;
     this.keptStore().clear();
     this.keptFrom.set(null);
@@ -1044,6 +1059,7 @@ export class DeckEditor {
         return;
       }
       // DECK-094: changed in another tab since the draft started.
+      await this.settled();
       const choice = await askConflict(this.dialog);
       if (choice === 'overwrite') {
         const again = await this.stores.decks.get(stored.id);

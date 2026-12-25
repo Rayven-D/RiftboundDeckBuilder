@@ -83,12 +83,15 @@ export class GuideActions {
     const name = displayName(card);
     if (change.cards > 0) {
       this.asking = true;
-      const ok = await confirmDialog(this.dialog, {
+      const ok = await this.host
+        .settled()
+        .then((here) => here && confirmDialog(this.dialog, {
         title: GUIDE_TEXT.changeTitle(name),
         body: GUIDE_TEXT.changeBody(removedCount(change)),
         confirm: GUIDE_TEXT.change,
         danger: true,
-      }).finally(() => (this.asking = false));
+      }))
+        .finally(() => (this.asking = false));
       if (!ok) return;
     }
     this.host.change(change.deck);
@@ -107,7 +110,8 @@ export class GuideActions {
   }
 
   /** DECK-155 (f): Card details with the guide's limits. */
-  details(cardKey: string): void {
+  async details(cardKey: string): Promise<void> {
+    if (!(await this.mayOpen())) return;
     const zones = (): DeckZone[] => {
       const g = this.host.rules();
       const d = this.host.draft();
@@ -132,6 +136,15 @@ export class GuideActions {
         else this.inc(zone, cardKey);
       },
     });
+  }
+
+  private opening = false;
+
+  /** Waits until a dialog may open; false for a second press meanwhile, or when the page is gone. */
+  async mayOpen(): Promise<boolean> {
+    if (this.opening) return false;
+    this.opening = true;
+    return this.host.settled().finally(() => (this.opening = false));
   }
 
   private put(deck: UserDeck, zone: DeckZone, cardKey: string): void {
