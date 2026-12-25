@@ -1,3 +1,5 @@
+import type { CardSymbolSet } from './card-symbols';
+import { energyCircle } from './energy-circle';
 import type { RuneSymbol, SingleSymbol, SymbolArt } from './symbol-art.types';
 
 /** Made-up shapes for tests (SYM-036): squares and triangles, never real art. Each has its own size and color. */
@@ -34,3 +36,6 @@ export const TEST_ART: SymbolArt = {
   might: triangle(16),
   exhaust: triangle(22),
 };
+
+/** What `CARD_SYMBOLS` holds with the switch on, with the made-up shapes. */
+export const TEST_SYMBOLS: CardSymbolSet = { art: TEST_ART, energy: energyCircle };

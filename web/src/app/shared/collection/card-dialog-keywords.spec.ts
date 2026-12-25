@@ -14,8 +14,7 @@ import { EMPTY_REMINDER_INDEX, ReminderIndex, buildReminderIndex } from '../../c
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { CARD_SYMBOLS, RIOT_SYMBOLS } from '../card-text/card-symbols';
-import { TEST_ART } from '../card-text/card-text-fixtures';
-import { energyCircle } from '../card-text/energy-circle';
+import { TEST_SYMBOLS } from '../card-text/card-text-fixtures';
 import { WishlistDetails } from '../wishlist/wishlist-details';
 import { CardDialog, CardDialogData } from './card-dialog';
 import { CardDetail } from './collection-view';
@@ -214,7 +213,7 @@ describe('SPEC-011 KW-057 Wishlist details (WISH-033 (g))', () => {
   });
 
   it('SYM-004 / SYM-009: with symbols on, [1][C] reads the same in the rules text and the reminder, by the open card', () => {
-    const symbols = { provide: CARD_SYMBOLS, useValue: signal({ art: TEST_ART, energy: energyCircle }) };
+    const symbols = { provide: CARD_SYMBOLS, useValue: signal(TEST_SYMBOLS) };
     const el = renderWishlist({ ...real('Blazing Scorcher'), domains: ['calm'] }, [symbols]);
     for (const place of ['.rules', '.definition']) {
       expect(text(el.querySelector(place)), place).toContain('You may pay 1 energy, 1 Calm Power as');

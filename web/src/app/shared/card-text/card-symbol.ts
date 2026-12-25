@@ -17,8 +17,8 @@ let nextId = 0;
 
 /**
  * SYM-026 / Brief H-1791 §6: one symbol, drawn in the text around it. Its middle is half the height of the capital
- * letters, its height `--symbol-h` em (1.2 in card text), its width follows the shape. Decorative: the host gives the
- * hidden word or a visible name. Draws nothing without the symbols (CARD_SYMBOLS); the host then shows today's look.
+ * letters, its height `--symbol-h` em (1.2 in card text) or a fixed `--symbol-size` (filters), its width follows the
+ * shape. Decorative: the host gives the hidden word or a visible name. Draws nothing without the symbols (CARD_SYMBOLS); the host then shows today's look.
  */
 @Component({
   selector: 'app-card-symbol',
@@ -47,11 +47,12 @@ let nextId = 0;
   </svg>}`,
   styles: `
     svg {
-      height: calc(var(--symbol-h, 1.2) * 1em);
+      --size: var(--symbol-size, calc(var(--symbol-h, 1.2) * 1em));
+      height: var(--size);
       width: auto;
       /* The first value is for browsers without the cap unit. */
-      vertical-align: calc(0.35em - var(--symbol-h, 1.2) * 0.5em);
-      vertical-align: calc(0.5cap - var(--symbol-h, 1.2) * 0.5em);
+      vertical-align: calc(0.35em - var(--size) / 2);
+      vertical-align: calc(0.5cap - var(--size) / 2);
     }
     /* The holes in Legend, Gear and Battlefield, and the number in an energy circle. */
     path {

@@ -7,19 +7,17 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import committedSnapshot from '../../../../../data/cards.json';
 import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
-import { CARD_SYMBOLS, type CardSymbolSet, RIOT_SYMBOLS } from './card-symbols';
+import { CARD_SYMBOLS, RIOT_SYMBOLS } from './card-symbols';
 import { CardText } from './card-text';
-import { TEST_ART } from './card-text-fixtures';
-import { energyCircle } from './energy-circle';
+import { TEST_ART, TEST_SYMBOLS } from './card-text-fixtures';
 import { KEYWORD_FILLS } from './keyword-colors';
 
 const live = committedSnapshot as unknown as CardSnapshotFile;
-const SHAPES: CardSymbolSet = { art: TEST_ART, energy: energyCircle };
 
 function render(text: string | null, domains: readonly string[] | null | undefined, symbols: boolean): HTMLElement {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [symbols ? { provide: CARD_SYMBOLS, useValue: signal(SHAPES) } : { provide: RIOT_SYMBOLS, useValue: false }],
+    providers: [symbols ? { provide: CARD_SYMBOLS, useValue: signal(TEST_SYMBOLS) } : { provide: RIOT_SYMBOLS, useValue: false }],
   });
   const fixture = TestBed.createComponent(CardText);
   fixture.componentRef.setInput('text', text);

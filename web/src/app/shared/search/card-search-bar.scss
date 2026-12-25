@@ -309,6 +309,12 @@
   }
 }
 
+// SPEC-022 SYM-020 (Brief H-1791 §4): 18 px in a chip, 20 px in a menu row, growing with the text.
+.chip-mark {
+  --symbol-size: 1.125rem;
+  margin-inline-end: var(--space-1);
+}
+
 .clear-all {
   height: 32px;
   padding: 0 var(--space-2);
@@ -361,6 +367,25 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+// Inline, not flex: the symbol lines up with the middle of the capitals, not with the line box (Brief H-1791 §6).
+.row-label--symbol {
+  display: block;
+}
+
+// The same width for every symbol and for none, so names line up.
+.mark {
+  --symbol-size: 1.25rem;
+  display: inline-block;
+  width: var(--symbol-size);
+  margin-inline-end: var(--space-2);
+  text-align: center;
+
+  // A symbol a little wider than the box stays centered.
+  app-card-symbol {
+    margin-inline: -0.125rem;
+  }
 }
 
 .row-count {

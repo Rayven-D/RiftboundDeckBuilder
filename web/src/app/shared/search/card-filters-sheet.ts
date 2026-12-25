@@ -5,6 +5,9 @@ import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../icon';
 import { PriceFilterBody } from '../collection/price-filter-body';
 import { NO_PRICE_RANGE, type PriceRange } from '../collection/price-filter';
+import { CardSymbolIcon } from '../card-text/card-symbol';
+import { CARD_SYMBOLS } from '../card-text/card-symbols';
+import { optionSymbol } from '../card-text/symbol-names';
 import { DomainSwatch } from './domain-swatch';
 import { CardSheet, cardDialogConfig } from '../card-sheet/card-sheet';
 import {
@@ -62,7 +65,7 @@ export function openFiltersSheet(
  */
 @Component({
   selector: 'app-card-filters-sheet',
-  imports: [Icon, DomainSwatch, MatIconButton, NgTemplateOutlet, PriceFilterBody],
+  imports: [Icon, CardSymbolIcon, DomainSwatch, MatIconButton, NgTemplateOutlet, PriceFilterBody],
   templateUrl: './card-filters-sheet.html',
   styleUrl: './card-filters-sheet.scss',
 })
@@ -76,6 +79,9 @@ export class CardFiltersSheet {
   private cleared = false;
 
   protected readonly titleId = FILTERS_SHEET_TITLE_ID;
+  /** SPEC-022 SYM-020: null = today's look. */
+  protected readonly symbols = inject(CARD_SYMBOLS);
+  protected readonly optionSymbol = optionSymbol;
   protected readonly pending = signal<CardFilters>(this.data.filters);
   protected readonly buttons = searchButtons(this.data.groups);
   protected readonly main = this.buttons.filter((b) => b.id !== 'more');

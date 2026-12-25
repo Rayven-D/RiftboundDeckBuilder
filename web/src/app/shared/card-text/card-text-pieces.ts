@@ -5,6 +5,7 @@
 import { domainDisplayName } from '../../core/cards/display-names';
 import { type TextKeyword, textKeywords } from '../../core/cards/keywords';
 import type { RuneName, SymbolName } from './symbol-art.types';
+import { runeSymbol } from './symbol-names';
 
 /** One token, e.g. `[1]` or `[C]` (SYM-003). */
 export interface CardSymbol {
@@ -58,7 +59,6 @@ const RUNE_TOKENS: ReadonlyMap<string, RuneName> = new Map([
   ['P', 'chaos'],
   ['Y', 'order'],
 ]);
-const RUNES: ReadonlySet<string> = new Set(RUNE_TOKENS.values());
 /** SYM-005: the keywords that take a cost inside their tag. */
 const COST_KEYWORDS: ReadonlySet<string> = new Set(['equip', 'empower', 'repeat', 'flow']);
 
@@ -77,9 +77,7 @@ function termAt(text: string, at: number): TextKeyword | null {
 /** SYM-004: `[C]` follows the open card's domains. */
 function ownRune(domains: Domains): SymbolName | null {
   if (!domains?.length) return null;
-  if (domains.length > 1) return 'any';
-  const domain = domains[0].toLowerCase();
-  return RUNES.has(domain) ? (domain as RuneName) : null;
+  return domains.length > 1 ? 'any' : runeSymbol(domains[0]);
 }
 
 function cardSymbol(token: string, domains: Domains): CardSymbol | null {
