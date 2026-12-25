@@ -36,6 +36,8 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   overflow-wrap: anywhere;
+  // H-1748: three columns on a phone; a chip wider than its tile wraps instead of making the sheet scroll sideways.
+  --meta-chip-white-space: normal;
 }
 
 .line--strong {

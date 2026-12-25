@@ -58,7 +58,8 @@ import { Icon, IconName } from './icon';
       text-transform: none;
       line-height: 1.4;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      /* One line, unless a narrow host lets it wrap (the Add cards tile, H-1748). */
+      white-space: var(--meta-chip-white-space, nowrap);
       vertical-align: baseline;
     }
     app-icon {

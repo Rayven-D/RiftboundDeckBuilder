@@ -120,8 +120,14 @@ async function pickerFits(page: Page, open: () => Promise<void>): Promise<void> 
   // H-1191: the picker is the shared Add cards shell; its scrolling body is .sheet-body.
   const content = page.locator('mat-dialog-container .sheet-body').last();
   await expect(content).toBeVisible();
-  const { sw, cw } = await content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
-  expect(sw).toBeLessThanOrEqual(cw);
+  const width = () => content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+  const own = await width();
+  expect(own.sw).toBeLessThanOrEqual(own.cw);
+  // H-1748: also with a wide system font (Linux's DejaVu Sans, or Verdana where it is missing).
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-sans', "'DejaVu Sans', Verdana, sans-serif"));
+  const wide = await width();
+  await page.evaluate(() => document.documentElement.style.removeProperty('--font-sans'));
+  expect(wide.sw).toBeLessThanOrEqual(wide.cw);
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('dialog')).toBeHidden();
 }

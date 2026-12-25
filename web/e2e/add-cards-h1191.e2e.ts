@@ -229,3 +229,23 @@ test.describe('H-1191 one Add cards element (SPEC-014 SEARCH-066 to SEARCH-069, 
   });
 
 });
+
+for (const [at, size] of [['1440', DESKTOP], ['390', PHONE]] as const)
+  for (const host of ['wishlist', 'collection'] as const)
+    test(`H-1461 (${host}, ${at}): the ×N badge never covers the focus ring of Add 1 or Remove 1`, async ({ page }) => {
+      const sel = await openHost(page, host, size);
+      const tile = page.locator(`${sel} ul.results app-add-cards-tile`).first();
+      await tile.locator('.half--add').focus();
+      await page.keyboard.press('Enter');
+      await expect(tile.locator('.half--remove')).toHaveCount(1);
+      for (const half of ['.half--add', '.half--remove']) {
+        await tile.locator(half).focus();
+        const m = await tile.evaluate((t, h) => {
+          const z = (q: string) => Number(getComputedStyle(t.querySelector(q)!).zIndex);
+          const b = t.querySelector(h)!;
+          return { ring: b.matches(':focus-visible') ? getComputedStyle(b).outlineWidth : 'none', above: z('.overlay') > z('.badge-slot') };
+        }, half);
+        expect(m, half).toEqual({ ring: '3px', above: true });
+        if (SHOTS) await tile.screenshot({ path: `${SHOTS}/h1461-${host}-${at}${half}.png` });
+      }
+    });
