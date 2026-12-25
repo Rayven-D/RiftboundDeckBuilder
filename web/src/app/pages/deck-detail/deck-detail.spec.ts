@@ -1134,6 +1134,15 @@ describe('Deck detail (H-254)', () => {
       expect(text(dialogEl()?.querySelector('h2'))).toBe('Test draw');
       expect(await stores.decks.get(DETAIL_DECK_ID)).toEqual(before);
     });
+
+    it.each<[string, () => Setup]>([
+      ['locked', () => ({ owned: DETAIL_ALL_OWNED, locks: [DETAIL_DECK_ID] })],
+      ['read-only', () => ({ decks: [], raw: { [`${STORAGE_KEYS.deckPrefix}${DETAIL_DECK_ID}`]: JSON.stringify({ ...detailDeck(), schemaVersion: 2 }) } })],
+    ])('SPEC-023 DRAW-010: Test draw works on a %s deck', async (_kind, given) => {
+      const h = await setup(URL_, given());
+      qa(h, '.meta-line button').find((b) => text(b) === 'Test draw')!.click();
+      await vi.waitFor(() => expect(dialogEl()?.querySelectorAll('button.card')).toHaveLength(4));
+    });
   });
 
   describe('states (OWN-119)', () => {

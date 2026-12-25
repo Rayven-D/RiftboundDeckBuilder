@@ -124,6 +124,16 @@ describe('SPEC-023 TestDrawDialog', () => {
     expect(locked()).toEqual([true, true, true, true]);
   });
 
+  it('DRAW-012 each card shows the picture of its default printing, not of another one', async () => {
+    const catalog = statsFixtureCatalog();
+    const p = catalog.printings['st-a-p1'];
+    p.art = { ...p.art, thumbnailUrl: 'https://example.test/default.png' };
+    catalog.printings['st-a-p2'] = { ...p, printingId: 'st-a-p2', art: { ...p.art, thumbnailUrl: 'https://example.test/other.png' } };
+    catalog.cards['st-a'] = { ...catalog.cards['st-a'], printingIds: ['st-a-p2', 'st-a-p1'] };
+    await open({ main: main(4), catalog });
+    expect(cards().map((c) => c.querySelector('img.card-image')!.getAttribute('src'))).toEqual(new Array(4).fill('https://example.test/default.png'));
+  });
+
   it('DRAW-012 a card missing from the card data, or no card data at all, shows its stored name and "Energy unknown"', async () => {
     await open({ main: [{ cardKey: 'gone', name: 'Old Card', qty: 4 }], catalog: null });
     expect(labels()).toEqual(new Array(4).fill('Old Card, Energy unknown'));
