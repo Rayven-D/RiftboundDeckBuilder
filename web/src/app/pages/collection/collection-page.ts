@@ -468,7 +468,7 @@ export class CollectionPage {
     const v = loaded.view;
     return {
       host: 'collection',
-      items: searchItems(v, loaded.ownership.catalog.printings),
+      items: searchItems(v, loaded.ownership.catalog),
       sets: loaded.ownership.catalog.sets,
       banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
       // SEARCH-036 (d): Your tags; an entry's own tag target (`p:<printingId>`, `u:<cardKey>`).

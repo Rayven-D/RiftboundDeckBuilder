@@ -183,6 +183,18 @@ describe('Wishlist page helpers (H-728)', () => {
     ]);
   });
 
+  it('WISH-006, WISH-020, SPEC-001 CARD-087 (d): an entry whose stored id is now another card’s sorts and is searched by its own printing', () => {
+    const own = 'OGN-012a!ion arc';
+    const catalog: CollectionCatalogView = {
+      ...CATALOG,
+      printings: { ...CATALOG.printings, [own]: { ...printing('OGN-012a', ION), printingId: own }, 'OGN-012a': printing('OGN-012a', RUSH, 'OGN', '500') },
+    };
+    const ion = view({ id: 'w_000002', anyPrinting: false, printingId: 'OGN-012a' });
+    const rush = view({ id: 'w_000003', cardKey: RUSH, printingId: 'OGN-030' });
+    expect(sortWishlist([rush, ion], 'set', catalog).map((v) => v.entry.id)).toEqual(['w_000002', 'w_000003']);
+    expect(wishlistSearchItems([ion], catalog)[0].printings.map((p) => [p.cardKey, p.collectorNumber])).toEqual([[ION, '012a']]);
+  });
+
   it('WISH-032 (e) / WISH-034: previous and next in the shown order, null at the ends', () => {
     const order = ['a', 'b', 'c'];
     expect(neighbourEntry(order, 'b', -1)).toBe('a');

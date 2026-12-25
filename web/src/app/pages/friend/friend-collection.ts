@@ -5,7 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { computePlaces } from '../../core/copies/copies';
-import type { BanListFile, CollectionCatalogView } from '../../core/decks';
+import { type BanListFile, type CollectionCatalogView, printingOf } from '../../core/decks';
 import { AppStores } from '../../core/storage/app-stores';
 import type { StoredCollection, StoredPrintingCodes, StoredTags } from '../../shared/storage/records';
 import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
@@ -176,13 +176,14 @@ export class FriendCollection {
     if (!m) return [];
     const all = placeTiles(m.view, m.places, this.place());
     const catalog = this.catalog();
+    const printing = (t: (typeof all)[number]) => (catalog && t.printingId ? printingOf(catalog, t.cardKey, t.printingId) : undefined);
     return filterByNameOrNumber(
       all,
       this.query(),
       // SEARCH-015 (b) (v0.8.3): also the special sets (CARD-093) of the tiles shown.
-      catalog ? [...catalog.sets.map((x) => x.code), ...all.flatMap((t) => (t.printingId && catalog.printings[t.printingId]?.setName ? [catalog.printings[t.printingId].setCode] : []))] : [],
+      catalog ? [...catalog.sets.map((x) => x.code), ...all.map(printing).flatMap((p) => (p?.setName ? [p.setCode] : []))] : [],
       (t) => t.name,
-      (t) => (catalog && t.printingId ? catalog.printings[t.printingId] : undefined),
+      printing,
       foldName,
       (t) => catalog?.cards[t.cardKey],
     );

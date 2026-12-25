@@ -106,7 +106,7 @@ let gateOpen: WritableSignal<boolean>;
 
 async function setup(
   path: string,
-  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void> } = {},
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: typeof sample.catalog } = {},
 ): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
@@ -133,8 +133,8 @@ async function setup(
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void clipboard.push(t) }, configurable: true });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: sample.catalog }),
+    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
     loadBans: async () => null,
     loadLegalityData: async () => null,
   };
@@ -229,6 +229,29 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
     expect(input.placeholder).toBe('Search');
     expect(txt(input.closest('label')!)).toBe('Search');
+  });
+
+  it('SEARCH-015, SPEC-001 CARD-087 (d): a number search reads a tile’s own printing where its stored id is now another card’s', async () => {
+    const { cards, printings } = sample.catalog;
+    const own = `${pA}!${kA}`;
+    const mine = printings[pA];
+    const catalog = {
+      ...sample.catalog,
+      cards: { ...cards, [kA]: { ...cards[kA], defaultPrintingId: own, printingIds: cards[kA].printingIds.map((id) => (id === pA ? own : id)) } },
+      printings: { ...printings, [own]: { ...mine, printingId: own }, [pA]: { ...mine, cardKey: kB, collectorNumber: '900' } },
+    };
+    const h = await setup('/friends/uB/collection', { catalog });
+    const find = async (text: string) => {
+      const box = el(h).querySelector<HTMLInputElement>('.search input')!;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      await settle(h);
+      return Array.from(el(h).querySelectorAll('app-collection-tile button')).map((b) => b.getAttribute('aria-label')!);
+    };
+    expect(await find(`${mine.setCode}-900`)).toEqual([]);
+    const found = await find(`${mine.setCode}-${mine.collectorNumber}`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(nameOf(kA));
   });
 
   it('H-902 the place rail links stay in the friend space; a click changes the address (a history entry), Master collection returns', async () => {

@@ -25,6 +25,7 @@ import type {
   CardCategory,
   CardKey,
   AnyLock,
+  CollectionCatalogView,
   DeckOwnershipInput,
   EntryKind,
   IsoDate,
@@ -424,12 +425,12 @@ export function sortTiles(
  * carries its own printing; unassigned and missing-printing entries carry none, so their printing-level fields are
  * Unknown (SEARCH-002, COLL-012).
  */
-export function searchItems(view: CollectionView, printings: Readonly<Record<PrintingId, Printing>>): SearchItem[] {
+export function searchItems(view: CollectionView, catalog: CollectionCatalogView): SearchItem[] {
   const out: SearchItem[] = [];
   for (const t of view.tiles) {
     const card = view.cards.get(t.cardKey)?.card;
     if (!card) continue;
-    const p = t.kind === 'printing' && t.printingId ? printings[t.printingId] : undefined;
+    const p = t.kind === 'printing' && t.printingId ? printingOf(catalog, t.cardKey, t.printingId) : undefined;
     out.push({ id: t.entryId, tagTarget: tagTargetOf(t.entryId), card, printings: p ? [p] : [] });
   }
   return out;

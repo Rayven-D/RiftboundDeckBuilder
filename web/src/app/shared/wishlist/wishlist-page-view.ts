@@ -3,6 +3,7 @@
  * no clock. The engine (entries, Add missing, arrivals, merge) is `core/wishlist`; this file only turns its
  * `WishlistView` into what the screen shows (Brief H-708 §3, §4, §7).
  */
+import { printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import type { CardPlaces, PlaceRef } from '../../core/copies/types';
 import { variantChipKey } from '../deck/variant-chip';
@@ -105,7 +106,7 @@ export function sortWishlist(
   catalog: CollectionCatalogView,
 ): WishlistEntryView[] {
   const cmpPrinting = makePrintingComparator(catalog.sets);
-  const printing = (v: WishlistEntryView): Printing | undefined => catalog.printings[v.entry.printingId];
+  const printing = (v: WishlistEntryView): Printing | undefined => printingOf(catalog, v.entry.cardKey, v.entry.printingId);
   const byPrinting = (a: WishlistEntryView, b: WishlistEntryView) => {
     const pa = printing(a);
     const pb = printing(b);
@@ -142,7 +143,7 @@ export function wishlistSearchItems(views: readonly WishlistEntryView[], catalog
   for (const v of views) {
     const card = catalog.cards[v.entry.cardKey];
     if (!card) continue;
-    const p = catalog.printings[v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId];
+    const p = printingOf(catalog, card.cardKey, v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId);
     // SEARCH-015 (f): an Any entry is the card, so a number query checks every printing of it.
     const all = v.entry.anyPrinting ? card.printingIds.map((id) => catalog.printings[id]).filter((x): x is Printing => !!x) : undefined;
     out.push({ id: v.entry.id, card, printings: p ? [p] : [], ...(all && { numberPrintings: all }) });

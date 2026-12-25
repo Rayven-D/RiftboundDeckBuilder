@@ -236,7 +236,9 @@ describe('CollectionPage: two owned cards under one stored id (CARD-087 (d))', (
     };
     const ownership = { catalog: VIEW_J, collection, tags, printingCodes: { schemaVersion: 1 as const, updatedAt: '', codes: {} } };
     const view = buildCollectionView({ ownership, decks: [], locks: [], banData: null, today: '2026-12-24', splitMarks: true });
-    const input: CardSearchInput = { host: 'collection', items: searchItems(view, VIEW_J.printings), sets: VIEW_J.sets, banStatus: null, tags };
+    const input: CardSearchInput = { host: 'collection', items: searchItems(view, VIEW_J), sets: VIEW_J.sets, banStatus: null, tags };
     expect(searchCards(input, { ...emptyFilters(), tag: ['t_sell00'], text: '' }).results).toEqual([A, `${A}~f`]);
+    // SEARCH-002, SEARCH-061: the filters read the tile's own printing, not the one Riot gave the id to.
+    expect(input.items.map((i) => i.printings.map((p) => p.cardKey))).toEqual([[APHELIOS], [APHELIOS]]);
   });
 });
