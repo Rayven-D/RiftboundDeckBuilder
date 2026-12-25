@@ -4,7 +4,7 @@ updated: 2026-12-25
 ---
 # Validation Board run 2026-12-25
 
-2026-12-25 · H-1455, H-1461, H-1538, H-1547, H-1550, H-1583, H-1741, H-1748, H-1749, H-1750 (`loop/board-2026-12-25-10items` at 72c1414f, base 7ccad73f) · 8 pass, 1 fail (H-1461), 1 not run (H-1741) · L-001, L-002, L-003, L-007, L-011, L-014, L-020, L-035, L-036, L-037, V-008 to V-012 · no wrong behaviour found
+2026-12-25 · H-1455, H-1461, H-1538, H-1547, H-1550, H-1583, H-1741, H-1748, H-1749, H-1750 (`loop/board-2026-12-25-10items` at 72c1414f, base 7ccad73f) · after Retry 1: all 10 pass, and so does H-1820 (first try: 8 pass, 1 fail (H-1461), 1 not run (H-1741)) · L-001, L-002, L-003, L-007, L-011, L-014, L-020, L-035, L-036, L-037, V-008 to V-012 · no wrong behaviour found
 
 Reading-only pass on this PC: nothing was built or run here. Proof is the builder's GitHub Actions runs and saved logs.
 
@@ -34,3 +34,18 @@ Reading-only pass on this PC: nothing was built or run here. Proof is the builde
 - On phones the header now has the switcher spacing while loading. If a load ends without the switcher (folders unreadable), content below would move up a little; not tested.
 - The test-data banner's Change set and Remove test data can now be pressed while the cards load; a later load replaces the earlier one (by reading).
 - With a normal font Home's "3 of 3 available" chip sits about 10 px further left. The new test does not check the gap between the two lower chips at 320 px.
+
+## Retry 1
+2026-12-25 · H-1461 (try 2), H-1820 (try 1), H-1741 (try 1), at 91b2c283 · **3 pass, 0 fail** · L-002, L-020, L-037
+
+Reading only again; nothing was run on this PC. Since e50e54ab only `trades-two-user.emu.ts` and `brain/` changed, so the full browser run at e50e54ab (51767918473) is still reused. The new runs tested 199e164f plus `.github/` files only; `web/` and `functions/` are the same as at 91b2c283.
+
+- **Reused from the builder:** types and lint pass (run 51769879645); `trades-two-user` on the emulators 3 of 3, in three separate jobs, no retries (run 51770367317).
+- **Three red trades jobs in run 51769879645:** a job setup fault, not the branch. The log says `functions/lib/functions/src/index.js does not exist`; the test stopped at line 66, choosing a username, long before the ring check. The green jobs build `functions/` first.
+- **H-1820 PASS.** In the trade picker at a count of 1, the test moves by Tab to Remove 1 and by Shift+Tab to Add 1, at 1440 and at 390. Each time the button has the 3 px keyboard ring and its overlay is above the ×N badge. These are the same two measurements as the wishlist and Collection tests. Without the style the overlay is 1 and the badge 2, so the test would fail (by reading; not run with the style removed). The ring sits inside the button, so its edge doesn't cut it off.
+- **H-1461 PASS.** The style is in the shared tile, the wishlist override is gone, and all three users of the tile (wishlist, Collection, trade picker) are now measured at both widths.
+- **H-1741 PASS.** `home-page.spec.ts` alone with `ng test --include`: compiles, 25 of 25. `card-image-plain-img.spec.ts` (3) and `variant-chip.spec.ts` (7) also pass alone. No `NG0` code in the logs.
+
+**Failures:** none.
+
+**Note:** the trade picker's 390 check resizes a picker opened at 1440, while the wishlist and Collection tests open at 390. The ring style has no width condition, so the result is the same.
