@@ -23,6 +23,7 @@ import { catalogId } from '../../core/decks/printing-of';
 import { AppStores } from '../../core/storage/app-stores';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { computeWishlistView } from '../../core/wishlist/wishlist';
+import { STAND_IN_PICTURE_TEXT } from '../../shared/cards/stand-in-text';
 import { CardArt } from '../../shared/deck/card-art';
 import { CardPrice } from '../../shared/prices/card-price';
 import { CardFactsSection } from '../../shared/card-facts/card-facts-section';
@@ -111,7 +112,13 @@ export const FRIEND_WISH_DIALOG_TITLE_ID = 'friend-wish-dialog-title';
       <div #sheetBody class="sheet-body" (scroll)="sheet.onBodyScroll($event)">
         <div #content class="wish-details">
           <!-- OWN-171: the details art is always full colour. -->
-          <div class="wish-art"><app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.view.imageUrl" decorative /></div>
+          <div class="wish-art">
+            <app-card-art [name]="r.name" state="full" [fill]="1" [imageUrl]="r.view.imageUrl" decorative />
+            @if (r.view.standInPicture) {
+              <!-- FRND-072 / CARD-086 (b): worked out here from the printing id; the friend view has no field for it. -->
+              <p class="muted stand-in-note">{{ standInPictureText }}</p>
+            }
+          </div>
           <div class="wish-info">
             <div class="section">
               <p class="strong">{{ r.wants }}</p>
@@ -161,6 +168,7 @@ export class FriendWishDialog {
   protected readonly titleId = FRIEND_WISH_DIALOG_TITLE_ID;
   protected readonly tradeNew = TRADE_NEW_PATH;
   protected readonly trade = FRIEND_TEXT.trade;
+  protected readonly standInPictureText = STAND_IN_PICTURE_TEXT;
   protected readonly allLocked = FRIEND_TEXT.allInLockedDecks;
   protected readonly youOwnNone = "You don't own any yet";
   readonly entryId = signal(this.data.entryId);

@@ -9,6 +9,9 @@ superseded_by: "[[Card Search and Filters]]"
 
 Moved out of [[Card Search and Filters]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.9.1)
+- 0.8.2 (H-1423, 2026-12-13; built as 0.8.1 on the H-1423 branch, renumbered at the merge onto 0.8.1 (H-1421); text only; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; *default, proposed* where a Copy Review row offered an "or"): SEARCH-051 (b) host line and AC 25i follow [[Wishlist]] 0.2.17 and [[Trades]] 0.1.20: the Wishlist's no-match text is "No matches." and the count line hides at 0 matches; the Wishlist's limit help reads "Max 99."; the trade pickers read "`<a>` available" and "Can send `<v>`", and a locked tile's overlay is "Locked" with the chip only. No other requirement changed. Builder: H-1423.
+
 ## Moved 2026-12-24 (with 0.9.0)
 - 0.8.1 (H-1421, 2026-12-13; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; text only, Collection host): SEARCH-051 and SEARCH-053: on Collection the filtered count line and the phone Filters sheet's **Show `<n>` cards** button count distinct cards (one unit with the unfiltered line, [[My Collection]] 0.44 COLL-010; sweep finding 3). Other hosts keep per-printing results with the word "cards". RJ's words give the one-unit fix; the exact filtered wording and applying it to the Show button are *default, proposed*. Builder: H-1421.
 

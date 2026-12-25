@@ -39,13 +39,11 @@ import type {
 import { printingRanks } from './printing-sort';
 import { catalogId } from '../../core/decks/printing-of';
 import { displayName, slugDisplayName } from '../../core/cards/display-names';
+import { standInNameSuffix } from '../cards/stand-in-text';
 import { nameMatcher as searchNameMatcher } from '../search/card-search';
 import type { SearchItem } from '../search/card-search';
 
 // ---------------------------------------------------------------- shapes
-
-/** SPEC-001 CARD-086: wherever a stand-in's picture is shown as that printing. */
-export const STAND_IN_PICTURE_TEXT = 'Stand-in picture. This printing may look different.';
 
 export interface CollectionTile {
   /**
@@ -561,8 +559,8 @@ export function tileAccessibleName(
   card: CardSummary | undefined,
   band?: { copies: number; decks: readonly string[] } | null,
 ): string {
-  // COLL-137 (c): ", foil" / ", promo" / ", promo foil" after the printing label.
-  const parts = [tile.name, tile.printingLabel + markNameSuffix(tile.mark), copiesText(tile.count)];
+  // COLL-137 (c): ", foil" / ", promo" / ", promo foil" after the printing label; COLL-145: then ", stand-in picture".
+  const parts = [tile.name, tile.printingLabel + markNameSuffix(tile.mark) + standInNameSuffix(tile.standInPicture), copiesText(tile.count)];
   if (band !== undefined) {
     // COLL-115: ", 2 in Jinx Aggro" with every deck name.
     if (band && band.copies > 0) parts.push(`${n(band.copies)} in ${joinAnd(band.decks)}`);

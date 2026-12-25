@@ -146,6 +146,11 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   `--color-surface-raised`; the count badge moves up 24 px above it. It is a **sibling** of the button (both inside a
   `.box` that takes the lift and press), a link to TCGplayer named as the dialog's chip; plain (and `aria-hidden`, the
   tile name saying the price) with no product or in Select mode. The grid stays one Tab stop plus the current tile's chip.
+- **Stand-in chip (H-1810, SPEC-007 COLL-145, SPEC-001 CARD-086):** `app-stand-in-chip`, the word "Stand-in" on a tile
+  that shows a stand-in's picture (`standInPicture`, not the dashed-frame `standIn`). 20 px high, over the art's top right,
+  4 px in, `--font-size-xs` weight 600 on `--color-surface-raised` with a 1 px `--color-border-strong` edge (10 px type below
+  22rem wide); `aria-hidden`, takes no presses, stays in Select mode and on a picture that failed. Also on the Wishlist
+  tile; never on deck pictures. Forced colors: `CanvasText` on `Canvas`.
 - **Variants:**
   | Variant | Art | Extra |
   |---|---|---|
@@ -163,7 +168,7 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   | image failed / null | `app-card-art` text placeholder with the name | — |
 - **Accessible name** (`aria-label` on the button), built in this order and joined with ", ":
   1. card name: `Kai'Sa, Survivor`
-  2. printing: `OGN-007a Showcase` (code + variant label when not base/unknown) · or `Printing not specified` · or `Printing no longer found: OGN-005` / `Printing no longer found (id <printingId>)`
+  2. printing: `OGN-007a Showcase` (code + variant label when not base/unknown; a stand-in's picture adds `, stand-in picture`, H-1810) · or `Printing not specified` · or `Printing no longer found: OGN-005` / `Printing no longer found (id <printingId>)`
   3. copies: `1 copy` / `3 copies` (always, even at 1, since there's no badge then)
   4. locks, if any: `2 of this card locked in Jinx Aggro` · several decks: `3 of this card locked in Jinx Aggro and Kennen Tempo` (three or more: `A, B and C`)
   5. ban, only when `banned`: `banned` (SPEC-007 0.18.1 COLL-101 (e); "banned from" and "ban status unknown" are dialog-only)

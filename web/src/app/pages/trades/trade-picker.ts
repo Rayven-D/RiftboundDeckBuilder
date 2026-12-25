@@ -9,6 +9,7 @@ import { ADD_CARDS_PAGE, AddCardsBody, AddCardsResultDef } from '../../shared/ad
 import { AddCardsShell } from '../../shared/add-cards/add-cards-shell';
 import { AddCardsLine, AddCardsTile } from '../../shared/add-cards/add-cards-tile';
 import { CardSheet, PHONE } from '../../shared/card-sheet/card-sheet';
+import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
 import { makePrintingComparator } from '../../shared/collection/printing-sort';
 import { buildGroups, cardCountLine, emptyFilters, hasFilters, matchItems, type CardFilters, type CardSearchInput } from '../../shared/search/card-search';
 import { TRADE_TEXT, pickId, pickSearchItems, type CountParts } from '../../shared/trades/trade-screen';
@@ -20,6 +21,8 @@ export interface PickRow {
   readonly copyKey: string;
   readonly name: string;
   readonly printing: string;
+  /** TRADE-020: "Stand-in picture" after the printing label. */
+  readonly standIn?: boolean;
   readonly thumb: string | null;
   /** "3 available" with the chip "1 in locked decks" / "Can send 3" (TRADE-011, TRADE-012; FRND-C10, FRND-C11). */
   readonly countText: CountParts;
@@ -196,9 +199,10 @@ export class TradePicker {
    * line (the ×N badge says it).
    */
   protected lines(r: PickRow): AddCardsLine[] {
-    // H-1212 (idea B): the printing, then the count with its "in locked decks" chip, each on its own line.
+    // H-1212 (idea B): the printing (TRADE-020: then "Stand-in picture"), then the count with its "in locked decks" chip, each on its own line.
     return [
       { text: r.printing, cls: 'printing' },
+      ...(r.standIn ? [{ text: STAND_IN_LINE_TEXT, cls: 'stand-in' }] : []),
       { text: r.countText.text, chip: r.countText.chip, cls: 'counts' },
     ];
   }
