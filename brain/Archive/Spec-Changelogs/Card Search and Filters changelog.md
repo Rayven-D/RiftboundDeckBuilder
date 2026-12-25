@@ -9,6 +9,9 @@ superseded_by: "[[Card Search and Filters]]"
 
 Moved out of [[Card Search and Filters]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-24 (with 0.8.3)
+- 0.8 (H-1211, 2026-12-11; text only; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): SEARCH-051 (Wishlist count line), the SEARCH-064 to SEARCH-066 host table row "Lines under the art", AC 23e (Show list rows) and the AC 25 clause for the trade pickers' line lose their `·`; the 0.7.1 changelog entry's quote of the picker line was reworded to match (history unchanged otherwise); Open question 19 added. The `·` in "**Keep adding** · **Discard**" (a button pair, prose) stays. No other requirement changed. Pins moved: [[Your Decks Ownership View]] 0.42 (OWN-170, the chip), [[My Collection]] 0.40, [[Trades]] 0.1.19, [[Wishlist]] 0.2.15. Builder: H-1212.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-014 0.8.2)
 > Read this first. Full detail below only if needed.
