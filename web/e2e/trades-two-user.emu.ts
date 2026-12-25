@@ -449,7 +449,8 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     }
     await setTheme(a, 'light');
     await a.getByRole('searchbox', { name: 'Search', exact: true }).fill(ASKED.name); // a card with a sendable copy
-    await a.locator('app-collection-tile button').first().click();
+    // By name: the search waits a moment after typing, so until then the first tile is another card.
+    await a.locator('app-collection-tile').getByRole('button', { name: new RegExp(`^${ASKED.name}(?!\\d)`) }).first().click();
     await a.getByRole('dialog').getByRole('button', { name: new RegExp(`Show ${ASKED.copy}`) }).click(); // the printing that isn't in a locked deck
     const ask = a.getByRole('dialog').getByRole('link', { name: /^Ask for this card, / });
     await expect(ask).toHaveText('Ask for this card'); // H-903 / F11 (H-1423): the visible text; the name starts with it
