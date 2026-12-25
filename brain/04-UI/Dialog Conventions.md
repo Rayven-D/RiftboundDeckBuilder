@@ -69,7 +69,7 @@ Every other dialog follows a press or a key. Notices (snack bars) are not on thi
 - **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,
   TEST-050, TEST-032), the editor's Discard changes, Overwrite or reload, Restore version (DECK-120, DECK-094, DECK-132).
 - **DialogShell:** Sign in, Finish signing in, Sign out (`stackActions` while the unsynced warning shows), Delete
-  account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, New / Edit folder, Move,
+  account, Account Information, Username, Load test data, Rename deck, Rule check, Deck stats, Test draw ([[Test Draw]]), New / Edit folder, Move,
   Delete copies (no title: named by its question), the import Replace / Undo confirmation with its removal step.
 - **Add cards element** ([[Card Search and Filters]] SEARCH-066 to SEARCH-069, H-1191): one shell, body and tile frame in `web/src/app/shared/add-cards/` for the Wishlist's Add cards, Collection's Search for a card (with its list footer) and the two trade pickers (Add your cards, Add `<friend>`'s cards); the deck editor keeps its own search (RJ). A card-sheet-family dialog (Back, swipe), so not `DialogShell`; what differs per host is SPEC-014's host table.
 - **Left as they are, with reasons:** the card-sheet family (card dialogs, wishlist dialogs, version history, editor
