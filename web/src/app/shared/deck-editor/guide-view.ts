@@ -227,10 +227,16 @@ export class GuideView implements OnInit {
         label: `Cards for ${ZONE_LABEL[step]}`,
         showAll: computed(() => src.scope() === 'mine'),
         allWouldMatch: computed(() => src.scope() === 'mine' && match(src.all(), q().filters()).length > 0),
-        all: () => this.host().queries.scope.set('all'),
+        all: () => this.showAll(),
         dec: (k) => this.actions.dec(step, k),
       },
     };
+  }
+
+  /** DECK-160 (d): the pressed Show all cards goes away; focus moves to All cards, above the new list. */
+  private showAll(): void {
+    this.host().queries.scope.set('all');
+    afterNextRender(() => this.doc.querySelector<HTMLElement>('app-guide .switch [aria-pressed="true"]')?.focus(), { injector: this.injector });
   }
 
   private tile(step: CardStep, { card, id }: SearchItem): EditorResultView {

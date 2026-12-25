@@ -4,6 +4,7 @@
  * `shared/deck-editor/guided-deck.spec.ts`; browser Back, real reloads, widths and layout in `e2e/guided-deck-h1829.e2e.ts`.
  */
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -199,12 +200,30 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(plus(h, AHRI).getAttribute('aria-label')).toBe('Choose Ahri, Nine-Tailed Fox');
   });
 
+  it('DECK-153 (a) DECK-155 (c) AC 71 an address with a later step and no Legend opens at Legend, and choosing one jumps nowhere', async () => {
+    const h = await setup('/decks/new?step=main');
+    expect([url(), current(h)]).toEqual(['/decks/new?step=legend', ['legend']]);
+    await click(h, plus(h, AHRI));
+    expect([url(), current(h)]).toEqual(['/decks/new?step=legend', ['legend']]);
+  });
+
+  it('DECK-165 (c) AC 81 Back finds the step the guide opened on, also when nothing was changed on it', async () => {
+    const h = await setup(EDIT, { decks: [saved(champion)] });
+    expect(current(h)).toEqual(['main']);
+    await next(h);
+    expect(url()).toBe(`${EDIT}?step=battlefields`);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect([url(), current(h)]).toEqual([`${EDIT}?step=main`, ['main']]);
+  });
+
   it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, Save appears, the name follows', async () => {
     const h = await setup('/decks/new');
     await click(h, plus(h, AHRI));
     expect(url()).toBe('/decks/new?step=legend');
     expect(current(h)).toEqual(['legend']);
     expect(text(q(h, 'h1'))).toBe('Ahri, Nine-Tailed Fox');
+    expect(document.title).toContain('Ahri, Nine-Tailed Fox'); // DECK-151
     expect([text(plus(h, AHRI)), plus(h, AHRI).getAttribute('aria-disabled')]).toEqual(['Chosen', 'true']);
     expect(text(tile(h, AHRI).querySelector('.in-deck'))).toBe('Chosen');
     expect(lines(h)).toContain('Runes added: 6 Calm, 6 Mind');
@@ -331,6 +350,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await click(h, q(h, 'app-editor-search .more'));
     expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
     expect(tiles(h).length).toBeGreaterThan(2);
+    expect(document.activeElement).toBe(scope(h, 'All cards')); // the pressed button is gone
     await click(h, step(h, 'battlefields'));
     expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
     expect(groupIds(h)).toEqual(['set']);

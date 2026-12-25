@@ -167,6 +167,26 @@ for (const size of SIZES) {
   });
 }
 
+test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: Back closes nothing twice and asks "Discard changes?"', async ({ page }) => {
+  await open(page, SIZES[1]);
+  await page.goto('/decks');
+  await page.locator('.head button.add-deck').click();
+  await page.getByRole('menuitem', { name: 'New deck' }).click();
+  await expect(heading(page)).toContainText('Legend');
+  await page.locator('.switch button', { hasText: 'All cards' }).click();
+  await page.locator(`[data-result="${LEGEND}"] button.body`).click();
+  const dialog = page.locator('mat-dialog-container');
+  await dialog.getByRole('button', { name: 'Add to Legend' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).first().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/decks\/new\?step=legend$/);
+  await expect(heading(page)).toContainText('Legend');
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(heading(page)).toContainText('Legend');
+});
+
 test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bottom bar sits on the tab bar and its buttons are at least 44 px', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, { width: 320, height: 640 });

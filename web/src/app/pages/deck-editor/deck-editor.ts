@@ -26,7 +26,7 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
 import {
@@ -52,6 +52,7 @@ import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
 import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
+import { dialogEntryRemoved } from '../../shared/dialog-history';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
 import {
   DECK_FORMATS,
@@ -455,12 +456,11 @@ export class DeckEditor {
     queries: new GuideQueries(),
     change: (deck) => {
       this.draft.set(deck);
-      // The address gets the step with the first change, so a reload comes back to it (DECK-166 (b)).
-      if (!isGuideStep(this.stepParam())) this.navigate({ step: this.step() }, true);
+      void this.nameStep(); // so a reload comes back to it (DECK-166 (b))
     },
     rename: (name) => this.typedName.set(name.trim() || null),
-    go: (step) => this.navigate({ step }),
-    fullEditor: () => this.switchEditor(),
+    go: (step) => void this.nameStep().then(() => this.destroyed || this.navigate({ step })),
+    fullEditor: () => void this.switchEditor(),
     save: () => void this.save(),
     startOver: () => void this.startOver(),
     retryCatalog: () => void this.retryCatalog(),
@@ -484,6 +484,12 @@ export class DeckEditor {
       untracked(() => {
         if (none && this.phase() === 'ready') this.openStep.set(this.defaultStep());
       });
+    });
+    // DECK-153 (a): an address with a step that can't show gets the shown one, so a Legend chosen there jumps nowhere.
+    effect(() => {
+      const p = this.stepParam();
+      if (this.phase() !== 'ready' || !this.guided() || !this.rules() || (this.isNew() && !this.keptRead())) return;
+      if (isGuideStep(p) && p !== this.step()) untracked(() => void this.nameStep());
     });
     // DECK-153 (d): Back from the full editor with something the guide doesn't allow stays in the full editor, for good.
     effect(() => {
@@ -521,7 +527,7 @@ export class DeckEditor {
       onCleanup(() => clearTimeout(t));
     });
     effect(() => {
-      if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? 'New deck' : `Edit ${this.name()}`));
+      if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? this.name() : `Edit ${this.name()}`));
     });
     // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
     // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
@@ -695,10 +701,34 @@ export class DeckEditor {
     return this.router.navigate(id === null ? ['/decks/new'] : ['/decks', id, 'edit'], { queryParams, replaceUrl });
   }
 
+  private naming: Promise<void> | null = null;
+
+  /**
+   * DECK-165 (c): the address names the step on screen before anything goes on top of it, so Back finds that step again.
+   * A dialog has a history entry of its own: written while one is open, the step would replace that entry instead.
+   */
+  private nameStep(): Promise<void> {
+    return (this.naming ??= (async () => {
+      try {
+        if (this.stepParam() === this.step()) return;
+        if (this.dialog.openDialogs.length > 0) await firstValueFrom(this.dialog.afterAllClosed);
+        await dialogEntryRemoved();
+        if (this.destroyed || this.leaving || !this.guided() || this.stepParam() === this.step()) return;
+        await this.navigate({ step: this.step() }, true);
+      } finally {
+        this.naming = null;
+      }
+    })());
+  }
+
   /** DECK-153 (c), (d): the other view with the same draft; focus stays on the button that switches back. */
-  protected switchEditor(): void {
+  protected async switchEditor(): Promise<void> {
     const full = this.guided();
-    if (full) this.leftStep = this.step();
+    if (full) {
+      this.leftStep = this.step();
+      await this.nameStep();
+      if (this.destroyed) return;
+    }
     void this.navigate(full ? { editor: 'full' } : { step: this.leftStep && stepOpen(this.leftStep, this.draft()) ? this.leftStep : this.defaultStep() }).then((ok) => {
       if (ok && !this.destroyed) this.focusAfter('.switch-editor');
     });
