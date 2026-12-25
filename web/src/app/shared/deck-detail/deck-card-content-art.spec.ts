@@ -11,6 +11,7 @@ import committedSnapshot from '../../../../../data/cards.json';
 import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { buildReminderIndex } from '../../core/cards/keywords';
 import type { OwnershipCard, PlayableCard } from '../../core/decks/types';
+import { RIOT_SYMBOLS } from '../card-text/card-symbols';
 import { KEYWORD_INDEX } from '../collection/keyword-list';
 import { DeckCardContent } from './deck-card-content';
 import { detailDeck, detailView } from './detail-fixtures';
@@ -41,7 +42,9 @@ function expectFullColour(el: HTMLElement): void {
 
 describe('SPEC-005 OWN-171 details art in full colour; SPEC-018 FRND-071 friend deck details (H-1471)', () => {
   beforeEach(() =>
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: KEYWORD_INDEX, useValue: signal(realIndex) }] }),
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: KEYWORD_INDEX, useValue: signal(realIndex) }, { provide: RIOT_SYMBOLS, useValue: false }],
+    }),
   );
 
   const cards = () => detailView(detailDeck()).sections.flatMap((s) => s.cards);

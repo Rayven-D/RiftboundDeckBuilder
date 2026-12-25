@@ -63,11 +63,14 @@ for (const size of [
     await expect(row.locator('.definition')).toHaveText('You may pay [1][C] as an additional cost to have me enter ready.');
     await expect(row.locator('.source')).toHaveCount(0); // K1: no source line
     await expect(section).not.toContainText('Source: reminder text');
-    // AC 24: the symbol tokens read as in the rules text line of the same dialog.
+    // SPEC-022 SYM-040: the label and the keyword in the rules text are tags, no brackets.
+    await expect(row.locator('.chip app-keyword-tag')).toHaveCount(1);
+    await expect(dialog.locator('app-card-facts .rules app-keyword-tag').first()).toHaveText('Accelerate');
+    // AC 24: the symbol tokens read as in the rules text line of the same dialog (symbols off).
     await expect(dialog.locator('app-card-facts .rules')).toContainText('[1][C]');
     // SPEC-005 OWN-014a v0.47.1 (RJ 2026-12-14, K2 reverted): the facts are labelled rows again (power 0 is left out).
     await expect(dialog.locator('app-card-facts .fact')).toHaveText(['Card Type: Unit', 'Domain: Fury', 'Energy: 5', 'Might: 5']);
-    // AC 20 / K1: reading order chip, reminder (no source line); nothing in the list takes focus.
+    // AC 20 / K1: reading order tag, reminder (no source line); nothing in the list takes focus.
     expect(await row.evaluate((li) => [...li.children].map((c) => c.className))).toEqual(['chip', 'definition']);
     await expect(section.locator('app-keyword-list').locator('button, a, input, [tabindex]')).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -79,7 +82,7 @@ for (const size of [
     await expect(akshan).toHaveCount(1);
     await expect(akshan.locator('.chip')).toHaveText('Weaponmaster');
     await expect(akshan.locator('.definition')).toHaveText(
-      "When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.",
+      "When you play me, you may Equip one of your Equipment to me for [A] less, even if it's already attached.",
     );
     await expect(akshan.locator('.source')).toHaveCount(0); // K1
     expect(errors).toEqual([]);
