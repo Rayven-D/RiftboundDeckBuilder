@@ -117,7 +117,7 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
     const p = popped();
     history.back();
     await p;
-    const back = vi.spyOn(history, 'back');
+    const back = vi.spyOn(history, 'back').mockClear(); // an earlier spy counted the Back above
     closed.next(undefined);
     await dialogEntryRemoved();
     expect(back).not.toHaveBeenCalled();
