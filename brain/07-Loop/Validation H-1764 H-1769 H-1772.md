@@ -1,10 +1,10 @@
 ---
 tags: [loop, validation]
-board: H-1764, H-1769, H-1772
+board: H-1764, H-1769, H-1772, H-1773, H-1774
 ---
 # Validation H-1764 H-1769 H-1772
 
-2026-12-24 · stand-ins in the app, special sets and promo stand-ins, a bad list entry never stops the prices · commit e1f8c443, `loop/H-1764-stand-ins-app` · **H-1764 FAIL (PASS on retry 2, below) · H-1769 PASS · H-1772 PASS**
+2026-12-24 · stand-ins in the app, special sets and promo stand-ins, a bad list entry never stops the prices · commit e1f8c443, `loop/H-1764-stand-ins-app` · **H-1764 FAIL (PASS on retry 2 and 3, below) · H-1769 PASS · H-1772 PASS · H-1773, H-1774 PASS by reading (retry 3)**
 
 H-1764 fails on missing proof, not on a fault found: 15 browser test files, the scan tests among them, have not run on this branch.
 The validator ran no tests, build or lint (limit of this run). All test results are reused from GitHub.
@@ -55,3 +55,19 @@ The three failures do not leave "existing scan tests still pass" unproven. Each 
 
 - **Limits:** the proof for `:1781` is the thinnest, one failure without H-1764, on the scanner branch, whose scan code differs. The causes given for the two strip tests are not shown by the logs, and their fixes have not run.
 - **`:58` is not a rare flake:** it failed in all 3 GitHub runs read, always too early. Either the test's clock or the 2.5 s rule is wrong there; a row is proposed.
+
+## Retry 3 (short, reading only)
+2026-12-25 · H-1764 (what changed since 0d515e4e), H-1773, H-1774 · commit 3611c8a2 · **H-1764 PASS · H-1773 PASS · H-1774 PASS, by reading only**
+**Nothing was run except the pre-check and git. The PASS counts only once GitHub's full run on 3611c8a2 is green.** The laptop result (6 card dialog files, 49 of 49) and run 51742115142 are the builder's reports; no logs were opened.
+
+- **Merges:** conflicts were only in `brain/`. `functions/`, `shared/`, `firestore.rules` and `data/` equal 0d515e4e. Against 054c3e34, only three files that the icons changed differ (`card-dialog.ts`, `wishlist-details.ts`, `friend-wishlist.ts`), each only by this branch's own lines. No changelog line, Spec Index row or board row is lost or doubled. Pre-check against dev: 0 FAIL, 4 WARN, all on the card data and card symbols specs, from the other branches.
+- **H-1773:** Previous, Next, `[`, `]` and another printing all commit first, to the card still shown. A number whose row is gone is dropped. A save still waiting keeps its own card, and the boxes are redrawn from the new card. A deck link and Close save on blur, as COLL-139 (d) says; Escape discards. No way found for a number to reach another card.
+- **H-1774:** gone: its own code, last in the list. Off, or replaced by Riot: Riot's printing. Reused by Riot: this card's own `<id>!<cardKey>`. Found nowhere: its code. Any entry: Any printing, nothing added. Nothing is saved until the user picks.
+- **Prices and pictures (CARD-087 (d)):** `priceId` is set only where Riot reused the id. The dialog, Wishlist details and friend details read the card's own price; the grid's price filter, sort and chip already did.
+- **`allLocked`:** one case was right and now shows nothing: your only copy is in a locked deck under another id of the same printing. H-1811's Accept already covers it. In return, "All in locked decks" no longer shows while folders can't be read.
+
+Notes, none a failure:
+- No test presses another printing ("You own N across all printings") with a typed number, none checks the friend details' price id, and none shows "All in locked decks" on a friend's Wishlist when it should.
+- Closing without a blur (the system Back, or a phone browser that keeps the focus on a tap) loses a typed number. COLL-139 (d) saves only on Enter and blur, so this follows the spec.
+- WISH-012's new text is *default, proposed*, but no Open question names it and it has no AC. For an id found nowhere the spec says "with its label"; the select shows only the code.
+- The H-640 row says 0.51 changed only `entryId` and AC 109; it also changed COLL-144 (e).
