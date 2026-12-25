@@ -57,6 +57,7 @@ describe('COLL-142 (H-1733): quick changes to the price filter', () => {
   it('COLL-142 (f): a handle moved away frees the other at once', async () => {
     const { fixture, host, press, values } = await setup();
     press('high', 3);
+    fixture.detectChanges(); // drawn: the low input's max is now 2, and only the slider's own redraw at the next key lifts it
     press('high', 13); // End
     press('low', 13); // End: the stop next to the high handle
     expect(host.range()).toEqual({ min: 50000, max: null, noPrice: false });
