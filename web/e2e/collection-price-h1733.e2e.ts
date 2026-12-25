@@ -86,6 +86,15 @@ const chip = (page: Page, id: string) =>
   page.locator('app-collection-tile', { has: tile(page, id) }).locator('app-price-chip .chip');
 const order = (page: Page) =>
   page.locator('button.tile').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['entry']!));
+/**
+ * For a list that must not change: the order now, and again after a short settle, so a wrong change that is drawn late
+ * is seen too. (A change that is expected is polled: the grid is drawn one render after the sort or range is set.)
+ */
+async function orderStays(page: Page, ids: string[]): Promise<void> {
+  await expect.poll(() => order(page)).toEqual(ids);
+  await page.waitForTimeout(300);
+  expect(await order(page)).toEqual(ids);
+}
 const ready = (page: Page) => expect(tile(page, T_BASE)).toBeVisible({ timeout: 20_000 });
 
 async function sortBy(page: Page, label: string, phone: boolean): Promise<void> {
@@ -127,17 +136,17 @@ for (const [label, size, scheme] of [
       await page.goto('/collection');
       await ready(page);
       // AC 31: no price and no TCGplayer link on tiles outside the price sorts.
-      expect(await order(page)).toEqual(SET_ORDER);
+      await orderStays(page, SET_ORDER);
       await expect(page.locator('app-collection-tile app-price-chip')).toHaveCount(0);
       await expect(page.locator('app-collection-tile', { hasText: '$' })).toHaveCount(0);
       const plainTile = await tile(page, T_BASE).boundingBox();
 
       await sortBy(page, 'Price: high to low', phone);
       await expect(page).toHaveURL(/\?sort=price-desc$/);
-      expect(await order(page)).toEqual([T_RUSH, T_ALT, T_FOIL, T_BASE, T_TOKEN]);
+      await expect.poll(() => order(page)).toEqual([T_RUSH, T_ALT, T_FOIL, T_BASE, T_TOKEN]);
       await sortBy(page, 'Price: low to high', phone);
       await expect(page).toHaveURL(/\?sort=price-asc$/);
-      expect(await order(page)).toEqual([T_BASE, T_FOIL, T_ALT, T_RUSH, T_TOKEN]);
+      await expect.poll(() => order(page)).toEqual([T_BASE, T_FOIL, T_ALT, T_RUSH, T_TOKEN]);
       await expect(chip(page, T_BASE)).toContainText('$0.40');
       await expect(chip(page, T_FOIL)).toContainText('$1.10');
       await expect(chip(page, T_ALT)).toContainText('$2.50');
@@ -239,23 +248,23 @@ for (const [label, size, scheme] of [
       await start(page, context);
       await page.goto('/collection?sort=price-desc&priceMin=1');
       await expect(tile(page, T_FOIL)).toBeVisible({ timeout: 20_000 });
-      expect(await order(page)).toEqual([T_RUSH, T_ALT, T_FOIL]);
+      await expect.poll(() => order(page)).toEqual([T_RUSH, T_ALT, T_FOIL]);
       await expect(page.getByRole('button', { name: 'Remove filter: Price: $1.00 or more' })).toBeVisible();
       await page.goto('/collection');
       await expect(page).toHaveURL(/sort=price-desc&priceMin=1$/);
       await expect(tile(page, T_FOIL)).toBeVisible({ timeout: 20_000 });
-      expect(await order(page)).toEqual([T_RUSH, T_ALT, T_FOIL]);
+      await expect.poll(() => order(page)).toEqual([T_RUSH, T_ALT, T_FOIL]);
       await page.goto('/collection?priceMin=3');
       await expect(page.getByText('Some link filters were ignored.')).toBeVisible({ timeout: 20_000 });
       await ready(page);
-      expect(await order(page)).toEqual(SET_ORDER);
+      await orderStays(page, SET_ORDER);
     });
 
     test(`COLL-142 SPEC-007 AC 101 (${label}): with no price document to show, the sorts, filter and chips are absent`, async ({ page, context }) => {
       await start(page, context, priceCache(false));
       await page.goto('/collection?sort=price-asc&priceMin=1');
       await ready(page);
-      expect(await order(page)).toEqual(SET_ORDER);
+      await orderStays(page, SET_ORDER);
       await expect(page.locator('.price-button, app-collection-tile app-price-chip')).toHaveCount(0);
       await expect(page.getByText('Some link filters were ignored.')).toHaveCount(0);
       if (phone) {
@@ -313,7 +322,7 @@ for (const [label, size, scheme] of [
         await page.mouse.up();
         await expect(high).toHaveAttribute('aria-valuetext', '$5.00');
         await expect(panel.locator('.text')).toHaveText('$1.00 to $5.00');
-        expect(await order(page)).toEqual([T_FOIL, T_ALT]);
+        await expect.poll(() => order(page)).toEqual([T_FOIL, T_ALT]);
         await expect(page).toHaveURL(/\?priceMin=1&priceMax=5$/);
         await expect(page.locator('#count-line')).toContainText('Showing 1 of 3 cards');
         await expect(page.locator('app-collection-tile app-price-chip')).toHaveCount(0);
@@ -395,7 +404,8 @@ for (const [label, size, scheme] of [
         await page.screenshot({ path: test.info().outputPath('price-sheet.png') });
         await sheet.getByRole('button', { name: 'Close' }).click();
         await expect(sheet).toHaveCount(0);
-        expect(await order(page)).toEqual(SET_ORDER);
+        await expect(page.locator('.filters-button')).toBeFocused(); // given back after the render that follows the close
+        await orderStays(page, SET_ORDER);
 
         await openSheet();
         await expect(low).toHaveAttribute('aria-valuetext', 'No lower limit');
@@ -413,7 +423,7 @@ for (const [label, size, scheme] of [
         await choose();
         await sheet.getByRole('button', { name: 'Show 1 card' }).click();
         await expect(sheet).toHaveCount(0);
-        expect(await order(page)).toEqual([T_FOIL, T_ALT]);
+        await expect.poll(() => order(page)).toEqual([T_FOIL, T_ALT]);
         await expect(page.getByRole('button', { name: 'Remove filter: Price: $1.00 to $5.00' })).toBeVisible();
         expect(real(errors)).toEqual([]);
       });
