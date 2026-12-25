@@ -150,8 +150,8 @@ const LAYS = [
   { what: 'brighter', x: -0.01, y: 0, scale: 1, filter: 'brightness(1.4)' },
 ] as const;
 
-/** `STAR_LAY=darker STAR_ROUNDS=8` lays only that way, so many times. */
-const laysToUse = () => Array.from({ length: Number(process.env['STAR_ROUNDS'] ?? 1) }, () => LAYS.filter((l) => l.what === (process.env['STAR_LAY'] ?? l.what))).flat();
+/** `STAR_LAY=still,darker STAR_ROUNDS=8` lays only those ways, so many times. */
+const laysToUse = () => Array.from({ length: Number(process.env['STAR_ROUNDS'] ?? 1) }, () => LAYS.filter((l) => !process.env['STAR_LAY'] || process.env['STAR_LAY'].split(',').includes(l.what))).flat();
 
 interface Print {
   readonly printingId: string;
