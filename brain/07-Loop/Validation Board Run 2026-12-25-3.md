@@ -5,7 +5,7 @@ status: in progress
 ---
 # Validation Board Run 2026-12-25-3
 
-H-1761, H-1762, H-1777, H-1765, H-1782, H-1753, H-1755, H-1825, H-1775, H-1746, H-1484, H-1759, H-1745, H-1828 · `loop/board-2026-12-25-run3` at d9941b51, base 92c972e5 · **IN PROGRESS, no verdict yet**
+H-1761, H-1762, H-1777, H-1765, H-1782, H-1753, H-1755, H-1825, H-1775, H-1746, H-1484, H-1759, H-1745, H-1828 · `loop/board-2026-12-25-run3` at d9941b51, base 92c972e5 · **IN PROGRESS: verdict prepared, see the last section**
 
 Part 1 is reading only: no test, build, type check, lint or browser was run. "Holds" below means by reading.
 
@@ -111,3 +111,47 @@ The camera results of d9941b51 still count: no scanner code changed up to d747ab
 
 5. Not tests: RJ's answer on the H-1759 notice; the pictures for RJ (H-1762, H-1777); the H-1745 check on this run's PR; H-1484 (1), whose clause is gone, so its Accept needs new words.
 6. H-1775: the condition was that no tag gets lost or moves to another card because of this change. H-1850 says the deletion on a device with older card data is new with it, and that its acceptance is not RJ's words. That needs a yes from whoever set the condition.
+
+## Part 2, second results (tests at 3b0fd772; HEAD b00361a9 adds two board rows)
+**Verdict prepared, not given.** No check fails. Open: the extra card run, and points 1 to 3 under "Before a PASS". I opened every log below; the test runs are reused from the coordinator. The pre-check and the replay scripts I ran myself.
+
+| Check | Result in the logs |
+|---|---|
+| GitHub 51837684846 | Types, lint, build green; unit 4,755 of 4,755; speed 2 of 2; `camera-scan-promo-h1765` 13 of 13 twice; `notice-top-bar-h1460` 20 of 20 twice |
+| GitHub 51837914359 | `friends-two-user` 8 of 8 |
+| Emulators on the PC (`marks.log`) | `marks-compat-h1559` 9, `camera-scan-signout` 4, `password-sign-in` 16, `whats-new-h1507` 7: all passed, no retry. The PC was low on memory during the sign-in tests |
+| GitHub 51837823183, one fix out at a time | All 10 patches applied and all 10 failed on an assertion: H-1753 1 test, H-1755 8, H-1828 3, H-1775 14, 5, 3 and 9, H-1782 2 (unit) and 1 (reload), H-1825 10 of 10 |
+| Focus ring (`ringprobe.log`) | 3 px at focus, 2 px one frame later; in forced colours Highlight one frame later. The old probe gave Highlight as the text colour. So the test was wrong, not the app |
+| Pre-check | PASS, 3 WARN (quote patterns and an old changelog line) |
+
+### Real card pictures (304 placements a side)
+- My own count of the raw file gives the same table as the PR text. As another print of the same card: dev 6, branch 8. Right and plain both: dev 0, branch 1. A different card: 0.
+- **What the replay scripts prove.** The copies they use match 3b0fd772 and dev. Rerun: 3,593 texts, 0 differ; 25,797 replays, 0 differ. So for these texts, in this order, the code matching and the decider give the same result.
+- **What they don't prove:** names were not recorded, so the replays put in the card's true name; at most 12 reads a card were kept (62 cards reached 12); the reads with the stand-in list on were replayed without it; and the loop and the read order (H-1753) are not in them.
+- **H-1753 as the cause: unlikely.** It acts only after 2 name reads in a row and a change of direction. Every code match in the file is upright. The extra run does log names: in both wrong adds of the branch so far, only one name read came before the first wrong add, so H-1753 had not acted.
+- **The first run missed late rows.** It logged locks until about 80 ms after the first one was settled. A plain print added later was not counted, on either side. "What stood in the list at the end" is therefore too strong.
+
+### The extra run (still going when read)
+- Limit (a), the three cards 15 times a side, is complete: dev 2 wrong (1 plain instead, 1 right and plain), branch 2 (the same split). The difference is 0; the limit is 4.
+- Limit (b), all `a` placements, old and new: open. Before the extra run the branch had 3 wrong more than dev.
+
+### Per item
+| Item | State |
+|---|---|
+| H-1753 | Ready to pass; **depends on the extra run** |
+| H-1777, H-1761 | Tests and specs hold; H-1777 needs point 2 and **depends on the extra run** (same scanner code) |
+| H-1762, H-1765 | Tests and specs hold, RJ's answer on the box is in SCAN-173 (a); needs point 2 for the look |
+| H-1782 | Needs point 1 |
+| H-1775 | Tests hold; needs point 3. The condition was the Session Orchestrator's, who accepted H-1850. RJ was told and has not answered |
+| H-1755, H-1825, H-1828 | Ready to pass |
+| H-1759 | Ready to pass: RJ's answer is in SYNC-161 (i) (1); not cut off, Search, Filters and Sort free, swipe and Undo tested at 390, 375 and 320 |
+| H-1746 | Ready to pass |
+| H-1484 | Ready to pass with new Accept words, below |
+| H-1745 | Can only be shown on this run's PR |
+
+### Before a PASS
+1. **H-1782:** its Accept asks for a browser test per sheet that fails without the fix. Only the unit tests and the reload test were run without it. Run `camera-scan-signout -g "H-1782"` with `h1782a.patch` on the emulators; it fits GitHub. Expected: both fail. If a sheet closes anyway, the row says so.
+2. **H-1777, H-1762:** the rows want RJ to see the strip, the taller row and the Promo box. The pictures exist; I found no record that RJ saw them.
+3. **H-1775:** the Accept says another card with the same id is not excluded. Two cards stored under exactly one id still share the tag (AC 109, H-1850). Proposed Accept: "With a tag on the old id, a copy under the new id of the same printing is excluded too; another card's copies under a different stored id are not; copies of two cards under exactly one stored id share its tags until H-1850 is decided; both cards' copies are counted, each once."
+
+**H-1484, proposed Accept:** "The SPEC-001 clause `0.6.13, H-1421` appears at most once in the Spec Index; the 11 of the 16 PNGs still in the repo match `916256be`; 'pinned at v0.7 above' and 'SPEC-003 0.26, pinned at 0.28' are gone; Current State no longer lists SPEC-001 Open question 20 as waiting." All four hold now.
