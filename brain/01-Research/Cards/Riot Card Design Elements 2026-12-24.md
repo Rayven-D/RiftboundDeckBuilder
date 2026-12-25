@@ -20,6 +20,8 @@ sources:
     tier: live-observation  # Riot's own host; plain GETs of single files; not named in any Riot developer document
   - url: https://map.rgpub.io/public/riftbound/1.5.23/
     tier: live-observation  # about 115 card images fetched; colours sampled and checked by script, part by eye
+  - url: https://wiki.leagueoflegends.com/en-us/Category:RB_icons
+    tier: community-db  # League of Legends Wiki; file pages for 17 icons read 2026-12-24
   - url: https://piltoverarchive.com/cards
     tier: community-db
 ---
@@ -52,6 +54,11 @@ from the card pictures. Show me how it would look like and maybe we can create e
 page, RJ, relayed, verbatim: "Riot is incredibly supportive of the community. Why don't we create perfect 1:1 copies of
 each icon into an svg icon for our website", then "Make them, but don't release them yet". **So: exact SVG copies, kept
 local, released only after Riot says yes.** RJ sends Riot the question.
+
+Then, relayed, verbatim: "Actually you should be able to find the svgs here https://wiki.leagueoflegends.com/en-us/Category:RB_icons".
+On tokens: "Tokens just use whatever it's main line card is (token unit uses unit icon, token gear uses gear icon)".
+On card text: "Also, there's the tap icon as well. If a card has tap or keywords or any icon in its description replace it with our
+icons here. I know some runes are repsented as [C] there should be others too".
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -208,6 +215,22 @@ no publishing, and no shape data in the brain. They were traced from the API's c
   in both themes. White on the light end of the Order disc is only 2.2:1, as printed, so its name must stay beside it.
 
 Checked by redrawing the finished files with a script; not opened in a browser when this was written.
+
+### The wiki's icons (RJ's source, 2026-12-24)
+The League of Legends Wiki has SVGs for the six runes, Might, exhaust (tap), the Rune type and the any rune, and 64 px PNGs
+for the other six card types. Its file page says the asset is copyrighted to Riot and may be used under the Legal
+Jibber Jabber policy. **That is the wiki's statement; the stricter Riftbound policy (API assets only) still applies to our
+app,** so nothing changes: local only, and release waits for Riot.
+
+- **The wiki's runes are simpler drawings than the round runes on Legend cards** (Mind has no dots, for example). They match the
+  small runes printed inside card text, checked by eye on one card per domain. Which drawing the filters use is open for RJ.
+- **Card types:** SVGs were traced from the PNGs and overlap the card pixels by 92 to 96%. Battlefield is the exception: the
+  wiki's banner is narrower than the card's, so the copy traced from the card is used.
+- **How cards print the tokens** (seen on eight cards): `[C]` is the card's own rune in its colour, without a disc; `[1]` is a filled circle
+  with the number; `[T]` is the exhaust icon; `[>]` is the pointed end of the keyword tag before it; after Equip, the rune
+  sits inside the tag. Not checked yet: `[C]` on cards with two domains, `[E]`, `[>>]`, and a full token list.
+- **Tokens (card data):** 14 of 17 have a card type (11 units, 2 battlefields, 1 gear). Buff, Empowered and XP Tracker have none, so
+  they get no icon.
 
 ## Where each would go in the app
 | Place | Today | With the change |
