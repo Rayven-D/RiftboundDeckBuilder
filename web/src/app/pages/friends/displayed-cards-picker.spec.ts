@@ -403,7 +403,7 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
   }
 
   it('FRND-079 (c) Collection\'s saved view settings are neither read nor written: it opens unfiltered by Set & number, and its own search and sort stay in the dialog', async () => {
-    await stores.raw.viewState.save({ schemaVersion: 2, updatedAt: T0, query: { tags: { ids: [], mode: 'any' }, text: 'gust', sort: 'copies' } });
+    await stores.viewState.save({ schemaVersion: 2, updatedAt: T0, query: { tags: { ids: [], mode: 'any' }, text: 'gust', sort: 'copies' } });
     const stored = backend.get(STORAGE_KEYS.viewState);
     await open();
     expect(q<HTMLInputElement>('input[type="search"]')!.value).toBe('');
