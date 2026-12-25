@@ -1,0 +1,37 @@
+---
+tags: [loop, validation]
+board: H-1764, H-1769, H-1772
+---
+# Validation H-1764 H-1769 H-1772
+
+2026-12-24 · stand-ins in the app, special sets and promo stand-ins, a bad list entry never stops the prices · commit e1f8c443, `loop/H-1764-stand-ins-app` · **H-1764 FAIL · H-1769 PASS · H-1772 PASS**
+
+H-1764 fails on missing proof, not on a fault found: 15 browser test files, the scan tests among them, have not run on this branch.
+The validator ran no tests, build or lint (limit of this run). All test results are reused from GitHub.
+
+### Checks
+- **Reused, 180af469** (run 51724741122): unit 4389 of 4389 in 271 files, lint, build (first download 580.08 kB), emulator tests 42 of 42, browser 410 passed, 1 skipped, 2 failed. The `ci/` copy adds only workflow files. Since then only the stand-in browser test, four test titles and documents changed.
+- **The 2 failures are closed:** `stand-ins-h1764.e2e.ts` passed 20 of 20 (4 tests, 5 times) with the fix b07363e7 (run 51728395097, a copy of that commit plus workflow files). A run of the unfixed file failed again (51728103033).
+- **Reused, 68eb5e6f** (run 51722535153): functions 218 passed, 1 skipped; rules 142 of 142. `functions/`, `shared/` and `firestore.rules` are the same on e1f8c443.
+- **H-1772:** the test covers a `productId` that is missing, null and text. Prices equal the usual run, no list write, and the error log says "could not be built: entry SFD-R01".
+- **H-1769:** the tests for SPEC-001 ACs 33 to 36, SPEC-021 AC 45, SPEC-003 ACs 83 and 84, SPEC-007 ACs 107 and 108 and SPEC-014 AC 26 were read and assert what the ACs say. The case marked both foil and promo is there. Tile screenshots opened at 1440 and 390, dark and light, and two dialogs (from the run's `browser-7` files): chips, order, landscape battlefield, label and Promo row are right.
+- **Review fixes, read with their tests:** each test asserts something the old code gets wrong (judged by reading, not by running the old code; only the browser test was run unfixed).
+- **Replace import, by script:** a copy of the `keepHeldIds` logic on 300,000 random cards with up to three ids per printing. Total, copies per printing and marks per kind always stayed the file's, and no id had more marks than copies.
+- **`|` in tile ids, read:** mark tiles, history reopen, bulk delete and bulk tags all turn the tile id back into the stored id, with the card key beside it.
+- **Stored records:** `stand-ins-kept.spec.ts` compares collection, folders, decks, tags and wishlist as data (not as bytes, change times left out) through other saves and a reload: no list, unreadable, another version, off, full, replaced, renumbered, gone. All equal.
+- **Legality:** the evaluator reads the snapshot's own catalog (`catalog.riot`); same object with the list off and full.
+- **Pictures and data:** a stand-in copies a Riot printing's `art`; no web address is in the added code. Test lists are invented; real product ids are only those the specs name.
+- **Unit log:** NG0912 and NG0955 warnings; the same NG0955 key is in combined's log (7bd4ce8b), so it is not from this change.
+- **Lessons:** L-001, L-002, L-003, L-007, L-014, L-020, L-035, L-036, L-039.
+
+### Failures
+- **H-1764 · test-not-run · Accept "existing scan tests still pass".** Expected: the scan browser tests pass with this code. Actual: the browser jobs leave out `camera-scan-*` (14 files) and `prices-h1513.e2e.ts`; every earlier run of this branch that had camera jobs was cancelled. Only the scan unit tests and two scan emulator tests ran. `camera-scan-h1229`, `camera-scan-strip-h1569` and `prices-h1513` passed on 7bd4ce8b, which has no H-1764 code. This change touches what they use: `PriceData.doc`, deck and place totals, the scanner's card list.
+
+### Skipped
+- **H-1764 Accept "the H-1761 ACs pass":** H-1761 is not written yet, so there are no such ACs. The row can't be closed by its present text.
+
+### Notes
+- **SPEC-021 AC 41 has no test of its own.** The parts are tested: a stand-in's own entry in the price document, none when gone or off, place totals, and the chip and link for a printing in the document. No test opens an owned stand-in's card dialog with prices on. Not a failure; a test row is proposed.
+- **Known items, none blocks dev:** without a deployed list no stand-in shows. Before the list goes live for users, H-1761's picture label outside Collection (CARD-086 is a MUST) and H-1773 (a typed number moving to another card) should be done.
+- **Two small cases for H-1770 or H-1775:** where Riot reused an id, a trade picker row of the first card is not found by number (`trade-screen.ts:453`), and the tag usage count takes one of the two cards that share the id (`tag-edit.ts:227`). No data is lost.
+- The pre-check's 7 version pins are in files other sessions own.
