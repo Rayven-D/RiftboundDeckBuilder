@@ -1,0 +1,53 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/h1541-dev']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  camera:
+    name: h1541 dev ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/camera-scan-prices-h1541.e2e.ts -g "no cached document and the read fails" --repeat-each=10 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ""
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.n }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
