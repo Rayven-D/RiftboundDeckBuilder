@@ -902,7 +902,14 @@ export class DeckEditor {
 
   protected startRename(): void {
     this.renaming.set(true);
-    afterNextRender(() => this.nameField()?.nativeElement.select(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        const field = this.nameField()?.nativeElement;
+        field?.focus(); // `select` alone doesn't move the focus in every browser
+        field?.select();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected commitRename(value: string): void {

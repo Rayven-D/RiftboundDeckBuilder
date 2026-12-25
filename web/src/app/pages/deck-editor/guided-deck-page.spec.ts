@@ -29,6 +29,7 @@ import { REAL } from '../../shared/cards/testing/stand-in-fixtures';
 import { newDraft, zoneCount } from '../../shared/deck-editor/editor-draft';
 import { GuideQueries } from '../../shared/deck-editor/guide-host';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
+import { resetDialogHistory } from '../../shared/dialog-history';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
 import { searchBarIn } from '../../shared/search/testing/no-match';
@@ -192,10 +193,14 @@ async function key(h: H, name: string, at: EventTarget = document.activeElement 
 }
 
 describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    resetDialogHistory(); // a dialog of an earlier test may still wait for its popstate
+    sessionStorage.clear();
+  });
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
     sessionStorage.clear();
+    resetDialogHistory();
   });
 
   it('DECK-151 DECK-154 DECK-155 DECK-171 AC 71 AC 84 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 and Next off, with "Choose a Legend first."', async () => {

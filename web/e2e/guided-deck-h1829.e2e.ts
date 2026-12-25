@@ -392,6 +392,13 @@ test('DECK-171 AC 87: Deck options opens again after Escape, with the entries fo
   await chooseLegend(page);
   await options.click();
   await expect(entries).toHaveText(['Rename deck', 'Full editor', 'Save', 'Start over', 'Discard']);
+  // Rename: the name can be typed at once.
+  await entries.first().click();
+  await expect(page.locator('#deck-name-field')).toBeFocused();
+  await page.keyboard.type('Fox fire');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fox fire');
+  await expect(options).toBeFocused();
 });
 
 test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
