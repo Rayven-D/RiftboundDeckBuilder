@@ -544,6 +544,12 @@ html {
   }
 }
 
+/* SYNC-161 (j), H-1829: the guided New deck's steps are right under the header on every width, so there a notice opens
+ * over the top bar as on phones. */
+html:has(app-guide):not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+  margin-top: calc(env(safe-area-inset-top) + var(--space-1));
+}
+
 /* SYNC-161 (c), H-901 / H-933 / H-936: notices stay above an open dialog (H-189) but never cover any of its controls.
  * When a notice overlaps the topmost dialog, NoticeLayer puts this class and --notice-clear (px from the viewport top,
  * just below the notice) on the dialog's overlay wrapper: the dialog then starts below the notice and is capped to the

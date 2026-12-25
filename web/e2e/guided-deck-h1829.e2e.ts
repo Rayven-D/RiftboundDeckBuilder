@@ -129,7 +129,12 @@ for (const size of SIZES) {
     await shot(page, `guide-panel-${size.label}`);
     await expect(art(page, key)).toBeFocused();
     await art(page, key).click({ force: true });
-    await expect(page.locator('mat-snack-bar-container', { hasText: '3 copies is the limit.' })).toBeVisible();
+    const notice = page.locator('mat-snack-bar-container', { hasText: '3 copies is the limit.' });
+    await expect(notice).toBeVisible();
+    await still(page);
+    // SYNC-161 (j): a notice covers no step.
+    const [under, chain] = [(await notice.boundingBox())!, (await page.locator('nav.chain').boundingBox())!];
+    expect(under.y + under.height).toBeLessThanOrEqual(chain.y + 1);
     await dismissNotice(page);
     await fillStep(page, 'main');
     await expect(heading(page)).toContainText('Full');
@@ -266,7 +271,6 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
 });
 
 const go = async (page: Page, id: string) => {
-  if (await page.locator('mat-snack-bar-container').count()) await dismissNotice(page); // "Couldn't sync." lies over the chain
   await step(page, id).click();
   await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
 };
@@ -297,7 +301,7 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
           rem: col.width / parseFloat(getComputedStyle(document.documentElement).fontSize),
           names: [...document.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth).map((n) => n.textContent),
           cut: [...document.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth && n.scrollWidth > n.clientWidth + 1).length,
-          edges: [Math.round(tags[0].left - col.left), Math.round(col.right - tags[5].right)],
+          edges: [Math.abs(Math.round(tags[0].left - col.left)), Math.abs(Math.round(col.right - tags[5].right))],
           narrowest: Math.min(...tags.map((t) => t.width)),
         };
       });
@@ -423,7 +427,7 @@ test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async 
     await shot(page, `guide-filter-${size.label}`);
     const order = () => cards(page).evaluateAll((b) => b.slice(0, 12).map((x) => x.getAttribute('aria-label')).join());
     const before = await order();
-    await sheet.getByRole('radio', { name: 'Set & number' }).click();
+    await sheet.getByRole('radio', { name: size.width === 390 ? 'Set & number' : 'Name', exact: true }).click(); // 1440 starts with the first one's choice
     await sheet.getByRole('button', { name: /^Show/ }).click();
     await expect(sheet).toHaveCount(0);
     await expect.poll(order).not.toBe(before); // the sort is applied
