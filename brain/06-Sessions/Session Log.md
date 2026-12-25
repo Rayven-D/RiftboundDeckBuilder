@@ -9,8 +9,8 @@ Older entries: [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-1
 
 ## 2026-12-24: Collection price sort and filter (laptop, `loop/combined-2026-12-24`)
 - H-1733, H-1503, H-1504, H-1505 and H-1771 PASS ([[Validation H-1733 H-1503 H-1504 H-1505 H-1771]]). H-1505 needed a second try: the card dialog reopened by Back had no unit test for its wait (H-1751), and two dialogs were missing from [[Dialog Conventions]] (H-1752).
-- Faults the browser tests found, fixed on the branch: focus lost after closing a dialog, a slider tap lost after a touch drag, and Tab skipping the price chip after a fast arrow key.
-- Validation asked for saved proof of each point in the brief's checklist, so the price tests grew from 8 to 18 (L-037 extended).
+- Faults the browser tests found, fixed on the branch: focus lost after closing a dialog, a slider tap lost after a touch drag, Tab skipping the price chip after a fast arrow key, and quick slider moves undoing each other on a slow device (seen only on GitHub, in 4 of 5 runs).
+- Validation asked for saved proof of each point in the brief's checklist, so the price tests grew from 8 to 20 (L-037 extended).
 - Filed: H-1747, H-1748, H-1749, H-1750. From other sessions: the results of H-1763 to H-1772, H-1790 to H-1794 and H-1800; lesson L-041, L-033 retired.
 
 ## 2026-12-24: PR #273 finished on the laptop
