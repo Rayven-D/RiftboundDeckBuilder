@@ -104,12 +104,14 @@ for (const { name, width, height, columns } of [
     await page.keyboard.press('Space');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
-    // A third can be reached but not chosen, by Space or Enter.
+    // A third can be reached but not chosen, by Space or Enter. Checked after each press: two would cancel each other out.
     await page.keyboard.press('Tab');
     await expect(cards.nth(2)).toBeFocused();
-    await page.keyboard.press('Space');
-    await page.keyboard.press('Enter');
-    expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute('aria-pressed')))).toEqual(['true', 'true', 'false', 'false']);
+    for (const key of ['Space', 'Enter']) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(100); // time for a wrong choice to show
+      expect(await cards.evaluateAll((els) => els.map((e) => e.getAttribute('aria-pressed')))).toEqual(['true', 'true', 'false', 'false']);
+    }
     for (let i = 0; i < 4; i++) await page.keyboard.press('Tab'); // the last card, Close, New draw, Mulligan
     const mulligan = dialog.getByRole('button', { name: 'Mulligan', exact: true });
     await expect(mulligan).toBeFocused();

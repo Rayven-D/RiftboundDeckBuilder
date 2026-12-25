@@ -27,3 +27,23 @@ Reading-only pass: nothing was built or run on this PC. Test proof comes from th
 
 ## Not checked
 - The look in both themes, 320 px wide, and a real screen reader: they need a browser run.
+
+## Retry 2
+2026-12-24 · H-1800, H-1801, H-1802 (SPEC-023 0.1.1, SPEC-005 0.49.1; 9fe56d95) · **FAIL** · H-1802 passes; H-1801 fails on one assertion, so H-1800 stays open · L-001, L-002, L-003, L-007, L-011, L-014, L-020, L-036, L-037 · no wrong behaviour found
+
+Reading-only pass again: nothing was built or run on this PC. Logs, code and pictures were read.
+
+### Checks run
+- **Run 51732991065** (33caacfb = 9fe56d95 plus 3 `.github/` files): lint and build pass, 600.08 kB; `test-draw-h1800.e2e.ts` 4 of 4, no retries; unit 4,156 of 4,157. All new unit tests pass.
+- **Reused from the builder (e4af3620, tested as ec6093fb, run 51726464011):** browser 397 passed, 0 failed, 1 skipped; emulators 42 passed. Since then only 3 test files and `brain/` notes changed; the one changed browser file was run again.
+- **The unit failure is not from this change (L-002, L-020):** `decks-import-save.spec.ts:120` fails with the same message on scanner commit 519ab938, which has no Test draw code. The app code here is the same as at e4af3620, where all 4,154 passed, and the decks page doesn't use Test draw. Likely cause, from the code: the test waits for the dialog to close, then reads the deck count once, without waiting for it. The repeat runs L-020 asks for were not done (nothing may run here). Row H-1804.
+- **H-1801, new unit tests:** the default-printing test would fail on the first or any other printing (DRAW-012). The locked and read-only setups are the same ones the lock tests use (DRAW-010). Both prove their clause.
+- **H-1802, L-011, L-014:** Open question 2 names the defaults of DRAW-004 to DRAW-006 and DRAW-010 to DRAW-016 and matches the Source column and RJ's quoted words. OWN-154 (c), OWN-156 (b) and AC 80 name Test draw. DRAW-016 matches the guard in `open-test-draw.ts` (L-036).
+- **Pre-check's CHECK line:** of the listed specs, besides Test Draw only Home Page names OWN-156, as a pointer; none repeats the changed text.
+- **Pictures:** 3 of the 16 opened (chosen at 390 light and 1440 dark, page at 390 dark): layout, ring, check mark, texts and button place as specified; the energies match the cards.
+
+### Failures
+- **H-1803 | builder | traceability (L-003), AC 8, H-1801's Accept:** expected: the keyboard test proves a third card can't be chosen. Actual: it presses Space and then Enter on the third card and checks only after both. If the limit were broken, Space would choose the card and Enter would let it go, so the check would still pass (the toggle logic replayed in a small script, with and without the guard, ends in the same state). The pointer and unit tests do prove the limit.
+
+### Not checked
+- 320 px wide and a real screen reader.
