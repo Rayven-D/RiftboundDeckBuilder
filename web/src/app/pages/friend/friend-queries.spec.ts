@@ -318,7 +318,7 @@ describe('A friend\'s search, filters and sorts (SPEC-018 FRND-058)', () => {
     });
 
     it('FRND-071 (f), FRND-058 (b): the details step over the filtered entries only', async () => {
-      const h = await setup('/friends/uB/wishlist?owned=owned');
+      const h = await setup('/friends/uB/wishlist?owned=owned', { phone: true });
       await act(h, () => wishes(h)[0].click());
       const steps = Array.from(overlay().querySelectorAll<HTMLButtonElement>('button[aria-label^="Next"], button[aria-label^="Previous"]'));
       expect(steps.length).toBeGreaterThan(0);

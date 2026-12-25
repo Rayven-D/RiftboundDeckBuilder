@@ -71,6 +71,7 @@ const DECK_CARDS: ListItems = { selector: '[data-card]', key: (el) => el.getAttr
 import type { NameLockContext } from '../../shared/deck-detail/name-lock-action';
 import { confirmDelete, openRenameDialog, openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
 import { CopyMode, DeckMissing } from '../../shared/deck-detail/deck-missing';
+import { DeckSkeleton } from '../../shared/deck-detail/deck-skeleton';
 import {
   DETAIL_TEXT,
   duplicateDeck,
@@ -201,6 +202,7 @@ function localToday(): string {
     DeckBody,
     DeckCardContent,
     DeckMissing,
+    DeckSkeleton,
     LockActions,
     MatIconButton,
     MatMenu,
@@ -294,7 +296,6 @@ export class DeckDetail {
   protected readonly text = DETAIL_TEXT;
   protected readonly statsShowable = statsShowable;
   protected readonly phase = signal<Phase>('loading');
-  protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
   /** OWN-129 / OWN-138 (b): the deck's stats from the stored deck and the card data; null = card data not loaded. */

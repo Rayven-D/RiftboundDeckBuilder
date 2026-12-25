@@ -154,6 +154,8 @@
       </span>
     </div>
   </div>
+  <!-- PRICE-090: a line's card details show a price. -->
+  <app-price-attribution class="price-attribution" />
 }
 }
 
@@ -161,25 +163,37 @@
   @if (lines.length) {
     <ul class="lines" [attr.data-side]="side">
       @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey; let i = $index) {
+        @let id = side + '-' + i;
         <li class="line edit-line" [class.short]="l.short">
-          <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
-          <span class="info">
-            <span class="name"
-              >@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}@if (l.tag) {&ngsp;
-                <span class="change-tag">{{ l.tag }}</span>
-              }</span
-            >
-            <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip;
-                 TRADE-020: "Stand-in picture" right after the printing. -->
-            <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.text) {<span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
-            @if (l.note; as note) {
-              <span class="note" [class.warn]="note.warning">
-                @if (note.warning) {
-                  <app-icon name="warning" />
-                }{{ note.text }}</span
+          <!-- TRADE-021: picture and name open the read-only details; the count and the controls stay outside. -->
+          <button
+            type="button"
+            class="line-open"
+            aria-haspopup="dialog"
+            [attr.data-line]="lineId(l.side, l.line)"
+            [attr.aria-label]="l.name + ', ' + l.printing"
+            [attr.aria-describedby]="describedBy(l, id)"
+            (click)="openDetails(l)"
+          >
+            <app-card-thumb class="art" [name]="l.name" [imageUrl]="l.thumb" [landscape]="l.landscape" />
+            <span class="info">
+              <span class="name"
+                >@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}@if (l.tag) {&ngsp;
+                  <span class="change-tag" [id]="id + '-tag'">{{ l.tag }}</span>
+                }</span
               >
-            }
-          </span>
+              <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip;
+                   TRADE-020: "Stand-in picture" right after the printing. -->
+              <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span><span class="facts" [id]="id + '-facts'">@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.text) {<span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span></span>
+              @if (l.note; as note) {
+                <span class="note" [id]="id + '-note'" [class.warn]="note.warning">
+                  @if (note.warning) {
+                    <app-icon name="warning" />
+                  }{{ note.text }}</span
+                >
+              }
+            </span>
+          </button>
           <span class="stepper">
             <button
               matIconButton

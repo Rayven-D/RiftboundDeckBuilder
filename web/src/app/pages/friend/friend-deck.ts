@@ -1,18 +1,27 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import type { BanListFile, CollectionCatalogView, OwnershipCard } from '../../core/decks';
+import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
+import { FriendViews } from '../../core/friends/friend-view.service';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
 import { DeckStoreError } from '../../core/storage/local-stores';
 import { SyncService } from '../../core/sync/sync.service';
 import { BackLink } from '../../shared/back-link';
-import { ZONE_LABEL, banText, cardId, findCard, fullArtUrl, headerSummary, neighbourId } from '../../shared/deck-detail/detail-view';
+import { DESKTOP, DeckBody } from '../../shared/deck-detail/deck-body';
+import { DeckCardContent } from '../../shared/deck-detail/deck-card-content';
+import { DeckMissing } from '../../shared/deck-detail/deck-missing';
+import { DeckSkeleton } from '../../shared/deck-detail/deck-skeleton';
+import { findCard, fullArtUrl, headerSummary, neighbourId, ownershipMeter } from '../../shared/deck-detail/detail-view';
 import {
   DECK_CARD_DIALOG_TITLE_ID,
   DeckCardDialog,
@@ -20,19 +29,20 @@ import {
   type DeckCardDialogResult,
 } from '../../shared/deck-detail/deck-card-dialog';
 import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
-import { tileOwnership } from '../../shared/deck/ownership';
-import { CardTile } from '../../shared/deck/card-tile';
+import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { LockBadge } from '../../shared/deck/lock-badge';
 import { EmptyState } from '../../shared/empty-state';
 import {
   FRIEND_TEXT,
+  TRADE_NEW_PATH,
   addedToMyDecksText,
   deckFromFriend,
   deckListCopiedText,
   friendDeckListText,
   hiddenCardsText,
   legalityNotShownText,
+  tradeQuery,
   type FriendStores,
   type FriendView,
 } from '../../shared/friends/friend-view';
@@ -40,7 +50,11 @@ import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import { friendDeckList } from './friend-decks';
+
+/** As your own deck page: Trade is full width under the copies lines. */
+const PHONE = '(max-width: 39.99rem)';
 
 /** DECK-148 (f) / FRND-070 (f): a failed write's message (the DECK-092 / DECK-093 table; nothing is created). */
 function addFailedText(err: unknown): string {
@@ -54,106 +68,48 @@ function addFailedText(err: unknown): string {
 }
 
 /**
- * SPEC-018 FRND-052, FRND-053, FRND-058, FRND-059, FRND-070 (H-860; Brief H-830 §5.4): a friend's deck, read-only.
- * The header shows the deck's name, format, the lock badge, the friend's own copies line and "N cards hidden"; the
- * zones show `app-card-tile` with the friend's held copies (full / darkened / partial fill) and ban labels. No Edit
- * cards, lock toggle, Fill or Add to wishlist. More actions holds Copy deck list then Add to my decks (DECK-148).
+ * SPEC-018 FRND-073 (H-1886; Brief H-1883 §4), FRND-052, FRND-053, FRND-059, FRND-070: a friend's deck, read-only, in the
+ * layout of your own Deck detail: the same header band, then the shared `app-deck-body`. Every number is the friend's own
+ * held copies from the friend view; nothing of the viewer's collection shows, and a deck with hidden cards shows
+ * "N cards hidden" and no legality verdict. The page around it projects its banners, shown above the section bar.
  */
 @Component({
   selector: 'app-friend-deck',
-  imports: [BackLink, CardTile, EmptyState, Icon, MetaChip, LockBadge, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger],
-  template: `
-    <app-back-link [to]="['/friends', uid(), 'decks']" [label]="text.decksBack(name())" />
-    @if (!deck()) {
-      <app-empty-state [heading]="text.deckGone" />
-    } @else if (!entry()) {
-      <p class="muted" role="status">Loading…</p>
-    } @else {
-      @let d = deck()!;
-      @let e = entry()!;
-      <section class="deck-head" aria-labelledby="friend-deck-name">
-        <div class="deck-title-row">
-          <h2 id="friend-deck-name" class="deck-name">{{ d.name }}</h2>
-          <button matIconButton type="button" class="more" [matMenuTriggerFor]="deckMenu" [attr.aria-label]="text.moreActions">
-            <app-icon name="more_vert" />
-          </button>
-          <mat-menu #deckMenu="matMenu" xPosition="before">
-            <!-- FRND-059 (a): Copy deck list, then Add to my decks (RJ §11.25). -->
-            <button mat-menu-item type="button" (click)="copyList()">
-              <app-icon name="content_copy" class="menu-icon" />{{ text.copyDeckList }}
-            </button>
-            <button
-              mat-menu-item
-              type="button"
-              [attr.aria-disabled]="!sync.online() || adding() ? 'true' : null"
-              [attr.aria-describedby]="sync.online() ? null : 'add-offline'"
-              [attr.aria-busy]="adding() ? 'true' : null"
-              (click)="addToMine()"
-            >
-              <app-icon name="library_add" class="menu-icon" />{{ text.addToMyDecks }}
-              @if (!sync.online()) {
-                <span id="add-offline" class="menu-note">{{ text.offline }}</span>
-              }
-            </button>
-          </mat-menu>
-        </div>
-        <p class="deck-meta">
-          <span>{{ legalityNote() ?? (e.summary.legalityShown ? e.summary.legalityLabel : formatName(d.format)) }}</span>
-          <app-lock-badge [label]="e.summary.lockBadge" />
-        </p>
-        <!-- OWN-101 (d) / OWN-170 (H-1212): the percentage is a chip (aria-hidden; the hidden ", 51 percent" speaks it). -->
-        <p class="deck-copies chip-row">{{ header().copies }}@if (header().percent !== null) {<app-meta-chip [text]="header().percent + '%'" [lead]="false" aria-hidden="true" /><span class="visually-hidden sr-zero">, {{ header().percent }} percent</span>}</p>
-        @if (hiddenLine(); as hidden) {
-          <!-- FRND-053: under the copies line; the hidden cards' names are never sent. -->
-          <p class="hidden-cards"><app-icon name="visibility_off" />{{ hidden }}</p>
-        }
-      </section>
-      @for (s of e.view.sections; track s.zone) {
-        @if (s.cards.length > 0) {
-          <section class="zone" [attr.aria-labelledby]="'zone-' + s.zone">
-            <h3 class="zone-heading" [id]="'zone-' + s.zone">{{ zoneLabel[s.zone] }} <span class="zone-count">{{ s.allocated }} / {{ s.required }}</span></h3>
-            <ul class="card-grid">
-              @for (c of s.cards; track c.cardKey) {
-                <li>
-                  <!-- FRND-071 (a): pressing a card opens its read-only details (the tile's text is its name). -->
-                  <button
-                    type="button"
-                    class="card-press"
-                    [attr.data-card]="idOf(c)"
-                    [attr.aria-label]="pressName(c, zoneLabel[s.zone])"
-                    aria-haspopup="dialog"
-                    (click)="openCard(idOf(c))"
-                  >
-                    <app-card-tile
-                      [name]="c.name"
-                      [zone]="zoneLabel[s.zone]"
-                      [owned]="c.allocated"
-                      [required]="c.required"
-                      [imageUrl]="c.imageUrl"
-                      [banLabel]="ban(c.banStatus)"
-                    />
-                  </button>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-      }
-    }
-  `,
-  styleUrl: './friend-sections.scss',
+  imports: [
+    BackLink,
+    DeckBody,
+    DeckCardContent,
+    DeckMissing,
+    DeckSkeleton,
+    DeckStatsCompact,
+    EmptyState,
+    Icon,
+    LockBadge,
+    MatDivider,
+    MatIconButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
+    MetaChip,
+    RouterLink,
+  ],
+  templateUrl: './friend-deck.html',
+  styleUrl: './friend-deck.scss',
 })
 export class FriendDeck {
-  readonly view = input.required<FriendView>();
-  readonly stores = input.required<FriendStores>();
+  /** null while the friend's view loads (the placeholders show). */
+  readonly view = input.required<FriendView | null>();
+  readonly stores = input.required<FriendStores | null>();
   readonly catalog = input<CollectionCatalogView | null>(null);
   readonly banData = input<BanListFile | null>(null);
   readonly legality = input<LegalityData | null>(null);
   readonly uid = input.required<string>();
-  readonly name = input.required<string>();
+  /** null while no one knows it (the back link reads "Decks"). */
+  readonly name = input.required<string | null>();
   readonly deckId = input.required<string>();
 
   protected readonly sync = inject(SyncService);
+  private readonly views = inject(FriendViews);
   private readonly app = inject(AppStores);
   private readonly newId = inject(NEW_DECK_ID);
   private readonly fillNotices = inject(FillNotices);
@@ -164,33 +120,69 @@ export class FriendDeck {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly text = FRIEND_TEXT;
-  protected readonly zoneLabel = ZONE_LABEL;
+  protected readonly tradeNew = TRADE_NEW_PATH;
+  protected readonly statsShowable = statsShowable;
+  protected readonly status = signal('');
   protected readonly adding = signal(false);
-  protected readonly deck = computed(() => this.view().decks.find((d) => d.id === this.deckId()) ?? null);
-  private readonly model = computed(() => friendDeckList(this.stores(), this.catalog(), this.banData(), this.legality()));
-  protected readonly entry = computed(() => this.model()?.entries.find((e) => e.deck.id === this.deckId()) ?? null);
-  protected readonly header = computed(() => headerSummary(this.entry()!.view));
+  protected readonly isPhone = toSignal(this.breakpoints.observe(PHONE).pipe(map((s) => s.matches)), { initialValue: false });
+  protected readonly isDesktop = toSignal(this.breakpoints.observe(DESKTOP).pipe(map((s) => s.matches)), { initialValue: true });
+
+  protected readonly deck = computed(() => this.view()?.decks.find((d) => d.id === this.deckId()) ?? null);
+  /** FRND-073 (f): the view is here and the deck isn't in it. */
+  protected readonly gone = computed(() => this.view() !== null && this.deck() === null);
+  private readonly entry = computed(() => {
+    const stores = this.stores();
+    if (!stores) return null;
+    const model = friendDeckList(stores, this.catalog(), this.banData(), this.legality());
+    return model?.entries.find((e) => e.deck.id === this.deckId()) ?? null;
+  });
+  /** The deck once the view and the card data are both here. */
+  protected readonly shown = computed(() => {
+    const deck = this.deck();
+    const entry = this.entry();
+    return deck && entry ? { deck, entry } : null;
+  });
+  protected readonly header = computed(() => {
+    const e = this.entry();
+    return e ? headerSummary(e.view) : null;
+  });
+  protected readonly meter = computed(() => {
+    const e = this.entry();
+    return e ? ownershipMeter(e.view) : null;
+  });
+  /** From the visible cards only, as the view sends them. */
+  protected readonly deckStats = computed(() => {
+    const e = this.entry();
+    const c = this.catalog();
+    return e && c ? computeDeckStats(e.deck, c.cards) : null;
+  });
   protected readonly legalityNote = computed(() => legalityNotShownText(this.deck()?.hiddenCount ?? 0));
   protected readonly hiddenLine = computed(() => hiddenCardsText(this.deck()?.hiddenCount ?? 0));
+  protected readonly tradeWith = computed(() => tradeQuery(this.uid()));
+  protected readonly refreshing = computed(() => this.views.state(this.uid())().loading);
 
-  protected formatName(f: string): string {
-    return f === '2v2' ? '2v2' : 'Standard';
+  constructor() {
+    // A Refresh can end with "No longer shared.": the control that had focus is gone, so focus goes to that h1.
+    headingAfterBanner('app-friend-deck', () => !this.gone());
   }
 
-  protected ban(b: Parameters<typeof banText>[0]): string | null {
-    return b.status === 'unknown' ? null : banText(b);
+  protected fullUrl(card: OwnershipCard): string | null {
+    return fullArtUrl(card, this.catalog());
   }
 
-  protected readonly idOf = cardId;
+  protected openStats(): void {
+    openDeckStats(this.dialog, this.deckStats);
+  }
 
-  /** The press target's name: the tile's own accessible name ("Ion Arc, Main Deck, 2 of 3 available, ..."). */
-  protected pressName(c: OwnershipCard, zone: string): string {
-    return [c.name, zone, tileOwnership(c.allocated, Math.max(1, c.required)).label, this.ban(c.banStatus)].filter(Boolean).join(', ');
+  /** FRND-069: fetches the friend's view again; the page keeps what it shows until the answer. */
+  protected refresh(): void {
+    if (!this.sync.online() || this.refreshing()) return;
+    void this.views.open(this.uid(), true);
   }
 
   /**
-   * FRND-071: the read-only card details of a card in the friend's deck (the deck card dialog in friend mode, the
-   * bottom sheet on phones), Previous / Next through the deck in section order. Reads only the view the page holds.
+   * FRND-071: the read-only card details of a card in the friend's deck (below 64rem, the deck card dialog in
+   * friend mode, the bottom sheet on phones), Previous / Next through the deck in section order. Reads only the view the page holds.
    */
   protected openCard(id: string): void {
     const view = () => this.entry()?.view ?? null;
@@ -201,7 +193,7 @@ export class FriendDeck {
         const v = view();
         return v ? findCard(v, cid) : null;
       },
-      fullUrl: (c) => fullArtUrl(c, this.catalog()),
+      fullUrl: (c) => this.fullUrl(c),
       neighbour: (cid, step) => {
         const v = view();
         return v ? neighbourId(v, cid, step) : null;
@@ -249,7 +241,7 @@ export class FriendDeck {
     const d = this.deck();
     if (!d || this.adding() || !this.sync.online()) return;
     this.adding.set(true);
-    const deck = deckFromFriend(d, this.name(), this.newId(), new Date().toISOString(), this.catalog());
+    const deck = deckFromFriend(d, this.name() ?? FRIEND_TEXT.unknownName, this.newId(), new Date().toISOString(), this.catalog());
     try {
       await this.app.stores.decks.create(deck);
     } catch (err) {

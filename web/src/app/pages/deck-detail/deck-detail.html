@@ -3,23 +3,11 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections, no shimmer. R-06 (H-788): rendered
-         while loading and revealed by CSS after 200 ms (shared/skeleton.ts). -->
+    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections (shared/deck-detail/deck-skeleton.ts). -->
     <div class="loading" aria-busy="true">
       <app-back-link to="/decks" label="Decks" />
       <h1 class="visually-hidden">Deck detail</h1>
-      <div class="skeleton-delayed">
-        <span class="visually-hidden">Loading this deck…</span>
-        <div class="skeleton-title skeleton-block" aria-hidden="true"></div>
-        @for (s of [0, 1]; track s) {
-          <div class="skeleton-heading skeleton-block" aria-hidden="true"></div>
-          <div class="grid" aria-hidden="true">
-            @for (t of skeletonTiles; track t) {
-              <div class="skeleton-tile skeleton-block"></div>
-            }
-          </div>
-        }
-      </div>
+      <app-deck-skeleton />
     </div>
   }
 

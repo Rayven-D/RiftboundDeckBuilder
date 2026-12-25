@@ -14,6 +14,7 @@ import { FRIEND_TEXT, hiddenCardsText, legalityNotShownText, type FriendStores, 
 import { AddressState } from '../../shared/search/address-state';
 import { showListFromTop } from '../../shared/search/sticky-bar';
 import type { StoredPrintingCodes, StoredTags } from '../../shared/storage/records';
+import { showFriendCount } from './friend-header';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
@@ -65,7 +66,6 @@ export function friendDeckList(
     } @else if (!model()) {
       <p class="muted" role="status">Loading…</p>
     } @else {
-      <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countLine() }}</p>
       <div #top></div>
       <app-deck-toolbar
         [query]="query()"
@@ -134,8 +134,12 @@ export class FriendDecks {
   protected readonly entries = computed(() => queryDecks(this.all(), this.query()));
   /** OWN-105 (d): "Ready to build" hid locked complete decks. */
   protected readonly hiddenLocked = computed(() => hiddenLockedCount(this.all(), this.query()));
-  protected readonly countLine = computed(() => deckCountLine(this.entries().length, this.all().length, isFiltered(this.query())));
+  private readonly countLine = computed(() => deckCountLine(this.entries().length, this.all().length, isFiltered(this.query())));
   private readonly hidden = computed(() => new Map(this.view().decks.map((d) => [d.id, d.hiddenCount] as const)));
+
+  constructor() {
+    showFriendCount(() => (this.all().length > 0 ? { section: 'decks', id: 'count-line', text: this.countLine() } : null));
+  }
 
   /** FRND-053 (b): replaces the legality verdict when the deck lists hidden cards. */
   protected legalityNote(deckId: string): string | null {

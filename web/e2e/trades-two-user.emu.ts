@@ -282,14 +282,18 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   // shows A's data once the session restores.
   await b.goto(`/friends/${uidA}/wishlist`);
   // H-904 / H-910: the tile's Trade link is named "Trade: offer …" (its visible word first) and its icon sits on the label,
-  // at 1440 and 390; the same in the details panel.
-  const tradeLink = b.getByRole('link', { name: `Trade: offer ${WISHED.name}`, exact: true }); // F12 (H-1423): no "to <friend>"
+  // at 1440 and 390; the same in the details: the side panel at 1440, the sheet at 390 (FRND-071 (h)).
+  const tradeLink = b.locator('.wish-cell').getByRole('link', { name: `Trade: offer ${WISHED.name}`, exact: true }); // F12 (H-1423): no "to <friend>"
   for (const width of [1440, 390]) {
     await b.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect(tradeLink).toHaveText('Trade');
     await expectIconsAligned([['wishlist tile Trade', tradeLink]]);
     await b.locator('.wish-cell app-wishlist-tile button').first().click();
-    await expectIconsAligned([['wishlist panel Trade', b.getByRole('dialog').getByRole('link', { name: /^Trade: offer/ })]]);
+    await expectIconsAligned([['wishlist details Trade', b.locator('app-friend-wish-details').getByRole('link', { name: /^Trade: offer/ })]]);
+    if (width === 1440) {
+      await expect(b.getByRole('dialog')).toHaveCount(0);
+      continue;
+    }
     await b.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(b.getByRole('dialog')).toBeHidden();
   }
@@ -440,7 +444,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     if (wide) await expectIconsAligned([[`Trade with ${B.name}`, a.getByRole('link', { name: `Trade with ${B.name}` })]]);
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(a, theme);
-      await expectActiveSegmentEdge(a, a.locator('.friend-tab.active'), a.locator('.friend-tabs'));
+      await expectActiveSegmentEdge(a, a.locator('.tab-link.active'), a.locator('.tab-links'));
       await shot(a, `h909-friend-subnav-${width}-${theme}`);
     }
     await setTheme(a, 'light');
@@ -453,9 +457,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     await a.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(a.getByRole('dialog')).toBeHidden();
     // H-919: the friend's deck page has no sub-nav; the deck title is high on the page.
-    await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+    await a.locator('.tab-link', { hasText: 'Decks' }).click();
     await a.locator('app-deck-tile a').first().click();
-    await expect(a.locator('.friend-tabs')).toHaveCount(0);
+    await expect(a.locator('.tab-links')).toHaveCount(0);
     await expect(a.getByRole('heading', { level: 1 })).toHaveCount(1); // FRND-073 (a): the deck's name, no friend header
     await expect(a.getByRole('link', { name: `Back to ${B.name}'s decks` })).toBeVisible();
     await expect(a.getByRole('link', { name: `Trade with ${B.name}` })).toBeAttached();
@@ -499,6 +503,35 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1, You get 1');
   await expect(a.locator('main').getByText('Waiting for you', { exact: true })).toHaveCount(1);
   await shot(a, 'h912-trade-390-light');
+  // TRADE-021 / AC 37 (H-1884): a line opens the read-only details (a sheet at 390); Next goes on to Receiving and stops;
+  // Close and the system Back return to the line; nothing on the trade changes.
+  for (const width of [1440, 390]) {
+    await a.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const open = a.locator('.column .line-open');
+    await expect(open).toHaveCount(2);
+    expect((await open.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const second = (await open.nth(1).locator('.name').textContent())!.trim();
+    await open.first().click();
+    const details = a.locator('app-friend-wish-dialog');
+    await expect(details.locator('h2')).toHaveText(ASKED.name);
+    await expect(details.locator('.strong')).toHaveText('× 1');
+    await expect(details.locator('app-card-facts')).toBeVisible();
+    await expect(details.locator('a.trade, .stepper, output')).toHaveCount(0);
+    await shot(a, `h1884-trade-details-${width}`);
+    const next = details.locator(width === 390 ? '.step-bar' : '.head-actions').getByRole('button', { name: 'Next card' });
+    await next.click();
+    await expect(details.locator('h2')).toHaveText(second);
+    await expect(next).toBeDisabled();
+    await details.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(details).toHaveCount(0);
+    await expect(open.nth(1)).toBeFocused();
+    const url = a.url();
+    await open.first().click();
+    await expect(details).toBeVisible();
+    await a.goBack();
+    await expect(details).toHaveCount(0);
+    expect(a.url()).toBe(url);
+  }
   await a.setViewportSize({ width: 1440, height: 900 });
   // H-905: Decline in the danger colour, light and dark, ≥ 4.5:1 against the bar.
   for (const theme of ['light', 'dark'] as const) {

@@ -8,7 +8,7 @@ import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
 import type { TradeLine } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
-import { ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
+import { tradeCatalog, ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
 
 const ION = 'Ion Arc';
 const RUSH = 'Lightning Rush';
@@ -528,6 +528,34 @@ describe('SPEC-019 the counter screen (H-834)', () => {
     expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'View']); // FRND-074 (a)
     expect(root(t.h).querySelector('app-empty-state a')!.getAttribute('href')).toBe('/friends/trades/tradeAC2');
     expect(txt(root(t.h).querySelector('app-empty-state h1'))).toBe("This trade can't be countered");
+  });
+
+  it('TRADE-021 (a), (e) / AC 37 (H-1884) a line\'s picture and name open its read-only details; the draft stays, nothing asks to discard it, and the stepper and Remove stay outside the button', async () => {
+    const t = await openTrade(WISH_URL, { catalog: tradeCatalog() });
+    await addFromPicker(t, 1, RUSH);
+    const [give] = lineEls(t, 0);
+    const open = give.querySelector<HTMLButtonElement>('button.line-open')!;
+    expect(open.getAttribute('aria-label')).toBe('Ion Arc, OGN-012');
+    expect(txt(document.getElementById(open.getAttribute('aria-describedby')!))).toBe('4 available, 1 in locked decks');
+    expect(open.querySelector('.stepper, .remove, output')).toBeNull();
+    open.click();
+    await settle(t.h);
+    const details = () => overlay()!.querySelector<HTMLElement>('app-friend-wish-dialog');
+    expect(txt(details()!.querySelector('h2'))).toBe(ION);
+    expect(txt(details()!.querySelector('.strong'))).toBe('× 2');
+    details()!.querySelector<HTMLButtonElement>('.step-bar button[aria-label="Next card"]')!.click();
+    await settle(t.h);
+    expect(txt(details()!.querySelector('h2'))).toBe(RUSH);
+    details()!.querySelector<HTMLButtonElement>('.close-button')!.click();
+    await settle(t.h);
+    expect(details()).toBeNull();
+    expect(overlay()!.querySelector('app-confirm-dialog')).toBeNull();
+    expect(document.activeElement).toBe(lineEls(t, 1)[0].querySelector('.line-open'));
+    expect([lineEls(t, 0), lineEls(t, 1)].map((ls) => ls.map((l) => txt(l.querySelector('output'))))).toEqual([['2'], ['1']]);
+    give.querySelector<HTMLElement>('.more')!.click();
+    await settle(t.h);
+    expect(details()).toBeNull();
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('3');
   });
 
   it('TRADE-060 (4) / T15 (H-1423) a trade that can\'t be read: the h1 "Trade not found" and Back to Trades, under the back link', async () => {

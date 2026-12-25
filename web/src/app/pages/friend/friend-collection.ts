@@ -74,6 +74,7 @@ import { type CardFilters, buildGroups, filterRecord, hasFilters, hasNoMatchFilt
 import { CardSearchBar } from '../../shared/search/card-search-bar';
 import type { CardQuery } from '../../shared/search/card-query-address';
 import { showListFromTop, stuckUnderHeader } from '../../shared/search/sticky-bar';
+import { showFriendCount } from './friend-header';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
@@ -118,7 +119,6 @@ function localToday(): string {
               </button>
             }
           </h2>
-          <p id="count-line" class="count-line" role="status" aria-live="polite">{{ countLine() }}</p>
           <div #sentinel class="sentinel" aria-hidden="true"></div>
           <app-card-search
             [text]="query().text"
@@ -211,6 +211,7 @@ export class FriendCollection {
   private readonly mine = signal<StoredCollection | null>(null);
 
   constructor() {
+    showFriendCount(() => (this.total() > 0 ? { section: 'collection', id: 'count-line', text: this.countLine() } : null));
     this.prices.want(); // PRICE-112: the price filter, the price sorts and the card details
     effect(() => {
       const n = this.tiles().length;
@@ -298,7 +299,7 @@ export class FriendCollection {
   );
   protected readonly emptyPlace = computed(() => emptyPlaceText(this.place().kind === 'folder' ? this.placeLabel() : null));
   /** COLL-010: "6 copies of 3 cards"; with a search or filter "Showing 1 of 3 cards". */
-  protected readonly countLine = computed(() => {
+  private readonly countLine = computed(() => {
     const here = this.here();
     const narrowed = !!this.query().text.trim() || hasFilters(this.filters()) || this.priceOn();
     return narrowed ? showingLine(distinctCards(this.tiles()), distinctCards(here)) : placeCountLine(here);

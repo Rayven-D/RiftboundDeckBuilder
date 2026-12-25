@@ -20,13 +20,14 @@ import { ListenerState } from '../../core/friends/listener-state';
 import { BackLink } from '../../shared/back-link';
 import { Banner } from '../../shared/banner';
 import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
-import { CardArt } from '../../shared/deck/card-art';
+import { CardThumb } from '../../shared/deck/card-thumb';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
+import { PriceAttribution } from '../../shared/prices/card-price';
 import { noticeOptions } from '../../shared/sync/notice';
 import { focusLandedHeading, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
@@ -68,6 +69,7 @@ import {
 import { offeredBefore } from '@shared/trades';
 import { TRADE_MAX_LINES, copiesOf, tradeErrorText, type TradeCallFailure, type TradeLine, type TradeRow } from '../../shared/trades/trades';
 import { TradeCards } from './trade-cards';
+import { type DetailsLine, lineId, openLineDetails, lineLandscape } from './trade-line-details';
 import { TRADE_PICKER_TITLE_ID, TradePicker, type PickRow, type TradePickerData } from './trade-picker';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
@@ -81,13 +83,8 @@ const warningOnly = (n: { text: string; warning: boolean } | null) => (n?.warnin
 export const REDUCE_ON_COUNTER = new Set<string>();
 
 /** One line as the editor shows it. */
-interface EditorLine {
-  readonly line: TradeLine;
-  readonly name: string;
-  readonly printing: string;
-  /** TRADE-020: "Stand-in picture" after the printing label. */
-  readonly standIn: boolean;
-  readonly thumb: string | null;
+interface EditorLine extends DetailsLine {
+  readonly landscape: boolean | null;
   readonly max: number;
   readonly countText: CountParts;
   readonly note: { text: string; warning: boolean } | null;
@@ -107,7 +104,7 @@ interface EditorLine {
 @Component({
   selector: 'app-trade-editor',
   providers: [TradeCards],
-  imports: [BackLink, Banner, CardArt, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, PriceAttribution, RouterLink, SignInPanel],
   templateUrl: './trade-editor.html',
   styleUrl: './trade-page.scss',
 })
@@ -129,6 +126,7 @@ export class TradeEditorPage {
 
   protected readonly text = TRADE_TEXT;
   protected readonly standInText = STAND_IN_LINE_TEXT;
+  protected readonly lineId = lineId;
   protected readonly friendsText = FRIENDS_TEXT;
   protected readonly maxLines = TRADE_MAX_LINES;
 
@@ -334,11 +332,13 @@ export class TradeEditorPage {
       const counts = side === 'give' ? myCounts(places, line.cardKey, line.copyKey) : friendCounts(this.view(), line.cardKey, line.copyKey);
       const rows = places?.byCard[line.cardKey]?.rows ?? [];
       return {
+        side,
         line,
         name: this.cards.name(line.cardKey),
         printing: this.cards.printing(line.copyKey, line.cardKey),
         standIn: this.cards.standIn(line.cardKey, line.copyKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
+        landscape: lineLandscape(this.cards, line.cardKey),
         max,
         // T13 (H-1423): "3 available" on both sides; only a deck source keeps its warning (the quiet "From Card Inbox"
         // note is gone).
@@ -348,6 +348,18 @@ export class TradeEditorPage {
         short: short.has(`${side}|${line.cardKey}|${line.copyKey}`),
       };
     });
+  }
+
+  /** What the line's button describes beside its name: the "changed" / "new" tag, the counts and the deck note. */
+  protected describedBy(l: EditorLine, id: string): string | null {
+    const parts = [l.tag && 'tag', (l.standIn || l.countText.text || l.countText.chip) && 'facts', l.note && 'note'];
+    return parts.flatMap((p) => (p ? [`${id}-${p}`] : [])).join(' ') || null;
+  }
+
+  /** TRADE-021: a line's read-only card details; Previous / Next through Sending, then Receiving. The draft stays as it is. */
+  protected openDetails(l: EditorLine): void {
+    const lines = () => [...(this.draft().giveNothing ? [] : this.giveLines()), ...(this.draft().getNothing ? [] : this.getLines())];
+    openLineDetails(this.dialog, this.breakpoints.isMatched(PHONE), this.cards, this.host.nativeElement, lines, lineId(l.side, l.line));
   }
 
   /** TRADE-017: changes nobody has sent. */

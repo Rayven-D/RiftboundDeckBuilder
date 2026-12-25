@@ -312,9 +312,9 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   const search = a.getByRole('searchbox', { name: 'Search', exact: true });
   await search.fill(HIDE.name);
   await expect(tileOf(a, HIDE).first()).toBeVisible();
-  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await a.locator('.tab-link', { hasText: 'Decks' }).click();
   await expect(deckLink(a)).toHaveCount(1);
-  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await a.locator('.tab-link', { hasText: 'Wishlist' }).click();
   await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(1);
   await expect(a.locator('.wish-cell', { hasText: HIDE.name }).locator('.owned-chip')).toContainText('Owned by you'); // FRND-056
 
@@ -338,14 +338,14 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await expect.poll(() => hiddenIn(uidB, 'hiddenDecks', deckId)).toBe(true);
 
   // A: the view is a snapshot (FRND-069); Refresh → the card is gone from collection and wishlist, the deck from Decks.
-  await a.locator('.friend-tab', { hasText: 'Collection' }).click();
+  await a.locator('.tab-link', { hasText: 'Collection' }).click();
   await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
   await search.fill(HIDE.name);
   await expect(a.getByText(`No cards match “${HIDE.name}”.`)).toBeVisible();
   await expect(tileOf(a, HIDE)).toHaveCount(0);
-  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await a.locator('.tab-link', { hasText: 'Decks' }).click();
   await expect(deckLink(a)).toHaveCount(0);
-  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await a.locator('.tab-link', { hasText: 'Wishlist' }).click();
   await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(0);
   // The hidden deck's address shows the gone state, not the deck (FRND-057).
   await spa(a, `/friends/${uidB}/decks/${deckId}`);
@@ -369,9 +369,9 @@ test('2. FRND-041 / 043 / 050 / 052 / 055 / 069: A sees B\'s collection, decks a
   await a.getByRole('button', { name: `Refresh ${B.name}'s cards` }).click();
   await search.fill(HIDE.name);
   await expect(tileOf(a, HIDE).first()).toBeVisible();
-  await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+  await a.locator('.tab-link', { hasText: 'Decks' }).click();
   await expect(deckLink(a)).toHaveCount(1);
-  await a.locator('.friend-tab', { hasText: 'Wishlist' }).click();
+  await a.locator('.tab-link', { hasText: 'Wishlist' }).click();
   await expect(a.locator('.wish-cell', { hasText: HIDE.name })).toHaveCount(1);
 });
 
@@ -432,6 +432,14 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await spa(a, `/friends/${uidB}/collection`);
     const tiles = a.locator('app-collection-tile button[data-entry]');
     await expect(tiles.first()).toBeVisible();
+    // FRND-025 / AC 36 (H-1885): the actions are on the title row; on a phone the links start about 119 px down (a one-line name of 44 px).
+    const [title, more] = [(await a.locator('.friend-header h1').boundingBox())!, (await a.locator('.friend-header .more').boundingBox())!];
+    expect(Math.abs(title.y + title.height / 2 - (more.y + more.height / 2))).toBeLessThan(4);
+    await expect(a.locator('.friend-header .refresh')).toBeVisible({ visible: !phone });
+    if (phone) {
+      const [header, links] = [(await a.locator('.friend-header').boundingBox())!, (await a.locator('.tab-links').boundingBox())!];
+      expect(links.y - header.y - title.height).toBeLessThanOrEqual(80);
+    }
     let n0 = calls.length;
     const labels = await tiles.evaluateAll((bs) => bs.slice(0, 3).map((x) => x.getAttribute('aria-label') ?? ''));
     const ids = await tiles.evaluateAll((bs) => bs.slice(0, 3).map((x) => x.getAttribute('data-entry')));
@@ -504,14 +512,15 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     }
     expect(calls.length).toBe(n0);
 
-    // AC 28: the friend's wishlist.
+    // AC 28 and AC 38 (FRND-071 (h)): the friend's wishlist, the side panel from 64rem, the sheet below.
     await spa(a, `/friends/${uidB}/wishlist`);
     const wishes = a.locator('.wish-cell app-wishlist-tile button');
     await expect(wishes).toHaveCount(2);
     n0 = calls.length;
     await wishes.first().click();
-    dlg = a.locator('app-friend-wish-dialog');
+    dlg = a.locator(phone ? 'app-friend-wish-dialog' : 'app-friend-wishlist aside.sidebar');
     await expect(dlg).toBeVisible();
+    await expect(a.getByRole('dialog')).toHaveCount(phone ? 1 : 0);
     await expectFullArt(dlg);
     await expect(dlg).toContainText('Wants 1');
     await expect(dlg).toContainText('Any printing');
@@ -520,14 +529,25 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
     await expect(dlg.getByText('Needed for')).toHaveCount(0);
     await expect(dlg.getByRole('button', { name: /Remove/ })).toHaveCount(0);
     const first = ((await dlg.locator('h2').textContent()) ?? '').trim();
-    await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
-    await stepButton(dlg, phone, 'Next card').click();
-    await expect(dlg.locator('h2')).not.toHaveText(first);
-    await expect(stepButton(dlg, phone, 'Next card')).toBeDisabled();
+    if (phone) {
+      await expect(stepButton(dlg, phone, 'Previous card')).toBeDisabled();
+      await stepButton(dlg, phone, 'Next card').click();
+      await expect(dlg.locator('h2')).not.toHaveText(first);
+      await expect(stepButton(dlg, phone, 'Next card')).toBeDisabled();
+    } else {
+      await wishes.nth(1).click();
+      await expect(dlg.locator('h2')).not.toHaveText(first);
+      await expect(wishes.nth(1)).toHaveAttribute('aria-current', 'true');
+    }
     await a.keyboard.press('[');
     await expect(dlg.locator('h2')).toHaveText(first);
-    await dlg.locator('.close-button').click();
-    await expect(dlg).toHaveCount(0);
+    if (phone) {
+      await dlg.locator('.close-button').click();
+      await expect(dlg).toHaveCount(0);
+    } else {
+      await dlg.getByRole('button', { name: 'Clear selection' }).click();
+      await expect(dlg.locator('h2')).toHaveCount(0);
+    }
     await expect(wishes.first()).toBeFocused();
     expect(calls.length).toBe(n0);
     await a.screenshot({ path: test.info().outputPath(`frnd-071-${size.width}.png`) });

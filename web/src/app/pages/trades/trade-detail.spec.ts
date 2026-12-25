@@ -8,7 +8,7 @@ import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
 import type { TradeLine, TradeRow } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
-import { ariMine, clearOverlay, click, openTrade, overlay, placeRow, root, settle, txt, type TradeTest } from './testing/trade-harness';
+import { tradeCatalog, ariMine, clearOverlay, click, openTrade, overlay, placeRow, root, settle, txt, type TradeTest } from './testing/trade-harness';
 
 const ION = 'Ion Arc';
 const RUSH = 'Lightning Rush';
@@ -566,6 +566,79 @@ describe('SPEC-019 the trade page (H-834)', () => {
     const t = await open(ac2(), 'uB');
     expect(root(t.h).querySelector('.bar-actions .decline')!.classList).toContain('danger-text');
     expect(root(t.h).querySelector('.bar-actions .counter')!.classList).not.toContain('danger-text');
+  });
+
+  // ---------------------------------------------------------------- TRADE-021 (H-1884): card details from a line
+
+  const opener = (t: TradeTest, col: 0 | 1) => columns(t)[col].querySelector<HTMLButtonElement>('button.line-open')!;
+  const details = () => overlay()?.querySelector<HTMLElement>('app-friend-wish-dialog') ?? null;
+  const stepper = (name: string) => details()!.querySelector<HTMLButtonElement>(`.step-bar button[aria-label="${name}"]`)!;
+  const press = async (t: TradeTest, b: HTMLElement) => {
+    b.click();
+    await settle(t.h);
+  };
+
+  it('TRADE-021 (a) / AC 37: the picture and name of a line are one button "Ion Arc, OGN-012" that opens a dialog, described by the counts; "× 2" is outside it', async () => {
+    const t = await open(ac5(), 'uA', { catalog: tradeCatalog() });
+    const b = opener(t, 0);
+    expect(b.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(b.getAttribute('aria-label')).toBe('Ion Arc, OGN-012');
+    expect(b.querySelector('app-card-thumb')).not.toBeNull();
+    expect(txt(b.querySelector('.name'))).toBe(ION);
+    expect(txt(document.getElementById(b.getAttribute('aria-describedby')!))).toBe('4 available');
+    expect(opener(t, 1).getAttribute('aria-describedby')).toBeNull();
+    const count = columns(t)[0].querySelector('.read-count')!;
+    expect(txt(count)).toBe('× 4');
+    expect(b.contains(count)).toBe(false);
+  });
+
+  it('TRADE-021 (b), (c), (d) / PRICE-060, PRICE-067, PRICE-090 / AC 37: the details show the printing, the count, its price chip and card facts, nothing of ownership; Next goes on to Receiving and stops; Close returns to the line', async () => {
+    // Invented prices.
+    const doc = { schemaVersion: 1, enabled: true, buildAt: '2026-12-14T20:06:31.000Z', p: { 'OGN-012': { id: 900101, n: 1.5, f: 9 }, 'OGN-030': { id: 900102, n: 2.5, f: 9 } } };
+    localStorage.setItem('riftPrices.tcgplayer', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      const t = await open(ac2(), 'uA', { catalog: tradeCatalog() });
+      expect(root(t.h).querySelector('app-price-chip, app-card-price')).toBeNull(); // no price on the trade itself
+      expect(txt(root(t.h).querySelector('app-price-attribution'))).toContain('Prices from TCGplayer');
+      await press(t, opener(t, 0));
+      const d = details()!;
+      expect(txt(d.querySelector('h2'))).toBe(ION);
+      expect(txt(d.querySelector('.strong'))).toBe('× 2');
+      expect(txt(d.querySelector('.wish-info'))).toContain('OGN-012');
+      expect(d.querySelector('app-card-price a')!.getAttribute('aria-label')).toContain('$1.50 on TCGplayer');
+      expect(d.querySelector('app-card-facts')).not.toBeNull();
+      expect(d.querySelector('a.trade, output, .stepper, select')).toBeNull();
+      expect(txt(d)).not.toMatch(/Owned by you|You don't own|locked/);
+      expect(stepper('Previous card').disabled).toBe(true);
+      await press(t, stepper('Next card'));
+      expect(txt(details()!.querySelector('h2'))).toBe(RUSH);
+      expect(txt(details()!.querySelector('.strong'))).toBe('× 1');
+      expect(stepper('Next card').disabled).toBe(true);
+      await press(t, details()!.querySelector<HTMLButtonElement>('.close-button')!);
+      expect(details()).toBeNull();
+      expect(document.activeElement).toBe(opener(t, 1));
+    } finally {
+      localStorage.removeItem('riftPrices.tcgplayer');
+    }
+  });
+
+  it('TRADE-021 (d): a line that leaves the trade under its open details closes them and focus goes to the h1', async () => {
+    const t = await open({ ...ac2(), receiving: [] }, 'uA', { catalog: tradeCatalog() });
+    await press(t, opener(t, 0));
+    expect(details()).not.toBeNull();
+    // The trade as it is now no longer has the line.
+    t.trades.emitTrade({ ...ac2(), sending: [], emptySide: 'sending' });
+    await settle(t.h);
+    expect(details()).toBeNull();
+    expect(document.activeElement).toBe(root(t.h).querySelector('h1'));
+  });
+
+  it('H-1884: a Battlefield\'s line picture is shown whole in the upright frame; another card\'s fills it', async () => {
+    const catalog = tradeCatalog();
+    catalog.cards[RUSH] = { ...catalog.cards[RUSH], category: 'battlefield' };
+    const t = await open(ac2(), 'uA', { catalog });
+    expect(opener(t, 0).querySelector('.art--landscape')).toBeNull();
+    expect(opener(t, 1).querySelector('.art--landscape')).not.toBeNull();
   });
 
   it('TRADE-005 / TRADE-060 (4) / T15 /friends/trades/<id> for a trade I can\'t read: the back link, and the block with the h1 "Trade not found" and Back to Trades (no "Trades" h1, no message; FRND-074 (a))', async () => {

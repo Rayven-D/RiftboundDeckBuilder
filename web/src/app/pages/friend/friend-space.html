@@ -9,16 +9,15 @@
     <a matButton="filled" routerLink="/friends">{{ text.backToFriends }}</a>
   </app-empty-state>
 } @else {
+@if (section() !== 'deck') {
+<!-- FRND-025 (H-1885, brief H-1883 §2): the compact header; it stays while the section loads. -->
 <header class="page-header friend-header">
-  @if (section() !== 'deck') {
-    <!-- FRND-C7 (H-1423): a deck page keeps only its "{f}'s decks" back link. -->
-    <app-back-link to="/friends" [label]="friendsText.title" />
-  }
+  <app-back-link to="/friends" [label]="friendsText.title" />
   <div class="page-title-row">
     <h1>
       @if (knownName(); as n) {
         <span class="avatar" aria-hidden="true">{{ initial() }}</span>
-        <span class="friend-name">{{ n }}</span>
+        <span class="friend-name" [class.friend-name--long]="n.length > 14">{{ n }}</span>
       } @else {
         <!-- Friends finding 5: no "this player" placeholder while the name is unknown (signed out, loading). -->
         <span class="friend-name">{{ friendsText.title }}</span>
@@ -26,6 +25,20 @@
     </h1>
     @if (gate.open() && hasUsername() && knownName()) {
       <div class="page-actions">
+        <!-- FRND-069: Refresh; on phones only the one in the menu shows (friend-space.scss). -->
+        <button
+          matIconButton
+          type="button"
+          class="refresh"
+          [attr.aria-label]="text.refreshName(name())"
+          [attr.aria-busy]="state().loading ? 'true' : null"
+          [attr.title]="sync.online() ? null : text.offline"
+          [disabled]="state().loading || !sync.online()"
+          disabledInteractive
+          (click)="refresh()"
+        >
+          <app-icon name="refresh" />
+        </button>
         <!-- FRND-025: Trade (SPEC-019, H-834); brief §7.8 (3) opens an empty new trade with this friend. -->
         <a
           matButton="filled"
@@ -42,38 +55,58 @@
         </button>
         <mat-menu #moreMenu="matMenu" xPosition="before">
           <!-- FRND-022, FRND-069 (H-1890): both need the server. -->
-          <button mat-menu-item type="button" [disabled]="!sync.online()" [attr.title]="sync.online() ? null : text.offline" (click)="refresh()">
+          <button mat-menu-item type="button" [disabled]="!sync.online()" disabledInteractive [attr.title]="sync.online() ? null : text.offline" (click)="refresh()">
             <app-icon name="refresh" class="menu-icon" />{{ text.refresh }}
           </button>
-          <button mat-menu-item type="button" class="danger" [disabled]="!sync.online()" [attr.title]="sync.online() ? null : text.offline" (click)="remove()">{{ text.removeFriend }}</button>
+          <button mat-menu-item type="button" class="danger" [disabled]="!sync.online()" disabledInteractive [attr.title]="sync.online() ? null : text.offline" (click)="remove()">{{ text.removeFriend }}</button>
         </mat-menu>
       </div>
     }
   </div>
-  @if (gate.open() && hasUsername() && knownName()) {
-    <p class="page-lede friend-lede">
-      <!-- F7 (H-1423): the "Read-only" chip and Refresh only (no "Friend", no "As of" time). -->
-      <span class="read-only chip-row"><app-meta-chip [text]="text.readOnlyChip" [lead]="false" /></span>
-      @if (asOf()) {
-        <!-- FRND-069: Refresh (brief §5.1: a 44 px icon button). -->
-        <button
-          matIconButton
-          type="button"
-          class="refresh"
-          [class.refresh--busy]="state().loading"
-          [attr.aria-label]="text.refreshName(name())"
-          [attr.aria-busy]="state().loading ? 'true' : null"
-          [attr.title]="sync.online() ? null : text.offline"
-          [disabled]="state().loading || !sync.online()"
-          disabledInteractive
-          (click)="refresh()"
-        >
-          <app-icon name="refresh" />
-        </button>
-      }
-    </p>
+  @if (gate.open() && hasUsername()) {
+    <div class="friend-line">
+      <!-- FRND-025 (b), (d): the open section's count, "Read-only", and a spinning icon while a refetch runs. -->
+      <p class="friend-count">
+        @if (countLoading()) {
+          <span class="count-space skeleton-block skeleton-delayed" aria-hidden="true"></span>
+        }
+        <span class="count-line" role="status" aria-live="polite" [attr.id]="count()?.id ?? null">@if (count(); as c) {<span [class.visually-hidden]="c.spokenOnly">{{ c.text }}@if (c.chip) {<app-meta-chip [text]="c.chip" />}</span>}</span>
+        @if (knownName()) {
+          <span class="read-only"><app-meta-chip [text]="text.readOnlyChip" [lead]="false" /></span>
+        }
+        @if (refreshing()) {
+          <app-icon name="refresh" class="refreshing" />
+        }
+      </p>
+      <!-- FRND-001, FRND-025 (c): Collection, Decks, Wishlist. -->
+      <app-tab-links [label]="text.sections" [tabs]="tabs()" />
+    </div>
   }
 </header>
+} @else if (!deckPage()) {
+  <!-- FRND-073: the deck page has its own header; this one is for its other states (signed out, failed, offline). -->
+  <header class="page-header guard">
+    <app-back-link [to]="['/friends', uid(), 'decks']" [label]="knownName() ? text.decksBack(knownName()!) : text.decks" />
+    <h1 class="visually-hidden">Deck detail</h1>
+  </header>
+}
+
+<ng-template #banners>
+  @if (view(); as v) {
+    @if (!sync.online()) {
+      <!-- FRND-074 (b): in place of the "You're offline" chip. -->
+      <app-banner class="offline-line" kind="warning" role="status" [text]="text.offline" />
+    } @else if (state().error === 'failed') {
+      <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(name())">
+        <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+      </app-banner>
+    }
+    @if (v.partial) {
+      <!-- FRND-064. -->
+      <app-banner class="partial" kind="info" role="status" [text]="text.partial(name())" />
+    }
+  }
+</ng-template>
 
 @if (!gate.open()) {
   <app-sign-in-panel />
@@ -87,70 +120,50 @@
   <app-empty-state class="sharing-unreadable" [heading]="text.sharingUnreadable(knownName())">
     <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
   </app-empty-state>
-} @else if (!view()) {
-  @if (state().error === 'offline') {
-    <!-- FRND-067 (e). -->
-    <app-empty-state class="offline-block" role="status" [heading]="text.offlineNothing" />
-  } @else if (state().error) {
-    <!-- FRND-067 (c). -->
-    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(knownName())">
-      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-    </app-banner>
-  } @else {
-    <!-- Brief §5.6: the page's own skeleton, revealed after 200 ms. -->
-    <div class="friend-skeleton skeleton-delayed" aria-busy="true">
-      <span class="visually-hidden">@if (knownName(); as n) {Loading {{ n }}'s cards…} @else {Loading cards…}</span>
-      @for (n of [1, 2, 3, 4, 5, 6]; track n) {
-        <div class="skeleton-tile" aria-hidden="true"></div>
-      }
-    </div>
+} @else if (deckPage()) {
+  <app-friend-deck [view]="view()" [stores]="stores()" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="knownName()" [deckId]="deckId() ?? ''">
+    <ng-container [ngTemplateOutlet]="banners" />
+  </app-friend-deck>
+  @if (view()) {
+    <!-- PRICE-090 / FRND-071 (g). -->
+    <app-price-attribution class="price-attribution" />
   }
+} @else if (!view() && state().error === 'offline') {
+  <!-- FRND-067 (e). -->
+  <app-empty-state class="offline-block" role="status" [heading]="text.offlineNothing" />
+} @else if (!view() && state().error) {
+  <!-- FRND-067 (c). -->
+  <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(knownName())">
+    <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+  </app-banner>
 } @else {
-  <!-- FRND-001: Collection · Decks · Wishlist, route links like the Friends | Trades track. -->
-  @if (section() !== 'deck') {
-    <!-- H-919: a deck page drops the sub-nav; the back link and the breadcrumb cover it. -->
-    <nav class="friend-tabs" aria-label="{{ text.sections }}">
-      <a class="friend-tab" [routerLink]="['/friends', uid(), 'collection']" [class.active]="navSection() === 'collection'" [attr.aria-current]="navSection() === 'collection' ? 'page' : null">{{ text.collection }}</a>
-      <a class="friend-tab" [routerLink]="['/friends', uid(), 'decks']" [class.active]="navSection() === 'decks'" [attr.aria-current]="navSection() === 'decks' ? 'page' : null">{{ text.decks }}</a>
-      <a class="friend-tab" [routerLink]="['/friends', uid(), 'wishlist']" [class.active]="navSection() === 'wishlist'" [attr.aria-current]="navSection() === 'wishlist' ? 'page' : null">{{ text.wishlist }}</a>
-    </nav>
-  }
-
-  @if (!sync.online()) {
-    <!-- FRND-074 (b): in place of the "You're offline" chip. -->
-    <app-banner class="offline-line" kind="warning" role="status" [text]="text.offline" />
-  } @else if (state().error === 'failed') {
-    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed(name())">
-      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-    </app-banner>
-  }
-  @if (view()!.partial) {
-    <!-- FRND-064. -->
-    <app-banner class="partial" kind="info" role="status" [text]="text.partial(name())" />
-  }
-
+  <ng-container [ngTemplateOutlet]="banners" />
+  @let v = view();
+  @let st = stores();
   @if (catalogFailed()) {
     <!-- COLL-090: the card data isn't loaded. -->
     <app-banner class="no-card-data" kind="warning" role="alert" text="Card data not loaded. Check your connection and reload the page." />
-  } @else if (stores(); as st) {
-    @switch (section()) {
-      @case ('collection') {
-        <app-friend-collection [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
+  } @else if (v && st && catalog()) {
+    <div class="friend-section" [attr.aria-busy]="refreshing() ? 'true' : null">
+      @switch (section()) {
+        @case ('collection') {
+          <app-friend-collection [view]="v" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
+        }
+        @case ('decks') {
+          <app-friend-decks [view]="v" [stores]="st" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="name()" />
+        }
+        @case ('wishlist') {
+          <app-friend-wishlist [view]="v" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
+        }
       }
-      @case ('decks') {
-        <app-friend-decks [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="name()" />
-      }
-      @case ('deck') {
-        <app-friend-deck [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [legality]="legality()" [uid]="uid()" [name]="name()" [deckId]="deckId() ?? ''" />
-      }
-      @case ('wishlist') {
-        <app-friend-wishlist [view]="view()!" [stores]="st" [catalog]="catalog()" [banData]="banData()" [uid]="uid()" [name]="name()" />
-      }
-    }
+    </div>
     @if (section() !== 'decks') {
-      <!-- PRICE-090 / FRND-071 (g) (H-1513): the card details of these three pages show a price; the deck list doesn't. -->
+      <!-- PRICE-090 / FRND-071 (g) (H-1513): the card details of these two pages show a price; the deck list doesn't. -->
       <app-price-attribution class="price-attribution" />
     }
+  } @else {
+    <!-- FRND-025 (d): the section's own layout until the view and the card data are there. -->
+    <app-friend-skeleton [section]="section()" [name]="knownName()" />
   }
 }
 }

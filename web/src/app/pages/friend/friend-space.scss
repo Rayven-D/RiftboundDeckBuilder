@@ -6,9 +6,25 @@
   @include touch.touch-targets;
 }
 
-.friend-header h1 {
-  gap: var(--space-3);
-  min-width: 0;
+// H-1885 (brief H-1883 §2): name and actions on one row at every width; the name shrinks, then wraps.
+.friend-header {
+  .page-title-row,
+  .page-actions {
+    flex-wrap: nowrap;
+  }
+
+  .page-actions {
+    flex: none;
+  }
+
+  h1 {
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  @media (max-width: 40rem) {
+    margin-bottom: var(--space-3);
+  }
 }
 
 .friend-name {
@@ -35,10 +51,30 @@
   cursor: not-allowed;
 }
 
+.refresh,
+.more {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+// Phones: no avatar, Refresh in the menu only, Trade a 44 px icon; a long name is smaller and may take two lines.
 @media (max-width: 40rem) {
+  .avatar,
+  .refresh {
+    display: none;
+  }
+
+  .friend-name--long {
+    font-size: var(--font-size-lg);
+    line-height: 1.25;
+  }
+
   .trade {
+    --mat-button-filled-container-height: 44px;
+    width: 44px;
     min-width: 44px;
-    padding-inline: var(--space-3);
+    padding: 0;
 
     app-icon {
       margin: 0;
@@ -55,47 +91,50 @@
   }
 }
 
-.more {
-  width: 44px;
-  height: 44px;
-}
-
 .menu-icon {
   margin-inline-end: var(--space-2);
   font-size: 20px;
 }
 
-.friend-lede {
+// The count line under the title, then the section links; from 40rem both on one row, the links first.
+.friend-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
 
-.read-only {
-  display: inline-flex;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
+  @media (min-width: 40.0625rem) {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-3);
 
-.friend-word {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-
-  app-icon {
-    font-size: 14px;
+    app-tab-links {
+      order: -1;
+    }
   }
 }
 
-.refresh {
-  width: 44px;
-  height: 44px;
-  margin-block: -8px;
+.friend-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.refresh--busy app-icon {
-  animation: friend-spin var(--dur-slow, 0.6s) linear infinite;
+.count-space {
+  width: 12em;
+  height: 1.25em;
+}
+
+.refreshing {
+  margin-inline-start: var(--space-2);
+  font-size: 16px;
+  animation: friend-spin var(--dur-slow) linear infinite;
 }
 
 @keyframes friend-spin {
@@ -105,79 +144,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .refresh--busy app-icon {
+  .refreshing {
     animation: none;
   }
-}
-
-.friend-tabs {
-  display: inline-flex;
-  gap: 2px;
-  margin-bottom: var(--space-5);
-  padding: 3px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
-
-  @media (max-width: 40rem) {
-    display: flex;
-
-    .friend-tab {
-      flex: 1;
-      justify-content: center;
-    }
-  }
-}
-
-.friend-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control-inner);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  text-decoration: none;
-
-  &:hover {
-    color: var(--color-text);
-  }
-
-  &.active {
-    background: var(--color-surface);
-    /* H-909: a 1px edge (3.26:1 dark, 3.02:1 light on the track) marks the active segment (WCAG 1.4.11), the same in all three segmented controls. */
-    box-shadow:
-      inset 0 0 0 1px var(--color-border-strong),
-      var(--shadow-rest);
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-
-  @media (pointer: coarse), (max-width: 39.99rem) {
-    min-height: 44px;
-  }
-}
-
-.friend-skeleton {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-4);
-
-  @media (max-width: 40rem) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-}
-
-.skeleton-tile {
-  aspect-ratio: var(--card-aspect-ratio);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
 }
 
 .danger {

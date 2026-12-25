@@ -5,14 +5,6 @@
   @include touch.touch-targets;
 }
 
-// Friends finding 11 (H-1423): a line's 40 px art box never holds text. Without an image the shared card art writes the
-// name in its placeholder, which overflowed the box; the name is already beside it, so the placeholder stays blank.
-:host ::ng-deep .lines .art .placeholder {
-  overflow: hidden;
-  color: transparent;
-  font-size: 0;
-}
-
 // Friends finding 6 / T7 / T8 / T15 (H-1423), H-1887: a guard state is a back link above a framed block with its h1.
 .guard {
   margin-bottom: var(--space-3);
@@ -120,13 +112,39 @@ a[aria-disabled='true'] {
   }
 
   .art {
-    flex: none;
-    width: 40px;
+    --thumb-w: 40px;
   }
 
   &.short .name {
     color: var(--color-warning-text, var(--color-warning));
   }
+}
+
+// TRADE-021 (a): the picture and the text of a line are one button.
+.line-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover .name {
+    text-decoration: underline;
+  }
+}
+
+// One group for the button's description; its items stay in the meta line's own row.
+.facts {
+  display: contents;
 }
 
 .info {
@@ -164,29 +182,25 @@ a[aria-disabled='true'] {
 }
 
 // H-907 (Friends critique P1): below 40rem a trade screen line puts the stepper and ✕ on a second row under the text
-// (stepper left, ✕ right), so the name and the meta use the full width. The art spans both rows.
+// (stepper left, ✕ right), so the name and the meta use the full width.
 @media (max-width: 40rem) {
   .edit-line {
     display: grid;
     grid-template-areas:
-      'art info info'
-      'art stepper remove';
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+      'open open'
+      'stepper remove';
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
     align-items: center;
 
-    .art {
-      grid-area: art;
-      align-self: start;
-    }
-
-    .info {
-      grid-area: info;
+    .line-open {
+      grid-area: open;
     }
 
     .stepper {
       grid-area: stepper;
       justify-self: start;
+      margin-inline-start: calc(40px + var(--space-3));
     }
 
     .remove {
@@ -293,6 +307,11 @@ a[aria-disabled='true'] {
 .review-msg {
   margin: 0;
   color: var(--color-danger);
+}
+
+/* PRICE-090: at the foot of the page. */
+.price-attribution {
+  margin-top: var(--space-5);
 }
 
 .loading {

@@ -83,7 +83,7 @@
       @if (empty() === 'sending') {
         <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
-        <ng-container *ngTemplateOutlet="readLines; context: { lines: giveLines() }" />
+        <ng-container *ngTemplateOutlet="readLines; context: { side: 'give', lines: giveLines() }" />
       }
       @if (taken(); as tk) {
         <!-- TRADE-114 (my own places only); H-913: under the Sending lines, as the inbox line sits under Receiving.
@@ -98,7 +98,7 @@
       @if (empty() === 'receiving') {
         <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
-        <ng-container *ngTemplateOutlet="readLines; context: { lines: getLines() }" />
+        <ng-container *ngTemplateOutlet="readLines; context: { side: 'get', lines: getLines() }" />
       }
       @if (receipt()?.received?.length) {
         <!-- TRADE-114 / H-913: where my copies went, under the Receiving lines, as a link to Card Inbox. -->
@@ -179,20 +179,34 @@
       </ol>
     </section>
   }
+  <!-- PRICE-090: a line's card details show a price. -->
+  <app-price-attribution class="price-attribution" />
 }
 }
 
-<ng-template #readLines let-lines="lines">
+<ng-template #readLines let-side="side" let-lines="lines">
   <ul class="lines">
-    @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey) {
+    @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey; let i = $index) {
+      @let facts = side + '-facts-' + i;
       <li class="line" [class.short]="l.short">
-        <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
-        <span class="info">
-          <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
-          <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line; TRADE-020:
-               "Stand-in picture" right after the printing. -->
-          <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.available) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.available; as av) {<span>{{ av }}</span>}</span>
-        </span>
+        <!-- TRADE-021: picture and name open the read-only details; the count and the controls stay outside. -->
+        <button
+          type="button"
+          class="line-open"
+          aria-haspopup="dialog"
+          [attr.data-line]="lineId(l.side, l.line)"
+          [attr.aria-label]="l.name + ', ' + l.printing"
+          [attr.aria-describedby]="l.standIn || l.available ? facts : null"
+          (click)="openDetails(l)"
+        >
+          <app-card-thumb class="art" [name]="l.name" [imageUrl]="l.thumb" [landscape]="l.landscape" />
+          <span class="info">
+            <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
+            <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line; TRADE-020:
+                 "Stand-in picture" right after the printing. The button's name has the printing, its description the rest. -->
+            <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.available) {<span class="visually-hidden sr-zero">, </span>}</span><span class="facts" [id]="facts">@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.available; as av) {<span>{{ av }}</span>}</span></span>
+          </span>
+        </button>
         <span class="read-count">× {{ l.line.count }}</span>
       </li>
     }

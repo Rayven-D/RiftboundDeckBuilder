@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -15,15 +16,17 @@ import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
 import { ListenerState } from '../../core/friends/listener-state';
+import { PHONE } from '../../shared/card-sheet/card-sheet';
 import { BackLink } from '../../shared/back-link';
 import { Banner } from '../../shared/banner';
 import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
-import { CardArt } from '../../shared/deck/card-art';
+import { CardThumb } from '../../shared/deck/card-thumb';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
+import { PriceAttribution } from '../../shared/prices/card-price';
 import { noticeOptions } from '../../shared/sync/notice';
 import { focusHeading, focusLost, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
@@ -58,6 +61,7 @@ import {
 } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
 import { TradeCards } from './trade-cards';
+import { type DetailsLine, lineId, openLineDetails, lineLandscape } from './trade-line-details';
 
 /** The TRADE-099 alert at the top of the trade. */
 interface TradeAlert {
@@ -75,13 +79,8 @@ const closedByFriend = (t: TradeRow, friendUid: string, at: number): TradeRow =>
   history: [...t.history, { revision: t.revision, by: friendUid, action: 'cancelled', at }],
 });
 
-interface ShownLine {
-  readonly line: TradeLine;
-  readonly name: string;
-  readonly printing: string;
-  /** TRADE-020: "Stand-in picture" after the printing label. */
-  readonly standIn: boolean;
-  readonly thumb: string | null;
+interface ShownLine extends DetailsLine {
+  readonly landscape: boolean | null;
   /** TRADE-018: the giver's current available count ("You have a available" when short). */
   readonly available: string | null;
   readonly short: boolean;
@@ -98,7 +97,7 @@ interface ShownLine {
 @Component({
   selector: 'app-trade-detail',
   providers: [TradeCards],
-  imports: [BackLink, Banner, CardArt, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, NgTemplateOutlet, PriceAttribution, RouterLink, SignInPanel],
   templateUrl: './trade-detail.html',
   styleUrls: ['./trade-page.scss', './trade-detail.scss'],
 })
@@ -110,6 +109,7 @@ export class TradeDetailPage {
   private readonly views = inject(FriendViews);
   protected readonly cards = inject(TradeCards);
   private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
@@ -118,6 +118,7 @@ export class TradeDetailPage {
 
   protected readonly text = TRADE_TEXT;
   protected readonly standInText = STAND_IN_LINE_TEXT;
+  protected readonly lineId = lineId;
   protected readonly friendsText = FRIENDS_TEXT;
 
   private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
@@ -334,15 +335,23 @@ export class TradeDetailPage {
         if (a < line.count) isShort = true;
       }
       return {
+        side,
         line,
         name: this.cards.name(line.cardKey),
         printing: this.cards.printing(line.copyKey, line.cardKey),
         standIn: this.cards.standIn(line.cardKey, line.copyKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
+        landscape: lineLandscape(this.cards, line.cardKey),
         available,
         short: isShort,
       };
     });
+  }
+
+  /** TRADE-021: a line's read-only card details; Previous / Next through Sending, then Receiving. */
+  protected openDetails(l: ShownLine): void {
+    const lines = () => [...this.giveLines(), ...this.getLines()];
+    openLineDetails(this.dialog, this.breakpoints.isMatched(PHONE), this.cards, this.host.nativeElement, lines, lineId(l.side, l.line));
   }
 
   /** TRADE-115: Show it. */
