@@ -23,16 +23,16 @@ updated: 2026-12-24
 **Everything else here is *default, proposed*.**
 
 ## 2. Two states, never a mix
-| | Without art (what ships until Riot says yes) | With art |
+| | Without art (switch off, SYM-031) | With art (switch on, as shipped) |
 |---|---|---|
 | Domains in filters and chips | today's 10 px dot, today's gap | 20 or 18 px disc with a white symbol |
 | Card types, Might, Power in filters and Card facts | nothing drawn, no empty space, no hidden words | icon beside the word |
 | Energy | plain number, or `[1]` in card text | circled number, although the circle is our own CSS |
 | Card text | the exact token, such as `[T]` | icon with a hidden word |
 
-- One switch: the art list is empty or complete. An unknown token always stays as its exact text.
-- **Keyword tags don't wait for the art** (H-1790, H-1791). So "looks like today" below means today plus tags.
-- Until the yes, no icon, path data or screenshot of one goes into the repo, a pull request, the brain, a production build or a preview channel. H-1792 to H-1794 use made-up test shapes in tests and local viewing.
+- One switch turns all Riot icons on or off together. An unknown token always stays as its exact text.
+- **Keyword tags don't depend on the switch** (H-1790, H-1791). So "looks like today" below means today plus tags.
+- RJ decided on 2026-12-24 to release the icons once tested: "Let's get it ready for release once tested". The rule and its limits: section D of [[Draft Card Symbols and Keyword Tags 2026-12-24]].
 
 ## 3. Every place
 Sizes are the same at 1440 and 390; only the wrapping differs. "Icon" columns apply with art.
@@ -192,11 +192,11 @@ Check at 1440 and 390, light and dark.
 - [ ] Blighted Battleaxe: `[1][C]` is inside the Equip tag in white; in the reminder after it, outside a tag. Akali, Brash: `[1][A]` is outside the Add tag.
 - [ ] Every line in one text is equally tall (24.5 px with tags, 21 px without), also at 200% text. 390 px at 200%: no sideways scroll, no clipped word.
 
-**H-1792 to H-1794, empty art list**
+**H-1792 to H-1794, switch off**
 - [ ] Filters, chips and Card facts match a screenshot from before, pixel for pixel. Card text differs only by tags.
-- [ ] No hidden word, empty space or extra accessible name. A build with art in the list stops.
+- [ ] No hidden word, empty space or extra accessible name.
 
-**With art (test shapes now, real icons in H-1797)**
+**H-1792 to H-1794, switch on**
 - [ ] Every place in "Changes" shows its icon at the size and gap given; every place in "Stays as is" is unchanged.
 - [ ] Measured: white symbols on the Fury, Calm, Mind and Chaos discs at least 3:1. Order, Body and the rainbow have exactly the colors in section 7 and are not a failure. Every rune, rainbow and tag has the same color in light and dark; numbers in energy circles at least 4.5:1.
 - [ ] `Card Type: Token` shows the unit icon on Bird, the gear icon on Gold, and none on Buff.
@@ -206,6 +206,6 @@ Check at 1440 and 390, light and dark.
 - [ ] An unknown token such as `[Q]` shows as `[Q]`.
 
 ## 10. Questions for RJ
-**Answered 2026-12-24.** The orchestrator asked: "Go with this look and my four picks?" RJ, relayed, verbatim: "Everything looks great. Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons". Read as yes to all four: the card's own colors for runes and rainbow; keyword tags may go live before Riot answers; tag letters in normal case; Deck stats unchanged.
+**Answered 2026-12-24.** The orchestrator asked: "Go with this look and my four picks?" RJ, relayed, verbatim: "Everything looks great. Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons". Read as yes to all four: the card's own colors for runes and rainbow; keyword tags may go live before Riot answers (since then the icons may too); tag letters in normal case; Deck stats unchanged.
 
 The colors keep to RJ's earlier words: "None of the colors for these icons should change" and "perfect 1:1 copies". Darker shades for Order, Body and the rainbow were offered and not chosen. Nothing here is open.

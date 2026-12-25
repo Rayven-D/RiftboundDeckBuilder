@@ -30,7 +30,7 @@ sources:
 ## Summary
 RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags
 can be done now in our own style. RJ wants Riot's real icons for everything else; the policy doesn't settle whether we may
-use them. RJ chose exact SVG copies, made but not released until Riot says yes (2026-12-24).** Riot does host clean icon files, but
+use them. RJ chose exact SVG copies and decided to release them once tested, without Riot's answer (2026-12-24).** Riot does host clean icon files, but
 its Riftbound policy allows only assets "provided by the Riot API", and the API has no icons. Card images we may show
 don't settle whether parts of them may be cut out: the policy doesn't say. No Riot page read forbids or permits
 slanted, coloured tags; making them in our own colours and font is the lowest-risk reading, not a confirmed permission.
@@ -66,6 +66,8 @@ round runes too, and the rainbow has one version** ([[Brief H-1791 Card Symbols]
 On the final page, asked "Go with this look and my four picks?": "Everything looks great. Let's fix the spacing for the energy costs tho as they
 look a little misaligned with the number inside and with the rest of the icons". **So: the card's own colors for runes and rainbow, tags may go
 live before Riot answers, tag letters in normal case, Deck stats unchanged** (the orchestrator's reading).
+On releasing, the orchestrator asked: "keep the icons unreleased until Riot answers (my pick), or release them once they're tested?". RJ, 2026-12-24, relayed,
+verbatim: "Let's get it ready for release once tested". **This replaces "Make them, but don't release them yet".**
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -85,8 +87,8 @@ Policy wording was read from the raw pages on 2026-12-24.
 | (c) Our own drawings | Not addressed. "Unofficial materials" and "closely resemble" both count against close copies | Lower risk when the drawing is plainly generic (a person, a crown). A redrawn rune symbol is a close copy |
 | (d) Shapes and colours only | Not addressed | Lowest risk, with our own shades and font |
 
-Facts 1 and 4 were read again on 2026-12-24 by the orchestrator, with the same result. RJ is deciding whether to wait for Riot's answer; until RJ
-decides, the release rule stays: no Riot icon in the repo or a public build.
+Facts 1 and 4 were read again on 2026-12-24 by the orchestrator, with the same result. Knowing them and the risk to
+the API key, RJ decided to release the icons once tested. **That is RJ's decision, not Riot's permission.**
 
 So RJ's "we're just getting it from riot pictures itself" covers showing the card picture. It does not clearly cover
 taking the symbols out of it.
@@ -206,10 +208,10 @@ only a part. That it works is not permission.
 
 Checked by drawing the crops and the background treatment outside a browser. The test page itself had not been opened in a browser when this was written.
 
-## SVG copies (made 2026-12-24, not released)
+## SVG copies (made 2026-12-24)
 SVG copies of all six runes, seven card types, Might and any-rune Power exist **only on RJ's laptop**, in the git-ignored
-folder `.claude/mockups/riot-svg/` of this branch's worktree. **Release waits for Riot's answer.** Until then: no commit,
-no publishing, and no shape data in the brain. They were traced from the API's card images, not from the files on Riot's site.
+folder `.claude/mockups/riot-svg/` of this branch's worktree. The cleaned set goes into the
+app as one file (RJ's release decision); raw wiki files, crops and mockups stay out of git, and no shape data goes into the brain. They were traced from the API's card images, not from the files on Riot's site.
 
 - **How close (script, against the card pixels):** 94 to 99.7% overlap. At 48 px, 95% of each outline is within 0.2 px of
   the card's edge; the largest single gap is 0.5 px (the cloak points on Unit). By eye, enlarged, none differs visibly.
@@ -230,7 +232,7 @@ Checked by redrawing the finished files with a script; not opened in a browser w
 The League of Legends Wiki has SVGs for the six runes, Might, exhaust (tap), the Rune type and the any rune, and 64 px PNGs
 for the other six card types. Its file page says the asset is copyrighted to Riot and may be used under the Legal
 Jibber Jabber policy. **That is the wiki's statement; the stricter Riftbound policy (API assets only) still applies to our
-app,** so nothing changes: local only, and release waits for Riot.
+app,** so releasing them is RJ's own decision.
 
 - **The wiki's runes are simpler drawings than the round runes on Legend cards** (Mind has no dots, for example). They match the
   small runes printed inside card text, checked by eye on one card per domain. **RJ chose these, verbatim, for filters and card details: "The simple ones".**
@@ -285,11 +287,10 @@ notes here are replaced by them. Two findings behind those briefs:
 All *default, proposed* until RJ decides.
 1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
    unknown keyword gets grey. Rules text gets the pointed end, because its `[>]` token stands for it.
-2. **Rune, type, Might and any-rune icons: exact SVG copies, released only after Riot says yes (RJ 2026-12-24).** A redrawn
-   symbol is not an asset the API provides, so the policy as written doesn't cover it. If Riot says no, our own drawings
-   are the fallback.
+2. **Rune, type, Might and any-rune icons: exact SVG copies, released once tested (RJ 2026-12-24).** A redrawn
+   symbol is not an asset the API provides, so the policy as written doesn't cover it. If Riot objects, one switch turns them off.
 
-**Question for Riot (ready to paste):**
+**Question for Riot (ready to paste; optional since RJ's release decision):**
 > Hello! Our registered app (Rift Builder, a free Riftbound deck builder) shows card images from riftbound-content-v1.
 > Players know the game by its symbols, so we would like to show the rune, card type, Might, Power and exhaust symbols next to
 > their names in filters, card details and card text.
@@ -303,7 +304,7 @@ All *default, proposed* until RJ decides.
 > If none of these is OK, is there an approved set of symbols we can use? Thank you!
 
 **Needs RJ:** see "Needs RJ" in [[Draft Card Symbols and Keyword Tags 2026-12-24]] and the questions in [[Brief H-1790 Keyword Tags]] and
-[[Brief H-1791 Card Symbols]]. Answered 2026-12-24: exact SVG copies, not released until Riot says yes; the simple runes; white tag text.
+[[Brief H-1791 Card Symbols]]. Answered 2026-12-24: exact SVG copies, released once tested; the simple runes; white tag text.
 
 **Board items:** H-1790 to H-1799, texts handed to the orchestrator 2026-12-24.
 

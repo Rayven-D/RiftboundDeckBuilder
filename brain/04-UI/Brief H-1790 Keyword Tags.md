@@ -8,7 +8,7 @@ updated: 2026-12-24
 
 > Design only; `builder` writes the code. **Looked at:** the code named below and the sample's tag CSS. The app was not opened. Contrast is computed from the hex values. Color groups and policy: [[Riot Card Design Elements 2026-12-24]].
 
-**Icons (runes, card types, Might, Power) are separate work: RJ chose exact SVG copies, not released until Riot says yes (2026-12-24).** The domain dots and all icon-free labels stay as they are.
+**Icons (runes, card types, Might, Power) are separate work: RJ chose exact SVG copies, released once tested (2026-12-24).** The domain dots and all icon-free labels stay as they are.
 
 ## What RJ said
 2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". Later that day, verbatim: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable". Then, about the shades below, verbatim: "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change". **So: white text on all four colors, and the same four shades in both themes.** The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
