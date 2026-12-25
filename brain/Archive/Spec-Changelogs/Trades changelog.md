@@ -9,6 +9,9 @@ superseded_by: "[[Trades]]"
 
 Moved out of [[Trades]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.1.26)
+- 0.1.23 (H-1537, 2026-12-14; text catch-up to the build H-1521, no builder item; *default, proposed*, no RJ words): the data contract and TRADE-104 name `deltas.placementMarks?` and `deltas.deckMarks?`; TRADE-090 states that a folder with a bad `m` is read as unmarked (counts kept) and a deck with a bad `copyMarks` is unreadable, and lists the server's whole deck check; new AC 29; Open question 22. Pin SPEC-010 0.41.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-019 0.1.25)
 > Read this first. Full detail below only if needed.
