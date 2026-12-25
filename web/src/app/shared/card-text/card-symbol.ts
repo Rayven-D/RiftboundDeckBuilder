@@ -18,7 +18,8 @@ let nextId = 0;
 /**
  * SYM-026 / Brief H-1791 §6: one symbol, drawn in the text around it. Its middle is half the height of the capital
  * letters, its height `--symbol-h` em (1.2 in card text) or a fixed `--symbol-size` (filters), its width follows the
- * shape. Decorative: the host gives the hidden word or a visible name. Draws nothing without the symbols (CARD_SYMBOLS); the host then shows today's look.
+ * shape. Decorative: the host gives the hidden word or a visible name. Draws nothing without the symbols
+ * (CARD_SYMBOLS); the host then shows today's look.
  */
 @Component({
   selector: 'app-card-symbol',

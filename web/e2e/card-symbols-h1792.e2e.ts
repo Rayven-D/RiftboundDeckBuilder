@@ -1,9 +1,9 @@
 /**
  * SPEC-022 in a real browser (H-1792, H-1794): AC A17 (symbols, numbers and gaps line up), A16 (the same colors in both
- * themes) and A19 (forced colors). The energy numbers 0 to 99 are also checked without a browser, in
+ * themes), A19 (forced colors) and A14 (the art blocked, or the switch off). The energy numbers 0 to 99 are also checked without a browser, in
  * energy-circle.spec.ts.
  *
- * The app is served as committed; the tests rewrite three things in the scripts it loads: the switch to on, the art to
+ * The app is served as committed; all but the A14 tests rewrite three things in the scripts it loads: the switch to on, the art to
  * the made-up test shapes (SYM-036), and the Accelerate reminder to a text with every number from 0 to 12.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -35,10 +35,13 @@ async function seedOf(cardKeys: readonly string[]): Promise<Seed> {
   return { entries: Object.fromEntries(backend.data), collection: (await stores.collection.load())!, decks: [] };
 }
 
+/** The app's scripts. The Firebase ones stay with `blockFirebase`: a page route would win over it. */
+const isAppScript = (url: URL) => /\.js$/.test(url.pathname) && !/firebase/i.test(url.pathname);
+
 /** Turns the symbols on with the test shapes. Returns what was rewritten, so a changed build output can't pass unseen. */
 async function useTestShapes(page: Page): Promise<Set<string>> {
   const done = new Set<string>();
-  await page.route(/\.js(\?.*)?$/, async (route) => {
+  await page.route(isAppScript, async (route) => {
     const response = await route.fetch();
     let body = await response.text();
     const rewrite = (what: string, from: string | RegExp, to: string) => {
@@ -55,14 +58,19 @@ async function useTestShapes(page: Page): Promise<Set<string>> {
 }
 
 /** Opens the first card of a collection of `cardKeys` at 390 wide. */
-async function openCard(page: Page, cardKeys: readonly string[], percent = 100): Promise<void> {
-  await blockFirebase(page.context());
-  const rewritten = await useTestShapes(page);
+async function openFirstCard(page: Page, cardKeys: readonly string[], percent = 100): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedStorage(page, await seedOf(cardKeys));
   await page.goto('/collection');
   await page.addStyleTag({ content: `html { font-size: ${percent}% !important; } mat-snack-bar-container { display: none !important; }` });
   await page.locator('button[data-entry]').first().click();
+}
+
+/** The same, with the test shapes, once they are drawn. */
+async function openCard(page: Page, cardKeys: readonly string[], percent = 100): Promise<void> {
+  await blockFirebase(page.context());
+  const rewritten = await useTestShapes(page);
+  await openFirstCard(page, cardKeys, percent);
   await expect(page.locator('app-card-facts svg').first()).toBeVisible();
   expect([...rewritten].sort()).toEqual(['art', 'switch', 'text']);
 }
@@ -211,3 +219,57 @@ test('A19 / SYM-023: forced colors: every tag has a border and no clip, every sy
   for (const s of symbols) expect(s).toEqual({ drawn: true, visible: true, discGone: true, outline: true });
   await page.locator('app-card-dialog').screenshot({ path: test.info().outputPath('a19-forced-colors.png') });
 });
+
+/**
+ * A14: the art file is known by its content, the only script that defines `SYMBOL_ART`, because chunk names change per
+ * build. The first test proves that the check finds it, so "never requested" in the second one means something.
+ */
+for (const how of ['blocked', 'switched off'] as const) {
+  test(`A14 / A10 / SYM-031: the art ${how}: tokens in card text, tags still show, plain Card facts, domain dots in the filters and chips`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    const artRequests: string[] = [];
+    let switchedOff = false;
+    await blockFirebase(page.context());
+    await page.route(isAppScript, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes('var SYMBOL_ART = ')) {
+        artRequests.push(route.request().url());
+        if (how === 'blocked') return route.abort();
+      }
+      if (how === 'blocked') return route.fulfill({ response, body });
+      const off = body.replace(/\bRIOT_SYMBOLS_ON = (?:false|true)/g, () => 'RIOT_SYMBOLS_ON = !1');
+      if (off !== body) switchedOff = true;
+      return route.fulfill({ response, body: off });
+    });
+
+    await openFirstCard(page, ['danger zone']);
+    const dialog = page.locator('app-card-dialog');
+    await expect(dialog.locator('app-card-facts .rules')).toBeVisible();
+    if (how === 'blocked') await expect.poll(() => artRequests.length).toBeGreaterThan(0);
+    await page.waitForLoadState('networkidle');
+    await expect(dialog.locator('.rules app-keyword-tag', { hasText: 'Repeat' })).toHaveText('Repeat [1][C]');
+    await expect(dialog.locator('app-card-facts .fact').first()).toBeVisible();
+    await expect(dialog.locator('app-card-facts .value')).toHaveCount(0);
+    await expect(dialog.locator('app-card-symbol')).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.locator('.filters-button').click();
+    const domains = page.locator('app-card-filters-sheet').getByRole('group', { name: 'Domain', exact: true });
+    await expect(domains.locator('app-domain-swatch')).toHaveCount(2); // Fury and Mind
+    await domains.getByRole('checkbox', { name: 'Fury' }).click();
+    await page.locator('app-card-filters-sheet .show').click();
+    await expect(page.locator('app-card-search .chip app-domain-swatch')).toHaveCount(1);
+    await expect(page.locator('app-card-symbol')).toHaveCount(0);
+
+    if (how === 'switched off') {
+      expect(switchedOff).toBe(true);
+      expect(artRequests).toEqual([]);
+    }
+    // The browser itself reports each blocked request (the art, Firebase) as ERR_FAILED; the rest would be ours.
+    expect(errors.filter((e) => !/ERR_FAILED|Couldn't sync/.test(e))).toEqual([]);
+  });
+}

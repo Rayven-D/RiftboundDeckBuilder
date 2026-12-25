@@ -118,6 +118,18 @@ describe('SPEC-022 card text on screen', () => {
     expect(el.querySelectorAll('stop')[0].getAttribute('stop-color')).toBe('#aa0000');
   });
 
+  it('SYM-011: a comma right after a keyword or a symbol has no space before it, shown or hidden', () => {
+    for (const symbols of [false, true]) {
+      const keyword = render('[Empowered], deal 2', null, symbols);
+      expect(keyword.textContent).toBe('Empowered, deal 2');
+      expect(keyword.querySelector('.sr-zero')).toBeNull();
+    }
+    expect(render('Pay [1][C], [T], then draw 1.', ['fury'], true).textContent).toBe('Pay 1 energy, 1 Fury Power, exhaust, then draw 1.');
+    const off = render('Pay [1][C], [T], then draw 1.', ['fury'], false);
+    expect(off.textContent).toBe('Pay [1][C], [T], then draw 1.');
+    expect(off.querySelector('.sr-zero')).toBeNull();
+  });
+
   it('SYM-001: no text shows nothing', () => {
     expect(render(null, null, false).textContent).toBe('');
   });
