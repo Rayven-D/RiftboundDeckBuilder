@@ -59,12 +59,12 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 
 ## Waiting on RJ
 - **Staging signed off, 2026-12-25** (dev e74e2bd6; RJ, relayed): "the staging looks good. we can mark it as complete". No details per item, and not an OK for a release. **Not seen yet:** stand-in cards and the full Promo row, which need the price job's first run. Still *default, proposed*: [[My Collection]] Open question 33, [[Test Draw]] Open question 2.
-- **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
+- **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand. Still parked: H-1606.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
-- **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
+- **Board run 2026-12-14-1040:** new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
-- **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
+- **Site address (H-1178):** parked by RJ, 2026-12-25, until the branding is worked out; don't ask again.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades (default, proposed):** gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
