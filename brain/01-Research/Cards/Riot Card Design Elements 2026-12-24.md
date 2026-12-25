@@ -228,9 +228,43 @@ app,** so nothing changes: local only, and release waits for Riot.
   wiki's banner is narrower than the card's, so the copy traced from the card is used.
 - **How cards print the tokens** (seen on eight cards): `[C]` is the card's own rune in its colour, without a disc; `[1]` is a filled circle
   with the number; `[T]` is the exhaust icon; `[>]` is the pointed end of the keyword tag before it; after Equip, the rune
-  sits inside the tag. Not checked yet: `[C]` on cards with two domains, `[E]`, `[>>]`, and a full token list.
+  sits inside the tag. The full list is in the next section.
 - **Tokens (card data):** 14 of 17 have a card type (11 units, 2 battlefields, 1 gear). Buff, Empowered and XP Tracker have none, so
   they get no icon.
+
+## Bracket tokens in card text (2026-12-24)
+Counted by script over `text` and `effect` of all 1,108 cards in `data/cards.json`; every distinct token is listed. What the
+card prints was checked by eye on 30 cards.
+
+| Token | Cards | Example | The card prints | We show |
+|---|---|---|---|---|
+| `[S]` | 370 | Lee Sin, Ascetic | Might symbol | Might icon |
+| `[M]` | 5 | Arise! | The same Might symbol | Might icon |
+| `[A]` | 168 | Baccai Witherclaw | Rainbow rune | Any-rune icon |
+| `[C]`, card with one domain | 135 | Reckless Innovator | That domain's rune in its colour | That domain's rune |
+| `[C]`, card with two domains | 9 | Forgefire Cape | **Rainbow rune** (seen on 7 of the 9) | Any-rune icon |
+| `[R]` `[G]` `[B]` `[O]` `[P]` `[Y]` | 2, 1, 2, 1, 1, 3 (8 cards in all) | Twisted Fate, Gambler | Fury, Calm, Mind, Body, Chaos, Order rune (R, B and Y seen) | That domain's rune |
+| `[T]` | 95 | Lee Sin, Ascetic | Exhaust symbol | Exhaust icon |
+| `[E]` | 6 | Baited Hook | The same exhaust symbol | Exhaust icon |
+| `[0]` to `[8]`, `[12]` | 0: 45, 1: 134, 2: 60, 3: 26, 4: 19, 5: 9, 6: 3, 7: 7, 8: 1, 12: 2 | Danger Zone | Number in a filled circle | The same |
+| `[>]` | 83 | Undying Legion | Pointed end on the keyword tag before it; always follows a keyword | Pointed tag end |
+| `[>>]` | 3 | Honeyfruit | Nothing of its own: the next pointed tag sits right against the last one | Joined tags |
+| Keywords, with or without a number | 34 keywords | Blood Rush | Coloured tag, the number inside it | Coloured tag |
+
+- **Costs inside the tag:** after Equip, Empower, Repeat and Flow, the symbols that follow directly sit **inside** the tag, in one
+  colour: `[Equip] [C]`, `[Empower] [1][A][A]`. After Add they stay **outside**, in colour: `[Add] [1][A]`. With a dash
+  (`[Equip] — [A]`) they stay outside too.
+- **Keywords with a value in the data:** Assault 2 to 4, Burn 1, 2, 3 and 7, Deflect 2 and 3, Disarm 2, Hunt 2 and 3, Level 3, 6, 11 and 16,
+  Predict 2, 3 and 5, Shield 2, 3 and 5. `[Level]` alone is on XP Tracker and prints as a tag.
+- **No match: none.** Every token in `text` and `effect` has a meaning, and no `[E]` or number is anything else.
+- **Brackets that aren't symbols** are only in a printing's `altText` or `extra`, which the app doesn't show: `[*]` (a bullet), `[NO TEXT]`, `[ADD]`.
+- `stats.powerPips` only ever holds C, one to four of them (443 cards). The app shows `stats.power` as a number instead.
+
+**Contrast on our surfaces (computed; icons need 3:1 only where they carry meaning alone).**
+- **Printed disc colours:** the white symbol on the disc is Fury 4.91, Calm 4.13, Mind 5.46, Chaos 7.57, but **Body 2.99 and Order 2.05**.
+  On white, the Order disc itself is also only 2.05. On the dark dialog, the Chaos disc is 1.88, Mind 2.61 and Fury 2.90.
+- **App domain colours, for runes in text:** at least 3.09 in light and 3.32 in dark on plain surfaces. Order is 4.68 on white.
+- **Rainbow rune:** its yellow is 1.79 on white; red (4.29) and blue (5.29) carry the shape. On the dark dialog, blue is 2.70.
 
 ## Where each would go in the app
 | Place | Today | With the change |
@@ -251,7 +285,7 @@ app,** so nothing changes: local only, and release waits for Riot.
 - On our dark dialog `#262b31`, Riot's Chaos is 1.86 and Mind 2.61; on white, Order is 2.12. All three fail as icons.
 - The app's existing domain colours pass: at least 3.09 against the light surfaces and 3.78 against the dark ones, and
   a white mark (light) or dark mark (dark) on them is at least 3.64. Keep them.
-- The sample's tag colours give text contrast of at least 5.7 light and 6.8 dark.
+- Tags now use white text in both themes (RJ 2026-12-24, quoted in [[Brief H-1790 Keyword Tags]]): at least 4.6 on each of the four fills.
 - On a selected sheet option the domain disc still needs the 1 px ring SEARCH-056 (f) already uses.
 
 **Colour-blind users.** Dots alone become near-identical greys. Different icon shapes fix that, and the name always

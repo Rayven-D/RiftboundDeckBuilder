@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1790
-status: waiting for RJ's look at the sample; nothing is built until RJ has seen it
+status: waiting for RJ's look at the white-text tags; nothing is built until RJ has seen them
 updated: 2026-12-24
 ---
 # Brief H-1790: Keyword tags
@@ -11,7 +11,7 @@ updated: 2026-12-24
 **Icons (runes, card types, Might, Power) are separate work: RJ chose exact SVG copies, not released until Riot says yes (2026-12-24).** The domain dots and all icon-free labels stay as they are.
 
 ## What RJ said
-2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
+2026-12-24, relayed by the orchestrator, verbatim: "I also like the coloring for the keywords too". Later that day, verbatim: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable". **So: white text on all four colors in both themes.** The orchestrator reads this as: keyword tags in four colors, from a small hand-kept keyword-to-color list. **Everything else here is *default, proposed*.** The tag is our own CSS shape, font and shades, not a copy of Riot's.
 
 ## 1. Where tags go
 One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outlined chip becomes a colored tag in every place that uses it:
@@ -32,7 +32,7 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
   margin-bottom: var(--space-1); padding: 2px 0.95em;
   font-size: var(--font-size-sm); font-weight: 700; line-height: 1.4;
   overflow-wrap: anywhere;
-  background: var(--kw-other); color: var(--kw-other-text);
+  background: var(--kw-other); color: var(--kw-text);
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
 }
 @media (forced-colors: active) { .tag { clip-path: none; border: 1px solid CanvasText; } }
@@ -43,16 +43,23 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
 - A long name wraps inside the tag. It is never cut or shortened.
 
 ## 3. Colors
-Color comes from `keywordId` (already lower-case, value removed). **A keyword that is not in the list is grey.** Add the four fills and a `-text` token for each to `web/src/styles.scss`, in both themes.
+Color comes from `keywordId` (already lower-case, value removed). **A keyword that is not in the list is grey.** Add the four fills and one shared `--kw-text: #ffffff` to `web/src/styles.scss`, the same in both themes.
 
-| Fill token | `keywordId` | Light fill / text | Contrast | Dark fill / text | Contrast |
+| Fill token | `keywordId` | Fill, both themes | White text | On dark dialog `#262b31` | On white |
 |---|---|---|---|---|---|
-| `--kw-timing` | accelerate, action, ambush, deploy, flow, hidden, legion, quick-draw, reaction, repeat, show off | `#0f6b5a` / `#ffffff` | 6.42 | `#2fb39a` / `#14181c` | 6.83 |
-| `--kw-combat` | assault, backline, disarm, shield, tank | `#b82e63` / `#ffffff` | 5.82 | `#ee7fa8` / `#14181c` | 7.00 |
-| `--kw-ongoing` | deathknell, deflect, empowered, ganking, hunt, level, temporary | `#a3c334` / `#14181c` | 8.85 | `#a3c334` / `#14181c` | 8.85 |
-| `--kw-other` | add, buff, burn, empower, equip, mighty, predict, stun, unique, vision, weaponmaster, anything else | `#5f6770` / `#ffffff` | 5.74 | `#a9b2bc` / `#14181c` | 8.31 |
+| `--kw-timing` | accelerate, action, ambush, deploy, flow, hidden, legion, quick-draw, reaction, repeat, show off | `#0b836b` | 4.69 | 3.04 | 4.69 |
+| `--kw-combat` | assault, backline, disarm, shield, tank | `#ce3b74` | 4.66 | 3.06 | 4.66 |
+| `--kw-ongoing` | deathknell, deflect, empowered, ganking, hunt, level, temporary | `#697d00` | 4.63 | 3.08 | 4.63 |
+| `--kw-other` | add, buff, burn, empower, equip, mighty, predict, stun, unique, vision, weaponmaster, anything else | `#6d7580` | 4.66 | 3.06 | 4.66 |
 
-Text sits on the tag's own fill, so its contrast is the same in every host. The lime shape is faint on white (2.02), but the word reads at 8.85 and carries the meaning. Color is never the only signal.
+- **One set for both themes** (*default, proposed*; computed). The text is `#ffffff` in both. Every fill is dark enough for white text (4.5:1) and light enough to stand out from
+  the dark dialog (3:1), so **no lighter edge is needed**. There is almost no room either way: don't adjust a fill without recomputing.
+- The dark dialog is the lightest dark surface a tag sits on. The other dark surfaces give 3.45 or more.
+- **Yellow-green against green:** the two stay clearly apart in normal vision (color difference 31, where 10 is easy to see), and in simulated red-blind (32)
+  and green-blind (45) vision. In simulated blue-blind vision, which is rare, they are closer (15).
+- **Weakest pairs in simulated color blindness:** magenta and grey (8, red-blind), magenta and green (8, green-blind), yellow-green and grey (8, blue-blind). Color is never the only signal:
+  the word carries the meaning.
+- The yellow-green is darker and more olive than the printed lime. White on a brighter lime can't reach 4.5:1.
 
 ## 4. Accessibility
 - Tags stay text: not focusable, no role, no tooltip. A screen reader reads the keyword, then its reminder, as today. The color group is not announced.
@@ -74,5 +81,5 @@ Text sits on the tag's own fill, so its contrast is the same in every host. The 
 - [ ] Tags are not in the Tab order, and the reading order is unchanged.
 
 ## 7. Questions for RJ
-1. **Are these shades right?** (a) our own shades, tuned for both themes (recommended); (b) closer to the printed colors. White on Riot's printed lime is only 2.38, so lime keeps dark text either way.
+1. **Are the new, darker shades right?** (a) yes, as in the table (recommended); (b) a change to one of them, which then needs its contrast recomputed. White text is RJ's answer.
 2. **Letter style?** (a) app font, normal case (recommended, easier to read); (b) capitals, closer to the card.
