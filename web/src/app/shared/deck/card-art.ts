@@ -104,7 +104,7 @@ import { VARIANT_CHIP_TEXT, variantChipKey } from './variant-chip';
        (--count-badge-lift). No badge: where the badge's top would be, no gap (28 px; 30 px at 40rem and below). */
     .ribbon {
       position: absolute;
-      right: var(--space-1);
+      right: 4px;
       bottom: calc(var(--count-badge-lift, 0px) + 4px + 1.5rem);
       z-index: 2;
       display: inline-flex;

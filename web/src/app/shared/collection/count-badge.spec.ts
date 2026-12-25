@@ -124,7 +124,7 @@ describe('CountBadge (COLL-125)', () => {
     f.detectChanges();
     expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×1');
     expect(el.querySelector('.badge')!.classList).toContain('top-left');
-    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: var\(--space-1\) auto auto var\(--space-1\);/);
+    expect(css()).toMatch(/\.badge\.top-left(\[[^\]]*\])? \{ [^}]*inset: 4px auto auto 4px;/);
   });
 
   it('COLL-125 (c): a short word can follow the number in the same tag; none by default', () => {
@@ -155,9 +155,9 @@ describe('CountBadge (COLL-125)', () => {
 
   it('COLL-125 (a)–(c), (e) / SPEC-007 AC 73: the rule is bottom right (right edge 4 px in, no transform), 4 px above the host lift, 1.5rem (1.625rem at 40rem and below), min 36 px, 14 px bold tabular; a slanted green tag with white figures (H-1843); the only transform is the bump', () => {
     const badge = rule('.badge');
-    expect(badge).toContain('right: var(--space-1)');
+    expect(badge).toContain('right: 4px');
     expect(badge).not.toMatch(/inset-inline|margin-inline|\bleft:/);
-    expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))');
+    expect(badge).toContain('bottom: calc(var(--count-badge-lift, 0px) + 4px)');
     expect(badge).toContain('height: 1.5rem');
     expect(badge).toContain('min-width: 36px');
     expect(badge).toContain('font-size: var(--font-size-sm)');

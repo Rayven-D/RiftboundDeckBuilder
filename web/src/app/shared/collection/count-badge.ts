@@ -35,8 +35,9 @@ import { copiesText } from './collection-view';
     }
     .badge {
       position: absolute;
-      right: var(--space-1);
-      bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
+      /* 4 px, not --space-1: the gaps stay the same with large text, as those of the chips below it. */
+      right: 4px;
+      bottom: calc(var(--count-badge-lift, 0px) + 4px);
       z-index: 1;
       --slant: 7px;
       display: flex;
@@ -79,7 +80,7 @@ import { copiesText } from './collection-view';
     }
     .badge.top-left {
       --slant: 6px;
-      inset: var(--space-1) auto auto var(--space-1);
+      inset: 4px auto auto 4px;
       padding: 0 8px;
     }
     @media (max-width: 40rem) {
