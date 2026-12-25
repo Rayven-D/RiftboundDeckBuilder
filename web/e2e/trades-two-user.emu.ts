@@ -123,6 +123,9 @@ async function pickerFits(page: Page, open: () => Promise<void>): Promise<void> 
   const width = () => content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   const own = await width();
   expect(own.sw).toBeLessThanOrEqual(own.cw);
+  // H-1748: with the normal font every chip is whole, on one line.
+  const chipLines = () => content.locator('app-meta-chip .t').evaluateAll((els) => [...new Set(els.map((e) => e.getClientRects().length))]);
+  expect(await chipLines()).toEqual([1]);
   // H-1748: also with a wide system font (Linux's DejaVu Sans, or Verdana where it is missing).
   await page.evaluate(() => document.documentElement.style.setProperty('--font-sans', "'DejaVu Sans', Verdana, sans-serif"));
   const wide = await width();
