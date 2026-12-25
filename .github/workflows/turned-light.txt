@@ -1,0 +1,66 @@
+/** H-1745, a measurement, not a check: is a Battlefield in light print, turned right or left, read? It fails nothing; it prints. */
+import { test, type Page } from '@playwright/test';
+import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
+import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+let seed: Seed;
+test.beforeAll(async () => {
+  seed = await buildRealSeed();
+});
+
+const CASES: readonly [string, FakeCard][] = [
+  ['LIGHT print with a name, turned RIGHT', { code: 'OGN • 275/298', name: ['Altar to Unity'], light: true, turn: 'cw' }],
+  ['LIGHT print with a name, turned LEFT', { code: 'OGN • 275/298', name: ['Altar to Unity'], light: true, turn: 'ccw' }],
+  ['LIGHT print, code only (as AC 230, no star), turned RIGHT', { code: 'OGN • 276/298', light: true, turn: 'cw' }],
+  ['LIGHT print, code only (as AC 230, no star), turned LEFT', { code: 'OGN • 276/298', light: true, turn: 'ccw' }],
+  ['DARK print with a name (as AC 24), turned RIGHT', { code: 'OGN • 275/298', name: ['Altar to Unity'], turn: 'cw' }],
+];
+
+for (const [what, card] of CASES)
+  test(what, async ({ page }: { page: Page }) => {
+    test.setTimeout(120_000);
+    await blockFirebase(page.context());
+    await installHeldReader(page, { hold: 'none' });
+    await installFakeCamera(page, { fixed: true });
+    await holdExtraCopy(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await seedStorage(page, seed);
+    await page.goto('/collection');
+    await page.locator('app-page-fab button').click({ timeout: 60_000 });
+    await page.getByRole('menuitem').filter({ hasText: 'Scan cards' }).click();
+    const screen = page.locator('app-scan-screen');
+    await screen.locator('.pill', { hasText: /^(Looking for a card|Hold the card steady)$/ }).waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(400);
+    const from = await page.evaluate(() => performance.now());
+    await showCard(page, card);
+    const says: string[] = [];
+    let added: string | null = null;
+    let took = 0;
+    for (const start = Date.now(); Date.now() - start < 40_000 && !added; await page.waitForTimeout(250)) {
+      const pill = ((await screen.locator('.pill').allTextContents())[0] ?? '(none)').trim();
+      if (says.at(-1) !== pill) says.push(pill);
+      const code = await screen.locator('.strip .strip-code').allTextContents();
+      if (code.length) added = code[0].trim();
+      took = Date.now() - start;
+    }
+    const seen = await page.evaluate((from) => {
+      const w = window as unknown as { __reader: { log: { t: number; e: string; text?: string }[] }; __sharp?: { t: number; pref: string; sharp: number; all?: Record<string, number> }[] };
+      const looks = (w.__sharp ?? []).filter((x) => x.t > from + 1000);
+      const sorted = looks.map((x) => x.sharp).sort((a, b) => a - b);
+      const reads = new Map<string, number>();
+      for (const x of w.__reader.log) if (x.e === 'e' && x.t > from) reads.set(x.text ?? '', (reads.get(x.text ?? '') ?? 0) + 1);
+      const r = (n: number | undefined) => (n === undefined ? null : Math.round(n * 10) / 10);
+      const all = looks.filter((x) => x.all).at(-1)?.all;
+      return {
+        looks: looks.length,
+        sharpEnough: looks.filter((x) => x.sharp >= 15).length,
+        sharpnessLowMidHigh: [r(sorted[0]), r(sorted[sorted.length >> 1]), r(sorted.at(-1))],
+        checkedInDirection: [...new Set(looks.map((x) => x.pref))],
+        sharpnessPerDirection: all && Object.fromEntries(Object.entries(all).map(([k, v]) => [k, r(v)])),
+        reads: [...reads].sort((a, b) => b[1] - a[1]).slice(0, 8),
+      };
+    }, from);
+    console.log(`MEASURED ${what}: ${JSON.stringify({ added, afterMs: added ? took : null, says: says.slice(0, 12), limit: 15, ...seen })}`);
+  });
