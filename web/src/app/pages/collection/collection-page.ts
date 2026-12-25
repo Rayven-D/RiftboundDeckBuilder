@@ -986,6 +986,8 @@ export class CollectionPage {
       this.closeScan(); // SCAN-004: the page is gone (signed out): the scan view and its list go too
     });
 
+    // H-1749: known before the first render, so the test-data banner is drawn with the skeleton, never after it.
+    this.testData.set(this.stores.holdsTestCards());
     void this.load(true);
   }
 
@@ -1013,7 +1015,11 @@ export class CollectionPage {
   private async read(first: boolean): Promise<void> {
     const id = ++this.loadSeq;
     const current = () => id === this.loadSeq;
-    // H-1749: read before that first frame, so the test-data banner is in it and nothing moves down when it comes in.
+    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
+    if (first || this.phase() === 'loading') {
+      await afterPaint(this.pendingTasks);
+      if (!current()) return;
+    }
     let collection;
     try {
       collection = await this.stores.collection.load();
@@ -1022,11 +1028,6 @@ export class CollectionPage {
       return;
     }
     if (current()) this.testData.set(isTestCollection(collection));
-    // R-06 (H-788): while nothing is shown yet, let the frame with the (delayed) skeleton paint before the work.
-    if (first || this.phase() === 'loading') {
-      await afterPaint(this.pendingTasks);
-      if (!current()) return;
-    }
     const tagRead = await this.readTags();
     if (!current()) return;
     this.tagState.set(tagRead);
