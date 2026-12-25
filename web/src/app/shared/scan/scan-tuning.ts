@@ -138,8 +138,10 @@ export const SCAN_TUNING = {
    * than 40 % of its pixels over `blown` is under a glare and says nothing. `otherTiles` changed on `checks` checks in a row:
    * another card. Measured: a card lying still under a torch 0 tiles; the three swaps of RJ's own photos 5, 6 and 7; 70
    * simulated swaps 6 or more. A phone held in the hand always changes some: `otherTiles` counts from there (`jitterOver`
-   * checks, `jitterMax` at most). `resetTiles` (SCAN-171 (d), H-1780, *default, proposed*, not measured yet, AC 189): this many
-   * changed from one look to the next, or on `checks` looks from the picture of the last extra copy, set its count back to 0.
+   * checks, `jitterMax` at most). `resetTiles` (SCAN-171 (d), H-1780, *default, proposed*; measured,
+   * AC 189: no false reset in 60 s for a still card under a steady light, a torch and hand-held, 0 of 72 same-card swaps missed; a
+   * shadow passing every 3 s does reset it): this many changed from one look to the next, or on `checks` looks from the picture of
+   * the last extra copy, set its count back to 0.
    */
   picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, resetTiles: 2, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
   /**

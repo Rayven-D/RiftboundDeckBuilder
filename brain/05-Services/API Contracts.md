@@ -1810,7 +1810,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.105 only
   with "Skipped." and "Removed."; the latter also when the list's Remove took the last row of the card in view.
 - **The same card back to back (SCAN-167 to SCAN-172, H-1780, v1.105):** no new storage or request. `SCAN_TUNING.extraCopyMs` 2000,
-  `extraCopiesMax` 3, `picture.resetTiles` 2 (*default, proposed*, not measured yet), read through the decider's `t` each time.
+  `extraCopiesMax` 3, `picture.resetTiles` 2 (*default, proposed*; measured in SPEC-020 AC 189), read through the decider's `t` each time.
   - `ScanDecider.extraCopy(now)` → `'starts' | 'runs' | 'pause' | 'wait'`: the screen asks it on every 'same-card' status; `starts`
     begins the 2 s. `extraDue(now)`: they are over and the last look was sharp; `ScanLoop` asks after each look's picture check and
     calls `ScanLoopHost.extraCopy()`. The screen adds one unmarked copy and calls `extraAdded(now)` (3 s, last card kept, no name

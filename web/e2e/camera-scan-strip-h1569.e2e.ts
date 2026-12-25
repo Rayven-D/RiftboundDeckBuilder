@@ -641,6 +641,8 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     // The strip's card goes while the button has the focus: a row's own Remove takes the focus along, so by None of these.
     const none = async () => {
       await page.keyboard.press('Enter');
+      // The sheet sets its own focus once it is open: after the next line it would take the second Enter.
+      await expect(sheet(page).locator('.opt-best')).toBeFocused();
       await sheet(page).getByRole('button', { name: 'None of these' }).focus();
       await page.keyboard.press('Enter');
       await expect(sheet(page)).toHaveCount(0);
@@ -1802,7 +1804,10 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
   /**
    * The name check's reads answer these texts in order, through the loop's own name reader (the lock itself is real). The
    * name check reads its own two snapshots of the lock's frame, and only those are counted in `__nameReads`: the reads before
-   * the lock find no name, the held card's light checks (SCAN-150) answer `later`.
+   * the lock find no name, those after it (SCAN-150's light checks, SCAN-158's scans) answer `later` in the card's own direction,
+   * upright, and nothing in the others: as a real card's name does. Found in several directions, it makes `JobPlanner.next` start its
+   * list again, with a name read, at every change of direction, so two readers read no code for seconds (failed on GitHub now and
+   * then).
    */
   async function scriptNames(page: Page, texts: string[], later: string): Promise<void> {
     await page.evaluate(([texts, later]) => {
@@ -1811,10 +1816,15 @@ test.describe('SPEC-020 0.4.0 the name check (SCAN-027, SCAN-131, RJ Q25)', () =
       const w = window as unknown as { __nameReads: number };
       w.__nameReads = 0;
       const loop = ng.getComponent(document.querySelector('app-scan-screen'))['loop'] as Any;
+      const readName = loop['readName'] as (...a: unknown[]) => unknown;
+      loop['readName'] = function (this: unknown, slot: Any, g: unknown, o: string, ...rest: unknown[]) {
+        slot['reading'] = o;
+        return readName.call(this, slot, g, o, ...rest);
+      };
       for (const slot of loop['slots'] as Any[]) {
         slot['ocr'].readName = async (image: unknown) => {
           const checks = image === loop['nameCanvas'] || image === loop['nameCanvasOtsu'];
-          const text = checks ? texts[Math.min(w.__nameReads++, texts.length - 1)] : w.__nameReads ? later : '';
+          const text = checks ? texts[Math.min(w.__nameReads++, texts.length - 1)] : w.__nameReads && slot['reading'] === 'up' ? later : '';
           await new Promise((r) => setTimeout(r, 40));
           return { text, confidence: 80 };
         };
