@@ -13,6 +13,7 @@ RJ's words (2026-12-24, relayed by the orchestrator, verbatim):
 2. The orchestrator asked: "keep the icons unreleased until Riot answers (my pick), or release them once they're tested?". RJ: "Let's get it ready for release once tested". **This replaces "Make them, but don't release them yet".** *Context, not RJ's words:* RJ answered after reading what the policies say and the risk to the API key.
 3. "I also like the coloring for the keywords too"
 4. The orchestrator asked: "Accept the decision note for the icons (ADR-0018)?", after sending this note and a summary of its points. RJ: "Accept"
+5. RJ's reason, given after accepting: "i also decided just to release our icons. We're not copying the art of the card, just the standard iconography. We have ample disclaimers too." *Context, not RJ's words:* this is RJ's view, not a finding that the policies allow it; the policy facts below stand.
 
 Anything not in quotes 1 to 3 was our suggestion. RJ accepted those defaults with this ADR (words 4); they are not RJ's own words.
 
@@ -24,7 +25,7 @@ Sources and policy wording: [[Riot Card Design Elements 2026-12-24]], "Are we al
 - **Public for good:** the first push of a branch with the art file makes the shapes public, before any release. They stay in the public git history, even with the switch off.
 
 ## Options
-- **Ship once tested (chosen by RJ, words 2).**
+- **Ship once tested (chosen by RJ, words 2; reason: words 5).**
 - **Wait for Riot's answer.** The orchestrator's pick; no date for an answer. Asking stays optional.
 - **Our own drawings.** Lower risk for plainly generic shapes, but not the cards' symbols (words 1).
 - **Today's look** (color dots and words). No new risk, no symbols.
