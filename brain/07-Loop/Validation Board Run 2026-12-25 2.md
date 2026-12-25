@@ -37,3 +37,33 @@ Read-only pass: no tests, build, lint or browser was run here. Claims that a tes
 
 ## Note
 `web/pw-emu-shell.config.ts` is untracked (a local headless-shell test config); do not commit it by accident.
+
+## Retry 1
+H-1776 with H-1826 and H-1827 · 8e64eed2 (fix: 734941f1..8e64eed2), base e74e2bd6 · **PASS** (the runs that were pending are in, see "Last results").
+
+Read-only again: nothing was run here.
+
+### Checks run
+- **Reused, numbers as relayed; the saved output was not opened here:** GitHub run 51813540763 on 8e64eed2: types, lint, build pass; unit 4,660 of 4,660 (five more than before, the five new tests); speed 2 of 2. With `card-data.ts` put back to 734941f1, exactly the four H-1826 tests fail; the fifth new test asserts that nobody is told, so it passes both ways.
+- **Not in yet:** on GitHub the main browser set, prices, camera files, `stand-in-label-h1810.emu.ts`, `whats-new-h1507.emu.ts`, `trades-two-user.emu.ts`, `friends-two-user.emu.ts`; on the PC `password-sign-in.emu.ts`.
+- **L-001, L-011, L-014:** the three clauses, their Open questions and the changelog lines agree. **L-002:** output not scanned for `NG0` codes. **L-035, L-036:** each path below read; one gap, H-1828. **V-010 to V-012:** nothing in the added lines; no package change.
+
+### Items
+- **H-1826 PASS, pending the files above.** A page that loads the catalog signed out sets a mark; when the gate opens, `CardData` joins the list and tells the pages if their cards change. The trade and friend tests use the real `CardData` and `SignInGate` and end with the stand-in shown after one read, on the same page.
+- **H-1776 PASS, pending the files above.** The failure of the first try is gone. `checkPrintings` works after such a sign-in: the list side is loaded by then, and the new catalog runs the trade page's check again.
+- **H-1827 PASS.** SPEC-007 Open question 37 (a) COLL-062 and (b) COLL-119; SPEC-019 Open question 26 for TRADE-004 (b). All *default, proposed*, no RJ words claimed.
+- **The nine earlier verdicts stand by reading.** The only app file changed is `card-data.ts`; the rest is tests, test helpers and notes.
+
+### Paths read
+- **First sync:** the gate goes signed out, first sync, open; the join waits for open. A page that first loads during the first sync gets the list side itself.
+- **Sign-out, then another user:** a load while signed out sets the mark again; without one the page still has its stand-ins.
+- **Test data or guest mode:** nobody is told while test data is the source; the source check tells them when it ends.
+- **Failed snapshot:** nobody is told; Try again loads with the list side.
+- **Told twice:** only when a held list is older than 24 hours and the new one has other printings, or when guest test data ends at the same sign-in. Collection, Decks, deck detail, history, the deck editor and Wishlist read no cards while signed out (guest test data aside), so they normally load once, after the sign-in; if told while open, the deck editor swaps only the catalog and keeps the draft.
+- **Lost session:** not covered, see H-1828. Outside the Accept.
+
+### Not covered by a test
+The page tests set the gate straight to open, with a sync stand-in that is signed in from the start. No test signs in through the real dialog and first sync on an open trade page; `stand-in-label-h1810.emu.ts` signs in on `/decks`.
+
+### Last results
+Added by the builder, 2026-12-25, on 8e64eed2. PC: `password-sign-in.emu.ts` 16 of 16. GitHub run 51813540763, stage 2, numbers as relayed: main browser set 480 passed and 1 skipped; prices-h1513 15; emulator files friends-two-user 8, trades-two-user 1, stand-in-label-h1810 2, whats-new-h1507 7; every camera file passes except `camera-scan-low-confidence-h1710` (known H-1779). With these, no verdict is pending any more.
