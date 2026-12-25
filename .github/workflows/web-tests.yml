@@ -1,0 +1,61 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/ac61-dev']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  camera:
+    name: ${{ matrix.file }}${{ matrix.what }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-left, part: 1/4, id: ac61-try1-1, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 2/4, id: ac61-try1-2, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 3/4, id: ac61-try1-3, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 4/4, id: ac61-try1-4, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 1/4, id: ac61-try2-1, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 2/4, id: ac61-try2-2, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 3/4, id: ac61-try2-3, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 4/4, id: ac61-try2-4, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts ${{ matrix.extra }} --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ""
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
