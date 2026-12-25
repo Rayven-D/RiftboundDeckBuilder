@@ -150,6 +150,9 @@ const LAYS = [
   { what: 'brighter', x: -0.01, y: 0, scale: 1, filter: 'brightness(1.4)' },
 ] as const;
 
+/** `STAR_LAY=darker STAR_ROUNDS=8` lays only that way, so many times. */
+const laysToUse = () => Array.from({ length: Number(process.env['STAR_ROUNDS'] ?? 1) }, () => LAYS.filter((l) => l.what === (process.env['STAR_LAY'] ?? l.what))).flat();
+
 interface Print {
   readonly printingId: string;
   readonly publicCode: string;
@@ -202,7 +205,8 @@ const quantile = (times: readonly number[], q: number) => (times.length ? `${Mat
 test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the added time, counted on Riot\'s card pictures (set STAR_COUNT)', async ({ page }) => {
   test.skip(!COUNT, 'a count, not a check: set STAR_COUNT to signed, plain, control or turned');
   const prints = printsToLay(COUNT!).slice(Number(process.env['STAR_FROM'] ?? 0), Number(process.env['STAR_TO'] ?? 4));
-  test.setTimeout(60_000 + prints.length * LAYS.length * 20_000);
+  const ways = laysToUse();
+  test.setTimeout(60_000 + prints.length * ways.length * 20_000);
   // The fake camera draws a card's code last: for the code `@art` the picture is laid over the whole face instead.
   await page.addInitScript(() => {
     const proto = CanvasRenderingContext2D.prototype;
@@ -239,7 +243,7 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
     pictures.set(p.printingId, png.toString('base64'));
   }
   // Lay by lay, so the same card never follows itself.
-  for (const lay of LAYS)
+  for (const lay of ways)
     for (const p of prints) {
       await showCard(page, null);
       await page.waitForTimeout(1200);
@@ -292,7 +296,7 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
         if (await skip.isVisible()) await skip.click();
       }
     }
-  const lays = prints.length * LAYS.length;
+  const lays = prints.length * ways.length;
   console.log(
     [
       ...wrong,
