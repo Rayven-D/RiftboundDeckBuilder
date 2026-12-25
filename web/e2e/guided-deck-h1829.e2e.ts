@@ -366,7 +366,7 @@ for (const width of [320, 390])
   });
 
 for (const mode of ['steps', 'full'])
-  test(`DECK-154 (1440, ${mode}): the search bar ends before the deck panel`, async ({ page }) => {
+  test(`DECK-126 (1440, ${mode}): the search bar ends before the deck panel`, async ({ page }) => {
     await open(page, SIZES[1]);
     await chooseLegend(page);
     if (mode === 'full') await page.locator('button.switch-editor').click();
