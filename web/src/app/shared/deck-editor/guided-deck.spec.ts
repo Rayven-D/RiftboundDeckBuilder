@@ -9,7 +9,7 @@ import { ZONE_ORDER, zoneEntries, type DeckZone, type UserDeck } from '../../cor
 import { evaluateLegality, legalityCatalog, toDeckInput } from '../../core/legality/evaluate';
 import type { BanListFile, FormatsFile, LegalityData } from '../../core/legality/types';
 import { REAL } from '../cards/testing/stand-in-fixtures';
-import { copiesInDeck, newDraft, zoneCount } from './editor-draft';
+import { addToZone, copiesInDeck, newDraft, zoneCount } from './editor-draft';
 import { editorLegality } from './editor-legality';
 import {
   GUIDE_STEPS,
@@ -443,6 +443,71 @@ describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
       }
       expect(errors(d), `seed ${seed}`).toEqual([]);
     }
+  });
+
+  it('DECK-156 AC 80 card by card, for every Legend and zone, the guide shows a card exactly when the rule check has nothing against it', () => {
+    const view = legalityCatalog(REAL);
+    /** The cards of `keys` the rule check refuses, or can't vouch for, in this zone with this Legend. */
+    const against = (legend: string, zone: 'main' | 'sideboard' | 'battlefields' | 'runes', keys: string[]) => {
+      const none = { chosenChampion: null, main: [], sideboard: [], runes: [], battlefields: [] };
+      const deck = { legend: card(legend).name, ...none, [zone]: keys.map((k) => ({ name: k, qty: 1 })) };
+      const rules = evaluateLegality({ deck, format: 'standard', asOf: TODAY }, view, DATA.bans, DATA.formats).rules;
+      const out = new Set(rules.flatMap((r) => r.violations.flatMap((v) => (v.severity === 'error' && v.cardKey ? [v.cardKey] : []))));
+      const unsure = new Set(rules.flatMap((r) => (r.notEvaluatedItems ?? []).flatMap((i) => i.cardNames ?? [])));
+      return new Set(keys.filter((k) => out.has(k) || unsure.has(view.cards[k].name)));
+    };
+    // Tokens can't be added to any deck (DECK-113), which the rule check doesn't look at.
+    const keys = KEYS.filter((k) => card(k).category !== 'token');
+    for (const l of LEGENDS) {
+      for (const zone of ['main', 'sideboard', 'battlefields', 'runes'] as const) {
+        const bad = against(l, zone, keys);
+        expect(fitting(zone, l), `${l}, ${zone}`).toEqual(keys.filter((k) => !bad.has(k)));
+      }
+    }
+    // The Chosen Champion is one card, so one check each: every Champion Unit and every Signature card.
+    const candidates = keys.filter((k) => card(k).isChampionUnit || card(k).isSignature);
+    for (const l of LEGENDS) {
+      const ok = candidates.filter((k) => {
+        const deck = { legend: card(l).name, chosenChampion: card(k).name, main: [], sideboard: [], runes: [], battlefields: [] };
+        const rules = evaluateLegality({ deck, format: 'standard', asOf: TODAY }, view, DATA.bans, DATA.formats).rules;
+        return !rules.some((r) => r.violations.some((v) => v.severity === 'error' && v.cardKey === k) || (r.notEvaluatedItems ?? []).some((i) => i.cardNames?.includes(view.cards[k].name)));
+      });
+      expect(fitting('champion', l), l).toEqual(ok);
+    }
+  });
+
+  it('DECK-159 AC 75 a limit stops one more copy exactly when the rule check would refuse it, but for the kept champion spot and the strict Signature count', () => {
+    const seen = { ok: 0, refused: 0, spot: 0, signature: 0 };
+    for (let seed = 101; seed <= 106; seed++) {
+      const rnd = random(seed);
+      const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
+      const legend = pick(LEGENDS);
+      let d = withLegend(legend);
+      const pools = { main: fitting('main', legend), sideboard: fitting('sideboard', legend), battlefields: fitting('battlefields', legend) };
+      // Few cards, so the copy, Signature and zone limits are all met; the champion comes late, or not at all.
+      const signature = pools.main.filter((k) => card(k).isSignature);
+      const few = [...signature, championOf(legend), ...pools.main.filter((k) => !card(k).isSignature).slice(0, 18)];
+      for (let i = 0; i < 260; i++) {
+        if (i === 130 && seed % 2) d = setChampion(G, d, card(championOf(legend)));
+        const zone = pick(['main', 'main', 'main', 'sideboard', 'battlefields'] as const);
+        const k = zone === 'battlefields' ? pick(pools.battlefields) : pick(few);
+        const forced = addToZone(d, card(k), zone).deck;
+        const refused = errors(forced).length > 0;
+        const blocked = addBlock(G, d, k, zone) !== null;
+        if (blocked && !refused) {
+          const spot = zone === 'main' && !d.champion && mainCount(forced) === R.mainDeckSize;
+          const signatures = [...forced.main, ...forced.sideboard].reduce((n, e) => n + (card(e.cardKey).isSignature ? e.qty : 0), 0);
+          const strict = card(k).isSignature === true && signatures > R.signatureLimit;
+          expect(spot || strict, `seed ${seed}, step ${i}: ${k} in ${zone}`).toBe(true);
+          seen[strict ? 'signature' : 'spot']++;
+        } else {
+          expect(blocked, `seed ${seed}, step ${i}: ${k} in ${zone}`).toBe(refused);
+          seen[refused ? 'refused' : 'ok']++;
+        }
+        if (!blocked) d = forced;
+      }
+    }
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0);
   });
 
   it('DECK-154 DECK-156 AC 80 one Legend of each domain pair makes a deck that is "Legal in Standard"', () => {
