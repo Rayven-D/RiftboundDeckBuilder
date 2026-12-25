@@ -45,8 +45,11 @@ including the preview-channel command `npm run deploy:preview -- <channel>`, are
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
 
 ```bash
-ng test
+npm test
 ```
+
+It runs the unit tests, then the speed tests (`*.timing.spec.ts`, each file in its own worker). `ng test` leaves the speed
+tests out. One file: `npm test -- --include=src/app/core/wishlist/wishlist.timing.spec.ts`.
 
 ## Running end-to-end tests
 

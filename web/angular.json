@@ -128,7 +128,15 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "runnerConfig": "vitest-base.config.mts",
-            "providersFile": "src/test-providers.ts"
+            "providersFile": "src/test-providers.ts",
+            "exclude": ["**/*.timing.spec.ts"]
+          },
+          "configurations": {
+            "timing": {
+              "include": ["**/*.timing.spec.ts"],
+              "exclude": [],
+              "isolate": true
+            }
           }
         },
         "lint": {
