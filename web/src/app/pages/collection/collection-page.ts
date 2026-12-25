@@ -9,6 +9,7 @@ import {
   CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import {
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -363,6 +364,7 @@ export class CollectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly changes = inject(ChangeDetectorRef);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   private readonly importer = inject(CollectionImport);
@@ -1363,6 +1365,8 @@ export class CollectionPage {
     const visibleBottom = scrollY + innerHeight - bottomPad;
     if (top < visibleTop) scrollTo({ top: top - header - toolbar });
     else if (top + h > visibleBottom) scrollTo({ top: top + h - innerHeight + bottomPad });
+    // The Tab stop moves in the same step as the focus: a Tab pressed before the next render would skip the tile's price link.
+    this.changes.detectChanges();
     let tries = 0;
     const attempt = () => {
       const el = host.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entryId)}"]`);
