@@ -126,6 +126,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The flex row drops the space before the "Read-only" chip; with no count before it, the chip starts the line. */
+.count-space ~ .read-only,
+.count-line:not(:empty) + .read-only {
+  margin-inline-start: var(--space-2);
+}
+
 .count-space {
   width: 12em;
   height: 1.25em;
