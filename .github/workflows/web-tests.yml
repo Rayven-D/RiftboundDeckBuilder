@@ -1,0 +1,101 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/label']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  lint-build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run lint --prefix web
+      - run: npm run build --prefix web
+        if: ${{ !cancelled() }}
+  browser:
+    name: ${{ matrix.file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [stand-in-label-h1810, wishlist, wishlist-overlay]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: bash ../.github/scripts/setup-browser.sh
+        working-directory: web
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts --workers=1 --retries=0 --reporter=list,json
+        working-directory: web
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.file }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      # Text only: screenshots and traces show card art.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-${{ matrix.file }}
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+  signout:
+    name: Label on emulators
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      # As the project's e2e:emulators script, with one file.
+      - run: npm --prefix ../functions run build
+      - run: firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts stand-in-label-h1810"
+        env:
+          CI: ''
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'
