@@ -60,6 +60,20 @@ test.beforeAll(async () => {
   seed = await buildRealSeed();
 });
 
+/** A failure says what the reader read (before `reads` changes it) and what the decider did. */
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const seen = await page
+    .evaluate(() => {
+      const w = window as unknown as { __reader?: { log: { e: string; text?: string }[] }; __star?: object[] };
+      const count = new Map<string, number>();
+      for (const x of w.__reader?.log ?? []) if (x.e === 'e') count.set(x.text ?? '', (count.get(x.text ?? '') ?? 0) + 1);
+      return { read: [...count].sort((a, b) => b[1] - a[1]).slice(0, 30), decided: w.__star?.slice(-20) };
+    })
+    .catch(String);
+  console.log(`${info.title}\n${JSON.stringify(seen, null, 1)}`);
+});
+
 test.describe('SPEC-020 section V: the star after the number (H-1900)', () => {
   test('AC 221 / SCAN-183 (c) (390): a drawn OGN 299*/298 whose star the reader misses: one signed print, no question, and no OGN-299/298 while it lies there', async ({ page }) => {
     test.setTimeout(90_000);
@@ -117,6 +131,7 @@ test.describe('SPEC-020 section V: the star after the number (H-1900)', () => {
     test(`AC 230 / SCAN-183 (b), SCAN-031 (390): ${what}, its star missed by the reader: the look finds it and adds ${id}`, async ({ page }) => {
       test.setTimeout(90_000);
       await openScan(page, seed, PHONE, { list: twin, reads: NO_STAR });
+      await watchLooks(page);
       await showCard(page, card);
       await expect.poll(() => kept(page), { timeout: 40_000 }).toEqual([{ p: id, n: 1 }]);
       await expect(picker(page)).toHaveCount(0);
