@@ -28,7 +28,7 @@ sources:
 ## Summary
 RJ asked for card-style keyword tags, the real rune icons and card type icons. **Keyword tags
 can be done now in our own style. RJ wants Riot's real icons for everything else; the policy doesn't settle whether we may
-use them. RJ chose to crop them from the card images (2026-12-24).** Riot does host clean icon files, but
+use them. RJ chose exact SVG copies, made but not released until Riot says yes (2026-12-24).** Riot does host clean icon files, but
 its Riftbound policy allows only assets "provided by the Riot API", and the API has no icons. Card images we may show
 don't settle whether parts of them may be cut out: the policy doesn't say. No Riot page read forbids or permits
 slanted, coloured tags; making them in our own colours and font is the lowest-risk reading, not a confirmed permission.
@@ -48,9 +48,10 @@ icons in our own drawings. On the rune icons RJ then said, verbatim:
 
 After seeing the sample, RJ, relayed, verbatim: "No I want the same icon riot is using on the cards for everything". **So our
 own icons are on hold as a fallback.** The keyword tags stay approved. On how to get them, RJ, relayed, verbatim: "Crop them
-from the card pictures. Show me how it would look like and maybe we can create exact copy svgs from it". Cropping is RJ's
-choice; exact-copy SVGs are a maybe, after RJ has seen the crops. The orchestrator recommends asking Riot before a release
-(not RJ's decision).
+from the card pictures. Show me how it would look like and maybe we can create exact copy svgs from it". After the crop
+page, RJ, relayed, verbatim: "Riot is incredibly supportive of the community. Why don't we create perfect 1:1 copies of
+each icon into an svg icon for our website", then "Make them, but don't release them yet". **So: exact SVG copies, kept
+local, released only after Riot says yes.** RJ sends Riot the question.
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -188,6 +189,26 @@ only a part. That it works is not permission.
 
 Checked by drawing the crops and the background treatment outside a browser. The test page itself had not been opened in a browser when this was written.
 
+## SVG copies (made 2026-12-24, not released)
+SVG copies of all six runes, seven card types, Might and any-rune Power exist **only on RJ's laptop**, in the git-ignored
+folder `.claude/mockups/riot-svg/` of this branch's worktree. **Release waits for Riot's answer.** Until then: no commit,
+no publishing, and no shape data in the brain. They were traced from the API's card images, not from the files on Riot's site.
+
+- **How close (script, against the card pixels):** 94 to 99.7% overlap. At 48 px, 95% of each outline is within 0.2 px of
+  the card's edge; the largest single gap is 0.5 px (the cloak points on Unit). By eye, enlarged, none differs visibly.
+- **Traced from a large symbol (about 400 px):** Fury, Calm, Mind, Body and Chaos. The small discs on Legend cards, not used
+  for tracing, show the same shapes.
+- **May not be exact, because the source is small:** Order (66 px), Might (42), Legend (35), Champion (32), Rune (32), Unit
+  (30), Spell (28), Battlefield (28), Gear (27). Tiny corners and thin points are a best match. Rune is the least certain.
+  Any rune uses Rune's outline; its rainbow comes from a 28 px symbol, so its colours are approximate.
+- **Order has two drawings on cards.** The small disc is simpler than the big one on the Order rune card. The copy follows
+  the small disc, which players see on Legend cards.
+- **Left out:** the print grain on the rune discs, and their gold ring.
+- **Light and dark:** types, Might and a plain any rune take the text colour. Runes are a coloured disc with a white symbol
+  in both themes. White on the light end of the Order disc is only 2.2:1, as printed, so its name must stay beside it.
+
+Checked by redrawing the finished files with a script; not opened in a browser when this was written.
+
 ## Where each would go in the app
 | Place | Today | With the change |
 |---|---|---|
@@ -218,19 +239,20 @@ stays beside the icon. Tag colour is extra: the keyword is written in the tag. I
 All *default, proposed* until RJ decides.
 1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
    unknown keyword gets grey. Leave out the arrow end at first.
-2. **Rune, type, Might and any-rune icons: crop them from the card images (RJ 2026-12-24).** Ask Riot before a release. Its
-   clean icon files would be sharper and far smaller, if it agrees. Don't trace: a redrawn symbol is no longer an asset
-   the API provides. Our own drawings stay the fallback.
+2. **Rune, type, Might and any-rune icons: exact SVG copies, released only after Riot says yes (RJ 2026-12-24).** A redrawn
+   symbol is not an asset the API provides, so the policy as written doesn't cover it. If Riot says no, our own drawings
+   are the fallback.
 
 **Question for Riot (ready to paste):**
 > Hello! Our registered app (Rift Builder, a free Riftbound deck builder) shows card images from riftbound-content-v1.
 > Players know the game by its symbols, so we would like to show the rune, card type, Might and Power symbols next to
 > their names in filters, card details and card text.
 >
-> 1. May we show these symbols by displaying only that part of a card image the API gives us? We would load the same
->    image address and hide the rest. On some icons we would also fade out the background around the symbol.
+> 1. May we use SVG copies of these symbols, redrawn to match the ones on the card images, so they stay sharp at small
+>    sizes? They would only label game terms, never our app or brand.
 > 2. Or may we use the clean SVG symbol files that your own card gallery uses? If so, should we link to them or keep a copy?
-> 3. Or may we redraw the symbols as SVG, so they stay sharp at small sizes?
+> 3. Or may we show them by displaying only that part of a card image the API gives us? We would load the same image
+>    address, hide the rest, and on some icons fade out the background around the symbol.
 >
 > If none of these is OK, is there an approved set of symbols we can use? Thank you!
 
@@ -238,8 +260,8 @@ All *default, proposed* until RJ decides.
 - Reverse two earlier choices: "Color swatches only" (RJ 2026-12-09, H-965) and the spec lines behind it that bar domain
   symbols and look-alikes ([[Card Search and Filters]] SEARCH-054, SEARCH-056; [[Your Decks Ownership View]] OWN-136 (a)).
   First answered "Draw our own rune icons too", then replaced the same day by the choice above.
-- ~~How to get Riot's icons.~~ Answered 2026-12-24: crop them. Still open: whether the crops look good enough, whether to
-  redraw them as SVG, and whether to ask Riot before a release.
+- ~~How to get Riot's icons.~~ Answered 2026-12-24: exact SVG copies, not released until Riot says yes. Still open: RJ's look at
+  the comparison page, and Riot's answer.
 - ~~Allow one small hand-kept list of keyword colours (item 1).~~ Answered 2026-12-24, see RJ's words.
 
 **Rough board items (no IDs; the orchestrator files them)**
@@ -247,9 +269,9 @@ All *default, proposed* until RJ decides.
 |---|---|---|
 | spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | — (answered) |
 | builder | Build the tags in the shared keyword list; measure contrast in both themes | the spec |
-| RJ | Judge the crop page; decide on asking Riot before a release | — |
-| spec-writer | Rune, type, Might and any-rune icons in filters, card details and rules text ([[Card Search and Filters]], [[Keyword Explanations]] KW-058) | RJ's look at the crop page |
-| builder | Build the icons | the spec |
+| RJ | Judge the SVG comparison page; send Riot the question | — |
+| spec-writer | Rune, type, Might and any-rune icons in filters, card details and rules text ([[Card Search and Filters]], [[Keyword Explanations]] KW-058) | RJ's look at the comparison page |
+| builder | Build the icons | the spec; release waits for Riot's yes |
 | spec-writer, builder | Later: icons for the bracket tokens in rules text | after the above |
 
 ## Conflicts / uncertainties
