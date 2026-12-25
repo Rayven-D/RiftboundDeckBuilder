@@ -291,6 +291,93 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
   });
 }
 
+/** Text that can be pressed or read in the guide with a contrast below 4.5 : 1 (a greyed-out button is exempt). */
+const lowContrast = (page: Page) =>
+  page.evaluate(() => {
+    const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!;
+    const paint = (colors: string[]) => {
+      ctx.clearRect(0, 0, 1, 1);
+      for (const c of colors) {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return Array.from(document.querySelectorAll<HTMLElement>('nav.steps button, #guide-heading, .switch button, .bar button, app-guide .line, app-editor-result .plus, app-editor-result .name')).flatMap((e) => {
+      if (!e.offsetWidth || !e.textContent?.trim() || e.matches('[aria-disabled="true"], :disabled')) return [];
+      const back: string[] = [];
+      for (let p: HTMLElement | null = e; p; p = p.parentElement) back.unshift(getComputedStyle(p).backgroundColor);
+      const under = paint(back);
+      const over = paint([...back, getComputedStyle(e).color]);
+      const ratio = (Math.max(under, over) + 0.05) / (Math.min(under, over) + 0.05);
+      return ratio >= 4.5 ? [] : [`${e.tagName}.${e.className} "${e.textContent.trim()}" ${ratio.toFixed(2)}`];
+    });
+  });
+
+for (const width of [320, 768, 1440])
+  for (const colorScheme of ['dark', 'light'] as const)
+    test(`DECK-168 AC 83 (${width}, ${colorScheme}, reduced motion): every step changes at once, readable, with nothing on the bar`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await open(page, { width, height: width === 320 ? 640 : 900 });
+      await chooseLegend(page);
+      const dark = await page.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d')!;
+        c.fillStyle = getComputedStyle(document.body).backgroundColor;
+        c.fillRect(0, 0, 1, 1);
+        return c.getImageData(0, 0, 1, 1).data[0] < 128;
+      });
+      expect(dark).toBe(colorScheme === 'dark');
+      for (const id of ['champion', 'main', 'battlefields', 'sideboard', 'review', 'legend']) {
+        await step(page, id).click();
+        await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
+        expect(await page.locator('.step-body').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+        await noSidewaysScroll(page);
+        await expect.poll(() => covered(page), { message: id }).toEqual([]);
+        await expect.poll(() => lowContrast(page), { message: id }).toEqual([]); // a hover colour may still be fading
+      }
+    });
+
+for (const width of [320, 390])
+  test(`DECK-155 (g) (${width}): the Deck sheet shows every Ahri by name, and closing it keeps the place in the list`, async ({ page }) => {
+    await open(page, { width, height: width === 320 ? 640 : 844 });
+    await chooseLegend(page);
+    await step(page, 'main').click();
+    await expect(heading(page)).toContainText('Main Deck');
+    await page.locator('.switch button', { hasText: 'All cards' }).click();
+    await fillStep(page, 'main');
+    await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
+    for (const close of ['button', 'Escape', 'Back']) {
+      await page.locator('.bar .deck').click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.locator('.zone')).toHaveCount(6);
+      const names = sheet.locator('[data-row^="main|"] .name', { hasText: /^Ahri, / });
+      expect(await names.count()).toBeGreaterThan(1);
+      for (const n of await names.all()) expect(await n.evaluate((e) => [e.textContent, e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth])).toEqual([await n.textContent(), true]);
+      expect(await sheet.evaluate((e) => Array.from(e.querySelectorAll('app-editor-row')).filter((r) => r.scrollWidth > r.clientWidth).length)).toBe(0);
+      if (close === 'button') await sheet.getByRole('button', { name: 'Close' }).click();
+      else if (close === 'Escape') await page.keyboard.press('Escape');
+      else await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => scrollY), { message: close }).toBe(500);
+      await expect(page).toHaveURL(/step=main$/);
+    }
+  });
+
+for (const mode of ['steps', 'full'])
+  test(`DECK-154 (1440, ${mode}): the search bar ends before the deck panel`, async ({ page }) => {
+    await open(page, SIZES[1]);
+    await chooseLegend(page);
+    if (mode === 'full') await page.locator('button.switch-editor').click();
+    await expect(page.locator('app-editor-search')).toBeVisible();
+    const [bar, panel] = await page.evaluate(() => {
+      const col = document.querySelector('app-editor-search')!.getBoundingClientRect();
+      return [document.querySelector('app-editor-search app-card-search')!.getBoundingClientRect().right, col.right];
+    });
+    expect(bar).toBeLessThanOrEqual(panel + 0.5);
+  });
+
 test('DECK-168 (1440): a whole legal deck with the keyboard only', async ({ page }) => {
   await open(page, SIZES[1]);
   /** Tab (or Shift+Tab) until the focused element matches. */

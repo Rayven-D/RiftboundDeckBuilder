@@ -607,6 +607,42 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks/new?step=legend');
   });
 
+  it('DECK-120 a change taken back while a leave waits for a step change: no question, the page is left', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => fill(d, 'main', 1))] });
+    const k = saved((d) => fill(d, 'main', 1)).main[0].cardKey;
+    const press = (label: RegExp) => [...row(h, 'main', k)!.querySelectorAll('button')].find((x) => label.test(x.getAttribute('aria-label') ?? ''))!.click();
+    press(/^Remove /);
+    await tick(h);
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((done) => (finish = done)));
+    void TestBed.inject(Router).navigateByUrl('/decks');
+    await tick(h);
+    press(/^Add one /);
+    await tick(h);
+    finish();
+    await tick(h);
+    await settle(h);
+    expect(dialog()).toBeNull();
+    expect(url()).toBe('/decks');
+  });
+
+  it('DECK-094 DECK-155 (f) Save on a page left while it waits for a step change opens no question', async () => {
+    const deck = saved((d) => fill(d, 'main', 1));
+    const h = await setup(`${EDIT}?step=main`, { decks: [deck] });
+    [...row(h, 'main', deck.main[0].cardKey)!.querySelectorAll('button')].find((x) => /^Remove /.test(x.getAttribute('aria-label') ?? ''))!.click();
+    await tick(h);
+    await stores.raw.decks.put({ ...deck, updatedAt: '2026-12-21T10:00:00.000Z' }); // changed in another tab
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((done) => (finish = done)));
+    q(h, 'button.save')!.click();
+    await tick(h);
+    expect(dialog()).toBeNull();
+    h.fixture.destroy();
+    finish();
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(dialog()).toBeNull();
+  });
+
   it('DECK-165 AC 81 a step change never asks; Discard asks, goes to Decks and leaves nothing in session storage', async () => {
     const h = await setup('/decks/new');
     await click(h, plus(h, AHRI));

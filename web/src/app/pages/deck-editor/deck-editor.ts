@@ -1023,6 +1023,7 @@ export class DeckEditor {
     const leave = ++this.leaves;
     await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
     if (leave !== this.leaves) return false; // a newer Back or link took this one's place and asks itself
+    if (this.leaving || !this.changed()) return true; // saved or undone meanwhile: nothing left to ask about
     const ok = await confirmDiscard(this.dialog);
     if (ok) {
       this.leaving = true;

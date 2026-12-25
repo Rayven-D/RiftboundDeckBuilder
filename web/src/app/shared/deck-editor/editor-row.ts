@@ -32,6 +32,7 @@ let nextReason = 0;
  */
 @Component({
   selector: 'app-editor-row',
+  host: { '[class.counted]': '!slot()' },
   imports: [Icon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, MatDivider],
   template: `
     @let e = entry();
@@ -162,12 +163,15 @@ let nextReason = 0;
       color: var(--color-text-muted);
       overflow: hidden;
     }
+    /* Two lines, so names that start the same can be told apart. */
     .name {
+      display: -webkit-box;
       overflow: hidden;
       font-size: var(--font-size-sm);
       font-weight: 600;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.3;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
     }
     .stepper {
       display: inline-flex;
@@ -210,6 +214,22 @@ let nextReason = 0;
       font-size: var(--font-size-xs);
       font-weight: 600;
       cursor: default;
+    }
+    /* On the narrowest phones the name has its own line, with the count and the menu below it. */
+    @media (max-width: 22.5rem) {
+      :host(.counted) {
+        flex-wrap: wrap;
+        row-gap: 0;
+      }
+      :host(.counted) .open {
+        flex: 1 0 100%;
+      }
+      .stepper {
+        margin-left: calc(32px + var(--space-2)); /* under the name */
+      }
+      :host(.counted) .more {
+        margin-left: auto;
+      }
     }
     .danger {
       color: var(--color-danger);
