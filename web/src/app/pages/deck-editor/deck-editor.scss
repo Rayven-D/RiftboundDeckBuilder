@@ -15,7 +15,7 @@
 }
 
 // H-1829 (DECK-153): the switch between the guide and the full editor, at the right of the name.
-.switch-editor {
+.text-button.switch-editor {
   flex: none;
   padding: 0 var(--space-2);
   white-space: nowrap;

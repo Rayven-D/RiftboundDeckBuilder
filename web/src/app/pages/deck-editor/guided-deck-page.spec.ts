@@ -322,7 +322,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1, [b]: 2, [FIELDS[0]]: 1 } });
     expect(scope(h, 'My cards').getAttribute('aria-pressed')).toBe('true');
     expect(tiles(h).sort()).toEqual([a, b].sort());
-    expect(groupIds(h)).toEqual(expect.arrayContaining(['domain', 'type', 'set']));
+    expect(groupIds(h)).toEqual(expect.arrayContaining(['domain', 'cat', 'set']));
     expect(groupIds(h)).not.toContain('owned');
     expect(groupIds(h)).not.toContain('ban');
     expect(bar(h).groups().every((g) => g.options.length > 1)).toBe(true);
