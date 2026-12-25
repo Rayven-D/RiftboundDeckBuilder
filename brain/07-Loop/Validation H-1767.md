@@ -27,3 +27,6 @@ Precheck: 7 fails, all from these pins and board row H-640.
 - A copy marked foil, promo or both shows it in the dialog heading ("Foil", "Promo", "Promo foil"); a promo mark also shows the Promo copies row. This meets RJ's answer that the mark shows when you open the card.
 - Nit, open: AC 107 has no copy marked both foil and promo. The builder of H-1769 adds that case.
 - For the builder: `hasNonFoilVersion` in `foil-option.ts` reads only the price document and still offers the Foil row on `showcase` and `promo` stand-ins. ACs 107 and 108 need it changed.
+
+## Try 4: PASS (`831d9a1a..8a2f3b6e`, clarifications from the H-1769 build)
+- `was` also records our own number corrections; a correction applies only while TCGplayer lists the exact wrong number; `leftOut.serial`; a serial-numbered promo product on a Riot code still counts; a gone entry keeps its promo flag; wrongly typed optional fields. All agree with CARD-081 to CARD-094 and PRICE-013, 014 and 146, and are marked *default, proposed*.
