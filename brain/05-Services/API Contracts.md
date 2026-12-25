@@ -1542,6 +1542,19 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
 
 ## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
 Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Guided New deck (H-1829, SPEC-006 P2):** the same two routes take `?step=legend|champion|main|battlefields|sideboard|review`
+  (the guide's step; an unknown one, or one that needs a Legend, gives the default step) and `?editor=full` (the full
+  editor). `DeckEditor` owns the one draft and shows `app-guide` (`shared/deck-editor/guide-view.ts`) through the
+  `GuideHost` interface, or the full editor. Pure rules: `shared/deck-editor/guided-deck.ts` (`guideRules(data, catalog,
+  asOf)` runs the SPEC-002 evaluator once over all cards; `fitsZone`, `addBlock`, `guideAdd`, `guideAllows`,
+  `opensInGuide`, `firstUnfinishedStep`, `setLegend`, `setChampion`, `runeUp`, `runeDown`, `missingInDeck`).
+  `core/legality/rules.ts` now exports `fits` and `isChampionUnit` for it.
+- **Kept draft of a new deck (DECK-166, SYNC-091):** session storage `rift.new-deck.<uid>` =
+  `{ v: 1, name: string | null, zones: { legend, champion, main, battlefields, runes, sideboard: [cardKey, qty][] } }`
+  (`shared/deck-editor/kept-draft.ts`). Never synced. A value that isn't exactly this, or has a card the card data
+  doesn't know, is ignored whole. Removed on Save, Discard, Start over, sign-out and device clear.
+- **Shared editor parts:** `EditorResultView.guide`, `EditorSearchContext.guide`, `app-editor-row [guide]` and
+  `EditorCardData.block` are optional; without them each part is the full editor's.
 - **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
   card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
   DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in

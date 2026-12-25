@@ -27,6 +27,7 @@ import { REAL } from '../../shared/cards/testing/stand-in-fixtures';
 import { newDraft, zoneCount } from '../../shared/deck-editor/editor-draft';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
 import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
+import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
 import { EDITOR_DEBOUNCE_MS, GUIDE_SAY_MS } from './deck-editor';
@@ -151,6 +152,8 @@ const lines = (h: H) => qa(h, 'app-guide .line').map(text);
 const reason = (b: HTMLElement) => (b.getAttribute('aria-describedby') ? text(document.getElementById(b.getAttribute('aria-describedby')!)) : null);
 const polite = (h: H) => text(q(h, 'p[role="status"]'));
 const scope = (h: H, label: string) => qa(h, '.switch button').find((b) => text(b) === label)!;
+const bar = (h: H) => searchBarIn(q(h, 'app-guide')!);
+const groupIds = (h: H) => bar(h).groups().map((g) => g.id as string);
 const kept = () => sessionStorage.getItem(KEY);
 const EDIT = `/decks/${ID}/edit`;
 
@@ -177,7 +180,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(q(h, 'nav[aria-label="Steps"] ol')).not.toBeNull();
     expect(qa(h, '.step-name').map(text)).toEqual(['Legend', 'Champion', 'Main Deck', 'Battlefields', 'Sideboard', 'Review']);
     expect(current(h)).toEqual(['legend']);
-    expect(qa(h, 'button.step').map((b) => b.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', 'true', 'true', 'true']);
+    expect(qa(h, 'button[data-step]').map((b) => b.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', 'true', 'true', 'true']);
     expect(q(h, '.bar .back')).toBeNull();
     expect(q(h, '.format-select')).toBeNull();
     expect(q(h, '.verdict')).toBeNull();
@@ -269,7 +272,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const deck = saved((d) => fill(champion(d), 'main'));
     const h = await setup(`${EDIT}?step=main`, { decks: [deck] });
     expect(q(h, '#guide-heading app-meta-chip .t')!.textContent).toBe(`${R.mainDeckSize} / ${R.mainDeckSize}`);
-    const free = tiles(h).find((k) => !deck.main.some((e) => e.cardKey === k) && !card(k).isSignature && k !== ALLURING)!;
+    const free = tiles(h).find((k) => !deck.main.some((e) => e.cardKey === k) && PLAIN.includes(k))!;
     expect([text(plus(h, free)), reason(plus(h, free))]).toEqual(['Full', 'Main Deck is full. Remove a card to add another.']);
     await click(h, plus(h, free));
     expect(snack()).toBe('Main Deck is full. Remove a card to add another.');
@@ -319,16 +322,19 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1, [b]: 2, [FIELDS[0]]: 1 } });
     expect(scope(h, 'My cards').getAttribute('aria-pressed')).toBe('true');
     expect(tiles(h).sort()).toEqual([a, b].sort());
-    const groups = qa(h, 'app-card-search [data-group]').map((g) => g.dataset['group']);
-    expect(groups.length).toBeGreaterThan(0);
-    expect(groups).not.toContain('owned');
-    expect(groups).not.toContain('ban');
+    expect(groupIds(h)).toEqual(expect.arrayContaining(['domain', 'type', 'set']));
+    expect(groupIds(h)).not.toContain('owned');
+    expect(groupIds(h)).not.toContain('ban');
+    expect(bar(h).groups().every((g) => g.options.length > 1)).toBe(true);
     await click(h, q(h, 'app-editor-search .more'));
     expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
     expect(tiles(h).length).toBeGreaterThan(2);
     await click(h, step(h, 'battlefields'));
     expect(scope(h, 'All cards').getAttribute('aria-pressed')).toBe('true');
-    expect(qa(h, 'app-card-search [data-group]').map((g) => g.dataset['group']).filter((g) => g !== 'more')).toEqual(['set']);
+    expect(groupIds(h)).toEqual(['set']);
+    await click(h, step(h, 'legend'));
+    expect(groupIds(h)).toEqual(['domain', 'set']);
+    await click(h, step(h, 'battlefields'));
     await click(h, scope(h, 'My cards'));
     expect(tiles(h)).toEqual([FIELDS[0]]);
   });
@@ -433,10 +439,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     expect(row(h, 'legend', AHRI)).not.toBeNull();
     expect(qa(h, '[data-row^="main|"]')).toHaveLength(deck.main.length);
-    const search = q(h, 'app-card-search input[type="search"]') as HTMLInputElement;
-    search.value = shown(BODY_ORDER);
-    search.dispatchEvent(new Event('input'));
-    await new Promise((r) => setTimeout(r, 250));
+    bar(h).text.set(shown(BODY_ORDER));
     await settle(h);
     expect(tiles(h)).toEqual([BODY_ORDER]);
     await click(h, plus(h, BODY_ORDER));
@@ -444,6 +447,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     expect(qa(h, '[data-row^="main|"]')).toHaveLength(out.deck.main.length);
     expect(qa(h, '[data-row^="runes|"]').map((r) => r.dataset['row']).sort()).toEqual(['runes|body rune', 'runes|order rune']);
+    expect(bar(h).text()).toBe('');
     expect(tiles(h).length).toBeGreaterThan(1);
   });
 
@@ -537,17 +541,14 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
 
   it('DECK-165 (e) each step keeps its own search text while the guide is open, also through the full editor', async () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
-    const search = () => q(h, 'app-card-search input[type="search"]') as HTMLInputElement;
-    search().value = shown(PLAIN[0]);
-    search().dispatchEvent(new Event('input'));
-    await new Promise((r) => setTimeout(r, 250));
+    bar(h).text.set(shown(PLAIN[0]));
     await settle(h);
     await click(h, step(h, 'battlefields'));
-    expect(search().value).toBe('');
+    expect(bar(h).text()).toBe('');
     await click(h, q(h, 'button.switch-editor'));
     await click(h, q(h, 'button.switch-editor'));
     await click(h, step(h, 'main'));
-    expect(search().value).toBe(shown(PLAIN[0]));
+    expect(bar(h).text()).toBe(shown(PLAIN[0]));
   });
 
   it('DECK-166 AC 82 a reload brings the cards, the typed name and the step back with "Earlier deck kept."; the line goes with the first change', async () => {
@@ -595,7 +596,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     sessionStorage.clear();
     h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
     await click(h, plus(h, PLAIN[0]));
-    expect(sessionStorage.length).toBe(0);
+    expect(kept()).toBeNull();
   });
 
   it('DECK-166 a broken kept value is ignored: an empty new deck, no line', async () => {
@@ -610,7 +611,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(text(q(h, '.banner p'))).toBe("Rules couldn't be checked.");
     expect(qa(h, '.banner button').map(text)).toEqual(['Try again', 'Full editor']);
     expect(tiles(h)).toEqual([]);
-    expect(qa(h, 'button.step').every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(qa(h, 'button[data-step]').every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
     on = true;
     await click(h, qa(h, '.banner button')[0]);
     expect([q(h, '.banner'), current(h)]).toEqual([null, ['champion']]);
