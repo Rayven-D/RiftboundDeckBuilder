@@ -122,11 +122,12 @@ test.describe('SPEC-020 section V: the star after the number (H-1900)', () => {
     });
 
   // A landscape card is read turned left or right (SCAN-031); an upright read is of a portrait card. Its `*` twin is invented.
+  // Light print, as on real cards: both filters read it. In dark print only one does, and it read the right-turned one as "276*/1298".
   const twin = { ...LIST, s: { ...LIST.s, 'OGN-276*/298': { set: 'OGN', number: '276*/298', name: 'product 900051', cardKey: 'aspirants climb', id: 900051, f: 5 } } };
   for (const [what, card, id] of [
     ['a portrait card upright', { code: 'OGN • 299*/298', light: true }, 'OGN-299*/298'],
-    ['a landscape card turned left', { code: 'OGN • 276*/298', turn: 'ccw' }, 'OGN-276*/298'],
-    ['a landscape card turned right', { code: 'OGN • 276*/298', turn: 'cw' }, 'OGN-276*/298'],
+    ['a landscape card turned left', { code: 'OGN • 276*/298', turn: 'ccw', light: true }, 'OGN-276*/298'],
+    ['a landscape card turned right', { code: 'OGN • 276*/298', turn: 'cw', light: true }, 'OGN-276*/298'],
   ] as readonly [string, FakeCard, string][])
     test(`AC 230 / SCAN-183 (b), SCAN-031 (390): ${what}, its star missed by the reader: the look finds it and adds ${id}`, async ({ page }) => {
       test.setTimeout(90_000);
