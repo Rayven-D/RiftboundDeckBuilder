@@ -55,6 +55,9 @@ describe('SPEC-020 SCAN-173: when the Promo box shows (H-1765)', () => {
     expect(['RAD-171*/167', 'OGN-007b/298'].map((id) => on.promoOption(id))).toEqual([false, false]);
     expect([on.nonFoil(W), on.nonFoil(JA)]).toEqual([true, false]); // both boxes, and Promo alone
     for (const none of [[], null]) expect(screen([], none).promoOption(W.printingId)).toBe(false);
+    // RJ, 2026-12-25: "If we scanned a print of a card where the base of it has a promo, but that specific print we scanned doesn't, no need to show".
+    const base = screen([row(J, 1, P)], [J.printingId]);
+    expect([J, JA].map((p) => [p.cardKey === J.cardKey, base.promoOption(p.printingId)])).toEqual([[true, true], [true, false]]);
   });
 
   it('AC 215 / SCAN-173 (b) a promo row on the list gives its printing the box, whatever the list says now', () => {

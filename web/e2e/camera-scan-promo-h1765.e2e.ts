@@ -102,6 +102,7 @@ test('SPEC-020 SCAN-174 (d), (e), SCAN-165 (a) (390): Tab goes from Foil to Prom
   for (const [key, on, off] of [['Tab', 'Promo', 'Foil'], ['Shift+Tab', 'Foil', 'Promo']] as const) {
     await page.keyboard.press(key);
     await expect(box(page, on)).toBeFocused();
+    await settled(page); // reduced motion still runs a 0.01 ms transition: the first frame has the outline's starting width
     const ring = await ringOf(box(page, on));
     expect(ring.style, on).toEqual(['solid', '2px', 'rgb(255, 255, 255)']);
     expect(ring.beyondCell, on).toBeLessThanOrEqual(0);
@@ -117,10 +118,13 @@ test('SPEC-020 SCAN-174 (d), SCAN-160 (b) (390): forced colours: a 1 px border o
   /** The tab's edges and fill, the box's outline and the tick, and the system colours they are held against. */
   const look = () =>
     tab(page).evaluate((el) => {
-      const probe = document.body.appendChild(document.createElement('span'));
+      // A new element for each colour, read as the ring is (an outline), so no transition and no text colour rule gets in between.
       const system = (name: string) => {
-        probe.style.color = name;
-        return getComputedStyle(probe).color;
+        const probe = document.body.appendChild(document.createElement('span'));
+        probe.style.cssText = `transition: none !important; outline: 2px solid ${name}`;
+        const colour = getComputedStyle(probe).outlineColor;
+        probe.remove();
+        return colour;
       };
       const t = getComputedStyle(el);
       const out = {
@@ -137,7 +141,6 @@ test('SPEC-020 SCAN-174 (d), SCAN-160 (b) (390): forced colours: a 1 px border o
         }),
         labels: [...el.querySelectorAll('.mdc-label')].map((l) => getComputedStyle(l).color),
       };
-      probe.remove();
       return out;
     });
   for (const [card, code, names] of [[WIELDER, W, ['Foil', 'Promo']], [JINX, JA, ['Promo']]] as const) {
@@ -164,6 +167,8 @@ test('SPEC-020 SCAN-174 (d), SCAN-160 (b) (390): forced colours: a 1 px border o
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(box(page, 'Promo')).toBeFocused();
+    await settled(page);
+    expect(l.highlight, code).not.toBe(l.text);
     expect((await ringOf(box(page, 'Promo'))).style, code).toEqual(['solid', '2px', l.highlight]);
   }
 });

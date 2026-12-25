@@ -314,8 +314,11 @@ describe('No tag is lost or moves to another card (H-1775)', () => {
       it(`CARD-087, CARD-088, SEARCH-036 (d), COLL-128 (b), COLL-127 (b): Fury Rune under ${name}: the filter, the tile and the counts agree, and an edit leaves the other card’s tag`, () => {
         const view = buildCollectionView({ ownership: ownership(c, theirs, catalog), decks: [], locks: [], banData: null, today: '2026-12-25' });
         const input = { host: 'collection' as const, items: searchItems(view, catalog), sets: catalog.sets, banStatus: null, tags: theirs };
-        const found = searchCards(input, { ...emptyFilters(), tag: [TAG], text: '' }).results;
-        expect(found.map((x) => input.items.find((i) => i.id === x)!.card.cardKey)).toEqual(c.cards['gust'] ? ['gust'] : []);
+        const { groups, results } = searchCards(input, { ...emptyFilters(), tag: [TAG], text: '' });
+        const tagOptions = groups.find((g) => g.id === 'tag')?.options.map((o) => [o.value, o.count]);
+        // No tile carries the tag: the filter doesn't offer it, and a pick of it does nothing (SEARCH-036 (b), SEARCH-043).
+        expect(tagOptions).toEqual(c.cards['gust'] ? [[TAG, 1]] : undefined);
+        if (c.cards['gust']) expect(results.map((x) => input.items.find((i) => i.id === x)!.card.cardKey)).toEqual(['gust']);
         const owned = ownedTargets(c, catalog);
         expect(tagsOn(theirs, `p:${id}`, owned)).toEqual([]);
         expect(tagUsage(theirs, owned, TAG).copies).toBe(c.cards['gust'] ? 1 : 0);
