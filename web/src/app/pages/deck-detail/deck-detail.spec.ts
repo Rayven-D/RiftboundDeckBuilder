@@ -1848,6 +1848,7 @@ describe('Deck detail: the card dialog reopened by Back (H-1505, H-699)', () => 
     try {
       const h = await setup(URL_, { width: 'phone' });
       const id = q(h, '[data-card]')!.dataset['card']!;
+      TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
       await h.navigateByUrl('/changelog');
       leaveReopenRecord(DECK_CARD_DIALOG_KIND, id);
       trackRouteTransition(new Promise<void>((r) => (finish = r)));

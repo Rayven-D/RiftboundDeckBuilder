@@ -756,6 +756,7 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     try {
       const h = await setup('/collection');
       const id = el(h).querySelector<HTMLElement>('button.tile')!.dataset['entry']!;
+      TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
       await h.navigateByUrl('/changelog');
       leaveReopenRecord(CARD_DIALOG_KIND, id);
       trackRouteTransition(new Promise<void>((r) => (finish = r)));
