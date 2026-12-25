@@ -480,7 +480,7 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(save().getAttribute('aria-disabled')).toBe('true');
     await press(tile('Vex'));
     done();
-    await until(() => places().length === 3);
+    await until(() => places()[0] !== '');
     expect(places()).toEqual(['Card 1 of 3, Gust (OGN-020)', '2', '3']);
     expect(tile('Vex').getAttribute('aria-disabled')).toBeNull();
   });
