@@ -96,8 +96,15 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 - Each step starts on My cards. If the user owns nothing that fits, the step opens on All cards with one muted line, for example "You don't own any battlefields yet." No empty page, no extra press.
 - Once the user presses the switch, that choice holds for the following steps.
 - **End of My cards:** after the last tile, a text button **Show all cards**.
-- **Wording (DECK-125, unchanged):** "Own 3" [2 in deck] [1 free], or "Not owned". "Free" shows only when it differs from the number owned.
+- **Wording (DECK-125, plus the "missing" chip below):** "Own 3" [2 in deck] [1 free], or "Not owned". "Free" shows only when it differs from the number owned.
 - **Owning fewer copies never blocks Add.** With 1 owned, the user may add 3; the other 2 are missing cards, as in any deck.
+- **Going over what you own, on the tile.** The press that adds the first copy the user has no free copy for also adds a chip:
+  - Desktop: "Own 1" [2 in deck] [1 missing]. On a card not owned: "Not owned" [1 in deck] [1 missing].
+  - Phones: the one line under the art changes from "Own 1" to "1 missing"; the `×2` badge already gives the copies.
+  - The number is the copies in the whole deck minus the copies free for this deck, so all tiles, the Legend, the champion and the runes together add up to **Missing** on Review. "Own 3" [1 free] can therefore be over at the second copy.
+  - Same muted chip as the others, no warning color, no notice, no question: it is information, not a mistake. It goes when − brings the count back.
+  - Screen reader: the polite line adds it, "Main Deck, 26 of 40. 1 missing." The tile's name includes it too.
+  - The mockup does not show this chip yet; there the tile only reads "Own 1" [2 in deck].
 - Cards are full color, owned or not, as in the editor.
 - **Phone tiles** hide the name and ownership text today. In the guide they show one line under the art, "Own 3" or "Not owned", since the choice depends on it.
 
@@ -209,7 +216,9 @@ Main Deck [25 / 40]
 - No confetti, tips or tour. No text that explains a rule the screen already enforces.
 
 ## 13. Before the build
-`spec-writer`: SPEC-006 needs a section for the guide: it stops at limits (DECK-112 has no cap), places the Chosen Champion itself (DECK-113, DECK-115), and counts the Sideboard badge by zone (DECK-125). SPEC-005 OWN-157 and OWN-008 need the new entry. SPEC-014 needs the guide as a host, with the My cards switch.
+`spec-writer`: SPEC-006 needs a section for the guide (with the "missing" chip of section 5, new beside DECK-125): it stops at limits (DECK-112 has no cap), places the Chosen Champion itself (DECK-113, DECK-115), and counts the Sideboard badge by zone (DECK-125). SPEC-005 OWN-157 and OWN-008 need the new entry. SPEC-014 needs the guide as a host, with the My cards switch.
+
+**Before the release, not before the build:** recheck Riot's ban list and update `data/banlist.json` if it changed. The list is from 2026-11-23 and was last checked 2026-11-28 ([[Ban List]]); the guide hides banned cards, so an old list would offer a card that is no longer legal.
 
 ## 14. Acceptance
 - [ ] A deck made only with the guide, every step complete, is "Legal in Standard", for one Legend of each domain pair.
