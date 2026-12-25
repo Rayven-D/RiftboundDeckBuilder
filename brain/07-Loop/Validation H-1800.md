@@ -47,3 +47,15 @@ Reading-only pass again: nothing was built or run on this PC. Logs, code and pic
 
 ### Not checked
 - 320 px wide and a real screen reader.
+
+## Retry 3
+2026-12-24 · H-1800, H-1801, H-1803 (SPEC-023 0.1.1; 20805578) · **PASS** · L-002, L-003, L-020 · 0 failures
+
+Reading-only pass: nothing was built or run on this PC. Logs, commits and the diff were read. Since 9fe56d95 only the keyboard test and this note changed.
+
+- **H-1803, H-1801, AC 8:** the keyboard test now checks all four cards after Space and again after Enter. Replayed in a small script without the limit, the check after Space fails, as it should. Run 51734847871 (05dec400 = 20805578 plus 3 `.github/` files): `test-draw-h1800.e2e.ts` 4 of 4 at 1440 and 390, retries off.
+- **Full unit run:** 4,157 of 4,157 in run 51734159272 (adb6e49d = 9fe56d95 plus 3 `.github/` files). It counts for 20805578: the only code change since is one browser test, which the unit run does not load. Same two known `NG0` codes as before, none from the new code.
+- **The earlier unit failure (L-002, L-020):** the full rerun passed and `decks-import-save.spec.ts` alone passed 10 of 10, so it comes and goes. H-1804 was dropped: 021c8543 on `loop/combined-2026-12-24` makes the test wait for the count, which is the cause named in Retry 2. That commit's own message says it was not run yet.
+- **Reused from the builder:** lint and build at 9fe56d95 (run 51732991065); other browser files 397 passed, 1 skipped, and emulators 42 passed at e4af3620 (run 51726464011). No app code changed since either.
+- **Still open, not a failure of these items:** the pre-check's H-640 pin, until `dev` is merged in.
+- **Not checked:** 320 px wide and a real screen reader.
