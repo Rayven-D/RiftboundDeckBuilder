@@ -1,26 +1,28 @@
-name: Web lint and unit tests
+name: Measurement of turned light cards (not a check)
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: a one-off measurement in a test copy. It changes nothing on any branch.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/measure-turned-run5']
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  measure:
+    name: Turned light cards, try ${{ matrix.try }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +30,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: cp ../.github/workflows/turned-light.txt e2e/turned-light-measure.e2e.ts && node ../.github/workflows/measure-patch.mjs
+      - run: npx playwright test e2e/turned-light-measure.e2e.ts --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
