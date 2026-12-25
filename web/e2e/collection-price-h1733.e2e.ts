@@ -613,38 +613,42 @@ test.describe('H-1733 brief checklist', () => {
         expect(drawn.handle, where).toBeGreaterThanOrEqual(3);
         expect(drawn.focus, where).toBeGreaterThanOrEqual(3);
         expect(drawn.focusStyle, where).toBe('solid');
-        expect(drawn.motion, where).toMatch(/^0s$/);
+        expect(parseFloat(drawn.motion), where).toBeLessThan(0.001); // styles.scss: 0.01 ms, not 0
         if (forced) expect(drawn.trackBorder, where).toBe('1px');
-        else expect(drawn.track, where).toBeGreaterThan(1.2); // the empty track is decoration beside the $ scale
+        else expect(drawn.track, where).toBeGreaterThanOrEqual(3);
         await page.screenshot({ path: test.info().outputPath(`filter${forced ? '-forced' : ''}.png`) });
       }
     });
   }
 
-  test('§6.8 (1440): moving the pointer from a tile to its chip neither moves the tile nor drops its raise', async ({ page, context }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await start(page, context);
-    await page.goto('/collection?sort=price-asc');
-    await ready(page);
-    await page.mouse.move(700, 5);
-    const rest = (await tile(page, T_FOIL).boundingBox())!;
-    const box = (await chip(page, T_FOIL).boundingBox())!;
-    const boxes = async () => [await tile(page, T_FOIL).boundingBox(), await chip(page, T_FOIL).boundingBox()] as [Box, Box];
-    const from = [rest.x + rest.width / 2, rest.y + rest.height / 3];
-    const to = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(from[0], from[1]);
-    await page.waitForTimeout(500); // the hover's own motion
-    const raised = await boxes();
-    expect(raised[0].y).not.toBe(rest.y); // the tile does react to the pointer
-    for (let i = 1; i <= 12; i++) {
-      await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 12, from[1] + ((to[1] - from[1]) * i) / 12);
-      const now = await boxes();
-      for (const n of [0, 1]) {
-        expect(Math.abs(now[n].x - raised[n].x), `step ${i}`).toBeLessThan(0.5);
-        expect(Math.abs(now[n].y - raised[n].y), `step ${i}`).toBeLessThan(0.5);
+  // A touch screen has no hover, and `hasTouch` above makes the page one.
+  test.describe('with a mouse', () => {
+    test.use({ hasTouch: false });
+    test('§6.8 (1440): moving the pointer from a tile to its chip neither moves the tile nor drops its raise', async ({ page, context }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await start(page, context);
+      await page.goto('/collection?sort=price-asc');
+      await ready(page);
+      await page.mouse.move(700, 5);
+      const rest = (await tile(page, T_FOIL).boundingBox())!;
+      const box = (await chip(page, T_FOIL).boundingBox())!;
+      const boxes = async () => [await tile(page, T_FOIL).boundingBox(), await chip(page, T_FOIL).boundingBox()] as [Box, Box];
+      const from = [rest.x + rest.width / 2, rest.y + rest.height / 3];
+      const to = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(from[0], from[1]);
+      await page.waitForTimeout(500); // the hover's own motion
+      const raised = await boxes();
+      expect(raised[0].y).not.toBe(rest.y); // the tile does react to the pointer
+      for (let i = 1; i <= 12; i++) {
+        await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 12, from[1] + ((to[1] - from[1]) * i) / 12);
+        const now = await boxes();
+        for (const n of [0, 1]) {
+          expect(Math.abs(now[n].x - raised[n].x), `step ${i}`).toBeLessThan(0.5);
+          expect(Math.abs(now[n].y - raised[n].y), `step ${i}`).toBeLessThan(0.5);
+        }
       }
-    }
-    await page.waitForTimeout(300);
-    expect(Math.abs((await boxes())[0].y - raised[0].y)).toBeLessThan(0.5);
+      await page.waitForTimeout(300);
+      expect(Math.abs((await boxes())[0].y - raised[0].y)).toBeLessThan(0.5);
+    });
   });
 });
