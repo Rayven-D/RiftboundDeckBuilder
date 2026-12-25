@@ -597,7 +597,13 @@ describe('SPEC-019 the trade page (H-834)', () => {
     const doc = { schemaVersion: 1, enabled: true, buildAt: '2026-12-14T20:06:31.000Z', p: { 'OGN-012': { id: 900101, n: 1.5, f: 9 }, 'OGN-030': { id: 900102, n: 2.5, f: 9 } } };
     localStorage.setItem('riftPrices.tcgplayer', JSON.stringify({ readAt: Date.now(), doc }));
     try {
-      const t = await open(ac2(), 'uA', { catalog: tradeCatalog() });
+      // The harness keys cards by name; a printing under another key would be read as another card's (CARD-087 (d)).
+      const catalog = tradeCatalog();
+      for (const [key, card] of Object.entries(catalog.cards)) {
+        const id = card.defaultPrintingId;
+        catalog.printings[id] = { ...catalog.printings[id], cardKey: key };
+      }
+      const t = await open(ac2(), 'uA', { catalog });
       expect(root(t.h).querySelector('app-price-chip, app-card-price')).toBeNull(); // no price on the trade itself
       expect(txt(root(t.h).querySelector('app-price-attribution'))).toContain('Prices from TCGplayer');
       await press(t, opener(t, 0));
