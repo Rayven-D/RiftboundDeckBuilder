@@ -1,0 +1,43 @@
+name: Pointer check
+
+# H-1745: one-off, what Chromium says about the mouse on GitHub's machine.
+on:
+  push:
+    branches: ['ci/measure-pointer']
+
+permissions:
+  contents: read
+
+jobs:
+  pointer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: |
+          cat > pointer.mjs <<'EOF'
+          import { chromium, devices } from '@playwright/test';
+          const flag = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
+          for (const args of [[], [flag]]) {
+            const b = await chromium.launch({ args });
+            const p = await (await b.newContext({ ...devices['Desktop Chrome'] })).newPage();
+            await p.setContent('<style>div{width:99px;height:99px}@media (hover:hover) and (pointer:fine){div:hover{transform:translateY(-2px)}}</style><div></div>');
+            const before = (await p.locator('div').boundingBox()).y;
+            await p.mouse.move(40, 40);
+            await p.waitForTimeout(300);
+            const media = await p.evaluate(() => Object.fromEntries(['hover: hover', 'hover: none', 'pointer: fine', 'pointer: coarse', 'pointer: none', 'any-hover: hover', 'any-pointer: fine'].map((q) => [q, matchMedia(`(${q})`).matches])));
+            console.log('POINTER', args.length ? 'with flag' : 'plain', JSON.stringify({ media, before, after: (await p.locator('div').boundingBox()).y }));
+            await b.close();
+          }
+          EOF
+          node pointer.mjs
