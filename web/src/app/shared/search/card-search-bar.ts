@@ -18,6 +18,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition } from '@
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
+import { dialogEntryRemoved } from '../dialog-history';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { CardSymbolIcon } from '../card-text/card-symbol';
@@ -40,7 +41,7 @@ import {
   toggleValue,
 } from './card-search';
 import { SearchButton, buttonCount, searchButtons } from './search-sections';
-import { CardFiltersSheetData, openFiltersSheet } from './card-filters-sheet';
+import { CardFiltersSheetData, CardFiltersSheetResult, openFiltersSheet } from './card-filters-sheet';
 
 export interface SearchSort {
   readonly value: string;
@@ -374,13 +375,16 @@ export class CardSearchBar {
     ref.afterClosed().subscribe((result) => {
       this.sheetOpen = false;
       if (this.destroyed) return;
-      if (result) {
-        this.filters.set(result.filters);
-        if (result.cleared) this.cleared.emit();
-        if (result.price) this.priceChange.emit(result.price);
-      }
+      // H-1825: the host puts the filters in the address, so the sheet's history entry has to be gone first.
+      if (result) void dialogEntryRemoved().then(() => this.destroyed || this.apply(result));
       afterNextRender(() => opener?.focus(), { injector: this.injector });
     });
+  }
+
+  private apply(result: CardFiltersSheetResult): void {
+    this.filters.set(result.filters);
+    if (result.cleared) this.cleared.emit();
+    if (result.price) this.priceChange.emit(result.price);
   }
 
   protected setSort(value: string): void {

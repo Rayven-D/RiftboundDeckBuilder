@@ -1,7 +1,7 @@
 /**
  * H-1237 (SPEC-020 AC 21, SCAN-004; SPEC-010 SYNC-091): sign-out while the Scan cards view is open, with a real account on
  * the Firebase emulators (`npm run e2e:emulators`). The view must close, stop every camera track and drop its kept scan
- * list from session storage. (A sign-out in another tab does not reach an open tab today; that is app-wide, not H-1229.)
+ * list from session storage. H-1782: the same for a sign-out in another tab, with a sheet open over the scanner.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
@@ -97,6 +97,76 @@ test('SCAN-004 / SYNC-091 / SPEC-020 AC 21, AC 42: signing out while Scan cards 
   expect((await camState(scanTab)).live).toBe(0);
   expect(await scanKeys(scanTab)).toEqual([]);
   expect(await scanTab.evaluate(() => localStorage.getItem('device-scan-camera'))).toBe('c2');
+  await ctx.close();
+});
+
+/** A new account with an empty collection, the scanner open and one card on its list. */
+async function scanOne(page: Page, who: { email: string; name: string }): Promise<void> {
+  await installFakeCamera(page, {});
+  await holdExtraCopy(page);
+  await signIn(page, who.email);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Username').fill(who.name);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await page.locator('app-empty-state button', { hasText: 'Add to your collection' }).click();
+  await page.getByRole('menuitem', { name: 'Scan cards' }).click();
+  const scan = page.locator('app-scan-screen');
+  await expect(scan.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
+  await showCard(page, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
+  await expect(scan.locator('.row')).toHaveCount(1, { timeout: 30_000 });
+  await expect.poll(() => scanKeys(page)).toHaveLength(1);
+}
+
+/** The account signs out in a second tab, once its session is restored there (the call its Sign out button makes). */
+async function signOutInOtherTab(page: Page): Promise<void> {
+  type Sync = { uid: () => string | null; signOut: () => Promise<string> };
+  type Dev = { ng: { getComponent: (e: Element) => { sync: Sync } } };
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await expect(other.locator('app-account-menu')).toBeAttached({ timeout: 30_000 });
+  await expect.poll(() => other.evaluate(() => !!(window as unknown as Dev).ng.getComponent(document.querySelector('app-account-menu')!).sync.uid()), { timeout: 30_000 }).toBe(true);
+  const result = await other.evaluate(() => (window as unknown as Dev).ng.getComponent(document.querySelector('app-account-menu')!).sync.signOut());
+  expect(result).toBe('ok');
+}
+
+/** The scanner and everything over it are gone, the page can be used, and the account's collection is still empty. */
+async function nothingLeft(page: Page, email: string): Promise<void> {
+  await expect(page.locator('app-scan-screen')).toHaveCount(0);
+  await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+  await page.waitForTimeout(600); // time for a sheet to open again, or the camera to start again
+  await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+  expect((await camState(page)).live).toBe(0);
+  expect(await scanKeys(page)).toEqual([]);
+  await page.getByRole('link', { name: 'Decks' }).first().click();
+  await expect(page).toHaveURL(/\/decks/);
+  await signIn(page, email);
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await expect(page.locator('app-empty-state button', { hasText: 'Add to your collection' })).toBeVisible({ timeout: 30_000 });
+}
+
+test('H-1782 / SCAN-004 / SYNC-091: signing out in another tab with "Is this the right card?" open closes the sheet and the scanner; nothing is added and the page can be used', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const who = { email: `scan3-${RUN}@example.test`, name: `Se${RUN}` };
+  await scanOne(page, who);
+  await page.locator('app-scan-screen .not-right').click();
+  await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible();
+  await signOutInOtherTab(page);
+  await nothingLeft(page, who.email);
+  await ctx.close();
+});
+
+test('H-1782 / SCAN-004 / IMP-084 / SYNC-091: signing out in another tab with the import review open from the scanner closes both; nothing is added and the page can be used', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const who = { email: `scan4-${RUN}@example.test`, name: `Sf${RUN}` };
+  await scanOne(page, who);
+  await page.locator('app-scan-screen').getByRole('button', { name: 'Add 1 copy' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add to your collection' }).getByRole('button', { name: 'Add cards' })).toBeVisible();
+  await signOutInOtherTab(page);
+  await nothingLeft(page, who.email);
   await ctx.close();
 });
 

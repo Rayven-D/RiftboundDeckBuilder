@@ -175,7 +175,7 @@ export async function openTrade(
     me?: 'uA' | 'uB';
     mine?: Mine;
     view?: FriendView;
-    prepare?: (t: { trades: FakeTradesRemote; friendsRemote: FakeFriendsRemote }) => void;
+    prepare?: (t: { trades: FakeTradesRemote; friendsRemote: FakeFriendsRemote; sync: FakeSync }) => void;
     /** H-865: a cold load: the gate is open from the sync log but the session (the uid) isn't restored yet. */
     coldLoad?: boolean;
     /** H-864: the card data (default: none, so the pickers show no filter groups). */
@@ -191,7 +191,7 @@ export async function openTrade(
   const trades = new FakeTradesRemote();
   const log: string[] = [];
   const sync = withTrades(fakeSync(friendsRemote, { username: me === 'uA' ? 'Ari' : 'Bea', uid: opts.coldLoad ? null : me }), trades, log);
-  opts.prepare?.({ trades, friendsRemote });
+  opts.prepare?.({ trades, friendsRemote, sync });
   const mine = opts.mine ?? (me === 'uA' ? ariMine() : beaMine());
   const cards = { places: signal<PlacesView | null>(mine.places), info: signal(mine.info) };
   const fakeCards = {

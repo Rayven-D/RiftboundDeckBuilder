@@ -29,6 +29,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
+import { closeWith } from '../dialog/close-with';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
@@ -297,8 +298,8 @@ export class ScanScreen {
   protected readonly scanPaused = computed(() => this.buttonPaused() || this.sheetPaused());
   /** SCAN-169 (b): the tooltip at the pause / play button, after the message's Pause and after SCAN-172's answer only. */
   protected readonly readyTip = signal(false);
-  /** SCAN-172 (d): its dialog is open: the 3 copies are off the list, but the kept list still holds them. */
-  private readonly asking = signal(false);
+  /** SCAN-172 (d): its dialog is open: the 3 copies are off the list, but the kept list still holds them (here: from the list on screen). */
+  private readonly asking = signal<((now: ScanList) => ScanList) | null>(null);
   /** SCAN-172 (a): the extra copies of this run (`ScanDecider.extraCopies`), by row. */
   private run: ExtraRun = [];
 
@@ -428,7 +429,8 @@ export class ScanScreen {
     // SCAN-063: the list is kept in this tab's session storage after every change (once it has been read back).
     effect(() => {
       const list = this.list();
-      if (this.cardData() === 'ready' && !this.asking()) untracked(() => this.store.save(list));
+      const withRun = this.asking();
+      if (this.cardData() === 'ready') untracked(() => this.store.save(withRun ? withRun(list) : list));
     });
     // SCAN-091: the loading lines are announced as they change.
     effect(() => {
@@ -966,8 +968,8 @@ export class ScanScreen {
     const list = this.list();
     this.run = [];
     this.setPaused(this.buttonPaused, true);
-    this.asking.set(true);
     const before = takeRun(list, run);
+    this.asking.set((now) => answerNow(list, run, run.length, before, now));
     this.list.set(before);
     const count = signal(run.length);
     let n: number | undefined;
@@ -976,14 +978,14 @@ export class ScanScreen {
       while (n === undefined) {
         n = await firstValueFrom(openExtraDialog(this.dialog, { name: p.name, count, max: runTop(list, run) }, this.ref).afterClosed());
         // The scanner itself is closing, and the dialog with it: nothing is added, and nothing more is kept.
-        if (this.destroyed || this.ref.getState() !== MatDialogState.OPEN) return;
+        if (this.closing()) return;
       }
     } finally {
       this.covered--;
     }
     const now = this.list(); // `before`, unless an older notice's Undo was pressed over the dialog
     this.list.set(answerNow(list, run, n, before, now));
-    this.asking.set(false);
+    this.asking.set(null);
     this.readyTip.set(true);
     this.announce(`${n ? SCAN_TEXT.extraAdded(p.name, n) : SCAN_TEXT.extraDiscarded(p.name, run.length)} ${SCAN_TEXT.pausedReadyAnnounce}`);
     const added = answeredRun(run, n);
@@ -1327,7 +1329,7 @@ export class ScanScreen {
   /**
    * A card sheet over the view. Scanning is paused while it is open, whatever opened it (RJ Q35: "When the picker opens it
    * should pause the scanner always."): the same automatic pause as "Not right?" (SCAN-121). `done` gets what was chosen
-   * (null: nothing) before scanning goes on.
+   * (null: nothing) before scanning goes on. SCAN-004 (H-1782): it closes with the scanner, and then nothing is chosen.
    */
   private async openPicker(data: ScanPickerData, done: (choice: ScanPickerResult | null) => void, restoreFocus?: string): Promise<void> {
     this.setPaused(this.sheetPaused, true);
@@ -1345,12 +1347,12 @@ export class ScanScreen {
           restoreFocus: restoreFocus ? (this.host.querySelector<HTMLElement>(restoreFocus) ?? true) : true,
         }),
       );
-      choice = (await firstValueFrom(ref.afterClosed())) ?? null;
+      choice = (await firstValueFrom(closeWith(ref, this.ref).afterClosed())) ?? null;
     } finally {
       this.covered--;
       if (this.error()) this.focusError(); // it came under the sheet
     }
-    if (this.destroyed) return;
+    if (this.closing()) return;
     done(choice);
     this.setPaused(this.sheetPaused, false);
   }
@@ -1525,7 +1527,8 @@ export class ScanScreen {
     try {
       result = await this.data.review(list, d.catalog, rows);
     } finally {
-      if (!this.destroyed) {
+      // H-1782: the review also closes when the scanner does; the camera must not start again then.
+      if (!this.closing()) {
         if (result === 'committed') {
           // IMP-072 landing: the screen closes and the scan list is cleared.
           this.store.clear();
@@ -1555,6 +1558,11 @@ export class ScanScreen {
   protected searchInstead(): void {
     this.result = 'search';
     this.ref.close('search');
+  }
+
+  /** The scanner is on its way out (Close, SCAN-004) or gone: nothing over it may change the list or the camera any more. */
+  private closing(): boolean {
+    return this.destroyed || this.ref.getState() !== MatDialogState.OPEN;
   }
 
   protected requestClose(): void {

@@ -206,6 +206,7 @@ import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { SHARING_TEXT, SHARING_UNDO_MS, Sharing, type SharingResult } from '../../core/sharing/sharing.service';
 import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@shared/sharing';
 import type { StoredSharing } from '../../shared/storage/records';
+import { closeWith } from '../../shared/dialog/close-with';
 import { confirmDialog } from '../../shared/dialog/confirm-dialog';
 import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves } from './collection-select';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
@@ -2305,6 +2306,8 @@ export class CollectionPage {
         panelClass: TALL_SHEET_PANEL,
       }),
     );
+    // SCAN-004 (H-1782): signed out, or the page left: the review goes with the scan view.
+    if (this.scanRef) closeWith(ref, this.scanRef);
     return (await firstValueFrom(ref.afterClosed())) === 'committed' ? 'committed' : 'back';
   }
 
