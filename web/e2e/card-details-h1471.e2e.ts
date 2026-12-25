@@ -328,6 +328,8 @@ for (const size of [
         await expect(tile.nth(i)).toHaveAttribute('aria-current', 'true');
       } else if (i > 0) {
         if (!(await next.isEnabled())) break;
+        // The card symbols load with the first card and change the text (SPEC-022): wait for them, or that ends the poll.
+        await expect(details.locator('app-card-facts svg').first()).toBeVisible();
         const shown = await details.innerText();
         await next.click();
         // The sheet shows the next card: wait for the swap, or the previous card's sections are read (H-1618).

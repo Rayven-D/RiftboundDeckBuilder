@@ -371,6 +371,16 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(filterChips(emptyFilters(), groups)).toEqual([]);
   });
 
+  it('SPEC-022 A9 / SEARCH-011: rules text search reads the stored tokens as typed, never the hidden words of the symbols', () => {
+    // Lee Sin, Ascetic (data/cards.json, first two lines): shows the exhaust and Might symbols, holds neither word.
+    const text = "[Shield] (+1 [S] while I'm a defender.)\n[T]: Buff me. (I get a +1 [S] buff.)";
+    const inp = input([fixtureCard('Lee Sin, Ascetic', { text }), fixtureCard('Blazing Scorcher', { text: 'You may pay [1][C] as an additional cost.' })]);
+    const rules = { includeRulesText: true };
+    for (const word of ['exhaust', 'might', '1 energy', 'fury power']) expect(names(inp, rules, word), word).toEqual([]);
+    expect(names(inp, rules, '[1][C]')).toEqual(['Blazing Scorcher']);
+    expect(names(inp, rules, 'shield')).toEqual(['Lee Sin, Ascetic']);
+  });
+
   it('SPEC-014 AC 24 / SEARCH-052 (c): Include rules text alone and a Fits / All mode with no value are not filters for the no-match state', () => {
     const none = emptyFilters();
     expect(hasNoMatchFilters(none)).toBe(false);

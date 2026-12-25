@@ -1,12 +1,12 @@
 /**
- * SPEC-022 SYM-026, AC A17 (H-1792): card symbols line up in card text and inside a tag, at 390 wide, 100% and 200%
- * text. Layout needs a real browser; the numbers themselves are checked for 0 to 99 in energy-circle.spec.ts. Card
- * facts follow with H-1794.
+ * SPEC-022 in a real browser (H-1792, H-1794): AC A17 (symbols, numbers and gaps line up), A16 (the same colors in both
+ * themes) and A19 (forced colors). The energy numbers 0 to 99 are also checked without a browser, in
+ * energy-circle.spec.ts.
  *
- * The app is served as committed; this test rewrites three things in the scripts it loads: the switch to on, the art to
- * the made-up test shapes (never the real art), and the Accelerate reminder to a text with every number from 0 to 12.
+ * The app is served as committed; the tests rewrite three things in the scripts it loads: the switch to on, the art to
+ * the made-up test shapes (SYM-036), and the Accelerate reminder to a text with every number from 0 to 12.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import snapshot from '../../data/cards.json';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
@@ -16,17 +16,21 @@ import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures'
 
 const REMINDER_END = 'as an additional cost to have me enter ready.)';
 const EVERY_NUMBER = Array.from({ length: 13 }, (_, n) => `[${n}][C]`).join(' ');
+const SCORCHER = 'blazing scorcher';
+/** The reminder's [1][C], 13 numbers with a rune each, the two costs inside Repeat, then the rainbow and exhaust. */
+const SCORCHER_SYMBOLS = 2 + 26 + 2 + 2;
 
-async function scorcherSeed(): Promise<Seed> {
+async function seedOf(cardKeys: readonly string[]): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
   const stores = createBrowserStores(backend, { now: () => now, changed: () => undefined, readOnly: () => false });
   await stores.log.save({ ...emptySyncLog(), uid: 'e2e-local-only-user', sessionExpected: true, lastFullSyncAt: now, lastSyncAt: now, lastSeenRelease: SEEN_RELEASE });
+  const printing = (key: string) => snapshot.cards.find((c) => c.cardKey === key)!.defaultPrintingId;
   await stores.raw.collection.save({
     schemaVersion: 1,
     updatedAt: new Date(now).toISOString(),
     catalogVersion: snapshot.catalogVersion,
-    cards: { 'blazing scorcher': { quantity: 1, byPrinting: { 'OGN-001/298': 1 } } },
+    cards: Object.fromEntries(cardKeys.map((key) => [key, { quantity: 1, byPrinting: { [printing(key)]: 1 } }])),
   });
   return { entries: Object.fromEntries(backend.data), collection: (await stores.collection.load())!, decks: [] };
 }
@@ -44,61 +48,166 @@ async function useTestShapes(page: Page): Promise<Set<string>> {
     };
     rewrite('switch', /\bRIOT_SYMBOLS_ON = (?:false|true)/g, 'RIOT_SYMBOLS_ON = !0');
     rewrite('art', 'var SYMBOL_ART = ', `var SYMBOL_ART = ${JSON.stringify(TEST_ART)};\nvar replacedArt = `);
-    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. [Repeat] [1][C]`);
+    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. [Repeat] [1][C] [A] [T]`);
     await route.fulfill({ response, body });
   });
   return done;
 }
 
-for (const percent of [100, 200]) {
-  test(`A17 / SYM-026: numbers, symbols and gaps line up in card text and inside a tag at 390 wide, ${percent}% text`, async ({ page }) => {
-    await blockFirebase(page.context());
-    const rewritten = await useTestShapes(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await seedStorage(page, await scorcherSeed());
-    await page.goto('/collection');
-    await page.addStyleTag({ content: `html { font-size: ${percent}% !important; } mat-snack-bar-container { display: none !important; }` });
-    await page.locator('button[data-entry]').first().click();
-    const rules = page.locator('app-card-facts .rules');
-    // The reminder's [1][C], 13 numbers with a rune each, and the two costs inside Repeat.
-    await expect(rules.locator('svg')).toHaveCount(2 + 26 + 2);
-    expect([...rewritten].sort()).toEqual(['art', 'switch', 'text']);
+/** Opens the first card of a collection of `cardKeys` at 390 wide. */
+async function openCard(page: Page, cardKeys: readonly string[], percent = 100): Promise<void> {
+  await blockFirebase(page.context());
+  const rewritten = await useTestShapes(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedStorage(page, await seedOf(cardKeys));
+  await page.goto('/collection');
+  await page.addStyleTag({ content: `html { font-size: ${percent}% !important; } mat-snack-bar-container { display: none !important; }` });
+  await page.locator('button[data-entry]').first().click();
+  await expect(page.locator('app-card-facts svg').first()).toBeVisible();
+  expect([...rewritten].sort()).toEqual(['art', 'switch', 'text']);
+}
 
-    const runs = await rules.locator('app-symbol-run').evaluateAll((all) =>
-      all.map((run) => {
+/** For each element: its symbols' boxes, and the middle of the capitals of the text beside each. */
+const measure = (elements: Locator) =>
+  elements.evaluateAll((all) =>
+    all.map((el) => ({
+      inTag: !!el.closest('app-keyword-tag'),
+      fontSize: parseFloat(getComputedStyle(el).fontSize),
+      symbols: [...el.querySelectorAll('app-card-symbol')].map((host) => {
         const probe = document.createElement('span');
         probe.style.cssText = 'display: inline-block; width: 0; height: 0; vertical-align: 0.5cap';
-        run.prepend(probe);
+        host.before(probe);
         const capMiddle = probe.getBoundingClientRect().bottom;
+        const svg = host.querySelector('svg')!;
+        const box = svg.getBoundingClientRect();
+        const middle = box.top + box.height / 2;
+        const number = svg.querySelector('.number')?.getBoundingClientRect();
         probe.remove();
-        const symbols = [...run.querySelectorAll('svg')].map((svg) => {
-          const box = svg.getBoundingClientRect();
-          const number = svg.querySelector('.number')?.getBoundingClientRect();
-          return {
-            left: box.left,
-            right: box.right,
-            height: box.height,
-            middle: box.top + box.height / 2,
-            offAcross: number ? number.left + number.width / 2 - (box.left + box.width / 2) : null,
-            offDown: number ? number.top + number.height / 2 - (box.top + box.height / 2) : null,
-          };
-        });
-        return { inTag: !!run.closest('app-keyword-tag'), fontSize: parseFloat(getComputedStyle(run).fontSize), capMiddle, symbols };
+        return {
+          left: box.left,
+          right: box.right,
+          height: box.height,
+          middle,
+          offCapitals: middle - capMiddle,
+          offAcross: number ? number.left + number.width / 2 - (box.left + box.width / 2) : 0,
+          offDown: number ? number.top + number.height / 2 - middle : 0,
+        };
       }),
-    );
+    })),
+  );
+const within = (a: number, b: number, what: string) => expect(Math.abs(a - b), what).toBeLessThanOrEqual(0.5);
+
+for (const percent of [100, 200]) {
+  test(`A17 / SYM-026: numbers, symbols and gaps line up in card text and inside a tag at 390 wide, ${percent}% text`, async ({ page }) => {
+    await openCard(page, [SCORCHER], percent);
+    const rules = page.locator('app-card-facts .rules');
+    await expect(rules.locator('svg')).toHaveCount(SCORCHER_SYMBOLS);
+    const runs = (await measure(rules.locator('app-symbol-run'))).filter((r) => r.symbols.length > 1);
     expect(runs).toHaveLength(15);
     expect(runs.filter((r) => r.inTag)).toHaveLength(1);
-    const within = (a: number, b: number, what: string) => expect(Math.abs(a - b), what).toBeLessThanOrEqual(0.5);
     runs.forEach((run, i) => {
       const [circle, rune] = run.symbols;
-      within(circle.offAcross!, 0, `run ${i}: number across`);
-      within(circle.offDown!, 0, `run ${i}: number down`);
+      within(circle.offAcross, 0, `run ${i}: number across`);
+      within(circle.offDown, 0, `run ${i}: number down`);
       within(circle.height, rune.height, `run ${i}: same height`);
       within(circle.middle, rune.middle, `run ${i}: same middle`);
-      within(circle.middle, run.capMiddle, `run ${i}: middle of the capitals`);
+      within(circle.offCapitals, 0, `run ${i}: middle of the capitals`);
       within(rune.left - circle.right, 0.16 * run.fontSize, `run ${i}: gap`);
     });
     // Nothing scrolls sideways.
     expect(await page.locator('app-card-dialog .sheet-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
+
+  test(`A17 / SYM-021 / SYM-026: Card facts line up at 390 wide, ${percent}% text, for every energy in the card data up to 12`, async ({ page }) => {
+    // One card per energy number, with a Power and a domain where there is one.
+    const energies = [...new Set(snapshot.cards.map((c) => c.stats.energy))].filter((e): e is number => e !== null && e <= 12);
+    const cards = energies.map((e) => {
+      const same = snapshot.cards.filter((c) => c.stats.energy === e);
+      return (same.find((c) => c.stats.power && c.domains.length > 0) ?? same[0]).cardKey;
+    });
+    await openCard(page, [SCORCHER, ...cards], percent);
+    const title = page.locator('app-card-dialog h2.title');
+    const seen = new Set<string>();
+    for (let step = 0; step <= cards.length; step++) {
+      const name = (await title.textContent())!.trim();
+      const facts = page.locator('app-card-facts .fact');
+      for (const number of await facts.locator('.sr-zero').allTextContents()) seen.add(number);
+      const lines = await measure(facts);
+      const symbols = lines.flatMap((l) => l.symbols);
+      expect(symbols.length, name).toBeGreaterThanOrEqual(3); // the type, a domain, the energy
+      for (const s of symbols) {
+        within(s.height, (18 * percent) / 100, `${name}: height`);
+        within(s.offCapitals, 0, `${name}: middle of the capitals`);
+        within(s.offAcross, 0, `${name}: number across`);
+        within(s.offDown, 0, `${name}: number down`);
+      }
+      if (step === cards.length) break;
+      await page.keyboard.press(']');
+      await expect(title).not.toHaveText(name);
+    }
+    expect([...seen].map(Number).sort((a, b) => a - b)).toEqual([...energies].sort((a, b) => a - b));
+  });
 }
+
+test('A16 / A12 / SYM-025: discs, their symbols, the rainbow and tags have the same colors in light and dark; single-color symbols follow the text', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openCard(page, [SCORCHER]);
+  await expect(page.locator('app-card-facts .rules svg')).toHaveCount(SCORCHER_SYMBOLS);
+  const read = () =>
+    page.locator('app-card-facts').evaluate((el) => {
+      const all = (selector: string, property: string) => [...el.querySelectorAll(selector)].map((e) => getComputedStyle(e).getPropertyValue(property));
+      return {
+        fixed: {
+          discs: all('.disc', 'fill'),
+          marks: all('.disc ~ path', 'fill'),
+          rainbow: all('stop', 'stop-color'),
+          tags: all('app-keyword-tag', 'background-color'),
+          tagText: all('app-keyword-tag', 'color'),
+          tagSymbols: all('app-keyword-tag path:not(.number)', 'fill'),
+        },
+        text: getComputedStyle(el.querySelector('.rules')!).color,
+        circles: all('.rules > app-card-text > app-symbol-run path.cut', 'fill'),
+      };
+    });
+  const light = await read();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await read()).text).not.toBe(light.text);
+  const dark = await read();
+  expect(dark.fixed).toEqual(light.fixed);
+  for (const colors of Object.values(light.fixed)) expect(colors.length).toBeGreaterThan(0);
+  expect(new Set([...light.fixed.tagText, ...light.fixed.tagSymbols])).toEqual(new Set(['rgb(255, 255, 255)']));
+  expect(new Set(light.circles)).toEqual(new Set([light.text]));
+  expect(new Set(dark.circles)).toEqual(new Set([dark.text]));
+});
+
+test('A19 / SYM-023: forced colors: every tag has a border and no clip, every symbol and number is drawn in the text color', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openCard(page, [SCORCHER]);
+  await expect(page.locator('app-card-facts .rules svg')).toHaveCount(SCORCHER_SYMBOLS);
+  const tags = await page.locator('app-card-dialog app-keyword-tag').evaluateAll((all) =>
+    all.map((t) => {
+      const s = getComputedStyle(t);
+      return { border: `${s.borderTopWidth} ${s.borderTopStyle}`, clip: s.clipPath, readable: s.color !== s.backgroundColor };
+    }),
+  );
+  expect(tags.length).toBeGreaterThanOrEqual(3); // Accelerate and Repeat in the text, Accelerate as a Keywords label
+  for (const t of tags) expect(t).toEqual({ border: '1px solid', clip: 'none', readable: true });
+
+  const symbols = await page.locator('app-card-facts').evaluate((el) => {
+    const background = getComputedStyle(el.closest('mat-dialog-container, .cdk-overlay-pane')!).backgroundColor;
+    return [...el.querySelectorAll('app-card-symbol svg')].map((svg) => {
+      const ink = getComputedStyle(svg.parentElement!).color;
+      const energy = svg.querySelector('.number');
+      const shown = energy ? [energy] : [...svg.querySelectorAll('path')];
+      return {
+        drawn: shown.length > 0 && shown.every((p) => getComputedStyle(p).fill === ink),
+        visible: ink !== background,
+        discGone: [...svg.querySelectorAll('.disc')].every((d) => getComputedStyle(d).fill === 'none'),
+        outline: !energy || getComputedStyle(svg.querySelector('.ring')!).stroke === ink,
+      };
+    });
+  });
+  expect(symbols.length).toBeGreaterThan(SCORCHER_SYMBOLS);
+  for (const s of symbols) expect(s).toEqual({ drawn: true, visible: true, discGone: true, outline: true });
+  await page.locator('app-card-dialog').screenshot({ path: test.info().outputPath('a19-forced-colors.png') });
+});
