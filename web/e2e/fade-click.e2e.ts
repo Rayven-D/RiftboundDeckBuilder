@@ -509,6 +509,8 @@ test.describe('AC 89 (375)', () => {
     await page.waitForTimeout(400);
     expect(path(page)).toBe('/decks');
     await expect(page.locator('.deck-grid > li[data-deck]')).toHaveCount(1);
+    // H-1822: the router put the old address back when the filter came before the sheet's history entry was gone.
+    expect(new URL(page.url()).search).toBe('?own=partial');
   });
 
   test('SPEC-005 OWN-162 (c) AC 89 (375): (ii) the Search decks field during the fade gets focus', async ({ page }) => {
