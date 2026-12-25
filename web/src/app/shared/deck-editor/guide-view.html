@@ -51,7 +51,7 @@
       } @else {
         <h2 id="guide-heading" tabindex="-1" [class.visually-hidden]="id !== 'review'" [class.review-heading]="id === 'review'">{{ heading().title }}</h2>
         @if (status(); as s) {
-          <p class="line"><span [id]="statusId">{{ s.text }}</span>@if (s.startOver) { <button type="button" class="text-button" (click)="h.startOver()">{{ text.startOver }}</button>}</p>
+          <p class="line"><span [id]="statusId">{{ s.text }}</span>@if (s.startOver) {&ngsp;<button type="button" class="text-button" (click)="h.startOver()">{{ text.startOver }}</button>}</p>
         }
         @if (!h.catalog()) {
           <div class="banner" role="alert">

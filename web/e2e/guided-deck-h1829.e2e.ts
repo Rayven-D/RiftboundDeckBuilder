@@ -398,9 +398,12 @@ test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async 
     await expect(sheet).toBeVisible();
     await still(page);
     await shot(page, `guide-filter-${size.label}`);
-    await sheet.getByRole('radio').nth(1).click();
+    const order = () => cards(page).evaluateAll((b) => b.slice(0, 12).map((x) => x.getAttribute('aria-label')).join());
+    const before = await order();
+    await sheet.getByRole('radio', { checked: false }).click();
     await sheet.getByRole('button', { name: /^Show/ }).click();
     await expect(sheet).toHaveCount(0);
+    await expect.poll(order).not.toBe(before); // the sort is applied
     await expect(button).toBeFocused();
     await noSidewaysScroll(page);
   }

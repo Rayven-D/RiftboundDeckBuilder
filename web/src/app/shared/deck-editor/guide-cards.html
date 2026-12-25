@@ -42,7 +42,7 @@
 }
 
 @if (status(); as s) {
-  <p class="line"><span [id]="statusId">{{ s.text }}</span>@if (s.startOver) { <button type="button" class="text-button" (click)="startOver.emit()">Start over</button>}</p>
+  <p class="line"><span [id]="statusId">{{ s.text }}</span>@if (s.startOver) {&ngsp;<button type="button" class="text-button" (click)="startOver.emit()">Start over</button>}</p>
 }
 
 @if (shown().length === 0) {

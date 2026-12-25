@@ -184,6 +184,8 @@ async function menu(h: H, label: string, button = q(h, 'button.deck-options')): 
 }
 async function key(h: H, name: string, at: EventTarget = document.activeElement ?? document.body): Promise<KeyboardEvent> {
   const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+  // Material and the CDK read keyCode, which jsdom leaves at 0.
+  Object.defineProperty(e, 'keyCode', { value: { Escape: 27, Enter: 13 }[name] ?? 0 });
   at.dispatchEvent(e);
   await settle(h);
   return e;
@@ -485,10 +487,13 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([name.getAttribute('aria-checked'), set.getAttribute('aria-checked')]).toEqual(['true', 'false']);
     set.click();
     await settle(h);
-    expect(bar(h).sort()).not.toBe('set');
+    expect(bar(h).sort()).toBe(bar(h).sorts()[0].value); // not before Show
     [...dialog()!.querySelectorAll<HTMLElement>('button')].find((x) => text(x).startsWith('Show'))!.click();
     await settle(h);
-    expect(bar(h).sort()).toBe(bar(h).sorts()[1].value);
+    // Applied once the sheet's history entry is gone (H-1825).
+    await vi.waitFor(() => expect(bar(h).sort()).toBe(bar(h).sorts()[1].value), 3000);
+    await settle(h);
+    expect(facts(h, tiles(h)[0])).toEqual(['Not owned']);
   });
 
   it('DECK-160 (b) AC 76 an account with no cards: every step shows all cards, My cards is off with its own line', async () => {
