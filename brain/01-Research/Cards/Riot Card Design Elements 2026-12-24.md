@@ -52,8 +52,8 @@ After seeing the sample, RJ, relayed, verbatim: "No I want the same icon riot is
 own icons are on hold as a fallback.** The keyword tags stay approved. On how to get them, RJ, relayed, verbatim: "Crop them
 from the card pictures. Show me how it would look like and maybe we can create exact copy svgs from it". After the crop
 page, RJ, relayed, verbatim: "Riot is incredibly supportive of the community. Why don't we create perfect 1:1 copies of
-each icon into an svg icon for our website", then "Make them, but don't release them yet". **So: exact SVG copies, kept
-local, released only after Riot says yes.** RJ sends Riot the question.
+each icon into an svg icon for our website", then "Make them, but don't release them yet". So at the time: exact SVG
+copies, kept local until Riot says yes. **Replaced by RJ's release decision below;** asking Riot is now optional.
 
 Then, relayed, verbatim: "Actually you should be able to find the svgs here https://wiki.leagueoflegends.com/en-us/Category:RB_icons".
 On tokens: "Tokens just use whatever it's main line card is (token unit uses unit icon, token gear uses gear icon)".
@@ -82,7 +82,7 @@ Policy wording was read from the raw pages on 2026-12-24.
 
 | Option | What the policy says | Reading (inference, not Riot's words) |
 |---|---|---|
-| (a) Riot's own icon files | Not allowed as written: they don't come from the API (fact 1) | Wait for Riot's permission |
+| (a) Riot's own icon files | Not allowed as written: they don't come from the API (fact 1) | Wait for Riot's permission (RJ decided otherwise, see RJ's words) |
 | (b) Icons cropped or traced from card images | Not addressed. The image comes from the API; permission to cut it up is not given | Weak ground. Tracing is weaker still. Don't |
 | (c) Our own drawings | Not addressed. "Unofficial materials" and "closely resemble" both count against close copies | Lower risk when the drawing is plainly generic (a person, a crown). A redrawn rune symbol is a close copy |
 | (d) Shapes and colours only | Not addressed | Lowest risk, with our own shades and font |

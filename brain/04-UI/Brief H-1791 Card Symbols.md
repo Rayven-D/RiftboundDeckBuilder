@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1791, H-1792, H-1793, H-1794
-status: look approved by RJ 2026-12-24; H-1795 (specs) goes first
+status: look approved by RJ 2026-12-24; H-1795 (specs) runs beside the build, done before the merge
 updated: 2026-12-24
 ---
 # Brief H-1791: Card symbols and tags in card text
@@ -11,7 +11,8 @@ updated: 2026-12-24
 ## 1. What RJ said
 2026-12-24, relayed by the orchestrator, verbatim:
 - "No I want the same icon riot is using on the cards for everything"
-- "Make them, but don't release them yet"
+- "Make them, but don't release them yet" (replaced by the next quote)
+- "Let's get it ready for release once tested" (asked whether to wait for Riot's answer or release the icons once tested)
 - "Tokens just use whatever it's main line card is (token unit uses unit icon, token gear uses gear icon)"
 - "Also, there's the tap icon as well. If a card has tap or keywords or any icon in its description replace it with our icons here. I know some runes are repsented as [C] there should be others too"
 - "The simple ones" (which runes the filters and card details use)
@@ -49,7 +50,7 @@ Sizes are the same at 1440 and 390; only the wrapping differs. "Icon" columns ap
 | **Rules text**, `card-facts-section.ts` (`.rules`) | Tags and icons in the text, section 6 | Same | 1.2em |
 | **Reminders**, `shared/collection/keyword-list.ts` (`.definition`) | Same pieces as rules text | Same | 1.2em |
 
-Also add every slot, tag end and joined tag to `/styleguide`, with test shapes.
+Also add every slot, tag end and joined tag to `/styleguide`.
 
 The filters appear in the Collection, Wishlist, deck editor, and the add-cards dialogs, trades included (`shared/add-cards/add-cards-body.ts`). Card facts and rules text appear in:
 - Collection card dialog, also for a friend's cards (`shared/collection/card-dialog.ts`)

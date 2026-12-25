@@ -162,7 +162,7 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 - **A20 `[C]` in other cases** **Given** made-up cards and art **When** a reminder with `[C]` borrowed from a Fury card shows on a Calm card **Then** it is the Calm rune; on a card with no or unknown domains it is the text `[C]`.
 - **A16 Same colors** **Given** art **When** the theme changes between light and dark **Then** the computed colors of every rune disc, the rainbow and every tag are identical, and single-color symbols take the text color.
 - **A17 Alignment** **Given** art, 390 px wide, 100% and 200% text **When** the energy circles 0 to 12 are measured in Card facts, card text (`[1][C]`) and inside a tag (`[Repeat] [1][C]`) **Then** the digits' center is within 0.5 px of the circle's both ways, circle and neighboring symbols have the same height and vertical center within 0.5 px, and the gaps between neighbors differ by at most 0.5 px.
-- **A13 Art file** **Then** it holds exactly the 16 named symbols, each with a shape, and none is a logo; 15 of 16, an extra entry or an empty one fails the test.
+- **A13 Art file** **Then** it holds exactly the 16 named symbols, each with a shape, and none is a logo; 15 of 16, an extra entry or an empty one fails the test. No file name under `web/public/` names a Riot logo. The Riot notice in the footer is unchanged (SYM-035).
 - **A14 Switch** **Given** the switch off **When** the card details, filters and chips show **Then** A10 holds, card text shows tokens, tags still show, and the art file isn't loaded. **Given** the art file fails to load **Then** the same.
 - **A15 First download** **Then** neither the art file nor the card text code is in the first download, measured on a build.
 
@@ -174,7 +174,7 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 | 2 | H-1790 | builder: tags in Keywords sections | this draft passed; H-1795 and ADR-0018 accepted before the merge |
 | 3 | H-1791 | builder: card text as pieces, tags; tokens stay text | H-1790 |
 | 4 | H-1792 | builder: icons, the switch, words, energy circles, art file and its tests | H-1791 |
-| 5 | H-1793, H-1794 | builder: slots in filters and chips; Card facts and card text | H-1792 |
+| 5 | H-1793, H-1794 | builder: slots in filters and chips; Card facts and card text | H-1792; H-1765 merged into the branch (same files) |
 | not used | H-1797, H-1798 | were the steps after a yes or a no | merged into H-1792 and SYM-034 |
 | any time | H-1799 | spec-writer: gear `effect` text (34 cards) the app never shows | nothing; it follows SYM-001 when shown |
 

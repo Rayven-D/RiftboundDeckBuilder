@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1790
-status: look approved by RJ 2026-12-24; H-1795 (specs) goes first
+status: look approved by RJ 2026-12-24; H-1795 (specs) runs beside the build, done before the merge
 updated: 2026-12-24
 ---
 # Brief H-1790: Keyword tags
