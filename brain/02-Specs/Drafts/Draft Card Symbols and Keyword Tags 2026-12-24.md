@@ -1,14 +1,20 @@
 ---
-tags: [spec, draft]
-status: draft
+tags: [spec, draft, archive]
+status: moved
+archived: true
+archived_on: 2026-12-24
+reason: draft moved into the live specs (H-1795)
+superseded_by: "[[Card Symbols and Keyword Tags]]"
 board: H-1795 (H-1790 to H-1799)
 base: loop/H-1767-special-set-labels (831d9a1a)
 updated: 2026-12-24
 ---
 # Draft: Card symbols and keyword tags
 
+> **Moved into [[Card Symbols and Keyword Tags]] (SPEC-022)**, with its section 2 edits in [[Card Search and Filters]], [[Your Decks Ownership View]] and [[Keyword Explanations]]. This draft is history and may be outdated; the live specs win.
+
 ## Summary
-> A draft of changes. No live spec is changed; H-1795 moves it in. Look and sizes: [[Brief H-1791 Card Symbols]] and [[Brief H-1790 Keyword Tags]].
+> As written before the move. Look and sizes: [[Brief H-1791 Card Symbols]] and [[Brief H-1790 Keyword Tags]].
 
 - **New spec (proposed):** SPEC-022 Card Symbols and Tags, IDs `SYM-`. SPEC-005, SPEC-011 and SPEC-014 get small changes that point to it.
 - **Card text** is shown as words, keyword tags and symbols. Stored text and search don't change (SYM-001 to SYM-009).

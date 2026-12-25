@@ -7,6 +7,9 @@ superseded_by: "[[Your Decks Ownership View]]"
 ---
 # Your Decks Ownership View changelog
 
+## Moved 2026-12-24 (with 0.50)
+- 0.47.3 (H-1223, H-1226, 2026-12-14; text only; *default, proposed*, none is RJ's decision; Open question 44 lists the three clauses; redone on top of 0.47, the `loop/H-1221-sr-nits` WIP is not applied): OWN-110 (f) frame-later end, OWN-160 (a) no cap on the share in the gap and the 1 px reading-line tolerance with its measured cause, OWN-170 (c) a Move To row's name keeps its capital. Pin SPEC-004 0.9.2. No requirement removed. Builder: none new.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-005 0.49)
 - **v0.49 (H-1640, 2026-12-23; behaviour change, a statement of a rule; RJ, chat, 2026-12-23, verbatim: "But they'll still count as the named card in decks"):** new **OWN-173**: a **foil-marked copy counts as the named card** in every deck view: owned, available, held, missing, completeness, the fill, locks, legality and tile colouring ignore marks, now that the app lets the user mark copies foil ([[My Collection]] 0.47 COLL-139, [[Camera Card Scan]] 0.7.0 SCAN-160, [[Collection Import]] 0.39 IMP-083 (m)). Consistent with [[TCGplayer Prices]] PRICE-033 ("Decks ignore marks") and [[Physical Copies and Folders]] COPY-108 (d). RJ's words give the rule. **Everything else is *default, proposed*** (Open question 46): that `deckOwnership()` never reads `marks` (46 (e)); the list of figures it covers (46 (a)); the fill order, unmarked first then foil (46 (b)); that no deck view shows a mark (46 (c)); and the price consequence (46 (d)). Builder: H-1641.

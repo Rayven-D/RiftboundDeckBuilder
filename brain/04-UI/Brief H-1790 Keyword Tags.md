@@ -69,6 +69,8 @@ Color comes from `keywordId` (already lower-case, value removed). **A keyword th
 - 200% text at 390 px: the slant and side padding grow with the text. Nothing is cut and the page does not scroll sideways.
 
 ## 5. Change first (`spec-writer`)
+The requirements are in [[Card Symbols and Keyword Tags]] (SYM-040 to SYM-043).
+
 - [[Keyword Explanations]] KW-050: the chip becomes a colored tag; add the four groups and the grey fallback.
 - [[Current State]] says "no curated alias or date tables". The keyword color list is a small exception and needs writing down.
 

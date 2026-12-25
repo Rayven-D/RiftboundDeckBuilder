@@ -9,6 +9,9 @@ superseded_by: "[[Card Search and Filters]]"
 
 Moved out of [[Card Search and Filters]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-24 (with 0.9.0)
+- 0.8.1 (H-1421, 2026-12-13; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; text only, Collection host): SEARCH-051 and SEARCH-053: on Collection the filtered count line and the phone Filters sheet's **Show `<n>` cards** button count distinct cards (one unit with the unfiltered line, [[My Collection]] 0.44 COLL-010; sweep finding 3). Other hosts keep per-printing results with the word "cards". RJ's words give the one-unit fix; the exact filtered wording and applying it to the Show button are *default, proposed*. Builder: H-1421.
+
 ## Moved 2026-12-24 (with 0.8.3)
 - 0.8 (H-1211, 2026-12-11; text only; RJ, chat, 2026-12-11, verbatim: "yeah i hate it. i want to remove it" and "Go with idea B (layout does the separating) i like those chips too"): SEARCH-051 (Wishlist count line), the SEARCH-064 to SEARCH-066 host table row "Lines under the art", AC 23e (Show list rows) and the AC 25 clause for the trade pickers' line lose their `·`; the 0.7.1 changelog entry's quote of the picker line was reworded to match (history unchanged otherwise); Open question 19 added. The `·` in "**Keep adding** · **Discard**" (a button pair, prose) stays. No other requirement changed. Pins moved: [[Your Decks Ownership View]] 0.42 (OWN-170, the chip), [[My Collection]] 0.40, [[Trades]] 0.1.19, [[Wishlist]] 0.2.15. Builder: H-1212.
 

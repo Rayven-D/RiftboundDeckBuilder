@@ -33,7 +33,7 @@ updated: 2026-12-24
 
 - One switch turns all Riot icons on or off together. An unknown token always stays as its exact text.
 - **Keyword tags don't depend on the switch** (H-1790, H-1791). So "looks like today" below means today plus tags.
-- RJ decided on 2026-12-24 to release the icons once tested: "Let's get it ready for release once tested". The rule and its limits: section D of [[Draft Card Symbols and Keyword Tags 2026-12-24]].
+- RJ decided on 2026-12-24 to release the icons once tested: "Let's get it ready for release once tested". The rule and its limits: section D of [[Card Symbols and Keyword Tags]] (SYM-030 to SYM-035).
 
 ## 3. Every place
 Sizes are the same at 1440 and 390; only the wrapping differs. "Icon" columns apply with art.
@@ -184,6 +184,8 @@ One version for both themes. The yellow part is faint on white, and the blue par
 - **Focus:** icons and tags are not focusable and have no role or tooltip. Tab order and focus rings stay as they are.
 
 ## 9. Specs first, then acceptance
+The requirements are in [[Card Symbols and Keyword Tags]] (SPEC-022).
+
 H-1795 updates: [[Card Search and Filters]] SEARCH-054 and SEARCH-056 (no symbols, 10 px dot, blank space), [[Your Decks Ownership View]] OWN-014a, [[Keyword Explanations]] KW-050 and KW-058 (tokens shown verbatim), and [[Design Direction]] ("Riot's domain symbols" under not copied).
 
 Check at 1440 and 390, light and dark.

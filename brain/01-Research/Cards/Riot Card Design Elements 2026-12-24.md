@@ -145,7 +145,7 @@ The printed shade varies a little: the Reaction tag on the Gold token (SFD-T03) 
 printings were not checked. The groups look like timing,
 combat, ongoing or triggered, and actions; that naming is an inference. **The colour is not in the API**, so the app
 would need its own keyword-to-colour list. That conflicts with the "Riot data only, no curated tables" rule in
-[[Current State]]; keeping this one list is the orchestrator's reading of RJ's coloring quote, for RJ to accept in ADR-0018.
+[[Current State]]; keeping this one list is the orchestrator's reading of RJ's coloring quote, which RJ accepted with ADR-0018 (2026-12-24).
 
 **Domains:** the symbol sits in a coloured disc at the bottom right, and large on the rune card.
 
@@ -303,7 +303,7 @@ All *default, proposed* until RJ decides.
 >
 > If none of these is OK, is there an approved set of symbols we can use? Thank you!
 
-**Needs RJ:** see "Needs RJ" in [[Draft Card Symbols and Keyword Tags 2026-12-24]] and the questions in [[Brief H-1790 Keyword Tags]] and
+**Needs RJ:** see the open questions in [[Card Symbols and Keyword Tags]] and the questions in [[Brief H-1790 Keyword Tags]] and
 [[Brief H-1791 Card Symbols]]. Answered 2026-12-24: exact SVG copies, released once tested; the simple runes; white tag text.
 
 **Board items:** H-1790 to H-1799, texts handed to the orchestrator 2026-12-24.
@@ -317,5 +317,5 @@ All *default, proposed* until RJ decides.
   from a new set has no colour until someone adds it; it shows grey.
 
 ## Impacts
-[[Keyword Explanations]], [[Card Search and Filters]], [[Your Decks Ownership View]], [[Design Direction]],
+[[Card Symbols and Keyword Tags]], [[Keyword Explanations]], [[Card Search and Filters]], [[Your Decks Ownership View]], [[Design Direction]],
 [[Riot Developer Rules]]

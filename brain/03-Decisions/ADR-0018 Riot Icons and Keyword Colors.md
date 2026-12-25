@@ -39,4 +39,4 @@ Sources and policy wording: [[Riot Card Design Elements 2026-12-24]], "Are we al
 
 ## Consequences
 - Replaces "Color swatches only" (RJ 2026-12-09).
-- The requirements are SYM-030 to SYM-043 in [[Draft Card Symbols and Keyword Tags 2026-12-24]] (H-1795 moves them into the specs).
+- The requirements are SYM-030 to SYM-043 in [[Card Symbols and Keyword Tags]] (SPEC-022).

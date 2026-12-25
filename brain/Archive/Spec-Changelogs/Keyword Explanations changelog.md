@@ -9,6 +9,9 @@ superseded_by: "[[Keyword Explanations]]"
 
 Moved out of [[Keyword Explanations]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-24 (with 0.5.0)
+- 0.3.7 (2026-12-09, H-1041, H-1042; *default, proposed*, no RJ words; text only, the build (c505a31) is accepted as is): KW-012a's source sentence now says the source card is the lowest first printing id among the entries carrying the chosen phrase (the generic phrase in step 3), so the four bare Stun rows (One-Two Punch, Shadow, Skyward Strike, Vex, Mocking) change source from Ki Burst to Riven, Broken Blade with the same text (new AC 16o); the 0.3.6 changelog's "Gutter Guardian only" was incomplete, these rows change source too; AC 16n no longer says the report lists the per-phrase entries (KW-035 (d) is unchanged). Pins unchanged.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-011 0.4.1)
 > Read this first. Full detail below only if needed.
