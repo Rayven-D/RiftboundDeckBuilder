@@ -1,0 +1,164 @@
+// Temporary, never committed: goes in web/e2e/ on a test copy. The guide test's own steps up to Back, with NO reload (H-1829).
+// Back moved the list there (720 at 320, 498 at 390), but not in probe-h1829-back, which reloaded before each case. Only logs.
+import { expect, test, type Page } from '@playwright/test';
+import { blockFirebase, seedStorage } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+type Press = 'tool' | 'mouse' | 'tap';
+interface Case {
+  name: string;
+  press: Press;
+  /** Focus each button of the bar first, as the test does. */
+  bar: boolean;
+  before: ('button' | 'Escape')[];
+  /** Reload once the deck is full. */
+  reload?: boolean;
+  /** The browser's own restoring kept off. */
+  manual?: boolean;
+  /** Pause after each open and close. */
+  wait?: number;
+}
+const BOTH: ('button' | 'Escape')[] = ['button', 'Escape'];
+const CASES: Case[] = [
+  { name: 'A the test as it is', press: 'tool', bar: true, before: BOTH },
+  { name: 'B real mouse press', press: 'mouse', bar: true, before: BOTH },
+  { name: 'C real tap, a person: no focus calls, 1 s pauses', press: 'tap', bar: false, before: [], wait: 1000 },
+  { name: 'D real tap, after button and Escape, 1 s pauses', press: 'tap', bar: false, before: BOTH, wait: 1000 },
+  { name: 'E tool, no focus on the bar first', press: 'tool', bar: false, before: BOTH },
+  { name: 'F tool, Back as the first close', press: 'tool', bar: true, before: [] },
+  { name: 'G as the test, after a reload', press: 'tool', bar: true, before: BOTH, reload: true },
+  { name: 'H as the test, restoring kept off', press: 'tool', bar: true, before: BOTH, manual: true },
+];
+
+const step = (page: Page, id: string) => page.locator(`button[data-step="${id}"]`);
+const y = (page: Page) => page.evaluate(() => Math.round(scrollY));
+
+/** Every change, frame by frame: time, scrollY, the CDK pin on <html>, history.scrollRestoration, dialogs, page height. */
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __log: string[]; __on: boolean };
+    w.__log = [];
+    w.__on = true;
+    const t0 = performance.now();
+    let last = '';
+    const line = () => {
+      const h = document.documentElement;
+      return `y=${Math.round(scrollY)} pin=${h.classList.contains('cdk-global-scrollblock') ? h.style.top : '-'} restore=${history.scrollRestoration} dialogs=${document.querySelectorAll('mat-dialog-container').length} pageH=${h.scrollHeight}`;
+    };
+    const note = (why: string) => w.__log.push(`+${Math.round(performance.now() - t0)} ${why} ${line()}`);
+    addEventListener('popstate', () => w.__on && note('POPSTATE'), true);
+    addEventListener('scroll', () => w.__on && note('SCROLL'), true);
+    // Who scrolls or focuses? The script's own calls, with where they come from.
+    const from = () => (new Error().stack ?? '').split('\n').slice(3, 7).map((l) => l.trim().replace(/https?:\/\/[^/]+\//, '').slice(0, 90)).join(' < ');
+    const wrap = (o: object, k: string, say: (self: unknown, a: unknown[]) => string) => {
+      const real = (o as Record<string, (...a: unknown[]) => unknown>)[k];
+      (o as Record<string, unknown>)[k] = function (this: unknown, ...a: unknown[]) {
+        if (w.__on) note(`CALL ${say(this, a)} <- ${from()} ::`);
+        return real.apply(this, a);
+      };
+    };
+    const el = (e: unknown) => `${(e as Element).tagName}.${(e as Element).className}`.slice(0, 50);
+    if (!(w as unknown as { __wrapped?: boolean }).__wrapped) {
+      (w as unknown as { __wrapped?: boolean }).__wrapped = true;
+      wrap(window, 'scrollTo', (_, a) => `scrollTo ${JSON.stringify(a)}`);
+      wrap(window, 'scroll', (_, a) => `scroll ${JSON.stringify(a)}`);
+      wrap(window, 'scrollBy', (_, a) => `scrollBy ${JSON.stringify(a)}`);
+      wrap(Element.prototype, 'scrollIntoView', (e) => `scrollIntoView ${el(e)}`);
+      wrap(HTMLElement.prototype, 'focus', (e, a) => `focus ${el(e)} ${JSON.stringify(a[0] ?? null)}`);
+      wrap(history, 'pushState', () => 'pushState');
+      wrap(history, 'replaceState', () => 'replaceState');
+      wrap(history, 'back', () => 'back');
+    }
+    const tick = () => {
+      if (!w.__on) return;
+      const now = line();
+      if (now !== last) note('frame');
+      last = now;
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+const stop = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __log: string[]; __on: boolean };
+    w.__on = false;
+    return w.__log;
+  });
+
+
+async function run(page: Page, width: number, height: number, c: Case): Promise<void> {
+  test.setTimeout(120_000);
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width, height });
+  await seedStorage(page, await buildRealSeed());
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/decks/new');
+  const heading = page.locator('#guide-heading');
+  const all = page.locator('.switch button', { hasText: 'All cards' });
+  await expect(heading).toContainText('Legend');
+  if ((await all.count()) && (await all.getAttribute('aria-pressed')) !== 'true') await all.click();
+  await page.locator('[data-result="ninetailed fox"] .plus').click();
+  await step(page, 'champion').click();
+  await expect(heading).toContainText('Chosen Champion');
+  await page.locator('app-editor-result .plus').first().click();
+  await step(page, 'main').click();
+  await expect(heading).toContainText('Main Deck');
+  await all.click();
+  const free = page.locator('app-editor-result .plus:not([aria-disabled="true"]):not(.act--on)');
+  for (let i = 0; i < 100; i++) {
+    const label = (await step(page, 'main').getAttribute('aria-label')) ?? '';
+    if (/complete$/.test(label)) break;
+    await free.first().click();
+    await expect(step(page, 'main')).not.toHaveAttribute('aria-label', label);
+  }
+  if (c.reload) {
+    await page.reload();
+    await expect(step(page, 'main')).toHaveAttribute('aria-label', /complete$/);
+    if ((await step(page, 'main').getAttribute('aria-current')) !== 'step') await step(page, 'main').click();
+    await expect(heading).toContainText('Main Deck');
+    if ((await all.getAttribute('aria-pressed')) !== 'true') await all.click();
+  }
+  if (c.manual)
+    await page.evaluate(() => {
+      history.scrollRestoration = 'manual';
+      Object.defineProperty(history, 'scrollRestoration', { get: () => 'manual', set: () => undefined });
+    });
+  await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+  await expect.poll(() => y(page)).toBe(500);
+  if (c.bar) for (const b of await page.locator('.bar button').all()) await b.focus();
+  await watch(page); // from the first opening on: an earlier close may prepare the jump
+  const deck = page.locator('.bar .deck');
+  const sheet = page.getByRole('dialog');
+  const seen: string[] = [`start ${await y(page)}`];
+  for (const how of [...c.before, 'Back'] as const) {
+    if (c.press === 'tool') await deck.click();
+    else {
+      const b = (await deck.boundingBox())!;
+      if (c.press === 'tap') await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    }
+    await expect(sheet.locator('.zone')).toHaveCount(6);
+    await page.waitForTimeout(c.wait ?? 0);
+    if (how === 'button') await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+    else if (how === 'Escape') await page.keyboard.press('Escape');
+    else await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(deck).toBeFocused();
+    seen.push(`${how} ${await y(page)}`);
+    await page.waitForTimeout(how === 'Back' ? 1500 : (c.wait ?? 0));
+  }
+  seen.push(`1.5 s later ${await y(page)}`);
+  const log = await stop(page);
+  console.log(`${width} | ${c.name} | ${seen.join(', ')}`);
+  for (const l of log) console.log(`${width} ${c.name[0]} |     ${l}`);
+}
+
+for (const [width, height] of [[320, 640], [390, 844]]) {
+  test.describe(`${width}`, () => {
+    for (const c of CASES.filter((x) => x.press !== 'tap')) test(c.name, ({ page }) => run(page, width, height, c));
+  });
+  test.describe(`${width} touch`, () => {
+    test.use({ hasTouch: true });
+    for (const c of CASES.filter((x) => x.press === 'tap')) test(c.name, ({ page }) => run(page, width, height, c));
+  });
+}
