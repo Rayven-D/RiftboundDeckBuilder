@@ -16,13 +16,14 @@ import {
   installFakeCamera,
   installHeldReader,
   installScanCounters,
+  installScanLog,
+  onlyChecks,
   pageNow,
   readerCalls,
   readerState,
   releaseReader,
   SAME_CARD,
   scanCounts,
-  onlyChecks,
   type FakeCard,
 } from './fake-camera';
 import { buildRealSeed } from './real-cards';
@@ -265,7 +266,10 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
   test('SCAN-112 (g) / SPEC-020 AC 70: a name-only card at t0 + 1 s: reads within 1 s, no picker and no two-note in the countdown, nor before 6 s after zero (SCAN-155 (d), 0.4.2, RJ Q58); then "Is this the right card?" with the two-note', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page, { confidence: 90 });
-    const t0 = await lock(page, A, `${A_ROW} x1`);
+    await installScanLog(page);
+    await lock(page, A, `${A_ROW} x1`);
+    // The app's own lock time (H-1744): `lock` sees the kept list from a 10 ms timer, which ran 43 ms late on a busy laptop.
+    const t0 = await page.evaluate(() => (window as unknown as { __scanLog: { t: number; m: string }[] }).__scanLog.find((e) => e.m === 'lock')!.t);
     await until(page, t0 + 1000);
     const ts = await show(page, NAME_ONLY);
     const picker = page.getByRole('dialog', { name: 'Is this the right card?' });
@@ -276,7 +280,7 @@ test.describe('SPEC-020 0.3.0 heat and lag (H-1561)', () => {
     // SCAN-155 (d) (0.4.2, RJ Q58 "Suggested is good"): the 6 s count from zero (t0 + 3 s; was: from the swap). The margin is as before.
     const end = t0 + 3000 + 6000;
     const openedAt = first(r.dialog, t0, (v) => v === 'picker')!.t;
-    // 50 ms of measuring error: the test samples the lock time (t0) outside the app's own clock (H-1611).
+    // 50 ms of measuring error: the picker is seen from a timer, and the app's clock is read just before the lock (H-1611).
     expect(openedAt).toBeGreaterThanOrEqual(end - 50);
     expect(openedAt).toBeLessThanOrEqual(end + 1000 + 500);
     const twoAt = cam.notesAt.filter((t, i) => cam.notes[i] === TWO_NOTE && t > t0 + 500);

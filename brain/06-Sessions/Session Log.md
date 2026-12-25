@@ -7,6 +7,13 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-24: PR #273 finished on the laptop
+- H-1690 and H-1730 PASS ([[Validation H-1690 H-1691 H-1712 H-1714 H-1716]], Retry 2): AC 61 168 of 168 with no wrong card or second count; camera-scan files 377 passed, 3 failed, 1 skipped; not slower than dev (the same reads per filter, picker at about 2.9 s, no locks, in 16 runs).
+- The 3 failures were tests, not the app. AC 76 twice: written before the low confidence picker (H-1710), and they fail on dev's scan files too (H-1743). AC 70: the test took the lock time 43 to 85 ms late (H-1744). The corrected tests passed 20 of 20; AC 54 and AC 116 12 of 12.
+- H-1734: `app.config.spec.ts` left route view transitions running for the next spec file. Full unit run on the merged code: 4137 of 4137 with two workers, on the second clean try; the first had WISH-095 at 163 ms (limit 150). It took 34 ms alone and 34 to 35 ms in two more full runs, with and without H-1734, so the machine was slow, not the code (H-1735).
+- Merged code (dev incl. PR #274 to #276): lint passes; build 599.99 kB of 600.
+- Filed H-1735 (two unit timing limits miss under load, pass alone). H-1657 and H-1660 stay open: their Accepts ask for `--repeat-each=10` alone, and only x4 was run twice.
+
 ## 2026-12-24: Board run 2026-12-23 (second part), parked at 08:00 (RJ moving to the laptop)
 - PR #273 (`loop/board-2026-12-23-flakes` into dev, RJ merges): H-1691, H-1712, H-1714, H-1716 done (PASS try 1, [[Validation H-1690 H-1691 H-1712 H-1714 H-1716]]). H-1690 failed try 1 on AC 113 only (a read reached the worker 10 to 40 ms after a lock: the guard ran before tesseract's canvas encode); fix H-1730 (bb4ecc2d) encodes first, then checks. Retry 1 INCOMPLETE, no failures: AC 113 12/12, AC 61 batch 1 84/84, unit 4078/4078, lint, build 599.99 kB; still to run AC 61 batch 2 and the camera-scan e2e files.
 - New from RJ (chat): Collection price sort (low to high, high to low) and a price range filter, H-1732 (spec) and H-1733 (build); RJ answered the four design questions (tile prices while sorting by price: yes; slider: yes; no-price cards: a 'no price info' toggle, not $0.00; one copy's price). Spec not started: the spec-writer cannot write outside this session's worktree (hook). Rows merged in from `loop/board-2026-12-23-price-sort` (pushed, no PR, nothing else on it).
