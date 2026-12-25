@@ -1,9 +1,11 @@
 ---
 tags: [loop, validation]
 item: H-1780
-updated: 2026-12-24
+updated: 2026-12-25
 ---
-# Validation H-1780 (spec only)
+# Validation H-1780
+
+Spec first (this part to Retry 3), then the build ("Build").
 
 **Verdict: FAIL** (three small spec gaps). Commit `eaeb10b4` (on `fc8caf73`) against `3b18aa3d`. Spec: [[Camera Card Scan]] 0.8.0.
 
@@ -70,3 +72,37 @@ updated: 2026-12-24
 - Earlier notes, fixed: the empty field (SCAN-172 (b)), the no-cover clause (AC 180), the line after the answer (AC 192).
 - Pre-check: PASS, 0 fail (WARNs as before). Build, unit and browser tests: SKIPPED (spec only).
 - Note: AC 191 does not check that the dialog stays closed after the reload.
+
+## Build
+
+**Verdict: FAIL**, on two missing test results. No fault was found in the code or the spec. Commit `0d64343f`, base `788e5475`, 2026-12-25. Read only: the validator ran no build, unit or browser test.
+
+### Checks
+- Pre-check: PASS, 0 fail (WARN: no board row here). ESLint on the changed files: `src` clean; 2 errors in e2e files on lines this change did not touch (`npm run lint` does not cover `e2e`).
+- Traceability by script: all 109 MUST IDs of SPEC-020 and ACs 177 to 196 have a titled test. The new tests were read against their ACs: they assert what the ACs say.
+- GitHub run 51737740358 (commit `58576848`, the same code), logs opened, reused: extra-h1780 67 passed and 6 skipped (AC 189's measurement), strip 91, stack 25 (one is its expected failure at 3 s a read), h1229 103, left 41, heat 21, foil 15, the other camera files green, sign-out 2, AC 85 20 of 20, ACs 109 and 110 80 of 80, lint, types and build green. Unit 4180 of 4181.
+- This PC, reused: low-confidence-h1710 and misread-h1607, 4 of 4.
+- AC 189: every figure in the spec matches the two logs (72 swaps for 2 = 35 + 37, 6 of them rough on a stand; 48 and 48; shadow 11 / 0 / 5; 1 in 22 s for the first run of 3).
+- Constants (`extraCopyMs` 2000, `extraCopiesMax` 3, `resetTiles` 2) agree in the code, SCAN-100 and API Contracts. TCGplayer Prices reread: nothing to change beyond the pin.
+- RJ's part (Q68 to Q76) is kept apart from default, proposed in the Summary, section T, the Source column, the AC headers and Open question 51.
+
+### Failures
+1. **AC 61 wrong-card batches (L-027).** Expected: `AC61_ALL=1`, `camera-scan-left -g "AC 61" --repeat-each=4`, twice, 168 runs. Actual: the log holds each of the 21 tests once (21 passed). The decider and the loop changed, so the batches are due.
+2. **Unit run (V-008, L-002).** Expected: green, or green on a rerun. Actual: `decks-import-save.spec.ts` DECK-098 failed in both GitHub runs of this branch (`519ab938`, `0d64343f`). This change does not touch it, and it passed on three branches without the fix, so it is a timing fault; its fix `021c8543` is not on this branch.
+
+### What was looked at hardest
+- **Never without an answer:** only Add and Discard change the list. Escape, the backdrop and Back leave the dialog open (Back puts its history entry back at once, so a second quick Back can't reach the scanner either). The kept list is not saved meanwhile, so a reload brings the 3 copies back, as stated.
+- **Movement and blur:** seen on every sharp look, in the countdown too, also while SCAN-150's limit makes the reads wait. Soft frames are skipped, and the sharp pictures on both sides are compared. No copy is added on a soft frame.
+- **99:** timer, pause at exactly 99 and the dialog's top are right, foil rows included.
+- **Foil and Undo:** each copy is followed by its row; Undo never goes below the count before the Add.
+- **Focus, live region, 320 wide:** covered by passing tests; no screenshot was judged.
+- **Back after a sign-out in another tab with the dialog open:** one press can do nothing. Two dialogs close at once and `dialog-history.ts` takes only the top one's history entry off. No requirement forbids it, nothing is lost, and any two stacked dialogs closed together do the same on `dev`. Not a failure.
+- **Known limits:** Undo by counts, a reload losing a restored row, and a passing shadow are stated correctly.
+
+### Notes
+- low-confidence-h1710 (AC 170 at 390) fails on GitHub on two other branches too, in the same way (0.9 to 1.5 s against 2.5 s). It passed here on the PC.
+- No test swaps **different** cards back to back with a shaking phone and the real 2 s: AC 61's swaps hold the timer off, AC 184 lays one card with a still phone.
+- Open question 51 does not name the newer defaults: the two-row rule of SCAN-168 (a), Undo by counts, the dialog closing with the scanner, and a camera error under it. Its heading covers them in general.
+- AC 189 does not say that SCAN-150's limit on moves was lifted for the measurement.
+- API Contracts goes from 1.103 to 1.105; 1.104 is on another branch.
+- The build warns that the initial bundle is 4 bytes over its 600 kB budget.
