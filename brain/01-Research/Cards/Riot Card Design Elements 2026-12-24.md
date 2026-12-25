@@ -63,6 +63,9 @@ Asked which runes the filters and card details should use: "The simple ones" (th
 On the tags: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable".
 On the new shades: "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change". **So card text uses the
 round runes too, and the rainbow has one version** ([[Brief H-1791 Card Symbols]]).
+On the final page, asked "Go with this look and my four picks?": "Everything looks great. Let's fix the spacing for the energy costs tho as they
+look a little misaligned with the number inside and with the rest of the icons". **So: the card's own colors for runes and rainbow, tags may go
+live before Riot answers, tag letters in normal case, Deck stats unchanged** (the orchestrator's reading).
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.

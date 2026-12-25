@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1790
-status: shades settled (RJ 2026-12-24); one question left, the letter style
+status: look approved by RJ 2026-12-24; H-1795 (specs) goes first
 updated: 2026-12-24
 ---
 # Brief H-1790: Keyword tags
@@ -64,6 +64,7 @@ Color comes from `keywordId` (already lower-case, value removed). **A keyword th
 ## 4. Accessibility
 - Tags stay text: not focusable, no role, no tooltip. A screen reader reads the keyword, then its reminder, as today. The color group is not announced.
 - Forced colors: the tag becomes a bordered box.
+- The text sits in the vertical middle of its tag, by the height of the capital letters: the `.tag` rule under "Alignment" in [[Brief H-1791 Card Symbols]].
 - Motion: none, so nothing changes under reduced motion.
 - 200% text at 390 px: the slant and side padding grow with the text. Nothing is cut and the page does not scroll sideways.
 
@@ -77,9 +78,9 @@ Color comes from `keywordId` (already lower-case, value removed). **A keyword th
 - [ ] Every host in section 1 shows the same tag. The Keywords filter looks as before.
 - [ ] Measured tag text is at least 4.5:1 in both themes.
 - [ ] Forced colors: every tag has a border and readable text.
-- [ ] 390 px at 200% text: a long tag wraps inside its shape; no sideways page scroll.
+- [ ] 390 px at 200% text: every tag stays in one piece and fits; no sideways page scroll.
 - [ ] Tags are not in the Tab order, and the reading order is unchanged.
 
 ## 7. Questions for RJ
 1. ~~Are the new, darker shades right?~~ Answered 2026-12-24: white text always, the same color in both themes. The orchestrator reads this as these four shades.
-2. **Letter style?** (a) app font, normal case (recommended, easier to read); (b) capitals, closer to the card.
+2. ~~Letter style?~~ Answered 2026-12-24: the app's font, normal case. The orchestrator asked "Go with this look and my four picks?" RJ, relayed, verbatim: "Everything looks great. Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons".
