@@ -140,7 +140,18 @@ Validator, 2026-12-24, at `0b82cf2a` (code as `bfe1e0b8`). **H-1790, H-1791, H-1
 - P1, from validator, owner builder: **Runes inside a tag as high as the circle beside them (SYM-026).** Accept: a test on the real art file fails if any of the 16 drawings has more than 1% of its box height empty above or below; Order, Body and Fury pass it; tags with them still fit at 390 and 200% text. If RJ prefers the smaller runes, `spec-writer` adds that exception to SYM-026, A17 and Brief H-1791 section 6 instead, and the test names the three.
 
 ## After Retry 1 (author, 2026-12-24)
-The boxes of Fury, Body and Order in `symbol-art.ts` now fit their visible edges, so inside a tag they are as high as the circle beside them. The drawings themselves are unchanged. New `symbol-art.spec.ts` checks all 16 real drawings; by the same calculation outside the test, only those three failed before and all pass now. **Not run yet:** the test itself, the type check, lint.
+The boxes of Fury, Body and Order in `symbol-art.ts` now fit their visible edges, so inside a tag they are as high as the circle beside them. The drawings themselves are unchanged. New `symbol-art.spec.ts` checks all 16 real drawings; by the same calculation outside the test, only those three failed before and all pass now. At `7b5e348d` on GitHub (run 51731694246): lint and build clean, 580.00 kB; unit 4,337 of 4,337, the 16 new ones included; `card-symbols-h1792` 14 of 14.
 
 - At 14 px text a Fury rune inside a tag is 1.0 px wider than before, Body 3.4, Order 4.9; double at 200%. No tag has more than two of them (Ambessa, Respected and Feared; Gangplank, Naval).
 - The page RJ approved ("Looks great! Let's get it started") showed only Fury inside a tag, 0.9 px short. RJ hasn't seen Body or Order in one, in either size.
+
+Drawn heights with the real icons inside a tag, measured in the browser at 390 wide (laptop, development build of `7b5e348d`; before = `cfc87f5b`):
+
+| | 100%: before | 100%: now | 200%: before | 200%: now |
+|---|---|---|---|---|
+| Energy circle | 15.16 px | 15.16 | 30.31 | 30.31 |
+| Order | 11.45 | 15.15 | 22.90 | 30.31 |
+| Body | 12.40 | 15.15 | 24.80 | 30.31 |
+| Fury | 14.26 | 15.14 | 28.52 | 30.30 |
+
+All share the circle's middle line. The longest tag (Ambessa, Respected and Feared) is 295.6 px wide at 200% text in a dialog of 380; nothing scrolls sideways. RJ is being shown before and after pictures, with the question whether the runes should be this high; no answer yet.
