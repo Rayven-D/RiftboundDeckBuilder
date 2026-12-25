@@ -132,6 +132,7 @@ import { PriceChip } from '../../shared/prices/price-chip';
 import { PriceAttribution } from '../../shared/prices/card-price';
 import { type DeckStep, deckChipName, deckChipText, deckTotalOnly, deckTotals, nextStep, noPriceText } from '../../shared/prices/prices';
 import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
+import { catalogId } from '../../core/decks/printing-of';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
 
@@ -322,7 +323,8 @@ export class DeckDetail {
       const t = deckTotalOnly(doc, need, def);
       return { cycles: false, text: deckChipText('deck', t), label: deckChipName('deck', t, false), tooltip: noPriceText(t.noPrice) || null, reserve: [] as string[] };
     }
-    const totals = deckTotals(doc, holdings, def);
+    const catalog = d.catalog;
+    const totals = deckTotals(doc, holdings, def, (k, id) => catalogId(catalog, k, id));
     const step = this.deckStep();
     const t = totals[step];
     // Brief H-1511 §3.1: the other two texts are reserved, so the row never shifts.

@@ -6,7 +6,7 @@ import type { BrowserStores } from '../storage/browser-stores';
 import { cryptoRandomInt } from '../../shared/storage/tag-id';
 import { injectNotices, openAfterCommitNotice } from '../../shared/notice/notice-snack-bar';
 import { noticeOptions } from '../../shared/sync/notice';
-import { CardData } from '../cards/card-data';
+import { CardData, type CatalogResult } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
 import { CopiesLedger, NONE, applyMoves, autoFill, deckPlace, excludingTags, folderOrder, folderPlace, lockedDecks, planUndo, pushMove, samePlace, takeOrder } from './copies';
 import { placeMarksStored } from './place-marks';
@@ -254,6 +254,8 @@ export class Copies {
   async input(stores: BrowserStores = this.app.stores): Promise<PlacesInput | null> {
     const s = stores;
     try {
+      // The card data first: it can take a while, and what is read here is saved again.
+      const result = await this.cardData.loadCatalog().catch(() => null);
       const [collection, tags, decks, folders, locks] = await Promise.all([
         s.collection.load(),
         s.tags.load(),
@@ -261,7 +263,6 @@ export class Copies {
         s.folders.load(),
         s.locks.load(),
       ]);
-      const result = await this.cardData.loadCatalog().catch(() => null);
       return {
         collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },
         tags: tags ?? EMPTY_TAGS,
@@ -422,13 +423,15 @@ export class Copies {
    * (COPY-026); `'refused'` outside 0…maximum. A write that fails puts back what it had written and rethrows.
    */
   async setMark(cardKey: CardKey, ck: CopyKey, scope: MarkScope, mark: MarkName, n: number, match: boolean): Promise<MarkCount | 'unavailable' | 'refused'> {
-    const input = await this.input();
-    if (!input) return 'unavailable';
-    const plan = planSetMark(input, cardKey, ck, scope, mark, n, match, this.now());
-    if (plan === 'refused') return plan;
-    if (!plan) return markCount(input, cardKey, ck, scope, mark);
-    const s = this.app.stores;
-    await this.whileHeld(async () => {
+    let written = false as boolean;
+    // Read inside: `whileHeld` can wait for a migration or repair, which writes the same records.
+    const count = await this.whileHeld<MarkCount | 'unavailable' | 'refused'>(async () => {
+      const input = await this.input();
+      if (!input) return 'unavailable';
+      const plan = planSetMark(input, cardKey, ck, scope, mark, n, match, this.now());
+      if (plan === 'refused') return plan;
+      if (!plan) return markCount(input, cardKey, ck, scope, mark);
+      const s = this.app.stores;
       const before = new Map(input.decks.map((d) => [d.id, d] as const));
       const done: UserDeck[] = [];
       let foldersSaved = false;
@@ -447,9 +450,11 @@ export class Copies {
         if (foldersSaved) await s.folders.save(input.folders).catch(() => undefined);
         throw e;
       }
+      written = true;
+      return { count: plan.after, max: plan.max };
     });
-    this.changed.next();
-    return { count: plan.after, max: plan.max };
+    if (written) this.changed.next();
+    return count;
   }
 
   /** The folders record to change (an empty one before the first folder, COPY-100). Throws when unreadable (COPY-026). */
@@ -807,32 +812,32 @@ export class Copies {
 
   private async settleOnce(): Promise<void> {
     const s = this.app.stores;
-    let folders: StoredFolders | null;
-    let decks: UserDeck[];
-    let locks: StoredDeckLocks | null;
-    let rawLocks: unknown;
-    let collection;
-    let tags;
-    try {
-      // COPY-095: unreadable or newer data stops the migration and the repair; nothing is written.
-      [collection, tags, decks, folders, locks, rawLocks] = await Promise.all([
+    // COPY-095: unreadable or newer data stops the migration and the repair (null); nothing is written.
+    const read = () =>
+      Promise.all([
         s.collection.load(),
         s.tags.load(),
         s.decks.list(),
         s.folders.load(),
         s.locks.load(),
         s.raw.locks.loadRaw(),
-      ]);
-    } catch {
-      return;
-    }
-    if (!folders?.copiesMigratedAt) {
-      if (!collection && decks.length === 0) return; // nothing to migrate yet
+      ]).catch(() => null);
+    let stored = await read();
+    if (!stored) return;
+    let catalog: CatalogResult | null = null;
+    if (!stored[3]?.copiesMigratedAt) {
+      if (!stored[0] && stored[2].length === 0) return; // nothing to migrate yet
       // A signed-in device migrates only after it has pulled once, so a migration another device already wrote
       // (`copiesMigratedAt` in the cloud) is seen first (COPY-090).
       const log = await s.log.load().catch(() => null);
       if (log?.uid && log.lastSyncAt === null) return;
-      const catalog = await this.cardData.loadCatalog().catch(() => null);
+      catalog = await this.cardData.loadCatalog().catch(() => null);
+      stored = await read(); // the card data can take a while, and what is read here is saved again
+      if (!stored) return;
+    }
+    const [collection, tags, decks, folders, locks, rawLocks] = stored;
+    if (!folders?.copiesMigratedAt) {
+      if (!collection && decks.length === 0) return;
       const now = this.now();
       const m = migrateToCopies({
         collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },

@@ -1,10 +1,12 @@
-import { Injectable, InjectionToken, inject, isDevMode } from '@angular/core';
+import { Injectable, InjectionToken, Injector, inject, isDevMode } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { BanListFile, CollectionCatalogView } from '../decks';
 import type { FormatsFile, LegalityData } from '../legality/types';
 import { AppStores } from '../storage/app-stores';
+import { SignInGate } from '../sync/sign-in-gate';
 import { isTestCollection, testEntries } from '../../shared/collection/test-data';
 import { catalogFromSnapshot, type CardSnapshotFile } from './card-snapshot';
+import type { CatalogStandIns } from './catalog-stand-ins';
 
 export type CatalogResult = { status: 'ok'; catalog: CollectionCatalogView } | { status: 'error' };
 
@@ -37,6 +39,10 @@ export const DEV_SAMPLE_DECKS_KEY = 'rift.dev.sampleDecks';
 export class CardData {
   private readonly app = inject(AppStores);
   private readonly snapshot = inject(CARD_SNAPSHOT);
+  private readonly gate = inject(SignInGate);
+  private readonly injector = inject(Injector);
+  /** H-1764: the stand-in list's side, loaded for a signed-in user only (PRICE-145), in its own chunk. */
+  private standIns: Promise<CatalogStandIns | null> | null = null;
   /** The generated test catalog (SPEC-013 TEST-024), for the entry count in `source`. */
   private catalog: Promise<CatalogResult> | null = null;
   /** The snapshot catalog, cached on its own so switching to or from test data never reloads it. */
@@ -80,14 +86,38 @@ export class CardData {
   /**
    * The card snapshot catalog (ADR-0013), never the generated test catalog: imports resolve against the real card data,
    * so a Replace import over test data writes the real `catalogVersion` and ends the test state (SPEC-013 TEST-033,
-   * AC 12). An error when the chunk fails to load or the snapshot holds no cards.
+   * AC 12). An error when the chunk fails to load or the snapshot holds no cards. For a signed-in user it holds the
+   * stand-ins of the list this browser has (SPEC-001 CARD-080, H-1764); with no list it is the snapshot catalog itself.
    */
-  loadSnapshotCatalog(): Promise<CatalogResult> {
+  async loadSnapshotCatalog(): Promise<CatalogResult> {
     this.snapshotCatalog ??= this.readSnapshot().catch((): CatalogResult => {
       this.snapshotFailed = true;
       return { status: 'error' };
     });
-    return this.snapshotCatalog;
+    const loading = this.gate.state() === 'signed-out' ? null : this.loadStandIns();
+    const result = await this.snapshotCatalog;
+    const standIns = await loading;
+    if (result.status !== 'ok' || !standIns) return result;
+    const catalog = standIns.apply(result.catalog);
+    return catalog === result.catalog ? result : { status: 'ok', catalog };
+  }
+
+  /** Null when the chunk fails to load: Riot printings only, no error (CARD-092); the next load tries again. */
+  private loadStandIns(): Promise<CatalogStandIns | null> {
+    this.standIns ??= import('./catalog-stand-ins')
+      .then((m) => {
+        const standIns = this.injector.get(m.CatalogStandIns);
+        // A newer list gave other printings: pages showing the snapshot catalog read it again.
+        standIns.changed.subscribe(() => {
+          if (this.known === 'snapshot') this.sourceChanged.next();
+        });
+        return standIns;
+      })
+      .catch(() => {
+        this.standIns = null;
+        return null;
+      });
+    return this.standIns;
   }
 
   reload(): Promise<CatalogResult> {

@@ -248,7 +248,7 @@ export class TradeDetailPage {
       return {
         line,
         name: this.cards.name(line.cardKey),
-        printing: this.cards.printing(line.copyKey),
+        printing: this.cards.printing(line.copyKey, line.cardKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
         available,
         short: isShort,

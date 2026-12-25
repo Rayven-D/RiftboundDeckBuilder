@@ -188,6 +188,9 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
     if (standInsSkipped === undefined) {
       try {
         const { stats, ...list } = buildStandIns(groups, snapshot.printings, snapshot.sets, storedList);
+        // H-1772: a list the next run couldn't use (a product without its id) is a fault too, and never reaches Firestore.
+        const check = readStandInList({ schemaVersion: STAND_IN_SCHEMA_VERSION, ...list });
+        if ('unusable' in check) throw new Error(check.unusable);
         standInStats = stats;
         standIns = {
           schemaVersion: STAND_IN_SCHEMA_VERSION,

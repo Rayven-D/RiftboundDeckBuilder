@@ -450,8 +450,8 @@ export function pickSearchItems(
 ): SearchItem[] {
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
-    const printing = r.copyKey === 'u' ? undefined : catalog?.printings[r.copyKey];
-    return { id: pickId(r), card, printings: printing ? [printing] : [] };
+    const p = catalog?.printings[r.copyKey]; // none for `u`
+    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] }; // CARD-088 (4): never another card's
   });
 }
 

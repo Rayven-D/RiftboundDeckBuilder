@@ -62,7 +62,8 @@ import { preparedFromList } from '../../shared/import/add-list';
 import { Chime } from '../../shared/scan/scan-signals';
 import { accountLeft, clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
 import type { ScanScreen, ScanScreenData, ScanScreenResult } from '../../shared/scan/scan-screen';
-import type { CollectionCatalogView } from '../../core/decks/types';
+import { catalogId, copiesOfPrinting, printingOf } from '../../core/decks/printing-of';
+import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { takeDialogReopen } from '../../shared/dialog-history';
@@ -94,6 +95,7 @@ import {
   baseEntryId,
   copiesText,
   markedLabel,
+  tagTargetOf,
   tileHasMark,
 } from '../../shared/collection/collection-view';
 import {
@@ -468,10 +470,10 @@ export class CollectionPage {
     const v = loaded.view;
     return {
       host: 'collection',
-      items: searchItems(v, loaded.ownership.catalog.printings),
+      items: searchItems(v, loaded.ownership.catalog),
       sets: loaded.ownership.catalog.sets,
       banStatus: v.banUnknown ? null : (key) => v.cards.get(key)?.ban.status ?? 'unknown',
-      // SEARCH-036 (d): Your tags; an entry's id is its own tag target (`p:<printingId>`, `u:<cardKey>`).
+      // SEARCH-036 (d): Your tags; an entry's own tag target (`p:<printingId>`, `u:<cardKey>`).
       tags: loaded.ownership.tags,
     };
   });
@@ -530,8 +532,14 @@ export class CollectionPage {
     const v = this.view();
     if (!v || !this.prices.shown()) return null;
     const doc = this.prices.doc();
+    const catalog = this.loaded()?.ownership.catalog;
+    const id = (t: { cardKey: string; printingId: string | null }) =>
+      catalog && t.printingId ? catalogId(catalog, t.cardKey, t.printingId) : t.printingId; // CARD-087 (d)
     return new Map(
-      v.tiles.map((t) => [t.entryId, tilePrice(doc, t, v.cards.get(t.cardKey)?.card.defaultPrintingId)]),
+      v.tiles.map((t) => [
+        t.entryId,
+        tilePrice(doc, { kind: t.kind, printingId: id(t), mark: t.mark }, v.cards.get(t.cardKey)?.card.defaultPrintingId),
+      ]),
     );
   });
   private centsOf(entryId: string): number | null {
@@ -549,15 +557,16 @@ export class CollectionPage {
     const loaded = this.loaded();
     if (!loaded || !this.prices.shown()) return null;
     const doc = this.prices.doc();
-    const cards = loaded.ownership.catalog.cards;
-    const def = (k: string) => cards[k]?.defaultPrintingId;
+    const catalog = loaded.ownership.catalog;
+    const def = (k: string) => catalog.cards[k]?.defaultPrintingId;
+    const idOf = (k: string, id: string) => catalogId(catalog, k, id);
     const places = this.places();
     const memo = new Map<string, Total>();
     return (sel) => {
       if (!places && sel.kind !== 'master') return null;
       const key = placeParam(sel) ?? 'master';
       let t = memo.get(key);
-      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def) : collectionTotal(doc, loaded.ownership.collection.cards, def)));
+      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def, idOf) : collectionTotal(doc, loaded.ownership.collection.cards, def, idOf)));
       return t;
     };
   });
@@ -612,14 +621,14 @@ export class CollectionPage {
     if (!loaded) return null;
     // H-1514: a printing's label, whichever of its tiles (unmarked or a mark tile) is there.
     const labels = new Map<string, string>();
-    for (const t of loaded.view.tiles) if (!labels.has(baseEntryId(t.entryId))) labels.set(baseEntryId(t.entryId), t.printingLabel);
+    for (const t of loaded.view.tiles) labels.set(`${t.cardKey}|${copyKeyOf(t.entryId)}`, t.printingLabel);
     const locked = new Set(Object.entries(loaded.places.byDeck).filter(([, d]) => d.locked).map(([id]) => id));
     return {
       folders: loaded.folders ?? [],
       decks: loaded.decks,
       locked,
       tags: loaded.ownership.tags,
-      printingLabel: (cardKey, ck) => labels.get(ck === 'u' ? `u:${cardKey}` : `p:${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
+      printingLabel: (cardKey, ck) => labels.get(`${cardKey}|${ck}`) ?? (ck === 'u' ? 'Printing not specified' : ck),
     };
   });
   /**
@@ -1577,7 +1586,7 @@ export class CollectionPage {
     const data: BulkTagsDialogData = {
       tags: computed(() => this.tagState() ?? EMPTY_TAGS),
       // COLL-137 (g): a mark tile's tags are its printing's; one target per printing.
-      targets: [...new Set(tiles.map((t) => baseEntryId(t.entryId) as TagTarget))],
+      targets: [...new Set(tiles.map((t) => tagTargetOf(t.entryId)))],
       copies: tiles.reduce((s, t) => s + t.count, 0),
       apply: (mode, pick) => this.applyBulkTags(data.targets, mode, pick),
     };
@@ -1791,7 +1800,7 @@ export class CollectionPage {
     if (shown.base !== base) shown.base = '';
     return this.markControl(entryId, 'promo', (p, cardKey, ck) => {
       const marks = this.loaded()?.ownership.collection?.cards[cardKey]?.marks?.[ck];
-      if (hasPromoVersion(p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
+      if (hasPromoVersion(p.aliasOf ?? p.printingId, this.standIns.promo()) || marks?.p || marks?.fp) shown.base = base;
       return shown.base === base;
     });
   }
@@ -1805,14 +1814,14 @@ export class CollectionPage {
   private markControl(
     entryId: string,
     mark: MarkName,
-    offered: (p: { printingId: string; variant: { kind: string } }, cardKey: string, ck: string) => boolean,
+    offered: (p: Printing, cardKey: string, ck: string) => boolean,
   ): MarkControl | null {
     const loaded = this.loaded();
     const tile = this.printingTile(entryId);
     if (!loaded || !tile || loaded.folders === null || this.phase() !== 'ready') return null;
     const catalog = loaded.ownership.catalog;
     const ck = copyKeyOf(entryId);
-    const printing = catalog.printings[ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck];
+    const printing = printingOf(catalog, tile.cardKey, ck === 'u' ? (catalog.cards[tile.cardKey]?.defaultPrintingId ?? '') : ck);
     if (!printing || !offered(printing, tile.cardKey, ck)) return null;
     const held = this.copies.heldDecks();
     const readOnly = (id: string) => held.some((d) => d.id === id) || (loaded.decks.find((d) => d.id === id)?.schemaVersion as number) > 1;
@@ -2200,7 +2209,7 @@ export class CollectionPage {
       ownedCopies: (printingId) => {
         const p = catalog.printings[printingId];
         const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
-        return Math.max(0, Math.trunc(card?.byPrinting[printingId] ?? 0));
+        return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
       },
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
     };
@@ -2242,7 +2251,8 @@ export class CollectionPage {
       chime,
       loadCatalog: async () => {
         const c = await this.cardData.loadSnapshotCatalog();
-        return c.status === 'ok' ? c.catalog : null;
+        // Riot printings only until the scanner knows stand-ins (SPEC-020).
+        return c.status === 'ok' ? (c.catalog.riot ?? c.catalog) : null;
       },
       review: (list, catalog, rows) => this.reviewScan(list, catalog, rows),
     };

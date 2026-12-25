@@ -120,7 +120,8 @@ describe('Variant ribbon (COLL-135)', () => {
     expect(seen['alt-art']).toBe('AA|ribbon ribbon--aa|true');
     expect(seen['overnumbered']).toBe('ON|ribbon ribbon--on|true');
     expect(seen['signature']).toBe('SIG|ribbon ribbon--sig|true'); // RJ 2026-12-09: signature is "SIG", purple
-    for (const k of ['showcase', 'promo', 'base', 'unknown', 'null']) expect(seen[k]).toBeNull();
+    expect(seen['promo']).toBe('PROMO|ribbon ribbon--promo|true'); // COLL-135 (m) (7) (v0.50): a promo stand-in
+    for (const k of ['showcase', 'base', 'unknown', 'null']) expect(seen[k]).toBeNull();
   });
 
   it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), right edge 4 px in, bottom 28 px (32 px above a badge; 30 / 34 px at 40rem and below), lifted with the badge, token pairs, forced-colours text kept', () => {
