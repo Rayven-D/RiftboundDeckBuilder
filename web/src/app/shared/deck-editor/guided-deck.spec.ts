@@ -481,7 +481,8 @@ describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
     for (let seed = 101; seed <= 106; seed++) {
       const rnd = random(seed);
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)];
-      const legend = pick(LEGENDS);
+      // Every other round has a Legend with two Signature cards or more: with one, the copy limit always comes first.
+      const legend = pick(seed % 2 ? LEGENDS : LEGENDS.filter((l) => fitting('main', l).filter((k) => card(k).isSignature).length > 1));
       let d = withLegend(legend);
       const pools = { main: fitting('main', legend), sideboard: fitting('sideboard', legend), battlefields: fitting('battlefields', legend) };
       // Few cards, so the copy, Signature and zone limits are all met; the champion comes late, or not at all.
@@ -490,7 +491,7 @@ describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
       for (let i = 0; i < 260; i++) {
         if (i === 130 && seed % 2) d = setChampion(G, d, card(championOf(legend)));
         const zone = pick(['main', 'main', 'main', 'sideboard', 'battlefields'] as const);
-        const k = zone === 'battlefields' ? pick(pools.battlefields) : pick(few);
+        const k = zone === 'battlefields' ? pick(pools.battlefields) : signature.length > 0 && rnd() < 0.2 ? pick(signature) : pick(few);
         const forced = addToZone(d, card(k), zone).deck;
         const refused = errors(forced).length > 0;
         const blocked = addBlock(G, d, k, zone) !== null;
