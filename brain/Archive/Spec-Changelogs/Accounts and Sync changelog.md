@@ -7,6 +7,9 @@ superseded_by: "[[Accounts and Sync]]"
 ---
 # Accounts and Sync changelog
 
+## Moved 2026-12-25 (with 0.46)
+- 0.43 (H-1544 (c), (d), 2026-12-15; text only, to the build; *default, proposed*, no RJ words): SYNC-187 (b) says the switch writes at once, not debounced; SYNC-012, SYNC-112 and the `AccountDoc` interface name `showPrices`; the 0.39 line's "section R" now says "now section S, see 0.42" (nit). No rule changed; new Open question 41; AC 132 and section S keep their numbers. Pins SPEC-003 0.36, SPEC-006 0.39, SPEC-021 0.2.1. Builder: none.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-010 0.44)
 > Read this first. Full detail below only if needed.
