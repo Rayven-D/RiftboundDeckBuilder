@@ -13,11 +13,11 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 |---|---|---|---|---|
 | SPEC-001 | [[Card Data Model]] | 0.10.0 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
-| SPEC-003 | [[Collection Import]] | 0.41 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
+| SPEC-003 | [[Collection Import]] | 0.42 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.2 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.49 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.40 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
-| SPEC-007 | [[My Collection]] | 0.50 | review | [[Physical Copies Across Decks]], [[Collection]] |
+| SPEC-007 | [[My Collection]] | 0.51 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.44 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |

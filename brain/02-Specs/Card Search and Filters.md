@@ -4,7 +4,7 @@ id: SPEC-014
 version: 0.8.3
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-007, SPEC-008, SPEC-015]
-pins: "SPEC-001 0.10.0, SPEC-002 0.8.12, SPEC-003 0.41, SPEC-007 0.50, SPEC-015 0.12"
+pins: "SPEC-001 0.10.0, SPEC-002 0.8.12, SPEC-003 0.42, SPEC-007 0.51, SPEC-015 0.12"
 consumers: [SPEC-003, SPEC-006, SPEC-007, SPEC-016, SPEC-019]
 research: ["[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Card Keywords]]", "[[Sets]]", "[[Format Catalog]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0005 MVP Product Defaults]]"]

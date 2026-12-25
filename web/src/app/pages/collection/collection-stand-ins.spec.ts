@@ -179,7 +179,7 @@ describe('CollectionPage: two owned cards under one stored id (CARD-087 (d))', (
     });
   const title = (t: Awaited<ReturnType<typeof bothOwned>>) => t.q('#card-dialog-title')!.textContent!;
 
-  it('CARD-087 (d), COLL-001: each card has its own tile, price and details; every other tile id is as before', async () => {
+  it('CARD-087 (d), COLL-001 / AC 109: each card has its own tile, price and details; every other tile id is as before', async () => {
     const t = await bothOwned();
     expect(t.tiles().sort()).toEqual([`p:${P}`, J, A].sort());
     const text = (entry: string) => t.page().querySelector(`[data-entry="${entry}"]`)!.closest('app-collection-tile')!.textContent!;
@@ -212,7 +212,7 @@ describe('CollectionPage: two owned cards under one stored id (CARD-087 (d))', (
     expect(cards['ion arc'].byPrinting).toEqual({ [P]: 1 });
   });
 
-  it('CARD-087 (d), COLL-137: a foil tile keeps its own card, and its stored key and tag target stay the raw id', async () => {
+  it('CARD-087 (d), COLL-137 / AC 109: a foil tile keeps its own card, and its stored key and tag target stay the raw id', async () => {
     const t = await bothOwned({ quantity: 2, byPrinting: { [id]: 2 }, marks: { [id]: { f: 1 } } });
     expect(t.tiles().sort()).toEqual([`p:${P}`, J, A, `${A}~f`].sort());
     await t.open(`${A}~f`);

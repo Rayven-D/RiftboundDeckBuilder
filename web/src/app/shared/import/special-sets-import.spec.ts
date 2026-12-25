@@ -79,7 +79,7 @@ describe('SPEC-003 IMP-049, IMP-055: Replace keeps the ids held for the same pri
   const after = (held: CollectionCard, file: CollectionCard, catalog: CollectionCatalogView | null = LATER) =>
     replaceCollection(imported(FURY, file), AT, stored(FURY, held), catalog).cards[FURY];
 
-  it('IMP-055: 2 copies under SFD-R01 stay there; more than are held go under Riot’s id; fewer leave the held id', () => {
+  it('IMP-055 / AC 85: 2 copies under SFD-R01 stay there; more than are held go under Riot’s id; fewer leave the held id', () => {
     const held = { quantity: 4, byPrinting: { [R01]: 2, [RUNE]: 2 } };
     expect(after(held, { quantity: 4, byPrinting: { [NEW]: 2, [RUNE]: 2 } })).toEqual(held);
     expect(after(held, { quantity: 5, byPrinting: { [NEW]: 3, [RUNE]: 2 } })).toEqual({ quantity: 5, byPrinting: { [R01]: 2, [NEW]: 1, [RUNE]: 2 } });
@@ -94,7 +94,7 @@ describe('SPEC-003 IMP-049, IMP-055: Replace keeps the ids held for the same pri
     expect(after({ quantity: 2, byPrinting: { [R01]: 2 } }, file, REAL)).toEqual(file);
   });
 
-  it('IMP-083 (f): the marks are the file’s, on the ids that had them where they fit; none is kept from before', () => {
+  it('IMP-083 (f) / AC 85: the marks are the file’s, on the ids that had them where they fit; none is kept from before', () => {
     const held = { quantity: 3, byPrinting: { [NEW]: 1, [R01]: 2 }, marks: { [R01]: { f: 1, p: 1 } } };
     expect(after(held, { quantity: 3, byPrinting: { [NEW]: 3 }, marks: { [NEW]: { f: 1 } } })).toEqual({ quantity: 3, byPrinting: { [NEW]: 1, [R01]: 2 }, marks: { [R01]: { f: 1 } } });
     expect(after(held, { quantity: 4, byPrinting: { [NEW]: 3 }, marks: { [NEW]: { f: 3 }, u: { p: 1 } } })).toEqual({
