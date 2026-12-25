@@ -199,6 +199,10 @@ Check at 1440 and 390, light and dark.
 - [ ] An unknown token such as `[Q]` shows as `[Q]`.
 
 ## 10. Questions for RJ
+**Orchestrator's pick, 2026-12-24 (*default, proposed* until RJ answers): keep the card's own colors** for all six discs, option (b), and for the rainbow rune. Reasons: RJ's "None of the colors for these icons should change" and "perfect 1:1 copies". This differs from the recommendation below and from the colors in section 7, which follow RJ's answer.
+- **Weaker contrast, accepted with this pick:** the white symbol is 2.05 on Order's disc and 2.99 on Body's. On white, the rainbow's yellow is 1.79 and its green 2.99; on the dark dialog, its blue is 2.70.
+- The name always goes with the icon: visible in filters and Card facts, **a hidden word only** in card text. So in card text, someone who sees poorly but uses no screen reader has just the icon.
+
 1. **Which colors for the rune discs?**
    - (a) **Recommended:** printed colors, but darker gold for Order and darker orange for Body, so the white symbol is readable. The same in both themes.
    - (b) Printed colors for all six, as on the sample, the same in both themes. Closest to the card, but Order's symbol is faint (2.05), Body's slightly (2.99). The name beside it carries the meaning.
