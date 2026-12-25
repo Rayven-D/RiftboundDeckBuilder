@@ -550,3 +550,23 @@ test.describe('AC 89 (375)', () => {
     await expect(page.locator('mat-dialog-container')).toBeVisible();
   });
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test.describe(`H-1822 (375, motion ${reducedMotion})`, () => {
+    test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+    test(`H-1822 / SPEC-005 OWN-105 (a) (375, motion ${reducedMotion}): Show keeps the filter in the address, and one Back leaves Decks`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openDecks(page);
+      await page.locator('button[aria-label^="Filters"]:visible').tap();
+      const dialog = page.locator('mat-dialog-container');
+      await dialog.locator('fieldset', { has: page.locator('legend', { hasText: 'Ownership' }) }).getByRole('radio', { name: /^Partly available/ }).tap();
+      await dialog.getByRole('button', { name: /^Show \d+ decks?$/ }).tap();
+      await expect(page.locator('.deck-grid > li[data-deck]')).toHaveCount(1);
+      await page.waitForTimeout(500); // the router's own move back came up to 40 ms after the change
+      expect(new URL(page.url()).search).toBe('?own=partial');
+      await page.goBack();
+      expect(path(page), 'the page before Decks').not.toBe('/decks');
+    });
+  });
+}
