@@ -178,8 +178,9 @@
         <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
         <span class="info">
           <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
-          <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line. -->
-          <span class="meta fact-row"><span>{{ l.printing }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.available; as av) {<span>{{ av }}</span>}</span>
+          <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line; TRADE-020:
+               "Stand-in picture" right after the printing. -->
+          <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.available) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.available; as av) {<span>{{ av }}</span>}</span>
         </span>
         <span class="read-count">× {{ l.line.count }}</span>
       </li>

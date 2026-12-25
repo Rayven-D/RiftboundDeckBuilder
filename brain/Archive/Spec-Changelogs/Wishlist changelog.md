@@ -9,6 +9,10 @@ superseded_by: "[[Wishlist]]"
 
 Moved out of [[Wishlist]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.3.2)
+- 0.2.18 (2026-12-14; text only; RJ, chat, 2026-12-14, verbatim: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"; reverts v0.2.16's K2 one-line facts): WISH-033 (g) and AC 15 show the labelled OWN-014a rows again. Pins SPEC-001 0.7.2, SPEC-005 0.47.1, SPEC-007 0.44.1. Builder: card-facts revert, loop/card-facts-revert.
+- 0.2.17 (H-1423, 2026-12-13; built as 0.2.16 on the H-1423 branch, renumbered at the merge onto 0.2.16 (H-1421); text and states; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; where a Copy Review row offered an "or", the choice is *default, proposed*): UI sweep 2026-12-13 Copy Review rows W1 to W9 and WISH-C1 to WISH-C3. WISH-004 (b): the count line and chip hide at 0 cards. WISH-015, WISH-026, ACs 16 and 26: "Max 99." and "Wishlist full (2,000).". WISH-021: the Add cards count line hides at 0 matches. WISH-022, WISH-082 (a): "Card data didn't load." and the banner "Card data couldn't load. Your wishlist is safe.". WISH-032 (d), (g), AC 14: no "Select a card to see its details." hint, the sidebar goes blank. WISH-033 (c), (d), (e), WISH-040: the stepper shows the number only, named "Want n"; no printing hint; Needed for hidden when empty (WISH-061; the empty text is removed). WISH-042, AC 12: "Removed `<card>`.". WISH-054: "Added `<m>` cards." on Deck detail, "Added `<n>` copies of `<m>` cards." otherwise, "Already on your wishlist.", "Partly undone.". WISH-055, AC 19: "Wishlist unreadable.". WISH-074, ACs 7 and 29 keep "`<e>` cards left your wishlist: you have them now.": W7's shorter form is shared with the import notice (SPEC-003 IMP-073) and waits on H-1464. WISH-080: "Add cards or a deck's missing cards.". WISH-081, AC 33: "No matches." for both no-match states. Summary, Open questions 16 and 23 follow. Builder: H-1423.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-016 0.3.0)
 > Read this first. Full detail below only if needed.

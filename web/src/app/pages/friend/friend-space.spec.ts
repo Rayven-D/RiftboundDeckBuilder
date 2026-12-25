@@ -25,7 +25,7 @@ import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { FURY, R01, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
+import { FURY, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import type { StoredCollection } from '../../shared/storage/records';
 
@@ -948,5 +948,51 @@ describe('Friend space (SPEC-018, H-860)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(document.activeElement).toBe(tiles()[1]);
     expect(viewCalls()).toBe(calls);
+  });
+
+  it.each([
+    ['on', true],
+    ['off', false],
+  ])('FRND-072, CARD-086 / AC 30 (the list %s): a friend’s SFD-R01: chip and name on the Collection and Wishlist tiles, the sentence in both details; nothing on the deck page', async (_what, enabled) => {
+    const LABEL = 'Stand-in picture. This printing may look different.';
+    const reply = () => ({
+      ok: true as const,
+      view: zoe((i) => {
+        i.collection.cards = { [FURY]: { quantity: 2, byPrinting: { [R01]: 2 } } };
+        i.decks = [{ ...i.decks[0], main: [], runes: [{ cardKey: FURY, name: 'Fury Rune', qty: 3 }], copies: {} }];
+        i.locks = { locks: [] };
+        i.sharing = { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: {} };
+        i.wishlist = { entries: [{ id: 'w_cccccc', cardKey: FURY, printingId: R01, anyPrinting: false, want: 1, createdAt: '2026-12-02T00:00:00.000Z' }] };
+      }),
+    });
+    const catalog = withStandIns(REAL, listDoc({ enabled })).view;
+    for (const [path, tile, name] of [
+      ['/friends/uB/collection', 'app-collection-tile button.tile', 'Fury Rune, SFD-R01, stand-in picture, 2 copies'],
+      ['/friends/uB/wishlist', '.wish-cell app-wishlist-tile button.tile', 'Fury Rune, SFD-R01, stand-in picture, want 1'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+      const h = await setup(path, { reply, catalog });
+      const button = el(h).querySelector<HTMLButtonElement>(tile)!;
+      expect(txt(button.querySelector('app-stand-in-chip')), path).toBe(enabled ? 'Stand-in' : '');
+      if (enabled) expect(button.getAttribute('aria-label'), path).toBe(name);
+      else expect(button.getAttribute('aria-label'), path).not.toContain('stand-in');
+      await press(h, button);
+      expect(dlgTitle(), path).toContain('Fury Rune');
+      const note = overlay()!.querySelector('.stand-in-note');
+      expect(txt(note), path).toBe(enabled ? LABEL : '');
+      if (note) expect(note.previousElementSibling!.matches('app-card-art, .art-frame'), path).toBe(true); // directly under the picture
+    }
+    TestBed.resetTestingModule();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    const deck = await setup(`/friends/uB/decks/${DECK}`, { reply, catalog });
+    const card = el(deck).querySelector<HTMLButtonElement>('button.card-press')!;
+    expect(el(deck).textContent).toContain('Fury Rune');
+    await press(deck, card);
+    expect(dlgTitle()).toContain('Fury Rune');
+    for (const part of [el(deck), overlay()!]) {
+      expect(part.querySelector('app-stand-in-chip, .stand-in-note')).toBeNull();
+      expect(part.textContent).not.toMatch(/stand-in/i);
+    }
   });
 });

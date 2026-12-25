@@ -160,8 +160,9 @@
                 <span class="change-tag">{{ l.tag }}</span>
               }</span
             >
-            <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip. -->
-            <span class="meta fact-row"><span>{{ l.printing }}@if (l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.countText.text) {<span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
+            <!-- H-1212 (idea B B4 + B2): the printing and the count as separate items, "in locked decks" a chip;
+                 TRADE-020: "Stand-in picture" right after the printing. -->
+            <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.countText.text || l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.text) {<span>{{ l.countText.text }}@if (l.countText.chip) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.countText.chip) {<app-meta-chip [text]="l.countText.chip" [lead]="false" />}</span>
             @if (l.note; as note) {
               <span class="note" [class.warn]="note.warning">
                 @if (note.warning) {

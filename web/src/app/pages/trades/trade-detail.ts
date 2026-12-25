@@ -15,6 +15,7 @@ import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
 import { BackLink } from '../../shared/back-link';
+import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
 import { CardArt } from '../../shared/deck/card-art';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
@@ -66,6 +67,8 @@ interface ShownLine {
   readonly line: TradeLine;
   readonly name: string;
   readonly printing: string;
+  /** TRADE-020: "Stand-in picture" after the printing label. */
+  readonly standIn: boolean;
   readonly thumb: string | null;
   /** TRADE-018: the giver's current available count ("You have a available" when short). */
   readonly available: string | null;
@@ -101,6 +104,7 @@ export class TradeDetailPage {
   private readonly injector = inject(Injector);
 
   protected readonly text = TRADE_TEXT;
+  protected readonly standInText = STAND_IN_LINE_TEXT;
   protected readonly friendsText = FRIENDS_TEXT;
 
   private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
@@ -249,6 +253,7 @@ export class TradeDetailPage {
         line,
         name: this.cards.name(line.cardKey),
         printing: this.cards.printing(line.copyKey, line.cardKey),
+        standIn: this.cards.standIn(line.cardKey, line.copyKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
         available,
         short: isShort,

@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, inject, input, output } from '@angular/core';
 import type { WishlistEntryView } from '../../core/wishlist/types';
+import { StandInChip } from '../cards/stand-in-chip';
 import { CardArt } from '../deck/card-art';
 import { Icon } from '../icon';
 import { entryName, tileAccessibleName, wantLine } from './wishlist-page-view';
@@ -96,7 +97,7 @@ export class NeededForChip {
  */
 @Component({
   selector: 'app-wishlist-tile',
-  imports: [CardArt, NeededForChip],
+  imports: [CardArt, NeededForChip, StandInChip],
   template: `
     @let v = view();
     <button
@@ -114,6 +115,10 @@ export class NeededForChip {
           <span class="gone"><span class="key">{{ v.entry.cardKey }}</span></span>
         } @else {
           <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="v.imageUrl" [variant]="v.variantKind" [recordTypes]="v.variantRecordTypes" decorative />
+          @if (v.standInPicture) {
+            <!-- WISH-086 / CARD-086 (c): inside the art, so it moves with it on hover. -->
+            <app-stand-in-chip />
+          }
         }
       </span>
       <span class="name">{{ name() }}</span>
@@ -145,6 +150,7 @@ export class NeededForChip {
       cursor: pointer;
     }
     .art {
+      position: relative;
       display: block;
       width: 100%;
       border-radius: var(--radius-md);
