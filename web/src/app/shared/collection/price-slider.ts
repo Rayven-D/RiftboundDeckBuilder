@@ -19,8 +19,9 @@ const INSET = 35;
 /**
  * SPEC-007 COLL-142 (a), (f) (H-1733, Brief H-1733 §1): the price range slider, two native range inputs whose values
  * are stop indexes. The inputs give the keyboard, focus and screen reader behaviour; the track and handles are drawn
- * and moved by the pointer code here. `live` follows a drag (the range text); `rangeChange` fires when a handle is
- * released, a tap on the track moves one or a key moves one. Loaded with `@defer` (`app-price-filter`).
+ * and moved by the pointer code here, so the strip is `role="presentation"`: its click is a pointer shortcut. `live`
+ * follows a drag (the range text); `rangeChange` fires when a handle is released, a tap on the track moves one or a
+ * key moves one. Loaded with `@defer` (`app-price-filter`).
  */
 @Component({
   selector: 'app-price-slider',
@@ -28,6 +29,7 @@ const INSET = 35;
     <div role="group" aria-label="Price">
       <div
         class="strip"
+        role="presentation"
         [class.strip--dragging]="dragging()"
         [style.--lo]="lo() / last"
         [style.--hi]="hi() / last"
