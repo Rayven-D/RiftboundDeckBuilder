@@ -126,6 +126,34 @@ describe('CollectionPage: Riot adds a printing under another id, or reuses a sta
   });
 });
 
+describe('CollectionPage: the stand-in label (H-1810, COLL-145)', () => {
+  it.each([
+    ['listed', {}, true],
+    ['gone', { s: { [R01]: { ...ENTRIES[R01], gone: true as const } } }, true],
+    ['the list off', { enabled: false }, false],
+  ])('COLL-145, CARD-086 / AC 110 (%s): the chip, the name and the sentence directly under the picture; Select keeps the chip and names it', async (_what, over, has) => {
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: { quantity: 2, byPrinting: { [R01]: 2 } } },
+      catalog: only(withStandIns(REAL, listDoc(over)).view, FURY, R01),
+    });
+    const tile = () => t.page().querySelector<HTMLElement>(`[data-entry="p:${R01}"]`)!;
+    const chip = () => tile().querySelector('app-stand-in-chip')?.textContent?.trim() ?? null;
+    const label = has ? 'SFD-R01, stand-in picture' : 'OGN-007/298';
+    expect(chip()).toBe(has ? 'Stand-in' : null);
+    expect(tile().getAttribute('aria-label')).toBe(`Fury Rune, ${label}, 2 copies`);
+    expect(t.page().querySelector(`[data-entry="p:${P}"] app-stand-in-chip`)).toBeNull();
+    await t.open(`p:${R01}`);
+    expect(t.q('.art-frame + .stand-in-note')?.textContent ?? null).toBe(has ? LABEL : null);
+    expect(t.q('.stand-in-note') !== null).toBe(has);
+    await t.close();
+    t.page().querySelector<HTMLElement>('button.select-button')!.click();
+    await t.settle();
+    expect(chip()).toBe(has ? 'Stand-in' : null);
+    expect(tile().getAttribute('aria-label')).toBe(`Select Fury Rune, ${label}`);
+  });
+});
+
 describe('CollectionPage: the price of an owned stand-in (PRICE-144, SPEC-021 AC 41)', () => {
   const NONE = { text: 'No Price Info', link: null };
   it.each([
