@@ -2,8 +2,10 @@
  * SPEC-007 0.50 COLL-135 (m), COLL-140, COLL-143, ACs 107 and 108, SPEC-001 CARD-086 (H-1764, H-1769 part B): stand-ins on
  * the rendered Collection page, with prices off. Invented stand-in list on the committed card data.
  */
+import type { CollectionCatalogView } from '../../core/decks/types';
+import { PRICE_READER } from '../../core/prices/price-notice';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import type { CollectionCard } from '../../shared/storage/records';
 import { P, clearOverlays, markPage } from './testing/mark-page';
 
@@ -67,6 +69,55 @@ describe('CollectionPage: special-set stand-ins (H-1769, AC 107)', () => {
     await t.open(`p:${T1S}~fp`);
     expect(t.heading()).toContain('T1 Signature Edition Promo foil');
     expect([t.reads('foil'), t.reads('promo')]).toEqual([null, '1 of 1']);
+  });
+});
+
+/** One card of a catalog with all its printings and these ids beside them. */
+const only = (view: CollectionCatalogView, cardKey: string, ...ids: string[]) => ({
+  cards: { [cardKey]: view.cards[cardKey] },
+  printings: Object.fromEntries([...view.cards[cardKey].printingIds, ...ids].map((id) => [id, view.printings[id]])),
+});
+
+describe('CollectionPage: Riot adds a printing under another id, or reuses a stand-in’s id (H-1764)', () => {
+  it('CARD-088 / AC 32: 2 copies under SFD-R01 and 1 under Riot’s SFD-R01/221: the add search says "You own 3"', async () => {
+    const view = withStandIns(catalogWith({ ...riotPrinting('SFD-R01/221', FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view;
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: { quantity: 3, byPrinting: { [R01]: 2, 'SFD-R01/221': 1 } } },
+      catalog: only(view, FURY, R01),
+    });
+    t.page().querySelector<HTMLElement>('app-page-fab button')!.click();
+    await t.settle();
+    document.querySelector<HTMLElement>('app-add-menu [data-action="search"]')!.click();
+    const owned = (id: string) => document.querySelector(`app-collection-add-dialog li.result[data-printing="${id}"] .owned`)?.textContent?.trim();
+    await vi.waitFor(async () => {
+      await t.settle();
+      expect(owned('SFD-R01/221')).toBe('You own 3');
+    });
+    expect(owned(P)).toBe('You own 1');
+    expect(owned(RUNE)).toBeUndefined();
+  });
+
+  it('CARD-087 (d), PRICE-130, PRICE-065: Riot gave Aphelios’s id to Jarvan IV: the Aphelios copy has its own price, not Jarvan IV’s', async () => {
+    const id = 'RAD-179*/167';
+    const view = withStandIns(catalogWith(riotPrinting(id, JARVAN, 'RAD-176/167')), listDoc()).view;
+    const doc = {
+      schemaVersion: 1, enabled: true, source: 'tcgcsv', categoryId: 89, currency: 'USD',
+      buildAt: '2026-12-14T20:06:31+0000', syncedAt: '2026-12-14T21:00:00.000Z',
+      p: { [P]: { id: 900012, n: 0.4 }, [id]: { id: 900099, n: 99 }, [`${id}!${APHELIOS}`]: { id: 900037, f: 5 } },
+      stats: { linked: 3, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
+    };
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [APHELIOS]: { quantity: 1, byPrinting: { [id]: 1 } } },
+      catalog: only(view, APHELIOS, id),
+      url: '/collection?sort=price-asc',
+      signedIn: { showPrices: true },
+      providers: [{ provide: PRICE_READER, useValue: async () => doc }],
+    });
+    expect(t.page().textContent).toContain('$5.00');
+    expect(t.page().textContent).toContain('$5.40'); // the place's total, with Ion Arc
+    expect(t.page().textContent).not.toContain('$99');
   });
 });
 

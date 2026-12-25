@@ -28,7 +28,7 @@ import {
   sameChoice,
 } from '../../shared/storage/wishlist-entries';
 import { printingCode, variantLabel } from '../../shared/collection/collection-view';
-import { printingOf } from '../decks/printing-of';
+import { printingOf, sameAsId } from '../decks/printing-of';
 import { canonicalJson } from '../../shared/sync/sync-log';
 import { deckListOrder, excludingTags, ownedCopies, takeOrder } from '../copies';
 import type { CollectionCatalogView } from '../decks/types';
@@ -114,9 +114,11 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
     const label = printingLabelOf(catalog, entry.printingId, entry.cardKey);
     const printing = printingOf(catalog, entry.cardKey, entry.printingId) ?? (card ? catalog.printings[card.defaultPrintingId] : undefined);
     const cp = places.byCard[entry.cardKey] ?? null;
+    // CARD-088: copies under an old and a new id of the printing add up.
+    const same = (id: string) => sameAsId(catalog, entry.cardKey, id);
     const thisPrinting = entry.anyPrinting
       ? null
-      : (cp?.rows ?? []).filter((r) => r.copyKey === entry.printingId).reduce((s, r) => s + r.count, 0);
+      : (cp?.rows ?? []).filter((r) => same(r.copyKey) === same(entry.printingId)).reduce((s, r) => s + r.count, 0);
     return {
       entry,
       cardName: card ? displayName(card) : null,
@@ -257,7 +259,7 @@ export function setPrinting(
     deckIds(decks),
     existingDeckIds(decks, keptDeckIds),
   );
-  const label = anyPrinting ? 'Any printing' : (printingLabelOf(catalog, printingId) ?? printingId);
+  const label = anyPrinting ? 'Any printing' : (printingLabelOf(catalog, printingId, e.cardKey) ?? printingId.split('!')[0]); // CARD-082
   return {
     wishlist: {
       ...wishlist,

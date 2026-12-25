@@ -5,7 +5,7 @@
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { exportCollectionCsv } from '../collection/export-csv';
 import { withStandIns } from '../cards/stand-ins';
-import { FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, listDoc } from '../cards/testing/stand-in-fixtures';
+import { FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import { NO_TAGS } from '../deck-detail/copies-fixtures';
 import { replaceCollection, resolveCollectionImport } from './collection-commit';
 import { parseCardText, readImportFile } from './parse-card-list';
@@ -103,4 +103,43 @@ describe('SPEC-003 AC 83: export and re-import (H-1769)', () => {
       expect(back[JARVAN].byPrinting).toEqual({});
       for (const k of ['ambessa the wolf', 'gust', 'ninetailed fox']) expect(back[k].byPrinting, k).toEqual(owned[k]);
     });
+
+  it('IMP-055 rules 5a, 7, 9 / AC 84: with the list missing or off the file has these rows in this order and the notice; read without the list the codes warn, read with it the printings are back', async () => {
+    const copies: typeof owned = { 'ambessa the wolf': { 'T1A-001/005': 1 }, [FURY]: { [R01]: 2, 'OGN-007b/298': 1 } };
+    for (const catalog of [REAL, OFF]) {
+      const { csv, notices } = out(catalog, copies);
+      expect(csv.split('\r\n')).toEqual(['Quantity,Card Name', '1,Fury Rune', '2,Fury Rune SFD R01', '1,"Ambessa, The Wolf T1A 001/005"', '']);
+      expect(notices).toEqual(['1 copy was saved without its printing.']);
+      const { text } = await readImportFile(new File([csv], 'owned.csv', { type: 'text/csv' }));
+
+      expect(issues(resolve(text, catalog)).flat()).toEqual(['UNKNOWN_PRINTING', 'UNKNOWN_PRINTING']);
+      const still = await replaced(csv, catalog);
+      expect([still[FURY].quantity, still[FURY].byPrinting]).toEqual([3, {}]);
+      expect([still['ambessa the wolf'].quantity, still['ambessa the wolf'].byPrinting]).toEqual([1, {}]);
+
+      expect(issues(resolve(text)).flat()).toEqual([]);
+      const back = await replaced(csv, VIEW);
+      expect([back[FURY].quantity, back[FURY].byPrinting]).toEqual([3, { [R01]: 2 }]); // the OGN-007b copy is unassigned
+      expect([back['ambessa the wolf'].quantity, back['ambessa the wolf'].byPrinting]).toEqual([1, { 'T1A-001/005': 1 }]);
+    }
+  });
+
+  it('IMP-055 rule 7, CARD-088 (4): no list, and Riot gave SFD-R01 to Body Rune: a Fury Rune copy under that id goes by name, is counted, and stays a Fury Rune', async () => {
+    const taken = catalogWith(riotPrinting(R01, 'body rune', RUNE));
+    const { csv, notices } = out(taken, { [FURY]: { [R01]: 2 } });
+    expect(csv.split('\r\n')).toEqual(['Quantity,Card Name', '2,Fury Rune', '']);
+    expect(notices).toEqual(['2 copies were saved without their printing.']);
+    const after = await replaced(csv, taken);
+    expect(Object.keys(after)).toEqual([FURY]);
+    expect([after[FURY].quantity, after[FURY].byPrinting]).toEqual([2, {}]);
+  });
+
+  it('IMP-055: every Riot printing of the card data owned: the same file, count and notices with no list, the list off and a full list', () => {
+    const copies: typeof owned = {};
+    for (const p of Object.values(REAL.printings)) (copies[p.cardKey] ??= {})[p.printingId] = 1 + (p.printingId.length % 3);
+    const plain = out(REAL, copies);
+    expect(plain.csv.split('\r\n').length).toBeGreaterThan(1000);
+    expect(out(OFF, copies)).toEqual(plain);
+    expect(out(VIEW, copies)).toEqual(plain);
+  });
 });

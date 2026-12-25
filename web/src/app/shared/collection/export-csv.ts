@@ -123,7 +123,8 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       if (whole !== cardKey && catalog.cards[whole]) return false; // exact-name guard (IMP-067)
       return candidates.find((c) => c.cardKey === cardKey)?.printingId === readsAs;
     }
-    return e.name === '' && candidates[0]?.printingId === readsAs;
+    // A code alone names candidates[0]: never write a copy as another card's.
+    return e.name === '' && candidates[0]?.cardKey === cardKey && candidates[0].printingId === readsAs;
   };
 
   const nameRowOk = (cardKey: CardKey, name: string, qty: number): boolean => {

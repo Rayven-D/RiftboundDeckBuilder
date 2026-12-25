@@ -5,7 +5,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { JARVAN, JARVAN_ID, REAL, RUNE, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, JARVAN, JARVAN_ID, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
@@ -32,6 +32,20 @@ describe('TradeCards: the text of a stand-in (H-1764)', () => {
     const cards = setup(async () => ({ status: 'ok', catalog: view }));
     await vi.waitFor(() => expect(cards.catalog()).toBe(view));
     expect(cards.printing(JARVAN_ID)).toBe('RAD-179*/167 Overnumber, Signature');
+  });
+
+  it('CARD-088 (4), CARD-087 (d): Riot gave Aphelios’s id to Jarvan IV: the line never shows Jarvan IV’s art; with the list, Aphelios’s own', async () => {
+    const taken = catalogWith(riotPrinting('RAD-179*/167', JARVAN, 'RAD-176/167'));
+    let catalog = taken;
+    const cards = setup(async () => ({ status: 'ok', catalog }));
+    await vi.waitFor(() => expect(cards.catalog()).toBe(taken));
+    expect(cards.thumb(JARVAN, 'RAD-179*/167')).toBe(REAL.printings['RAD-176/167'].art.thumbnailUrl);
+    expect(cards.thumb(APHELIOS, 'RAD-179*/167')).toBeNull();
+    TestBed.resetTestingModule();
+    catalog = withStandIns(taken, listDoc()).view;
+    const listed = setup(async () => ({ status: 'ok', catalog }));
+    await vi.waitFor(() => expect(listed.catalog()).toBe(catalog));
+    expect(listed.thumb(APHELIOS, 'RAD-179*/167')).toBe(REAL.printings['RAD-179/167'].art.thumbnailUrl);
   });
 
   it('CARD-082: while the card data loads, and when it failed, the part from "!" does not show either', async () => {

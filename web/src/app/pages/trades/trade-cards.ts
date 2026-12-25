@@ -4,6 +4,7 @@ import { CardData } from '../../core/cards/card-data';
 import { computePlaces } from '../../core/copies/copies';
 import type { PlacesView } from '../../core/copies/types';
 import { deckLocksFrom, type AnyLock, type CollectionCatalogView } from '../../core/decks';
+import { printingOf } from '../../core/decks/printing-of';
 import { AppStores } from '../../core/storage/app-stores';
 import { printingLabelOf } from '../../core/wishlist/wishlist';
 import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../../shared/storage/records';
@@ -100,15 +101,15 @@ export class TradeCards {
   }
 
   /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */
-  printing(copyKey: string): string {
+  printing(copyKey: string, cardKey?: string): string {
     if (copyKey === 'u') return TRADE_TEXT.printingNotSpecified;
     const catalog = this.catalog();
-    return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey.split('!')[0]; // CARD-082: never the part from "!"
+    return (catalog && printingLabelOf(catalog, copyKey, cardKey)) ?? copyKey.split('!')[0]; // CARD-082: never the part from "!"
   }
 
   /** TRADE-150 v0.1.19 (H-1212, plain text B6): "`<card name>` (`<printing label>`)" ("(no printing)" for `u`). */
   label(cardKey: string, copyKey: string): string {
-    return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey)})`;
+    return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey, cardKey)})`;
   }
 
   /** The art of the printing (or the card's default printing for `u`). */
@@ -116,6 +117,6 @@ export class TradeCards {
     const catalog = this.catalog();
     if (!catalog) return null;
     const id = copyKey === 'u' ? catalog.cards[cardKey]?.defaultPrintingId : copyKey;
-    return (id && catalog.printings[id]?.art.thumbnailUrl) || null;
+    return (id && printingOf(catalog, cardKey, id)?.art.thumbnailUrl) || null;
   }
 }

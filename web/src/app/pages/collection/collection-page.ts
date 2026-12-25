@@ -61,7 +61,7 @@ import { preparedFromList } from '../../shared/import/add-list';
 import { Chime } from '../../shared/scan/scan-signals';
 import { accountLeft, clearScanLists, sessionStore, type ScanList } from '../../shared/scan/scan-list';
 import type { ScanScreen, ScanScreenData, ScanScreenResult } from '../../shared/scan/scan-screen';
-import { printingOf } from '../../core/decks/printing-of';
+import { catalogId, copiesOfPrinting, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { SyncService } from '../../core/sync/sync.service';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
@@ -529,8 +529,14 @@ export class CollectionPage {
     const v = this.view();
     if (!v || !this.prices.shown()) return null;
     const doc = this.prices.doc();
+    const catalog = this.loaded()?.ownership.catalog;
+    const id = (t: { cardKey: string; printingId: string | null }) =>
+      catalog && t.printingId ? catalogId(catalog, t.cardKey, t.printingId) : t.printingId; // CARD-087 (d)
     return new Map(
-      v.tiles.map((t) => [t.entryId, tilePrice(doc, t, v.cards.get(t.cardKey)?.card.defaultPrintingId)]),
+      v.tiles.map((t) => [
+        t.entryId,
+        tilePrice(doc, { kind: t.kind, printingId: id(t), mark: t.mark }, v.cards.get(t.cardKey)?.card.defaultPrintingId),
+      ]),
     );
   });
   private centsOf(entryId: string): number | null {
@@ -548,15 +554,16 @@ export class CollectionPage {
     const loaded = this.loaded();
     if (!loaded || !this.prices.shown()) return null;
     const doc = this.prices.doc();
-    const cards = loaded.ownership.catalog.cards;
-    const def = (k: string) => cards[k]?.defaultPrintingId;
+    const catalog = loaded.ownership.catalog;
+    const def = (k: string) => catalog.cards[k]?.defaultPrintingId;
+    const idOf = (k: string, id: string) => catalogId(catalog, k, id);
     const places = this.places();
     const memo = new Map<string, Total>();
     return (sel) => {
       if (!places && sel.kind !== 'master') return null;
       const key = placeParam(sel) ?? 'master';
       let t = memo.get(key);
-      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def) : collectionTotal(doc, loaded.ownership.collection.cards, def)));
+      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def, idOf) : collectionTotal(doc, loaded.ownership.collection.cards, def, idOf)));
       return t;
     };
   });
@@ -2185,7 +2192,7 @@ export class CollectionPage {
       ownedCopies: (printingId) => {
         const p = catalog.printings[printingId];
         const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
-        return Math.max(0, Math.trunc(card?.byPrinting[printingId] ?? 0));
+        return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
       },
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
     };
