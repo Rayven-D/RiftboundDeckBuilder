@@ -242,7 +242,7 @@ const covered = (page: Page) =>
     }),
   );
 
-for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', width: 768, height: 1024 }, ...SIZES]) {
+for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', width: 768, height: 1024 }, { label: '1024', width: 1024, height: 768 }, ...SIZES]) {
   test(`DECK-155 (a) DECK-168 (${size.label}): on every step, at the top and at the end of the page, nothing lies on Back, Deck and Next`, async ({ page }) => {
     await open(page, size);
     const check = async (id: string) => {
