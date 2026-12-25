@@ -5,6 +5,7 @@ import { catalogId, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { WISH_TEXT, printingLabelOf } from '../../core/wishlist/wishlist';
+import { STAND_IN_PICTURE_TEXT } from '../cards/stand-in-text';
 import { CardPrice } from '../prices/card-price';
 import { WISH_MAX_WANT } from '../storage/wishlist-entries';
 import type { Folder, UserDeck } from '../storage/records';
@@ -134,6 +135,10 @@ export class WishlistStepper {
           <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="artUrl()" [landscape]="landscape()" animateChange />
         }
       </div>
+      @if (v.standInPicture) {
+        <!-- WISH-086 / CARD-086 (b): directly under the art, above the ban label; it follows the Printing select. -->
+        <p class="muted stand-in-note">{{ standInPictureText }}</p>
+      }
       @if (ban(); as b) {
         <app-status-label class="ban" [variant]="b.variant" [text]="b.text" />
       }
@@ -226,6 +231,10 @@ export class WishlistStepper {
     }
     .art {
       width: var(--wish-art-width, min(100%, 15rem));
+    }
+    .stand-in-note {
+      margin: 0;
+      text-align: center;
     }
     .art--landscape {
       width: var(--wish-art-width-landscape, min(100%, 20rem));
@@ -364,6 +373,7 @@ export class WishlistDetails {
   readonly navigated = output<void>();
 
   protected readonly gone = WISH_PAGE_TEXT.gone;
+  protected readonly standInPictureText = STAND_IN_PICTURE_TEXT;
   protected readonly removeText = WISH_PAGE_TEXT.remove;
 
   protected readonly name = computed(() => entryName(this.view()));
