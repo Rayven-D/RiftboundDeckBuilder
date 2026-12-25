@@ -85,6 +85,9 @@ Policy wording was read from the raw pages on 2026-12-24.
 | (c) Our own drawings | Not addressed. "Unofficial materials" and "closely resemble" both count against close copies | Lower risk when the drawing is plainly generic (a person, a crown). A redrawn rune symbol is a close copy |
 | (d) Shapes and colours only | Not addressed | Lowest risk, with our own shades and font |
 
+Facts 1 and 4 were read again on 2026-12-24 by the orchestrator, with the same result. RJ is deciding whether to wait for Riot's answer; until RJ
+decides, the release rule stays: no Riot icon in the repo or a public build.
+
 So RJ's "we're just getting it from riot pictures itself" covers showing the card picture. It does not clearly cover
 taking the symbols out of it.
 
