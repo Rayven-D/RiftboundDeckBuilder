@@ -34,29 +34,51 @@ function render(catalog: CollectionCatalogView, cardKey: string, printingId: str
     select,
     picked,
     shown: () => select.selectedOptions[0].textContent!.trim(),
+    labels: () => [...select.options].map((o) => o.textContent!.trim()),
+    /** The line under the select, or null. */
+    line: () => select.parentElement!.querySelector('.help')?.textContent!.trim() ?? null,
     image: () => (fixture.debugElement.query(By.directive(CardArt)).componentInstance as CardArt).imageUrl(),
     priceId: () => (fixture.debugElement.query(By.directive(CardPrice)).componentInstance as CardPrice).printingId(),
   };
 }
 
 describe('WishlistDetails: an entry for a stand-in (H-1774)', () => {
-  it('WISH-012, CARD-090: a stand-in that is gone: the select shows its own code, not "Any printing", and nothing is saved until another is picked', () => {
+  it('SPEC-016 AC 36 (36a), WISH-012, CARD-090: a stand-in that is gone: the select shows its own code, last, not "Any printing", with no "no longer found" line; nothing is saved until another is picked', () => {
     const gone = withStandIns(REAL, listDoc({ s: { [R01]: { ...ENTRIES[R01], gone: true } } })).view;
     const t = render(gone, FURY, R01);
     expect(t.select.value).toBe(R01);
-    expect(t.shown()).toContain('SFD-R01');
+    expect(t.shown()).toBe('SFD-R01');
+    expect(t.labels().at(-1)).toBe('SFD-R01');
+    expect(t.line()).toBeNull();
     expect(t.picked).toEqual([]);
     t.select.value = RUNE;
     t.select.dispatchEvent(new Event('change'));
     expect(t.picked).toEqual([RUNE]);
   });
 
-  it('WISH-012, CARD-091: with the list off the select shows the Riot printing the entry shows as, not "Any printing", and nothing is saved', () => {
+  it('SPEC-016 AC 36 (36b), WISH-012, CARD-091: with the list off the select shows the Riot printing the entry shows as, not "Any printing", with no option for SFD-R01 and no "no longer found" line; nothing is saved until another is picked', () => {
     const off = withStandIns(REAL, listDoc({ enabled: false })).view;
     const t = render(off, FURY, R01);
     expect(t.select.value).toBe(REAL.cards[FURY].defaultPrintingId);
     expect(t.shown()).not.toBe('Any printing');
+    expect(t.labels()).toHaveLength(1 + REAL.cards[FURY].printingIds.length);
+    expect(t.labels().join()).not.toContain('SFD-R01');
+    expect(t.line()).toBeNull();
     expect(t.picked).toEqual([]);
+    t.select.value = 'any';
+    t.select.dispatchEvent(new Event('change'));
+    expect(t.picked).toEqual(['any']);
+  });
+
+  it('SPEC-016 AC 36 (36c), WISH-012, WISH-082 (c), CARD-092: an id found nowhere: the select shows the stored id alone, cut before the "!", last, with "Printing no longer found: OGN-999" under it; nothing is saved until another is picked', () => {
+    const t = render(withStandIns(REAL, listDoc()).view, FURY, `OGN-999!${FURY}`);
+    expect(t.shown()).toBe('OGN-999');
+    expect(t.labels().at(-1)).toBe('OGN-999');
+    expect(t.line()).toBe('Printing no longer found: OGN-999');
+    expect(t.picked).toEqual([]);
+    t.select.value = RUNE;
+    t.select.dispatchEvent(new Event('change'));
+    expect(t.picked).toEqual([RUNE]);
   });
 
   it('CARD-087 (d): an id Riot gave to another card: this card’s own printing, picture and price, never the other card’s', () => {

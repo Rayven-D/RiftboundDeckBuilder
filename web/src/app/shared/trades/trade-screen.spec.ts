@@ -291,6 +291,14 @@ describe('SPEC-019 pre-fills (TRADE-004, TRADE-019, TRADE-099)', () => {
     expect(d.give).toEqual([line(ION, 'a', 1), line(ION, 'b', 2)]);
   });
 
+  it('TRADE-004 (b), CARD-088 (H-1811): copies under two ids of the wanted printing: both ids before another printing, never more of an id than you can send', () => {
+    const avail: Record<string, number> = { other: 5, old: 1, new: 1 };
+    const fill = (count: string) =>
+      prefillFromQuery({ with: 'uB', card: ION, ask: null, printing: 'new', count }, ['other', 'old', 'new'], (c) => avail[c] ?? 0, (c) => c === 'old').give;
+    expect(fill('2')).toEqual([line(ION, 'new', 1), line(ION, 'old', 1)]);
+    expect(fill('4')).toEqual([line(ION, 'new', 1), line(ION, 'old', 1), line(ION, 'other', 2)]); // an Any entry
+  });
+
   it('TRADE-004 (c) / AC 24 Ask for this card: the shown printing ×1 in Receiving, Sending empty, "I send nothing" unticked', () => {
     const d = prefillFromQuery({ with: 'uA', card: ION, ask: 'OGN-012', printing: null, count: null }, [], () => 0);
     expect(d).toEqual({ give: [], get: [line(ION, 'OGN-012', 1)], giveNothing: false, getNothing: false });
@@ -454,7 +462,10 @@ describe('SPEC-019 notices (TRADE-110a, TRADE-113, TRADE-115)', () => {
       'Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 4)], wishlistRemoved: 1, decksShort: [] })).toBe(
-      'Done. 4 cards in your Card Inbox. 1 card left your wishlist: you have it now.',
+      'Done. 4 cards in your Card Inbox. 1 card removed: you have it now.',
+    );
+    expect(acceptDoneText({ received: [line(ION, 'OGN-012', 4)], wishlistRemoved: 5, decksShort: [] })).toBe(
+      'Done. 4 cards in your Card Inbox. 5 cards removed: you have them now.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 1)], wishlistRemoved: 0, decksShort: [{ deckName: 'D', missing: 1 }] })).toBe(
       'Done. 1 card in your Card Inbox. D is now 1 copy short.',

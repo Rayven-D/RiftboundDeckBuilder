@@ -594,7 +594,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(notice(b)).toContainText('Done. 2 cards in your Card Inbox.', { timeout: 60_000 });
   // TRADE-113: A is told, with the wishlist sentence from A's receipt.
   await expect(notice(a)).toContainText(`${B.name} accepted your trade.`);
-  await expect(notice(a)).toContainText('1 card left your wishlist');
+  await expect(notice(a)).toContainText('1 card removed: you have it now.');
   // H-900 at 390: View and Dismiss; Dismiss by keyboard closes it and focus isn't lost.
   await expect(notice(a).getByRole('button', { name: 'View' })).toBeVisible();
   const dismissA = notice(a).getByRole('button', { name: 'Dismiss' });

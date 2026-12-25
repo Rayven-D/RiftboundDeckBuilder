@@ -263,6 +263,7 @@ export class FriendCollection {
           const tile = m?.view.tiles.find((t) => t.entryId === id);
           if (!m || !tile) return null;
           const ck = copyKeyOf(id);
+          // This tile's own id only (no catalog): the trade asks for exactly that copy key, and each id has its own tile.
           const s = sendable(m.places, tile.cardKey, ck);
           if (s.owned === 0) return null;
           if (s.count === 0) return { locked: FRIEND_TEXT.allLocked };

@@ -77,7 +77,7 @@ export function parseBuildTime(text: unknown): number {
   return Date.parse(t);
 }
 
-/** PRICE-142: true only when the stand-in list or its `enabled` does not exist yet; any stored value is kept. */
+/** PRICE-100, PRICE-142: true only when the document or its `enabled` does not exist yet; any stored value is kept. */
 function keptSwitch(stored: unknown): boolean {
   return stored === undefined ? true : (stored as boolean);
 }
@@ -173,7 +173,7 @@ export async function runPriceSync(deps: PriceSyncDeps): Promise<PriceSyncResult
     const syncedAt = new Date(deps.now()).toISOString();
     const doc: TcgPriceDoc = {
       schemaVersion: TCG_PRICE_SCHEMA_VERSION,
-      enabled: typeof stored.price?.enabled === 'boolean' ? stored.price.enabled : true,
+      enabled: keptSwitch(stored.price?.enabled),
       source: 'tcgcsv',
       categoryId: TCG_CATEGORY_ID,
       currency: 'USD',
@@ -262,14 +262,14 @@ export function liveDeps(): PriceSyncDeps {
         standIns: standIns.data() ?? null,
       };
     },
-    // PRICE-013: one transaction, so both documents or neither. The stand-in switch is read again inside it, because
-    // it may have been changed by hand while the run was fetching (PRICE-142).
+    // PRICE-013: one transaction, so both documents or neither. Both switches are read again inside it, because
+    // they may have been changed by hand while the run was fetching (PRICE-100, PRICE-142; H-1766).
     write: (price, standIns) =>
       db.runTransaction(async (tx) => {
         // Firestore wants a transaction's reads before its writes.
-        const list = standIns && { ...standIns, enabled: keptSwitch((await tx.get(standInRef)).get('enabled')) };
-        tx.set(priceRef, price);
-        if (list) tx.set(standInRef, list);
+        const [priceNow, listNow] = await tx.getAll(priceRef, standInRef);
+        tx.set(priceRef, { ...price, enabled: keptSwitch(priceNow.get('enabled')) });
+        if (standIns) tx.set(standInRef, { ...standIns, enabled: keptSwitch(listNow.get('enabled')) });
       }),
     snapshot: () => bundledSnapshot(),
     log: { info: (m, d) => logger.info(m, d), error: (m, d) => logger.error(m, d) },

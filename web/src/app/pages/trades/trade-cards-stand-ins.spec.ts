@@ -3,6 +3,7 @@
  * the list, with no list (the printing isn't found), and while the card data is still loading or failed.
  */
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { withStandIns } from '../../shared/cards/stand-ins';
 import { APHELIOS, ENTRIES, FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
@@ -13,7 +14,7 @@ import { TradeCards } from './trade-cards';
 
 function setup(loadCatalog: () => Promise<CatalogResult>): TradeCards {
   const stores = createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false });
-  TestBed.configureTestingModule({ providers: [TradeCards, provideTestStores(stores), { provide: CardData, useValue: { loadCatalog } satisfies Partial<CardData> }] });
+  TestBed.configureTestingModule({ providers: [TradeCards, provideTestStores(stores), { provide: CardData, useValue: { loadCatalog, sourceChanged: new Subject<void>() } satisfies Partial<CardData> }] });
   return TestBed.inject(TradeCards);
 }
 

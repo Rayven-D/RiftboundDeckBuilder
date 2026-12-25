@@ -4,7 +4,7 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeOnBack, resetDialogHistory, takeDialogReopen } from './dialog-history';
+import { closeOnBack, dialogEntryRemoved, resetDialogHistory, takeDialogReopen } from './dialog-history';
 
 /**
  * H-699 (Brief H-698 S7, AC 12 / AC 13): the history entry a dialog pushes on open, popped by Back or removed on any
@@ -95,6 +95,32 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
     expect(back).toHaveBeenCalledTimes(1);
     await p;
     expect(onBack).not.toHaveBeenCalled();
+  });
+
+  it('H-1822: dialogEntryRemoved resolves after the closed dialog\'s entry is off the stack and the popstate was handled', async () => {
+    const { ref, closed } = fakeRef();
+    runInInjectionContext(injector, () => closeOnBack(ref, vi.fn()));
+    const order: string[] = [];
+    // The router's part: a popstate listener that does its work in the next task.
+    const router = () => setTimeout(() => order.push('router'), 0);
+    addEventListener('popstate', router, { once: true, capture: true });
+    closed.next(undefined);
+    await dialogEntryRemoved();
+    order.push('removed');
+    expect(order).toEqual(['router', 'removed']);
+    expect((history.state as Record<string, unknown> | null)?.['riftDialog']).toBeUndefined();
+  });
+
+  it('H-1822: dialogEntryRemoved also resolves when Back already took the entry', async () => {
+    const { ref, closed } = fakeRef();
+    runInInjectionContext(injector, () => closeOnBack(ref, vi.fn()));
+    const p = popped();
+    history.back();
+    await p;
+    const back = vi.spyOn(history, 'back').mockClear(); // an earlier spy counted the Back above
+    closed.next(undefined);
+    await dialogEntryRemoved();
+    expect(back).not.toHaveBeenCalled();
   });
 
   it('OWN-113 (RJ 2026-11-28): a link in the dialog keeps its entry (no history.back()) and records how to reopen it', async () => {

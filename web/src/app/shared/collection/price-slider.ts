@@ -43,13 +43,15 @@ const TAP_SLOP = 10;
         <span class="track" aria-hidden="true"></span>
         <span class="range" aria-hidden="true"></span>
         @for (h of handles; track h) {
+          <!-- H-1747: min, max and value are all property bindings: Angular sets those in this order, but attr. bindings
+               after them, and the browser would cut a new value to the old min or max. -->
           <input
             type="range"
             step="1"
             [class]="'input input--' + h"
             [attr.data-handle]="h"
-            [attr.min]="h === 'low' ? 0 : lo() + 1"
-            [attr.max]="h === 'low' ? hi() - 1 : last"
+            [min]="'' + (h === 'low' ? 0 : lo() + 1)"
+            [max]="'' + (h === 'low' ? hi() - 1 : last)"
             [value]="'' + (h === 'low' ? lo() : hi())"
             [attr.aria-label]="h === 'low' ? 'Lowest price' : 'Highest price'"
             [attr.aria-valuetext]="spoken(h)"

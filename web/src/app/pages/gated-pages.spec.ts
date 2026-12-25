@@ -395,7 +395,7 @@ describe('Sign-in gate on pages (SPEC-010 SYNC-009)', () => {
       expect('offerDeleteLocalData' in TestBed.inject(SignInGate)).toBe(false);
       // No browser-only delete in the stores either: sign-out and account deletion are the only clears (SYNC-142).
       expect(Object.keys(TestBed.inject(AppStores).stores).sort()).toEqual(
-        ['collection', 'decks', 'folders', 'holdsTestCards', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'relabel', 'sharing', 'tags', 'viewState', 'wishlist'],
+        ['collection', 'decks', 'folders', 'foldersUnreadable', 'holdsTestCards', 'locks', 'log', 'printingCodes', 'queue', 'raw', 'relabel', 'sharing', 'tags', 'viewState', 'wishlist'],
       );
     });
 

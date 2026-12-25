@@ -538,8 +538,8 @@ export function applyArrivals(
 export function wishlistLeftSentence(removedCount: number): string {
   if (removedCount < 1) return '';
   return removedCount === 1
-    ? ' 1 card left your wishlist: you have it now.'
-    : ` ${removedCount.toLocaleString('en-US')} cards left your wishlist: you have them now.`;
+    ? ' 1 card removed: you have it now.'
+    : ` ${removedCount.toLocaleString('en-US')} cards removed: you have them now.`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

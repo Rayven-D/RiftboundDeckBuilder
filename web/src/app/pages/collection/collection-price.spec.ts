@@ -525,6 +525,45 @@ describe('CollectionPage price in the URL and with prices off (H-1733)', () => {
     },
   );
 
+  const IGNORED = 'Some link filters were ignored.';
+
+  it('COLL-062 / H-1747: the ignored-filters notice goes when a folder is opened, and Back does not bring it back', async () => {
+    const h = await setup('/collection?sort=name&priceMin=3', { places: true });
+    TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
+    expect(el(h).textContent).toContain(IGNORED);
+    el(h).querySelector<HTMLElement>('.place-button')!.click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLElement>('button[mat-menu-item]'))
+      .find((b) => b.getAttribute('aria-label')?.startsWith('Main binder'))!
+      .click();
+    await settle(h);
+    expect(url()).toBe(`/collection?sort=name&in=${MAIN_BINDER}`);
+    expect(el(h).querySelector('#place-heading')!.textContent).toContain('Main binder');
+    expect(el(h).textContent).not.toContain(IGNORED);
+    TestBed.inject(Location).back();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(el(h).querySelector('#place-heading')).toBeNull(); // Master collection again
+    });
+    expect(url()).toBe('/collection?sort=name');
+    expect(el(h).textContent).not.toContain(IGNORED);
+  });
+
+  it('COLL-062 / H-1747: Back to another place drops a notice that came with the address left', async () => {
+    const h = await setup(`/collection?in=${MAIN_BINDER}`, { places: true });
+    TestBed.inject(Router).setUpLocationChangeListener();
+    await TestBed.inject(Router).navigateByUrl('/collection?priceMin=3');
+    await settle(h);
+    expect(el(h).querySelector('#place-heading')).toBeNull();
+    expect(el(h).textContent).toContain(IGNORED);
+    TestBed.inject(Location).back();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(el(h).querySelector('#place-heading')?.textContent).toContain('Main binder');
+    });
+    expect(el(h).textContent).not.toContain(IGNORED);
+  });
+
   it('COLL-142 SPEC-007 AC 100: `?noPrice=1` shows every tile with no notice', async () => {
     const h = await setup('/collection?noPrice=1');
     expect(order(h)).toEqual(SET_ORDER);

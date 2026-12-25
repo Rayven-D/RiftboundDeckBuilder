@@ -297,9 +297,9 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(b.wishlist.entries).toEqual([]);
     expect(b.result.removedCount).toBe(1);
     expect('Added 1 copy of 1 card.' + wishlistLeftSentence(b.result.removedCount)).toBe(
-      'Added 1 copy of 1 card. 1 card left your wishlist: you have it now.',
+      'Added 1 copy of 1 card. 1 card removed: you have it now.',
     );
-    expect(wishlistLeftSentence(3)).toBe(' 3 cards left your wishlist: you have them now.');
+    expect(wishlistLeftSentence(5)).toBe(' 5 cards removed: you have them now.');
   });
 
   it('SPEC-016 AC 8 / WISH-072 a deck-linked entry counts only free copies; one that is not deck-linked counts every copy', () => {

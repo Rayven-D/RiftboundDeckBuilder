@@ -41,7 +41,7 @@ async function setup() {
   };
   const values = () => [Number(handle('low').value), Number(handle('high').value)];
   const toggle = () => root.querySelector<HTMLButtonElement>('.toggle')!.click();
-  return { fixture, host: fixture.componentInstance, press, values, toggle };
+  return { fixture, host: fixture.componentInstance, press, handle, values, toggle };
 }
 
 describe('COLL-142 (H-1733): quick changes to the price filter', () => {
@@ -102,6 +102,21 @@ describe('COLL-142 (H-1733): quick changes to the price filter', () => {
     expect(values()).toEqual([0, 13]);
     expect(fixture.nativeElement.querySelector('.toggle').getAttribute('aria-checked')).toBe('false');
     expect(fixture.nativeElement.querySelector('.text').textContent).toBe('Any price');
+  });
+
+  it('COLL-142 (e), (f) / H-1747: both handles moved at once by the host (browser Back) keep their values, up and down, and the next key starts from there', async () => {
+    const { fixture, host, press, handle, values } = await setup();
+    const show = (min: number, max: number) => {
+      host.range.set({ min, max, noPrice: false });
+      fixture.detectChanges();
+      return values();
+    };
+    expect(show(10, 50)).toEqual([1, 3]);
+    expect(show(1000, 5000)).toEqual([7, 9]); // each past the other handle's old place
+    expect(show(10, 50)).toEqual([1, 3]);
+    expect([handle('low').min, handle('low').max, handle('high').min, handle('high').max]).toEqual(['0', '2', '2', '13']);
+    press('high', Number(handle('high').value) + 1);
+    expect(host.range()).toEqual({ min: 10, max: 100, noPrice: false });
   });
 
   it('COLL-142 (c): a range the host sets afterwards wins (Clear all), and an unchanged one is not sent', async () => {

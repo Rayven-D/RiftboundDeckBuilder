@@ -493,7 +493,12 @@ export class CollectionPage {
   /** SEARCH-038 "Excluded from decks" view (`excluded=1`). */
   protected readonly excludedOnly = signal(false);
   protected readonly folders = computed(() => this.loaded()?.folders ?? null);
-  protected readonly foldersUnreadable = computed(() => !!this.loaded() && this.loaded()!.folders === null);
+  /** H-1821: before the first read is done, what the stored record itself says. */
+  private readonly foldersUnreadableAtStart = signal(false);
+  protected readonly foldersUnreadable = computed(() => {
+    const loaded = this.loaded();
+    return loaded ? loaded.folders === null : this.foldersUnreadableAtStart();
+  });
   /** The places shown in the rail and used for actions; null while the folders can't be read (COLL-119). */
   protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
   protected readonly railRows = computed(() => {
@@ -995,8 +1000,9 @@ export class CollectionPage {
       this.closeScan(); // SCAN-004: the page is gone (signed out): the scan view and its list go too
     });
 
-    // H-1749: known before the first render, so the test-data banner is drawn with the skeleton, never after it.
+    // H-1749, H-1821: known before the first render, so these banners are drawn with the skeleton, never after it.
     this.testData.set(this.stores.holdsTestCards());
+    this.foldersUnreadableAtStart.set(this.stores.foldersUnreadable());
     void this.load(true);
   }
 
@@ -1118,7 +1124,10 @@ export class CollectionPage {
   // ---------------------------------------------------------------- query and URL
 
   private async applyUrl(p: ParamMap): Promise<void> {
-    this.rawPlace.set(p.get('in'));
+    const place = p.get('in');
+    // COLL-062 (H-1747): the notice is about the address it came with, so another place, picked or by Back, drops it.
+    if (this.queryReady && place !== this.rawPlace()) this.urlNotice.set(null);
+    this.rawPlace.set(place);
     this.excludedOnly.set(p.get('excluded') === '1');
     // Closing a dialog takes its history entry off, and the router then reads the address again. When it says what the
     // page already shows, nothing is set: new values would rebuild every tile and drop the focus just put on one.

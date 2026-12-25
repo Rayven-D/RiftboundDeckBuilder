@@ -82,6 +82,7 @@ import { readyForDialog } from '../../shared/route-transition';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
 import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
 import { DIALOG_MOTION } from '../../shared/motion';
+import { dialogEntryRemoved } from '../../shared/dialog-history';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { afterPaint } from '../../shared/skeleton';
@@ -651,7 +652,8 @@ export class DecksPage {
     ref.afterClosed().subscribe((q) => {
       this.dialogOpen = false;
       if (this.destroyed) return;
-      if (q) void this.patchQuery(q, false);
+      // H-1822: the filters go in the address, so the sheet's history entry has to be gone first.
+      if (q) void dialogEntryRemoved().then(() => this.destroyed || this.patchQuery(q, false));
       afterNextRender(() => this.filtersButton()?.nativeElement.focus(), { injector: this.injector });
     });
   }

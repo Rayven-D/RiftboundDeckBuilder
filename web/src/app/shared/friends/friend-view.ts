@@ -8,7 +8,7 @@
  */
 import { displayName } from '../../core/cards/display-names';
 import type { FriendDeckView, FriendView, FriendWishlistEntry } from '@shared/friend-view';
-import { copiesOfPrinting } from '../../core/decks/printing-of';
+import { copiesOfPrinting, sameAsId } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { PlacesView } from '../../core/copies/types';
 import { initialHistory } from '../deck-history/history-shape';
@@ -228,17 +228,24 @@ export function ownedByYou(
 
 /**
  * Copies of a card the owner of `places` could send (brief §5.2, §5.5; SPEC-019's send rule: not in a locked deck),
- * in the take order (Card Inbox, folders, unlocked decks: the engine's row order). `copyKey` limits it to one printing.
+ * in the take order (Card Inbox, folders, unlocked decks: the engine's row order). `copyKey` limits it to one printing;
+ * with `catalog`, copies under another id of that printing count too (SPEC-001 CARD-088, H-1811), else that id only.
  * `first` is the copy key of the first sendable row (the Trade pre-fill's printing for an Any entry, brief §5.5).
  */
-export function sendable(places: PlacesView | null, cardKey: CardKey, copyKey: CopyKey | null = null): { count: number; first: CopyKey | null; owned: number } {
+export function sendable(
+  places: PlacesView | null,
+  cardKey: CardKey,
+  copyKey: CopyKey | null = null,
+  catalog: CollectionCatalogView | null = null,
+): { count: number; first: CopyKey | null; owned: number } {
   const cp = places?.byCard[cardKey];
   if (!cp) return { count: 0, first: null, owned: 0 };
+  const want = copyKey === null ? null : sameAsId(catalog, cardKey, copyKey);
   let count = 0;
   let owned = 0;
   let first: CopyKey | null = null;
   for (const r of cp.rows) {
-    if (copyKey !== null && r.copyKey !== copyKey) continue;
+    if (want !== null && sameAsId(catalog, cardKey, r.copyKey) !== want) continue;
     owned += r.count;
     const locked = r.place.kind === 'deck' && !!places!.byDeck[r.place.deckId]?.locked;
     if (locked) continue;

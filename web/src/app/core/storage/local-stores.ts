@@ -459,12 +459,26 @@ const foldersShape = (v: Record<string, unknown>) =>
 export class LocalFolderStore implements FolderStore {
   constructor(private readonly backend: KeyValueBackend) {}
 
-  async load(): Promise<StoredFolders | null> {
+  private read(): StoredFolders | null {
     return readVersioned<StoredFolders>(this.backend, STORAGE_KEYS.folders, [1], foldersShape);
   }
 
+  async load(): Promise<StoredFolders | null> {
+    return this.read();
+  }
+
+  /** H-1821: whether `load()` would throw, answered at once, for the first frame of Collection. */
+  unreadable(): boolean {
+    try {
+      this.read();
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
   async save(f: StoredFolders): Promise<void> {
-    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.folders, [1], foldersShape));
+    assertOverwritable(() => this.read());
     this.backend.set(STORAGE_KEYS.folders, JSON.stringify(f));
   }
 }

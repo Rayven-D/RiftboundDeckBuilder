@@ -203,6 +203,18 @@ describe('browser stores (SPEC-003/006/007/008 as mapped by SPEC-010)', () => {
     await expect(s.save(rec)).rejects.toBeInstanceOf(UnreadableRecordError);
   });
 
+  it('H-1821 / COPY-104 the folders record says at once whether it can be read: a newer or damaged one cannot, a missing or good one can', async () => {
+    const s = new LocalFolderStore(backend);
+    expect(s.unreadable()).toBe(false);
+    await s.save({ schemaVersion: 1, updatedAt: 'x', folders: [], placements: {}, copiesMigratedAt: null });
+    expect(s.unreadable()).toBe(false);
+    for (const bad of ['{not json', JSON.stringify({ schemaVersion: 1 }), JSON.stringify({ schemaVersion: 2, updatedAt: 'x', folders: [], placements: {}, copiesMigratedAt: null })]) {
+      backend.set(STORAGE_KEYS.folders, bad);
+      expect(s.unreadable(), bad).toBe(true);
+      await expect(s.load()).rejects.toBeInstanceOf(UnreadableRecordError);
+    }
+  });
+
   it('H-1749 / TEST-010 holdsTestCards answers at once: test data with cards only, not a real, an emptied, a missing or an unreadable collection', async () => {
     const s = new LocalCollectionStore(backend);
     const rec = (catalogVersion: string, cards: StoredCollection['cards']): StoredCollection => ({ schemaVersion: 1, updatedAt: 'x', catalogVersion, cards });

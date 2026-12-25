@@ -214,6 +214,11 @@ export class TradeDetailPage {
       if (t?.status !== 'accepted') return;
       untracked(() => void this.trades.receipt(t.id).then((r) => this.receipt.set(r)));
     });
+    // PRICE-145 (H-1776): an unknown printing in the trade or its rounds may cause the early re-read of the stand-in list.
+    effect(() => {
+      const t = this.shown();
+      if (t) this.cards.checkPrintings([t, ...t.history].flatMap((r) => [...(r.sending ?? []), ...(r.receiving ?? [])]));
+    });
     effect(() => {
       const h = this.heading();
       this.title.setTitle(pageTitle(h));

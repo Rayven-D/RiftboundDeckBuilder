@@ -16,6 +16,8 @@ import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/
 import { routes } from '../../app.routes';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { FriendViews } from '../../core/friends/friend-view.service';
+import { StandInPrices } from '../../core/prices/stand-in-prices';
+import { makeDeck } from '../../core/decks/engine-fixtures';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
 import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
 import { DECK_SAVE_TEXT } from '../../core/import/deck-import';
@@ -25,9 +27,9 @@ import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { FURY, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { generateLargeSample } from '../../shared/collection/sample-data';
-import type { StoredCollection } from '../../shared/storage/records';
+import type { StoredCollection, UserDeck } from '../../shared/storage/records';
 
 const sample = generateLargeSample(30);
 const keys = Object.keys(sample.catalog.cards);
@@ -107,10 +109,12 @@ let notices: string[];
 let clipboard: string[];
 /** The sign-in gate (open from the sync log on a cold load; closed on sign-out). */
 let gateOpen: WritableSignal<boolean>;
+/** H-1776: another catalog arrives while the page is open (the stand-in list was read). */
+let arrive: (catalog: CollectionCatalogView) => void;
 
 async function setup(
   path: string,
-  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards'] } = {},
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards']; myLocked?: UserDeck } = {},
 ): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
@@ -132,13 +136,24 @@ async function setup(
     // The viewer owns 2 of A (any printing) and none of C, or the test's own cards.
     await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: opts.myCards ?? { [kA]: { quantity: 2, byPrinting: { [pA]: 2 } } } });
   }
+  if (opts.myLocked) {
+    await stores.raw.decks.put(opts.myLocked);
+    await stores.raw.locks.putRaw({ schemaVersion: 3, updatedAt: ASOF, locks: [{ deckId: opts.myLocked.id, lockedAt: ASOF }] });
+  }
   notices = [];
   clipboard = [];
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void clipboard.push(t) }, configurable: true });
+  let catalog = opts.catalog ?? sample.catalog;
+  const sourceChanged = new Subject<void>();
+  arrive = (next) => {
+    catalog = next;
+    sourceChanged.next();
+  };
   const cardData: Partial<CardData> = {
-    sourceChanged: new Subject<void>(),
-    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
-    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? sample.catalog }),
+    sourceChanged,
+    checkPrintings: () => undefined,
+    loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
+    reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => null,
     loadLegalityData: async () => null,
   };
@@ -912,6 +927,140 @@ describe('Friend space (SPEC-018, H-860)', () => {
     const cell = el(h).querySelector('.wish-cell');
     expect(txt(cell?.querySelector('.owned-chip'))).toContain('1 Owned by you');
     expect(txt(cell)).not.toContain('All in locked decks');
+  });
+
+  // H-1811: a friend wants SFD-R01, a stand-in; Riot gave that printing the id SFD-R01/221 later.
+  const RIOT_ID = 'SFD-R01/221';
+  const TWO_IDS = withStandIns(catalogWith({ ...riotPrinting(RIOT_ID, FURY, RUNE), collectorNumber: 'R01' }), listDoc()).view;
+  const wants = (cardKey: string, printingId: string, want = 1) => () => ({
+    ok: true as const,
+    view: zoe((i) => {
+      i.wishlist = { entries: [{ id: 'w_cccccc', cardKey, printingId, anyPrinting: false, want, createdAt: '2026-12-02T00:00:00.000Z' }] };
+    }),
+  });
+  const cell = (h: RouterTestingHarness) => el(h).querySelector<HTMLElement>('.wish-cell')!;
+  const query = (h: RouterTestingHarness) => Object.fromEntries(new URL(cell(h).querySelector('a.trade')!.getAttribute('href')!, 'http://test').searchParams);
+  /** Follows the entry's Trade; the Sending lines as [printing and count available, copies on the trade]. */
+  async function sendingAfterTrade(h: RouterTestingHarness): Promise<string[][]> {
+    await h.navigateByUrl(cell(h).querySelector('a.trade')!.getAttribute('href')!);
+    await settle(h);
+    return Array.from(el(h).querySelectorAll('.column')[0].querySelectorAll('.line')).map((l) => [txt(l.querySelector('.meta')), txt(l.querySelector('output'))]);
+  }
+
+  it('CARD-088, FRND-056, TRADE-004 (b) (H-1811): your one unlocked copy is under SFD-R01/221: "1 Owned by you" and Trade, which opens with that copy', async () => {
+    const h = await setup('/friends/uB/wishlist', { catalog: TWO_IDS, reply: wants(FURY, R01), myCards: { [FURY]: { quantity: 1, byPrinting: { [RIOT_ID]: 1 } } } });
+    expect(txt(cell(h).querySelector('.owned-chip'))).toBe('1 Owned by you');
+    expect(query(h)).toEqual({ with: 'uB', card: FURY, printing: RIOT_ID, count: '1' });
+    expect(await sendingAfterTrade(h)).toEqual([[`${RIOT_ID}, 1 available`, '1']]);
+  });
+
+  it('CARD-088, TRADE-004 (b) (H-1811): your copies are under both ids: Trade counts both and opens with one of each, no other printing', async () => {
+    const h = await setup('/friends/uB/wishlist', {
+      catalog: TWO_IDS,
+      reply: wants(FURY, R01, 3),
+      myCards: { [FURY]: { quantity: 3, byPrinting: { [RUNE]: 1, [R01]: 1, [RIOT_ID]: 1 } } },
+    });
+    expect(txt(cell(h).querySelector('.owned-chip'))).toBe('2 Owned by you');
+    expect(query(h)).toMatchObject({ printing: RIOT_ID, count: '2' });
+    // Both ids read as Riot's printing, so both lines show its code.
+    expect(await sendingAfterTrade(h)).toEqual([[`${RIOT_ID}, 1 available`, '1'], [`${RIOT_ID}, 1 available`, '1']]);
+  });
+
+  it('CARD-088, FRND-056 (H-1811): your only copy, under SFD-R01/221, is in a locked deck: "All in locked decks", no Trade', async () => {
+    const h = await setup('/friends/uB/wishlist', {
+      catalog: TWO_IDS,
+      reply: wants(FURY, R01),
+      myCards: { [FURY]: { quantity: 1, byPrinting: { [RIOT_ID]: 1 } } },
+      myLocked: { ...makeDeck(DECK, 'My Deck', { runes: [['Fury Rune', 1]] }), copies: { [FURY]: { [RIOT_ID]: 1 } } },
+    });
+    expect(txt(cell(h).querySelector('.owned-chip'))).toBe('1 Owned by you');
+    expect(txt(cell(h).querySelector('.all-locked'))).toBe('All in locked decks');
+    expect(cell(h).querySelector('a.trade')).toBeNull();
+  });
+
+  it('FRND-056, TRADE-004 (b) (H-1812): the only copy you own is in a locked deck: "All in locked decks" and no Trade, on the page and in the details', async () => {
+    const h = await setup('/friends/uB/wishlist', {
+      catalog: REAL,
+      reply: wants(FURY, RUNE),
+      myCards: { [FURY]: { quantity: 1, byPrinting: { [RUNE]: 1 } } },
+      myLocked: { ...makeDeck(DECK, 'My Deck', { runes: [['Fury Rune', 1]] }), copies: { [FURY]: { [RUNE]: 1 } } },
+    });
+    expect(txt(cell(h).querySelector('.all-locked'))).toBe('All in locked decks');
+    expect(cell(h).querySelector('a.trade')).toBeNull();
+    await press(h, cell(h).querySelector<HTMLElement>('app-wishlist-tile button')!);
+    expect(Array.from(overlay()!.querySelectorAll('.wish-info p')).map(txt)).toEqual(expect.arrayContaining(['1 Owned by you', expect.stringMatching(/All in locked decks$/)]));
+    expect(overlay()!.querySelector('a.trade')).toBeNull();
+  });
+
+  it('FRND-071 (g), SPEC-001 CARD-087 (d) (H-1812): a wished stand-in whose id Riot gave to another card: the details show this card’s own price, not the other card’s', async () => {
+    const id = 'RAD-179*/167';
+    const join = withStandIns(catalogWith(riotPrinting(id, JARVAN, 'RAD-176/167')), listDoc());
+    // Invented prices: Riot's RAD-179*/167 (Jarvan IV) $9.00; the stand-in's own (Aphelios) is $5.00 in the fixture list.
+    const doc = { schemaVersion: 1, enabled: true, buildAt: '2026-12-14T20:06:31.000Z', p: { [id]: { id: 900201, n: 9, f: 9 } } };
+    localStorage.setItem('riftPrices.tcgplayer', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      const h = await setup('/friends/uB/wishlist', { catalog: join.view, reply: wants(APHELIOS, id) });
+      TestBed.inject(StandInPrices).map.set(join.prices); // as the app's own catalog load does
+      await press(h, cell(h).querySelector<HTMLElement>('app-wishlist-tile button')!);
+      const link = overlay()!.querySelector('app-card-price a')!;
+      expect(link.getAttribute('aria-label')).toContain('$5.00');
+      expect(link.getAttribute('href')).toContain('900037');
+    } finally {
+      localStorage.removeItem('riftPrices.tcgplayer');
+    }
+  });
+
+  describe('the stand-in list arrives while the page is open (H-1776)', () => {
+    const LISTED = withStandIns(REAL, listDoc()).view;
+    const RAD = 'RAD-R01';
+    const reply = () => ({
+      ok: true as const,
+      view: zoe((i) => {
+        i.collection.cards = { [FURY]: { quantity: 3, byPrinting: { [R01]: 2, [RAD]: 1 } } };
+        i.decks = [];
+        i.locks = { locks: [] };
+        i.sharing = { hiddenDecks: {}, hiddenFolders: {}, hiddenCards: {} };
+        i.wishlist = { entries: [{ id: 'w_cccccc', cardKey: FURY, printingId: R01, anyPrinting: false, want: 1, createdAt: '2026-12-02T00:00:00.000Z' }] };
+      }),
+    });
+
+    it.each([
+      ['Collection', '/friends/uB/collection', `app-collection-tile button[data-entry="p:${R01}"]`],
+      ['Wishlist', '/friends/uB/wishlist', '.wish-cell app-wishlist-tile button.tile'],
+    ])('CARD-086, PRICE-145: a friend’s %s: the tile and the open details become the stand-in’s; the details stay open, no new call', async (_what, path, tile) => {
+      const h = await setup(path, { reply, catalog: REAL });
+      const button = el(h).querySelector<HTMLButtonElement>(tile)!;
+      expect(button.querySelector('app-stand-in-chip')).toBeNull();
+      await press(h, button);
+      const heading = overlay()!.querySelector('h2');
+      const held = document.activeElement;
+      const calls = viewCalls();
+      expect(overlay()!.querySelector('.stand-in-note')).toBeNull();
+      arrive(LISTED);
+      await settle(h);
+      expect(overlay()!.querySelector('h2')).toBe(heading);
+      expect(txt(overlay()!.querySelector('.stand-in-note'))).toBe('Stand-in picture. This printing may look different.');
+      expect(document.activeElement).toBe(held);
+      expect(txt(el(h).querySelector(`${tile} app-stand-in-chip`))).toBe('Stand-in');
+      expect(viewCalls()).toBe(calls);
+    });
+
+    it.each([R01, RAD])('PRICE-145: a friend’s Collection: the tiles take their new order, the search text and the focus on %s stay', async (id) => {
+      const h = await setup('/friends/uB/collection', { reply, catalog: REAL });
+      const search = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+      search.value = 'fury';
+      search.dispatchEvent(new Event('input'));
+      await settle(h);
+      const order = () => Array.from(el(h).querySelectorAll<HTMLElement>('app-collection-tile [data-entry]')).map((t) => t.dataset['entry']);
+      expect(order()).toEqual([`p:${R01}`, `p:${RAD}`]); // not found yet: beside the default printing
+      const tile = el(h).querySelector<HTMLElement>(`[data-entry="p:${id}"]`)!;
+      tile.focus();
+      arrive(LISTED);
+      await settle(h);
+      expect(order()).toEqual([`p:${RAD}`, `p:${R01}`]);
+      expect(document.activeElement).toBe(tile);
+      expect(search.value).toBe('fury');
+    });
   });
 
   it('FRND-071 AC 28: a friend wishlist tile opens the read-only details: Wants n, the printing, Owned by you, Trade, Card facts; Previous / Next in page order; no stepper, select, Remove or Needed for', async () => {
