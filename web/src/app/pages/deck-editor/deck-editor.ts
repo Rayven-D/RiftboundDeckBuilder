@@ -1014,9 +1014,10 @@ export class DeckEditor {
 
   // ---------------------------------------------------------------- Save / Discard / leaving (DECK-119, DECK-120)
 
-  /** The route guard (DECK-120): true = leave. With changes, asks first. */
+  /** Counts the leaves asked for, so that only the latest one opens the question. */
   private leaves = 0;
 
+  /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
     const leave = ++this.leaves;

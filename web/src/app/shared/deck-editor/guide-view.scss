@@ -81,6 +81,14 @@
 
 .main-col {
   min-width: 0;
+
+  // One column: the edge-to-edge search bar slides in with its step, with no sideways scroll meanwhile (`clip` keeps it
+  // sticky). With the deck beside it nothing reaches the window's edge.
+  @media (max-width: 63.99rem) {
+    margin-inline: calc(-1 * var(--content-gutter));
+    padding-inline: var(--content-gutter);
+    overflow-x: clip;
+  }
 }
 
 // A step with few cards still has the bar at the bottom of the window, so Next stays in place. The bar stays sticky, in
@@ -383,13 +391,6 @@ h2 {
   .forward {
     min-width: 5rem;
     margin-left: 0;
-  }
-
-  // The edge-to-edge search bar slides in with its step: no sideways scroll meanwhile (`clip` keeps it sticky).
-  .main-col {
-    margin-inline: calc(-1 * var(--content-gutter));
-    padding-inline: var(--content-gutter);
-    overflow-x: clip;
   }
 }
 
