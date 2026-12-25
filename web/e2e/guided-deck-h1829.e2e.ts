@@ -380,6 +380,20 @@ for (const width of [320, 390])
     }
   });
 
+test('DECK-171 AC 87: Deck options opens again after Escape, with the entries for a deck with a Legend', async ({ page }) => {
+  await open(page, SIZES[1]);
+  const options = page.getByRole('button', { name: 'Deck options' });
+  const entries = page.getByRole('menuitem');
+  await options.click();
+  await expect(entries).toHaveText(['Rename deck', 'Full editor', 'Discard']);
+  await page.keyboard.press('Escape');
+  await expect(entries).toHaveCount(0);
+  await expect(options).toBeFocused();
+  await chooseLegend(page);
+  await options.click();
+  await expect(entries).toHaveText(['Rename deck', 'Full editor', 'Save', 'Start over', 'Discard']);
+});
+
 test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
   for (const size of SIZES) {
     await (size.width === 390 ? open(page, size) : page.setViewportSize(size));
