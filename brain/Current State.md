@@ -23,7 +23,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
 | Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, at 0.0.9 (released 2026-12-23). |
-| Staging | The `sync-test` preview channel is staging (RJ 2026-12-14), the only preview channel kept: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app. Deploy `dev` from an up-to-date `origin/dev` with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
+| Staging | The `sync-test` preview channel is staging (RJ 2026-12-14), the only preview channel kept: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app. Deploy `dev` from an up-to-date `origin/dev` with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. **This batch (RJ 2026-12-24, relayed by the Session Orchestrator):** "After everything is done in these sessions and everything is merged into dev, we'll do one big push into staging to run the tests." So no staging deploy per PR. |
 | Friends and trades | In production: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
@@ -56,7 +56,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-021 [[TCGplayer Prices]] | 0.2.9 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733, not built) |
 
 ## Waiting on RJ
-- **Board run 2026-12-23, second part (PR #273, yours to merge after H-1730 passes):** H-1690 and H-1730 are still in validation. Price sort and filter (H-1732) defaults beyond your four answers will come as *default, proposed*.
+- **PR #273 (board run 2026-12-23, second part): ready for you to merge.** H-1690, H-1730, H-1734, H-1743 and H-1744 passed on 2026-12-24.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
@@ -83,7 +83,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Resume here (parked 2026-12-24 08:00, RJ moved to the laptop):** (1) finish H-1730's validation retry on `loop/board-2026-12-23-flakes` (PR #273): AC 61 batch 2 and the camera-scan*.e2e.ts files; on PASS mark H-1690 and H-1730 done. (2) H-1732 Collection price sort and range filter spec (RJ's answers are in the row), then H-1733 build, on a new branch from dev. Then H-1731, H-1221, H-1503 to H-1505.
+**Next:** H-1732 (price sort and filter spec, done) and the build H-1733, H-1503, H-1504 and H-1505 are on `loop/combined-2026-12-24`, still to be tested; the specs and board rows are on `loop/board-2026-12-24`. Both come in the next PR. H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
