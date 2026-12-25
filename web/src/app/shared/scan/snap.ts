@@ -266,14 +266,14 @@ function snapOne(asRead: ParsedCode, index: CodeIndex, allowShort: boolean): Sna
 }
 
 /**
- * SCAN-179 (a): a `b` or `c` read after the number is kept where a print with that letter is at most one character away;
- * nowhere else does such a print exist, so there it is a misread `a`, as before stand-ins.
+ * SCAN-179 (a): a `b` or `c` read after the number is kept only where a print has practically this code (0.3 or less away);
+ * anywhere else it is a misread `a`, as before stand-ins, also one number away from such a print ('027b' beside 007b).
  */
 function knownSuffix(parsed: ParsedCode, index: CodeIndex): ParsedCode {
   const suffix = /[BC]$/.exec(parsed.num)?.[0];
   if (!suffix) return parsed;
   const short = `${parsed.set}-${parsed.num}`;
-  if (index.some((x) => x.short.endsWith(suffix) && editDistance(short, x.short) <= 1)) return parsed;
+  if (index.some((x) => x.short.endsWith(suffix) && editDistance(short, x.short) <= SCAN_TUNING.exactDist)) return parsed;
   const num = `${parsed.num.slice(0, -1)}A`;
   return { ...parsed, num, code: `${parsed.set}-${num}${parsed.code.slice(short.length)}` };
 }

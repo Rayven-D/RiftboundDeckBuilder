@@ -29,7 +29,10 @@ export interface RowMarks {
   readonly foil: boolean;
   readonly promo: boolean;
 }
-type Card = { readonly printingId: PrintingId; readonly cardKey: string };
+interface Card {
+  readonly printingId: PrintingId;
+  readonly cardKey: string;
+}
 
 /** A row's key: the printing id for the unmarked row, `<printingId>~f`, `~p` or `~fp` for a marked one (SCAN-161 (a)). */
 export type RowKey = string;

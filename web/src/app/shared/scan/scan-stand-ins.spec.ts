@@ -3,18 +3,30 @@
  * printings. Pure rules on text over the committed card snapshot and the spec's test list S (ids and prices invented); the
  * label's place and the picker's opening in a browser are `web/e2e/camera-scan-stand-ins-h1777.e2e.ts`.
  */
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Subject } from 'rxjs';
 import type { StandInDoc } from '@shared/stand-ins';
+import { CardData, type CatalogResult } from '../../core/cards/card-data';
+import { computeDeckOwnership, computeSharedPool } from '../../core/decks';
+import { makeDeck, makeInput } from '../../core/decks/engine-fixtures';
 import type { CollectionCatalogView } from '../../core/decks/types';
+import { CollectionImport } from '../../core/import/collection-import';
+import { createBrowserStores } from '../../core/storage/browser-stores';
+import { MemoryBackend } from '../../core/storage/kv-backend';
+import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { APHELIOS, ENTRIES, FURY, JARVAN, JARVAN_ID, ORIANNA, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import { STAND_IN_LINE_TEXT, standInNameSuffix } from '../cards/stand-in-text';
 import { withStandIns } from '../cards/stand-ins';
-import { listToImport } from '../import/add-list';
+import { listToImport, preparedFromList } from '../import/add-list';
 import { addToCollection } from '../import/collection-commit';
 import { copyPrice } from '../prices/prices';
 import { buildScanCatalog } from './scan-catalog';
 import { ScanDecider, snapFor, snapOnTop, type CodeRead, type Decision, type NameRead } from './scan-decider';
 import type { Binarisation } from './scan-geometry';
-import { applyPickerChoice, parseScanList } from './scan-list';
+import { addScanned, applyPickerChoice, parseScanList } from './scan-list';
 import { ScanScreen } from './scan-screen';
 import { makeScanSearch } from './scan-search';
 import { SCAN_TEXT } from './scan-text';
@@ -169,7 +181,18 @@ describe('SPEC-020 SCAN-179: the code shapes (H-1777)', () => {
     }
   });
 
-  it('SCAN-179 (a), (d) a `b` or `c` with no such print near it is a misread `a`, as before; a `b` read never names the `a` print', () => {
+  it('AC 203 / SCAN-179 (a) a `b` is kept only for the print that has it: OGN 027b/298, one digit from 007b, is Riot\'s alt art OGN-027a/298', () => {
+    for (const [text, code] of [
+      ['OGN 027b/298', 'OGN-027a/298'],
+      ['OGN 030b/298', 'OGN-030a/298'],
+      ['OGN 007b/298', 'OGN-007b/298'],
+    ]) {
+      const r = snapCode(text, s.index);
+      expect([r.printing?.code, r.dist], text).toEqual([code, 0]);
+    }
+  });
+
+  it('SCAN-179 (a), (d) a `b` or `c` with no such print is a misread `a`, as before; a `b` read never names the `a` print', () => {
     expect(snapCode('OGN 007b/298', realScan().index).printing?.code).toBe('OGN-007a/298'); // no list: as before
     expect(snapCode('OGN 030b/298', s.index).printing?.code).toBe('OGN-030a/298');
     expect(snapCode('RAD R01c', s.index).printing?.code).toBe('RAD-R01a');
@@ -252,6 +275,40 @@ describe('SPEC-020 SCAN-177 (b) to (d), SCAN-180: what is offered, and kept rows
     const p = withStandIns(REAL, listS()).prices!.own;
     const doc = { p } as unknown as Parameters<typeof copyPrice>[0];
     expect([copyPrice(doc, 'UNL-R01').cents, copyPrice(doc, 'UNL-R01', 'fp').cents, copyPrice(doc, 'UNL-R02').cents]).toEqual([20, 60, null]);
+  });
+});
+
+describe('SPEC-020 SCAN-177: a scanned stand-in in the collection and a deck (H-1777)', () => {
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('AC 197 / SCAN-177, IMP-084 a scanned UNL-R01 added through the import commit is byPrinting { UNL-R01: 1 }, and a deck needing Fury Rune counts it', async () => {
+    const stores = createBrowserStores(new MemoryBackend(), { now: () => Date.parse('2026-12-25T12:00:00.000Z'), changed: () => undefined, readOnly: () => false });
+    const result = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog });
+    const cardData: Partial<CardData> = { sourceChanged: new Subject<void>(), loadCatalog: result, loadSnapshotCatalog: result, reload: result };
+    TestBed.configureTestingModule({
+      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, provideTestStores(stores), { provide: CardData, useValue: cardData }],
+    });
+    const deck = makeDeck('fury', 'Fury deck', { runes: [['Fury Rune', 2]] });
+    const available = async () => {
+      const stored = await stores.collection.load();
+      const empty = makeInput(s.catalog);
+      const input = stored ? { ...empty, collection: stored } : empty;
+      const shared = computeSharedPool({ decks: [deck], locks: [], ownership: input });
+      return computeDeckOwnership(deck, { status: 'ok', input, shared }, s.catalog, null, '2026-12-25').summary;
+    };
+    expect(await available()).toMatchObject({ copiesRequired: 2, copiesAvailable: 0 });
+
+    const r = s.decider().handle({ code: s.read('UNL R01') }, 1000);
+    expect(locked(r)).toBe('UNL-R01');
+    const list = r.kind === 'lock' ? addScanned([], r.lock.printing) : [];
+    expect(await TestBed.inject(CollectionImport).commit(preparedFromList(list, s.catalog), 'add')).toEqual({ status: 'written' });
+    TestBed.inject(ApplicationRef).tick();
+
+    expect((await stores.collection.load())!.cards[FURY]).toEqual({ quantity: 1, byPrinting: { 'UNL-R01': 1 } });
+    expect(await available()).toMatchObject({ copiesRequired: 2, copiesAvailable: 1 });
   });
 });
 
