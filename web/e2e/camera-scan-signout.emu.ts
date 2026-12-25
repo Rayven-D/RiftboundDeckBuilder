@@ -121,8 +121,8 @@ async function scanOne(page: Page, who: { email: string; name: string }): Promis
 
 /** The account signs out in a second tab, once its session is restored there (the call its Sign out button makes). */
 async function signOutInOtherTab(page: Page): Promise<void> {
-  type Sync = { uid: () => string | null; signOut: () => Promise<string> };
-  type Dev = { ng: { getComponent: (e: Element) => { sync: Sync } } };
+  interface Sync { uid: () => string | null; signOut: () => Promise<string> }
+  interface Dev { ng: { getComponent: (e: Element) => { sync: Sync } } }
   const other = await page.context().newPage();
   await other.goto('/');
   await expect(other.locator('app-account-menu')).toBeAttached({ timeout: 30_000 });
