@@ -4,7 +4,8 @@
  * miss it, it is taken out of its answer (`reads`), so only the closer look at the pixels can find it. The rules: `scan-star.spec.ts`.
  *
  * The count (ACs 231, 232) lays Riot's own card pictures and is skipped unless `STAR_COUNT` names what to lay:
- *  - `signed`: the prints with a star; `plain`: their unsigned twins; `control`: prints that are never looked at (AC 232).
+ *  - `signed`: the prints with a star; `plain`: their unsigned twins; `control`: prints that are never looked at (AC 232);
+ *    `turned`: four Battlefields, turned right (SCAN-031).
  * `STAR_FROM` and `STAR_TO` (default 0 and 4) take a part of them, about a minute; each is laid `LAYS.length` times. The pictures
  * are loaded from Riot's host as the test runs and stay in memory. It prints one line a lay that went wrong, and the totals.
  */
@@ -162,6 +163,7 @@ function printsToLay(which: string): Print[] {
   const twins = new Set(signed.map((p) => p.publicCode.replace('*', '')));
   if (which === 'signed') return signed;
   if (which === 'plain') return all.filter((p) => twins.has(p.publicCode));
+  if (which === 'turned') return all.filter((p) => ['OGN-275/298', 'RAD-163/167', 'UNL-215/219', 'VEN-165/166'].includes(p.publicCode));
   return all.filter((p) => {
     const [, n, size] = /-(\d+)\/(\d+)$/.exec(p.publicCode) ?? [];
     return p.orientation === 'portrait' && !!n && +n <= +size && !twins.has(p.publicCode);
@@ -187,7 +189,7 @@ async function openAsRead(page: Page): Promise<void> {
 const quantile = (times: readonly number[], q: number) => (times.length ? `${Math.round([...times].sort((a, b) => a - b)[Math.min(times.length - 1, Math.floor(times.length * q))])} ms` : '-');
 
 test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the added time, counted on Riot\'s card pictures (set STAR_COUNT)', async ({ page }) => {
-  test.skip(!COUNT, 'a count, not a check: set STAR_COUNT to signed, plain or control');
+  test.skip(!COUNT, 'a count, not a check: set STAR_COUNT to signed, plain, control or turned');
   const prints = printsToLay(COUNT!).slice(Number(process.env['STAR_FROM'] ?? 0), Number(process.env['STAR_TO'] ?? 4));
   test.setTimeout(60_000 + prints.length * LAYS.length * 20_000);
   // The fake camera draws a card's code last: for the code `@art` the picture is laid over the whole face instead.
@@ -219,7 +221,10 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
   for (const p of prints) {
     const res = await fetch(p.art.fullUrl);
     expect(res.ok, p.publicCode).toBe(true);
-    pictures.set(p.printingId, Buffer.from(await res.arrayBuffer()).toString('base64'));
+    const png = Buffer.from(await res.arrayBuffer());
+    // Some Battlefields are stored upright: they would be drawn squeezed.
+    if (COUNT === 'turned') expect(png.readUInt32BE(16), `${p.publicCode} is stored lying`).toBeGreaterThan(png.readUInt32BE(20));
+    pictures.set(p.printingId, png.toString('base64'));
   }
   // Lay by lay, so the same card never follows itself.
   for (const lay of LAYS)
@@ -227,16 +232,16 @@ test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the a
       await showCard(page, null);
       await page.waitForTimeout(1200);
       const laid = await page.evaluate(
-        async ([data, l]) => {
+        async ([data, l, turn]) => {
           const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
           const w = window as unknown as { __art: object; __cam: { held: object; card: object }; __star: object[] };
           w.__star.length = 0;
           w.__art = { image, filter: l.filter };
           w.__cam.held = { x: l.x, y: l.y, scale: l.scale };
-          w.__cam.card = { code: '@art', plain: true };
+          w.__cam.card = { code: '@art', plain: true, turn };
           return performance.now();
         },
-        [pictures.get(p.printingId)!, lay] as const,
+        [pictures.get(p.printingId)!, lay, COUNT === 'turned' ? 'cw' : undefined] as const,
       );
       await page
         .waitForFunction(() => (window as unknown as { __star: { m: string }[] }).__star.some((e) => e.m === 'lock' || e.m === 'ask'), undefined, { timeout: 12_000 })
