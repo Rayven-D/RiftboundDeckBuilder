@@ -1,7 +1,7 @@
 ---
 tags: [ui, brief]
 board: H-1829
-status: draft, waiting on RJ
+status: answered by RJ 2026-12-25, ready for the specs and the build
 updated: 2026-12-25
 ---
 # Brief H-1829: Guided deck builder
@@ -11,26 +11,50 @@ updated: 2026-12-25
 ## What RJ said
 2026-12-25, relayed by the orchestrator, verbatim: "Starting from scratch, we'll guide the user to create the deck. First selecting a legend, then the available legend champions. It's like filtering their collection based on the card types and names, lie first it'll only show legends for the legends spot, only those legends champion tag on selecting the chosen champion. Make them build their main deck, select the battlefields, and have optional side board items. All will be up to specs and legality of the decks"
 
-**Everything below is *default, proposed*.** The rules come from [[Deck Legality]] (SPEC-002), not from this brief.
+RJ's answers to the four choices of the first draft, 2026-12-25, relayed by the orchestrator, verbatim (the numbers are the choices: 1 starting on My cards, 2 runes, 3 the entry, 4 carrying on later):
+> "1) yes, only their cards first, but have all just simply
+> 2) auto add runes. no need for an extra step. they can adjust it in revie
+> 3) New Deck will be Guided deck. there will be no separate guided deck option, it'll simply take over new deck
+> 4) where you left off"
+
+**Everything else below is *default, proposed*.** The rules come from [[Deck Legality]] (SPEC-002), not from this brief.
 
 ## Summary
-- A second way to make a deck, beside the free editor: **Legend → Chosen Champion → Main Deck → Battlefields → Sideboard → Review**.
+- **New deck** now opens a guide: **Legend → Chosen Champion → Main Deck → Battlefields → Sideboard → Review**.
 - Each step shows only cards that fit that spot and the cards already chosen. It starts on the user's own cards; **All cards** is one press away.
 - Add stops at every limit, so the guide itself never makes an illegal deck, only an unfinished one.
-- Same draft, search, deck rows, legality check and Save as the editor. Nothing is stored before Save.
+- Same page, draft, search, deck rows, legality check and Save as the editor. The full editor is one press away (**Full editor**), with the same draft.
+- An unfinished deck made with New deck opens again at its first unfinished step. Nothing extra is stored on the deck.
 
 ## 1. Entry
-- **Route:** `/decks/new/guide`, declared before `decks/:id`. Same sign-in gate and leave guard as `/decks/new`. Tab title "Guided deck | Rift Builder".
-- **Decks, "Add deck" menu (desktop) and sheet (phones):** a new first row **Guided deck**, then New deck, then Import deck. No hint lines (H-1422). Icon: a checklist from Material Symbols, added to `app-icon`.
-- **Empty Decks page:** Import deck stays filled; **Guided deck** and New deck are outlined. The row wraps on phones.
-- `/decks/new` and Home's "Build a deck" link stay as they are.
-- A guided deck is always Standard and shows no format choice, because 2v2 status is hidden (H-779). The format can be changed later in the editor.
+- **New deck opens the guide everywhere it is offered** (RJ, answer 3): the Add deck menu and sheet, the empty Decks page, and Home's "Build a deck". Their rows, labels, icons and links stay as they are; there is no "Guided deck" anywhere. Import deck stays.
+- **Routes stay:** `/decks/new` and `/decks/:id/edit`, with the same sign-in gate and leave guard. The page decides between the guide and the full editor (table below). The guide's step is in the address, `?step=main`; the full editor chosen by hand is `?editor=full`.
+- **Heading and tab title** of a new deck: "New deck", then the Legend's name, as today.
+- A new deck is always Standard and the guide shows no format choice, because 2v2 status is hidden (H-779). The format can be changed in the full editor.
+
+**Which one opens**
+| Deck | Opens |
+|---|---|
+| New deck | the guide, at Legend |
+| Saved, made with New deck (`sourceFormat` "manual", also from before this feature), Standard, with a Legend, **unfinished**, and holding only cards and counts the guide allows | the guide, at the first unfinished step |
+| Finished | full editor |
+| Imported or a tournament deck, finished or not | full editor |
+| 2v2, no Legend, or holding something the guide would not allow (a banned or unknown card, a fourth copy, 41 cards) | full editor |
+
+- **Unfinished** = no Chosen Champion, Main Deck below 40, fewer than 3 battlefields, or fewer than 12 runes. An empty Sideboard is not unfinished. This is worked out from the cards each time, so there is no new stored field.
+- **First unfinished step**, in this order: Chosen Champion, Main Deck, Battlefields; only runes short: Review.
+- A locked, read-only or missing deck behaves as it does today, before either one opens.
+
+**Switching**
+- In the guide, a text button **Full editor** at the right of the deck name, on every step. It keeps the draft, unsaved changes included, and asks nothing.
+- In the full editor, **Back to steps** at the same place, for a new deck or one that opened unfinished, only while the draft has nothing the guide would not allow. Otherwise it is not shown.
+- Deck detail's **Edit cards** button does not change: same label, same link.
 
 ## 2. Parts every step shares
 ```
 Desktop, 1440
 ← Decks
-Ahri, Nine-Tailed Fox [✎]                                   Unsaved  [Discard] [Save]
+Ahri, Nine-Tailed Fox [✎]   Full editor                     Unsaved  [Discard] [Save]
 (✓ Legend) (✓ Champion) (3 Main Deck) (4 Battlefields) (5 Sideboard) (6 Review)
 ┌ step, 1fr ──────────────────────────────────────┐ ┌ deck so far, 24rem, sticky ┐
 │ Main Deck [25 / 40]                             │ │ Legend [1 / 1]             │
@@ -82,10 +106,10 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 
 **Sideboard.** The heading has a muted "Optional". The −, + and `×n` badge count the Sideboard only; the chip "2 in deck" counts the whole deck, because the limit of 3 covers all of it.
 
-**Runes: no step of their own.** RJ did not name them. Only two rune cards fit any Legend, so choosing a Legend adds **6 + 6**. The Legend and Chosen Champion steps then say so under the heading, for example "Runes added: 6 Calm, 6 Mind" (on a phone the Legend heading is out of view by then), and they show in the deck panel at once. The split is changed on Review with two linked rows: + on one takes one from the other, so the total stays 12.
+**Runes: no step of their own.** Only two rune cards fit any Legend, so choosing a Legend adds **6 + 6**. The Legend and Chosen Champion steps then say so under the heading, for example "Runes added: 6 Calm, 6 Mind" (on a phone the Legend heading is out of view by then), and they show in the deck panel at once. The split is changed on Review with two linked rows: + on one takes one from the other, so the total stays 12. A saved deck with fewer than 12 runes is never filled quietly: there + adds until 12, and only then starts taking from the other. (RJ, answer 2: added by themselves, no step, changed on Review.)
 
 **Review**, top to bottom:
-1. **Deck name:** a labelled field, filled with the Legend's name (DECK-124), 80 characters at most.
+1. **Deck name** (new decks only): a labelled field, filled with the Legend's name (DECK-124), 80 characters at most. A saved deck is renamed on Deck detail, as today.
 2. **Rule check:** the editor's verdict line and Problems list, open here.
 3. **Parts:** one row per zone with its count chip and an **Edit** button that opens that step ("Edit Battlefields"). The Runes row holds the split.
 4. **Missing** [12 copies]: copies the user has no free copy for. Hidden at 0. Shown only as a number; the list is on Deck detail after Save.
@@ -93,7 +117,7 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
 
 ## 5. Ownership
 - **Switch at the top of the step: My cards | All cards.** My cards = at least one copy owned, any printing: the Owned filter of SEARCH-034 with a clearer place. "Owned" then leaves the More menu.
-- Each step starts on My cards. If the user owns nothing that fits, the step opens on All cards with one muted line, for example "You don't own any battlefields yet." No empty page, no extra press.
+- Each step starts on My cards (RJ, answer 1). If the user owns nothing that fits, the step opens on All cards with one muted line, for example "You don't own any battlefields yet." No empty page, no extra press.
 - Once the user presses the switch, that choice holds for the following steps.
 - **End of My cards:** after the last tile, a text button **Show all cards**.
 - **Wording (DECK-125, plus the "missing" chip below):** "Own 3" [2 in deck] [1 free], or "Not owned". "Free" shows only when it differs from the number owned.
@@ -104,7 +128,6 @@ A filter group with one option or none is not shown. Sort is the editor's: Name,
   - The number is the copies in the whole deck minus the copies free for this deck, so all tiles, the Legend, the champion and the runes together add up to **Missing** on Review. "Own 3" [1 free] can therefore be over at the second copy.
   - Same muted chip as the others, no warning color, no notice, no question: it is information, not a mistake. It goes when − brings the count back.
   - Screen reader: the polite line adds it, "Main Deck, 26 of 40. 1 missing." The tile's name includes it too.
-  - The mockup does not show this chip yet; there the tile only reads "Own 1" [2 in deck].
 - Cards are full color, owned or not, as in the editor.
 - **Phone tiles** hide the name and ownership text today. In the guide they show one line under the art, "Own 3" or "Not owned", since the choice depends on it.
 
@@ -143,20 +166,25 @@ Going back never changes the deck. The search text and filters of a step are kep
 
 ## 8. Saving, leaving, reload
 - **Save** is the editor's: writes once, opens Deck detail, shows "Deck saved." and fills in free copies. Unfinished decks save without a question. A failed Save shows the existing notice and changes nothing in the guide.
-- **Carrying on later:** the saved deck opens like any other, and **Edit cards** opens the free editor. The guide is only for new decks in this version (choice 3).
+- **Carrying on later (RJ, answer 4):** Edit cards on an unfinished deck opens the guide where the user left off (section 1).
 - **Leaving without saving:** "Unsaved" beside Save, and the editor's "Discard changes?" with Keep editing / Discard changes. Choosing a Legend already counts as a change.
-- **Browser Back** goes one step back in the guide. From the step the guide opened on, it leaves, with that question. The step is in the address (`?step=main`).
-- **Reload or closing the tab:** the browser's own warning. After a reload the draft is gone and the guide starts at Legend, whatever the address says. RJ chose explicit Save with no autosave (DECK-111).
+- **Browser Back** goes one step back in the guide. From the step the guide opened on, it leaves, with that question. Switching to the full editor and back counts as a step.
+- **Discard** goes to Decks for a new deck and to Deck detail for a saved one, as today.
+- **Reload, or a tab the phone closed by itself, with a new deck:** the draft is still there, at the same step, with one line under the heading, "Earlier deck kept.", and a text button **Start over** (asks "Discard changes?"). The line goes with the first change or step.
+  - How: the draft of a **new** deck is kept in the tab's **session storage**, per signed-in user, exactly as the scan list is (SCAN-063). It holds card keys, counts, zones and a typed name. It goes on Save, Discard, Start over, sign-out, another account signing in, and closing the tab.
+  - It is not a save: nothing reaches the account, other tabs or other devices before Save.
+  - Changes to a deck that is already saved are not kept; the browser's own warning stays for both, because closing the tab does lose them.
+  - Test data (guest) keeps no draft.
 
 ## 9. Other states
 | State | What shows |
 |---|---|
 | Loading | the editor's skeleton after 200 ms: step row and tiles; the deck panel as rows from 64rem |
 | Card data not loaded | the editor's banner "Card data not loaded." with **Try again**, in place of the step. Steps are off. A draft in progress is kept |
-| Rules or ban data not loaded | the same banner with "Rules couldn't be checked." and **Try again**, plus a link **New deck** to the free editor. The guide can't promise legal cards without the rules |
+| Rules or ban data not loaded | the same banner with "Rules couldn't be checked." and **Try again**, plus **Full editor**. The guide can't promise legal cards without the rules |
 | Collection can't be read | All cards, no switch, no ownership text (not "Not owned", which would be wrong), no Missing row |
 | Search with no match | the editor's messages and buttons. On My cards, also **Show all cards** when that would find some |
-| Signed out | the sign-in panel under the heading "Guided deck", as on `/decks/new` |
+| Signed out | the sign-in panel under "New deck" or "Edit cards", as today |
 | Test data (guest) | the guest banner, as in the editor |
 | No card image | the text placeholder of `app-card-art` |
 
@@ -178,7 +206,7 @@ No new color tokens and no new dependency.
 **390:**
 ```
 ← Decks                       Unsaved [Save]
-Ahri, Nine-Tailed Fox [✎]
+Ahri, Nine-Tail… [✎]      Full editor
 (✓)(✓)(3)(4)(5)(6)
 Main Deck [25 / 40]
 (  My cards  |  All cards  )
@@ -200,7 +228,7 @@ Main Deck [25 / 40]
 ## 11. Keyboard and screen reader
 - **Step row:** `nav` named "Steps" with an ordered list. Names: "Step 3, Main Deck, 25 of 40", "Step 1, Legend, complete". The current one has `aria-current="step"`.
 - **On step change:** the page goes to the top and focus moves to the step's heading. This reads "Main Deck, 25 of 40".
-- **Order:** back link, header buttons, step row, switch, search, filters, tiles, Back, Next, deck panel. Before the tiles a hidden-until-focused button **Skip to Next**, like the editor's "Skip to deck".
+- **Order:** back link, name, Full editor, header buttons, step row, switch, search, filters, tiles, Back, Next, deck panel. Before the tiles a hidden-until-focused button **Skip to Next**, like the editor's "Skip to deck".
 - **Names:** "Choose Ahri, Alluring", "Add Ion Arc to Main Deck", "Add one Ion Arc", "Remove one Ion Arc". At a limit, the reason is the button's description.
 - **Announcements, one polite line:** about 1 s after the last change, "Main Deck, 26 of 40". After a choice, "Ahri, Alluring is now your Chosen Champion." The search's count line stays as it is.
 - **Targets:** at least 44 px on phones, including −, +, step buttons and the switch.
@@ -216,7 +244,7 @@ Main Deck [25 / 40]
 - No confetti, tips or tour. No text that explains a rule the screen already enforces.
 
 ## 13. Before the build
-`spec-writer`: SPEC-006 needs a section for the guide (with the "missing" chip of section 5, new beside DECK-125): it stops at limits (DECK-112 has no cap), places the Chosen Champion itself (DECK-113, DECK-115), and counts the Sideboard badge by zone (DECK-125). SPEC-005 OWN-157 and OWN-008 need the new entry. SPEC-014 needs the guide as a host, with the My cards switch.
+Spec changes (`spec-writer`): SPEC-006 (New deck opens the guide, which one opens, the steps, limits, runes, the kept draft; DECK-110 to DECK-113, DECK-115, DECK-120, DECK-124 and DECK-125), SPEC-005 (OWN-122, OWN-123, OWN-157 where they describe the editor), SPEC-014 (the guide as a host, with the My cards switch), SPEC-010 (the kept draft is cleared like the scan list) and one sentence in the privacy notice beside the scan list's.
 
 **Before the release, not before the build:** recheck Riot's ban list and update `data/banlist.json` if it changed. The list is from 2026-11-23 and was last checked 2026-11-28 ([[Ban List]]); the guide hides banned cards, so an old list would offer a card that is no longer legal.
 
@@ -225,12 +253,14 @@ Main Deck [25 / 40]
 - [ ] No step can pass its limit: tiles, deck panel, Card details and "Move to" all stop, and each says why.
 - [ ] An account with no cards can finish a deck without meeting an empty step.
 - [ ] Changing the Legend removes exactly the cards that don't fit, and the warning's number matches. Cancel changes nothing.
-- [ ] Save at step 3, then Edit cards: the same cards are there. Browser Back from step 3 shows step 2 with the deck unchanged.
+- [ ] Save at step 3, then Edit cards: the guide opens on Main Deck with the same cards. A finished deck, an imported unfinished deck and a deck with a banned card open in the full editor.
+- [ ] Browser Back from step 3 shows step 2 with the deck unchanged.
+- [ ] Full editor and Back to steps keep every unsaved change.
+- [ ] Reload a new deck at step 3: same step, same cards. After Discard, Save or sign-out nothing is left in the tab's storage.
+- [ ] "Guided deck" appears nowhere in the app.
 - [ ] 1440, 768, 390 and 320, light and dark: the bars never cover the last tile or a focused button; no sideways scroll.
 - [ ] Keyboard only: a full deck can be made, and focus is never lost when Add splits or a step changes.
-- [ ] The free editor behaves as before.
+- [ ] The full editor behaves as before.
 
 ## 15. Choices for RJ
-1. **Where does it start?** Pick: a new row **Guided deck** beside New deck. It leaves the editor one press away for people who already know their list. Other option: New deck opens the guide.
-2. **Runes?** Pick: filled 6 + 6 with the Legend, changed on Review. Only two rune cards ever fit, so a whole step would be nearly empty. Other option: a Runes step after Battlefields.
-3. **Carry on later in the guide?** Pick: not yet; a saved deck opens in the normal editor. Reopening the guide adds locks, conflicts and decks with illegal cards. Other option: "Continue guide" on unfinished decks.
+All four answered on 2026-12-25 (see "What RJ said"). None open.
