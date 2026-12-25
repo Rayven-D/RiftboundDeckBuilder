@@ -44,17 +44,51 @@ RJ's words: "let's do a /ui-sweep on the friends page and it's entirity. it feel
 
 Specified as built, so RJ's choice and not a fault: 10 and 11 (short texts, FRND-055 and FRND-067, "Bugs + all copy as proposed", 2026-12-13), 13 (FRND-053 (b)) and 16 (H-860 open point 4).
 
-### What one shared change solves, by how much it changes the "off" feeling
-| Order | Change | Solves | Note |
-|---|---|---|---|
-| 1 | RJ's own search bar on friend pages: filters, sort, sticky, no-match block with Clear | 1, 2, 3, 4 | Decks filters need RJ's yes, because RJ accepted search only |
-| 2 | One compact friend header like the other pages: actions at the right of the title, count line under it, tabs there while loading | 5, 6, 9, 14, 15 | Biggest effect on the phone |
-| 3 | The friend's deck on RJ's own Deck detail layout, read-only | 7, 13 | Likely the largest build of the four |
-| 4 | The shared banner and empty blocks for errors, offline and empty pages | 8, 10, 11 | 10 and 11 reopen approved wording |
-| Alone | Disable Refresh and Remove friend offline | 12 | Small |
-| Alone | Wishlist details in a side panel | 16 | Taste |
-
 Works as it should: card details with next and previous and focus return, Ask for this card, hidden card and hidden deck left out, "N Owned by you", Add to my decks (its Undo returns the copies and keeps the deck, as specified), the stranger page, the signed-out page, retry after a failure, both themes.
 
 Checked and not a finding: dashed frames and "Printing no longer found" on friend tiles come from the two test sets having different cards.
 Known already, not filed: H-1826.
+
+## Parts 2 to 4: friends list, requests, dialogs, trades, keyboard
+| # | Sev | Kind | Fault or taste | Where | What Friends does | What the other pages do, or the source | Proposed fix |
+|---|---|---|---|---|---|---|---|
+| 17 | P2 | broken | Fault | `/friends` and `/friends/trades` opened while the server can't be reached but the device counts as online | Says "No friends yet." and "No trades yet" to an account that has a friend and a waiting trade, for as long as it was watched (27 s). Correct again once the server answers | Brief H-830 §9: "Couldn't load your friends. Check your connection and try again." with Try again. The list listener shows an empty answer from the local cache as if it came from the server | Only say "none yet" after the server has answered; until then the loading rows, then the load-failed banner |
+| 18 | P2 | ux | Differs | `/friends` and `/friends/trades`, 1440 and 390 | Thin text rows with a grey letter circle, no pictures. At 1440 a row is a name on the left and the buttons at the far right. A trade row says "You give 1, You get 1" and shows no card | Decks, Collection and Wishlist are tiles led by card art | Rows with content: a few of the friend's cards or counts, and small card pictures on trade rows. Needs a design (ui-engineer) |
+| 19 | P2 | spec-drift | Fault (brief) | friend row, 390 | A tap on the name or the row does nothing; only View works. Same with a click at 1440 | Brief H-830 §4.1: "On phones the whole row is a link to the friend's space". Deck and card tiles open on a tap | The whole row opens the friend, at both sizes; View can then go on the phone |
+| 20 | P2 | a11y | Fault | touch, 390 | 40 px tall: Add friend, Copy, Accept, Decline, Cancel request, More, trade Review, Cancel trade, both Add cards buttons, Refresh, the stepper, Remove line, Review trade, Decline, Counter, Accept trade. View and Trade are 44 | Brief H-830 §10 (3): 44 x 44 on touch. No undersized page buttons on Collection or Decks | 44 px on touch, with 9 |
+| 21 | P2 | a11y | Fault | trade editor and trade page | Keyboard focus is lost to the page body after Send trade, Send counter-offer, Accept trade, and after removing a card line | Brief H-830 §7.4 and §10 (4): after Send or Accept, focus goes to the `h1`; after a row leaves, to its neighbour. Cancel, Decline, Accept request and Remove friend do it right | Same for these four |
+| 22 | P2 | ux | Differs | `/friends` with no friends; Trades filtered to a friend with none | One grey line, "No friends yet." or "No trades with {name}.", on an empty page | Decks, Collection, Wishlist and the Trades tab show a framed block with a heading, and the first three a button. RJ approved the words (H-1423), not the missing block | The same framed block with Add friend; the approved words stay |
+| 23 | P3 | ux | Differs | trade not found, pick a friend, not friends, can't be countered | A bare heading with a button, and no breadcrumb-style back link | "Deck not found" is a framed block under a back link | The same framed block. The brief asks for a single `h1`, so keep the heading level |
+| 24 | P3 | strings | Differs | offline | The review dialog says "Offline." where the page behind it says "You're offline."; the page's line is loose, while "{name} cancelled this trade." right below it is a framed banner | | One wording and one banner, with 11 |
+| 25 | P3 | ux | Taste (not specified) | trade editor and trade page | A card in a trade is a 40 px picture that can't be opened | Cards open their details on every friend page (FRND-071) and own page | Open the same card details |
+| 26 | P3 | a11y | Fault (no spec line) | `/friends` | Every View link is just called "View", so a screen reader hears the same name for each friend | Trade and More carry the friend's name; the Trades tab says "View the trade with {name}" | "View {name}" |
+| 27 | P3 | ux | Taste (as specified, TRADE-115) | a trade the friend cancels while you look at it | The banner says it was cancelled, but the chip still says "Waiting for you", with three dead buttons | | Update the chip and drop the buttons, with a way back to Trades |
+
+Also tells against 1: the trade picker already has search, Type, Set, More filters and sort over the same friend's cards that the friend's own Collection page can't filter.
+
+Works as it should:
+- Friends list: add friend (every error tried, Enter, Escape, offline), copy username, accept, decline, cancel, remove, no-username state, loading rows, waiting chip (148 x 44), dark theme.
+- Trades: picker, no match, stepper limits, both "sends nothing" boxes, leave warning, review, offline send, send, counter-offer, accept, decline, cancel, gift, request, history, `?with=` filter, bad id, no friend, stranger, closed trade, live cancel, the sign-in banner and its Dismiss.
+- Tab order on `/friends` follows the page, with a visible focus ring on each stop. Reduced motion leaves no running animation at 390. Copy deck list works once the browser allows the clipboard (the part 1 failure was the test browser).
+
+### The 13 findings of 2026-12-13
+Fixed: 1 to 4, 6 to 9 and 10 (the banner clears once you view trades). 5 is fixed for trades ("You're not friends."); the friend page was checked in part 1. 11 now shows a readable name. 12 did not show again. 13 (stacked back links and two menus on a friend's deck) is still there, part of 7.
+
+### Not tested
+- "You already sent {name} a request" and the friend and request limits.
+- Show older trades, deleted accounts, compacted history, and an accept that fails because cards are gone.
+- 1024 and 768 wide, forced colours, a real screen reader, real phones.
+- Whether a slow Accept or Decline of a request shows progress.
+
+## What one shared change solves, by how much it changes the "off" feeling
+| Order | Change | Solves | Size | Note |
+|---|---|---|---|---|
+| 1 | RJ's own search bar on friend pages: filters, sort, sticky, no-match block with Clear | 1, 2, 3, 4 | Medium | Decks filters need RJ's yes, because RJ accepted search only |
+| 2 | Friends and trade rows with content and pictures, the whole row opens | 18, 19, 25, 26 | Medium | 18 needs a design first; 19 and 26 are small and can go ahead |
+| 3 | One compact friend header like the other pages: actions at the right of the title, count line under it, tabs there while loading | 5, 6, 14, 15 | Medium | Biggest effect on the phone |
+| 4 | The friend's deck on RJ's own Deck detail layout, read-only | 7, 13 | Large | |
+| 5 | The shared banner and framed blocks for errors, offline, empty and not found | 8, 10, 11, 22, 23, 24 | Small | 10 and 11 reopen approved wording |
+| 6 | Never say "none yet" before the server has answered | 17 | Small | A fault first of all; do it early |
+| 7 | 44 px buttons on touch | 9, 20 | Small | |
+| 8 | Focus after Send, Accept and removing a line | 21 | Small | |
+| Alone | Refresh and Remove friend offline; the cancelled trade; Wishlist details in a side panel | 12, 27, 16 | Small each | 27 and 16 are taste |
