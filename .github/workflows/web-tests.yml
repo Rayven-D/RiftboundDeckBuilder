@@ -1,0 +1,416 @@
+name: Branch checks
+
+# H-1745: one-off for one waiting branch.
+on:
+  push:
+    branches: ['ci/final-notices-scan']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  camera:
+    name: ${{ matrix.file }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-extra-h1780, part: 1/4, id: camera-scan-extra-h1780-1 }
+          - { file: camera-scan-extra-h1780, part: 2/4, id: camera-scan-extra-h1780-2 }
+          - { file: camera-scan-extra-h1780, part: 3/4, id: camera-scan-extra-h1780-3 }
+          - { file: camera-scan-extra-h1780, part: 4/4, id: camera-scan-extra-h1780-4 }
+          - { file: camera-scan-strip-h1569, part: 1/4, id: camera-scan-strip-h1569-1 }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: camera-scan-strip-h1569-2 }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: camera-scan-strip-h1569-3 }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: camera-scan-strip-h1569-4 }
+          - { file: camera-scan-stack-h1600, part: 1/3, id: camera-scan-stack-h1600-1 }
+          - { file: camera-scan-stack-h1600, part: 2/3, id: camera-scan-stack-h1600-2 }
+          - { file: camera-scan-stack-h1600, part: 3/3, id: camera-scan-stack-h1600-3 }
+          - { file: camera-scan-h1229, part: 1/2, id: camera-scan-h1229-1 }
+          - { file: camera-scan-h1229, part: 2/2, id: camera-scan-h1229-2 }
+          - { file: camera-scan-left, part: 1/2, id: camera-scan-left-1 }
+          - { file: camera-scan-left, part: 2/2, id: camera-scan-left-2 }
+          - { file: camera-scan-filters-h1564, part: 1/1, id: camera-scan-filters-h1564-1 }
+          - { file: camera-scan-foil-h1641, part: 1/1, id: camera-scan-foil-h1641-1 }
+          - { file: camera-scan-heat-h1561, part: 1/1, id: camera-scan-heat-h1561-1 }
+          - { file: camera-scan-idle-heat-h1608, part: 1/1, id: camera-scan-idle-heat-h1608-1 }
+          - { file: camera-scan-low-confidence-h1710, part: 1/1, id: camera-scan-low-confidence-h1710-1 }
+          - { file: camera-scan-misread-h1607, part: 1/1, id: camera-scan-misread-h1607-1 }
+          - { file: camera-scan-overlay-h1602, part: 1/1, id: camera-scan-overlay-h1602-1 }
+          - { file: camera-scan-polish-h1274, part: 1/1, id: camera-scan-polish-h1274-1 }
+          - { file: camera-scan-prices-h1541, part: 1/1, id: camera-scan-prices-h1541-1 }
+          - { file: camera-scan-prices-h1588, part: 1/1, id: camera-scan-prices-h1588-1 }
+          - { file: prices-h1513, part: 1/1, id: prices-h1513-1 }
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ""
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  emulators:
+    name: Emulators
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      # Pinned as in functions-ci.yml: newer firebase-tools need a newer Java.
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npm run e2e:emulators
+        env:
+          CI: ''
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: emulators
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  ac61:
+    name: AC 61 x4 (${{ matrix.n }})
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: AC 61, 4 times
+        run: npx playwright test e2e/camera-scan-left.e2e.ts -g "AC 61" --repeat-each=4 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "ac61-${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-ac61-${{ matrix.n }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-ac61-${{ matrix.n }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  browser:
+    name: Round ${{ matrix.round }} ${{ matrix.shard }}/8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: Browser tests without the camera
+        run: npx playwright test $(ls e2e/*.e2e.ts | grep -vE '/(camera-scan-|prices-h1513)') --shard=${{ matrix.shard }}/8 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "Browser ${{ matrix.shard }}/8"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-round-${{ matrix.round }}-${{ matrix.shard }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-round-${{ matrix.round }}-${{ matrix.shard }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+
+  # The project's own script, whole: it sets what the Functions emulator needs (H-1504), so nothing is set here.
+  # playwright.emulators.config.ts picks Chromium's full browser, which setup-browser.sh also installs.
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  repeat:
+    name: AC 118 x10 (${{ matrix.n }})
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: One test, 10 times
+        run: npx playwright test e2e/camera-scan-strip-h1569.e2e.ts -g "reads in flight at the press count for nothing" --repeat-each=10 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "ac118-${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-ac118-${{ matrix.n }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-ac118-${{ matrix.n }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  repeat-old:
+    name: Old AC 118 x10 (${{ matrix.n }})
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      # The test as it was before the fix, for the same measurement as in runs 51797965278 and 51797974843.
+      - run: cp ../.github/workflows/old-strip.ts e2e/old-strip.e2e.ts
+      - name: One test, 10 times
+        run: npx playwright test e2e/old-strip.e2e.ts -g "reads in flight at the press count for nothing" --repeat-each=10 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "old-ac118-${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-old-ac118-${{ matrix.n }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-old-ac118-${{ matrix.n }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  old-code:
+    name: New AC 118 on the old scanner x5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      # Not a check of the branch: the new test has to fail on the scanner code from before the fix.
+      - run: cp ../.github/workflows/old-scan-loop.ts src/app/shared/scan/scan-loop.ts && cp ../.github/workflows/old-scan-screen.ts src/app/shared/scan/scan-screen.ts
+      - name: One test, 5 times
+        run: npx playwright test e2e/camera-scan-strip-h1569.e2e.ts -g "reads in flight at the press count for nothing" --repeat-each=5 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
+        if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "old-code-${{ matrix.n }}"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-old-code-${{ matrix.n }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-old-code-${{ matrix.n }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm test --prefix web -- --no-watch
+  lint-build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run lint --prefix web
+      - run: npm run build --prefix web
+        if: ${{ !cancelled() }}
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm ci --prefix functions
+      - run: npx ngc -p tsconfig.app.json --noEmit --pretty false
+        working-directory: web
+      - run: npx ngc -p tsconfig.spec.json --noEmit --pretty false
+        if: ${{ !cancelled() }}
+        working-directory: web
+      - run: npm run build --prefix functions
+        if: ${{ !cancelled() }}
