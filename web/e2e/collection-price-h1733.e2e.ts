@@ -12,7 +12,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 const T = '2026-12-14T12:00:00.000Z';
 const PRICE_KEY = 'riftPrices.tcgplayer';
@@ -216,6 +216,9 @@ for (const [label, size, scheme] of [
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('app-collection-tile'))).toBe(false);
 
+      // Blocked Firebase always raises "Couldn't sync."; on phones that notice lies over the Select button.
+      await expect(page.locator('mat-snack-bar-container')).toBeVisible();
+      await dismissNotice(page);
       // Select mode: no chip is a link; a press on one toggles its tile.
       await page.locator('.select-button').first().click();
       await expect(page.locator('app-collection-tile a')).toHaveCount(0);
