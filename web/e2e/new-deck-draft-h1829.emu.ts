@@ -121,7 +121,7 @@ test('DECK-166 (c) AC 82 SYNC-091: the draft of a new deck is gone after signing
 
   await test.step('account B signs in in the other tab while the old deck may still be on screen here', async () => {
     await signIn(other, B.email);
-    await expect.poll(() => other.evaluate(() => (JSON.parse(localStorage.getItem('rift.sync-log') ?? 'null') as { uid: string | null } | null)?.uid ?? null)).not.toBeNull();
+    await expect.poll(() => other.evaluate(() => (JSON.parse(localStorage.getItem('rift.syncLog') ?? 'null') as { uid: string | null } | null)?.uid ?? null)).not.toBeNull();
     // A change to the old deck, if this tab still shows it, is kept for nobody.
     if (await choose(tab).count()) await choose(tab).first().click();
     await tab.waitForTimeout(500);
