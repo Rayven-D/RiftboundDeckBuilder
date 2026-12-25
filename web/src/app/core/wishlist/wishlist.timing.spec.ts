@@ -96,13 +96,13 @@ describe('SPEC-016 Wishlist engine, timing (H-727)', () => {
     }));
     const w = list(...Array.from({ length: 2000 }, (_, i) => entry({ id: `w_${String(i).padStart(6, '0')}`, cardKey: `card ${i}`, printingId: `P-${i}`, want: 3, fromDecks: { [decks[i % 200].id]: 1 } })));
     const places = computePlaces({ collection: collection(), tags: NO_TAGS, folders: NO_FOLDERS, decks, locks: null, catalog });
-    // Best of 12 after a warm-up run. Alone the view takes ~28 ms; in the full parallel suite other workers slow it 3-5x in bursts
-    // (seen 68-153 ms per repeat), so a best-of-3 can land entirely inside one burst. More repeats let the min find a quiet moment.
+    // Best of 12 after a warm-up run: ~28-38 ms alone. In one worker with many other spec files it took 159-181 ms, which is why
+    // it runs apart (H-1735).
     const best = (fn: () => void) => { fn(); return Math.min(...Array.from({ length: 12 }, () => { const t = performance.now(); fn(); return performance.now() - t; })); };
     const view = best(() => computeWishlistView({ wishlist: w, decks, places, catalog, banStatus: () => 'unknown' }));
     const after = collection(Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`card ${i}`, { quantity: 1, byPrinting: { [`P-${i}`]: 1 } }])));
     const arrivals = best(() => applyArrivals(w, collection(), after, NO_TAGS, decks, NOW, catalog));
-    // WISH-095's 50 ms is for a typical device; the full parallel suite gets 3x headroom (as copies/shared-pool specs do).
+    // WISH-095's 50 ms is for a typical device; a slower or busy test machine gets 3x headroom.
     expect(view).toBeLessThan(150);
     expect(arrivals).toBeLessThan(150);
   });
