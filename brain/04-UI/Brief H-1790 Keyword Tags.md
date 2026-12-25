@@ -20,7 +20,7 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
 - Card details on a friend's Wishlist
 - Deck detail card dialog and panel, your own decks and other decks
 
-**Not here:** the deck editor's card sheet (it has no Keywords section), rules text, card tiles, deck rows.
+**Not here:** the deck editor's card sheet (it has no Keywords section), rules text ([[Brief H-1791 Card Symbols]]), card tiles, deck rows.
 
 **Keywords filter group: no tags, in options or chips.** The tag shape means "text, not a control" (KW-055). Four fills would compete with the accent that marks a selected option, and a long list in four colors is harder to scan. Every `keywords` list in `data/cards.json` is empty today, so there is nothing to show there yet either.
 
@@ -38,7 +38,7 @@ One component changes: `web/src/app/shared/collection/keyword-list.ts`. Its outl
 @media (forced-colors: active) { .tag { clip-path: none; border: 1px solid CanvasText; } }
 ```
 - Same size at desktop and phone: 14 px text, about 24 px high. The gaps stay: `--space-1` to the reminder, `--space-3` between rows.
-- App font, spelling as printed. No capitals, no slanted letters, no arrow end.
+- App font, spelling as printed. No capitals, no slanted letters, no arrow end (rules text gets one: [[Brief H-1791 Card Symbols]]).
 - Values stay inside the tag: `Shield 3`, `Level 3, 6`. A value never changes the color.
 - A long name wraps inside the tag. It is never cut or shortened.
 
