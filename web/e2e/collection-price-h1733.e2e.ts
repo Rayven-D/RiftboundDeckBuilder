@@ -325,6 +325,8 @@ for (const [label, size, scheme] of [
         await expect(button).toBeFocused();
         await button.click();
         await expect(panel).toBeVisible();
+        // The CDK's transparent backdrop is `visibility: hidden` for its first frame; a press then reaches the page.
+        await expect(page.locator('.cdk-overlay-backdrop-showing')).toHaveCount(1);
         await page.mouse.click(5, 5);
         await expect(panel).toHaveCount(0);
         await expect(button).toBeFocused();

@@ -15,11 +15,13 @@ type Handle = 'low' | 'high';
 
 /** Brief H-1733 §1: the first and last stop are this far from the strip's edges. */
 const INSET = 35;
+/** A press on the track that moves further than this is a swipe, not a tap. */
+const TAP_SLOP = 10;
 
 /**
  * SPEC-007 COLL-142 (a), (f) (H-1733, Brief H-1733 §1): the price range slider, two native range inputs whose values
  * are stop indexes. The inputs give the keyboard, focus and screen reader behaviour; the track and handles are drawn
- * and moved by the pointer code here, so the strip is `role="presentation"`: its click is a pointer shortcut. `live`
+ * and moved by the pointer code here, so the strip is `role="presentation"`: a tap on it is a pointer shortcut. `live`
  * follows a drag (the range text); `rangeChange` fires when a handle is released, a tap on the track moves one or a
  * key moves one. Loaded with `@defer` (`app-price-filter`).
  */
@@ -33,7 +35,9 @@ const INSET = 35;
         [class.strip--dragging]="dragging()"
         [style.--lo]="lo() / last"
         [style.--hi]="hi() / last"
-        (click)="onTrack($event)"
+        (pointerdown)="onTrackDown($event)"
+        (pointerup)="onTrackUp($event)"
+        (pointercancel)="press = null"
       >
         <span class="track" aria-hidden="true"></span>
         <span class="range" aria-hidden="true"></span>
@@ -225,6 +229,8 @@ export class PriceSlider {
   private readonly draft = signal<PriceRange | null>(null);
   protected readonly dragging = signal<Handle | null>(null);
   private drag: { id: number; handle: Handle; offset: number } | null = null;
+  /** The press on the bare track that may become a tap. */
+  protected press: { id: number; x: number; y: number } | null = null;
 
   protected readonly handles: readonly Handle[] = ['low', 'high'];
   protected readonly last = LAST_STOP;
@@ -316,9 +322,20 @@ export class PriceSlider {
     this.setDraft(null);
   }
 
-  /** A tap on the bare track; a swipe fires no click, so it scrolls the sheet and changes nothing. */
-  protected onTrack(e: MouseEvent): void {
-    if ((e.target as HTMLElement).closest('.hit, .input')) return;
+  /**
+   * A tap on the bare track, by pointer events: after a handle was dragged by touch, Chromium sends no click for the
+   * next tap. A swipe is cancelled by the browser (it scrolls the sheet) or moves too far, so it changes nothing.
+   */
+  protected onTrackDown(e: PointerEvent): void {
+    const bare = e.isPrimary && e.button === 0 && !(e.target as HTMLElement).closest('.hit, .input');
+    this.press = bare ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  }
+
+  protected onTrackUp(e: PointerEvent): void {
+    const p = this.press;
+    if (!p || e.pointerId !== p.id) return;
+    this.press = null;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP) return;
     const index = this.stopAt(e.clientX);
     this.setDraft(moveHandle(this.range(), nearestHandle(this.range(), index), index));
     this.commit();
