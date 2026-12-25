@@ -67,16 +67,18 @@ for (const { name, width, height, columns } of [
     await cards.nth(2).click();
     await expect(chosen).toHaveCount(2);
     await shot(page, `${name}-chosen`);
-    await cards.nth(1).click();
+    await expect(dialog.locator('.hint')).toHaveText('2 chosen. Unselect one to choose another.');
+    // A real press on a card that can't be chosen: `force`, because Playwright waits for an aria-disabled button to be enabled.
+    await cards.nth(1).click({ force: true });
     await expect(chosen).toHaveCount(2);
     await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'false');
 
     const kept = [await cards.nth(1).getAttribute('aria-label'), await cards.nth(3).getAttribute('aria-label')];
     await mulligan.click();
-    await expect(dialog.locator('.hint')).toHaveText('Mulligan used.');
+    await expect(dialog.locator('.hint')).toHaveText('Mulligan used. One per hand.');
     expect([await cards.nth(1).getAttribute('aria-label'), await cards.nth(3).getAttribute('aria-label')]).toEqual(kept);
     await expect(mulligan).toHaveAttribute('aria-disabled', 'true');
-    await cards.nth(1).click();
+    await cards.nth(1).click({ force: true });
     await expect(chosen).toHaveCount(0);
 
     await dialog.getByRole('button', { name: 'New draw' }).click();
@@ -105,7 +107,7 @@ for (const { name, width, height, columns } of [
     const mulligan = dialog.getByRole('button', { name: 'Mulligan', exact: true });
     await expect(mulligan).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(dialog.locator('.hint')).toHaveText('Mulligan used.');
+    await expect(dialog.locator('.hint')).toHaveText('Mulligan used. One per hand.');
     await expect(mulligan).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Enter');

@@ -63,6 +63,9 @@ describe('SPEC-023 TestDrawDialog', () => {
     press(cards()[3]);
     expect(pressed()).toEqual([true, false, false, true]);
     expect(locked()).toEqual([false, true, true, false]);
+    // The line says why, and the cards that can't be chosen point to it.
+    expect(text(box().querySelector('.hint'))).toBe('2 chosen. Unselect one to choose another.');
+    expect(cards().map((c) => c.getAttribute('aria-describedby'))).toEqual([null, 'test-draw-hint', 'test-draw-hint', null]);
     press(cards()[1]);
     expect(pressed()).toEqual([true, false, false, true]);
     press(cards()[0]);
@@ -80,7 +83,7 @@ describe('SPEC-023 TestDrawDialog', () => {
     expect(labels()).toEqual(['Fixture B, Energy 2', 'Fixture A, Energy 1', 'Fixture A, Energy 1', 'Fixture C, Energy 2']);
     expect(pressed()).toEqual([false, false, false, false]);
     expect(locked()).toEqual([true, true, true, true]);
-    expect(text(box().querySelector('.hint'))).toBe('Mulligan used.');
+    expect(text(box().querySelector('.hint'))).toBe('Mulligan used. One per hand.');
     expect(text(box().querySelector('[role="status"]'))).toBe('Drew Fixture B; Fixture C.');
     press(cards()[1]);
     expect(pressed()).toEqual([false, false, false, false]);
@@ -112,6 +115,7 @@ describe('SPEC-023 TestDrawDialog', () => {
     expect(text(box().querySelector('.hint'))).toBe('Choose 1 card to mulligan.');
     press(cards()[0]);
     expect(locked()).toEqual([false, true, true, true]);
+    expect(text(box().querySelector('.hint'))).toBe('1 chosen. Unselect it to choose another.');
     TestBed.inject(MatDialog).closeAll();
     await new Promise((r) => setTimeout(r));
     TestBed.resetTestingModule();

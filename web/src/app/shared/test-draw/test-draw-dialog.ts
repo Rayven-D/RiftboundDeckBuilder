@@ -17,8 +17,9 @@ export const TEST_DRAW_RANDOM = new InjectionToken<RandomSource>('TEST_DRAW_RAND
 /** SPEC-023 DRAW-013 (*default, proposed*). */
 export const TEST_DRAW_TEXT = {
   choose: (limit: number) => `Choose ${limit === 1 ? '1 card' : `up to ${limit} cards`} to mulligan.`,
+  full: (limit: number) => `${limit} chosen. Unselect ${limit === 1 ? 'it' : 'one'} to choose another.`,
   nothingLeft: 'No cards left in the deck to mulligan.',
-  used: 'Mulligan used.',
+  used: 'Mulligan used. One per hand.',
   tooFew: `Add at least ${HAND_SIZE} Main Deck cards to test a draw. The Chosen Champion doesn't count.`,
   energy: (n: number | null | undefined) => (n == null ? 'Energy unknown' : `Energy ${n}`),
   newHand: (names: readonly string[]) => `New hand: ${names.join('; ')}.`,
@@ -34,7 +35,7 @@ export const TEST_DRAW_TEXT = {
       @if (hand()) {
         <!-- First, not last: absolutely placed after long content it would give the sheet a second scroll area. -->
         <p class="visually-hidden" role="status">{{ status() }}</p>
-        <p class="hint">{{ hint() }}</p>
+        <p class="hint" id="test-draw-hint">{{ hint() }}</p>
         <ul class="hand" role="list">
           @for (c of cards(); track c.id) {
             <li>
@@ -45,6 +46,7 @@ export const TEST_DRAW_TEXT = {
                 [attr.aria-label]="c.name + ', ' + c.energy"
                 [attr.aria-pressed]="chosen().has(c.id)"
                 [attr.aria-disabled]="canToggle(c.id) ? null : 'true'"
+                [attr.aria-describedby]="canToggle(c.id) ? null : 'test-draw-hint'"
                 (click)="toggle(c.id)"
               >
                 <span class="frame">
@@ -175,7 +177,9 @@ export class TestDrawDialog {
   });
   protected readonly hint = computed(() => {
     if (this.hand()?.mulliganed) return TEST_DRAW_TEXT.used;
-    return this.limit() > 0 ? TEST_DRAW_TEXT.choose(this.limit()) : TEST_DRAW_TEXT.nothingLeft;
+    const limit = this.limit();
+    if (limit === 0) return TEST_DRAW_TEXT.nothingLeft;
+    return this.chosen().size < limit ? TEST_DRAW_TEXT.choose(limit) : TEST_DRAW_TEXT.full(limit);
   });
 
   protected canToggle(id: number): boolean {
