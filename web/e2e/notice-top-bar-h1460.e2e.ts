@@ -45,7 +45,12 @@ test.beforeAll(async () => {
 const notice = (page: Page) => page.locator('mat-snack-bar-container');
 const themeButton = (page: Page) => page.locator('.theme-toggle:visible');
 
-type Rect = { top: number; left: number; width: number; height: number };
+interface Rect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
 /** The element's box once its own enter animation has ended. */
 const settledRect = (l: Locator): Promise<Rect> =>
   l.evaluate(async (e) => {
@@ -239,13 +244,13 @@ async function importSeed(): Promise<Seed> {
 /** The whole text shows (no scrolling inside the notice), and the notice and its buttons are inside the window. */
 async function expectNotCutOff(page: Page, what: string): Promise<void> {
   const cut = await notice(page).evaluate((n) => {
-    const label = n.querySelector('.mat-mdc-snack-bar-label')!;
+    const labels = [...n.querySelectorAll('.mat-mdc-snack-bar-label')]; // Material's box and the app's own inside it
     const out = (e: Element) => {
       const r = e.getBoundingClientRect();
       return r.left < 0 || r.top < 0 || r.right > document.documentElement.clientWidth || r.bottom > innerHeight;
     };
     return {
-      text: label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1,
+      text: labels.some((l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1),
       outside: [n, ...n.querySelectorAll('button')].filter(out).map((e) => e.textContent),
     };
   });
@@ -275,7 +280,7 @@ for (const width of [390, 375, 320]) {
     await dialog.getByRole('button', { name: 'Continue' }).click();
     await dialog.getByRole('button', { name: 'Add cards' }).click();
     await page.getByRole('button', { name: 'Add and fill decks' }).click();
-    await expect(notice(page).locator('.mat-mdc-snack-bar-label')).toHaveText(
+    await expect(notice(page).locator('app-notice .mat-mdc-snack-bar-label')).toHaveText(
       'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',
     );
     await expect(dialog).toHaveCount(0);

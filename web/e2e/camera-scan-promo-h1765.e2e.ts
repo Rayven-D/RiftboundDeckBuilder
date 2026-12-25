@@ -2,7 +2,7 @@
  * H-1765 part 2 (SPEC-020 0.9.0 SCAN-173 to SCAN-176, ACs 208, 209, 216; RJ: "add a promo control beside the foil one"): the scan
  * strip's tab with Foil and Promo, on the fake camera. The rules of the rows are in `scan-promo.spec.ts`.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import type { FakeCard } from './fake-camera';
 import type { Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
@@ -13,6 +13,20 @@ let seed: Seed;
 test.beforeAll(async () => {
   seed = await buildRealSeed();
 });
+
+/** The focus ring of a box's cell: its look, how far it reaches past the cell, and whether it is clear of the tab's 2 px border. */
+const ringOf = (input: Locator) =>
+  input.evaluate((e) => {
+    const cell = e.closest('.foil-check')!;
+    const s = getComputedStyle(cell);
+    const beyondCell = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+    const [c, t] = [cell.getBoundingClientRect(), e.closest('.foil-tab')!.getBoundingClientRect()];
+    return {
+      style: [s.outlineStyle, s.outlineWidth, s.outlineColor],
+      beyondCell,
+      clearOfBorder: c.left - beyondCell >= t.left + 1.9 && c.right + beyondCell <= t.right - 1.9 && c.top - beyondCell >= t.top + 1.9,
+    };
+  });
 
 test('SPEC-020 AC 208 / SCAN-173, SCAN-174 (a), (b), (e) (390): Foil left and Promo right; Promo alone with a still border; none for a stand-in', async ({ page }) => {
   test.setTimeout(150_000);
@@ -77,6 +91,81 @@ test('SPEC-020 AC 209 / SCAN-175, SCAN-176 (b), SPEC-003 IMP-084 (390): a copy m
       byPrinting: { [W]: (before?.byPrinting[W] ?? 0) + 4 },
       marks: { [W]: { f: (was?.['f'] ?? 0) + 1, p: (was?.['p'] ?? 0) + 1, fp: (was?.['fp'] ?? 0) + 1 } },
     });
+});
+
+test('SPEC-020 SCAN-174 (d), (e), SCAN-165 (a) (390): Tab goes from Foil to Promo; the focus ring is 2 px white and inside the focused cell, never on the border', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openScan(page, seed, PHONE);
+  await lock(page, WIELDER, W);
+  await settled(page);
+  await box(page, 'Foil').focus();
+  for (const [key, on, off] of [['Tab', 'Promo', 'Foil'], ['Shift+Tab', 'Foil', 'Promo']] as const) {
+    await page.keyboard.press(key);
+    await expect(box(page, on)).toBeFocused();
+    const ring = await ringOf(box(page, on));
+    expect(ring.style, on).toEqual(['solid', '2px', 'rgb(255, 255, 255)']);
+    expect(ring.beyondCell, on).toBeLessThanOrEqual(0);
+    expect(ring.clearOfBorder, on).toBe(true);
+    expect((await ringOf(box(page, off))).style[0], off).toBe('none');
+  }
+});
+
+test('SPEC-020 SCAN-174 (d), SCAN-160 (b) (390): forced colours: a 1 px border on three edges in both forms, boxes and ticks that can be seen, and the ring in Highlight', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openScan(page, seed, PHONE);
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  /** The tab's edges and fill, the box's outline and the tick, and the system colours they are held against. */
+  const look = () =>
+    tab(page).evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      const system = (name: string) => {
+        probe.style.color = name;
+        return getComputedStyle(probe).color;
+      };
+      const t = getComputedStyle(el);
+      const out = {
+        canvas: system('Canvas'),
+        text: system('CanvasText'),
+        highlight: system('Highlight'),
+        edges: [t.borderTopWidth, t.borderLeftWidth, t.borderRightWidth, t.borderBottomWidth],
+        edge: [t.borderTopColor, t.borderLeftColor, t.borderRightColor],
+        fill: t.backgroundColor,
+        ring: getComputedStyle(el, '::before').display,
+        boxes: [...el.querySelectorAll('.mdc-checkbox')].map((b) => {
+          const s = getComputedStyle(b.querySelector('.mdc-checkbox__background')!);
+          return { width: parseFloat(s.borderTopWidth), style: s.borderTopStyle, colour: s.borderTopColor, fill: s.backgroundColor, tick: getComputedStyle(b.querySelector('.mdc-checkbox__checkmark')!).color };
+        }),
+        labels: [...el.querySelectorAll('.mdc-label')].map((l) => getComputedStyle(l).color),
+      };
+      probe.remove();
+      return out;
+    });
+  for (const [card, code, names] of [[WIELDER, W, ['Foil', 'Promo']], [JINX, JA, ['Promo']]] as const) {
+    await lock(page, card, code);
+    await expect(tab(page).getByRole('checkbox')).toHaveCount(names.length);
+    await settled(page);
+    const l = await look();
+    expect(l.edges, code).toEqual(['1px', '1px', '1px', '0px']);
+    expect(l.edge, code).toEqual([l.text, l.text, l.text]);
+    expect([l.fill, l.ring], code).toEqual([l.canvas, 'none']);
+    for (const c of l.labels) expect(c, code).not.toBe(l.canvas);
+    for (const b of l.boxes) {
+      expect(b.width, code).toBeGreaterThanOrEqual(1);
+      expect(b.style, code).toBe('solid');
+      expect(b.colour, code).not.toBe(l.canvas);
+    }
+    // Ticked, the tick stands out from the box's fill.
+    await box(page, 'Promo').check();
+    await settled(page);
+    const ticked = (await look()).boxes[names.length - 1];
+    expect(ticked.tick, code).not.toBe(ticked.fill);
+    // The ring: focus by the keyboard.
+    await box(page, 'Promo').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(box(page, 'Promo')).toBeFocused();
+    expect((await ringOf(box(page, 'Promo'))).style, code).toEqual(['solid', '2px', l.highlight]);
+  }
 });
 
 for (const size of [

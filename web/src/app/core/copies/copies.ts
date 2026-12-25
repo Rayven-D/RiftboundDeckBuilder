@@ -26,7 +26,7 @@ import type {
 } from '../../shared/storage/records';
 import { printingOf } from '../decks/printing-of';
 import { deckNeeds } from '../decks/shared-pool';
-import { tagIdsOn, tagTargets } from '../decks/tag-targets';
+import { type TagSource, tagIdsOn, tagTargets } from '../decks/tag-targets';
 import type { CollectionCatalogView } from '../decks/types';
 import type {
   AutoFillResult,
@@ -125,10 +125,11 @@ export function ownedCopies(collection: StoredCollection, cardKey: CardKey): Cou
  * The excluding tag ids of copy key c of k (COPY-040: a tag on `p:<printingId>` or `u:<cardKey>`); with a catalog, also
  * those under another id of the same printing (CARD-088).
  */
-export function excludingTags(tags: StoredTags, cardKey: CardKey, copyKey: CopyKey, catalog: CollectionCatalogView | null): TagId[] {
+export function excludingTags(input: TagSource & { readonly tags: StoredTags }, cardKey: CardKey, copyKey: CopyKey): TagId[] {
+  const { tags } = input;
   const excl = new Set(tags.tags.filter((t) => t.excludeFromDecks).map((t) => t.id));
   if (!excl.size) return [];
-  return tagIdsOn(tags, tagTargets(catalog, cardKey, copyKey === 'u' ? null : copyKey)).filter((id) => excl.has(id));
+  return tagIdsOn(tags, tagTargets(input, cardKey, copyKey === 'u' ? null : copyKey)).filter((id) => excl.has(id));
 }
 
 function toCardCounts(c: CopyCounts | undefined): CardCounts {
@@ -419,7 +420,7 @@ export function computePlaces(input: PlacesInput): PlacesView {
   const excludedBy = (k: CardKey, ck: CopyKey): TagId[] => {
     const key = `${k}\u0000${ck}`;
     let v = excl.get(key);
-    if (!v) excl.set(key, (v = excludingTags(input.tags, k, ck, input.catalog)));
+    if (!v) excl.set(key, (v = excludingTags(input, k, ck)));
     return v;
   };
 
@@ -595,7 +596,7 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
   const need = deckNeeds(deck);
   const me = deckPlace(deckId);
   const folders = folderOrder(input.folders.folders).filter((f) => f.useForDecks);
-  const isExcl = (k: CardKey, ck: CopyKey) => excludingTags(input.tags, k, ck, input.catalog).length > 0;
+  const isExcl = (k: CardKey, ck: CopyKey) => excludingTags(input, k, ck).length > 0;
 
   // Step 1, release (COPY-032).
   const heldNow = L.decks.get(deckId) ?? new Map<CardKey, Counts>();
@@ -718,7 +719,7 @@ export function planImportFill(input: PlacesInput, added: ReadonlySet<CardKey>):
   const isExcl = (k: CardKey, ck: CopyKey): boolean => {
     const key = `${k}\u0000${ck}`;
     let v = excl.get(key);
-    if (v === undefined) excl.set(key, (v = excludingTags(input.tags, k, ck, input.catalog).length > 0));
+    if (v === undefined) excl.set(key, (v = excludingTags(input, k, ck).length > 0));
     return v;
   };
   const decks = importFillOrder(dedupe(input.decks)).filter((d) => !locked.has(d.id) && !input.readOnlyDeckIds?.has(d.id));

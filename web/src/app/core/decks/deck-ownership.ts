@@ -38,7 +38,7 @@ export function deckOwnership(input: DeckOwnershipInput, cardKey: CardKey): Deck
     printingCode: string | null,
     count: number,
   ): DeckOwnershipEntry => {
-    const excludedByTagIds = tagIdsOn(input.tags, tagTargets(input.catalog, cardKey, printingId)).filter((id) =>
+    const excludedByTagIds = tagIdsOn(input.tags, tagTargets(input, cardKey, printingId)).filter((id) =>
       excludingTags.has(id),
     );
     return {

@@ -125,6 +125,21 @@ for (const width of [390, 360, 320])
       for (const k of Object.keys(parts)) sameRect(withLabel[k], without[k], k, 0.5);
     });
 
+for (const width of [390, 360])
+  test(`SPEC-020 AC 217 / SCAN-181 (b) (${width}): in the list only the stand-in's row is taller, by its label`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await openScan(page, seed, { width, height: 844 }, { keptLines: [{ p: W, n: 1 }] });
+    await lock(page, FURY_RUNE, 'UNL-R01');
+    await showList(page);
+    const standIn = rows(page).filter({ hasText: 'UNL-R01' });
+    const plain = await rect(rows(page).filter({ hasText: W }));
+    await expect(standIn.locator('.row-stand-in')).toHaveText(LABEL);
+    await expect(page.locator('app-scan-screen .row-stand-in')).toHaveCount(1);
+    expect((await rect(standIn)).height).toBeGreaterThan(plain.height);
+    await standIn.locator('.row-stand-in').evaluate((e) => ((e as HTMLElement).style.display = 'none'));
+    expect((await rect(standIn)).height).toBeCloseTo(plain.height, 0);
+  });
+
 test('SPEC-020 AC 217 / SCAN-181 (b), (c) (320): in the list only the stand-in\'s row is taller; the picker and the search step never cut the label', async ({ page }) => {
   test.setTimeout(120_000);
   await openScan(page, seed, { width: 320, height: 640 }, { keptLines: [{ p: W, n: 1 }] });

@@ -802,7 +802,7 @@ function ownershipInput(collection: StoredCollection | null, tags: StoredTags | 
 
 /** SEARCH-036 (e): owned printings (count >= 1), under any of their ids (CARD-088), and unassigned copies; dormant assignments are no entry. */
 const ownedTargetsOf = (input: DeckOwnershipInput) => (k: string) =>
-  input.collection.cards[k] ? cachedDeckOwnership(input, k).entries.flatMap((e) => tagTargets(input.catalog, k, e.printingId)) : [];
+  input.collection.cards[k] ? cachedDeckOwnership(input, k).entries.flatMap((e) => tagTargets(input, k, e.printingId)) : [];
 
 function saveError(err: unknown): string {
   if (err instanceof DeckStoreError) {

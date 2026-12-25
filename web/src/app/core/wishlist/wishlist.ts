@@ -521,7 +521,7 @@ export function applyArrivals(
     for (const ck of takeOrder(catalog, k, arrived.keys())) {
       if (take >= any.want) break;
       const avail = arrived.get(ck) ?? 0;
-      if (avail < 1 || (linked && excludingTags(tags, k, ck, catalog).length > 0)) continue;
+      if (avail < 1 || (linked && excludingTags({ tags, collection: after, catalog }, k, ck).length > 0)) continue;
       const t = Math.min(avail, any.want - take);
       arrived.set(ck, avail - t);
       take += t;

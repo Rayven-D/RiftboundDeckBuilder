@@ -975,10 +975,10 @@ mode (H-728) reuse it unchanged.
   selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
   `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
 - **Tags and the ids of one printing (CARD-088, H-1775, v1.113):** the stored shape doesn't change; ids are resolved when tags
-  are read. `tagTargets(catalog, cardKey, printingId | null)` (`core/decks/tag-targets.ts`) gives every stored target of
-  those copies: their own first, then the ones under the printing's other ids (never another card's id; only their own with
-  no other id, no catalog or the list off); `tagIdsOn(tags, targets)` the tags on any of them. `deckOwnership`,
-  `excludingTags(tags, cardKey, copyKey, catalog)` (new required argument), `ownedForDecksOf({ …, catalog? })`, the Your tags
+  are read. `tagTargets({ collection, catalog }, cardKey, printingId | null)` (`core/decks/tag-targets.ts`) gives every stored target of
+  those copies: their own first, then the ones under the printing's other ids; left out are an id another card owns copies
+  under and, for copies under `<id>!<cardKey>`, the plain `<id>` (only their own with no other id, no catalog or the list off); `tagIdsOn(tags, targets)` the tags on any of them. `deckOwnership`,
+  `excludingTags({ tags, collection, catalog }, cardKey, copyKey)`, `ownedForDecksOf({ …, catalog? })`, the Your tags
   filter and the tag editor read them. `ownedTargets(collection, catalog?)` → `OwnedTargets`: per stored target a **list** of
   `{ cardKey, count, targets }`, so two cards under one id are both counted. `tagsOn`, `tagSuggestions`, `assignTag`,
   `addTagByLabel`, `unassignTag`, `bulkCount`, `bulkRemoveOptions` and `bulkTag` take an optional last `owned`: a tag is put on
@@ -2107,6 +2107,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.110 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
 - v1.111 (2026-12-25, H-1811, H-1776): no endpoint, document or rules change. `sendable` takes an optional `catalog`; `prefillFromQuery` takes the other ids of the linked printing before other printings; `CardData.checkPrintings`; the trade pages, a friend's pages and the deck editor follow `sourceChanged`, which now also comes when someone signs in on an open page and the stand-ins change its cards (H-1826). "TCGplayer prices": the daily run reads the price switch again inside its write (H-1766; live after a deploy).
 - v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
-- v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes the catalog, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
+- v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 
 History: [[API Contracts changelog]]

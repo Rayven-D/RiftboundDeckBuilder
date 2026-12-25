@@ -51,5 +51,24 @@ Everything else about lost tags holds: reading never writes, sync merge works pe
 - **Privacy, V-010 to V-012:** no address, PC path or photo in the added lines; no package change.
 - **Not opened:** the saved output of the builder's runs (counts as relayed).
 
+## Two more checks before the next commit (by reading; working tree on 786b80db)
+Nothing was run: no new or changed test has been seen passing.
+
+**A. `camera-scan-prices-h1541.e2e.ts:268`, failed once on GitHub (d9941b51)**
+- **A1, when the name check's picture is taken: no change.** `emit`, `snapshotName` and `checkName` (`scan-loop.ts:403`, `:633`, `:651`) are as on 92c972e5. The picture comes from the live video when the card locks, after the code read has ended. A card swapped in between is read as the name: the same race as on the base.
+- **A2, more questions, or a later or refused second card: no for this test, one narrow yes elsewhere.** For a read that matches one Riot card, `printingsRead` gives that one card, so `snapOnTop`, `readLast` and the held card act as before. Stand-ins need a loaded list; this test has none. The H-1753 order (`scan-jobs.ts:84-88`) acts only after 2 name reads in a row and a change of direction, and is reset for each new card. There a card that never locked now can, so its name check can ask; and the new direction's first name read moves behind its two code reads. The camera runs of part 2 must cover it.
+- **A3, the test fix (`:289`): right.** The test is about price reads and chips; the first card still lying there after reopening is no part of it. It hides no change of this run. The race stays in the app and this test no longer meets it. H-1618, which its comment names, is archived and called the cause "not proven".
+
+**B. The fix for finding 1 (`core/decks/tag-targets.ts:48-56`)**
+- Finding 1 is fixed: decks, places, Fill, the filter, the tile, the counts and edits now all use the same targets.
+- Holds: Undo and bulk edits (Undo writes only the targets written), both snapshots with the other card owned, and the `owners` cache (import, copies, sync merge and rebase each build a new collection before it is stored).
+- **Gap 1, new:** Fury Rune was renumbered `SFD-R01` to `SFD-R09`, with copies under both ids and an exclude tag on `p:SFD-R01`. All are excluded. When the snapshot gives `SFD-R01` to another card, which the user does not own, the `SFD-R09` copies count for decks again: the old id's alias is then `SFD-R01!fury rune` (`shared/cards/stand-ins.ts`, the `was` loop), so `p:SFD-R01` is no target of theirs. The stored tag stays. COLL-020 names no such exception.
+- **Gap 2, resting tags:** on an older snapshot, taking a tag off the renumbered printing's tile also deletes the other card's resting tag on the old id. Open question 38 (d) says only that it "reads as" the printing's own. The other way round, a card bought later under `SFD-R01` gets Fury Rune's resting tag there; the base did that too.
+- Board row H-1850, which Open question 38 (b) names, is not on the board yet.
+
+**Findings of part 1**
+- 2, 3, 4, 5 and 6 now have tests: `tag-other-ids.spec.ts:209`; `scan-promo.spec.ts`, "the tab on the scan screen itself"; `camera-scan-promo-h1765.e2e.ts`; `camera-scan-stand-ins-h1777.e2e.ts` (390, 360, 320); `scan-stand-ins.spec.ts`, two AC 206 tests.
+- 7, 8, 9 and 10 are settled in SCAN-155 (b), SCAN-178 (b), SCAN-004 and SEARCH-036 (d), (e).
+
 ## Waiting for part 2
 Lint, build, unit, browser, emulator and camera runs; the "fails without the fix" proofs; the pictures for RJ.

@@ -3,21 +3,27 @@
  * printings. Pure rules on text over the committed card snapshot and the spec's test list S (ids and prices invented); the
  * label's place and the picker's opening in a browser are `web/e2e/camera-scan-stand-ins-h1777.e2e.ts`.
  */
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 import type { StandInDoc } from '@shared/stand-ins';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
+import { provideCardSnapshot } from '../../core/cards/testing/card-snapshot';
 import { computeDeckOwnership, computeSharedPool } from '../../core/decks';
 import { makeDeck, makeInput } from '../../core/decks/engine-fixtures';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { CollectionImport } from '../../core/import/collection-import';
+import { PRICE_ENV } from '../../core/prices/price-notice';
+import { STAND_IN_CACHE_KEY, StandInData } from '../../core/prices/stand-in-data';
+import { STAND_IN_READER } from '../../core/prices/stand-in-reader';
 import { createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
-import { APHELIOS, ENTRIES, FURY, JARVAN, JARVAN_ID, ORIANNA, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
+import { SyncService } from '../../core/sync/sync.service';
+import { provideOpenGate } from '../../core/sync/testing/open-gate';
+import { APHELIOS, ENTRIES, FURY, JARVAN, JARVAN_ID, ORIANNA, R01, REAL, RUNE, SNAPSHOT, catalogWith, listDoc, riotPrinting } from '../cards/testing/stand-in-fixtures';
 import { STAND_IN_LINE_TEXT, standInNameSuffix } from '../cards/stand-in-text';
 import { withStandIns } from '../cards/stand-ins';
 import { listToImport, preparedFromList } from '../import/add-list';
@@ -27,7 +33,7 @@ import { buildScanCatalog } from './scan-catalog';
 import { ScanDecider, snapFor, snapOnTop, type CodeRead, type Decision, type NameRead } from './scan-decider';
 import type { Binarisation } from './scan-geometry';
 import { addScanned, applyPickerChoice, parseScanList } from './scan-list';
-import { ScanScreen } from './scan-screen';
+import { ScanScreen, scanErrorOf } from './scan-screen';
 import { makeScanSearch } from './scan-search';
 import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
@@ -260,6 +266,66 @@ describe('SPEC-020 SCAN-177 (b) to (d), SCAN-180: what is offered, and kept rows
     doc = listS({ enabled: false });
     expect(first()).toBe('UNL-R01');
     expect((await open())()).not.toBe('UNL-R01');
+  });
+
+  /** The scanner opened on the app's own card data and list, 2 days after `held` was read, while every read of the list fails. */
+  async function openOffline(held: StandInDoc | null, lines: [string, number][]) {
+    const now = Date.parse('2026-12-27T12:00:00.000Z');
+    const cache = held && JSON.stringify({ readAt: now - 48 * 3_600_000, doc: held });
+    const read = vi.fn(() => Promise.reject(new Error('offline')));
+    TestBed.configureTestingModule({
+      providers: [
+        provideTestStores(createBrowserStores(new MemoryBackend(), { now: () => now, changed: () => undefined, readOnly: () => false })),
+        provideOpenGate(),
+        provideCardSnapshot(async () => SNAPSHOT),
+        { provide: SyncService, useValue: { signedIn: signal(true), showPrices: signal(true) } },
+        { provide: STAND_IN_READER, useValue: read },
+        { provide: PRICE_ENV, useValue: { now: () => now, storage: { getItem: (k: string) => (k === STAND_IN_CACHE_KEY ? cache : null), setItem: () => undefined } } },
+      ],
+    });
+    const cards = TestBed.inject(CardData);
+    const lists = TestBed.inject(StandInData);
+    const list = signal<unknown[]>([]);
+    const cardData = signal<'pending' | 'ready' | 'failed'>('pending');
+    const screen = Object.assign(Object.create(ScanScreen.prototype) as object, {
+      dataGen: 0,
+      cardData,
+      keptCards: signal<number | null>(null),
+      // As the Collection page gives them (`openScan`).
+      data: {
+        loadCatalog: async () => {
+          const c = await cards.loadSnapshotCatalog();
+          await lists.settled(); // the read has failed by now
+          return c.status === 'ok' ? { catalog: c.catalog, promo: lists.promo() } : null;
+        },
+      },
+      store: { load: (find: Parameters<typeof parseScanList>[1]) => parseScanList(kept(...lines), find) },
+      list,
+    }) as unknown as { startData(): Promise<void>; scanData: { index: typeof s.index; promo: readonly string[] | null } };
+    await screen.startData();
+    expect(read).toHaveBeenCalledOnce();
+    return {
+      printing: snapFor('UNL R01', 'up', screen.scanData.index).printing,
+      promo: screen.scanData.promo,
+      rows: (list() as { printingId: string }[]).map((l) => l.printingId),
+      error: scanErrorOf('ready', 'ready', cardData()),
+    };
+  }
+
+  it('AC 206 / SCAN-180 (a), CARD-092 a list read before and a failing read now: the scanner uses the older list, its promo ids and its kept rows too, and no error shows', async () => {
+    const got = await openOffline(listS({ promo: ['OGN-055/298'] }), [['UNL-R01', 1], ['OGN-055/298', 1]]);
+    expect([got.printing?.printingId, got.printing?.standIn]).toEqual(['UNL-R01', true]);
+    expect(got.promo).toEqual(['OGN-055/298']);
+    expect(got.rows).toEqual(['UNL-R01', 'OGN-055/298']);
+    expect(got.error).toBeNull();
+  });
+
+  it('AC 206 / SCAN-180 (c) no list was ever read and the read fails: only Riot\'s printings, only the Riot row, and no error shows', async () => {
+    const got = await openOffline(null, [['UNL-R01', 1], ['OGN-055/298', 1]]);
+    expect(got.printing?.standIn ?? false).toBe(false);
+    expect(got.promo).toBeNull();
+    expect(got.rows).toEqual(['OGN-055/298']);
+    expect(got.error).toBeNull();
   });
 
   it('AC 207 / SCAN-180 (e), SCAN-177 (b) an owned stand-in Riot has since added: scanned as Riot\'s, and the copies are together', () => {

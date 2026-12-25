@@ -64,6 +64,8 @@ export interface CollectionTile {
   readonly details: string | null;
   /** COLL-004: the rarity ("Epic") on its own line under the details; null when unknown. */
   readonly rarityLine?: string | null;
+  /** The stored tag targets whose tags the entry carries (CARD-088), when more than its own. */
+  readonly tagTargets?: readonly TagTarget[];
   /** Copies of this entry, locked copies included (COLL-086). */
   readonly count: number;
   /** The entry carries an exclude-from-decks tag (COLL-083, display only). */
@@ -248,6 +250,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
       // CARD-087 (d): the other card can own a printing with the same stored id, so this card's tile gets its own id.
       const readAs = e.printingId && catalogId(catalog, cardKey, e.printingId);
       const taken = !!readAs && readAs !== e.printingId;
+      const targets = tagTargets(own, cardKey, e.printingId);
       const ownId = taken ? `${e.entryId}|${cardKey}` : e.entryId;
       let label: string;
       if (printing) {
@@ -287,6 +290,7 @@ export function buildCollectionView(input: CollectionViewInput): CollectionView 
           name: displayName(card),
           printingId: e.printingId,
           ...(taken ? { priceId: readAs } : {}),
+          ...(targets.length > 1 ? { tagTargets: targets } : {}),
           printingLabel: label,
           details,
           rarityLine,
@@ -435,7 +439,7 @@ export function searchItems(view: CollectionView, catalog: CollectionCatalogView
     const card = view.cards.get(t.cardKey)?.card;
     if (!card) continue;
     const p = t.kind === 'printing' && t.printingId ? printingOf(catalog, t.cardKey, t.printingId) : undefined;
-    out.push({ id: t.entryId, tagTargets: tagTargets(catalog, t.cardKey, t.printingId), card, printings: p ? [p] : [] });
+    out.push({ id: t.entryId, tagTargets: t.tagTargets ?? [tagTargetOf(t.entryId)], card, printings: p ? [p] : [] });
   }
   return out;
 }

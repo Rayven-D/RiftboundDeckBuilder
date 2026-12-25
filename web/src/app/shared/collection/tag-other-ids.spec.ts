@@ -19,8 +19,10 @@ import {
   assignTag,
   bulkCount,
   bulkFlagEffect,
+  bulkNotice,
   bulkRemoveOptions,
   bulkTag,
+  bulkTitle,
   bulkUndo,
   flagEffect,
   ownedTargets,
@@ -95,10 +97,10 @@ describe('Decks and copies: a tag under another id of the same printing (H-1775)
     const view = withStandIns(REAL, listDoc()).view;
     for (const card of Object.values(REAL.cards))
       for (const id of card.printingIds)
-        for (const catalog of [null, REAL, view]) if (tagTargets(catalog, card.cardKey, id).join() !== `p:${id}`) throw new Error(`targets of ${id}`);
-    expect(tagTargets(MOVED, FURY, null)).toEqual([`u:${FURY}`]);
-    expect(tagTargets(MOVED, 'gust', R09)).not.toContain(OLD);
-    expect(tagTargets(null, FURY, R09)).toEqual([NEW]);
+        for (const catalog of [null, REAL, view]) if (tagTargets({ collection: BOTH, catalog }, card.cardKey, id).join() !== `p:${id}`) throw new Error(`targets of ${id}`);
+    expect(tagTargets({ collection: BOTH, catalog: MOVED }, FURY, null)).toEqual([`u:${FURY}`]);
+    expect(tagTargets({ collection: BOTH, catalog: MOVED }, 'gust', R09)).not.toContain(OLD);
+    expect(tagTargets({ collection: BOTH, catalog: null }, FURY, R09)).toEqual([NEW]);
   });
 
   it('CARD-091: with the list off the ids’ real printing isn’t known, so a tag counts for its own id only', () => {
@@ -204,6 +206,16 @@ describe('Tag edits on a printing with an old id (H-1775)', () => {
     expect(undone(r)).toEqual({ [OLD]: [TAG] });
   });
 
+  it('AC 113 / COLL-027 (c), (d), (g), CARD-088: removing it with both ids’ tiles selected reads "Tags for 2 cards", the notice says 2 cards, and Undo puts it back on the old id only', () => {
+    const both = [OLD, NEW];
+    expect([bulkTitle(both.length), bulkCount(start, both, TAG, owned)]).toEqual(['Tags for 2 cards', 2]);
+    const r = done(bulkTag(start, both, 'remove', { id: TAG }, NOW, undefined, undefined, owned));
+    expect(bulkNotice(r)).toBe('Tag “Keep” removed from 2 cards.');
+    expect(r.tags.assignments).toEqual({});
+    expect(bulkFlagEffect(start, owned, r)).toEqual({ cards: 1, copies: 3 });
+    expect(undone(r)).toEqual({ [OLD]: [TAG] });
+  });
+
   it('COLL-027 (d) to (g), CARD-088: adding it in bulk to the new id’s tile counts the old id’s copies too, and Undo takes it off', () => {
     const none = tagged({});
     const r = done(bulkTag(none, [NEW], 'add', { id: TAG }, NOW, undefined, undefined, owned));
@@ -274,8 +286,56 @@ describe('No tag is lost or moves to another card (H-1775)', () => {
     }
   });
 
+  describe('A device whose snapshot doesn’t know yet that Riot gave SFD-R01 to another card', () => {
+    const F = `${R01}!${FURY}`;
+    const theirs = tagged({ [OLD]: [TAG] });
+    /** Another device stored Fury Rune under its "!" id. The other card's copies, or only its tag, are on SFD-R01. */
+    const synced = own({ [FURY]: { [F]: 1 }, gust: { [R01]: 1 } });
+    const resting = own({ [FURY]: { [F]: 1 } });
+    /** Here the list has renumbered Fury Rune to SFD-R09, with SFD-R01 as its old id. */
+    const renumbered = own({ [FURY]: { [R09]: 1 }, gust: { [R01]: 1 } });
+
+    for (const [name, c, catalog, id] of [
+      ['a "!" id', synced, LIST, F],
+      ['a "!" id, the other card not owned', resting, LIST, F],
+      ['its new number', renumbered, MOVED, R09],
+    ] as const) {
+      it(`CARD-087, CARD-088, COLL-020, COLL-081, COPY-040: Fury Rune under ${name}: the other card’s exclude tag doesn’t reach it in decks, places or Fill, which leaves it in its deck`, () => {
+        const input = ownership(c, theirs, catalog);
+        expect(deckOwnership(input, FURY)).toMatchObject({ ownedExcluded: 0, ownedForDecks: 1 });
+        if (c.cards['gust']) expect(deckOwnership(input, 'gust')).toMatchObject({ ownedExcluded: 1, ownedForDecks: 0 });
+        const deck: UserDeck = { ...ionDeck(JINX, 'Jinx Aggro', 1, { [FURY]: { [id]: 1 } }), main: [], runes: [{ cardKey: FURY, name: 'Fury Rune', qty: 1 }] };
+        const at = { collection: c, tags: theirs, folders: ionFolders({}), decks: [deck], locks: null, catalog };
+        expect(computePlaces(at).byCard[FURY].rows.map((r) => [r.copyKey, r.excluded])).toEqual([[id, false]]);
+        expect(autoFill(at, JINX)).toMatchObject({ moves: [], released: 0 });
+        expect(autoFill({ ...at, decks: [{ ...deck, copies: {} }] }, JINX).moves).toMatchObject([{ copyKey: id, count: 1 }]);
+      });
+
+      it(`CARD-087, CARD-088, SEARCH-036 (d), COLL-128 (b), COLL-127 (b): Fury Rune under ${name}: the filter, the tile and the counts agree, and an edit leaves the other card’s tag`, () => {
+        const view = buildCollectionView({ ownership: ownership(c, theirs, catalog), decks: [], locks: [], banData: null, today: '2026-12-25' });
+        const input = { host: 'collection' as const, items: searchItems(view, catalog), sets: catalog.sets, banStatus: null, tags: theirs };
+        const found = searchCards(input, { ...emptyFilters(), tag: [TAG], text: '' }).results;
+        expect(found.map((x) => input.items.find((i) => i.id === x)!.card.cardKey)).toEqual(c.cards['gust'] ? ['gust'] : []);
+        const owned = ownedTargets(c, catalog);
+        expect(tagsOn(theirs, `p:${id}`, owned)).toEqual([]);
+        expect(tagUsage(theirs, owned, TAG).copies).toBe(c.cards['gust'] ? 1 : 0);
+        expect(left(unassignTag(tagged({ [OLD]: [TAG], [`p:${id}`]: [TAG] }), `p:${id}`, TAG, NOW, owned))).toEqual({ [OLD]: [TAG] });
+      });
+    }
+  });
+
+  it('CARD-082, CARD-088 / SPEC-001 AC 31: Fury Rune renumbered to SFD-R09 keeps its tag from SFD-R01, also when Body Rune then takes that code as SFD-R01!body rune', () => {
+    const body = `${R01}!body rune`;
+    const s = { ...rest, [R09]: { ...rune, number: 'R09' }, [body]: { ...rune, cardKey: 'body rune', id: 900050 } };
+    const catalog = withStandIns(REAL, listDoc({ s, was: { [R01]: R09 } })).view;
+    const input = ownership(own({ [FURY]: { [R09]: 1 }, 'body rune': { [body]: 1 } }), tagged({ [OLD]: [TAG] }), catalog);
+    expect(catalog.printings[body]).toMatchObject({ cardKey: 'body rune', standIn: true });
+    expect([FURY, 'body rune'].map((k) => deckOwnership(input, k).ownedExcluded)).toEqual([1, 0]);
+  });
+
   describe('Fury Rune owned under SFD-R01 only, another card under SFD-R09', () => {
-    const owned = ownedTargets(own({ [FURY]: { [R01]: 2 }, gust: { [R09]: 1 } }), MOVED);
+    const collection = own({ [FURY]: { [R01]: 2 }, gust: { [R09]: 1 } });
+    const owned = ownedTargets(collection, MOVED);
     const both = tagged({ [OLD]: [TAG], [NEW]: [TAG] });
     const theirs = tagged({ [NEW]: [TAG] });
     const bulk = (tags: StoredTags, mode: 'add' | 'remove'): BulkDone => {
@@ -290,6 +350,11 @@ describe('No tag is lost or moves to another card (H-1775)', () => {
       expect([r.written, r.tags.assignments]).toEqual([[OLD], { [NEW]: [TAG] }]);
       expect(bulkFlagEffect(both, owned, r)).toEqual({ cards: 1, copies: 2 });
       expect(left(bulkUndo(r.tags, r, NOW))).toEqual(both.assignments);
+    });
+
+    it('CARD-088, COLL-020, COLL-081: the other card’s exclude tag doesn’t count for Fury Rune in decks; its own does', () => {
+      const excludedOf = (tags: StoredTags) => [FURY, 'gust'].map((k) => deckOwnership(ownership(collection, tags, MOVED), k).ownedExcluded);
+      expect([excludedOf(theirs), excludedOf(tagged({ [OLD]: [TAG] })), excludedOf(both)]).toEqual([[0, 1], [2, 0], [2, 1]]);
     });
 
     it('CARD-088, COLL-128 (b), (c), COLL-127 (b): the other card’s tag isn’t shown or counted on Fury Rune, and can be added to it and undone', () => {

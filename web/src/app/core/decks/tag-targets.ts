@@ -1,47 +1,57 @@
 import { sameAsId } from './printing-of';
-import type { CardKey, CollectionCatalogView, PrintingId, StoredTags, TagId, TagTarget } from './types';
+import type { CardKey, CollectionCatalogView, PrintingId, StoredCollection, StoredTags, TagId, TagTarget } from './types';
 
-interface OtherIds {
-  /** A printing's id → the other ids that read as it (`aliasOf`). */
-  readonly aliases: ReadonlyMap<PrintingId, readonly PrintingId[]>;
-  /** An id → the cards with a printing under `<id>!<cardKey>` (CARD-082, CARD-087 (d)): their copies may be stored under the id itself. */
-  readonly cardsOf: ReadonlyMap<PrintingId, readonly CardKey[]>;
+/** What tags are read with: `PlacesInput` and `DeckOwnershipInput` are both one. Both parts are never changed in place. */
+export interface TagSource {
+  readonly collection: StoredCollection;
+  readonly catalog: CollectionCatalogView | null;
 }
-const otherIds = new WeakMap<CollectionCatalogView, OtherIds>();
 
-/** One pass over the printings per catalog. */
-function otherIdsOf(catalog: CollectionCatalogView): OtherIds {
-  let found = otherIds.get(catalog);
-  if (!found) {
-    const aliases = new Map<PrintingId, PrintingId[]>();
-    const cardsOf = new Map<PrintingId, CardKey[]>();
-    const add = (map: Map<string, string[]>, key: string, value: string) => {
-      const list = map.get(key);
-      if (list) list.push(value);
-      else map.set(key, [value]);
-    };
+/** Per catalog, in one pass: a printing's id → the other ids that read as it (`aliasOf`). */
+const aliasIds = new WeakMap<CollectionCatalogView, Map<PrintingId, PrintingId[]>>();
+
+function aliasIdsOf(catalog: CollectionCatalogView, printingId: PrintingId): readonly PrintingId[] {
+  let byId = aliasIds.get(catalog);
+  if (!byId) {
+    aliasIds.set(catalog, (byId = new Map()));
     for (const p of Object.values(catalog.printings)) {
-      const mark = p.printingId.indexOf('!');
-      if (mark > 0) add(cardsOf, p.printingId.slice(0, mark), p.cardKey);
-      if (p.aliasOf && !p.aliasOff) add(aliases, p.aliasOf, p.printingId);
+      if (!p.aliasOf || p.aliasOff) continue;
+      const ids = byId.get(p.aliasOf);
+      if (ids) ids.push(p.printingId);
+      else byId.set(p.aliasOf, [p.printingId]);
     }
-    otherIds.set(catalog, (found = { aliases, cardsOf }));
   }
-  return found;
+  return byId.get(printingId) ?? [];
+}
+
+/** Per collection, in one pass: a printing id → the card with copies under it; null when more than one has. */
+const owners = new WeakMap<StoredCollection, Map<PrintingId, CardKey | null>>();
+
+function ownedByAnother(collection: StoredCollection, cardKey: CardKey, printingId: PrintingId): boolean {
+  let byId = owners.get(collection);
+  if (!byId) {
+    owners.set(collection, (byId = new Map()));
+    for (const [k, rec] of Object.entries(collection.cards))
+      for (const [id, n] of Object.entries(rec.byPrinting)) if (n > 0) byId.set(id, byId.has(id) ? null : k);
+  }
+  return byId.has(printingId) && byId.get(printingId) !== cardKey;
 }
 
 /**
- * CARD-088, COLL-019 (H-1775): every stored tag target of a card's copies under `printingId` (null = its unassigned
- * copies): their own target first, then the targets under the other ids of the same printing. A tag on any of them is
- * on these copies. An other id that another card's copies may be stored under too is left out, since its tag may be that
- * card's. With no other id, no catalog or the list off, only their own.
+ * CARD-088, COLL-019, COLL-020 (H-1775): every stored tag target of a card's copies under `printingId` (null = its
+ * unassigned copies): their own target first, then the targets under the other ids of the same printing. A tag on any of
+ * them is on these copies. Two other ids are left out, because a tag there may be another card's:
+ * - one another card owns copies under. The snapshot may not know that card yet (CARD-087);
+ * - for a copy under `<id>!<cardKey>`, the plain `<id>`: that form is only given when `<id>` is another card's (CARD-082).
+ * With no other id, no catalog or the list off, only their own.
  */
-export function tagTargets(catalog: CollectionCatalogView | null, cardKey: CardKey, printingId: PrintingId | null): TagTarget[] {
+export function tagTargets({ collection, catalog }: TagSource, cardKey: CardKey, printingId: PrintingId | null): TagTarget[] {
   if (printingId === null) return [`u:${cardKey}`];
   if (!catalog) return [`p:${printingId}`];
   const readsAs = sameAsId(catalog, cardKey, printingId);
-  const { aliases, cardsOf } = otherIdsOf(catalog);
-  const others = [readsAs, ...(aliases.get(readsAs) ?? [])].filter((id) => !cardsOf.get(id)?.some((k) => k !== cardKey));
+  const others = [readsAs, ...aliasIdsOf(catalog, readsAs)].filter(
+    (id) => id !== printingId && printingId !== `${id}!${cardKey}` && !ownedByAnother(collection, cardKey, id),
+  );
   return [...new Set([printingId, ...others])].map((id) => `p:${id}`);
 }
 

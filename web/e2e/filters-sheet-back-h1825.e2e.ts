@@ -25,19 +25,19 @@ for (const [name, path, tile] of [
     await expect(page.locator(tile).first()).toBeVisible({ timeout: 30_000 });
     const at = () => {
       const url = new URL(page.url());
-      return { path: url.pathname, domain: url.searchParams.has('domain') };
+      return { path: url.pathname, filtered: url.searchParams.get('cat') === 'unit' };
     };
-    expect(at()).toEqual({ path, domain: false });
+    expect(at()).toEqual({ path, filtered: false });
 
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const sheet = page.locator('app-card-filters-sheet');
-    await sheet.getByRole('group', { name: 'Domain', exact: true }).getByRole('checkbox').first().click();
+    await sheet.getByRole('group', { name: 'Type', exact: true }).getByRole('checkbox', { name: 'Unit' }).click();
     await sheet.locator('.footer .show').click();
     await expect(sheet).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Filters, 1 active' })).toBeVisible();
-    await expect.poll(at).toEqual({ path, domain: true });
+    await expect.poll(at).toEqual({ path, filtered: true });
     await page.waitForTimeout(500); // a late history step would put the old address back
-    expect(at()).toEqual({ path, domain: true });
+    expect(at()).toEqual({ path, filtered: true });
     await expect(page.getByRole('button', { name: 'Filters, 1 active' })).toBeVisible();
 
     await page.goBack();

@@ -5,12 +5,20 @@
  * Example data: Wielder of Water `OGN-055/298` (Normal and Foil), Jinx `OGN-030/298` and her alt art `OGN-030a/298` (Foil only).
  */
 import type { MatCheckboxChange } from '@angular/material/checkbox';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
+import { PriceData } from '../../core/prices/price-data';
+import { AppDialog } from '../app-dialog';
+import { resetDialogHistory } from '../dialog-history';
 import { listToImport } from '../import/add-list';
 import { copyPrice } from '../prices/prices';
 import type { ScanPrinting } from './scan-catalog';
-import { addScanned, changePrinting, keyMark, markedKey, moveMark, parseScanList, removeRow, rowCount, rowKey, serializeScanList, swapOne, type RowMarks, type ScanList } from './scan-list';
-import { ScanScreen } from './scan-screen';
+import { addScanned, changePrinting, keyMark, markedKey, moveMark, parseScanList, removeRow, rowCount, rowKey, scanListKey, serializeScanList, swapOne, type RowMarks, type ScanList } from './scan-list';
+import { ScanScreen, type ScanScreenData } from './scan-screen';
 import { markWord } from './scan-strip';
 import { SCAN_TEXT } from './scan-text';
 import { printing, realScan } from './testing/scan-fixtures';
@@ -53,6 +61,121 @@ describe('SPEC-020 SCAN-173: when the Promo box shows (H-1765)', () => {
     expect(screen([row(W, 1, P)], []).promoOption(W.printingId)).toBe(true);
     expect(screen([row(W, 1, FP)], null).promoOption(W.printingId)).toBe(true);
     expect(screen([row(W, 1, F)], []).promoOption(W.printingId)).toBe(false);
+  });
+});
+
+describe('SPEC-020 SCAN-173 (d), SCAN-174 (e): the tab on the scan screen itself (H-1765)', () => {
+  const UID = 'promo-spec';
+  let host: HTMLElement;
+  /** What a lock does to the view, and the screen's parts the test makes ready by hand (no camera or reader here). */
+  let view: { camera: WritableSignal<string>; reader: WritableSignal<string>; cardData: WritableSignal<string>; list: WritableSignal<ScanList>; toStrip(p: ScanPrinting | string): void };
+
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      TestBed.inject(ApplicationRef).tick();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  };
+  /** The real screen over the committed cards, ready to scan, with `promo` as the list's promo ids and a kept list. */
+  async function open(promo: readonly string[], kept: ScanList = []): Promise<void> {
+    sessionStorage.setItem(scanListKey(UID), serializeScanList(kept));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MatDialog, useClass: AppDialog },
+        { provide: PriceData, useValue: { want: () => undefined, shown: () => false, pending: () => false, doc: () => null } },
+      ],
+    });
+    const data = {
+      uid: UID,
+      chime: { prime: () => undefined, play: () => undefined, close: () => undefined },
+      loadCatalog: async () => ({ catalog: realScan().catalog, promo }),
+      loadReader: () => new Promise(() => undefined), // never: the loop does not start
+      review: async () => 'back',
+    } as unknown as ScanScreenData;
+    const ref = TestBed.inject(MatDialog).open(ScanScreen, { data, autoFocus: false });
+    view = ref.componentInstance as unknown as typeof view;
+    await settle();
+    expect(view.cardData()).toBe('ready');
+    view.camera.set('ready');
+    view.reader.set('ready');
+    await settle();
+    host = document.querySelector<HTMLElement>('app-scan-screen')!;
+  }
+  /** A card is added: one unmarked copy, and the strip shows it. */
+  const add = async (p: ScanPrinting) => {
+    view.list.update((l) => addScanned(l, p));
+    view.toStrip(p);
+    await settle();
+    expect(host.querySelector('.strip-code')!.textContent).toContain(p.code);
+  };
+  const boxes = () => [...host.querySelectorAll('.foil-tab mat-checkbox')].map((b) => b.textContent!.trim());
+  const input = (name: string) => [...host.querySelectorAll('.foil-tab mat-checkbox')].find((b) => b.textContent!.trim() === name)!.querySelector('input')!;
+  const press = async (selector: string) => {
+    host.querySelector<HTMLElement>(selector)!.click();
+    await settle();
+  };
+
+  afterEach(async () => {
+    TestBed.inject(MatSnackBar).dismiss();
+    TestBed.inject(MatDialog).closeAll();
+    await settle();
+    sessionStorage.removeItem(scanListKey(UID));
+    resetDialogHistory();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('AC 215 / SCAN-173 (b), (d) a kept promo row and an empty promo list: the Promo box shows, unticked; it stays when that row is removed, and is gone for the next printing', async () => {
+    await open([], [row(W, 1, P)]);
+    await add(W);
+    expect(boxes()).toEqual(['Foil', 'Promo']);
+    expect([input('Foil').checked, input('Promo').checked]).toEqual([false, false]);
+
+    await press('.toggle'); // the list of a phone
+    await press('.remove[aria-label="Remove Wielder of Water, promo"]');
+    await press('.toggle');
+    expect(view.list()).toEqual([row(W, 1)]); // no promo row, and no list has it
+    expect(boxes()).toEqual(['Foil', 'Promo']);
+
+    await add(J);
+    expect(boxes()).toEqual(['Foil']);
+    await add(W); // decided anew: nothing gives it the box now
+    expect(boxes()).toEqual(['Foil']);
+  });
+
+  it('SCAN-173 (d) the box stays when its own untick takes the last promo mark off', async () => {
+    await open([], [row(W, 1, P)]);
+    view.toStrip(rowKey(W.printingId, false, true)); // the strip on the promo row
+    await settle();
+    expect([boxes(), input('Promo').checked]).toEqual([['Foil', 'Promo'], true]);
+    input('Promo').click();
+    await settle();
+    expect(view.list()).toEqual([row(W, 1)]);
+    expect([boxes(), input('Promo').checked]).toEqual([['Foil', 'Promo'], false]);
+  });
+
+  it('SCAN-174 (e) the focused box goes and the other stays: focus moves to the other, both ways', async () => {
+    await open([W.printingId, JA.printingId]);
+    await add(W);
+    input('Foil').focus();
+    await add(JA); // Foil only: Promo alone
+    expect(boxes()).toEqual(['Promo']);
+    expect(document.activeElement).toBe(input('Promo'));
+    await add(W);
+    expect(document.activeElement).toBe(input('Promo')); // it stayed
+    await add(J); // no promo version: Foil alone
+    expect(boxes()).toEqual(['Foil']);
+    expect(document.activeElement).toBe(input('Foil'));
+  });
+
+  it('SCAN-174 (e), SCAN-160 (f) the focused box goes and no box is left: focus moves to "Not right?"', async () => {
+    await open([JA.printingId]);
+    await add(JA);
+    input('Promo').focus();
+    await add(printing('OGN-007a/298')); // Foil only, no promo version: no tab
+    expect(boxes()).toEqual([]);
+    expect(document.activeElement).toBe(host.querySelector('.not-right'));
   });
 });
 

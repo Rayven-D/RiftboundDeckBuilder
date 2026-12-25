@@ -253,15 +253,18 @@ export type OwnedTargets = ReadonlyMap<TagTarget, readonly OwnedEntry[]>;
 
 /** The owned entries by tag target. Without the catalog, each entry has only its own target. */
 export function ownedTargets(collection: StoredCollection | null, catalog: CollectionCatalogView | null = null): OwnedTargets {
-  const entries: OwnedEntry[] = [];
-  /** Own target → its card; null when two cards share it. */
-  const ownerOf = new Map<TagTarget, string | null>();
+  const out = new Map<TagTarget, OwnedEntry[]>();
+  if (!collection) return out;
+  const source = { collection, catalog };
   const add = (cardKey: string, printingId: string | null, count: number) => {
-    const targets = tagTargets(catalog, cardKey, printingId);
-    entries.push({ cardKey, count, targets });
-    ownerOf.set(targets[0], ownerOf.has(targets[0]) ? null : cardKey);
+    const entry = { cardKey, count, targets: tagTargets(source, cardKey, printingId) };
+    for (const t of entry.targets) {
+      const list = out.get(t);
+      if (list) list.push(entry);
+      else out.set(t, [entry]);
+    }
   };
-  for (const [cardKey, rec] of Object.entries(collection?.cards ?? {})) {
+  for (const [cardKey, rec] of Object.entries(collection.cards)) {
     let assigned = 0;
     for (const [pid, n] of Object.entries(rec.byPrinting)) {
       if (n > 0) add(cardKey, pid, n);
@@ -269,16 +272,6 @@ export function ownedTargets(collection: StoredCollection | null, catalog: Colle
     }
     const unassigned = rec.quantity - assigned;
     if (unassigned > 0) add(cardKey, null, unassigned);
-  }
-  const out = new Map<TagTarget, OwnedEntry[]>();
-  for (const e of entries) {
-    const targets = e.targets.filter((t, i) => i === 0 || !ownerOf.has(t) || ownerOf.get(t) === e.cardKey);
-    const entry = { ...e, targets };
-    for (const t of targets) {
-      const list = out.get(t);
-      if (list) list.push(entry);
-      else out.set(t, [entry]);
-    }
   }
   return out;
 }
