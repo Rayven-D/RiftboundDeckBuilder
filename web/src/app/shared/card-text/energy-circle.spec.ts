@@ -31,7 +31,12 @@ describe('SPEC-022 energy circle (H-1792)', () => {
       expect(e.bottom - e.top, `${n} height`).toBeLessThanOrEqual(13.01);
       if (n < 10) expect(e.bottom - e.top, `${n} height`).toBeCloseTo(13, 1);
       else expect(e.right - e.left, `${n} width`).toBeLessThanOrEqual(15.41);
+      expect(Math.max((e.bottom - e.top) / 13, (e.right - e.left) / 15.4), `${n} as large as fits`).toBeCloseTo(1, 1);
     }
+  });
+
+  it('SYM-026: every number has its own drawing', () => {
+    expect(new Set(Array.from({ length: 100 }, (_, n) => energyCircle(n).number)).size).toBe(100);
   });
 
   it('SYM-026: the circle has the same size for every number, with the number cut out', () => {

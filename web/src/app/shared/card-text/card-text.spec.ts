@@ -10,6 +10,7 @@ import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { CARD_SYMBOLS, RIOT_SYMBOLS } from './card-symbols';
 import { CardText } from './card-text';
 import { TEST_ART, TEST_SYMBOLS } from './card-text-fixtures';
+import { energyCircle } from './energy-circle';
 import { KEYWORD_FILLS } from './keyword-colors';
 
 const live = committedSnapshot as unknown as CardSnapshotFile;
@@ -114,6 +115,33 @@ describe('SPEC-022 card text on screen', () => {
     expect(drawn(['calm']).querySelector('.disc')!.getAttribute('fill')).toBe(TEST_ART.calm.disc);
     expect(drawn(null).textContent).toBe('Pay 1 energy, [C].');
     expect(drawn(undefined).querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('SYM-003 / SYM-026: each number draws its own circle', () => {
+    const numbers = [...render('[7] [12] [0]', null, true).querySelectorAll('.number')].map((p) => p.getAttribute('d'));
+    expect(numbers).toEqual([7, 12, 0].map((n) => energyCircle(n).number));
+  });
+
+  it('Brief H-1791 §6: the marks touching a tag or symbol are kept on its line; the text is unchanged', () => {
+    const source = 'Give it +[S]. If ([Empowered]), [T]: [Add] [A]/[C]; then draw.\n[Stun], — "[Hidden]"';
+    const el = render(source, ['fury'], false);
+    expect([...el.querySelectorAll('.keep')].map((k) => k.textContent)).toEqual(['+[S].', '(Empowered),', '[T]:', 'Add', '[A]/', '[C];', 'Stun,', '"Hidden"']);
+    expect(el.textContent).toBe(source.replace(/\[(Empowered|Add|Stun|Hidden)\]/g, '$1'));
+  });
+
+  it('SYM-007: over all cards, the text on screen without symbols is the source with only the keyword brackets and marks gone', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: RIOT_SYMBOLS, useValue: false }] });
+    const fixture = TestBed.createComponent(CardText);
+    const plain = (s: string) => s.replace(/\[>>?\]/g, '').replace(/[[\]\s]/g, '');
+    const cards = live.cards.filter((c) => c.text);
+    expect(cards.length).toBeGreaterThan(1000);
+    const problems = cards.filter((c) => {
+      fixture.componentRef.setInput('text', c.text);
+      fixture.componentRef.setInput('domains', c.domains);
+      fixture.detectChanges();
+      return plain((fixture.nativeElement as HTMLElement).textContent!) !== plain(c.text!);
+    });
+    expect(problems.map((c) => c.name)).toEqual([]);
   });
 
   it('SYM-010 / SYM-013: every drawing is hidden from screen readers and holds no text', () => {

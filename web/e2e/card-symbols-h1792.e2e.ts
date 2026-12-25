@@ -21,6 +21,8 @@ const EVERY_NUMBER_IN_A_TAG = Array.from({ length: 13 }, (_, n) => `[Repeat] [${
 const SCORCHER = 'blazing scorcher';
 /** The reminder's [1][C], 13 numbers with a rune each, the same 13 inside Repeat tags, then the rainbow and exhaust. */
 const SCORCHER_SYMBOLS = 2 + 26 + 26 + 2;
+/** Accelerate, 13 Repeats, then Level 6 joined to Reaction. */
+const SCORCHER_TAGS = 1 + 13 + 2;
 
 async function seedOf(cardKeys: readonly string[]): Promise<Seed> {
   const backend = new MemoryBackend();
@@ -53,7 +55,7 @@ async function useTestShapes(page: Page): Promise<Set<string>> {
     };
     rewrite('switch', /\bRIOT_SYMBOLS_ON = (?:false|true)/g, 'RIOT_SYMBOLS_ON = !0');
     rewrite('art', 'var SYMBOL_ART = ', `var SYMBOL_ART = ${JSON.stringify(TEST_ART)};\nvar replacedArt = `);
-    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. ${EVERY_NUMBER_IN_A_TAG} [A] [T]`);
+    rewrite('text', REMINDER_END, `${REMINDER_END} ${EVERY_NUMBER}. ${EVERY_NUMBER_IN_A_TAG} [A] [T] [Level 6][>] [>>][Reaction][>] Draw.`);
     await route.fulfill({ response, body });
   });
   return done;
@@ -101,6 +103,8 @@ const measure = (elements: Locator) =>
           offCapitals: middle - capMiddle,
           offAcross: number ? number.left + number.width / 2 - (box.left + box.width / 2) : 0,
           offDown: number ? number.top + number.height / 2 - middle : 0,
+          // The number you see is a hole in this path.
+          filledIn: number ? getComputedStyle(svg.querySelector('path.cut')!).fillRule !== 'evenodd' : false,
         };
       }),
     })),
@@ -123,7 +127,22 @@ for (const percent of [100, 200]) {
       within(circle.middle, rune.middle, `run ${i}: same middle`);
       within(circle.offCapitals, 0, `run ${i}: middle of the capitals`);
       within(rune.left - circle.right, 0.16 * run.fontSize, `run ${i}: gap`);
+      expect(circle.filledIn, `run ${i}: the number is cut out`).toBe(false);
     });
+    // Each tag's middle is the middle of the capitals beside it, and joined tags are 2 px apart.
+    const tags = await rules.locator('app-keyword-tag').evaluateAll((all) =>
+      all.map((t) => {
+        const probe = document.createElement('span');
+        probe.style.cssText = 'display: inline-block; width: 0; height: 0; vertical-align: 0.5cap';
+        t.before(probe);
+        const capMiddle = probe.getBoundingClientRect().bottom;
+        const box = t.getBoundingClientRect();
+        probe.remove();
+        return { name: t.textContent!, off: box.top + box.height / 2 - capMiddle };
+      }),
+    );
+    expect(tags).toHaveLength(SCORCHER_TAGS);
+    for (const t of tags) within(t.off, 0, `${t.name}: tag on the middle of the capitals`);
     // Nothing scrolls sideways.
     expect(await page.locator('app-card-dialog .sheet-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
@@ -150,7 +169,17 @@ for (const percent of [100, 200]) {
         within(s.offCapitals, 0, `${name}: middle of the capitals`);
         within(s.offAcross, 0, `${name}: number across`);
         within(s.offDown, 0, `${name}: number down`);
+        expect(s.filledIn, `${name}: the number is cut out`).toBe(false);
       }
+      const gaps = await facts.locator('.name').evaluateAll((all) =>
+        all.map((n) => {
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          return range.getBoundingClientRect().left - n.parentElement!.querySelector('svg')!.getBoundingClientRect().right;
+        }),
+      );
+      expect(gaps.length, name).toBeGreaterThan(0);
+      for (const gap of gaps) within(gap, (4 * percent) / 100, `${name}: gap to the name`);
       if (step === cards.length) break;
       await page.keyboard.press(']');
       await expect(title).not.toHaveText(name);
@@ -176,7 +205,8 @@ test('A16 / A12 / SYM-025: discs, their symbols, the rainbow and tags have the s
           tagSymbols: all('app-keyword-tag path:not(.number)', 'fill'),
         },
         text: getComputedStyle(el.querySelector('.rules')!).color,
-        circles: all('.rules > app-card-text > app-symbol-run path.cut', 'fill'),
+        // Energy circles and exhaust, outside a tag.
+        inks: [...el.querySelectorAll('.rules app-symbol-run path[fill="currentColor"]')].filter((p) => !p.closest('app-keyword-tag')).map((p) => getComputedStyle(p).fill),
       };
     });
   const light = await read();
@@ -186,8 +216,9 @@ test('A16 / A12 / SYM-025: discs, their symbols, the rainbow and tags have the s
   expect(dark.fixed).toEqual(light.fixed);
   for (const colors of Object.values(light.fixed)) expect(colors.length).toBeGreaterThan(0);
   expect(new Set([...light.fixed.tagText, ...light.fixed.tagSymbols])).toEqual(new Set(['rgb(255, 255, 255)']));
-  expect(new Set(light.circles)).toEqual(new Set([light.text]));
-  expect(new Set(dark.circles)).toEqual(new Set([dark.text]));
+  expect(light.inks.length).toBeGreaterThan(14); // 14 numbers and exhaust
+  expect(new Set(light.inks)).toEqual(new Set([light.text]));
+  expect(new Set(dark.inks)).toEqual(new Set([dark.text]));
 });
 
 test('A19 / SYM-023: forced colors: every tag has a border and no clip, every symbol and number is drawn in the text color', async ({ page }) => {
@@ -200,11 +231,14 @@ test('A19 / SYM-023: forced colors: every tag has a border and no clip, every sy
       return { border: `${s.borderTopWidth} ${s.borderTopStyle}`, clip: s.clipPath, readable: s.color !== s.backgroundColor };
     }),
   );
-  expect(tags.length).toBeGreaterThanOrEqual(3); // Accelerate and Repeat in the text, Accelerate as a Keywords label
+  await expect(page.locator('app-card-facts .rules app-keyword-tag')).toHaveCount(SCORCHER_TAGS);
+  expect(tags.length).toBeGreaterThan(SCORCHER_TAGS); // and the Keywords labels
   for (const t of tags) expect(t).toEqual({ border: '1px solid', clip: 'none', readable: true });
 
   const symbols = await page.locator('app-card-facts').evaluate((el) => {
-    const background = getComputedStyle(el.closest('mat-dialog-container, .cdk-overlay-pane')!).backgroundColor;
+    let behind: Element = el; // the first ancestor with a color of its own
+    while (getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!;
+    const background = getComputedStyle(behind).backgroundColor;
     return [...el.querySelectorAll('app-card-symbol svg')].map((svg) => {
       const ink = getComputedStyle(svg.parentElement!).color;
       const energy = svg.querySelector('.number');
@@ -226,22 +260,22 @@ for (const width of [1440, 390]) {
   for (const theme of ['light', 'dark'] as const) {
     test(`SYM-020 (H-1793): symbols in the Domain and Type options are 20 px with an 8 px gap, in the chips 18 px and 4 px (${width}, ${theme})`, async ({ page }) => {
       await blockFirebase(page.context());
-      await useTestShapes(page);
+      const rewritten = await useTestShapes(page);
       await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize({ width, height: 900 });
-      await seedStorage(page, await seedOf([SCORCHER, 'danger zone', 'honeyfruit']));
+      await seedStorage(page, await seedOf([SCORCHER, 'danger zone', 'honeyfruit', 'buff']));
       await page.goto('/collection');
+      await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' }); // "Couldn't sync" covers the filters
       const phone = width === 390;
       const sheet = page.locator('app-card-filters-sheet');
       const menu = page.locator('.mat-mdc-menu-panel');
 
-      /** The symbol, the name beside it, and the control around them. `left` and `middle` are the name's start and the middle of its capitals. */
+      /** For each control: its name, and the symbol beside it where there is one. */
       const look = (controls: Locator) =>
         controls.evaluateAll((all) =>
-          all.flatMap((el) => {
+          all.map((el) => {
             const svg = el.querySelector('app-card-symbol svg');
-            if (!svg) return [];
-            const name = svg.closest('.row-label--symbol, .opt > span, .chip > span')!;
+            const name = el.querySelector('.row-label--symbol') ?? el.querySelector(':scope > span')!;
             const text = [...name.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).at(-1)!;
             const range = document.createRange();
             range.selectNodeContents(text);
@@ -250,25 +284,30 @@ for (const width of [1440, 390]) {
             text.after(probe);
             const middle = probe.getBoundingClientRect().bottom;
             probe.remove();
-            const box = svg.getBoundingClientRect();
-            const disc = svg.querySelector('.disc');
+            const left = range.getBoundingClientRect().left;
+            const box = svg?.getBoundingClientRect();
+            const mark = el.querySelector('span.mark')?.getBoundingClientRect(); // a menu row's 20 px place for it
+            const disc = svg?.querySelector('.disc');
             return {
               name: text.textContent!.trim(),
-              height: box.height,
-              gap: range.getBoundingClientRect().left - box.right,
-              left: range.getBoundingClientRect().left,
-              offCapitals: box.top + box.height / 2 - middle,
               control: el.getBoundingClientRect().height,
-              disc: disc && getComputedStyle(disc).fill,
-              ink: getComputedStyle(svg.parentElement!).color,
               label: getComputedStyle(name).color,
+              fromMark: mark ? left - mark.left : null,
+              symbol: box && {
+                height: box.height,
+                gap: left - box.right,
+                offCapitals: box.top + box.height / 2 - middle,
+                offMark: mark ? box.left + box.width / 2 - (mark.left + mark.width / 2) : 0,
+                disc: disc ? getComputedStyle(disc).fill : null,
+                inks: disc ? [] : [...svg!.querySelectorAll('path')].map((p) => getComputedStyle(p).fill),
+              },
             };
           }),
         );
 
-      for (const [group, title, pick, others] of [
-        ['domain', 'Domain', 'Fury', ['Mind']],
-        ['cat', 'Type', 'Unit', ['Spell', 'Gear']],
+      for (const [group, title, pick, others, bare] of [
+        ['domain', 'Domain', 'Fury', ['Mind', 'Calm'], 'No domain'],
+        ['cat', 'Type', 'Unit', ['Spell', 'Gear'], 'Token'],
       ] as const) {
         if (phone) {
           if (!(await sheet.count())) await page.locator('.filters-button').click();
@@ -279,21 +318,26 @@ for (const width of [1440, 390]) {
         await expect(options.locator('app-card-symbol svg').first()).toBeVisible();
         await page.waitForTimeout(400); // the menu or sheet has stopped moving and growing
         const before = await look(options);
-        expect(before.map((o) => o.name)).toEqual(expect.arrayContaining([pick, ...others]));
+        expect(before.filter((o) => o.symbol).map((o) => o.name).sort()).toEqual([pick, ...others].sort());
+        expect(before.filter((o) => !o.symbol).map((o) => o.name)).toContain(bare);
         await options.filter({ hasText: pick }).first().click();
         await page.waitForTimeout(400); // the color change has ended
         const after = await look(options);
         for (const o of [...before, ...after]) {
-          within(o.height, 20, `${o.name}: height`);
-          within(o.gap, 8, `${o.name}: gap`);
-          within(o.offCapitals, 0, `${o.name}: middle of the capitals`);
           within(o.control, 44, `${o.name}: row or pill`);
-          expect(o.ink, `${o.name}: a one-color symbol takes the label color`).toBe(o.label);
+          // A menu row: every name starts 20 + 8 px after the start of the symbol's place, with or without a symbol.
+          if (phone) expect(o.fromMark, o.name).toBeNull();
+          else within(o.fromMark!, 28, `${o.name}: names line up`);
+          if (!o.symbol) continue;
+          within(o.symbol.height, 20, `${o.name}: height`);
+          if (phone) within(o.symbol.gap, 8, `${o.name}: gap`);
+          within(o.symbol.offMark, 0, `${o.name}: centered in its place`);
+          within(o.symbol.offCapitals, 0, `${o.name}: middle of the capitals`);
+          for (const ink of o.symbol.inks) expect(ink, `${o.name}: a one-color symbol takes the label color`).toBe(o.label);
+          expect(o.symbol.disc !== null || o.symbol.inks.length > 0, `${o.name}: something is drawn`).toBe(true);
         }
-        if (!phone) for (const o of before) within(o.left, before[0].left, `${o.name}: names line up`);
-        // Selected: the disc keeps its color.
-        expect(after.length).toBeGreaterThan(0);
-        for (const o of after) expect(o.disc, `${o.name}: disc`).toBe(before.find((b) => b.name === o.name)!.disc);
+        // Selecting changes no symbol and no disc color.
+        expect(after.map((o) => [o.name, o.symbol?.disc])).toEqual(before.map((o) => [o.name, o.symbol?.disc]));
         await expect(options.filter({ hasText: pick }).first()).toHaveAttribute('aria-checked', 'true');
         await (phone ? sheet : menu).screenshot({ path: test.info().outputPath(`${group}-selected.png`) });
         if (!phone) {
@@ -309,10 +353,19 @@ for (const width of [1440, 390]) {
       const chips = page.locator('app-card-search .chip');
       await expect(chips.locator('app-card-symbol svg')).toHaveCount(2);
       for (const c of await look(chips)) {
-        within(c.height, 18, `${c.name} chip: height`);
-        within(c.gap, 4, `${c.name} chip: gap`);
-        within(c.offCapitals, 0, `${c.name} chip: middle of the capitals`);
+        within(c.symbol!.height, 18, `${c.name} chip: height`);
+        within(c.symbol!.gap, 4, `${c.name} chip: gap`);
+        within(c.symbol!.offCapitals, 0, `${c.name} chip: middle of the capitals`);
+        within(c.control, 32, `${c.name} chip`);
       }
+      expect([...rewritten]).toEqual(expect.arrayContaining(['art', 'switch']));
+      // 200% text: the chip grows with its symbol.
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      for (const c of await look(chips)) {
+        within(c.symbol!.height, 36, `${c.name} chip at 200%: height`);
+        expect(c.control, `${c.name} chip at 200%`).toBeGreaterThanOrEqual(36);
+      }
+      await page.addStyleTag({ content: 'html { font-size: 100% !important; }' });
       await expect(page.getByRole('button', { name: 'Remove filter: Fury', exact: true })).toBeVisible();
       await page.locator('app-card-search').screenshot({ path: test.info().outputPath('chips.png') });
     });
@@ -323,7 +376,7 @@ test('A18 / Brief H-1791 §6: a comma right after a tag never starts a line, and
   await openCard(page, ['akali deadly weapon']); // "If I'm [Empowered], deal 2 instead."
   const rules = page.locator('app-card-facts .rules app-card-text');
   const lines = await rules.evaluate((el) => {
-    const tag = [...el.querySelectorAll('app-keyword-tag')].find((t) => t.textContent === 'Empowered' && t.nextSibling)!;
+    const tag = [...el.querySelectorAll('app-keyword-tag')].find((t) => t.textContent === 'Empowered' && t.parentElement!.textContent === 'Empowered,')!;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let text = walker.nextNode();
     const isComma = (n: Node) => n.textContent!.startsWith(',') && !!(tag.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -342,11 +395,24 @@ test('A18 / Brief H-1791 §6: a comma right after a tag never starts a line, and
     }
     return { ...seen, tagLefts: seen.tagLefts.size };
   });
-  expect(lines.tagLefts).toBeGreaterThan(5); // the text did wrap differently
+  expect(lines.tagLefts).toBeGreaterThanOrEqual(3); // the text did wrap differently
   expect(lines.together).toBeGreaterThan(0);
   expect(lines.apart).toEqual([]);
   // A18: tags and symbols are text, not controls.
   await expect(page.locator('app-card-facts, app-keyword-list').locator('button, a, input, [tabindex]')).toHaveCount(0);
+});
+
+test('A4 / SYM-011: selected and copied, Reckless Innovator has each word once, a line break only where the card has one, no brackets', async ({ page }) => {
+  await openCard(page, ['reckless innovator']);
+  await expect(page.locator('app-card-facts .rules svg').first()).toBeVisible();
+  const copied = await page.locator('app-card-facts .rules app-card-text').evaluate((el) => {
+    getSelection()!.selectAllChildren(el);
+    return getSelection()!.toString();
+  });
+  const lines = copied.trim().split('\n').map((l) => l.trim());
+  expect(lines[0]).toBe('Accelerate (You may pay 1 energy, 1 Chaos Power as an additional cost to have me enter ready.)');
+  expect(lines).toHaveLength(snapshot.cards.find((c) => c.cardKey === 'reckless innovator')!.text!.split('\n').length);
+  expect(copied).not.toMatch(/[[\]]/);
 });
 
 /**

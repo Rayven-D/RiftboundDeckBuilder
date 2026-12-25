@@ -96,7 +96,9 @@ describe('SPEC-022 symbols in filters and chips (H-1793)', () => {
     expect(drawn(pill('Unit'))).toEqual([shape('unit')]);
     expect(pill('Unit').querySelector('app-card-symbol path')!.getAttribute('fill')).toBe('currentColor'); // the label color when selected
     for (const name of ['Token', 'No domain']) expect(pill(name).querySelector('.mark, app-domain-swatch'), name).toBeNull();
-    expect(pills.filter((p) => p.classList.contains('opt--num')).flatMap(drawn)).toEqual([]);
+    const numbers = pills.filter((p) => p.classList.contains('opt--num'));
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers.flatMap(drawn)).toEqual([]);
   });
 
   it('A11 / SYM-020: chips: a disc per domain in order, the type, Might, a one-color any rune for Power; Energy is text', async () => {

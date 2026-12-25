@@ -70,3 +70,10 @@ Limits of this run: no ng, vitest, Playwright, lint or tsc (low memory, one heav
 
 ## After try 1 (author, 2026-12-24)
 Tests added for the gaps above, **not run yet**: filter and chip sizes, gaps and selected look at 1440 and 390 in both themes; numbers 0 to 12 inside a tag; a comma stays on its tag's line at 111 widths; no control in the card text; Blighted Battleaxe and Akali, Brash. Still open for try 2: lint, unit, the comma sweep and its negative check, before and after pictures, the other browser test files, and a person looking at the 16 drawings.
+
+## Review after try 1 (author, 2026-12-24)
+Four fresh reviewers read the branch: code, accessibility, older browser tests, new tests. No serious fault. Fixed, **not run yet**: a mark touching a tag or symbol ("+", a comma, a bracket) stays on its line; a filter chip grows with its symbol at 200% text; a tag prints with its fill. The tests now also check names lining up, selected options, tag height, joined tags in forced colors, copied text, all 23 grouped keywords and every number's drawing.
+
+- **Known, stays (SYM-025):** in card text the Order (2.05) and Body (2.99) runes and parts of the rainbow (yellow 1.79, green 2.99 on white) are under 3:1. White on the four tags is 4.63 or more.
+- **On purpose:** inside a tag, wide runes (Fury, Body, Order) are shorter than the circle beside them, so they don't look bigger than the others.
+- **No test:** a friend's Wishlist reminder drawing `[C]` by the open card; forced colors in filters and chips; dark theme symbols on paper; a real screen reader.

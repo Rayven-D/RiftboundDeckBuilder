@@ -31,6 +31,8 @@ import { SymbolRun } from './symbol-run';
       vertical-align: 0.018em;
       vertical-align: 0.0263cap;
       white-space: nowrap;
+      /* Printed with its fill: a white cost would vanish on paper. */
+      print-color-adjust: exact;
       clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%);
     }
     :host::before {

@@ -125,7 +125,8 @@ describe('SPEC-022 card text pieces (H-1791)', () => {
       const pieces = cardTextPieces(text, domains);
       if (pieces.map((p) => p.raw).join('') !== text) problems.push(`${name}: not the original text`);
       for (const p of pieces) if (p.kind === 'text' && p.raw.includes('[')) problems.push(`${name}: ${p.raw}`);
-      for (const p of pieces) if (p.kind === 'symbols' && p.symbols.some((s) => s.draw === null)) problems.push(`${name}: ${p.raw} draws nothing`);
+      const drawnIn = (p: (typeof pieces)[number]) => (p.kind === 'symbols' ? p.symbols : p.kind === 'tag' ? p.costs : []);
+      for (const p of pieces) if (drawnIn(p).some((s) => s.draw === null)) problems.push(`${name}: ${p.raw} draws nothing`);
     }
     expect(problems).toEqual([]);
   });

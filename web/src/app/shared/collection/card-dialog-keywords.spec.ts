@@ -112,6 +112,13 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
     const inRules = el.querySelector<HTMLElement>('.rules app-keyword-tag')!;
     expect(text(inRules)).toBe('Accelerate');
     expect(inRules.style.backgroundColor).toBe(label.style.backgroundColor);
+
+    // Reaction is pointed in Honeyfruit's rules text, plain as a label.
+    TestBed.resetTestingModule();
+    const fruit = render(real('Honeyfruit'));
+    const reaction = (place: string) => [...fruit.querySelectorAll(`${place} app-keyword-tag`)].find((t) => text(t) === 'Reaction')!;
+    expect(reaction('.rules').classList).toContain('point');
+    expect([...reaction('.chip').classList]).toEqual([]);
   });
 
   it('AC 6 / KW-052: Akali, Deadly Weapon shows only Empower; no Empowered row and RJ’s sentence nowhere', () => {

@@ -284,7 +284,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 32px;
+  min-height: 32px; // grows with the symbol at large text
   padding: 0 var(--space-2) 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -305,7 +305,7 @@
   }
 
   @media (pointer: coarse) {
-    height: 44px;
+    min-height: 44px;
   }
 }
 

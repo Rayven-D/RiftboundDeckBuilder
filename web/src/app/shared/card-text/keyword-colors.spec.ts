@@ -14,6 +14,13 @@ describe('SPEC-022 keyword colors (H-1790)', () => {
     expect(['hidden', 'shield', 'deflect', 'stun'].map(keywordGroup)).toEqual(['timing', 'combat', 'ongoing', 'other']);
   });
 
+  it('SYM-041: every id of the three colored groups, as in the research note', () => {
+    const inGroup = (group: string, ids: string) => expect(ids.split(', ').filter((id) => keywordGroup(id) !== group), group).toEqual([]);
+    inGroup('timing', 'accelerate, action, ambush, deploy, flow, hidden, legion, quick-draw, reaction, repeat, show off');
+    inGroup('combat', 'assault, backline, disarm, shield, tank');
+    inGroup('ongoing', 'deathknell, deflect, empowered, ganking, hunt, level, temporary');
+  });
+
   it('SYM-041: ids with a hyphen or space are found; empower and empowered differ; an unknown keyword is grey', () => {
     expect(['quick-draw', 'show off', 'empower', 'empowered', 'newword', ''].map(keywordGroup)).toEqual(['timing', 'timing', 'other', 'ongoing', 'other', 'other']);
   });

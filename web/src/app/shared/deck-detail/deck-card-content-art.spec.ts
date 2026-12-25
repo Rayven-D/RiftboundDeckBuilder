@@ -11,7 +11,8 @@ import committedSnapshot from '../../../../../data/cards.json';
 import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { buildReminderIndex } from '../../core/cards/keywords';
 import type { OwnershipCard, PlayableCard } from '../../core/decks/types';
-import { RIOT_SYMBOLS } from '../card-text/card-symbols';
+import { CARD_SYMBOLS, RIOT_SYMBOLS } from '../card-text/card-symbols';
+import { TEST_SYMBOLS } from '../card-text/card-text-fixtures';
 import { KEYWORD_INDEX } from '../collection/keyword-list';
 import { DeckCardContent } from './deck-card-content';
 import { detailDeck, detailView } from './detail-fixtures';
@@ -98,6 +99,17 @@ describe('SPEC-005 OWN-171 details art in full colour; SPEC-018 FRND-071 friend 
     expect(text(row.querySelector('.definition'))).toContain('[1][C]');
     expect(row.querySelector('.source')).toBeNull();
     expect(text(el)).not.toContain('Source:');
+  });
+
+  it('SPEC-022 SYM-004 / SYM-009: with symbols on, the reminder draws [C] by the open card, own and friend deck', () => {
+    for (const friend of [false, true]) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), { provide: KEYWORD_INDEX, useValue: signal(realIndex) }, { provide: CARD_SYMBOLS, useValue: signal(TEST_SYMBOLS) }],
+      });
+      const el = render({ ...cards()[0], card: scorcher, name: scorcher.name } as OwnershipCard, friend);
+      expect(text(el.querySelector('app-keyword-list .definition'))).toContain('1 energy, 1 Fury Power');
+    }
   });
 
   it('OWN-112 (h) / AC 96: own deck card details of a card with no keyword show no Keywords heading', () => {
