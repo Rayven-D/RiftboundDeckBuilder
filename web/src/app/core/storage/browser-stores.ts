@@ -73,6 +73,8 @@ export interface BrowserStores {
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
   raw: LocalAdapters;
+  /** H-1749: whether the saved collection is test data, at once (`LocalCollectionStore.holdsTestCards`). */
+  holdsTestCards(): boolean;
   log: LocalSyncLogStore;
   queue: SerialQueue;
 }
@@ -143,6 +145,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     viewState,
     log,
     queue,
+    holdsTestCards: () => rawCollection.holdsTestCards(),
     raw: {
       collection: rawCollection,
       tags: rawTags,

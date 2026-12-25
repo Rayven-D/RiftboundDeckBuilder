@@ -27,6 +27,7 @@ import {
   deckCards,
 } from '../../shared/storage/records';
 import { RandomInt, TagsV2orV3, cryptoRandomInt, migrateTagIds } from '../../shared/storage/tag-id';
+import { TEST_MARKER_PREFIX } from '../../shared/collection/test-data';
 import { KEY_PREFIX, KeyValueBackend } from './kv-backend';
 
 /**
@@ -114,6 +115,15 @@ export class LocalCollectionStore implements CollectionStore {
 
   async load(): Promise<StoredCollection | null> {
     return readVersioned<StoredCollection>(this.backend, STORAGE_KEYS.collection, [1], collectionShape);
+  }
+
+  /**
+   * H-1749: whether the saved collection is test data (SPEC-013), answered at once from the saved text, without
+   * parsing it. For the first frame only: `isTestCollection(await load())` is the real answer.
+   */
+  holdsTestCards(): boolean {
+    const text = this.backend.get(STORAGE_KEYS.collection);
+    return !!text && text.includes(`"catalogVersion":"${TEST_MARKER_PREFIX}`) && !text.includes('"cards":{}');
   }
 
   async loadPrevious(): Promise<StoredCollection | null> {

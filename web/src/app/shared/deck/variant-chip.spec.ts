@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * H-1114 (SPEC-007 0.32 COLL-135 (k) / AC 83, SPEC-016 WISH-005 / AC 32, SPEC-005 OWN-164 / AC 93): the chip is chosen
  * from the printing's `recordTypes` (SP, ULT, SIG over ON), `variant.kind` is only the fallback and is never changed.

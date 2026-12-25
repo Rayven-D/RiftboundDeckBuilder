@@ -101,6 +101,8 @@ async function ac24(page: Page, tap: boolean): Promise<void> {
   expect(await pageTitles()).toEqual(fileTitles);
   await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
   expect(new URL(page.url()).pathname).toBe('/changelog');
+  // H-1583: being on the page records nothing (LOG-093); only closing the dialog does.
+  expect(await storedSeen(page)).toEqual({ value: older(1), pending: false });
   if (tap) await ok(page).tap();
   else await ok(page).click();
   await expect(dialog(page)).toHaveCount(0);

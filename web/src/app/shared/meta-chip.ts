@@ -43,7 +43,11 @@ import { Icon, IconName } from './icon';
       content: ' ';
     }
     .mc {
-      display: inline;
+      /* Inline (above), except where a narrow host makes the chip one box that wraps only when it is wider than its line:
+         the Add cards tile (H-1748). There the chip is last, so no space is added after it. */
+      display: var(--meta-chip-display, inline);
+      max-width: 100%;
+      box-sizing: border-box;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
       padding: 1px var(--space-2);
@@ -58,7 +62,7 @@ import { Icon, IconName } from './icon';
       text-transform: none;
       line-height: 1.4;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      white-space: var(--meta-chip-white-space, nowrap);
       vertical-align: baseline;
     }
     app-icon {

@@ -120,10 +120,34 @@ async function pickerFits(page: Page, open: () => Promise<void>): Promise<void> 
   // H-1191: the picker is the shared Add cards shell; its scrolling body is .sheet-body.
   const content = page.locator('mat-dialog-container .sheet-body').last();
   await expect(content).toBeVisible();
-  const { sw, cw } = await content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
-  expect(sw).toBeLessThanOrEqual(cw);
+  const width = () => content.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
+  const own = await width();
+  expect(own.sw).toBeLessThanOrEqual(own.cw);
+  // H-1748: with the normal font every chip is whole, on one line.
+  const chipLines = () => content.locator('app-meta-chip .t').evaluateAll((els) => [...new Set(els.map((e) => e.getClientRects().length))]);
+  expect(await chipLines()).toEqual([1]);
+  // H-1748: also with a wide system font (Linux's DejaVu Sans, or Verdana where it is missing).
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-sans', "'DejaVu Sans', Verdana, sans-serif"));
+  const wide = await width();
+  await page.evaluate(() => document.documentElement.style.removeProperty('--font-sans'));
+  expect(wide.sw).toBeLessThanOrEqual(wide.cw);
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click();
   await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+/** H-1461: the ×N badge never covers the focus ring of Add 1 or Remove 1. Starts from Add 1 focused, and ends there. */
+async function expectRingsOnTop(page: Page, add: Locator, remove: Locator): Promise<void> {
+  await add.focus();
+  for (const [key, half] of [['Tab', remove], ['Shift+Tab', add]] as const) {
+    await page.keyboard.press(key); // the ring is for the keyboard, so move by keyboard
+    await expect(half).toBeFocused();
+    const m = await half.evaluate((b) => {
+      const face = b.closest('.face')!;
+      const z = (q: string) => Number(getComputedStyle(face.querySelector(q)!).zIndex);
+      return { ring: b.matches(':focus-visible') ? getComputedStyle(b).outlineWidth : 'none', above: z('.overlay') > z('.badge-slot') };
+    });
+    expect(m, `${page.viewportSize()!.width}, ${key}`).toEqual({ ring: '3px', above: true });
+  }
 }
 
 /**
@@ -220,7 +244,7 @@ async function owned(uid: string, cardKey: string, copyKey: string): Promise<num
   return Number(card?.mapValue.fields.p?.mapValue.fields[copyKey]?.integerValue ?? 0);
 }
 
-test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter and accept; both collections and the wishlist follow', async ({ browser }, testInfo) => {
+test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist, counter and accept; both collections and the wishlist follow', async ({ browser }, testInfo) => {
   test.setTimeout(600_000); // two accounts, the whole trade, and the H-909 / H-910 / H-932 measurements at two widths
   const shot = (page: Page, name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
   // Two fresh accounts with the Small set each.
@@ -296,8 +320,10 @@ test('SPEC-019 AC 23 / TRADE-163 (d): two friends trade from a wishlist, counter
   // SEARCH-069 (e) / AC 25i (H-1201): at a count of 1 the overlay splits into Add 1 over Remove 1, at 1440 and 390.
   await expect(askRemove).toHaveCount(1);
   await expect(receiving.locator('.line .name')).toHaveText(ASKED.name);
+  await expectRingsOnTop(b, askAdd, askRemove);
   await b.setViewportSize({ width: 390, height: 844 });
   await expect(askRemove).toHaveCount(1);
+  await expectRingsOnTop(b, askAdd, askRemove);
   await b.setViewportSize({ width: 1440, height: 900 });
   await askRemove.click({ force: true }); // Remove 1 lowers the trade line; at 0 the line goes and the split closes
   await expect(receiving.locator('.line')).toHaveCount(0);
