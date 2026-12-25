@@ -1,6 +1,7 @@
 import { Component, inject, signal, type WritableSignal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogClose, MatDialogRef } from '@angular/material/dialog';
+import { takeUntil } from 'rxjs';
 import { DialogShell } from '../dialog/dialog-shell';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
@@ -146,10 +147,18 @@ export class ScanExtraDialog {
   }
 }
 
-/** Asks the question; focus goes back to the scanner's pause / play button (SCAN-172 (e)). */
-export function openExtraDialog(dialog: MatDialog, data: ExtraDialogData): MatDialogRef<ScanExtraDialog, number> {
-  return dialog.open<ScanExtraDialog, ExtraDialogData, number>(
+/**
+ * Asks the question; focus goes back to the scanner's pause / play button (SCAN-172 (e)). SCAN-172 (d): it closes, with no answer,
+ * as soon as the `scanner` starts to close or is taken away.
+ */
+export function openExtraDialog(dialog: MatDialog, data: ExtraDialogData, scanner: Pick<MatDialogRef<unknown, unknown>, 'beforeClosed'>): MatDialogRef<ScanExtraDialog, number> {
+  const ref = dialog.open<ScanExtraDialog, ExtraDialogData, number>(
     ScanExtraDialog,
     dialogConfig('small', { data, role: 'alertdialog', disableClose: true, autoFocus: '.extra-add', restoreFocus: '.round.pause' }),
   );
+  scanner
+    .beforeClosed()
+    .pipe(takeUntil(ref.afterClosed()))
+    .subscribe(() => ref.close());
+  return ref;
 }

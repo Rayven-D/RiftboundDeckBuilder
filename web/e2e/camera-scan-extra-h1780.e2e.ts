@@ -1,15 +1,16 @@
 /**
- * H-1780 (SPEC-020 0.8.0 SCAN-167 to SCAN-172, ACs 177 to 194; RJ Q68 to Q75): the same card back to back. A card left in the
+ * H-1780 (SPEC-020 0.8.0 SCAN-167 to SCAN-172, ACs 177 to 196; RJ Q68 to Q76): the same card back to back. A card left in the
  * box is added again 2 s after "Card already scanned. ..." shows; Pause and its tooltip; what stops the 2 s; a pile of the same
  * card; scanning pausing itself after 3 extra copies with no movement, and its dialog. The fake camera, the real self-hosted
  * reader and the real 2 s (the other camera files hold them off, `holdExtraCopy`); only the dialog's tests run faster (`fast`),
  * and the tests of places hold the message still.
  *
- * AC 189's measurement (simulated camera) runs with `AC189=1` and prints a table; `AC189_MS` is how long each light is watched
- * (10 s; 60000 for the acceptance), `AC189_SWAPS` how many swaps each of the four kinds gets (10).
+ * AC 189's measurement (simulated camera) runs with `AC189=1` and prints a table; `AC189_MS` is how long each light is really
+ * watched (10 s; 60000 for the acceptance), `AC189_SWAPS` how many swaps each of the four kinds gets (10).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
+import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
 import { attachScanLog, camState, installFakeCamera, installHeldReader, installScanLog, NEVER, pageNow, passHand, SAME_CARD, tune, type FakeCamState, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
@@ -23,7 +24,10 @@ const VIKTOR: FakeCard = { code: 'OGN • 265/298', name: ['Herald of the Arcane
 const V = 'OGN-265/298';
 const KAISA: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
 const K = 'OGN-247/298';
-const JINX: FakeCard = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
+/** With an Alt Art twin, OGN-030a/298. */
+const JINX: FakeCard = { code: 'OGN • 030/298', name: ['Jinx', 'DEMOLITIONIST'] };
+const J = 'OGN-030/298';
+const ALT = 'OGN-030a/298';
 const MISTRESS: FakeCard = { code: 'SFD • 203/221', name: ['Battle Mistress'] };
 const APPLIED: FakeCard = { code: 'VEN • 055/166', name: ['Applied Researchers'] };
 const SWARM: FakeCard = { code: 'RAD • 080/167', name: ['Bloodscent Swarm'] };
@@ -127,7 +131,9 @@ async function until(page: Page, t: number): Promise<void> {
 interface Open {
   size?: typeof PHONE;
   cam?: Parameters<typeof installFakeCamera>[1];
-  kept?: { p: string; n: number }[];
+  kept?: { p: string; n: number; f?: 1 }[];
+  /** Comes to the collection from /decks, inside the app (so Back leaves the page without a load). */
+  fromDecks?: boolean;
   confidence?: number;
   motion?: 'reduce' | 'no-preference';
   /** `still`: the message stays (its 2 s never end); `fast`: a short countdown and message, to reach the dialog sooner. */
@@ -142,7 +148,8 @@ async function openScan(page: Page, o: Open = {}): Promise<void> {
   await page.setViewportSize(o.size ?? PHONE);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: o.motion ?? 'reduce' });
   await seedStorage(page, seed);
-  await page.goto('/collection');
+  await page.goto(o.fromDecks ? '/decks' : '/collection');
+  if (o.fromDecks) await page.getByRole('link', { name: 'Collection' }).first().click();
   await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
   if (o.kept) await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [KEPT_KEY, JSON.stringify({ v: 1, lines: o.kept })] as const);
   await enter(page);
@@ -168,6 +175,13 @@ async function message(page: Page, since: number, timeout = 12_000): Promise<num
   const at = async () => (await rec(page)).pill.find((x) => x.t >= since && x.v === SAME_CARD)?.t ?? 0;
   await expect.poll(at, { timeout, intervals: [20], message: 'the message shows' }).toBeGreaterThan(0);
   return at();
+}
+/** Another printing chosen for the list's row at `row` (Change printing). */
+async function changePrinting(page: Page, row: string, to: string): Promise<void> {
+  await screen(page).locator(`${row} .row-change`).click();
+  const change = page.getByRole('dialog', { name: 'Change printing' });
+  await change.getByRole('button', { name: new RegExp(to) }).click();
+  await expect(change).toHaveCount(0);
 }
 /** `card` locked, the list then reads `want`; returns when. */
 async function lock(page: Page, card: FakeCard, want: string): Promise<number> {
@@ -289,7 +303,7 @@ test.describe('SPEC-020 0.8.0 the message and the extra copy (SCAN-167, SCAN-168
   test('SCAN-168 (a) / SPEC-020 AC 178 (390): the first copy corrected to OGN-030a/298 in "Not right?": the extra copy is of that printing', async ({ page }) => {
     test.setTimeout(90_000);
     await openScan(page);
-    const t0 = await lock(page, { code: 'OGN • 030/298', name: JINX.name }, 'OGN-030/298 x1');
+    const t0 = await lock(page, JINX, `${J} x1`);
     await strip(page).locator('.not-right').click();
     await sheet(page).getByRole('button', { name: /OGN-030a\/298/ }).first().click();
     await expect(sheet(page)).toHaveCount(0);
@@ -650,6 +664,26 @@ test.describe('SPEC-020 0.8.0 scanning pauses itself after 3 extra copies (SCAN-
     expect(await shown(page)).toBe(`${W} x2`);
   });
 
+  for (const [what, card, row, after, left] of [
+    ['+', WIELDER, W, `${W} x7`, `${W} x4`],
+    ['Remove, then Undo', WIELDER, W, `${W} x6`, `${W} x3`],
+    ['Change printing', JINX, J, `${ALT} x6`, `${ALT} x3`],
+  ] as const)
+    test(`SCAN-171 (c) (1440): two extra copies, then ${what} in the list: the count starts again: three more before the pause`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openScan(page, { size: DESKTOP, time: 'fast' });
+      await reads(page, `${row} x3`, await lock(page, card, `${row} x1`), 25_000);
+      if (what === '+') await screen(page).locator('.step.more').click();
+      else if (what === 'Change printing') await changePrinting(page, '.row', ALT);
+      else {
+        await screen(page).locator('.step.remove').click();
+        await page.getByRole('button', { name: 'Undo' }).click();
+      }
+      await dialogOpens(page);
+      expect(await kept(page)).toBe(after);
+      expect(await shown(page)).toBe(left);
+    });
+
   /** A pile of `n`, each next card laid by a hand 0.8 s into the countdown or the message; returns when the last one was counted. */
   async function pile(page: Page, n: number, when: 'countdown' | 'message'): Promise<void> {
     let at = await lock(page, WIELDER, `${W} x1`);
@@ -1007,21 +1041,155 @@ test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)'
     expect(await shown(page)).toBe(`${W} x99`);
     expect(await said(page, 'dialog', 0)).toEqual([]);
   });
+
+  const scanKeys = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('rift.scan-list.')));
+
+  test('SCAN-172 (d), SCAN-004 / SPEC-020 AC 195 (1440): the account signs out in another tab: the scanner and its dialog are both gone, and nothing was added', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { size: DESKTOP, time: 'fast' });
+    await asked(page);
+    // The other tab's sign-out removes the account's records, the sync log first (as in camera-scan-h1229, AC 38).
+    const other = await page.context().newPage();
+    await other.goto(STATIC_PAGE);
+    await other.evaluate((k) => localStorage.removeItem(k), STORAGE_KEYS.syncLog);
+    await expect(screen(page)).toHaveCount(0);
+    await expect(question(page)).toHaveCount(0);
+    await page.waitForTimeout(600); // time to open again
+    await expect(question(page)).toHaveCount(0);
+    expect(await scanKeys(page)).toEqual([]);
+    await other.close();
+  });
+
+  test('SCAN-172 (d), SCAN-004 / SPEC-020 AC 195 (1440): the page is left through the history: the scanner and its dialog are both gone, and nothing was added', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { size: DESKTOP, time: 'fast', fromDecks: true });
+    await asked(page);
+    // Past the entries of the dialog and the scanner, to /decks.
+    await page.evaluate(() => history.go(-3));
+    await expect(page).toHaveURL(/\/decks/);
+    await expect(screen(page)).toHaveCount(0);
+    await expect(question(page)).toHaveCount(0);
+    await page.waitForTimeout(600); // time to open again
+    await expect(question(page)).toHaveCount(0);
+    expect(await scanKeys(page)).toEqual([]);
+  });
+
+  test('SCAN-172 (d) / SPEC-020 AC 195 (1440): the camera fails under the dialog: the focus stays in it and a number can still be typed; after Add the list is right and the error has the focus', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { size: DESKTOP, time: 'fast' });
+    await asked(page);
+    await number(page).focus();
+    await page.evaluate(() => {
+      const v = document.querySelector('app-scan-screen video') as HTMLVideoElement;
+      (v.srcObject as MediaStream).getVideoTracks()[0].dispatchEvent(new Event('ended'));
+    });
+    const error = screen(page).locator('.error-message');
+    await expect(error).toBeVisible();
+    await page.waitForTimeout(300); // the error takes the focus after the next render, if it does
+    await expect(number(page)).toBeFocused();
+    await page.keyboard.press('5');
+    await expect(asks(page, 5)).toBeVisible();
+    await add(page).click();
+    await expect(question(page)).toHaveCount(0);
+    await expect.poll(() => kept(page)).toBe(`${W} x6`);
+    await expect(error).toBeFocused();
+  });
+
+  test('SCAN-172 (e) / SPEC-020 AC 195 (1440): the page hidden and shown, Add pressed before the camera is back: the pause / play button has the focus once it is back', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { size: DESKTOP, time: 'fast' });
+    await asked(page);
+    await page.evaluate(() => ((window as unknown as { __cam: { openMs: number } }).__cam.openMs = 4000));
+    await hidePage(page, true);
+    await expect(topPause(page)).toHaveCount(0);
+    await hidePage(page, false);
+    await add(page).click();
+    await expect(question(page)).toHaveCount(0);
+    await expect(topPause(page), 'answered before the camera was back').toHaveCount(0);
+    await expect(topPause(page)).toBeVisible({ timeout: 30_000 });
+    await expect(topPause(page)).toBeFocused();
+    await expect(topPause(page)).toHaveAccessibleName('Resume scanning');
+    expect(await kept(page)).toBe(`${W} x4`);
+  });
+
+  test('SCAN-172 (c) / SPEC-020 AC 195 (1440): another card removed just before the pause, its Undo pressed over the open dialog, then Add: both cards are on the list, and the Undo of that Add keeps the other one', async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, { size: DESKTOP, time: 'fast', kept: [{ p: V, n: 5 }] });
+    await reads(page, `${W} x3, ${V} x5`, await lock(page, WIELDER, `${W} x1, ${V} x5`));
+    await screen(page).locator('.row').filter({ hasText: V }).locator('.step.remove').click();
+    await dialogOpens(page);
+    expect(await shown(page)).toBe(`${W} x1`);
+    // Its notice (10 s) lies above the dialog.
+    await page.locator('mat-snack-bar-container').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => shown(page)).toBe(`${W} x1, ${V} x5`);
+    await expect(asks(page, 3)).toBeVisible();
+    await add(page).click();
+    await expect(question(page)).toHaveCount(0);
+    await expect.poll(() => shown(page)).toBe(`${W} x4, ${V} x5`);
+    await expect.poll(() => kept(page)).toBe(`${W} x4, ${V} x5`);
+    await notice(page).getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => shown(page)).toBe(`${W} x1, ${V} x5`);
+  });
+
+  for (const what of ['− twice (x2)', 'one copy ticked foil'] as const)
+    test(`SCAN-172 (c) / SPEC-020 AC 195 (1440): Add at 3 (x4), then ${what}: Undo leaves the unmarked row at x1, as before that Add`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { size: DESKTOP, time: 'fast' });
+      await asked(page);
+      await add(page).click();
+      await expect.poll(() => shown(page)).toBe(`${W} x4`);
+      if (what === 'one copy ticked foil') {
+        await foilBox(page).check();
+        await expect.poll(() => shown(page)).toBe(`${W} FOIL x1, ${W} x3`);
+      } else {
+        await screen(page).locator('.step.fewer').click();
+        await screen(page).locator('.step.fewer').click();
+        await expect.poll(() => shown(page)).toBe(`${W} x2`);
+      }
+      await notice(page).getByRole('button', { name: 'Undo' }).click();
+      await expect(notice(page)).toHaveCount(0);
+      expect((await shown(page)).split(', ')).toContain(`${W} x1`);
+    });
+});
+
+test.describe('SPEC-020 0.8.0 Change printing with two rows of the card in view (SCAN-168 (a))', () => {
+  for (const [which, row, moved, want] of [
+    ['foil row, which the strip does not show', '.row--foil', `${J} x1, ${ALT} x1`, `${J} x2, ${ALT} x1`],
+    ['unmarked row, which the strip shows', '.row:not(.row--foil)', `${J} FOIL x1, ${ALT} x1`, `${J} FOIL x1, ${ALT} x2`],
+  ] as const)
+    test(`SCAN-168 (a) / SPEC-020 AC 196 (1440): Change printing of the ${which}: the next extra copy makes it ${want}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await openScan(page, { size: DESKTOP, kept: [{ p: J, n: 1, f: 1 }] });
+      const t0 = await lock(page, JINX, `${J} FOIL x1, ${J} x1`);
+      await expect(foilBox(page)).not.toBeChecked();
+      await changePrinting(page, row, ALT);
+      await reads(page, want, await reads(page, moved, t0));
+    });
 });
 
 /**
  * SCAN-171 (f) / AC 189: how often a still card counts as moved, and how often a same-card swap does not, for `resetTiles` 2, 3
- * and 4, in the app itself. With `extraCopiesMax` 1 every extra copy answers one question: another copy follows only when
- * something counted as movement since the last one; else scanning pauses and its dialog opens. The countdown (1 s) and the 2 s
- * (0.1 s) are short, and SCAN-150's limit on moves is lifted, as neither changes what counts as movement.
+ * and 4, in the app itself, with its own 3 s countdown (its looks are slower in the last second, which is a full scan). With
+ * `extraCopiesMax` 1 every extra copy answers one question: another copy follows only when something counted as movement since the
+ * last one; else scanning pauses and its dialog opens. For a swap during the message it is 2, and the copy after the swap is
+ * followed by a new message (moved) or by the dialog. SCAN-150's limit on moves is lifted; it does not change what counts.
  */
 test.describe('SPEC-020 AC 189, the measurement on the simulated camera (AC189=1)', () => {
   test.skip(!process.env['AC189'], 'measurement: set AC189=1');
   const WATCH_MS = Number(process.env['AC189_MS'] ?? 10_000);
   const SWAPS = Number(process.env['AC189_SWAPS'] ?? 10);
   const table: Record<string, string | number>[] = [];
+  const add = (row: Record<string, string | number>) => {
+    table.push(row);
+    console.log(`AC 189 ${JSON.stringify(row)}`);
+  };
   test.afterAll(() => {
-    if (table.length) console.table(table);
+    if (!table.length) return;
+    console.table(table);
+    console.log(
+      'AC 189, note: simulated camera, no real phone. The countdown is the real 3 s; the 2 s of the message are 0.1 s (1 s for the swaps laid during it). ' +
+        'false_resets counts at most one for each countdown watched. Hand-held, "missed" is a lower bound: the shake counts as movement too, so a missed swap can pass as seen.',
+    );
   });
 
   /** Opens the screen with the measurement's tuning; returns the app's own `resetTiles`. */
@@ -1032,67 +1200,110 @@ test.describe('SPEC-020 AC 189, the measurement on the simulated camera (AC189=1
       const ng = (window as unknown as { ng: { getComponent(e: Element | null): Any } }).ng;
       return ng.getComponent(document.querySelector('app-scan-screen'))['decider']['t']['picture']['resetTiles'] as number;
     });
-    await tune(page, { resetTiles, extraCopiesMax: 1, extraCopyMs: 100, pauseMs: 1000, movesMax: 1000 });
+    await tune(page, { resetTiles, movesMax: 1000 });
     return own;
   }
 
-  /** `card` laid as a new one, then either `swaps` same-card swaps by a hand or `watchMs` of lying still. */
+  /**
+   * `card` laid as a new one, then either `swaps` same-card swaps by a hand (the first half in the countdown, the rest during the
+   * message) or `watchMs` of really watched lying still. A picker, or no next step for 20 s, ends the row with a `note`.
+   */
   const run = (page: Page, o: { card: FakeCard; shake: number; light: FakeCamState['light']; swaps?: number; rough?: boolean; watchMs?: number }) =>
     page.evaluate(
       async ({ key, o, paused }) => {
-        const cam = (window as unknown as { __cam: FakeCamState }).__cam;
+        type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const w = window as unknown as { __cam: FakeCamState; ng: { getComponent(e: Element | null): Any } };
+        const cam = w.__cam;
         const row = o.card.code!.replace(' • ', '-');
         const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
         const el = (s: string) => document.querySelector(s) as HTMLElement | null;
         const pill = () => el('app-scan-screen .pill')?.textContent?.trim();
+        const asks = () => !!el('app-scan-extra-dialog .extra-discard');
+        const message = () => !!el('app-scan-screen .extra-pause');
         const count = () =>
           ((JSON.parse(sessionStorage.getItem(key) ?? '{}') as { lines?: { p: string; n: number }[] }).lines ?? []).filter((l) => l.p === row).reduce((n, l) => n + l.n, 0);
         const wait = async (ok: () => boolean, ms = 20_000) => {
           const end = performance.now() + ms;
           while (!ok()) {
-            if (performance.now() > end) throw new Error(`AC 189: stuck at ${row} x${count()}, the pill says "${pill()}"`);
+            if (el('app-scan-picker')) throw new Error('picker opened');
+            if (performance.now() > end) throw new Error(`stuck at x${count()}, the pill says "${pill()}"`);
             await sleep(10);
           }
         };
-        /** The dialog answered with Add, scanning resumed, and the next copy added: the count starts at 0 before that one. */
-        const goOn = async () => {
-          el('app-scan-extra-dialog .extra-add')!.click();
+        const set = (extraCopiesMax: number, extraCopyMs: number) => Object.assign(w.ng.getComponent(el('app-scan-screen'))['decider']['t'], { extraCopiesMax, extraCopyMs });
+        const resume = async () => {
           await wait(() => !el('app-scan-extra-dialog') && pill() === paused);
           await sleep(100);
-          const n = count();
           el('app-scan-screen .round.pause')!.click();
+        };
+        /** The dialog answered, scanning resumed, and the next copy added: the count starts at 0 before that one. */
+        const goOn = async () => {
+          el('app-scan-extra-dialog .extra-discard')!.click();
+          await wait(() => !el('app-scan-extra-dialog'));
+          await sleep(100);
+          const n = count();
+          await resume();
           await wait(() => count() > n);
         };
-        cam.shake = o.shake;
-        cam.light = o.light;
-        cam.held = { x: 0, y: 0, scale: 1 };
-        cam.card = { ...o.card };
-        await wait(() => count() >= 2, 40_000); // the lock, and the first extra copy
-        const from = performance.now();
-        let [moved, tries, watched] = [0, 0, 0];
-        while (o.swaps ? tries < o.swaps : performance.now() - from < (o.watchMs ?? 0)) {
-          const n = count();
-          const t = performance.now();
-          if (o.swaps) {
-            await sleep(200);
-            const off = () => (o.rough ? (Math.random() * 2 - 1) * 0.04 : 0);
-            cam.pass = { from: performance.now(), ms: 250, card: { ...o.card }, held: { x: off(), y: off(), scale: 1 } };
+        const swap = () => {
+          const off = () => (o.rough ? (Math.random() * 2 - 1) * 0.04 : 0);
+          cam.pass = { from: performance.now(), ms: 250, card: { ...o.card }, held: { x: off(), y: off(), scale: 1 } };
+        };
+        let [moved, tries, watched, note] = [0, 0, 0, ''];
+        try {
+          set(1, 100);
+          cam.shake = o.shake;
+          cam.light = o.light;
+          cam.held = { x: 0, y: 0, scale: 1 };
+          cam.card = { ...o.card };
+          await wait(() => count() >= 2, 40_000); // the lock, and the first extra copy
+          const early = Math.ceil((o.swaps ?? 0) / 2);
+          while (o.swaps ? tries < early : watched < (o.watchMs ?? 0)) {
+            const n = count();
+            const t = performance.now();
+            if (o.swaps) {
+              await sleep(200 + Math.random() * 2300);
+              swap();
+            }
+            // Another copy: something counted as movement since the last one. The dialog: nothing did.
+            await wait(() => count() > n || asks());
+            watched += performance.now() - t;
+            tries++;
+            if (count() > n) moved++;
+            else await goOn();
           }
-          // Another copy: something counted as movement since the last one. The dialog: nothing did.
-          await wait(() => count() > n || !!el('app-scan-extra-dialog .extra-add'));
-          watched += performance.now() - t;
-          tries++;
-          if (count() > n) moved++;
-          else await goOn();
+          if (o.swaps) set(2, 1000);
+          while (o.swaps && tries < o.swaps) {
+            // One extra copy so far: its message shows after the countdown.
+            await wait(message);
+            const n = count();
+            const t = performance.now();
+            await sleep(100);
+            swap();
+            await wait(() => count() > n && !message());
+            await wait(() => message() || asks());
+            watched += performance.now() - t;
+            tries++;
+            if (message()) moved++;
+            else await goOn();
+          }
+        } catch (e) {
+          // This row ends here; the screen is made ready for the next one.
+          note = (e as Error).message;
+          (el('app-scan-picker .skip') ?? el('app-scan-extra-dialog .extra-discard'))?.click();
+          await sleep(1000);
+          if (pill() === paused) el('app-scan-screen .round.pause')?.click();
         }
-        return { moved, tries, watched };
+        return { moved, tries, watched_s: Number((watched / 1000).toFixed(1)), note };
       },
       { key: KEPT_KEY, o, paused: PAUSED },
     );
+  /** A picker is only noted; a run that got stuck fails, after the other rows. */
+  const notStuck = (note: string, what: string) => expect.soft(note, what).not.toContain('stuck');
 
   for (const resetTiles of [2, 3, 4]) {
     test(`SCAN-171 (d), (f) / SPEC-020 AC 189: false resets a minute with resetTiles ${resetTiles}: a still card under a steady light, a torch and a passing shadow, and hand-held`, async ({ page }) => {
-      test.setTimeout(180_000 + 8 * WATCH_MS);
+      test.setTimeout(120_000 + 4 * (60_000 + 2.5 * WATCH_MS));
       const own = await measuring(page, resetTiles);
       for (const [what, card, light, shake] of [
         ['steady light', WIELDER, 'steady', 0],
@@ -1100,28 +1311,30 @@ test.describe('SPEC-020 AC 189, the measurement on the simulated camera (AC189=1
         ['passing shadow', VIKTOR, 'shadow', 0],
         ['steady light, hand-held', MISTRESS, 'steady', 0.01],
       ] as const) {
-        const r = await run(page, { card, light, shake, watchMs: WATCH_MS });
-        const row = { resetTiles, what, watched_s: Number((r.watched / 1000).toFixed(1)), false_resets: r.moved, a_minute: Number(((r.moved * 60_000) / r.watched).toFixed(1)), swaps: '', missed: '' };
-        table.push(row);
-        console.log(`AC 189 ${JSON.stringify(row)}`);
-        // The value kept: none on a stand under a steady light or a torch.
-        if (resetTiles === own && !shake && light !== 'shadow') expect.soft(r.moved, `${what} with the value kept`).toBe(0);
+        const { moved, watched_s, note } = await run(page, { card, light, shake, watchMs: WATCH_MS });
+        add({ resetTiles, what, watched_s, false_resets: moved, a_minute: watched_s ? Number(((moved * 60) / watched_s).toFixed(1)) : '', swaps: '', missed: '', note });
+        notStuck(note, what);
+        // The value kept: none on a stand under a steady light or a torch, over the whole time.
+        if (resetTiles === own && !shake && light !== 'shadow') {
+          expect.soft(moved, `${what} with the value kept`).toBe(0);
+          expect.soft(watched_s * 1000, `${what}: watched`).toBeGreaterThanOrEqual(WATCH_MS);
+        }
       }
     });
 
-    test(`SCAN-171 (d), (f) / SPEC-020 AC 189: missed same-card swaps with resetTiles ${resetTiles}: ${4 * SWAPS} by a hand of 0.25 s, neat and rough, on a stand and hand-held`, async ({ page }) => {
-      test.setTimeout(180_000 + 4 * SWAPS * 8000);
+    test(`SCAN-171 (d), (f) / SPEC-020 AC 189: missed same-card swaps with resetTiles ${resetTiles}: ${4 * SWAPS} by a hand of 0.25 s, half in the countdown and half during the message, neat and rough, on a stand and hand-held`, async ({ page }) => {
+      test.setTimeout(120_000 + 4 * (60_000 + 15_000 * SWAPS));
       await measuring(page, resetTiles);
+      // Cards with no Alt Art twin: an unsure "a" would open the picker.
       for (const [what, card, rough, shake] of [
-        ['neat, on a stand', JINX, false, 0],
+        ['neat, on a stand', WIELDER, false, 0],
         ['rough, on a stand', APPLIED, true, 0],
         ['neat, hand-held', SWARM, false, 0.01],
         ['rough, hand-held', FARRON, true, 0.01],
       ] as const) {
-        const r = await run(page, { card, rough, shake, light: 'steady', swaps: SWAPS });
-        const row = { resetTiles, what, watched_s: Number((r.watched / 1000).toFixed(1)), false_resets: '', a_minute: '', swaps: r.tries, missed: r.tries - r.moved };
-        table.push(row);
-        console.log(`AC 189 ${JSON.stringify(row)}`);
+        const { moved, tries, watched_s, note } = await run(page, { card, rough, shake, light: 'steady', swaps: SWAPS });
+        add({ resetTiles, what, watched_s, false_resets: '', a_minute: '', swaps: tries, missed: tries - moved, note });
+        notStuck(note, what);
       }
     });
   }

@@ -1,19 +1,39 @@
 /**
- * SPEC-020 0.8.0 (H-1780): the same card back to back (SCAN-167 to SCAN-172, ACs 177 to 194), as far as a unit test can hold it:
+ * SPEC-020 0.8.0 (H-1780): the same card back to back (SCAN-167 to SCAN-172, ACs 177 to 196), as far as a unit test can hold it:
  * the 2 s, what stops them, the count and its reset on a test clock with made-up pictures; the dialog's list arithmetic and the
  * dialog itself. The screen's side (the pill, the tooltip, focus, the live region) is in `e2e/`.
  */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { NEVER, firstValueFrom } from 'rxjs';
 import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
 import { ScanDecider, type Decision, type IdleStatus } from './scan-decider';
-import { openExtraDialog } from './scan-extra-dialog';
-import { answerRun, answeredRun, moveInRun, printingListed, removeRow, rowKey, runTop, takeRun, type ScanLine, type ScanList } from './scan-list';
+import { ScanExtraDialog, openExtraDialog } from './scan-extra-dialog';
+import {
+  addScanned,
+  answerNow,
+  answerRun,
+  answeredRun,
+  changePrinting,
+  moveFoil,
+  moveInRun,
+  printingListed,
+  removeRow,
+  rowCount,
+  rowKey,
+  runTop,
+  stepDown,
+  stepUp,
+  takeRun,
+  undoRun,
+  viewFollows,
+  type ScanLine,
+  type ScanList,
+} from './scan-list';
 import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
 import { changedTiles, type Picture } from './scan-watch';
@@ -359,7 +379,7 @@ describe('SPEC-020 0.8.0 a card left in the box (SCAN-171)', () => {
     expect(s.pausedAt).not.toBeNull();
   });
 
-  it('AC 186 / SCAN-171 (c) two extra copies, then the row changed by the user: three more before the pause; a running 2 s goes on', () => {
+  it('AC 186 / SCAN-171 (c) two extra copies, then `resetExtras()` (what the screen calls when the user changes the row; that call is in e2e): three more before the pause; a running 2 s goes on', () => {
     const s = shown(3);
     expect(s.d.extraCopies).toBe(2);
     s.d.resetExtras();
@@ -495,17 +515,68 @@ describe('SPEC-020 0.8.0 the dialog: what it does to the list (SCAN-172)', () =>
     expect(answerRun([row(1, true), row(3)], [U, U, F], 5)).toEqual([row(3, true), row(3)]);
   });
 
-  it('AC 193 / SCAN-172 (c) Undo takes the whole addition back, as far as its copies are still on their rows', () => {
-    expect(takeRun(answerRun([row(4)], run, 12), answeredRun(run, 12))).toEqual([row(1)]);
-    const foil = [U, U, F];
-    const added = answerRun([row(1, true), row(3)], foil, 5);
-    expect(takeRun(added, answeredRun(foil, 5))).toEqual([row(1)]);
-    expect(takeRun(removeRow(added, F), answeredRun(foil, 5))).toEqual([row(1)]);
+  /** Add with `n` over `list` (the run on it), `edit` by the user, then Undo as the screen does it. */
+  const undone = (list: ScanList, r: readonly string[], n: number, edit: (l: ScanList) => ScanList = (l) => l) => undoRun(edit(answerRun(list, r, n)), takeRun(list, r), answeredRun(r, n));
+
+  it('AC 193 / SCAN-172 (c) Undo with no edit since gives the list as before the Add; a row removed since stays gone', () => {
+    expect(undone([other, row(4)], run, 12)).toEqual([other, row(1)]);
+    const list = [row(1, true), row(3)];
+    expect(undone(list, [U, U, F], 5)).toEqual([row(1)]);
+    expect(undone(list, [U, U, F], 5, (l) => removeRow(l, F))).toEqual([row(1)]);
   });
 
-  it('AC 194 / SCAN-172 (b) the top is 99 on the row of the newest: 6 from x96, 3 from x99', () => {
+  it('AC 195 / SCAN-172 (c) Undo after − twice, or after one copy was ticked foil: never below what the row had before the Add', () => {
+    expect(undone([row(4)], run, 3, (l) => stepDown(stepDown(l, U), U))).toEqual([row(1)]);
+    expect(undone([row(4)], run, 3, (l) => moveFoil(l, p.printingId, true) as ScanList)).toEqual([row(1, true), row(1)]);
+  });
+
+  it('SCAN-172 (c) Undo after +: the copy the user added stays', () => {
+    expect(undone([row(4)], run, 3, (l) => stepUp(l, U))).toEqual([row(2)]);
+  });
+
+  it('AC 195 / SCAN-172 (c) another card put back by its Undo while the dialog is open: Add with 3 or 5 and Discard keep it, and so does the Undo after Add', () => {
+    const list = [row(4)];
+    const before = takeRun(list, run);
+    const now = [other, ...before];
+    for (const n of [3, 5]) {
+      const added = answerNow(list, run, n, before, now);
+      expect(added).toEqual([other, row(1 + n)]);
+      expect(undoRun(added, now, answeredRun(run, n))).toEqual(now);
+    }
+    expect(answerNow(list, run, 0, before, now)).toBe(now);
+  });
+
+  it('SCAN-172 (c), SCAN-161 (b) the same with a foil row the run had emptied: it comes back on top; with nothing put back every row keeps its place', () => {
+    const foil = [U, U, F];
+    const list = [row(3), row(1, true)];
+    const before = takeRun(list, foil);
+    const now = [other, ...before];
+    const added = answerNow(list, foil, 3, before, now);
+    expect(added).toEqual([row(1, true), other, row(3)]);
+    expect(undoRun(added, now, answeredRun(foil, 3))).toEqual(now);
+    expect(answerNow(list, foil, 3, before, before)).toEqual(list);
+  });
+
+  it('SCAN-172 (c) Undo with none of the copies left: the same list, so the screen says nothing', () => {
+    const before = [row(1)];
+    for (const now of [[row(1)], [other]]) expect(undoRun(now, before, run)).toBe(now);
+  });
+
+  it('AC 196 / SCAN-168 (a) Change printing on one of two rows: the next extra copy goes to the old printing, unless the strip showed that row or it was the last one', () => {
+    const q = printing('OGN-030a/298');
+    const next = (list: ScanList, shown: string, from: string) => {
+      const after = changePrinting(list, from, q, from === F);
+      return addScanned(after, viewFollows(shown, from, after) ? q : p);
+    };
+    const two = [row(1), row(1, true)];
+    expect(rowCount(next(two, U, F), U)).toBe(2);
+    expect(rowCount(next(two, U, U), q.printingId)).toBe(2);
+    expect(rowCount(next([row(1)], other.printingId, U), q.printingId)).toBe(2);
+  });
+
+  it('AC 194 / SCAN-172 (b) the top is 99 on the row of the newest: 6 from x96, 3 from x99; never above 99 itself', () => {
     expect([runTop([row(96)], run), runTop([row(99)], run)]).toEqual([6, 3]);
-    expect(runTop([row(99), row(2, true)], [U, U, F])).toBe(100);
+    expect([runTop([row(99), row(2, true)], [U, U, F]), runTop([row(3), row(1, true)], [U, U, F])]).toEqual([99, 99]);
     expect(answerRun([row(96)], run, 6)).toEqual([row(99)]);
     expect([answerRun([row(99)], run, 3), answerRun([row(99)], run, 0)]).toEqual([[row(99)], [row(96)]]);
   });
@@ -533,7 +604,7 @@ describe('SPEC-020 0.8.0 the dialog itself (SCAN-172)', () => {
   });
 
   const open = (max = 98, count = signal(3)) => {
-    const ref = openExtraDialog(dialog, { name: 'Wielder of Water', count, max });
+    const ref = openExtraDialog(dialog, { name: 'Wielder of Water', count, max }, { beforeClosed: () => NEVER });
     TestBed.tick();
     const box = document.querySelector<HTMLElement>('mat-dialog-container')!;
     const el = <T extends HTMLElement = HTMLButtonElement>(cls: string) => box.querySelector<T>(`app-scan-extra-dialog .${cls}`)!;
@@ -575,6 +646,16 @@ describe('SPEC-020 0.8.0 the dialog itself (SCAN-172)', () => {
     expect(again.ref.disableClose).toBe(true);
     again.press('extra-discard');
     expect(await again.closed).toBe(0);
+  });
+
+  it('AC 195 / SCAN-172 (d) the scanner starts to close under it: the dialog closes with it, with no answer', async () => {
+    const scanner = dialog.open(ScanExtraDialog, { data: { name: 'The scanner', count: signal(1), max: 1 } });
+    const ref = openExtraDialog(dialog, { name: 'Wielder of Water', count: signal(3), max: 98 }, scanner);
+    TestBed.tick();
+    const closed = firstValueFrom(ref.afterClosed());
+    scanner.close();
+    expect(ref.getState()).not.toBe(MatDialogState.OPEN);
+    expect(await closed).toBeUndefined();
   });
 
   it('AC 193, AC 194 / SCAN-172 (b) typed: digits only, a larger number becomes the top, where + is off with the 99 text', async () => {

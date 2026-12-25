@@ -133,9 +133,9 @@ export function takeRun(list: ScanList, run: ExtraRun): ScanList {
   return run.reduce(removeOneOf, list);
 }
 
-/** SCAN-172 (b): the most copies the dialog can add: up to 99 on the row of the newest. `list` has the run on it. */
+/** SCAN-172 (b): the most copies the dialog can add: up to 99 on the row of the newest, and 99 at most. `list` has the run on it. */
 export function runTop(list: ScanList, run: ExtraRun): number {
-  return run.length + ADD_LIST_MAX - rowCount(list, run[run.length - 1]);
+  return Math.min(ADD_LIST_MAX, run.length + ADD_LIST_MAX - rowCount(list, run[run.length - 1]));
 }
 
 /** SCAN-172 (c): the rows `count` copies go to: the run's own first, those above it on the row of the newest. */
@@ -148,6 +148,35 @@ export function answerRun(list: ScanList, run: ExtraRun, count: number): ScanLis
   return answeredRun(run, count)
     .slice(run.length)
     .reduce(stepUp, takeRun(list, run.slice(count)));
+}
+
+/**
+ * SCAN-172 (c): `answerRun` on the list as it is `now`. When the Undo of an older notice changed it under the dialog (it was
+ * `before`: `list` without the run), the copies go on top of that change: a row there is raised in place (at most 99), one the
+ * run had emptied comes back on top (SCAN-161 (b)); Discard leaves `now` as it is.
+ */
+export function answerNow(list: ScanList, run: ExtraRun, count: number, before: ScanList, now: ScanList): ScanList {
+  if (now === before) return answerRun(list, run, count);
+  return answeredRun(run, count).reduce((l, key) => {
+    const src = list.find((x) => keyOfLine(x) === key);
+    return src ? addScanned(l, src, keyFoil(key)) : l;
+  }, now);
+}
+
+/**
+ * SCAN-172 (c), Undo of that Add: the copies `added` come off their rows, but no row goes below what it had in `before` (the
+ * list just before the Add, without the run). `list` itself when none of them is left.
+ */
+export function undoRun(list: ScanList, before: ScanList, added: ExtraRun): ScanList {
+  return added.reduce((l, key) => (rowCount(l, key) > rowCount(before, key) ? removeOneOf(l, key) : l), list);
+}
+
+/**
+ * SCAN-168 (a): Change printing moved row `from` (`after`: the list since): whether the card in view, listed as that printing, is
+ * the new one now. Only when the strip showed that row (`shown`), or no row of the old printing is left.
+ */
+export function viewFollows(shown: RowKey | null, from: RowKey, after: ScanList): boolean {
+  return shown === from || !printingListed(after, keyPrinting(from));
 }
 
 /** SCAN-160 (d), SCAN-172 (a): the Foil tab moved one copy from row `from` to `to`: the last copy of the run on that row. */

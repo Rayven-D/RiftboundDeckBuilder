@@ -1818,9 +1818,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - A missed check or a blur starts the full scan beside the message (`lookBeside`); movement, another card read, or 0.8 s with no
     card stop it. The count goes to 0 on `resetTiles` changed tiles over the hand's own, from look to look or twice from the
     picture of the last extra copy.
-  - The pause after 3: `scan-extra-dialog.ts` `openExtraDialog(dialog, { name, count, max })` closes with the number to add (0:
-    Discard). `scan-list.ts`: `ExtraRun` = the copies' row keys, earliest first; `takeRun`, `runTop`, `answeredRun`, `answerRun`,
-    `moveInRun`. While it is open the kept list (SCAN-063) is not saved, so it still holds the copies.
+  - The pause after 3: `scan-extra-dialog.ts` `openExtraDialog(dialog, { name, count, max }, scanner)` closes with the number to add (0:
+    Discard), or with none when the `scanner`'s dialog starts to close. `scan-list.ts`: `ExtraRun` = the copies' row keys, earliest first; `takeRun`, `runTop` (99 at most), `answeredRun`, `answerRun`,
+    `answerNow` (the same on a list an older notice's Undo changed under the dialog),
+    `moveInRun`, `undoRun(list, before, added)` (Undo of the Add: no row goes below what it had in `before`). `viewFollows`: whether Change
+    printing on one row moves the card in view too (SCAN-168 (a)). While it is open the kept list (SCAN-063) is not saved, so it still holds the copies.
 - **The last card (SCAN-028, SCAN-156, SCAN-158; v1.87):** `ScanDecider` remembers the last card (locked, chosen, or skipped in
   the picker) until 0.8 s of soft frames that show no card (`detailOf` under `emptyBelow`), another card is added, or Scan
   anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop

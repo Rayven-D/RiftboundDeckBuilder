@@ -66,7 +66,7 @@ import { guideInStream } from './scan-geometry';
 import {
   ScanListStore,
   addScanned,
-  answerRun,
+  answerNow,
   answeredRun,
   applyPickerChoice,
   changePrinting,
@@ -87,6 +87,8 @@ import {
   stepUp,
   swapOne,
   takeRun,
+  undoRun,
+  viewFollows,
   type ExtraRun,
   type RowKey,
   type ScanLine,
@@ -965,31 +967,41 @@ export class ScanScreen {
     this.run = [];
     this.setPaused(this.buttonPaused, true);
     this.asking.set(true);
-    this.list.set(takeRun(list, run));
+    const before = takeRun(list, run);
+    this.list.set(before);
     const count = signal(run.length);
     let n: number | undefined;
-    while (n === undefined) {
-      n = await firstValueFrom(openExtraDialog(this.dialog, { name: p.name, count, max: runTop(list, run) }).afterClosed());
-      // The scanner itself is closing: the kept list still has every copy.
-      if (this.destroyed || this.ref.getState() !== MatDialogState.OPEN) return;
+    this.covered++; // an error under it leaves the focus in it
+    try {
+      while (n === undefined) {
+        n = await firstValueFrom(openExtraDialog(this.dialog, { name: p.name, count, max: runTop(list, run) }, this.ref).afterClosed());
+        // The scanner itself is closing, and the dialog with it: nothing is added, and nothing more is kept.
+        if (this.destroyed || this.ref.getState() !== MatDialogState.OPEN) return;
+      }
+    } finally {
+      this.covered--;
     }
-    this.list.set(answerRun(list, run, n));
+    const now = this.list(); // `before`, unless an older notice's Undo was pressed over the dialog
+    this.list.set(answerNow(list, run, n, before, now));
     this.asking.set(false);
     this.readyTip.set(true);
     this.announce(`${n ? SCAN_TEXT.extraAdded(p.name, n) : SCAN_TEXT.extraDiscarded(p.name, run.length)} ${SCAN_TEXT.pausedReadyAnnounce}`);
     const added = answeredRun(run, n);
-    if (n) this.offerUndo(SCAN_TEXT.extraAdded(p.name, n), () => this.undoExtra(p, added));
-    if (this.error()) this.focusError(); // it came under the dialog
-    else this.focusTitleIfLost('.pause');
+    if (n) this.offerUndo(SCAN_TEXT.extraAdded(p.name, n), () => this.undoExtra(p, now, added));
+    if (this.error()) return this.focusError(); // it came under the dialog
+    if (!this.ready()) this.focusWanted = '.pause'; // the camera restarts: as soon as the button is back
+    this.focusTitleIfLost('.pause');
   }
 
-  /** SCAN-172 (c): Undo of that Add: its copies that are still on their rows go. */
-  private undoExtra(p: ScanPrinting, run: ExtraRun): void {
-    const before = this.totals().copies;
-    this.list.update((l) => takeRun(l, run));
+  /** SCAN-172 (c): Undo of that Add: its copies that are still on their rows go, down to what each row had `before` it. */
+  private undoExtra(p: ScanPrinting, before: ScanList, added: ExtraRun): void {
+    const list = this.list();
+    const copies = this.totals().copies;
+    this.list.set(undoRun(list, before, added));
+    if (this.list() === list) return; // none of them is left
     this.userChanged(p.printingId);
     if (this.last()?.printingId === p.printingId && !printingListed(this.list(), p.printingId)) this.turnDown(p);
-    this.announce(SCAN_TEXT.extraUndone(p.name, before - this.totals().copies));
+    this.announce(SCAN_TEXT.extraUndone(p.name, copies - this.totals().copies));
   }
 
   /** SCAN-169 (b), SCAN-170 (d): a menu or a question opens over the view: the tooltip and the message go. */
@@ -1470,9 +1482,11 @@ export class ScanScreen {
       // SCAN-161 (e): the row keeps its kind, except foil to a printing with no non-foil version.
       const foil = row.foil && this.nonFoil(choice);
       const key = rowKey(choice.printingId, foil);
+      const shown = this.strip()?.key ?? null;
       this.order.update((o) => renameAdded(o, row.key, key, rowCount(this.list(), key) > 0));
       this.list.update((l) => changePrinting(l, row.key, choice, foil));
-      if (this.last()?.printingId === p.printingId) this.last.set(choice);
+      // SCAN-168 (a): the printing's other row (unmarked or foil) may be the one in view.
+      if (this.last()?.printingId === p.printingId && viewFollows(shown, row.key, this.list())) this.last.set(choice);
     });
   }
 

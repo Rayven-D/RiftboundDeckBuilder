@@ -20,8 +20,10 @@ import {
   readerCalls,
   readerState,
   releaseReader,
+  NEVER,
   SAME_CARD,
   scanCounts,
+  setExtraCopy,
   type FakeCard,
 } from './fake-camera';
 import { buildRealSeed } from './real-cards';
@@ -862,7 +864,8 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
   test('SCAN-120 (e) / SPEC-020 AC 88 (1440): at x3: one copy goes, Undo puts one back; a second "None of these" replaces the notice; it goes by itself after 10 s; at 99 Undo stays at 99; a card scanned since keeps the strip', async ({ page }) => {
     test.setTimeout(180_000);
     await openScan(page, { size: DESKTOP, kept: [{ p: JINX_ROW, n: 98 }] });
-    await held(page, JINX, `${JINX_ROW} x99`);
+    await lock(page, JINX, `${JINX_ROW} x99`);
+    await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 8000 }); // SCAN-167 (d): at 99, no 2 s
     const none = async () => {
       await notRight(page).click();
       await sheet(page).getByRole('button', { name: 'None of these' }).click();
@@ -1407,7 +1410,7 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     await expect(pause(page)).toHaveAccessibleName('Pause scanning');
   });
 
-  test('SCAN-127 (a) to (c) / SPEC-020 AC 101, AC 92 (390): 10 s paused with the card in view, then resumed: x1 for 15 s, no countdown; another card locks at once', async ({ page }) => {
+  test('SCAN-127 (a) to (c) / SPEC-020 AC 101, AC 92 (390): 10 s paused with the card in view, then resumed: no countdown, no read adds a copy in 15 s; with the 2 s running, x1 until the message has shown for a new 2 s after a resume, then x2; another card locks at once', async ({ page }) => {
     test.setTimeout(120_000);
     await openScan(page);
     const t0 = await lock(page, JINX, `${JINX_ROW} x1`);
@@ -1423,6 +1426,23 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     await onlyChecks(page, r, r, await pageNow(page), { unread: 'half', scanAt: r }); // SCAN-158: the resume starts a full scan
     expect((await said(page, 'pill', r)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
     expect(await said(page, 'bar', r)).toEqual([]);
+    // The real 2 s, from the message after a resume (0.8.0).
+    await pause(page).click();
+    await setExtraCopy(page, 2000);
+    const r2 = await pageNow(page);
+    await pause(page).click();
+    await expect.poll(() => list(page), { timeout: 10_000, intervals: [30] }).toBe(`${JINX_ROW} x2`);
+    await setExtraCopy(page, NEVER);
+    const seen = await rec(page);
+    const copy = seen.list.find((x) => x.t >= r2 && x.v === `${JINX_ROW} x2`)!.t;
+    const message = seen.pill.find((x) => x.t >= r2 && x.v === SAME)!.t;
+    expect(copy - message).toBeGreaterThanOrEqual(1900);
+    expect(copy - message).toBeLessThanOrEqual(2700);
+    expect(seen.pill.filter((x) => x.t >= r2 && x.t < copy - 50 && x.v.startsWith('Next card in'))).toEqual([]);
+    // Another card after a resume.
+    await pause(page).click();
+    await pause(page).click();
+    await expect(pill(page)).toHaveText(SAME);
     const ts = await show(page, VIKTOR);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 10_000 }).toContain(`${VIKTOR_ROW} x1`);
     expect((await readerCalls(page, ts)).starts[0] - ts).toBeLessThanOrEqual(500);

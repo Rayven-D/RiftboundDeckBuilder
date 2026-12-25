@@ -1878,7 +1878,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
   };
 
   for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
-    test(`SCAN-028, SCAN-132, SCAN-101 / SPEC-020 AC 52, AC 115, AC 117 (${at}): "Removed. Show the next card." with "Scan anyway"; nothing is added by itself for 15 s; a press scans the card once with a lock's feedback, then it is an ordinary added card; muted, no sound`, async ({ page }) => {
+    test(`SCAN-132, SCAN-101 / SPEC-020 AC 115, AC 117 (${at}): "Removed. Show the next card." with "Scan anyway"; nothing is added by itself for 15 s; a press scans the card once with a lock's feedback, then it is an ordinary added card; muted, no sound`, async ({ page }) => {
       test.setTimeout(150_000);
       await removed(page, size);
       const button = anyway(page);
@@ -1982,7 +1982,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     expect(await rows(page)).toEqual(one(1));
   });
 
-  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message goes at once when the card leaves (SCAN-154), focus on Pause goes to the pause / play button (SCAN-167 (f)), and the next copy counts by itself', async ({ page }) => {
+  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message goes once no card shows for 0.8 s (SCAN-170 (a), (c)), focus on Pause goes to the pause / play button (SCAN-167 (f)), and the next copy counts by itself', async ({ page }) => {
     await scanned(page);
     await extraPause(page).focus();
     await page.evaluate(() => {
@@ -1997,10 +1997,11 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
       (window as unknown as { __cam: { card: unknown } }).__cam.card = null;
     });
     await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(0);
-    // SCAN-154 (0.4.1): no linger (was: 2 s).
-    expect(await page.evaluate(() => (window as unknown as { __gone: number }).__gone)).toBeLessThanOrEqual(500);
+    // SCAN-170 (c): soft frames keep the message; 0.8 s of frames with no card are the card leaving (SCAN-156).
+    const gone = await page.evaluate(() => (window as unknown as { __gone: number }).__gone);
+    expect(gone).toBeGreaterThanOrEqual(800);
+    expect(gone).toBeLessThanOrEqual(1300);
     await expect(pauseButton(page)).toBeFocused();
-    await page.waitForTimeout(1000); // taken away: 0.8 s of an empty table (SCAN-156); the 2 s linger covered it before
     await showCard(page, ALT);
     await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 30_000 });
     expect(await rows(page)).toEqual(one(2));
