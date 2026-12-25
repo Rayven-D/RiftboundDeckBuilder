@@ -140,6 +140,8 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await expect(dialog.getByRole('radio', { name: 'Remove' })).toBeChecked();
   await page.keyboard.press('ArrowUp');
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeChecked();
+  // H-1750: the radio is checked before the Tag field is back (Remove has none); a Tab in between goes to Cancel.
+  await expect(combo).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(combo).toBeFocused();
   await page.keyboard.type('x');

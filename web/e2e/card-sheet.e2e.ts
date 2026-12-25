@@ -211,7 +211,7 @@ test('AC 9 / AC 3: deck dialog step bar: Previous / Next at the bottom, stepping
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await page.locator('[data-card]').nth(2).click();
   await expect(sheet(page)).toBeVisible();
-  await page.waitForTimeout(350);
+  await slideInDone(page); // H-1550: the sheet also opens from 98 % size, so a 44 px button measures 43.1 to 43.99 px until then
   const length = await historyLength(page);
   const visibleHead = await page
     .locator('app-deck-card-dialog .head button:visible')
@@ -297,8 +297,11 @@ test('AC 17: reduced motion: no slide on open or close, a short drag snaps back 
   const box = (await page.locator('app-card-dialog .head').boundingBox())!;
   await page.mouse.move(box.x + 100, box.y + 30);
   await page.mouse.down();
-  await page.mouse.move(box.x + 100, box.y + 50, { steps: 4 });
-  await page.mouse.move(box.x + 100, box.y + 80, { steps: 4 });
+  // H-1750: at a set, slow pace. Sent without waits, the moves can be faster than SWIPE_CLOSE_VELOCITY (0.5 px per ms): a flick, which closes.
+  for (let dy = 5; dy <= 50; dy += 5) {
+    await page.mouse.move(box.x + 100, box.y + 30 + dy);
+    await page.waitForTimeout(30);
+  }
   expect(await sheet(page).evaluate((el) => el.style.transform)).toBe('translateY(50px)');
   await page.mouse.up();
   await page.waitForTimeout(30);

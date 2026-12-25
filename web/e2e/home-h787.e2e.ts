@@ -141,6 +141,26 @@ test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
+test('H-1748: Home at 320 px fits with a wide system font (DejaVu Sans, or Verdana where it is missing)', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/');
+  await expect(page.locator('app-ownership-fan .fan-chip')).toHaveCount(3);
+  await page.evaluate(() => document.documentElement.style.setProperty('--font-sans', "'DejaVu Sans', Verdana, sans-serif"));
+  const m = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    chips: [...document.querySelectorAll('app-ownership-fan .fan-chip')].map((c) => {
+      const r = c.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    }),
+  }));
+  expect(m.page).toBeLessThanOrEqual(320);
+  for (const c of m.chips) {
+    expect(c.left).toBeGreaterThanOrEqual(0);
+    expect(c.right).toBeLessThanOrEqual(320);
+  }
+});
+
 test('HOME-072 / AC 12: with slow scripts the panels keep their size from the first frame and nothing below them moves (CLS 0 on Home)', async ({ page }) => {
   await blockFirebase(page.context());
   await page.setViewportSize(DESKTOP);

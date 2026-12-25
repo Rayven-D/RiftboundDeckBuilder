@@ -7,6 +7,12 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
+## 2026-12-25: Board run, ten items (laptop, `loop/board-2026-12-25-10items`)
+- PASS: H-1455, H-1461, H-1538, H-1547, H-1550, H-1583, H-1741, H-1748, H-1749, H-1750, and H-1820, which validation filed ([[Validation Board run 2026-12-25]]).
+- The first H-1749 fix passed its own test at 3x slowdown and still moved the page at normal speed; `skeleton-scroll.e2e.ts` on GitHub found it.
+- The first H-1748 fix split the trade picker's chip over two lines with a normal font; the before and after pictures showed it.
+- H-1547's cause stays unknown. Open: H-1460 (RJ's choice), H-1464 (next board run), H-1821 (new).
+
 ## 2026-12-25: Three PRs merged; board and agent rules (laptop)
 - RJ merged the price batch (PR 278), Test draw (PR 277) and the speed tests (PR 279, H-1735) into `dev`.
 - H-1733 passed on try 3: two repeat runs on GitHub found faults the laptop never showed ([[Validation H-1733 H-1503 H-1504 H-1505 H-1771]]).
