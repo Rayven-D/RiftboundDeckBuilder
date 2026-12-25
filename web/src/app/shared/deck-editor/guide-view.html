@@ -1,0 +1,145 @@
+@let h = host();
+<nav class="steps" aria-label="Steps">
+  <ol>
+    @for (s of steps(); track s.id) {
+      <li>
+        <button
+          type="button"
+          class="step"
+          [class.step--done]="s.done"
+          [attr.data-step]="s.id"
+          [attr.aria-label]="s.label"
+          [attr.aria-current]="s.current ? 'step' : null"
+          [attr.aria-disabled]="s.off ? 'true' : null"
+          (click)="open(s.id)"
+        >
+          <span class="step-number">@if (s.done) {<app-icon name="check" />} @else { {{ s.number }} }</span>
+          <span class="step-name">{{ s.name }}</span>
+        </button>
+      </li>
+    }
+  </ol>
+</nav>
+
+<div class="layout">
+  <div class="main-col">
+    <!-- One element per step, so a step starts at its first tiles and slides in (Brief H-1829 §11). -->
+    @for (id of [step()]; track id) {
+      <section class="step-body" [class.from-next]="turn() === 'next'" [class.from-back]="turn() === 'back'" aria-labelledby="guide-heading">
+        @let t = title();
+        <h2 #heading id="guide-heading" class="chip-row" tabindex="-1">{{ t.name }}@if (t.count) {<app-meta-chip [text]="t.count" />}@if (id === 'sideboard') {<span class="visually-hidden sr-comma">, </span><span class="optional">Optional</span>}</h2>
+        @if (h.kept()) {
+          <p class="line">{{ text.kept }} <button type="button" class="text-button" (click)="h.startOver()">{{ text.startOver }}</button></p>
+        }
+        @if (line(); as l) {
+          <p class="line">{{ l }}</p>
+        }
+
+        @if (!h.catalog()) {
+          <div class="banner" role="alert">
+            <p>{{ noCatalog }}</p>
+            <button type="button" class="button button--outlined" (click)="h.retryCatalog()">Try again</button>
+          </div>
+        } @else if (!ready()) {
+          <div class="banner" role="alert">
+            <p>{{ noRules }}</p>
+            <button type="button" class="button button--outlined" (click)="h.retryRules()">Try again</button>
+            <button type="button" class="button button--outlined" (click)="h.fullEditor()">Full editor</button>
+          </div>
+        } @else if (cardStep(); as cs) {
+          @if (switcher(); as sw) {
+            <div class="switch" role="group" aria-label="Cards to show">
+              <button type="button" [attr.aria-pressed]="sw.scope === 'mine'" (click)="h.queries.scope.set('mine')">My cards</button>
+              <button type="button" [attr.aria-pressed]="sw.scope === 'all'" (click)="h.queries.scope.set('all')">All cards</button>
+            </div>
+            @if (sw.none) {
+              <p class="line">{{ sw.none }}</p>
+            }
+          }
+          <app-editor-search [ctx]="contexts[cs]" [showSkip]="true" (skip)="skipToNext()" />
+        } @else {
+          <div class="review">
+            @if (h.isNew()) {
+              <div class="box field">
+                <label for="guide-deck-name">Deck name</label>
+                <input #nameField id="guide-deck-name" type="text" autocomplete="off" [attr.maxlength]="maxName" [value]="h.name()" (change)="rename(nameField)" />
+              </div>
+            }
+            @if (h.legality(); as l) {
+              <section class="box" aria-label="Rule check">
+                <p class="verdict" [class]="'verdict verdict--' + l.verdict">
+                  <app-icon [name]="l.verdict === 'legal' ? 'check_circle' : l.verdict === 'illegal' ? 'block' : 'help'" />
+                  <span role="status" aria-live="polite">{{ l.label }}</span>
+                  @if (l.problems.length > 0) {
+                    <app-meta-chip [text]="problems(l.problems.length)" [lead]="false" />
+                  }
+                </p>
+                @if (l.problems.length > 0 || l.notChecked.length > 0) {
+                  <ul class="problems">
+                    @for (p of l.problems; track $index) {
+                      <li>{{ p.text }}</li>
+                    }
+                    @for (n of l.notChecked; track n) {
+                      <li class="muted">{{ n }}</li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+            <section class="box parts" aria-label="Parts">
+              @for (z of zones(); track z.zone) {
+                <div class="part" [attr.data-part]="z.zone">
+                  <span class="part-name chip-row">{{ z.label }}<app-meta-chip [text]="z.count" /></span>
+                  @if (z.step; as to) {
+                    <button type="button" class="text-button" [attr.aria-label]="'Edit ' + z.label" (click)="open(to)">Edit</button>
+                  }
+                </div>
+                @if (z.zone === 'runes') {
+                  @for (r of runes(); track r.cardKey) {
+                    <div class="part rune" [attr.data-rune]="r.cardKey">
+                      <app-domain-swatch [domain]="r.domain" />
+                      <span class="part-name">{{ r.name }}</span>
+                      <span class="stepper">
+                        <button type="button" class="round" [attr.aria-label]="'Remove one ' + r.name" [attr.aria-disabled]="r.qty === 0 ? 'true' : null" (click)="actions.dec('runes', r.cardKey)"><app-icon name="remove" /></button>
+                        <span class="qty">{{ r.qty }}</span>
+                        @if (r.block; as b) {
+                          <span hidden [id]="'rune-reason-' + $index">{{ b.text }}</span>
+                        }
+                        <button type="button" class="round" [attr.aria-label]="'Add one ' + r.name" [attr.aria-disabled]="r.block ? 'true' : null" [attr.aria-describedby]="r.block ? 'rune-reason-' + $index : null" (click)="actions.inc('runes', r.cardKey)"><app-icon name="add" /></button>
+                      </span>
+                    </div>
+                  }
+                }
+              }
+            </section>
+            @if (missing(); as m) {
+              <p class="box missing chip-row">Missing<app-meta-chip [text]="m" /></p>
+            }
+          </div>
+        }
+      </section>
+    }
+    <!-- PRICE-090: Card details show a price. -->
+    <app-price-attribution class="price-attribution" />
+
+    <div class="bar">
+      @if (step() !== 'legend') {
+        <button type="button" class="button button--outlined back" (click)="back()">Back</button>
+      }
+      @if (!h.desktop()) {
+        <button type="button" class="button button--outlined deck" aria-haspopup="dialog" (click)="openDeck()"><span class="chip-row">Deck<app-meta-chip [text]="total()" /></span></button>
+      }
+      @if (step() === 'review') {
+        <button #forward type="button" class="button save forward" [attr.aria-disabled]="h.saving() ? 'true' : null" [attr.aria-busy]="h.saving() ? 'true' : null" (click)="h.save()">Save</button>
+      } @else {
+        <button #forward type="button" class="button forward" [class.button--outlined]="!complete()" [attr.aria-disabled]="canNext() ? null : 'true'" (click)="next()">Next</button>
+      }
+    </div>
+  </div>
+
+  @if (h.desktop()) {
+    <aside class="deck-panel" aria-label="Deck">
+      <app-guide-deck-list [host]="h" [actions]="actions" />
+    </aside>
+  }
+</div>

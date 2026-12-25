@@ -1,0 +1,404 @@
+// The guided New deck (Brief H-1829 §2, §10): the step row, one column with a sticky bottom bar, and from 64rem the
+// deck so far at the right (the editor's grid). No new colour tokens.
+:host {
+  display: block;
+}
+
+.steps {
+  margin-bottom: var(--space-4);
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-raised);
+  }
+
+  &[aria-disabled='true'] {
+    background: none;
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+
+  &[aria-current='step'] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
+}
+
+.step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+
+  app-icon {
+    font-size: 16px;
+  }
+}
+
+.step--done:not([aria-current='step']) .step-number {
+  color: var(--color-accent-text);
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+  }
+}
+
+.main-col {
+  min-width: 0;
+}
+
+h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+}
+
+.optional {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+.line {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+// The Card view / List view control's shape (deck-detail-sections.scss .view-toggle).
+.switch {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: var(--space-3);
+  padding: 3px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+
+  button {
+    flex: 1;
+    min-height: 36px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-control-inner);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-surface);
+      box-shadow:
+        inset 0 0 0 1px var(--color-border-strong),
+        var(--shadow-rest);
+      color: var(--color-text);
+      font-weight: 600;
+    }
+  }
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
+
+  p {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+// ---- Review (DECK-164)
+.review {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 40rem;
+}
+
+.box {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+
+  label {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+  }
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 600;
+}
+
+.verdict--illegal {
+  color: var(--color-danger);
+}
+
+.verdict--legal {
+  color: var(--color-owned);
+}
+
+.problems {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.part-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.rune {
+  padding-left: var(--space-4);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 24px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-raised);
+  }
+
+  &[aria-disabled='true'] {
+    background: none;
+    color: var(--color-text-muted);
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.qty {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.price-attribution {
+  display: block;
+  margin-top: var(--space-5);
+}
+
+// ---- the bottom bar: under the left column only from 64rem, on the tab bar on phones (the editor's .phone-bar)
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+
+  .button {
+    justify-content: center;
+    min-height: 48px;
+  }
+}
+
+.forward {
+  min-width: 6rem;
+  margin-left: auto;
+
+  &[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.deck-panel {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-3));
+  max-height: calc(100dvh - var(--header-height) - var(--space-5));
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+@media (max-width: 63.99rem) {
+  .deck {
+    flex: 1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .steps ol {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+
+  .steps li {
+    flex: 1;
+    min-width: 0;
+  }
+
+  // Only the numbers and checks: the heading below names the step, the button's name says it all.
+  .step {
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+  }
+
+  .step-name {
+    display: none;
+  }
+
+  .switch {
+    display: flex;
+
+    button {
+      min-height: 44px;
+    }
+  }
+
+  .bar {
+    bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom));
+    margin-inline: calc(-1 * var(--content-gutter));
+    padding-inline: var(--content-gutter);
+  }
+
+  .forward {
+    min-width: 5rem;
+    margin-left: 0;
+  }
+
+}
+
+// A step slides in from the side it comes from; reduced motion changes it at once.
+.from-next,
+.from-back {
+  --from: var(--move-shift);
+
+  animation: guide-step var(--dur-med) var(--ease-out);
+}
+
+.from-back {
+  --from: calc(-1 * var(--move-shift));
+}
+
+@keyframes guide-step {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .from-next,
+  .from-back {
+    animation: none;
+  }
+}

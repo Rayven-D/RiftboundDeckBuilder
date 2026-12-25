@@ -74,6 +74,16 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(all).toContain("Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.");
   });
 
+  it('SPEC-006 DECK-166 / SYNC-103 (12) (H-1829) the page carries the kept new-deck draft sentence word for word, as its own paragraph after the scan list one', async () => {
+    const el = await render();
+    const paragraphs = Array.from(el.querySelectorAll('p')).map(text);
+    const at = paragraphs.indexOf(
+      "While you make a new deck, your unsaved deck (its card identifiers, counts and name) is kept in your browser's session storage, so a reload doesn't lose it; it is removed when you save, discard, sign out or close the tab.",
+    );
+    expect(at).toBeGreaterThan(0);
+    expect(paragraphs[at - 1]).toContain('While you scan, your list of scanned cards');
+  });
+
   it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
     const all = text(await render());
     for (const s of [

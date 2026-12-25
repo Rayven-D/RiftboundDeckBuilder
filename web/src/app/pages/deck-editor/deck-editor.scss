@@ -14,7 +14,21 @@
   white-space: nowrap;
 }
 
+// H-1829 (DECK-153): the switch between the guide and the full editor, at the right of the name.
+.switch-editor {
+  flex: none;
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+
+.kept {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .editor-header {
+  position: relative;
   margin-bottom: var(--space-5);
 }
 
@@ -359,6 +373,18 @@
   // H-1422 (Editor finding 2): the header Save is a 44 px target on phones, also with a mouse (the global 40 px rule).
   .save {
     min-height: 44px;
+  }
+
+  // H-1829: with Full editor / Back to steps beside the name, the actions go up beside the back link (Brief H-1829 §10).
+  .title-row--switch {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title';
+
+    .actions {
+      position: absolute;
+      top: -10px; // the back link's own offset (styles.scss)
+      right: 0;
+    }
   }
 
   // H-1422 (Editor finding 6): a long name stays on one line with an ellipsis (the full name is its title).

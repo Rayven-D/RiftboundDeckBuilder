@@ -48,24 +48,11 @@
       <app-back-link [to]="backLink()" [label]="backLabel()" />
       <!-- Actions first in the DOM (the focus order of Brief H-706 B2 is unchanged: back, Discard, Save, then the name);
            the grid shows the name at the left and the actions at the right. -->
-      <div class="title-row">
-        <div class="actions">
-          @if (changed()) {
-            <span class="unsaved">{{ text.unsaved }}</span>
-          }
-          @if (!isPhone()) {
-            <button type="button" class="button button--outlined discard" [disabled]="saving()" (click)="discard()">Discard</button>
-          }
-          <button
-            type="button"
-            class="button save"
-            [attr.aria-disabled]="needsCard() || saving() ? 'true' : null"
-            [attr.aria-busy]="saving() ? 'true' : null"
-            (click)="save()"
-          >
-            Save
-          </button>
-        </div>
+      <!-- The guided New deck puts the name first instead (Brief H-1829 §11). -->
+      <div class="title-row" [class.title-row--switch]="canSwitch()">
+        @if (!guided()) {
+          <ng-container *ngTemplateOutlet="headerActions" />
+        }
         <div class="title-main">
         @if (renaming()) {
           <label class="visually-hidden" for="deck-name-field">Deck name</label>
@@ -85,13 +72,25 @@
             <button type="button" class="icon-button" aria-label="Rename deck" (click)="startRename()"><app-icon name="edit" /></button>
           }
         }
+        @if (canSwitch()) {
+          <!-- DECK-153 (c), (d): the same draft in the other view. -->
+          <button type="button" class="text-button switch-editor" (click)="switchEditor()">{{ guided() ? 'Full editor' : 'Back to steps' }}</button>
+        }
         </div>
+        @if (guided()) {
+          <ng-container *ngTemplateOutlet="headerActions" />
+        }
       </div>
+      @if (kept() && !guided()) {
+        <p class="kept">{{ keptText.kept }} <button type="button" class="text-button" (click)="startOver()">{{ keptText.startOver }}</button></p>
+      }
       <!-- H-1422 (Copy Review I1, Editor finding 4): no "Add at least one card" line, so nothing moves on the first add;
            a press on the disabled Save still goes to the search (Brief H-706 B8). -->
     </header>
 
-    @if (isDesktop()) {
+    @if (guided()) {
+      <app-guide [host]="guideHost" />
+    } @else if (isDesktop()) {
       <div class="layout">
         <section class="search-col" aria-label="Find cards">
           <app-editor-search #search [ctx]="searchCtx" [showSkip]="true" (skip)="skipToDeck()" />
@@ -136,6 +135,29 @@
     }
   }
 }
+
+<ng-template #headerActions>
+  <div class="actions">
+    @if (changed()) {
+      <span class="unsaved">{{ text.unsaved }}</span>
+    }
+    @if (!isPhone()) {
+      <button type="button" class="button button--outlined discard" [disabled]="saving()" (click)="discard()">Discard</button>
+    }
+    <!-- DECK-155 (d): in the guide from the first Legend on; on Review it is in the bottom bar. -->
+    @if (!guided() || (draft().legend && step() !== 'review')) {
+      <button
+        type="button"
+        class="button save"
+        [attr.aria-disabled]="needsCard() || saving() ? 'true' : null"
+        [attr.aria-busy]="saving() ? 'true' : null"
+        (click)="save()"
+      >
+        Save
+      </button>
+    }
+  </div>
+</ng-template>
 
 <ng-template #searchArea>
   <app-editor-search #search [ctx]="searchCtx" />
