@@ -48,8 +48,8 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 npm test
 ```
 
-It runs the unit tests, then the speed tests (`*.timing.spec.ts`, each file in its own worker). `ng test` leaves the speed
-tests out. One file: `npm test -- --include=src/app/core/wishlist/wishlist.timing.spec.ts`.
+It runs the unit tests, then the speed tests (`*.timing.spec.ts`, each file in its own worker). `ng test`, `--filter` and an
+`--include` of a folder leave the speed tests out. One file: `npm test -- --include=src/app/core/wishlist/wishlist.timing.spec.ts`.
 
 ## Running end-to-end tests
 
