@@ -34,7 +34,6 @@ function playable(f: CardFactsInput, name = 'Test Card'): PlayableCard {
   return {
     cardKey: 'test card',
     name,
-    type: 'Spell',
     championTag: null,
     isSignature: null,
     isPreview: null,

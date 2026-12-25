@@ -94,7 +94,7 @@ describe('SPEC-022 symbols in filters and chips (H-1793)', () => {
     expect(drawn(pill('Fury'))).toEqual([disc('fury')]);
     expect(pill('Unit').getAttribute('aria-checked')).toBe('true');
     expect(drawn(pill('Unit'))).toEqual([shape('unit')]);
-    expect(pill('Unit').querySelector('path')!.getAttribute('fill')).toBe('currentColor'); // the label color when selected
+    expect(pill('Unit').querySelector('app-card-symbol path')!.getAttribute('fill')).toBe('currentColor'); // the label color when selected
     for (const name of ['Token', 'No domain']) expect(pill(name).querySelector('.mark, app-domain-swatch'), name).toBeNull();
     expect(pills.filter((p) => p.classList.contains('opt--num')).flatMap(drawn)).toEqual([]);
   });

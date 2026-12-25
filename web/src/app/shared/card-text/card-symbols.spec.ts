@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /** SPEC-022 SYM-031 to SYM-033 (H-1792): the one switch, all or nothing, and no Riot logo. */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
