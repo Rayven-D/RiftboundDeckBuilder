@@ -252,7 +252,7 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
     for (const render of [renderDeckView, renderEditor]) {
       const el = render(tank);
-      expect(factLines(el)).toContain('[Tank] (I must be assigned combat damage first.)');
+      expect(factLines(el)).toContain('Tank (I must be assigned combat damage first.)'); // SYM-040: a tag, no brackets
       expect(el.querySelector('app-keyword-list')).toBeNull();
       expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
       TestBed.resetTestingModule();
