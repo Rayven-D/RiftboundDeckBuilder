@@ -930,3 +930,16 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1776 | builder | opus, by opus | PASS | try 2 | — | — |
 | 2026-12-25 | H-1826 | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1827 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1753 | builder | opus, by opus | PASS | try 1 | spec-drift (fixed before the verdict) | L-036 |
+| 2026-12-25 | H-1755 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1759 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1761 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1762 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1765 | builder | opus, by opus | PASS | try 1 | traceability (fixed before the verdict) | L-003 |
+| 2026-12-25 | H-1775 | builder | opus, by opus | PASS | try 1 | scope, traceability, spec-drift (fixed before the verdict) | L-003, L-014 |
+| 2026-12-25 | H-1777 | builder | opus, by opus | PASS | try 1 | traceability, spec-drift (fixed before the verdict) | L-003, L-036, L-037 |
+| 2026-12-25 | H-1782 | builder | opus, by opus | PASS | try 1 | spec-drift (fixed before the verdict) | L-036 |
+| 2026-12-25 | H-1825 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1828 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1746 | ui-engineer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1484 | spec-writer | opus, by opus | PASS | try 1 | — | — |
