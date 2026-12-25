@@ -6,7 +6,7 @@ as_of: 2026-12-24
 # Validation H-1767: special set labels and promo stand-ins (specs)
 
 ## Summary
-**FAIL** on try 5 (`4868d436`: AC 84 row order). Earlier: PASS on tries 2 to 4; specs only. Tests, build and lint were not run, because there is no code yet.
+**PASS** on try 6 (`a1fead67`), which closes the try 5 FAIL (AC 84 row order); specs only. Tests, build and lint were not run, because there is no code yet.
 
 ## Try 1: FAIL (`c42ea6a5` against `18c59edc`)
 - **F1** IMP-055 rules 4 and 7: `T1A` and `T1S` copies lost their printing on export and re-import.
@@ -41,3 +41,7 @@ Precheck: 7 fails, all from these pins and board row H-640.
 - A copy stored under an id Riot gave to another card (CARD-087 (d), list missing) is written as a code-only row of that other card (`printingOf` falls back to it; the code-only check does not compare cards), so a re-import moves the copy.
 - AC 84 tests: neither file asserts the row order or the `UNKNOWN_PRINTING` warnings.
 - Nothing was run (tests, build, lint).
+
+## Try 6: PASS (`a1fead67`, AC 84 and the known limits of rule 5a; by reading only)
+- AC 84 rows are in rule 9 order, and the known limits say that another card's stand-in with an old code makes the import ask (SPEC-001 AC 31).
+- Nit, open: that sentence follows the renumbered case only; a `gone` code taken by another card asks the same way.
