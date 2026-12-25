@@ -27,6 +27,7 @@ import { DeckHeading } from '../../shared/deck/deck-heading';
 import { sampleCardArt } from '../../shared/deck/sample-art';
 import { StyleguideDecks } from './decks-preview';
 import { StyleguideSearch } from './search-preview';
+import { StyleguideSymbols } from './symbols-preview';
 import { StyleguideDialogs } from './dialog-samples';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
 import { DeckStatsCompact, openDeckStats } from '../../shared/deck-stats/deck-stats-compact';
@@ -61,6 +62,7 @@ interface SampleCard {
     CollectionTile,
     StyleguideDecks,
     StyleguideSearch,
+    StyleguideSymbols,
     DeckStatsSection,
     DeckStatsCompact,
     StyleguideDialogs,
@@ -243,6 +245,8 @@ interface SampleCard {
     </section>
 
     <app-styleguide-search />
+
+    <app-styleguide-symbols />
 
     <app-styleguide-decks />
   `,

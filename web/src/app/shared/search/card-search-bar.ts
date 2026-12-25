@@ -20,6 +20,9 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
+import { CardSymbolIcon } from '../card-text/card-symbol';
+import { CARD_SYMBOLS } from '../card-text/card-symbols';
+import { chipSymbols, optionSymbol } from '../card-text/symbol-names';
 import { DomainSwatch, domainSwatchColor } from './domain-swatch';
 import { PriceFilterBody } from '../collection/price-filter-body';
 import { NO_PRICE_RANGE, type PriceRange, priceActive, priceChipText } from '../collection/price-filter';
@@ -79,6 +82,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
   imports: [
     Icon,
     MetaChip,
+    CardSymbolIcon,
     DomainSwatch,
     MatMenu,
     MatMenuItem,
@@ -154,6 +158,10 @@ export class CardSearchBar {
   protected readonly domainModes = DOMAIN_MODES;
   /** SEARCH-056 (d): a chip shows a swatch only for a domain that has a colour. */
   protected readonly hasSwatch = (d: string) => domainSwatchColor(d) !== null;
+  /** SPEC-022 SYM-020: null = today's look. Read here, so the art loads with the bar, before a menu opens. */
+  protected readonly symbols = inject(CARD_SYMBOLS);
+  protected readonly optionSymbol = optionSymbol;
+  protected readonly chipSymbols = chipSymbols;
   protected readonly kwModes = KW_MODES;
   /** Keyword menus: the text typed in their "Filter keywords" field. */
   protected readonly kwFilter = signal('');

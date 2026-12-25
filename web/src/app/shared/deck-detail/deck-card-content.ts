@@ -245,7 +245,7 @@ import { tileOwnership } from '../deck/ownership';
                  no source line, K1), after the Card facts as in the Collection card dialog. -->
             <section class="section">
               <h3>Keywords</h3>
-              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordAsOf()" />
+              <app-keyword-list [rows]="keywordRows()" [asOf]="keywordAsOf()" [domains]="card().card?.domains" />
             </section>
           }
         }
