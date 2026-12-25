@@ -195,6 +195,8 @@
 <!-- DECK-145 (H-730, Brief H-731 §5.2): the Deck stats disclosure, closed by default, live from the draft (~150 ms). -->
 <ng-template #statsSlot>
   <app-deck-stats class="deck-stats" [stats]="deckStats()" [disclosure]="true" />
+  <!-- SPEC-023 DRAW-011: from the unsaved draft. -->
+  <button type="button" class="text-button" aria-haspopup="dialog" (click)="testDraw($event)">Test draw</button>
 </ng-template>
 
 <!-- DECK-126 / DECK-116: the draft by zone in Riot order; every zone shows (an empty one is its heading and "0" chip

@@ -1,5 +1,6 @@
 import { type NamedCard, displayName } from '../../core/cards/display-names';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
+import { openTestDraw } from '../../shared/test-draw/open-test-draw';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -248,6 +249,10 @@ export class DeckEditor {
     const cat = this.loaded()?.catalog ?? null;
     return cat ? computeDeckStats(d, cat.cards) : null;
   });
+  /** SPEC-023 DRAW-011: Test draw, from the draft as it is now (unsaved changes included). */
+  protected testDraw(e: Event): void {
+    void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, e.currentTarget as HTMLElement);
+  }
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
     const l = this.legality();
