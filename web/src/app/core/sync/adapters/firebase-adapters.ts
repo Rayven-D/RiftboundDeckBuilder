@@ -40,9 +40,11 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   initializeFirestore,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -59,6 +61,7 @@ import { DELETE_SOCIAL_DATA } from '@shared/friends';
 import { STAND_IN_DOC_PATH } from '@shared/stand-ins';
 import { TCG_PRICE_DOC_PATH } from '@shared/tcg-prices';
 import type { FriendsRemote } from '../../../shared/friends/friends';
+import type { ProfileCard, ProfileCardsRemote } from '../../../shared/friends/profile-cards';
 import { FirestoreFriendsRemote } from './friends-adapter';
 // H-880 (SPEC-019): the trades port.
 import type { TradesRemote } from '../../../shared/trades/trades';
@@ -114,13 +117,23 @@ export interface FirebaseWebConfig {
 const EMAIL_KEY = 'rift.emailForSignIn';
 /** A write not acknowledged within this time is reported as `'unconfirmed'` (it may still land; items stay pending until a pull confirms them, SYNC-080). */
 const WRITE_TIMEOUT_MS = 20_000;
+/** FRND-082 (b) (H-1892): the picker says "Couldn't load your cards." after this. */
+const PROFILE_READ_TIMEOUT_MS = 10_000;
 /** Firebase asks for a recent sign-in before deleting a user (SYNC-096 step 1). */
 const RECENT_SIGN_IN_MS = 5 * 60_000;
 
 export function createFirebaseAdapters(
   config: FirebaseWebConfig,
   providers: readonly AuthProviderId[],
-): { auth: AuthService; remote: RemoteStore; friends: FriendsRemote; trades: TradesRemote; prices: PriceReader; standIns: PriceReader } {
+): {
+  auth: AuthService;
+  remote: RemoteStore;
+  friends: FriendsRemote;
+  profileCards: ProfileCardsRemote;
+  trades: TradesRemote;
+  prices: PriceReader;
+  standIns: PriceReader;
+} {
   const app = initializeApp({
     apiKey: config.apiKey,
     authDomain: config.authDomain,
@@ -163,6 +176,7 @@ export function createFirebaseAdapters(
     auth: new FirebaseAuthService(auth, providers),
     remote: new FirestoreRemoteStore(db, claim, deleteSocial),
     friends: new FirestoreFriendsRemote(db, functions),
+    profileCards: new FirestoreProfileCardsRemote(db), // H-1892
     trades: new FirestoreTradesRemote(db, functions), // H-880
     // SPEC-021 PRICE-111, PRICE-112 (H-1513): one `get` of the public price document; null when it does not exist.
     prices: { read: async () => {
@@ -180,6 +194,42 @@ export function createFirebaseAdapters(
 /** SPEC-021 PRICE-112, PRICE-145: reads one document under `prices/`; null when there is none. Throws when the read fails. */
 export interface PriceReader {
   read(): Promise<unknown>;
+}
+
+/**
+ * SPEC-010 SYNC-192 (H-1892): the user's own `users/{uid}/profile/cards`, read and written directly (not a sync
+ * document). Both throw a `RemoteError`; its code is `permission-denied` only when the rules refuse.
+ */
+export class FirestoreProfileCardsRemote implements ProfileCardsRemote {
+  constructor(private readonly db: Firestore) {}
+
+  async read(uid: string): Promise<unknown> {
+    try {
+      const snap = await withTimeout(getDocFromServer(this.ref(uid)), PROFILE_READ_TIMEOUT_MS);
+      return snap.exists() ? snap.data() : null;
+    } catch (e) {
+      throw new RemoteError(remoteCode(e));
+    }
+  }
+
+  /**
+   * A transaction with one attempt, not `setDoc`: `setDoc` queues the write while the network is down and sends it later,
+   * after the picker has already said that saving failed.
+   */
+  async write(uid: string, cards: readonly ProfileCard[]): Promise<void> {
+    const data = { schemaVersion: 1, updatedAt: Timestamp.now(), syncedAt: serverTimestamp(), cards: [...cards] };
+    try {
+      await withTimeout(
+        runTransaction(this.db, async (tx) => void tx.set(this.ref(uid), data), { maxAttempts: 1 }),
+      );
+    } catch (e) {
+      throw new RemoteError(remoteCode(e));
+    }
+  }
+
+  private ref(uid: string) {
+    return doc(this.db, 'users', uid, 'profile', 'cards');
+  }
 }
 
 /** SYNC-173 step 2b: one `deleteSocialData` call; throws on failure. */
@@ -740,7 +790,10 @@ export class FirestoreRemoteStore implements RemoteStore {
     return outcome;
   }
 
-  /** SYNC-096 step 2: the account document first, then every deck (tombstones included), then the state documents. */
+  /**
+   * SYNC-096 step 2: the account document first, then every deck (tombstones included), then the state documents.
+   * Never `profile/cards`: `deleteSocialData` removes it, and the rules refuse a delete from here (SYNC-192 (e)).
+   */
   async deleteAll(uid: string): Promise<DeleteAllResult> {
     const paths: string[][] = [['users', uid]];
     try {

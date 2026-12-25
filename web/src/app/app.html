@@ -157,24 +157,38 @@
   </footer>
 </div>
 
-<!-- Phones only (40rem and below): the four tabs and the account as a fixed bottom bar (SYNC-150 g, h; WISH-001).
-     Hidden (display: none) on wider screens, so only one "Main" navigation and one account trigger are exposed. -->
+<!-- Phones only (40rem and below): a fixed bottom bar with the four tabs, then the account (SYNC-191). Only the list of
+     tabs scrolls sideways when the tabs don't fit; the account stays at the bottom right. Hidden (display: none) on wider
+     screens, so only one "Main" navigation and one account trigger are exposed. -->
 <nav class="tab-bar" aria-label="Main">
-  <ul>
-    @for (item of tabs; track item.path) {
+  <ul
+    #tabList
+    [class.more-before]="tabsBefore()"
+    [class.more-after]="tabsAfter()"
+    (scroll)="updateTabEdges()"
+    (focusin)="onTabFocus($event)"
+  >
+    @for (item of nav; track item.path) {
       <li>
         <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <span class="tab-icon"><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="item.icon" /></span>
-          <span class="tab-label">{{ item.label }}</span>
+          <span class="tab-icon"
+            ><span class="tab-indicator" aria-hidden="true"></span><app-icon [name]="item.icon" />@if (item.badge) {<span
+              class="tab-badge"
+              ><app-attention-badge [count]="friendsBadge.count()" /></span>}</span
+          >
+          <!-- FRND-003 (c): "Friends, 3 waiting for you", the hidden text in flow inside the label (H-1219). -->
+          <span class="tab-label"
+            >{{ item.label }}@if (item.badge && friendsBadge.count() > 0) {<span class="visually-hidden sr-zero">, {{ friendsBadge.count() }} waiting for you</span>}</span
+          >
         </a>
       </li>
     }
-    <!-- SYNC-150 (g): the account tab (Sign in, or the letter avatar), owned by the deferred account menu. Until it
-         has loaded the column is reserved but empty and not focusable, so the four tabs don't move. -->
-    <li class="tab-account">
-      @if (accountTab.template(); as t) {
-        <ng-container [ngTemplateOutlet]="t" />
-      }
-    </li>
   </ul>
+  <!-- SYNC-150 (g): the account tab (Sign in, or the letter avatar), owned by the deferred account menu. Until it
+       has loaded its place is reserved but empty and not focusable, so the four tabs don't move. -->
+  <div class="tab-account">
+    @if (accountTab.template(); as t) {
+      <ng-container [ngTemplateOutlet]="t" />
+    }
+  </div>
 </nav>

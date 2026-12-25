@@ -59,7 +59,8 @@ interface NavItem {
   badge?: boolean;
 }
 
-type TabItem = NavItem;
+/** SYNC-191 (f): the width of the phone bar's soft edge, in px (app.scss `--tab-fade`). */
+const TAB_FADE = 20;
 
 @Component({
   selector: 'app-root',
@@ -78,6 +79,7 @@ export class App {
 
   constructor() {
     this.watchShell();
+    this.watchTabs();
     // H-1189: the router's anchor scrolling ignores scroll-padding-top; keep a fragment target below the sticky header.
     inject(ViewportScroller).setOffset([0, 64]);
     scrollTopOnNewPage(); // H-1055
@@ -118,12 +120,15 @@ export class App {
       .subscribe(() => setTimeout(() => this.cold.set(false), 400));
   }
 
-  /** Main tabs. There is no Import page (SYNC-159): each import opens from its own page. */
+  /**
+   * The sidebar's items and the phone bottom bar's tabs (SYNC-191 (a)); on phones the account tab follows them, from the
+   * deferred account menu through `accountTab`. There is no Import page (SYNC-159): each import opens from its own page.
+   */
   protected readonly nav: NavItem[] = [
     { path: '/decks', label: 'Decks', icon: 'playing_cards' },
     { path: '/collection', label: 'Collection', icon: 'stacks' },
     { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
-    // H-832 (SPEC-018 FRND-002 (a)): after Wishlist; on phones it is in the account menu instead.
+    // SPEC-018 FRND-002: after Wishlist, in the sidebar and in the phone bar (H-1893).
     // H-1183 (SYNC-150 g): Tournaments is not in the nav; /tournaments still works by URL.
     { path: '/friends', label: 'Friends', icon: 'group', badge: true },
   ];
@@ -140,23 +145,18 @@ export class App {
   }
   // ---- end H-832 ----
 
-  /**
-   * Phone bottom bar (RJ, 2026-11-24; SYNC-150: no Import), each an icon over its label. The fourth item, the
-   * account (SYNC-150 g), comes from the deferred account menu through `accountTab`.
-   */
-  protected readonly tabs: TabItem[] = [
-    { path: '/decks', label: 'Decks', icon: 'playing_cards' },
-    { path: '/collection', label: 'Collection', icon: 'stacks' },
-    // SPEC-016 WISH-001 / SPEC-010 SYNC-150 (h), H-1183: three tabs, then the account.
-    { path: '/wishlist', label: 'Wishlist', icon: 'bookmark' },
-  ];
-
   protected readonly accountTab = inject(AccountTab);
 
   /** The header shows its bottom border once the page has scrolled under it. */
   protected readonly scrolled = signal(false);
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  /** SYNC-191 (b): the phone bar's first four tabs, the part that scrolls sideways when they don't fit. */
+  private readonly tabList = viewChild.required<ElementRef<HTMLElement>>('tabList');
+  /** SYNC-191 (f): there are tabs out of view on the left / on the right. */
+  protected readonly tabsBefore = signal(false);
+  protected readonly tabsAfter = signal(false);
 
   /**
    * Redesign B round 6 (RB-01, default, proposed): the user's own choice, kept per device ('expanded' or
@@ -265,6 +265,59 @@ export class App {
       mq.addEventListener?.('change', onChange);
       destroyRef.onDestroy(() => mq.removeEventListener?.('change', onChange));
     }
+  }
+
+  /** SYNC-191 (e): the open page's tab is in view after every navigation and when the bar or its text changes size. */
+  private watchTabs(): void {
+    const injector = inject(Injector);
+    const destroyRef = inject(DestroyRef);
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      // After the render: `routerLinkActive` marks the new tab a moment after NavigationEnd.
+      .subscribe(() => afterNextRender(() => this.showActiveTab(), { injector }));
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const list = this.tabList().nativeElement;
+      const sizes = new ResizeObserver(() => this.showActiveTab());
+      for (const el of [list, ...Array.from(list.children)]) sizes.observe(el);
+      destroyRef.onDestroy(() => sizes.disconnect());
+    });
+  }
+
+  private showActiveTab(): void {
+    this.showTab(this.tabList().nativeElement.querySelector('a.active'));
+  }
+
+  /** Keyboard focus only: scrolling under a mouse press or a tap could move the tab away before the click. */
+  protected onTabFocus(event: FocusEvent): void {
+    const tab = event.target as HTMLElement;
+    if (tab.matches(':focus-visible')) this.showTab(tab);
+  }
+
+  /**
+   * Scrolls only the tab list, at once (never smoothly), until `tab` is clear of the soft edges. Not `scrollIntoView`:
+   * that could also scroll the page behind the bar.
+   */
+  private showTab(tab: Element | null): void {
+    const list = this.tabList().nativeElement;
+    if (tab) {
+      const view = list.getBoundingClientRect();
+      const box = tab.getBoundingClientRect();
+      const before = box.left - TAB_FADE - view.left;
+      const after = box.right + TAB_FADE - view.right;
+      if (before < 0) list.scrollLeft += before;
+      else if (after > 0) list.scrollLeft += after;
+    }
+    this.updateTabEdges();
+  }
+
+  protected updateTabEdges(): void {
+    const { scrollLeft, clientWidth, scrollWidth } = this.tabList().nativeElement;
+    this.tabsBefore.set(scrollLeft > 1);
+    this.tabsAfter.set(scrollLeft + clientWidth < scrollWidth - 1);
   }
 
   protected onScroll(): void {

@@ -61,8 +61,9 @@ export type Unsubscribe = () => void;
  * `firebase`). Listeners report rows or an error; calls never throw.
  */
 export interface TradesRemote {
-  /** TRADE-110: `trades` where `parties` array-contains uid and `status == 'pending'`, newest `updatedAt` first. */
-  watchOpen(uid: string, next: (rows: TradeRow[]) => void, error: () => void): Unsubscribe;
+  /** TRADE-110: `trades` where `parties` array-contains uid and `status == 'pending'`, newest `updatedAt` first.
+   *  `fromServer` is false for an answer from Firestore's local cache (H-1882). */
+  watchOpen(uid: string, next: (rows: TradeRow[], fromServer: boolean) => void, error: () => void): Unsubscribe;
   /** One trade (TRADE-103: did a trade that left the open list end as `accepted`?); null when gone or not readable. */
   getTrade(tradeId: string): Promise<TradeRow | null>;
   propose(input: ProposeTradeInput): Promise<TradeCallResult<TradeResult>>;
@@ -71,8 +72,11 @@ export interface TradesRemote {
   decline(input: TradeActionInput): Promise<TradeCallResult<TradeResult>>;
   cancel(input: TradeActionInput): Promise<TradeCallResult<TradeResult>>;
   // ---- H-834 (the trade screens) ----
-  /** TRADE-115: one trade, live; `null` when it is gone or can no longer be read. */
-  watchTrade(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): Unsubscribe;
+  /**
+   * TRADE-115: one trade, live; `null` when it is gone or can no longer be read. A `null` that isn't `fromServer` only
+   * means the local cache doesn't hold it (H-1882).
+   */
+  watchTrade(tradeId: string, next: (row: TradeRow | null, fromServer: boolean) => void, error: () => void): Unsubscribe;
   /**
    * TRADE-111 History: `parties` array-contains uid, `status` in accepted / declined / cancelled, `closedAt` descending,
    * `limit` rows after `cursor` (null = the first page). Null when the read failed.

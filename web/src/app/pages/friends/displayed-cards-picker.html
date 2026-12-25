@@ -1,0 +1,140 @@
+<!-- SPEC-018 FRND-079 to FRND-083 (H-1892). Layout: Brief H-1892 §2. -->
+<app-add-cards-shell [heading]="text.title" [headingId]="titleId" [sheet]="sheet" [top]="topShown()" [footer]="true">
+  <div addCardsTop class="top" [attr.inert]="saving() ? '' : null">
+    @if (topShown()) {
+      @switch (topState()) {
+        @case ('places') {
+          <ul class="places" role="list" [attr.aria-label]="text.title">
+            @for (p of slots(); track $index; let i = $index, first = $first, last = $last) {
+              <li class="place">
+                @if (p) {
+                  <button
+                    type="button"
+                    class="place-button"
+                    [class.place-button--off]="p.reason"
+                    [attr.data-place]="i"
+                    [attr.aria-label]="p.label"
+                    [matMenuTriggerFor]="placeMenu"
+                  >
+                    <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" [turned]="p.turned" />
+                    <span class="number" aria-hidden="true">{{ i + 1 }}</span>
+                    @if (p.reason) {
+                      <span class="off-mark" aria-hidden="true"><app-icon name="visibility_off" /></span>
+                    }
+                  </button>
+                  <mat-menu #placeMenu="matMenu">
+                    @if (p.reason) {
+                      <!-- Also part of the place's name, so it is read before the menu opens. -->
+                      <p class="reason" aria-hidden="true">{{ p.reason }}</p>
+                    }
+                    <button mat-menu-item type="button" [disabled]="first" (click)="move(i, i - 1)">{{ text.moveLeft }}</button>
+                    <button mat-menu-item type="button" [disabled]="last" (click)="move(i, i + 1)">{{ text.moveRight }}</button>
+                    <button mat-menu-item type="button" (click)="removeAt(i)">{{ text.remove }}</button>
+                  </mat-menu>
+                } @else {
+                  <span class="place-empty">{{ i + 1 }}</span>
+                }
+              </li>
+            }
+          </ul>
+          <p class="hint" [id]="hintId">{{ hint() }}</p>
+        }
+        @case ('loading') {
+          <div class="places skeleton-delayed" aria-hidden="true">
+            @for (n of [1, 2, 3]; track n) {
+              <span class="place skeleton-block"></span>
+            }
+          </div>
+        }
+        @case ('offline') {
+          <app-banner class="cards-offline" kind="warning" role="status" [text]="offlineText" />
+        }
+        @case ('failed') {
+          <app-banner class="cards-failed" kind="warning" role="alert" [text]="text.loadFailed">
+            <button matButton="outlined" type="button" class="retry" [disabled]="retrying()" disabledInteractive (click)="retry()">
+              {{ text.tryAgain }}
+            </button>
+          </app-banner>
+        }
+      }
+    }
+  </div>
+
+  <p class="visually-hidden pick-status" role="status" aria-live="polite">{{ status() }}</p>
+  @if (loading()) {
+    <div class="skeletons skeleton-delayed" aria-hidden="true">
+      @for (n of skeletons; track n) {
+        <span class="skeleton-block"></span>
+      }
+    </div>
+  } @else if (unreadable()) {
+    <app-banner class="message" kind="danger" role="alert" [text]="text.unreadable" />
+  } @else if (emptyCollection()) {
+    <app-empty-state class="message" [heading]="text.emptyCollection" />
+  } @else if (catalogMissing()) {
+    <app-banner class="message" kind="warning" role="alert" [text]="text.noCardData" />
+  } @else if (nothingToPick()) {
+    <app-empty-state class="message" [heading]="text.noPrintings" />
+  } @else {
+    <app-add-cards-body
+      [(text)]="query"
+      [(filters)]="filters"
+      [(sort)]="sort"
+      [groups]="groups()"
+      [sorts]="sorts"
+      [phone]="phone()"
+      [countMatches]="countMatches()"
+      [countText]="countText()"
+      countId="displayed-cards-count"
+      [results]="results()"
+      [trackKey]="key"
+      [attr.inert]="saving() ? '' : null"
+      (keydown)="onGridKey($event)"
+      (focusin)="onGridFocus($event)"
+    >
+      <ng-template appAddCardsResult let-t let-i="index">
+        <app-collection-tile
+          [tile]="t"
+          [card]="cardOf(t)"
+          [band]="null"
+          [ribbon]="true"
+          [eager]="i < 6"
+          [setSize]="results().length"
+          [posInSet]="i + 1"
+          [focusable]="i === activeIndex()"
+          [selecting]="true"
+          [selected]="isPicked(t)"
+          [hiddenFromFriends]="isHidden(t)"
+          [disabled]="isDisabled(t)"
+          [describedBy]="full() && isDisabled(t) ? hintId : null"
+          (open)="toggle(t)"
+        />
+      </ng-template>
+    </app-add-cards-body>
+  }
+
+  <div addCardsFoot class="foot-row">
+    <p class="foot-offline" role="status">{{ topState() === 'places' && !closeOnly() && !online() ? offlineText : '' }}</p>
+    @if (saveFailed() && online()) {
+      <p class="save-error" role="alert"><app-icon name="error" />{{ text.saveFailed }}</p>
+    }
+    <span class="buttons">
+      @if (closeOnly()) {
+        <button matButton type="button" class="close-text" (click)="sheet.dismiss()">{{ text.close }}</button>
+      } @else {
+        <button matButton type="button" class="cancel" [disabled]="saving()" disabledInteractive (click)="sheet.dismiss()">{{ text.cancel }}</button>
+        <button
+          matButton="filled"
+          type="button"
+          class="save"
+          [disabled]="!canSave()"
+          disabledInteractive
+          [attr.aria-busy]="saving() ? 'true' : null"
+          (click)="save()"
+        >
+          {{ saving() ? text.saving : text.save }}
+        </button>
+      }
+    </span>
+  </div>
+</app-add-cards-shell>

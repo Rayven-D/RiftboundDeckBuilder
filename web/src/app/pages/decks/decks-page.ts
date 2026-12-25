@@ -9,7 +9,6 @@ import {
   Injector,
   afterNextRender,
   computed,
-  linkedSignal,
   effect,
   inject,
   signal,
@@ -21,7 +20,6 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, merge } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
@@ -42,47 +40,30 @@ import { refocusAfterDialog } from '../../core/sync/sync.service';
 import { ignoredNotice } from '../../shared/collection/collection-view';
 import { ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import {
-  DECK_SORTS,
   DEFAULT_DECK_QUERY,
-  DeckFilterKey,
   DeckListModel,
   DeckListQuery,
-  DeckSort,
-  LOCK_OPTIONS,
-  LockOption,
-  OWN_OPTIONS,
-  OwnOption,
-  SOURCE_OPTIONS,
-  activeFilters,
   buildDeckList,
-  clearFilters,
   deckCountLine,
   deckQueryParams,
   hiddenLockedCount,
   isFiltered,
-  legalityOptions,
-  menuFilterCount,
-  ownershipCounts,
   parseDeckQuery,
   queryDecks,
 } from '../../shared/deck/deck-list';
 import { LOCK_TEXT } from '../../shared/deck/deck-locks';
 import { DeckListFocus } from '../../shared/deck/deck-list-focus';
 import { DeckLocks } from '../../shared/deck/deck-locks.service';
-import { OWNERSHIP_OPTION_ICON, OWNERSHIP_OPTION_LABEL } from '../../shared/deck/deck-status-chip';
 import { DeckTile } from '../../shared/deck/deck-tile';
+import { DECK_FILTER_TEXT, DeckQueryChange, DeckToolbar } from '../../shared/deck/deck-toolbar';
 import { EmptyState } from '../../shared/empty-state';
-import { SHEET_HEIGHT } from '../../shared/card-sheet/card-sheet';
 import { Icon } from '../../shared/icon';
 import { FileDrop } from '../../shared/import/file-drop';
 import { ImportDialog, ImportDialogData, ImportDialogResult } from '../../shared/import/import-dialog';
 import { IMPORT_PARAMS, dialogOpener, importFocusTarget, launchDecision } from '../../shared/import/import-launch';
 import { PageFab } from '../../shared/page-fab';
 import { readyForDialog } from '../../shared/route-transition';
-import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
 import { AddDeckChoice, AddDeckSheet, AddDeckSheetData } from './add-deck-sheet';
-import { DIALOG_MOTION } from '../../shared/motion';
-import { dialogEntryRemoved } from '../../shared/dialog-history';
 import { canAnimate, startScopedTransition } from '../../shared/scoped-transition';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { afterPaint } from '../../shared/skeleton';
@@ -97,9 +78,7 @@ export const DECKS_EMPTY = {
  * locked hint row, no "not available" toolbar hint; shorter banners.
  */
 export const DECKS_TEXT = {
-  noMatch: 'No decks match these filters',
-  clearFilters: 'Clear filters',
-  showLocked: 'Show locked decks',
+  ...DECK_FILTER_TEXT,
   ownershipUnavailable: "Collection couldn't be read.",
   cardDataMissing: 'Card data not loaded',
   banUnknown: 'Ban list unavailable.',
@@ -113,7 +92,6 @@ export const DECKS_TEXT = {
 const STANDARD: FormatName = { id: 'standard', name: 'Standard' };
 
 const PHONE = '(max-width: 40rem)';
-const SEARCH_DEBOUNCE_MS = 150;
 /** Brief H-733 §6.3: at most this many deck tiles carry a view-transition name in one list transition. */
 const MAX_NAMED_TILES = 24;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
@@ -154,14 +132,13 @@ const DECK_TILES: ListItems = { selector: 'a.deck-tile', key: (el) => el.getAttr
     PageFab,
     FileDrop,
     DeckTile,
+    DeckToolbar,
     Icon,
     MatButton,
     MatIconButton,
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
-    MatSelect,
-    MatOption,
   ],
   templateUrl: './decks-page.html',
   styleUrl: './decks-page.scss',
@@ -187,10 +164,8 @@ export class DecksPage {
   private readonly emptyImport = viewChild<ElementRef<HTMLButtonElement>>('emptyImport');
   /** OWN-157 (a): the desktop Add deck button (focus returns to it after Import deck). */
   private readonly addDeck = viewChild<string, ElementRef<HTMLButtonElement>>('addDeck', { read: ElementRef });
-  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('search');
-  private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
+  protected readonly toolbar = viewChild(DeckToolbar);
   private readonly gridHost = viewChild<ElementRef<HTMLElement>>('grid');
-  private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly appRef = inject(ApplicationRef);
@@ -208,13 +183,7 @@ export class DecksPage {
   protected readonly empty = DECKS_EMPTY;
   protected readonly text = DECKS_TEXT;
   protected readonly lockText = LOCK_TEXT;
-  protected readonly sorts = DECK_SORTS;
-  protected readonly ownOptions = OWN_OPTIONS;
-  protected readonly ownLabel = OWNERSHIP_OPTION_LABEL;
-  protected readonly ownIcon = OWNERSHIP_OPTION_ICON;
-  protected readonly lockOptions = LOCK_OPTIONS;
-  protected readonly legalityOptions = legalityOptions(STANDARD.name);
-  protected readonly sourceOptions = SOURCE_OPTIONS;
+  protected readonly formatName = STANDARD.name;
   protected readonly skeleton = Array.from({ length: 6 }, (_, i) => i);
 
   protected readonly phase = signal<Phase>('loading');
@@ -222,19 +191,15 @@ export class DecksPage {
   protected readonly ready = signal(false);
   protected readonly model = signal<DeckListModel | null>(null);
 
-  // ---- query (search is debounced; the list follows `query`)
-  protected readonly searchText = signal('');
+  // ---- query (the toolbar debounces the search; the list follows `query`)
   protected readonly query = signal<DeckListQuery>(DEFAULT_DECK_QUERY);
   protected readonly urlNotice = signal<string | null>(null);
   protected readonly banDismissed = signal(false);
-  private debounce: ReturnType<typeof setTimeout> | undefined;
   private queryReady = false;
-  private dialogOpen = false;
 
   protected readonly isPhone = toSignal(inject(BreakpointObserver).observe(PHONE).pipe(map((s) => s.matches)), {
     initialValue: false,
   });
-  protected readonly stuck = signal(false);
 
   protected readonly results = computed(() => {
     const m = this.model();
@@ -243,36 +208,18 @@ export class DecksPage {
   protected readonly total = computed(() => this.model()?.entries.length ?? 0);
   protected readonly filtered = computed(() => isFiltered(this.query()));
   protected readonly countText = computed(() => deckCountLine(this.results().length, this.total(), this.filtered()));
-  protected readonly counts = computed(() => {
-    const m = this.model();
-    return m ? ownershipCounts(m.entries, this.query()) : { all: 0, ready: 0, partial: 0, none: 0 };
-  });
   /** L5: the page is ready, has decks, and none match the filters (the no-match card shows). */
   protected readonly noMatch = computed(() => this.phase() === 'ready' && this.results().length === 0);
   protected readonly hiddenLocked = computed(() => {
     const m = this.model();
     return m ? hiddenLockedCount(m.entries, this.query()) : 0;
   });
-  protected readonly chips = computed(() => activeFilters(this.query(), STANDARD.name));
-  /** Brief H-733 S5 (2): what the filter row shows; the last chips stay while the row closes (it is inert then). */
-  protected readonly shownChips = linkedSignal<ReturnType<typeof activeFilters>, ReturnType<typeof activeFilters>>({
-    source: this.chips,
-    computation: (c, prev) => (c.length > 0 ? c : (prev?.value ?? c)),
-  });
-  protected readonly menuCount = computed(() => menuFilterCount(this.query()));
-  /** Phone Filters badge: every filter in the dialog (Ownership, Lock, Legality, Source). */
-  protected readonly phoneFilterCount = computed(() => this.chips().length);
   /** OWN-065 (d) / OWN-105 (f): ownership chips are disabled while ownership is unavailable. */
   protected readonly ownershipDisabled = computed(() => {
     const m = this.model();
     return !!m && (m.collectionUnreadable || m.catalogMissing);
   });
   protected readonly lockDisabled = computed(() => this.model()?.locksUnreadable ?? false);
-  protected readonly sortLabel = computed(() => DECK_SORTS.find((s) => s.value === this.query().sort)?.label ?? '');
-  protected readonly lockLabel = computed(
-    () => LOCK_OPTIONS.find((o) => o.value === this.query().lock)?.label ?? 'All decks',
-  );
-
   private readonly importParam = toSignal(
     this.route.queryParamMap.pipe(map((q) => q.get(IMPORT_PARAMS.deck))),
     { initialValue: null },
@@ -288,7 +235,6 @@ export class DecksPage {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
-      clearTimeout(this.debounce);
     });
 
     // URL ↔ query (OWN-006, OWN-105 (e)): the URL wins; unknown values are ignored with a notice.
@@ -350,16 +296,6 @@ export class DecksPage {
         this.dropImportParam();
         if (decision === 'open') void this.openWhenFree();
       });
-    });
-    // The sticky toolbar's border shows once it is stuck under the header.
-    effect((onCleanup) => {
-      const el = this.sentinel()?.nativeElement;
-      if (!el || typeof IntersectionObserver === 'undefined') return;
-      const io = new IntersectionObserver(([e]) => this.stuck.set(!e.isIntersecting), {
-        rootMargin: `-${(Number.parseFloat(getComputedStyle(this.doc.documentElement).getPropertyValue('--header-height')) || 4) * 16 + 1}px 0px 0px 0px`,
-      });
-      io.observe(el);
-      onCleanup(() => io.disconnect());
     });
   }
 
@@ -463,11 +399,9 @@ export class DecksPage {
    * a view transition (the DOM is already rendered then), false when it was applied directly.
    */
   private setQuery(q: DeckListQuery, mirror = true, tiles = true): Promise<boolean> {
-    clearTimeout(this.debounce);
     const before = this.query();
     const changed = JSON.stringify(before) !== JSON.stringify(q);
     const apply = () => {
-      this.searchText.set(q.text);
       this.query.set(q);
       if (!mirror) return;
       this.mirrorUrl();
@@ -528,15 +462,11 @@ export class DecksPage {
     ).then(() => true);
   }
 
-  /** Focus work after a query change, once the change is in the DOM (S5 (3): it may run in a view transition). */
-  private afterQuery(applied: Promise<boolean>, fn: () => void): void {
-    void applied.then((rendered) => (rendered ? fn() : afterNextRender(fn, { injector: this.injector })));
-  }
-
-  protected patchQuery(patch: Partial<DeckListQuery>, tiles = true): Promise<boolean> {
+  /** Every change of the toolbar and of the no-match block (it takes the address's notice away). */
+  protected readonly changeQuery: DeckQueryChange = (q, { tiles }) => {
     this.urlNotice.set(null);
-    return this.setQuery({ ...this.query(), ...patch }, true, tiles);
-  }
+    return this.setQuery(q, true, tiles);
+  };
 
   /**
    * Mirrors the query in the address bar with `Location.replaceState` (no router navigation, no history entry, so
@@ -556,114 +486,12 @@ export class DecksPage {
     this.location.replaceState(path, query);
   }
 
-  protected onSearchInput(value: string): void {
-    this.searchText.set(value);
-    clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => this.patchQuery({ text: value }), SEARCH_DEBOUNCE_MS);
-  }
-
-  protected clearSearch(focus = true): void {
-    this.patchQuery({ text: '' });
-    if (focus) this.searchInput()?.nativeElement.focus();
-  }
-
-  protected onSearchKey(e: KeyboardEvent): void {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    if (this.searchText()) this.clearSearch();
-    else this.searchInput()?.nativeElement.blur();
-  }
-
-  protected setOwn(own: OwnOption | null): Promise<boolean> {
-    if (this.ownershipDisabled()) return Promise.resolve(false);
-    return this.patchQuery({ own });
-  }
-
-  /** The ownership chips are one radio group: arrows move and select (one Tab stop). */
-  protected onOwnKey(e: KeyboardEvent): void {
-    const order: (OwnOption | null)[] = [null, ...OWN_OPTIONS];
-    const i = order.indexOf(this.query().own);
-    let next: number | null = null;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % order.length;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + order.length) % order.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = order.length - 1;
-    if (next === null || this.ownershipDisabled()) return;
-    e.preventDefault();
-    const applied = this.setOwn(order[next]);
-    const group = (e.currentTarget as HTMLElement | null)?.closest('.own-chips') ?? null;
-    this.afterQuery(applied, () => group?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
-  }
-
-  protected setLock(lock: LockOption | 'all'): void {
-    this.patchQuery({ lock: lock === 'all' ? null : lock });
-  }
-
-  protected setSort(sort: DeckSort): void {
-    this.patchQuery({ sort });
-  }
-
-  /** OWN-105 (c): remove one filter chip; focus moves to the next chip, or the search field. */
-  protected removeFilter(key: DeckFilterKey, index: number): void {
-    this.afterQuery(this.patchQuery({ [key]: null } as Partial<DeckListQuery>), () => {
-      const chips = this.doc.querySelectorAll<HTMLElement>('.active-filters-reveal.open .filter-chip');
-      (chips[Math.min(index, chips.length - 1)] ?? this.searchInput()?.nativeElement)?.focus();
-    });
-  }
-
-  protected clearAll(): void {
-    const applied = this.setQuery(clearFilters(this.query()));
-    this.urlNotice.set(null);
-    this.afterQuery(applied, () => this.searchInput()?.nativeElement.focus());
-  }
-
-  /**
-   * OWN-105 (d) "Show locked decks" (in the no-match state only, H-1422 D3 / DECK-C1): `lock=locked`, `own` cleared.
-   * The button goes away with the no-match card, so focus moves to the search field, as after Clear filters.
-   */
-  protected showLocked(): void {
-    this.afterQuery(this.patchQuery({ lock: 'locked', own: null }), () => this.searchInput()?.nativeElement.focus());
-  }
-
-  /** OWN-105 (a) phone: the Filters dialog, a tall sheet (OWN-163); Show applies and focus returns to the Filters button. */
-  protected openFilters(): void {
-    const m = this.model();
-    const data: DeckFiltersDialogData = {
-      query: this.query(),
-      formatName: STANDARD.name,
-      count: (q) => (m ? queryDecks(m.entries, q).length : 0),
-      ownCounts: (q) => (m ? ownershipCounts(m.entries, q) : { all: 0, ready: 0, partial: 0, none: 0 }),
-      ownershipDisabled: this.ownershipDisabled(),
-      lockDisabled: this.lockDisabled(),
-    };
-    const ref = this.dialog.open<DeckFiltersDialog, DeckFiltersDialogData, DeckListQuery>(DeckFiltersDialog, {
-      ...DIALOG_MOTION,
-      data,
-      ariaLabelledBy: 'deck-filters-title',
-      width: '100vw',
-      maxWidth: '100vw',
-      height: SHEET_HEIGHT,
-      maxHeight: SHEET_HEIGHT,
-      autoFocus: 'first-tabbable',
-      restoreFocus: false,
-      panelClass: 'deck-filters-panel',
-    });
-    this.dialogOpen = true;
-    ref.afterClosed().subscribe((q) => {
-      this.dialogOpen = false;
-      if (this.destroyed) return;
-      // H-1822: the filters go in the address, so the sheet's history entry has to be gone first.
-      if (q) void dialogEntryRemoved().then(() => this.destroyed || this.patchQuery(q, false));
-      afterNextRender(() => this.filtersButton()?.nativeElement.focus(), { injector: this.injector });
-    });
-  }
-
   protected onDocumentKey(e: KeyboardEvent): void {
-    if (e.key !== '/' || this.dialogOpen || this.dialog.openDialogs.length || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== '/' || this.dialog.openDialogs.length || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
-    const input = this.searchInput()?.nativeElement;
-    if (!input || input.disabled) return;
+    const input = this.toolbar()?.searchField();
+    if (!input) return;
     e.preventDefault();
     input.focus();
   }

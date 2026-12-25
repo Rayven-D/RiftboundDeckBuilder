@@ -289,4 +289,15 @@ describe('FRND-090 / SYNC-173 deleteSocialData (AC 20)', () => {
     // A second call after everything is gone succeeds.
     expect((await deleteSocial(a)).status).toBe(200);
   });
+
+  it('FRND-090 / SYNC-192 (e) / AC 48 (H-1892) the displayed cards of the caller are gone, nobody else’s; a second call succeeds', async () => {
+    const a = await user('RJ Smith');
+    const b = await user('Zoë');
+    const cards = (uid: string) => db().collection('users').doc(uid).collection('profile').doc('cards');
+    for (const u of [a, b]) await cards(u.uid).set({ schemaVersion: 1, cards: [{ cardKey: 'gust', printingId: 'OGN-020' }] });
+    expect((await deleteSocial(a)).status).toBe(200);
+    expect((await cards(a.uid).get()).exists).toBe(false);
+    expect((await cards(b.uid).get()).exists).toBe(true);
+    expect((await deleteSocial(a)).status).toBe(200);
+  });
 });

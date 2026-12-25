@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Icon } from '../../shared/icon';
+import { Icon } from '../icon';
 import {
   DeckListQuery,
   LOCK_OPTIONS,
@@ -10,8 +10,8 @@ import {
   SOURCE_OPTIONS,
   clearFilters,
   legalityOptions,
-} from '../../shared/deck/deck-list';
-import { OWNERSHIP_OPTION_LABEL } from '../../shared/deck/deck-status-chip';
+} from './deck-list';
+import { OWNERSHIP_OPTION_LABEL } from './deck-status-chip';
 
 export interface DeckFiltersDialogData {
   readonly query: DeckListQuery;
@@ -24,6 +24,8 @@ export interface DeckFiltersDialogData {
   readonly ownershipDisabled: boolean;
   /** SHARE-061: the Lock filter is disabled while the lock store is unreadable. */
   readonly lockDisabled: boolean;
+  /** False leaves the Source group out: a friend's decks carry no source (SPEC-018 FRND-058 (d)). */
+  readonly showSource?: boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ export interface DeckFiltersDialogData {
           >
         }
       </fieldset>
+      @if (data.showSource !== false) {
       <fieldset>
         <legend>Source</legend>
         <label><input type="radio" name="source" [checked]="draft().source === null" (change)="set({ source: null })" />Any</label>
@@ -94,6 +97,7 @@ export interface DeckFiltersDialogData {
           >
         }
       </fieldset>
+      }
     </div>
     <div class="foot">
       <button matButton type="button" (click)="clear()">Clear filters</button>

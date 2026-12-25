@@ -56,6 +56,16 @@ describe('SYNC-096 FirestoreRemoteStore.deleteAll against the emulator', () => {
     expect(await existing()).toEqual([]);
   });
 
+  it('SYNC-192 (e) / SPEC-018 AC 48 (H-1892) the browser never deletes the displayed cards, so the rules can not stop the deletion', async () => {
+    const cards = 'users/uA/profile/cards';
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore() as unknown as Firestore, cards), { schemaVersion: 1, cards: [] }));
+    expect(await new FirestoreRemoteStore(db('uA')).deleteAll('uA')).toBe('ok');
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      // Left for deleteSocialData, which this test replaces with nothing.
+      expect((await getDoc(doc(ctx.firestore() as unknown as Firestore, cards))).exists()).toBe(true);
+    });
+  });
+
   it('SYNC-096 a failed deck-list read deletes nothing and reports removedAny false', async () => {
     // uB may not list uA's decks (SYNC-110), so the read before the first delete fails.
     expect(await new FirestoreRemoteStore(db('uB')).deleteAll('uA')).toEqual({ remaining: 7, removedAny: false });

@@ -3,16 +3,62 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import { CardData } from '../../core/cards/card-data';
+import type { CollectionCatalogView } from '../../core/decks';
 import { FriendsBadge } from '../../core/friends/friends-badge';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, settle, type FakeSync } from '../../core/friends/testing/fake-friends';
 import { FakeTradesRemote, tradeRow, withTrades } from '../../core/trades/testing/fake-trades';
+import { createBrowserStores } from '../../core/storage/browser-stores';
+import { MemoryBackend } from '../../core/storage/kv-backend';
+import { provideTestStores } from '../../core/storage/testing/test-stores';
+import type { FriendView } from '../../shared/friends/friend-view';
+import { fixtureCard } from '../../shared/search/search-fixtures';
 import { FriendsGate } from './friends-gate';
 import { FriendsPage, type FriendsTab } from './friends-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
+const LEGENDS = ['L1', 'L2'].map((n) => fixtureCard(n, { category: 'legend', type: 'Legend' }));
+const CATALOG: CollectionCatalogView = {
+  catalogVersion: 'fixture',
+  sets: [],
+  cards: Object.fromEntries(LEGENDS.map((l) => [l.card.cardKey, l.card])),
+  printings: Object.fromEntries(LEGENDS.flatMap((l) => l.printings).map((p) => [p.printingId, p])),
+};
+const viewOf = (uid: string, over: Partial<FriendView> = {}): FriendView => ({
+  uid, username: uid, collection: {}, folders: [], decks: [], wishlist: [], partial: false, asOf: '2026-12-25T00:00:00.000Z', ...over,
+});
+const deckOf = (legend: string): FriendView['decks'][number] => ({
+  id: legend, name: legend, format: 'standard', legend: { cardKey: legend.toLowerCase(), name: legend, qty: 1 }, champion: null,
+  main: [], sideboard: [], runes: [], battlefields: [], copies: {}, locked: false, hiddenCount: 0,
+});
+
+/** The browser's observer: the test says which tiles are on screen. */
+class FakeObserver {
+  static all: FakeObserver[] = [];
+  target: Element | null = null;
+  constructor(private readonly cb: (e: { isIntersecting: boolean }[]) => void, readonly options?: IntersectionObserverInit) {
+    FakeObserver.all.push(this);
+  }
+  observe(el: Element) {
+    this.target = el;
+  }
+  disconnect() {
+    this.target = null;
+  }
+  static show(el: Element, on = true) {
+    FakeObserver.all.find((o) => o.target === el)?.cb([{ isIntersecting: on }]);
+  }
+}
+
 describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
+  beforeEach(() => {
+    FakeObserver.all = [];
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
   let remote: FakeFriendsRemote;
   let sync: FakeSync;
   let notices: string[];
@@ -25,7 +71,12 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     notices = [];
     TestBed.configureTestingModule({
       imports: [FriendsPage],
-      providers: [provideRouter([]), ...provideFakeFriends(sync)],
+      providers: [
+        provideRouter([]),
+        ...provideFakeFriends(sync),
+        provideTestStores(createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false })),
+        { provide: CardData, useValue: { loadCatalog: async () => ({ status: 'ok', catalog: CATALOG }), sourceChanged: new Subject<void>() } satisfies Partial<CardData> },
+      ],
     });
     vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
       notices.push(m);
@@ -120,7 +171,77 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     remote.emitFriends([]);
     await update(fixture);
     expect(el.querySelector('#requests-heading')).toBeNull();
-    expect(text(el.querySelector('.empty-line'))).toBe('No friends yet.');
+    const block = el.querySelector('app-empty-state')!;
+    expect(text(block.querySelector('h2'))).toBe('No friends yet.');
+    expect(Array.from(block.querySelectorAll('button')).map(text)).toEqual(['Add friend']); // FRND-074 (a)
+  });
+
+  it('FRND-021 (a), (b) / AC 34 (H-1882) an empty answer from the cache: the placeholders stay, never "No friends yet."', async () => {
+    const { fixture, el } = await render();
+    remote.emitIncoming([], false);
+    remote.emitOutgoing([], false);
+    remote.emitFriends([], false);
+    await update(fixture);
+    expect(el.textContent).not.toContain('No friends yet.');
+    // FRND-075 (f): three skeleton tiles; the words are heard, not shown.
+    expect(el.querySelectorAll('.skeleton-delayed .skeleton-tile')).toHaveLength(3);
+    expect(text(el.querySelector('.loading-text.visually-hidden[role="status"]'))).toBe('Loading your friends…');
+    expect(el.querySelector('.load-failed')).toBeNull();
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    expect(text(el.querySelector('.loading-text'))).toBe('');
+  });
+
+  it('FRND-021 (c), (d) / AC 34 (H-1882) the list fails: the banner with Try again; a later answer shows the list and takes the banner away', async () => {
+    const { fixture, el } = await render();
+    // The 10 s limit sets the same state: listener-state.spec.ts.
+    remote.friendLists[0].error();
+    await update(fixture);
+    const banner = el.querySelector('.load-failed')!;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(text(banner.querySelector('p'))).toBe("Couldn't load your friends. Check your connection and try again.");
+    expect(text(banner.querySelector('button'))).toBe('Try again');
+    expect(el.querySelector('.skeleton-delayed')).toBeNull();
+    expect(el.textContent).not.toContain('No friends yet.');
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
+    await update(fixture);
+    expect(el.querySelector('.load-failed')).toBeNull();
+    expect(el.querySelectorAll('[data-list="friends"] > li')).toHaveLength(1);
+  });
+
+  it('FRND-074 (c) / AC 39 (H-1887) Try again keeps focus while it runs; once the list is there, focus is on the h1', async () => {
+    const { fixture, el } = await render();
+    remote.friendLists[0].error();
+    await update(fixture);
+    const button = el.querySelector<HTMLElement>('.load-failed button')!;
+    button.focus();
+    button.click();
+    await update(fixture);
+    expect(document.activeElement).toBe(button);
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([]);
+    await update(fixture);
+    expect(el.querySelector('.load-failed')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('h1'));
+  });
+
+  it('FRND-021 (e) / AC 34 (H-1882) offline: "You\'re offline." with the last known list; with nothing known the block "Offline."', async () => {
+    const { fixture, el } = await render();
+    sync.online.set(false);
+    await update(fixture);
+    expect(text(el.querySelector('app-empty-state h2'))).toBe('Offline.');
+    expect(el.querySelector('.offline-alert, .load-failed, .skeleton-delayed')).toBeNull();
+    expect(el.textContent).not.toContain('No friends yet.');
+    remote.emitFriends([{ uid: 'uB', username: 'Zoë' }], false);
+    await update(fixture);
+    const banner = el.querySelector('.offline-alert')!;
+    expect(banner.getAttribute('role')).toBe('status');
+    expect(text(banner)).toBe("You're offline.");
+    expect(el.querySelectorAll('[data-list="friends"] > li')).toHaveLength(1);
+    expect(el.querySelector('app-empty-state')).toBeNull();
   });
 
   it('FRND-005 (d) / FRND-021 friends sorted by name, each with a ⋮ "More for {name}"', async () => {
@@ -241,7 +362,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(remote.calls).toEqual([]); // Cancel: nothing removed
   });
 
-  it('TRADE-004 (a) / TRADE-111 (H-834) each friend row has "Trade" (aria-label "Trade with {name}") opening /friends/trades/new?with=<uid>', async () => {
+  it('TRADE-004 (a) / TRADE-111 (H-834) each friend tile has "Trade" (aria-label "Trade with {name}") opening /friends/trades/new?with=<uid>', async () => {
     const { fixture, el } = await render();
     remote.emitFriends([{ uid: 'uB', username: 'Zoë' }]);
     await update(fixture);
@@ -259,9 +380,94 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     expect(el.querySelector('.friends-tab#trades-tab')).not.toBeNull();
     const tabs = Array.from(el.querySelectorAll('.friends-tab'));
     expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('.page-more')?.getAttribute('aria-label')).toBe('More actions'); // FRND-078 (a) / AC 43: on both tabs
     expect(text(el.querySelector('app-empty-state'))).toContain('No trades yet');
     expect(el.querySelector('#friends-heading')).toBeNull();
   });
+
+  describe('FRND-075 to FRND-077 friend tiles (H-1883)', () => {
+    const tile = (el: HTMLElement, uid: string) => el.querySelector<HTMLElement>(`[data-list="friends"] > li[data-uid="${uid}"]`)!;
+    const counts = (li: Element) => Array.from(li.querySelectorAll('.counts > span')).map((s) => text(s).replace(/,$/, ''));
+    const images = (li: Element) => Array.from(li.querySelectorAll<HTMLImageElement>('app-card-thumb img:not(.dimmed)'));
+    const calls = () => remote.calls.filter((c) => c.name === 'friendView').map((c) => c.arg);
+
+    it('FRND-005 (d), FRND-075 (b), (d) / AC 40 one link "View {name}" to the Collection, then the chip, Trade and ⋮; no View button; no control inside another', async () => {
+      const { fixture, el } = await render();
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }]);
+      tradesRemote.emitOpen([tradeRow({ id: 't1', parties: ['uB', 'uA'], partyNames: { uA: 'RJ Smith', uB: 'Bo' }, initiator: 'uB', proposer: 'uB', awaiting: 'uA' })]);
+      await update(fixture);
+      const li = tile(el, 'uB');
+      const controls = Array.from(li.querySelectorAll('a, button'));
+      expect(controls.map((c) => c.getAttribute('aria-label'))).toEqual(['View Bo', 'Trade waiting for you from Bo', 'Trade with Bo', 'More for Bo']);
+      expect(controls[0].getAttribute('href')).toBe('/friends/uB/collection');
+      expect(text(controls[0])).toBe('Bo');
+      expect(li.querySelector('a a, a button, button a, button button')).toBeNull();
+      expect(text(li)).not.toContain('View');
+    });
+
+    it('FRND-075 (c), (d), FRND-076 (b) / AC 40, AC 41 the view arrives: the counts describe the link, the Legends are decorative; before it the initial and no counts', async () => {
+      const { fixture, el } = await render();
+      remote.viewReply = () => ({
+        ok: true,
+        view: viewOf('uB', { decks: [deckOf('L1'), deckOf('L2'), deckOf('L1')], collection: { l1: { x: 306 } }, wishlist: [{ id: 'w', cardKey: 'l1', printingId: 'p', anyPrinting: true, want: 7 }] }),
+      });
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }]);
+      await update(fixture);
+      const li = tile(el, 'uB');
+      const link = li.querySelector('a.name')!;
+      expect(text(li.querySelector('.letter'))).toBe('B');
+      expect(counts(li)).toEqual([]);
+      expect(link.getAttribute('aria-describedby')).toBeNull();
+      FakeObserver.show(li);
+      await update(fixture);
+      expect(counts(li)).toEqual(['3 decks', '306 copies', '7 wanted']);
+      expect(text(li.querySelector('#' + link.getAttribute('aria-describedby')!))).toBe('3 decks, 306 copies, 7 wanted');
+      expect(images(li).map((i) => i.getAttribute('src'))).toEqual(LEGENDS.map((l) => l.printings[0].art.thumbnailUrl));
+      expect(images(li).every((i) => i.alt === '')).toBe(true);
+      expect(li.querySelector('.pictures')!.getAttribute('aria-hidden')).toBe('true');
+      expect(li.querySelector('.letter')).toBeNull();
+    });
+
+    it('FRND-075 (c), FRND-076 (c) / AC 40, AC 41 nothing shared: "Nothing shared yet." and the initial', async () => {
+      const { fixture, el } = await render();
+      remote.viewReply = (uid) => ({ ok: true, view: viewOf(uid) });
+      remote.emitFriends([{ uid: 'uK', username: 'Kai' }]);
+      await update(fixture);
+      FakeObserver.show(tile(el, 'uK'));
+      await update(fixture);
+      expect(counts(tile(el, 'uK'))).toEqual(['Nothing shared yet.']);
+      expect(text(tile(el, 'uK').querySelector('.letter'))).toBe('K');
+    });
+
+    it('FRND-077 (a), (d) / AC 42 only tiles within 200 px of the screen load; a failed one shows the initial and no counts, with no message, and is not called again', async () => {
+      const { fixture, el } = await render();
+      remote.viewReply = () => ({ ok: false, code: 'internal' });
+      remote.emitFriends(['a', 'b', 'c'].map((n) => ({ uid: n, username: n })));
+      await update(fixture);
+      expect(FakeObserver.all.map((o) => o.options?.rootMargin)).toEqual(['200px', '200px', '200px']);
+      expect(calls()).toEqual([]);
+      const li = tile(el, 'b');
+      FakeObserver.show(li);
+      await update(fixture);
+      FakeObserver.show(li, false);
+      FakeObserver.show(li);
+      await update(fixture);
+      expect(calls()).toEqual(['b']);
+      expect(text(li.querySelector('.letter'))).toBe('B');
+      expect(counts(li)).toEqual([]);
+      expect(el.querySelector('[role="alert"], app-banner')).toBeNull();
+      expect(notices).toEqual([]);
+    });
+
+    it('FRND-075 (f) offline the tiles still open; only Remove friend waits', async () => {
+      const { fixture, el } = await render();
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }]);
+      sync.online.set(false);
+      await update(fixture);
+      expect(tile(el, 'uB').querySelector('a.name')!.getAttribute('href')).toBe('/friends/uB/collection');
+    });
+  });
+
   describe('FRND-005 (f) / AC 25 "Trade waiting for you" chip (H-1125)', () => {
     // A = uA ("RJ Smith"); friends B (Zoë), C (Kai), D (Dee).
     const FRIENDS = [
@@ -275,7 +481,7 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
     const row = (el: HTMLElement, name: string) =>
       Array.from(el.querySelectorAll('[data-list="friends"] > li')).find((li) => text(li.querySelector('.name')) === name)!;
 
-    it(`AC 25 one trade from B waiting for A: chip on B's row only (outlined, swap_horiz), named "Trade waiting for you from Zoë", links to /friends/trades/t1; C (waiting for C) and D show none`, async () => {
+    it(`AC 25 one trade from B waiting for A: chip on B's tile only (outlined, swap_horiz), named "Trade waiting for you from Zoë", links to /friends/trades/t1; C (waiting for C) and D show none`, async () => {
       const { fixture, el } = await render();
       remote.emitFriends(FRIENDS);
       tradesRemote.emitOpen([fromB('t1', 2_000), toC()]);
@@ -285,7 +491,6 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
       expect(chip.querySelector('app-icon')?.getAttribute('name')).toBe('swap_horiz');
       expect(chip.getAttribute('aria-label')).toBe('Trade waiting for you from Zoë');
       expect(chip.getAttribute('href')).toBe('/friends/trades/t1');
-      expect(chip.closest('.who')).not.toBeNull(); // under the name: on phones the row's muted second line
       expect(row(el, 'Kai').querySelector('.trade-chip')).toBeNull();
       expect(row(el, 'Dee').querySelector('.trade-chip')).toBeNull();
     });
@@ -305,20 +510,13 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
       expect(el.querySelector('.trade-chip')).toBeNull();
     });
 
-    it('AC 25 the chip stops the row click and adds nothing to the Trades tab count', async () => {
+    it('AC 25 / FRND-075 (d) the chip is outside the tile link and adds nothing to the Trades tab count', async () => {
       const { fixture, el } = await render();
       remote.emitFriends(FRIENDS);
       tradesRemote.emitOpen([fromB('t1', 2_000)]);
       TestBed.inject(FriendsBadge).trades.set(1);
       await update(fixture);
-      const li = row(el, 'Zoë');
-      const rowClick = vi.fn();
-      li.addEventListener('click', rowClick);
-      const chip = li.querySelector<HTMLAnchorElement>('a.trade-chip')!;
-      chip.addEventListener('click', (e) => e.preventDefault());
-      // Ctrl-click: RouterLink leaves it to the browser (no navigation in the test); the row still must not see it.
-      chip.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
-      expect(rowClick).not.toHaveBeenCalled();
+      expect(row(el, 'Zoë').querySelector('a.trade-chip')!.parentElement!.closest('a')).toBeNull();
       expect(text(el.querySelectorAll('.friends-tab')[1].querySelector('.tab-count'))).toBe('1');
     });
   });

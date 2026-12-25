@@ -3,7 +3,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { DeckListQuery } from '../../shared/deck/deck-list';
+import { DeckListQuery } from './deck-list';
 import { DeckFiltersDialog, DeckFiltersDialogData } from './deck-filters-dialog';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -53,6 +53,13 @@ describe('DeckFiltersDialog (phone, OWN-105 (a))', () => {
       return Array.from(c.querySelectorAll(':scope > span')).map(text).join(' '); // the label and the count are flex items
     };
     expect(labels.map(visible)).toEqual(['All 3', 'Ready to build 1', 'Partly available 1', 'None available 1']);
+  });
+
+  it('FRND-058 (d) (H-1881): without a source (a friend\'s decks) there is no Source group; by default there is', () => {
+    const legends = (el: HTMLElement) => Array.from(el.querySelectorAll('legend')).map(text);
+    expect(legends(render().el)).toEqual(['Ownership', 'Lock', 'Legality', 'Source']);
+    TestBed.resetTestingModule();
+    expect(legends(render({ showSource: false }).el)).toEqual(['Ownership', 'Lock', 'Legality']);
   });
 
   it('H-468 (7): the counts follow the draft (choosing Lock "Locked" recounts before Show)', () => {

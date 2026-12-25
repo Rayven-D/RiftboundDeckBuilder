@@ -1,10 +1,16 @@
 <!-- SPEC-019 TRADE-018, 099, 112…115 (H-834). Layout: Brief H-830 §7.5, §7.7; strings: the spec. -->
-<header class="page-header">
-  @if (shown() !== null) {
+@if (notFound()) {
+  <!-- T15 (H-1423), H-1887: a trade that can't be read: the framed block's heading is the page's one h1. -->
+  <header class="page-header guard">
     <app-back-link to="/friends/trades" [label]="text.trades" />
-  }
+  </header>
+  <app-empty-state [heading]="heading()" [headingLevel]="1">
+    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
+  </app-empty-state>
+} @else {
+<header class="page-header">
+  <app-back-link to="/friends/trades" [label]="text.trades" />
   <div class="page-title-row">
-    <!-- T15 (H-1423): a trade that can't be read: the h1 is "Trade not found" (no "Trades" h1, no message). -->
     <h1 tabindex="-1">{{ heading() }}</h1>
   </div>
   @if (shown(); as t) {
@@ -34,35 +40,39 @@
   <app-empty-state [message]="friendsText.noUsername">
     <button matButton="filled" type="button" aria-haspopup="dialog" (click)="addUsername($event)">{{ friendsText.addUsername }}</button>
   </app-empty-state>
-} @else if (shown() === undefined) {
-  <p class="loading" role="status">Loading…</p>
-} @else if (shown() === null) {
-  <div class="guard-actions">
-    <a class="button button--outlined" routerLink="/friends/trades">{{ text.backToTrades }}</a>
-  </div>
+} @else if (!shown()) {
+  <!-- H-1882: the server hasn't answered yet. -->
+  @if (!sync.online()) {
+    <app-empty-state class="offline-block" role="status" [heading]="friendsText.offline" />
+  } @else if (failedBanner()) {
+    <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed">
+      <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
+    </app-banner>
+  } @else {
+    <p class="loading" role="status">Loading…</p>
+  }
 } @else {
   @if (change(); as c) {
-    <div class="live-alert" role="status">
-      <p><app-icon name="warning" />{{ c.text }}</p>
+    <!-- TRADE-115: a counter-offer waits for Show it; a trade the friend closed already shows as closed (H-1890). -->
+    <app-banner class="live-alert" kind="warning" role="status" [text]="c.text">
       @if (c.showIt) {
         <button matButton="outlined" type="button" class="show-it" (click)="showIt()">{{ text.showIt }}</button>
+      } @else {
+        <a class="button button--outlined back-to-trades" routerLink="/friends/trades">{{ text.backToTrades }}</a>
       }
-    </div>
+    </app-banner>
   }
   @if (alert(); as a) {
     <!-- TRADE-099: the inline alert at the top of the trade; focus moves to it. -->
-    <div class="alert" role="alert" tabindex="-1">
-      <p><app-icon name="warning" />{{ a.text }}</p>
+    <app-banner class="alert" kind="warning" role="alert" tabindex="-1" [text]="a.text">
       @if (a.actions) {
-        <span class="alert-actions">
-          <button matButton="outlined" type="button" class="alert-counter" (click)="counter(true)">{{ text.counter }}</button>
-          <button matButton="outlined" type="button" class="alert-decline danger-text" (click)="declineFromAlert()">{{ text.decline }}</button>
-        </span>
+        <button matButton="outlined" type="button" class="alert-counter" (click)="counter(true)">{{ text.counter }}</button>
+        <button matButton="outlined" type="button" class="alert-decline danger-text" (click)="declineFromAlert()">{{ text.decline }}</button>
       }
-    </div>
+    </app-banner>
   }
   @if (!sync.online() && pending()) {
-    <p class="offline-line" role="status"><app-icon name="warning" />{{ text.offline }}</p>
+    <app-banner class="offline-line" kind="warning" role="status" [text]="text.offline" />
   }
 
   <div class="columns">
@@ -73,7 +83,7 @@
       @if (empty() === 'sending') {
         <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
-        <ng-container *ngTemplateOutlet="readLines; context: { lines: giveLines() }" />
+        <ng-container *ngTemplateOutlet="readLines; context: { side: 'give', lines: giveLines() }" />
       }
       @if (taken(); as tk) {
         <!-- TRADE-114 (my own places only); H-913: under the Sending lines, as the inbox line sits under Receiving.
@@ -88,7 +98,7 @@
       @if (empty() === 'receiving') {
         <p class="nothing-line"><app-icon name="redeem" />{{ text.nothing }}</p>
       } @else {
-        <ng-container *ngTemplateOutlet="readLines; context: { lines: getLines() }" />
+        <ng-container *ngTemplateOutlet="readLines; context: { side: 'get', lines: getLines() }" />
       }
       @if (receipt()?.received?.length) {
         <!-- TRADE-114 / H-913: where my copies went, under the Receiving lines, as a link to Card Inbox. -->
@@ -99,7 +109,7 @@
     </section>
   </div>
 
-  @if (awaitingMe() || proposerMe()) {
+  @if (hasBar()) {
     <div class="trade-bar">
       <div class="bar-row">
         <!-- H-912: the totals from the viewer's side; the status is in the meta line only. FRND-C13 (H-1423): no
@@ -169,19 +179,34 @@
       </ol>
     </section>
   }
+  <!-- PRICE-090: a line's card details show a price. -->
+  <app-price-attribution class="price-attribution" />
+}
 }
 
-<ng-template #readLines let-lines="lines">
+<ng-template #readLines let-side="side" let-lines="lines">
   <ul class="lines">
-    @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey) {
+    @for (l of lines; track l.line.cardKey + '|' + l.line.copyKey; let i = $index) {
+      @let facts = side + '-facts-' + i;
       <li class="line" [class.short]="l.short">
-        <app-card-art class="art" [name]="l.name" state="full" [fill]="1" [imageUrl]="l.thumb" />
-        <span class="info">
-          <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
-          <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line; TRADE-020:
-               "Stand-in picture" right after the printing. -->
-          <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.available) {<span class="visually-hidden sr-zero">, </span>}</span>@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.available; as av) {<span>{{ av }}</span>}</span>
-        </span>
+        <!-- TRADE-021: picture and name open the read-only details; the count and the controls stay outside. -->
+        <button
+          type="button"
+          class="line-open"
+          aria-haspopup="dialog"
+          [attr.data-line]="lineId(l.side, l.line)"
+          [attr.aria-label]="l.name + ', ' + l.printing"
+          [attr.aria-describedby]="l.standIn || l.available ? facts : null"
+          (click)="openDetails(l)"
+        >
+          <app-card-thumb class="art" [name]="l.name" [imageUrl]="l.thumb" [landscape]="l.landscape" />
+          <span class="info">
+            <span class="name">@if (l.short) {<app-icon name="warning" class="short-icon" />}{{ l.name }}</span>
+            <!-- H-1212 (idea B B4): the printing and the availability as separate items of the meta line; TRADE-020:
+                 "Stand-in picture" right after the printing. The button's name has the printing, its description the rest. -->
+            <span class="meta fact-row"><span>{{ l.printing }}@if (l.standIn || l.available) {<span class="visually-hidden sr-zero">, </span>}</span><span class="facts" [id]="facts">@if (l.standIn) {<span class="stand-in">{{ standInText }}@if (l.available) {<span class="visually-hidden sr-zero">, </span>}</span>}@if (l.available; as av) {<span>{{ av }}</span>}</span></span>
+          </span>
+        </button>
         <span class="read-count">× {{ l.line.count }}</span>
       </li>
     }

@@ -1,12 +1,12 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.3.0
+version: 0.3.1
 status: draft
 depends_on: [SPEC-010]
 pins: "SPEC-010 0.48.0"
-updated: 2026-12-14
-board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507
+updated: 2026-12-25
+board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507, H-1893
 research: []
 ---
 # SPEC-012: Changelog ("What's new")
@@ -42,7 +42,7 @@ Give players one short, readable list of what changed in each release. It is als
 | ID | Level | Requirement | Source |
 |---|---|---|---|
 | LOG-010 | MUST | **Footer link.** A text link `What's new` in the site footer on every page, signed in or out, placed **after** the `Privacy notice` link (SYNC-104 e) in the same footer row as the legal line above 40rem (v0.1.2: the theme switch is no longer in the footer, SPEC-010 SYNC-158). Opens `/changelog` in the **same tab**. | RJ 2026-11-25; SYNC-104 e, SYNC-158 |
-| LOG-011 | MUST | **Account menu item.** A menu item `What's new` placed **after `Privacy notice` and before `Sign out`**, in the same divider group as Privacy notice (the divider before Sign out stays; the menu keeps exactly 3 dividers, SYNC-151). **v0.1.4 (H-829, H-843):** "exactly 3 dividers" holds above 40rem; at 40rem and below a signed-in user with a username also has **Friends** in its own group right after the sync status, so the phone menu has 4 dividers ([[Accounts and Sync]] 0.27 SYNC-151, [[Friends and Visibility]] FRND-002 (b)); What's new keeps its place after Privacy notice in both. It navigates to `/changelog` in the same tab and closes the menu. Stays enabled offline and during an unfinished deletion (it needs no network). | SYNC-151, SYNC-104 d |
+| LOG-011 | MUST | **Account menu item.** A menu item `What's new` placed **after `Privacy notice` and before `Sign out`**, in the same divider group as Privacy notice (the divider before Sign out stays; the menu keeps exactly 3 dividers, SYNC-151). **v0.3.1 (H-1893):** "exactly 3 dividers" holds at every width; the phone menu no longer has a Friends group ([[Accounts and Sync]] SYNC-151, SYNC-191). It navigates to `/changelog` in the same tab and closes the menu. Stays enabled offline and during an unfinished deletion (it needs no network). | SYNC-151, SYNC-104 d |
 | LOG-012 | MUST | Both links are real anchors with the exact text `What's new` (no icon-only link), keyboard reachable. They are not added to the main navigation (the desktop left sidebar since [[Accounts and Sync]] 0.26, before that the header tabs), the phone tab bar or the sign-in dialog. | SYNC-104 g |
 | LOG-013 | SHOULD | **Merge note for the builder.** H-180 (Privacy notice, SYNC-104) adds its links in the same two places. Whichever build lands second only adds its own link next to the other one; the final order is footer: Privacy notice, What's new; menu: Account Information, Privacy notice, What's new, Sign out (v0.1.2: no Theme item, SPEC-010 SYNC-151 item 6). | board H-180 |
 
@@ -131,7 +131,7 @@ Example first file content: `[ { "version": "0.0.1", "date": null, "title": "Acc
    **Given** a signed-out visitor with empty browser storage **When** they open `/changelog` directly **Then** the tab title is `What's new | Rift Builder`, the one `<h1>` reads `What's new`, no intro line shows (v0.2.0, H-1420), no sign-in panel appears, no request goes to Firebase or any host other than the app's own, and no cookie or storage key is added. **Given** instead RJ is signed in, or the browser is offline after the app loaded **When** he opens `/changelog` **Then** the same page shows. **Given** `/changelogs` **Then** the app goes to Home.
 2. **Footer link** (LOG-010, LOG-012)
    **Given** any page, signed in or out, desktop and phone **When** RJ scrolls to the footer **Then** `Privacy notice` and then `What's new` links show in the same footer row as the Riot legal line above 40rem (once H-180 is built; before that, `What's new` alone), with no theme control in the footer (v0.1.2), the Riot legal line is unchanged, and choosing `What's new` opens `/changelog` in the same tab.
-3. **Account menu item** (LOG-011) *(v0.1.4, H-829: the list and "exactly 3 dividers" below hold above 40rem; at 40rem and below the menu also has **Friends** in its own group after the sync status and exactly 4 dividers, [[Accounts and Sync]] AC 72, [[Friends and Visibility]] AC 7; old text kept)*
+3. **Account menu item** (LOG-011) *(v0.3.1, H-1893: the list and "exactly 3 dividers" below hold at every width; there is no Friends item, [[Accounts and Sync]] AC 72)*
    **Given** signed in as `uA` **When** RJ opens the account menu **Then** the items run: username, the email (no "Signed in as ", [[Accounts and Sync]] 0.44), sync status, Sync now, Account Information, Privacy notice, **What's new**, Sign out (v0.1.2: no Theme item), with exactly 3 dividers; **When** he chooses `What's new` **Then** `/changelog` opens in the same tab and the menu closes. **Given** offline, or an unfinished deletion **Then** the item is still there and enabled.
 4. **Entry layout and dates** (LOG-020, LOG-021, LOG-070)
    **Given** the test data `[ {version "0.0.3", date "2026-12-04", title "Faster Collection", bullets ["Pages open faster."]}, {version "0.0.2", date "2026-11-28", ...} ]` **When** the page renders **Then** 0.0.3 comes first, its `<h2>` is `Faster Collection`, its meta line reads only `December 4, 2026` (v0.2.0, H-1420: no version, no `·`) inside `<time datetime="2026-12-04">`, and its bullets are a `<ul>`. **Given** `date` `null` **Then** the entry shows `Coming soon` and no `<time>` element.
@@ -238,8 +238,8 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 25. **Nothing else, and tests (LOG-093, LOG-094).** Defaults: (a) the dialog adds no browser storage key, cookie, analytics or request beyond the one account `update()` (LOG-093); alternative: a device key (question 8); (b) the tests are unit tests for the decision, e2e tests for ACs 14 to 24 by AC number, the rules test of SPEC-010 AC 129, and the emulator e2e when the sign-in path is touched (LOG-094); alternative: fewer e2e tests, with the unit tests covering the rest.
 
 ## Changelog
+- 0.3.1 (H-1893, 2026-12-25; follows [[Accounts and Sync]] 0.46): LOG-011 and AC 3, the account menu has 3 dividers at every width, with no Friends group on phones. Builder: H-1893.
 - 0.3.0 (H-1506, 2026-12-14; new feature, so a minor bump; RJ, chat, 2026-12-14, verbatim in section H): new section H, the What's new dialog, LOG-080 to LOG-094; Definitions gain newest dated release, last seen release and older; LOG-003 notes the dialog is a separate surface and the page rule stays; Out of scope no longer excludes this pop-up; ACs 14 to 24; Open questions 8 to 25 (all *default, proposed* beyond RJ's words). Pin [[Accounts and Sync]] 0.39.0 (SYNC-188 is new there; AC 3's pin moves from 0.38.3). Builder: H-1507. **Amended in place 2026-12-14, no version bump and no pin change (0.3.0 and SPEC-010 0.39.0 are unmerged; this overrides "version bump, pins" in the rows):** H-1580: the dialog opens on any page, `/changelog` included, for a signed-in user; LOG-003, LOG-084 ("Any route"), LOG-093 agree; AC 24; Open question 17. H-1581: every *default, proposed* clause of LOG-080 to LOG-093 named in Open questions 17 to 25; Source cells point to them; [[Accounts and Sync]] Open question 37 gains SYNC-188 (a) to (g). H-1508: AC 22's Givens are the reachable cases; LOG-084 (d) says which dialogs can be due with it.
 - 0.2.1 (2026-12-14, ID fix only): the 0.1.10 requirement "What `0.0.6` leaves out" is now LOG-073; LOG-060 was already the sign-in release rule (RJ, chat, 2026-12-14: "Keep both"). AC 13 and the 0.1.10 line below follow.
-- 0.2.0 (H-1420, 2026-12-13; copy and layout, so a minor bump; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"): LOG-020 and LOG-070 meta line is the date only, no version and no `·` (*default, proposed*, operator's call); LOG-023 intro line removed; LOG-072 rule at 390; ACs 1, 3, 4, 6, 11, 12 follow; Open question 6 (open for RJ, the operator's default applied). The LOG-020 and LOG-023 Source cells carry the same labels (H-1434). Labels (H-1435, no new bump): LOG-072's rule at 390, changelog page only, is *default, proposed* (operator, H-1420), new Open question 7; the Summary and Open question 6 say H13 offered "`0.0.5 · December 13, 2026`, or date only" and the operator took date only. Entries of released versions are not rewritten (H-1430). Pin [[Accounts and Sync]] 0.38.1 (0.37.0 on the H-1420 branch). Merged after dev's 0.1.10: AC 13 (entry `0.0.6`) follows the date-only meta line. Builder: H-1420.
 
 History: [[Changelog changelog]]

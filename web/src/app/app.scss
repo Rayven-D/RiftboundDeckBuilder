@@ -495,7 +495,10 @@
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
-    display: block;
+    display: grid;
+    /* SYNC-191 (b, c, d): the four tabs, then the account, five equal widths. The account's part gets wider only when its
+       own label needs it (large text), never for a username (account-menu.ts). */
+    grid-template-columns: minmax(0, 4fr) minmax(min-content, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     border-top: var(--tabbar-border) solid var(--color-border);
     background: color-mix(in srgb, var(--color-sidebar) 94%, transparent);
@@ -506,11 +509,48 @@
       /* Round 6 (RM-07): the icons and labels are their own layer, above the sliding pill. */
       view-transition-name: tab-items;
       display: grid;
-      /* SYNC-150 (g, h) / WISH-001: Decks, Collection, Wishlist, then the account. */
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      /* SYNC-191 (d): equal tabs, none narrower than its label; what doesn't fit scrolls. */
+      grid-template-columns: repeat(4, minmax(max-content, 1fr));
       margin: 0;
       padding: 0;
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
       list-style: none;
+
+      /* SYNC-191 (f): a soft edge on each side that has more tabs. The width is TAB_FADE in app.ts. */
+      --tab-fade: 20px;
+      --fade-before: 0px;
+      --fade-after: 0px;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      &.more-before {
+        --fade-before: var(--tab-fade);
+      }
+
+      &.more-after {
+        --fade-after: var(--tab-fade);
+      }
+
+      &.more-before,
+      &.more-after {
+        mask-image: linear-gradient(
+          to right,
+          transparent,
+          #000 var(--fade-before),
+          #000 calc(100% - var(--fade-after)),
+          transparent
+        );
+      }
+    }
+
+    .tab-account {
+      display: grid;
+      min-width: 3.5rem;
+      border-left: 1px solid var(--color-border);
     }
 
     a {
@@ -547,13 +587,18 @@
 
         .tab-indicator {
           opacity: 1;
-          view-transition-name: tab-indicator;
         }
       }
 
       &:focus-visible {
         outline-offset: -4px;
       }
+    }
+
+    /* The pill slides only while every tab is in view. In a scrolled bar it stays part of the tabs' own picture: on its own
+       layer it would not be clipped with them and could cross the account tab. */
+    ul:not(.more-before):not(.more-after) a.active .tab-indicator {
+      view-transition-name: tab-indicator;
     }
   }
 
@@ -575,13 +620,18 @@
     transform: scale(0.94);
   }
 
+  /* FRND-003 (b): the badge on the Friends icon's top-right corner, ringed in the bar colour. */
+  .tab-badge {
+    position: absolute;
+    top: -6px;
+    left: calc(50% + 6px);
+    display: inline-flex;
+  }
+
   .tab-label {
-    max-width: 100%;
-    overflow: hidden;
     font-size: var(--font-size-xs);
     font-weight: 600;
     line-height: 1.2;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 }

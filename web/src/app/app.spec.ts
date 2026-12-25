@@ -92,7 +92,7 @@ describe('App', () => {
     await router.navigateByUrl('/decks');
     await fixture.whenStable();
     const idle = glyphs();
-    expect(idle.length).toBeGreaterThanOrEqual(7);
+    expect(idle.length).toBeGreaterThanOrEqual(8);
     await router.navigateByUrl('/wishlist');
     await fixture.whenStable();
     expect(el.querySelector('.site-nav a[href="/wishlist"]')!.getAttribute('aria-current')).toBe('page');
@@ -127,11 +127,27 @@ describe('App', () => {
     expect(friends().querySelector('.attention-badge')).toBeNull();
   });
 
-  it('FRND-002 (b) Friends is not a phone tab: the bottom bar keeps its four links and the account column', async () => {
+  it('SYNC-191 (h) / FRND-003 / AC 7 the phone Friends tab carries the red badge on its icon and the name "Friends, 3 waiting for you"; no other tab has one, none at 0', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
-    expect(bar.querySelector('a[href="/friends"]')).toBeNull();
+    const friends = bar.querySelector('a[href="/friends"]')!;
+    expect(bar.querySelector('.attention-badge')).toBeNull();
+    expect(friends.textContent?.trim()).toBe('Friends');
+    const badge = TestBed.inject(FriendsBadge);
+    badge.active.set(true);
+    badge.requests.set(2);
+    badge.trades.set(1);
+    await fixture.whenStable();
+    expect(bar.querySelectorAll('.attention-badge')).toHaveLength(1);
+    expect(friends.querySelector('.tab-icon .attention-badge')?.textContent?.trim()).toBe('3');
+    expect(friends.querySelector('.tab-badge > app-attention-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(friends.querySelector('.tab-label')?.textContent?.trim()).toBe('Friends, 3 waiting for you');
+    expect(friends.querySelector('.tab-label > .visually-hidden.sr-zero')?.textContent).toBe(', 3 waiting for you');
+    badge.active.set(false);
+    await fixture.whenStable();
+    expect(bar.querySelector('.attention-badge')).toBeNull();
+    expect(friends.textContent?.trim()).toBe('Friends');
   });
 
   it('SYNC-150 / AC 71 the header has no Import button: the account control (deferred) is the only item after the tabs', async () => {
@@ -340,29 +356,32 @@ describe('App phone tab bar', () => {
     }).compileComponents();
   });
 
-  it('SYNC-150 (h) / AC 71 / AC 81 / WISH-001 AC 1 the links are exactly Decks, Collection, Wishlist (no Import tab, no Events/Tournaments, v0.33), each with an icon and a label, then the account column', async () => {
+  it('SYNC-191 (a, b) / AC 71 / AC 81 / AC 140 / WISH-001 AC 1 the links are exactly Decks, Collection, Wishlist, Friends, each with an icon and a label; the account follows outside the scrolling list', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
     expect(bar.getAttribute('aria-label')).toBe('Main');
-    const links = Array.from(bar.querySelectorAll('a'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/decks', '/collection', '/wishlist']);
+    const links = Array.from(bar.querySelectorAll('ul > li > a'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/decks', '/collection', '/wishlist', '/friends']);
     expect(links.map((a) => a.querySelector('.tab-label')?.textContent?.trim())).toEqual([
       'Decks',
       'Collection',
       'Wishlist',
+      'Friends',
     ]);
     for (const a of links) expect(a.querySelector('app-icon')).not.toBeNull();
-    // SYNC-150 (g, h): the fourth column, after Wishlist, is the account (filled by the deferred account menu)
-    const items = Array.from(bar.querySelectorAll(':scope > ul > li'));
-    expect(items).toHaveLength(4);
-    expect(items[3].classList).toContain('tab-account');
-    expect(items[3].querySelector('a')).toBeNull();
+    expect(bar.querySelectorAll('li')).toHaveLength(4);
+    // SYNC-150 (g): last in the bar, a part of its own (filled by the deferred account menu)
+    const account = bar.lastElementChild!;
+    expect(account.classList).toContain('tab-account');
+    expect(account.closest('ul')).toBeNull();
+    expect(account.querySelector('a')).toBeNull();
   });
 
-  it('SYNC-150 (g, h) / AC 81 / WISH-001 four equal columns at phone width; the column is reserved before the account code loads', () => {
+  it('SYNC-191 (b, c, d, j) / AC 81 four tabs to one account part, no tab narrower than its label; the account place is reserved before its code loads', () => {
     const scss = readFileSync(resolve(process.cwd(), 'src/app/app.scss'), 'utf8');
-    expect(scss).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));');
+    expect(scss).toContain('grid-template-columns: minmax(0, 4fr) minmax(min-content, 1fr);');
+    expect(scss).toContain('grid-template-columns: repeat(4, minmax(max-content, 1fr));');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [App],
@@ -397,6 +416,93 @@ describe('App phone tab bar', () => {
     await router.navigateByUrl('/');
     await fixture.whenStable();
     expect(current()).toEqual([]);
+  });
+});
+
+/** jsdom has no layout: 4 tabs of 100 px in a 200 px wide list, so the list scrolls by up to 200 px. */
+describe('SYNC-191 (e, f) / AC 142 the phone bar keeps the right tab in view', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter(['decks', 'collection', 'wishlist', 'friends', 'friends/trades', 'friends/:uid/decks'].map((path) => ({ path, component: StubPage }))), NO_FIREBASE],
+    }).compileComponents();
+  });
+
+  async function setup(tabWidth = 100) {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('nav.tab-bar ul')!;
+    const tabs = Array.from(list.querySelectorAll<HTMLElement>('a'));
+    const total = tabWidth * tabs.length;
+    let left = 0;
+    Object.defineProperties(list, {
+      clientWidth: { value: 200 },
+      scrollWidth: { value: Math.max(200, total) },
+      scrollLeft: { get: () => left, set: (v: number) => (left = Math.min(Math.max(0, v), Math.max(0, total - 200))) },
+    });
+    list.getBoundingClientRect = () => ({ left: 0, right: 200 }) as DOMRect;
+    tabs.forEach((tab, i) => (tab.getBoundingClientRect = () => ({ left: i * tabWidth - left, right: (i + 1) * tabWidth - left }) as DOMRect));
+    const go = async (url: string) => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      await fixture.whenStable();
+    };
+    /** The sides with a soft edge. */
+    const edges = () => ['more-before', 'more-after'].filter((c) => list.classList.contains(c));
+    return { fixture, list, tabs, go, edges };
+  }
+
+  it('SYNC-191 (e) opening a page scrolls its tab into view, clear of the soft edge; the soft edges follow', async () => {
+    const { list, go, edges } = await setup();
+    await go('/decks');
+    expect(list.scrollLeft).toBe(0);
+    expect(edges()).toEqual(['more-after']);
+    await go('/collection');
+    expect(list.scrollLeft).toBe(20);
+    expect(edges()).toEqual(['more-before', 'more-after']);
+    await go('/friends');
+    expect(list.scrollLeft).toBe(200);
+    expect(edges()).toEqual(['more-before']);
+    await go('/decks');
+    expect(list.scrollLeft).toBe(0);
+  });
+
+  it('SYNC-191 (g) / FRND-002 (b) / AC 7 / AC 142 on every page under /friends the Friends tab, and only it, has the active look and aria-current="page", and is in view', async () => {
+    const { fixture, list, go } = await setup();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tab-bar')!;
+    for (const url of ['/friends', '/friends/trades', '/friends/uB/decks']) {
+      await go('/decks');
+      await go(url);
+      const current = Array.from(bar.querySelectorAll('[aria-current="page"]'));
+      expect(current.map((a) => a.getAttribute('href'))).toEqual(['/friends']);
+      expect(current[0].classList).toContain('active');
+      expect(list.scrollLeft).toBe(200);
+    }
+  });
+
+  it('SYNC-191 (e) a tab with keyboard focus scrolls into view; a pressed one does not move', async () => {
+    const { list, tabs, go } = await setup();
+    await go('/decks');
+    let keyboard = false;
+    Object.defineProperty(tabs[2], 'matches', { value: () => keyboard }); // :focus-visible
+    tabs[2].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(list.scrollLeft).toBe(0);
+    keyboard = true;
+    tabs[2].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(list.scrollLeft).toBe(120);
+  });
+
+  it('SYNC-191 (f) scrolling by hand updates the soft edges; there is none when all tabs fit', async () => {
+    const { fixture, list, go, edges } = await setup();
+    await go('/decks');
+    list.scrollLeft = 200;
+    list.dispatchEvent(new Event('scroll'));
+    await fixture.whenStable();
+    expect(edges()).toEqual(['more-before']);
+
+    const fits = await setup(50);
+    await fits.go('/friends');
+    expect(fits.edges()).toEqual([]);
+    expect(fits.list.scrollLeft).toBe(0);
   });
 });
 

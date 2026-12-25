@@ -378,7 +378,7 @@ From [[ADR-0012 Cloud Functions and Friends]] (accepted, RJ 2026-12-04), [[Accou
 available."), so Decision 1 below is superseded. Every field shape, cap and rule below is **default, proposed** unless it
 quotes RJ; the sizes are **estimates** by the item rules of "Bytes per item", not measured.
 
-**Who writes what.** Clients write only `users/{uid}/state/sharing`. Everything else in this section is written by callable
+**Who writes what.** Clients write only `users/{uid}/state/sharing` and `users/{uid}/profile/cards` (H-1892). Everything else in this section is written by callable
 Cloud Functions with the Admin SDK, which bypasses security rules ("The server client libraries bypass all Cloud Firestore
 Security Rules", firebase.google.com/docs/firestore/security/get-started, read 2026-12-04), so the functions check the
 caller themselves and the rules below are only what **clients** may do. Reads and writes made by functions are assumed to be
@@ -391,6 +391,7 @@ usernames/{normalizedName}            the uniqueness index        1 per claimed 
 friendRequests/{fromUid}_{toUid}      a pending friend request    1 per pending request   functions only
 users/{uid}/friends/{friendUid}       one friendship edge         1 per friend, per side  functions only
 users/{uid}/state/sharing             hide settings               1 per user              owner's client
+users/{uid}/profile/cards             0 to 3 displayed cards      at most 1 per user      owner's client
 trades/{tradeId}                      a trade                     see [[Trades]]          functions only
 prices/tcgplayer                      TCGplayer prices            1 for the whole app     `syncTcgPrices` only; public get
 ```
@@ -470,6 +471,11 @@ purges with `deleteField()` after 30 days. Rules sit in their own `// ---- H-833
 of n cards is one `update()` with n FieldPaths. Code and types: [[API Contracts]] "Hide from friends and Collection Select
 mode".
 
+### `users/{uid}/profile/cards` (SPEC-010 SYNC-192; H-1892)
+`{ schemaVersion: 1, updatedAt, syncedAt, cards: [{ cardKey, printingId }] }`, 0 to 3 cards. Not a state document: read once per
+visit to the Friends page, written once per Save, never pulled by the sync. Rules check exact keys, types and lengths (200 and
+40) in each of the three places. Only `deleteSocialData` deletes it.
+
 ### `trades/{tradeId}`
 Owned by [[Trades]] (SPEC-019, written in parallel, H-835): shape, rules (readable by the two parties, written only by
 functions) and the **composite index** for the "trades awaiting me" listener are specified there and go in
@@ -481,8 +487,9 @@ the single-field `syncedAt` range query (TRADE-105, TRADE-161: no composite inde
 
 ### Cost of the friend view (SPEC-018 FRND-066)
 `getFriendView` reads, per call: the caller's friend edge (1), the friend's account document (1), the friend's
-`state/collection`, `state/folders`, `state/locks`, `state/wishlist`, `state/sharing` (5) and the friend's live decks (one
-query: at least 1, else 1 per deck), so **about 7 + max(1, N) reads** for a friend with N decks (realistic 17, heavy 107). It
+`state/collection`, `state/folders`, `state/locks`, `state/wishlist`, `state/sharing` (5), the displayed cards (1, H-1892) and the
+friend's live decks (one query: at least 1, else 1 per deck), so **about 8 + max(1, N) reads** for a friend with N decks
+(realistic 18, heavy 108). It
 writes nothing. The viewer's client caches the result in memory for the session (FRND-068). Outbound data is the reduced
 view: no deck `history`, notes or tags, so a heavy friend is roughly the collection (≈ 177 KB) + folders (≈ 300 KB) + decks
 without history (≈ 100 × 3.7 KB) ≈ 850 KB, a realistic one ≈ 100 KB (estimates).
