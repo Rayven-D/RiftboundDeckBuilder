@@ -41,6 +41,11 @@ put it next to the code that uses it, and note the choice in your summary.
   Before you report, list every MUST ID and AC the item covers, grep the tests for each, and write a
   test for every clause still missing one, including its error, removal and double-press branches;
   a test title that names an AC must assert what the AC says (RJ 2026-12-06, H-863).
+  When a spec bump adds an AC for work you already built, rename the tests that cover it so their
+  titles name the new AC, on the same branch, before validation (RJ 2026-12-25, H-1717).
+- **Hidden text:** when you add or move hidden text or separators, read the computed accessible name in
+  Chrome (Playwright `ariaSnapshot`) at 1440 and 390, and check no element moved; jsdom text checks are
+  not enough (RJ 2026-12-25, H-1224).
 - **Card data pipeline:** ingest from the Riot API (`riftbound-content-v1`) with `RIOT_API_KEY`
   from `.env` (server-side only, never logged or sent to the client). Snapshot into `data/` so
   development doesn't need a live key. Normalize to the spec's data model, and handle images
