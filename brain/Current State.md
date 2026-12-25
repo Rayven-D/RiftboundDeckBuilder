@@ -58,7 +58,6 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 
 ## Waiting on RJ
 - **In `dev` since 2026-12-25, to try on staging:** the Collection price sorts and price slider ([[My Collection]] Open question 33), Test draw ([[Test Draw]] Open question 2). On your phone: tap the slider's track, then drag the handle at once.
-- **Board run 2026-12-25:** H-1460 needs your choice: on a phone, may a short message cover the top bar for a few seconds instead of the buttons under it?
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.

@@ -1,5 +1,5 @@
 /**
- * SYNC-161 (i) (H-1460; RJ 2026-12-25), ACs 137 to 139: on phones (40rem and below) a notice opens over the app's top
+ * SPEC-010 SYNC-161 (i) (H-1460; RJ 2026-12-25), ACs 137 to 139: on phones (40rem and below) a notice opens over the app's top
  * bar while no dialog is open, and keeps its place under the header while one is; above 40rem nothing changed.
  * Real card snapshot, signed-in look, Firebase blocked. The specs' example card Ion Arc is not in the snapshot, so
  * Fury Rune stands in for it. The blocked Firebase raises "Couldn't sync." once per load: that is the notice that stays
