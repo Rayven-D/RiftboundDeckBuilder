@@ -206,6 +206,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
           hash = (Math.imul(hash, 1103515245) + 12345) >>> 0;
           if (hash & 0x10000) ctx.fillRect(w * (0.2 + (i % 4) * 0.15), h * (0.08 + Math.floor(i / 4) * 0.09), w * 0.15, h * 0.09);
         }
+        // H-1900: art at the far end too. Turned right, that end lies where the sharpness check looks (SCAN-029, the upright code
+        // band), and a dark card was blank there, so nothing was read. Real Battlefields score 3000 and more there (15 is needed).
+        if (c.light && c.turn) ctx.fillRect(w * 0.84, h * 0.4, w * 0.1, h * 0.3);
         ctx.fillStyle = ink;
       }
       const lines = c.name ?? [];
