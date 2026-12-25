@@ -327,9 +327,11 @@ for (const [label, size, scheme] of [
         await expect(panel).toBeVisible();
         // The CDK's transparent backdrop is `visibility: hidden` for its first frame; a press then reaches the page.
         await expect(page.locator('.cdk-overlay-backdrop-showing')).toHaveCount(1);
+        // Brief H-1733: an outside press only closes the panel. (5, 5) is over the sidebar's link to Home.
         await page.mouse.click(5, 5);
         await expect(panel).toHaveCount(0);
         await expect(button).toBeFocused();
+        await expect(page).toHaveURL(/\/collection\?priceMin=1&priceMax=5&noPrice=1$/);
         expect(real(errors)).toEqual([]);
       });
     } else {
