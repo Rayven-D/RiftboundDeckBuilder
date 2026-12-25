@@ -59,6 +59,8 @@ Then, relayed, verbatim: "Actually you should be able to find the svgs here http
 On tokens: "Tokens just use whatever it's main line card is (token unit uses unit icon, token gear uses gear icon)".
 On card text: "Also, there's the tap icon as well. If a card has tap or keywords or any icon in its description replace it with our
 icons here. I know some runes are repsented as [C] there should be others too".
+Asked which runes the filters and card details should use: "The simple ones" (the wiki's drawings).
+On the tags: "and make sure the texts on the keywords are white, even in dark mode. they should still be readable".
 
 ## Are we allowed?
 Policy wording was read from the raw pages on 2026-12-24.
@@ -223,7 +225,7 @@ Jibber Jabber policy. **That is the wiki's statement; the stricter Riftbound pol
 app,** so nothing changes: local only, and release waits for Riot.
 
 - **The wiki's runes are simpler drawings than the round runes on Legend cards** (Mind has no dots, for example). They match the
-  small runes printed inside card text, checked by eye on one card per domain. Which drawing the filters use is open for RJ.
+  small runes printed inside card text, checked by eye on one card per domain. **RJ chose these, verbatim, for filters and card details: "The simple ones".**
 - **Card types:** SVGs were traced from the PNGs and overlap the card pixels by 92 to 96%. Battlefield is the exception: the
   wiki's banner is narrower than the card's, so the copy traced from the card is used.
 - **How cards print the tokens** (seen on eight cards): `[C]` is the card's own rune in its colour, without a disc; `[1]` is a filled circle
@@ -295,41 +297,28 @@ stays beside the icon. Tag colour is extra: the keyword is written in the tag. I
 ## Recommendation
 All *default, proposed* until RJ decides.
 1. **Keyword tags: do it.** CSS slanted shape, four colour groups in our own shades, the app's font, normal case. An
-   unknown keyword gets grey. Leave out the arrow end at first.
+   unknown keyword gets grey. Rules text gets the pointed end, because its `[>]` token stands for it.
 2. **Rune, type, Might and any-rune icons: exact SVG copies, released only after Riot says yes (RJ 2026-12-24).** A redrawn
    symbol is not an asset the API provides, so the policy as written doesn't cover it. If Riot says no, our own drawings
    are the fallback.
 
 **Question for Riot (ready to paste):**
 > Hello! Our registered app (Rift Builder, a free Riftbound deck builder) shows card images from riftbound-content-v1.
-> Players know the game by its symbols, so we would like to show the rune, card type, Might and Power symbols next to
+> Players know the game by its symbols, so we would like to show the rune, card type, Might, Power and exhaust symbols next to
 > their names in filters, card details and card text.
 >
-> 1. May we use SVG copies of these symbols, redrawn to match the ones on the card images, so they stay sharp at small
->    sizes? They would only label game terms, never our app or brand.
+> 1. May we use SVG copies of these symbols, matching the ones on the card images, so they stay sharp at small sizes? Our copies are based on the files
+>    on the League of Legends Wiki, and a few are redrawn from card images. They would only label game terms, never our app or brand.
 > 2. Or may we use the clean SVG symbol files that your own card gallery uses? If so, should we link to them or keep a copy?
 > 3. Or may we show them by displaying only that part of a card image the API gives us? We would load the same image
 >    address, hide the rest, and on some icons fade out the background around the symbol.
 >
 > If none of these is OK, is there an approved set of symbols we can use? Thank you!
 
-**Needs RJ**
-- Reverse two earlier choices: "Color swatches only" (RJ 2026-12-09, H-965) and the spec lines behind it that bar domain
-  symbols and look-alikes ([[Card Search and Filters]] SEARCH-054, SEARCH-056; [[Your Decks Ownership View]] OWN-136 (a)).
-  First answered "Draw our own rune icons too", then replaced the same day by the choice above.
-- ~~How to get Riot's icons.~~ Answered 2026-12-24: exact SVG copies, not released until Riot says yes. Still open: RJ's look at
-  the comparison page, and Riot's answer.
-- ~~Allow one small hand-kept list of keyword colours (item 1).~~ Answered 2026-12-24, see RJ's words.
+**Needs RJ:** see "Needs RJ" in [[Draft Card Symbols and Keyword Tags 2026-12-24]] and the questions in [[Brief H-1790 Keyword Tags]] and
+[[Brief H-1791 Card Symbols]]. Answered 2026-12-24: exact SVG copies, not released until Riot says yes; the simple runes; white tag text.
 
-**Rough board items (no IDs; the orchestrator files them)**
-| Owner | Item | Waits on |
-|---|---|---|
-| spec-writer | Keyword tags: shape, four groups, unknown keyword, forced colors ([[Keyword Explanations]], [[Design Direction]]) | — (answered) |
-| builder | Build the tags in the shared keyword list; measure contrast in both themes | the spec |
-| RJ | Judge the SVG comparison page; send Riot the question | — |
-| spec-writer | Rune, type, Might and any-rune icons in filters, card details and rules text ([[Card Search and Filters]], [[Keyword Explanations]] KW-058) | RJ's look at the comparison page |
-| builder | Build the icons | the spec; release waits for Riot's yes |
-| spec-writer, builder | Later: icons for the bracket tokens in rules text | after the above |
+**Board items:** H-1790 to H-1799, texts handed to the orchestrator 2026-12-24.
 
 ## Conflicts / uncertainties
 - "No external or unofficial materials" could be read to cover any non-Riot icon. The app already uses Material Symbols
