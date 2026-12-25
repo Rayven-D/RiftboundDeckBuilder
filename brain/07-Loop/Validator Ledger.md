@@ -863,3 +863,29 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1792 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
 | 2026-12-24 | H-1793 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
 | 2026-12-24 | H-1794 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1763 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1765 (part 1) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1769 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1772 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1764 | builder | opus, by opus | FAIL | try 1 | scope (scan browser tests not run) | — |
+| 2026-12-24 | H-1790 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1791 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1792 | builder | opus, by opus | FAIL | try 2 | spec-drift | L-002, L-003, L-020 |
+| 2026-12-24 | H-1793 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1794 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1800 | builder | opus, by opus | FAIL | try 1 | traceability, docs | L-003, L-011, L-014 |
+| 2026-12-24 | H-1503 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1504 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1771 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1505 | builder | opus, by opus | FAIL | try 1 | test-missing, docs | — |
+| 2026-12-24 | H-1505 | builder | opus, by opus | PASS | try 2 | — | L-036 |
+| 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 1 | test-fail (the condition: 5 runs on GitHub) | L-037 |
+| 2026-12-24 | H-1800 | builder | opus, by opus | FAIL | try 2 | traceability | L-003, L-020 |
+| 2026-12-24 | H-1801 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-24 | H-1802 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1792 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 2 | test-fail (the condition: 5 runs on GitHub) | — |
+| 2026-12-24 | H-1800 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-24 | H-1801 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-24 | H-1803 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1733 | builder | opus, by opus | PASS | try 3 | — | L-035 |

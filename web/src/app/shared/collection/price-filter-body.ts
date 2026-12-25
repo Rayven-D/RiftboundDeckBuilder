@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { Icon } from '../icon';
 import { type PriceRange, priceActive, rangeText } from './price-filter';
 import { PriceSlider } from './price-slider';
@@ -26,7 +26,7 @@ export const NO_RANGE_NOTE = 'Cards with no price info show until you set a rang
     </div>
     <div class="slider">
       @defer (on immediate) {
-        <app-price-slider [range]="range()" (live)="draft.set($event)" (rangeChange)="rangeChange.emit($event)" />
+        <app-price-slider [range]="current()" (live)="draft.set($event)" (rangeChange)="move($event)" />
       } @placeholder {
         <div class="slider-space"></div>
       }
@@ -35,17 +35,17 @@ export const NO_RANGE_NOTE = 'Cards with no price info show until you set a rang
       type="button"
       role="checkbox"
       class="toggle"
-      [class.toggle--on]="range().noPrice"
-      [attr.aria-checked]="range().noPrice"
+      [class.toggle--on]="current().noPrice"
+      [attr.aria-checked]="current().noPrice"
       (click)="toggle()"
     >
       @if (sheet()) {
-        @if (range().noPrice) {
+        @if (current().noPrice) {
           <app-icon name="check" />
         }
       } @else {
         <span class="box" aria-hidden="true">
-          @if (range().noPrice) {
+          @if (current().noPrice) {
             <app-icon name="check" />
           }
         </span>
@@ -154,14 +154,28 @@ export class PriceFilterBody {
   readonly sheet = input(false);
   readonly rangeChange = output<PriceRange>();
 
+  private readonly injector = inject(Injector);
+  /** The range with every change made here, also those the host hasn't handed back yet (see `PriceSlider`). */
+  protected readonly current = linkedSignal(() => this.range());
   /** The range while a handle is dragged: only the text follows it. */
   protected readonly draft = signal<PriceRange | null>(null);
-  protected readonly text = computed(() => rangeText(this.draft() ?? this.range()));
-  protected readonly active = computed(() => priceActive(this.range()));
+  protected readonly text = computed(() => rangeText(this.draft() ?? this.current()));
+  protected readonly active = computed(() => priceActive(this.current()));
   protected readonly toggleText = NO_PRICE_TOGGLE;
   protected readonly note = NO_RANGE_NOTE;
 
   protected toggle(): void {
-    this.rangeChange.emit({ ...this.range(), noPrice: !this.range().noPrice });
+    this.change({ ...this.current(), noPrice: !this.current().noPrice });
+  }
+
+  /** The slider moves the ends only; the toggle may have changed since it was last drawn. */
+  protected move(r: PriceRange): void {
+    this.change({ ...this.current(), min: r.min, max: r.max });
+  }
+
+  private change(r: PriceRange): void {
+    this.current.set(r);
+    this.rangeChange.emit(r);
+    afterNextRender(() => this.current.set(this.range()), { injector: this.injector });
   }
 }

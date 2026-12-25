@@ -1295,7 +1295,7 @@ independent marks set by one operation, `setMark` (was `setFoil`, foil only).
   `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry with a price
   decides; else every kind but `alt-art`, `overnumbered`, `special-alt`, `signature`), `hasPromoVersion(printingId,
   promo)` (COLL-143: on the list; false without one; for the row and the scan screen), `markCopiesIn(places, selection,
-  cardKey, ck, mark, readOnlyDeck?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
+  cardKey, ck, mark, readOnlyDeck?, held?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
   `doc` only while prices are shown (`PriceData.shown()`).
 - **The stand-in list in the browser (v1.107; SPEC-021 PRICE-145, PRICE-146, SPEC-001 CARD-092):** `StandInData`
   (`core/prices/stand-in-data.ts`), one for the whole app. `want()`: reads `prices/standins` through
