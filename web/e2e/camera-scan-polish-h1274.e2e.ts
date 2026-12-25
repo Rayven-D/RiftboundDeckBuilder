@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { camState, installFakeCamera, installHeldReader, showCard } from './fake-camera';
+import { camState, holdExtraCopy, installFakeCamera, installHeldReader, SAME_CARD, showCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 import { SCAN_TEXT } from '../src/app/shared/scan/scan-text';
 
@@ -31,6 +31,7 @@ const live = (page: Page) => screen(page).getByRole('status');
 async function open(page: Page, size: typeof PHONE, cam: Parameters<typeof installFakeCamera>[1] = {}, kept?: { p: string; n: number }[]): Promise<void> {
   await blockFirebase(page.context());
   await installFakeCamera(page, cam);
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
@@ -83,7 +84,7 @@ test.describe('H-1274 SCAN-053, SCAN-091: the pill after Skip; Undo announced', 
         seen.add((await pill(page).textContent())?.trim() ?? '');
         await page.waitForTimeout(150);
       }
-      expect(seen).not.toContain(SCAN_TEXT.sameCard);
+      expect([...seen].filter((v) => v.startsWith('Card already scanned.'))).toEqual([]);
       await expect(pill(page)).toHaveText(SCAN_TEXT.skipped);
       await expect(anyway(page)).toHaveText('Scan anyway');
       await expect(picker).toHaveCount(0);
@@ -134,15 +135,16 @@ test.describe('H-1274 SCAN-092: focus on an error that comes at once', () => {
 });
 
 test.describe('H-1274 SCAN-096: 320 px wide and the Back arrow', () => {
-  test('SCAN-096 (a), (b) / SPEC-020 AC 64 (320 x 640): the pill with "Scan anyway" does not cover Close; a row shows its whole code and variant, the name shortens first', async ({ page }) => {
+  test('SCAN-096 (a), (b) / SPEC-020 AC 64 (320 x 640): the message with Pause, the longest text of the pill, does not cover Close; a row shows its whole code and variant, the name shortens first', async ({ page }) => {
     test.setTimeout(150_000);
     await installHeldReader(page, { hold: 'none', confidence: 90 });
     await open(page, NARROW, {}, [{ p: 'OGN-301*/298', n: 99 }]);
     await openScan(page);
     await ready(page);
     await showCard(page, ALT);
-    await expect(pill(page)).toHaveText(SCAN_TEXT.sameCard, { timeout: 40_000 });
-    await expect(anyway(page)).toBeVisible();
+    await expect(pill(page)).toHaveText(SAME_CARD, { timeout: 40_000 });
+    await expect(screen(page).locator('.extra-pause')).toBeVisible();
+    await expect(anyway(page)).toHaveCount(0);
     const close = (await screen(page).locator('.close').boundingBox())!;
     const box = (await screen(page).locator('.pill-box').boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(close.y + close.height); // under Close, not over it

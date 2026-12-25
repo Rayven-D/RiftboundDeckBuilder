@@ -11,6 +11,10 @@
  * it are shaded taken from the card's code (real cards differ there: rules text, frame; two fake cards that differ only
  * in two digits of a 5 px code are the same picture to the check), and since H-1569 blocks of art above its name, too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
+ *
+ * H-1780 (SCAN-167 to SCAN-171): `passHand` lets a hand pass through the box that may lay a card; `light` changes the light on a
+ * still card; `soft` puts the picture out of focus; `holdExtraCopy` keeps the extra copy's timer from ending in the tests of
+ * reads, and `tune` sets the tuning a test needs.
  */
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
@@ -46,6 +50,15 @@ export interface FakeCamState {
   /** H-1561: a plain region over the guide box (a hand passing; too flat to read). */
   /** A plain region over the box (an empty table to the app), or a hand. */
   cover: boolean | 'hand';
+  /** H-1780: a hand on its way through the box (`passHand` sets it): in from the lower right, over the box, out again. */
+  pass: { from: number; ms: number; card?: FakeCard; held?: FakeCamState['held'] } | null;
+  /** H-1780: the light: 'steady' flickers by up to 2 %; 'torch' adds a trembling glare, 'shadow' a shadow that crosses every 3 s. */
+  light: 'steady' | 'torch' | 'shadow' | null;
+  /**
+   * H-1780: the whole picture out of focus. `true`: too soft to read (SCAN-029: its code band scores about 2 to 3, the least is
+   * 15), yet with detail (SCAN-156: a card, not an empty table). 'mild': blurred, but over that least for most cards.
+   */
+  soft: boolean | 'mild';
   /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
@@ -106,6 +119,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       held: { x: 0, y: 0, scale: 1 },
       shake: 0,
       cover: false,
+      pass: null,
+      light: null,
+      soft: false,
       fps: 20,
       fail: null,
       failFirst: null,
@@ -249,14 +265,11 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.translate(-g.h / 2, -g.w / 2 + g.w * down);
       face(g.h, g.w, c);
     };
-    const drawAll = () => {
-      draw();
-      if (!cam['cover']) return;
-      const g = guide();
+    const cover = (g: ReturnType<typeof guide>, hand: boolean) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#6b6b6b';
       ctx.fillRect(g.x - g.w * 0.1, g.y - g.h * 0.1, g.w * 1.2, g.h * 1.3);
-      if (cam['cover'] !== 'hand') return;
+      if (!hand) return;
       // H-1600: a hand, not an empty table (SCAN-156): fingers with their edges and creases.
       for (let i = 0; i < 4; i++) {
         const x = g.x + g.w * (0.12 + i * 0.22);
@@ -264,6 +277,62 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         ctx.fillRect(x, g.y - g.h * 0.1, g.w * 0.18, g.h * 1.3);
         ctx.fillStyle = '#7a5040';
         for (let k = 1; k < 4; k++) ctx.fillRect(x, g.y + g.h * k * 0.25, g.w * 0.18, Math.max(2, g.h * 0.015));
+      }
+    };
+    /** H-1780: the light over the whole picture. */
+    const shine = (light: string) => {
+      const g = guide();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(0, 0, 0, ${Math.random() * 0.02})`;
+      ctx.fillRect(0, 0, W, H);
+      if (light === 'torch') {
+        // On the art, clear of the name and the code; it trembles by 1 % of the box.
+        const x = g.x + g.w * (0.6 + Math.random() * 0.01);
+        const y = g.y + g.h * (0.25 + Math.random() * 0.01);
+        const glare = ctx.createRadialGradient(x, y, 0, x, y, g.h * 0.16);
+        glare.addColorStop(0, `rgba(255, 255, 255, ${0.9 + Math.random() * 0.1})`);
+        glare.addColorStop(0.5, 'rgba(255, 255, 255, 0.6)');
+        glare.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glare;
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+      } else if (light === 'shadow') {
+        // Soft edges, as wide as the box, across it in 1 of every 3 s.
+        const x = g.x - g.w * 1.5 + ((performance.now() % 3000) / 1000) * g.w * 3;
+        const shade = ctx.createLinearGradient(x, 0, x + g.w, 0);
+        shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        shade.addColorStop(0.5, 'rgba(0, 0, 0, 0.4)');
+        shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(x, 0, g.w, H);
+      }
+    };
+    const small = document.createElement('canvas');
+    const smallCtx = small.getContext('2d')!;
+    const drawAll = () => {
+      const pass = cam['pass'] as FakeCamState['pass'];
+      const p = pass ? (performance.now() - pass.from) / pass.ms : 0;
+      // The hand is over the box: the card it lays lies there from now on.
+      if (pass?.card && p >= 0.5) {
+        if (pass.held) cam['held'] = pass.held;
+        cam.card = { ...pass.card } as typeof cam.card;
+        pass.card = undefined;
+      }
+      draw();
+      if (cam['cover']) cover(guide(), cam['cover'] === 'hand');
+      if (pass && p < 1) {
+        const g = guide();
+        const away = 1 - Math.sin(Math.PI * p);
+        cover({ ...g, x: g.x + g.w * away, y: g.y + g.h * 1.4 * away }, true);
+      } else if (pass) cam['pass'] = null;
+      if (cam['light']) shine(cam['light'] as string);
+      if (cam['soft']) {
+        const by = cam['soft'] === 'mild' ? 16 : 48;
+        small.width = W / by;
+        small.height = Math.round(H / by);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        smallCtx.imageSmoothingQuality = 'high';
+        smallCtx.drawImage(canvas, 0, 0, small.width, small.height);
+        ctx.drawImage(small, 0, 0, W, H);
       }
     };
     setInterval(drawAll, 1000 / (cam['fps'] as number));
@@ -362,6 +431,62 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
 /** Sets the card in front of the fake camera (null: an empty table). */
 export async function showCard(page: Page, card: FakeCard | null): Promise<void> {
   await page.evaluate((c) => ((window as unknown as { __cam: { card: unknown } }).__cam.card = c), card);
+}
+
+/**
+ * H-1780 (ACs 181, 182, 187 to 189): a hand passes through the box for `ms` and, when `card` is given, lays it there halfway (at
+ * `held`, with `fixed`). The same card at the same spot ends in the same picture as before. Returns when it came in (page clock).
+ */
+export function passHand(page: Page, o: { ms?: number; card?: FakeCard; held?: FakeCamState['held'] } = {}): Promise<number> {
+  return page.evaluate((o) => {
+    const from = performance.now();
+    (window as unknown as { __cam: { pass: unknown } }).__cam.pass = { ms: 250, ...o, from };
+    return from;
+  }, o);
+}
+
+/** SCAN-167 (b): the message for the last card still lying there. */
+export const SAME_CARD = 'Card already scanned. Adding an extra copy in 2 seconds.';
+
+/** `extraCopyMs` out of reach: the message shows and stays, and nothing is added by itself. */
+export const NEVER = 1_000_000_000;
+
+/**
+ * SPEC-020 "Since 0.8.0" (H-1780): a test that keeps a card in the box and checks that no **read** adds a copy holds the extra
+ * copy's timer off. Before `page.goto`; it holds for every scan screen the page opens, also after a reload. `setExtraCopy`
+ * changes it later.
+ */
+export async function holdExtraCopy(page: Page): Promise<void> {
+  await page.addInitScript((never) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const w = window as unknown as { __extraCopyMs: number; ng?: Any };
+    w.__extraCopyMs = never;
+    setInterval(() => {
+      const el = document.querySelector('app-scan-screen');
+      const t = el && w.ng?.['getComponent']?.(el)?.decider?.t;
+      if (t && t.extraCopyMs !== w.__extraCopyMs) t.extraCopyMs = w.__extraCopyMs;
+    }, 50);
+  }, NEVER);
+}
+
+/** After `holdExtraCopy`, on the open scan screen: the real 2 s again, or off again (`NEVER`). */
+export async function setExtraCopy(page: Page, ms: number): Promise<void> {
+  await page.evaluate((ms) => ((window as unknown as { __extraCopyMs: number }).__extraCopyMs = ms), ms);
+  await tune(page, { extraCopyMs: ms });
+}
+
+/** Sets values of the open scan screen's tuning (`decider.t`), read live by the app. */
+export async function tune(page: Page, v: { extraCopyMs?: number; extraCopiesMax?: number; pauseMs?: number; movesMax?: number; resetTiles?: number }): Promise<void> {
+  await page.evaluate((v) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ng = (window as unknown as { ng: { getComponent(e: Element | null): Any } }).ng;
+    const t = ng.getComponent(document.querySelector('app-scan-screen'))['decider']['t'] as Any;
+    if (v.extraCopyMs !== undefined) t['extraCopyMs'] = v.extraCopyMs;
+    if (v.extraCopiesMax !== undefined) t['extraCopiesMax'] = v.extraCopiesMax;
+    if (v.pauseMs !== undefined) t['pauseMs'] = v.pauseMs;
+    if (v.movesMax !== undefined) t['held']['movesMax'] = v.movesMax;
+    if (v.resetTiles !== undefined) t['picture']['resetTiles'] = v.resetTiles;
+  }, v);
 }
 
 export async function camState(page: Page): Promise<FakeCamState> {

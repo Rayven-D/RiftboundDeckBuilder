@@ -6,7 +6,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
-import { installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
+import { holdExtraCopy, installFakeCamera, installHeldReader, NEVER, SAME_CARD, setExtraCopy, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const WIELDER: FakeCard = { code: 'OGN • 055/298', name: ['Wielder of Water'] };
@@ -59,6 +59,7 @@ async function openScan(
   await page.context().route('https://www.tcgplayer.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>TCGplayer</title>' }));
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true, ...opts.cam });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   if (opts.keptLines) await page.addInitScript(([k, lines]) => sessionStorage.setItem(k, JSON.stringify({ v: 1, lines })), [KEPT_KEY, opts.keptLines] as const);
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: opts.motion ?? 'reduce' });
@@ -91,7 +92,6 @@ async function showList(page: Page, desktop: boolean): Promise<void> {
 
 const KAISA: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
 const live = (page: Page) => screen(page).locator('p[role="status"]');
-const anyway = (page: Page) => screen(page).locator('.anyway');
 const totals = (page: Page, desktop: boolean) => (desktop ? screen(page).locator('.panel-totals') : screen(page).locator('.tray-row .toggle-text'));
 /** The list's rows as "<code>[ FOIL] xN", top to bottom. */
 const rowTexts = (page: Page) =>
@@ -101,7 +101,7 @@ const rowTexts = (page: Page) =>
 
 for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { width: 1440, height: 900 }]] as const) {
   const desktop = size.width > 900;
-  test(`SCAN-160 to SCAN-163, SCAN-165 / SPEC-020 ACs 172, 173, 174, 176 and SPEC-003 AC 81 (${label}): the Foil tab on the strip, foil rows, Scan anyway, the kept list after a reload, the review's FOIL row and the commit`, async ({ page }) => {
+  test(`SCAN-160 to SCAN-163, SCAN-165 / SPEC-020 ACs 172, 173, 174, 176 and SPEC-003 AC 81 (${label}): the Foil tab on the strip, foil rows, the extra copy, the kept list after a reload, the review's FOIL row and the commit`, async ({ page }) => {
     test.setTimeout(240_000);
     await openScan(page, size);
     const guide0 = await rect(screen(page).locator('.guide'));
@@ -173,14 +173,19 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await page.screenshot({ path: test.info().outputPath(`tab-checked-${label}.png`) });
 
     // AC 173: the tab stays as the user left it with the card still in view, with no ring, line or counter in it.
-    await expect(anyway(page)).toBeVisible({ timeout: 40_000 });
+    await expect(pill(page)).toHaveText(SAME_CARD, { timeout: 40_000 });
     if (desktop) await page.waitForTimeout(30_000);
     await expect(box(page)).toBeChecked();
     expect(await tab(page).locator('svg:not(.mdc-checkbox__checkmark), progress, .drain, [role="timer"], [role="progressbar"]').count()).toBe(0);
 
-    // AC 172: "Scan anyway" adds an unmarked copy: two rows, "2 copies of 1 card", the strip on the unmarked row, unchecked.
-    await anyway(page).click();
+    // AC 172: SCAN-168's extra copy is unmarked: two rows, "2 copies of 1 card", the strip on the unmarked row, unchecked. The
+    // real 2 s start with a new message, so after a pause and a resume (SCAN-169 (d)).
+    await screen(page).locator('.round.pause').click();
+    await expect(pill(page)).toHaveText('Scanning paused');
+    await setExtraCopy(page, 2000);
+    await screen(page).locator('.round.pause').click();
     await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 1 }, { p: W, n: 1, f: 1 }]);
+    await setExtraCopy(page, NEVER);
     await expect(totals(page, desktop)).toHaveText('2 copies of 1 card');
     await expect(box(page)).not.toBeChecked();
     await expect(strip(page).locator('app-card-art .ribbon')).toHaveCount(0);

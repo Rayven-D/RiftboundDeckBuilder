@@ -12,6 +12,10 @@ export const SCAN_TUNING = {
    * before the countdown ends; before that, one light read at a time.
    */
   earlyScanMs: 1000,
+  /** SCAN-167, SCAN-168 (H-1780, RJ Q68): how long "Card already scanned. Adding an extra copy in 2 seconds." shows before it adds one. */
+  extraCopyMs: 2000,
+  /** SCAN-171 (H-1780, RJ Q69 "pause after 3"): extra copies in a row with no movement; then scanning pauses itself. */
+  extraCopiesMax: 3,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */
@@ -134,9 +138,12 @@ export const SCAN_TUNING = {
    * than 40 % of its pixels over `blown` is under a glare and says nothing. `otherTiles` changed on `checks` checks in a row:
    * another card. Measured: a card lying still under a torch 0 tiles; the three swaps of RJ's own photos 5, 6 and 7; 70
    * simulated swaps 6 or more. A phone held in the hand always changes some: `otherTiles` counts from there (`jitterOver`
-   * checks, `jitterMax` at most).
+   * checks, `jitterMax` at most). `resetTiles` (SCAN-171 (d), H-1780, *default, proposed*; measured,
+   * AC 189: no false reset in 60 s for a still card under a steady light, a torch and hand-held, 0 of 72 same-card swaps missed; a
+   * shadow passing every 3 s does reset it): this many changed from one look to the next, or on `checks` looks from the picture of
+   * the last extra copy, set its count back to 0.
    */
-  picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
+  picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, resetTiles: 2, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
   /**
    * SCAN-156 (H-1600): with no picture of the card to compare with (the guide box just moved), a soft frame with less detail
    * (`detailOf`) than this shows no card. Measured on 50 card images: out of focus by up to 48 px at least 0.46, 64 px 0.37;
