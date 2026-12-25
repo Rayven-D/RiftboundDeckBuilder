@@ -53,6 +53,7 @@ import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { dialogEntryRemoved } from '../../shared/dialog-history';
+import { routeTransitionDone } from '../../shared/route-transition';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
 import {
   DECK_FORMATS,
@@ -968,6 +969,7 @@ export class DeckEditor {
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
+    await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
     const ok = await confirmDiscard(this.dialog);
     if (ok) {
       this.leaving = true;

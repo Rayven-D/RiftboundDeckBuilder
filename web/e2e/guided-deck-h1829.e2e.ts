@@ -29,7 +29,14 @@ const heading = (page: Page) => page.locator('#guide-heading');
 const plus = (page: Page, key: string) => page.locator(`[data-result="${key}"] .plus`);
 const next = (page: Page) => page.locator('.bar .forward');
 const noSidewaysScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      if (document.documentElement.scrollWidth <= w) return [];
+      const wide = Array.from(document.querySelectorAll('main *')).filter((e) => e.getBoundingClientRect().right > w);
+      return ['too wide', ...wide.map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)];
+    }),
+  ).toEqual([]);
 
 async function open(page: Page, size: { width: number; height: number }): Promise<void> {
   await blockFirebase(page.context());
@@ -61,7 +68,7 @@ for (const size of SIZES) {
     await open(page, size);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New deck');
     await expect(page.locator('.bar .back')).toHaveCount(0);
-    await next(page).click();
+    await next(page).click({ force: true }); // aria-disabled, still pressable
     await expect(page.locator('mat-snack-bar-container')).toContainText('Choose a Legend first.');
     await dismissNotice(page);
     await shot(page, `guide-legend-${size.label}`);
@@ -86,7 +93,7 @@ for (const size of SIZES) {
     for (let i = 0; i < 3; i++) await plus(page, key).click();
     await expect(plus(page, key)).toHaveText('Max');
     await expect(plus(page, key)).toBeFocused();
-    await plus(page, key).click();
+    await plus(page, key).click({ force: true });
     await expect(page.locator('mat-snack-bar-container')).toContainText('3 copies is the limit.');
     await dismissNotice(page);
     await fillStep(page, 'main');

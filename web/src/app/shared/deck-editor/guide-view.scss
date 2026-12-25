@@ -375,6 +375,12 @@ h2 {
     margin-left: 0;
   }
 
+  // The edge-to-edge search bar slides in with its step: no sideways scroll meanwhile (`clip` keeps it sticky).
+  .main-col {
+    margin-inline: calc(-1 * var(--content-gutter));
+    padding-inline: var(--content-gutter);
+    overflow-x: clip;
+  }
 }
 
 // A step slides in from the side it comes from; reduced motion changes it at once.
