@@ -86,7 +86,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next, one PR each:** short messages over the top bar on phones (H-1460); a removed or skipped card that can come back after "Scan anyway" (H-1757, also in `main`). **Stand-in cards and their label (H-1764, H-1810) are in `dev` but don't show yet:** the daily function and the Firestore rules (H-1763) must be deployed first. **Don't deploy them without RJ's OK.** H-1221 waits for its desktop branch.
+**Next, in one combined PR:** short messages over the top bar on phones (H-1460), and the fix for a removed or skipped card that can come back after "Scan anyway" (H-1757; the fault is also in `main`). **Stand-in cards and their label (H-1764, H-1810) are in `dev` but don't show yet:** the daily function and the Firestore rules (H-1763) must be deployed first. **Don't deploy them without RJ's OK.** H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
