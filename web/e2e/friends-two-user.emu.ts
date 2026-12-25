@@ -10,6 +10,7 @@
  * 2d. A friend's Collection and Decks keep search, filter and sort through Back and a reload (FRND-058 (b); H-1880) at
  *    1440 and 390.
  * 3. Trades: one declined, one cancelled by the sender; collections unchanged (TRADE-031, 033, 035, 111, 113, 018).
+ * 3b. Buttons and links on every friends and trade screen are 44 px tall on a touch phone (FRND-006; H-1888).
  * 4. Remove friend with an open trade (FRND-022, FRND-023, FRND-067 (b), FRND-092, TRADE-130).
  * 4b. Removal by the other side while the viewer's friend page is open (FRND-023, FRND-067 (b); H-939).
  * 5. Account deletion of a friend with an open trade (FRND-090, FRND-091, TRADE-131, SYNC-096).
@@ -753,6 +754,59 @@ test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A can
 
   // TRADE-035: nothing moved for either trade.
   expect(await counts(uidA, uidB)).toEqual(before);
+});
+
+/**
+ * FRND-006: the buttons and links in the page's content that are under 44 px tall (icon-only buttons: or under 44 px
+ * wide). A link stretched over its tile counts as the tile.
+ */
+async function smallTargets(page: Page): Promise<string[]> {
+  return page.locator('main').evaluate((main) =>
+    [...main.querySelectorAll<HTMLElement>('a[href], button')].flatMap((el) => {
+      const own = el.getBoundingClientRect();
+      if (own.width <= 1 || own.height <= 1 || getComputedStyle(el).visibility === 'hidden' || el.closest('footer')) return [];
+      const stretched = getComputedStyle(el, '::after').position === 'absolute' && getComputedStyle(el).position === 'static';
+      const box = stretched ? el.offsetParent!.getBoundingClientRect() : own;
+      const iconOnly = !(el.textContent ?? '').trim() && !!el.querySelector('app-icon');
+      if (box.height >= 43.5 && (!iconOnly || box.width >= 43.5)) return [];
+      return [`${el.getAttribute('aria-label') ?? el.textContent?.trim()} (${el.className}): ${Math.round(box.width)} x ${Math.round(box.height)}`];
+    }),
+  );
+}
+
+test('3b. FRND-006 / AC 49 (H-1888): at 390 x 844 with touch no button or link on the friends and trade screens is under 44 px tall', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const id = await proposeTrade(b, uidB, A.name); // waits for A: Decline, Counter and Accept show
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  contexts.push(ctx);
+  const t = await ctx.newPage();
+  await signIn(t, A.email);
+  expect(await t.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+  const small: Record<string, string[]> = {};
+  const measure = async (name: string, path: string, ready: Locator) => {
+    await spa(t, path);
+    await expect(ready.first()).toBeVisible();
+    small[name] = await smallTargets(t);
+  };
+  await measure('friends', '/friends', t.locator('[data-list="friends"] li'));
+  await measure('trades', '/friends/trades', t.locator('[data-list="trades-you"] li'));
+  await measure('trade', `/friends/trades/${id}`, t.locator('.bar-actions .decline'));
+  await t.locator('.bar-actions .counter').click();
+  await expect(t.getByRole('button', { name: 'Add your cards' })).toBeVisible();
+  small['editor'] = await smallTargets(t);
+  await measure('collection', `/friends/${uidB}/collection`, t.locator('app-collection-tile'));
+  await measure('wishlist', `/friends/${uidB}/wishlist`, t.locator('app-wishlist-tile'));
+  await measure('decks', `/friends/${uidB}/decks`, t.locator('app-friend-decks app-deck-tile'));
+  const deck = (await t.locator(`app-friend-decks app-deck-tile a[href^="/friends/${uidB}/decks/"]`).first().getAttribute('href'))!;
+  await measure('deck', deck, t.locator('app-deck-card-tile'));
+  expect(small).toEqual({ friends: [], trades: [], trade: [], editor: [], collection: [], wishlist: [], decks: [], deck: [] });
+
+  // Leave no open trade behind for the next flow.
+  await openTrades(b);
+  await b.locator('[data-list="trades-friends"]').getByRole('button', { name: `Cancel trade with ${A.name}` }).click();
+  await confirmDialog(b).getByRole('button', { name: 'Cancel trade' }).click();
+  await expect.poll(async () => (await tradeStatus(id, uidB))?.status).toBe('cancelled');
+  await ctx.close();
 });
 
 test('4. FRND-022 / 023 / 067 (b) / 092, TRADE-130: A removes B with a trade open; both lists, both pages, the trade cancelled', async () => {
