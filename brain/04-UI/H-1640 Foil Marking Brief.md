@@ -4,7 +4,7 @@ tags: [ui, brief, rj-requested, mobile, camera, collection, foil]
 status: ready for builder; RJ's words below are decided, everything else is *default, proposed*
 board: H-1640, H-1641
 specs: SPEC-020 0.7.0 SCAN-160 to SCAN-166 (with SCAN-108, SCAN-116, SCAN-118, SCAN-123, SCAN-124, SCAN-129); SPEC-007 0.47 COLL-139, COLL-140 (with COLL-103, COLL-135 (l), COLL-137); SPEC-003 0.39 IMP-083 (m), IMP-084 (c), (d)
-date: 2026-12-23
+date: 2026-12-23; addition 2026-12-25 (Promo control, stand-in label; H-1762, H-1777), at the end
 ---
 # Brief H-1640: In-app foil marking
 
@@ -279,3 +279,47 @@ Copy notes for RJ (optional, not built unless he says so): the checked announcem
 - Shimmer speed 3 s per loop (the speed of the mockup RJ approved); slower (4 to 5 s) would be calmer.
 - The 14 px inset of the tab from the strip's corner (§7 (1)).
 - The optional copy tweaks in §4.
+
+## Addition 2026-12-25: Promo control and stand-in label (H-1762, H-1777)
+> RJ's words, the only ones: "add a promo control beside the foil one"; "Yes same rule, only show if that card has a promo version"; "Yes show label". **All else is *default, proposed*.** Read from the code and specs; sizes are **calculated, not measured**; text widths are **assumed** (no browser run). Extends §1; replaces §1.2's Foil width and, for the Promo cell, §1.4's shimmer.
+
+### A.1 One tab, always 92 px wide, 40 px drawn, 44 px hit
+| Shows | Content | Border |
+|---|---|---|
+| Foil and Promo | Two cells side by side, **Foil left, Promo right**, each 44 wide x 44 hit: box above a 12 px / 600 label (14 px line). 2 + 44 + 44 + 2 | Shimmer (§1.4), whole ring |
+| Foil only | As built, box then "Foil" at 16 px, width 95 to 92 | Shimmer |
+| Promo only | Box then "Promo" at 16 px, checkbox state layer 28 px (28 + 2 + ~50 in 88) | **Still 2 px `#94a3b8`**, no shimmer (the shimmer means foil); 5.9:1 on the fill |
+| Neither | No tab | |
+
+Same fill, place (`right: var(--radius-lg)`), join, motion and no timer as §1. Each checkbox's target fills its own cell only (turn off Material's 48 px touch target, which would overlap the neighbor). Label white (15.2:1), box colors as §1.5, unchanged when checked. Focus ring: 2 px white **inside the focused cell** (`outline-offset: -2px` in the pair), never on the border; `Highlight` in forced colours, where both borders become 1 px `CanvasText` on three edges. Reduced motion: shimmer still; the Promo border never moves. Names "Foil" and "Promo", each described "Mark `<name>`, `<code>` as foil / promo". Tab order Foil, Promo, then as §1.8; if the focused box goes, focus moves to the other one, else as §1.8.
+
+**Both marks on one row:** COLL-135 (l) gives one chip, PROMO, so a "promo" and a "promo foil" list row would look the same. Add the word to the foil one's code line, "`<code>` Foil" (scan list only).
+
+### A.2 Fit (calculated from the scss; box left and width, tab left edge `x`)
+Phone: band = height - 261; box height = min(55 % of height, band - 24, (width - 24) x 88/63). `x` = strip right - 14 - 92. "Start" = (`x` - box left) / box width; it must be 60 % or more (SCAN-160 (c) also says 66 %).
+
+| Viewport | Box left, width | `x` | Start | Overlap of box's lower edge |
+|---|---|---|---|---|
+| 320 x 568 | 58.7, 202.6 | 202 | 70.7 % | 27 px |
+| 320 x 640 | 34, 252 | 202 | 66.7 % | 25.5 px |
+| 360 x 640 | 54, 252 | 242 | 74.6 % | 25.5 px |
+| 390 x 667 | 63.7, 262.7 | 272 | 79.3 % | 19.4 px |
+| 390 x 844 | 29, 332 | 272 | 73 % | none |
+| 844 x 390 | 384.6, 75 (ends 459.6) | 526 | beside the box | none |
+| 1440 x 900 | 350.8, 354.4 (stage 1056) | 632 | 79 % | none |
+
+**All fit, no fallback.** Height is unchanged, so overlap equals the Foil tab's (28 px limit). The strip, slot, box and reading area do not move. Rejected: two tabs (95 + ~118 px) start at 11 % at 320 x 568; one tab with two side-by-side labels (~156 px) at 39 %; two stacked rows overlap ~77 px; "Promo" alone at the normal padding (~118 px) starts at 58 %. Today's 95 px Foil tab calculates to 65.5 % at 320 x 640, under the spec's 66 % (not in its measured list); 92 px fixes it.
+
+### A.3 Stand-in label: "Stand-in picture", never cut, takes no presses
+- **Strip:** under "Not right?", centred on it, **positioned out of flow** (in a `position: relative` wrapper round the button, `top: 100%`, `white-space: nowrap`). 12 px (`--font-size-xs`) / 500, 14 px line, `rgb(255 255 255 / 75%)`, no chip or border. **The strip stays 80 px and nothing shrinks or truncates more:** the button spans about 18 to 62 px, the label 63 to 77, the timer bar 77 to 79. Its width (~92, assumed) may exceed the button's (~89) by a few px inside the strip's padding. Name and code truncate as today. "Not right?" name ends ", stand-in picture" (after ", foil" / ", promo").
+- **List row:** own line under the code, 12 / 14 px, `--color-text-muted`; name ellipsizes first, code and label wrap, never cut. Calculated: about 78 px with a price chip (64 otherwise unchanged; 20 + 16 + 14 px of text fits in 64 with prices off). The chip stays at the bottom. Change printing name as H-1777.
+- **Picker, best guess, search results:** same muted line under the code. **It may wrap to two lines** (a 3-across cell at 320 is ~82 px inside); never truncate. Names as H-1777 (before ", best guess" / ", added").
+
+### A.4 Accept checks
+1. At 320 x 568, 320 x 640, 360 x 640, 390 x 667, 390 x 844, 844 x 390 and 1440 x 900, in all three tab forms: tab 92 px; starts at 66 % or more of the box's width (or clear of it); overlap 28 px or less; nothing in SCAN-160 (c) covered.
+2. Every checkbox target at least 44 x 44 px; a tap at each cell's four corners toggles only that mark.
+3. Tab, strip and guide box: the strip and box rectangles are identical (within 1 px) in all four states.
+4. Shimmer is present only when Foil is in the tab; under reduced motion it is still.
+5. A stand-in vs the same strip without the label (320, 360, 390; price, "No Price Info", off): strip 80 px; name, code and button rectangles unchanged; label inside the strip, clear of button and bar.
+6. A promo row and a promo foil row of one printing differ in visible text and accessible name.
+7. Label is never ellipsized in strip, row, picker or search at 320.
