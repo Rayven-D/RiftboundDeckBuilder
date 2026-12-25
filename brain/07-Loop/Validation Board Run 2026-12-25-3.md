@@ -70,5 +70,44 @@ Nothing was run: no new or changed test has been seen passing.
 - 2, 3, 4, 5 and 6 now have tests: `tag-other-ids.spec.ts:209`; `scan-promo.spec.ts`, "the tab on the scan screen itself"; `camera-scan-promo-h1765.e2e.ts`; `camera-scan-stand-ins-h1777.e2e.ts` (390, 360, 320); `scan-stand-ins.spec.ts`, two AC 206 tests.
 - 7, 8, 9 and 10 are settled in SCAN-155 (b), SCAN-178 (b), SCAN-004 and SEARCH-036 (d), (e).
 
-## Waiting for part 2
-Lint, build, unit, browser, emulator and camera runs; the "fails without the fix" proofs; the pictures for RJ.
+## Part 2, first results (GitHub logs opened; nothing run by me; no verdict yet)
+Reused from the coordinator's GitHub runs. Each run's commit sits right on the tested commit and adds only workflow and script files.
+
+| Run | On | Result in the logs |
+|---|---|---|
+| 51829899160 | d747ab04 | Types, lint, build green. Unit 4,754 passed, 1 failed; speed 2 of 2. Main browser set 485 passed, 3 failed, 1 skipped. `camera-scan-promo-h1765` 11 passed, 2 failed. `camera-scan-prices-h1541` 24, `camera-scan-stand-ins-h1777` 18, `prices-h1513` 15, `trades-two-user` 1, `stand-in-label-h1810` 2 passed. AC 61: 168 of 168 |
+| 51829906923 | dev 92c972e5 | AC 61: 168 of 168 |
+| 51829072006, 51829081466 | d9941b51, dev | `camera-scan-prices-h1541` repeats: 40 of 40 on each |
+| 51825579822 | d9941b51 | Whole camera set 491 passed, 2 failed (`prices-h1541`, fixed since; `low-confidence-h1710`, H-1779: 836 ms, at least 2,500 expected) |
+
+The camera results of d9941b51 still count: no scanner code changed up to d747ab04, only its tests. Not opened: the local `camera-scan-signout` run (2 of 2, as relayed).
+
+**Settled**
+- Lint, build, speed, AC 61 on both sides, the main set except H-1759, the camera files except the two promo tests.
+- L-002: only `NG0912` and the `move-dialog` `NG0955`, as in earlier runs; no unhandled error.
+- L-027, shaking and swaps: `camera-scan-left` whole (41) and AC 61 (168) hold a shaking card 20 s, list open and closed.
+- Part 1 findings 2, 3, 5 and 6: their tests passed on d747ab04. Finding 4: the focus move passed; the ring and forced colours wait for the patch.
+- H-1759: the import notice is not cut off at 390, 375 and 320 (that check passes before the failing one). It covers Location, Select, Tags and Export CSV.
+
+**The two patches (read, not run)**
+- `tag-test.patch`: right. `matchItems` ignores a value the group doesn't offer, so with no tile carrying the tag every tile is a result. It still fails on a wrong app: a tag reaching Fury Rune gives an option with count 1 where none is expected, or 2 instead of 1.
+- `ring-test.patch`: right. In the same test Promo's ring read 2px and Foil's 3px, so the width was read mid-change; the probe's Highlight came back as the text colour, while the ring was `rgba(0, 230, 255, 0.8)`. A ring that stays 3px, or that loses its Highlight rule, still fails. The cause is likely, not proven, until the settled values are measured.
+
+**Still needed for a PASS**
+1. Both patches committed, then `npm test`, lint and `camera-scan-promo-h1765` on that commit.
+2. Real cards on the branch and dev: 20 or more `a` and `*` prints, 300 placements each side, with right, picker, wrong and stuck counted; plain prints among them, and on the branch also with the stand-in list loaded.
+3. Emulators: `marks-compat-h1559`, `friends-two-user`, `password-sign-in`, `whats-new-h1507` (`dialog-history.ts` and `card-data.ts` changed under them) and all 4 tests of `camera-scan-signout`.
+4. "Fails without its fix", one revert at a time:
+
+| Item | Revert | Run |
+|---|---|---|
+| H-1753 | `scan-jobs.ts:87` to `this.knownStep = 0;` | `scan-parts.spec.ts` |
+| H-1755 | `dialog-history.ts:292`, delete `ended.add(token);` | `dialog-history.spec.ts` |
+| H-1828 | `card-data.ts:99`, `!== 'open'` to `=== 'signed-out'` | `catalog-stand-ins.spec.ts`, `trade-late-stand-ins.spec.ts` |
+| H-1775 | (a) `tag-targets.ts:55` to `` return [`p:${printingId}`]; `` (b) `:53` without `&& !ownedByAnother(collection, cardKey, id)` (c) `:53` without ``printingId !== `${id}!${cardKey}` &&`` (d) `tag-edit.ts:263-264` to `if (!list) out.set(t, [entry]);` | `tag-other-ids.spec.ts`, once for each |
+| H-1782 | `close-with.ts:9` to `.subscribe(() => undefined);` | `close-with.spec.ts`, `scan-discard.spec.ts`, `camera-scan-signout.emu.ts` |
+| H-1782, reload | `scan-screen.ts:480` to `if (this.cardData() === 'ready' && !withRun) untracked(() => this.store.save(list));` | `camera-scan-extra-h1780.e2e.ts -g "then a reload before the answer"` |
+| H-1825 | `card-search-bar.ts:379` to `if (result) this.apply(result);` | `filters-sheet-back-h1825.e2e.ts` |
+
+5. Not tests: RJ's answer on the H-1759 notice; the pictures for RJ (H-1762, H-1777); the H-1745 check on this run's PR; H-1484 (1), whose clause is gone, so its Accept needs new words.
+6. H-1775: the condition was that no tag gets lost or moves to another card because of this change. H-1850 says the deletion on a device with older card data is new with it, and that its acceptance is not RJ's words. That needs a yes from whoever set the condition.
