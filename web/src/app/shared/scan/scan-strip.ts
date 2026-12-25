@@ -2,6 +2,9 @@
  * SPEC-020 0.4.0 (H-1569): the card strip's pure parts. Which printing it shows (SCAN-117) and what its "Not right?"
  * sheet offers (SCAN-119). All of it lives in memory only (SCAN-080).
  */
+import type { MarkKind } from '@shared/marks';
+import { variantChipKey } from '../deck/variant-chip';
+import type { MarkWord } from '../import/import-dialog';
 import type { PrintingId } from '../storage/records';
 import type { ScanPrinting } from './scan-catalog';
 import { optionList, type LockEvidence } from './scan-decider';
@@ -14,6 +17,16 @@ import { editDistance, type CodeIndex, type NameMatch } from './snap';
  * v0.7.0 (SCAN-161, H-1641) an entry is a row key: the printing id of its unmarked row, `<printingId>~f` of its foil row.
  */
 export type AddedOrder = readonly RowKey[];
+
+/**
+ * SCAN-175 (c) (*default, proposed*): the word after a marked row's code, for a mark its one chip doesn't say (COLL-135 (l),
+ * (m)): the printing's own chip hides both marks, PROMO hides foil.
+ */
+export function markWord(p: Pick<ScanPrinting, 'recordTypes' | 'variant'> | undefined, mark: MarkKind | null): MarkWord | null {
+  if (!mark) return null;
+  if (variantChipKey(p?.recordTypes, p?.variant)) return ({ f: 'Foil', p: 'Promo', fp: 'Promo foil' } as const)[mark];
+  return mark === 'fp' ? 'Foil' : null;
+}
 
 /** A lock, a choice, a search pick, a swap or the Foil tab: the row is the newest now. */
 export function markAdded(order: AddedOrder, id: RowKey): AddedOrder {

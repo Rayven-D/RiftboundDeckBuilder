@@ -2,6 +2,7 @@
  * SPEC-020 (H-1229): the scan screen's words. From the spec where it gives them; the rest from the ui-engineer brief
  * (Brief H-1229 §9, *default, proposed*, marked below) for spec-writer to adopt. No middle dot anywhere.
  */
+import type { MarkKind } from '@shared/marks';
 import { countLine } from '../collection/collection-view';
 
 const n = (v: number) => v.toLocaleString('en-US');
@@ -108,8 +109,8 @@ export const SCAN_TEXT = {
   searchBefore: 'Type a card name or a printing code.',
   noMatch: (q: string) => `No cards match “${q}”.`,
   showMore: 'Show more cards',
-  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is. */
-  optionName: (name: string, code: string, first: 'best guess' | 'added' | null) => `${name}, ${code}${first ? `, ${first}` : ''}`,
+  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is; `standIn` (SCAN-181 (c)): ", stand-in picture". */
+  optionName: (name: string, code: string, first: 'best guess' | 'added' | null, standIn = '') => `${name}, ${code}${standIn}${first ? `, ${first}` : ''}`,
   /** SCAN-060. */
   empty: 'No cards yet. Hold a card in the box.',
   /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */
@@ -136,10 +137,16 @@ export const SCAN_TEXT = {
   /** SCAN-165 (b): `n` is the new row's count. */
   foilOn: (name: string, code: string, count: number) => `Foil. ${name}, ${code}, now ${n(count)} foil.`,
   foilOff: (name: string, code: string, count: number) => `Not foil. ${name}, ${code}, now ${n(count)}.`,
-  /** SCAN-165 (b): added to the add announcement when the tab shows for the new card. */
-  foilAvailable: ' Foil box available.',
-  /** SCAN-161 (a), (c): a foil row's control names end ", foil" ("One more Wielder of Water, foil"). */
-  foilSuffix: ', foil',
+  /** SPEC-020 0.9.0 SCAN-173 to SCAN-175 (H-1765; RJ: "add a promo control beside the foil one"; the rest *default, proposed*). */
+  promoTab: 'Promo',
+  promoDescribe: (name: string, label: string) => `Mark ${name}, ${label} as promo`,
+  promoOn: (name: string, code: string, count: number) => `Promo. ${name}, ${code}, now ${n(count)} promo.`,
+  promoOff: (name: string, code: string, count: number) => `Not promo. ${name}, ${code}, now ${n(count)}.`,
+  /** SCAN-165 (b), SCAN-175 (f): added to the add announcement when the tab shows for the new card. */
+  boxesAvailable: (foil: boolean, promo: boolean) =>
+    foil && promo ? ' Foil and Promo boxes available.' : foil ? ' Foil box available.' : promo ? ' Promo box available.' : '',
+  /** SCAN-161 (a), (c), SCAN-175 (c): how a marked row's control names end ("One more Wielder of Water, foil"). */
+  markSuffix: (mark: MarkKind | null) => (mark === null ? '' : { f: ', foil', p: ', promo', fp: ', promo foil' }[mark]),
   /** *Default, proposed* (Brief §9): the desktop panel's heading. */
   yourList: 'Your list',
   /** *Default, proposed* (Brief §9): the list toggle's hidden suffix. */

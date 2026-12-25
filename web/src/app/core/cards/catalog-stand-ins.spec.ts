@@ -162,6 +162,42 @@ describe('SPEC-021 PRICE-145: signing in on an open page (H-1826)', () => {
   });
 });
 
+describe('SPEC-021 PRICE-145: signing in again after a lost session on an open page (H-1828)', () => {
+  const signInAgain = async () => {
+    (TestBed.inject(SyncService).signedIn as unknown as WritableSignal<boolean>).set(true);
+    TestBed.inject(SignInGate).set('open');
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r, 20));
+    await TestBed.inject(StandInData).settled();
+  };
+  const lost = (cache?: { readAt: number; doc: unknown }) => {
+    const o = setup({ signedOut: true, cache });
+    TestBed.inject(SignInGate).set('session-lost');
+    const told = vi.fn();
+    o.cardData.sourceChanged.subscribe(told);
+    return { ...o, told };
+  };
+
+  it('PRICE-145 (H-1828): with no list held: nothing is read while the session is lost; then it is read once, and pages are told once', async () => {
+    const { catalog, told } = lost();
+    expect((await catalog()).printings[R01]).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    await signInAgain();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect((await catalog()).printings[R01].standIn).toBe(true);
+  });
+
+  it('PRICE-145 (H-1828): with a list older than 24 hours held: pages have it at once; the new one is asked for after signing in', async () => {
+    const { catalog, told } = lost({ readAt: now - 30 * HOUR, doc: listDoc() });
+    expect((await catalog()).printings[R01].standIn).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    await signInAgain();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(told).not.toHaveBeenCalled(); // the same stand-ins: nothing to read again
+  });
+});
+
 describe('SPEC-021 PRICE-145: the early re-read from stored ids (H-1764)', () => {
   const owned = (id: string) => ({ schemaVersion: 1 as const, updatedAt: '2026-12-24T10:00:00.000Z', catalogVersion: 'x', cards: { [FURY]: { quantity: 1, byPrinting: { [id]: 1 } } } });
   /** Loads the catalog and lets the check of the stored ids and any read end. */

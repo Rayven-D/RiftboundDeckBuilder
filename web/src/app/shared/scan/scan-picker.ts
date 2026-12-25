@@ -2,6 +2,7 @@ import { Component, ElementRef, Injector, afterNextRender, computed, inject, sig
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
+import { STAND_IN_LINE_TEXT, standInNameSuffix } from '../cards/stand-in-text';
 import { CardArt } from '../deck/card-art';
 import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
@@ -56,6 +57,10 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
             <span class="caption" aria-hidden="true">
               <span class="name">{{ data.best.name }}</span>
               <span class="code">{{ data.best.code }}@if (data.best.variantLabel) { {{ data.best.variantLabel }}}</span>
+              <!-- SCAN-181 (c) (H-1777): may wrap, is never cut. -->
+              @if (data.best.standIn) {
+                <span class="stand-in">{{ standInText }}</span>
+              }
               <app-meta-chip [text]="firstChip" [lead]="false" />
             </span>
           </button>
@@ -132,6 +137,9 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
         <span class="caption" aria-hidden="true">
           <span class="name">{{ p.name }}</span>
           <span class="code">{{ p.code }}@if (p.variantLabel) { {{ p.variantLabel }}}</span>
+          @if (p.standIn) {
+            <span class="stand-in">{{ standInText }}</span>
+          }
         </span>
       </button>
     </ng-template>
@@ -144,6 +152,7 @@ export class ScanPicker {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   protected readonly words = SCAN_TEXT;
+  protected readonly standInText = STAND_IN_LINE_TEXT;
   protected readonly titleId = SCAN_PICKER_TITLE_ID;
   protected readonly reasonId = SCAN_PICKER_REASON_ID;
   protected readonly fullId = 'scan-picker-full';
@@ -157,10 +166,10 @@ export class ScanPicker {
   protected readonly results = computed(() => this.data.search(this.query()));
   protected readonly shown = computed(() => this.results().slice(0, this.limit()));
 
-  /** SCAN-055: "<name>, <code>" (plus ", best guess" for the first, in pick mode; ", added" from the strip, SCAN-119). */
+  /** SCAN-055: "<name>, <code>" (plus ", stand-in picture" for a stand-in, SCAN-181 (c); ", best guess" for the first, in pick mode; ", added" from the strip, SCAN-119). */
   protected label(p: ScanPrinting, best: boolean): string {
     const code = p.variantLabel ? `${p.code} ${p.variantLabel}` : p.code;
-    return SCAN_TEXT.optionName(p.name, code, !best || this.data.mode === 'change' ? null : this.data.mode === 'pick' ? 'best guess' : 'added');
+    return SCAN_TEXT.optionName(p.name, code, !best || this.data.mode === 'change' ? null : this.data.mode === 'pick' ? 'best guess' : 'added', standInNameSuffix(p.standIn));
   }
 
   protected choose(p: ScanPrinting): void {

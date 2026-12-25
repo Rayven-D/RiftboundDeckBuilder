@@ -1131,6 +1131,75 @@ test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)'
     await expect.poll(() => shown(page)).toBe(`${W} x1, ${V} x5`);
   });
 
+  /** Another card (V) removed just before the pause, its Undo pressed over the open dialog. */
+  async function putBackOverDialog(page: Page): Promise<void> {
+    await openScan(page, { size: DESKTOP, time: 'fast', kept: [{ p: V, n: 5 }] });
+    await reads(page, `${W} x3, ${V} x5`, await lock(page, WIELDER, `${W} x1, ${V} x5`));
+    await screen(page).locator('.row').filter({ hasText: V }).locator('.step.remove').click();
+    await dialogOpens(page);
+    await page.locator('mat-snack-bar-container').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => shown(page)).toBe(`${W} x1, ${V} x5`);
+    await expect(asks(page, 3)).toBeVisible();
+  }
+  async function afterReload(page: Page, want: string): Promise<void> {
+    await page.reload();
+    await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 30_000 });
+    await enter(page);
+    await expect.poll(() => shown(page)).toBe(want);
+    await expect(question(page)).toHaveCount(0);
+  }
+
+  test('H-1782 / SCAN-063, SCAN-172 (d) (1440): another card put back by its Undo over the open dialog, then a reload before the answer: the list has both cards, the 3 copies on it', async ({ page }) => {
+    test.setTimeout(150_000);
+    await putBackOverDialog(page);
+    await expect.poll(() => kept(page)).toBe(`${W} x4, ${V} x5`);
+    await afterReload(page, `${W} x4, ${V} x5`);
+  });
+
+  for (const [answer, want] of [
+    ['Add at 2', `${W} x3, ${V} x5`],
+    ['Discard', `${W} x1, ${V} x5`],
+  ] as const)
+    test(`H-1782 / SCAN-063, SCAN-172 (c) (1440): another card put back by its Undo over the open dialog, then ${answer}: the list and the kept list read ${want}, also after a reload`, async ({ page }) => {
+      test.setTimeout(150_000);
+      await putBackOverDialog(page);
+      if (answer === 'Discard') await discard(page).click();
+      else {
+        await fewer(page).click();
+        await add(page).click();
+      }
+      await expect(question(page)).toHaveCount(0);
+      await expect.poll(() => shown(page)).toBe(want);
+      await expect.poll(() => kept(page)).toBe(want);
+      await afterReload(page, want);
+    });
+
+  for (const over of ['Is this the right card?', 'Change printing', 'the extra copy dialog'] as const)
+    test(`H-1782, H-1755 / SCAN-004 (1440): the account signs out in another tab with ${over} open over the scanner: both are gone, nothing is kept, and one Back leaves the page`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const extra = over === 'the extra copy dialog';
+      await openScan(page, { size: DESKTOP, fromDecks: true, time: extra ? 'fast' : 'still', confidence: over === 'Is this the right card?' ? 75 : 90 });
+      if (extra) await asked(page);
+      else if (over === 'Change printing') {
+        await lock(page, WIELDER, `${W} x1`);
+        await screen(page).locator('.row .row-change').click();
+      } else await show(page, { code: WIELDER.code, name: KAISA.name }); // the picker opens by itself
+      const top = extra ? question(page) : page.getByRole('dialog', { name: over });
+      await expect(top).toBeVisible({ timeout: 30_000 });
+      const other = await page.context().newPage();
+      await other.goto(STATIC_PAGE);
+      await other.evaluate((k) => localStorage.removeItem(k), STORAGE_KEYS.syncLog);
+      await expect(screen(page)).toHaveCount(0);
+      await expect(top).toHaveCount(0);
+      await page.waitForTimeout(600); // time to open again, and for the history steps
+      await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+      expect(await scanKeys(page)).toEqual([]);
+      await other.close();
+      expect(new URL(page.url()).pathname).toBe('/collection');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/decks/);
+    });
+
   for (const what of ['− twice (x2)', 'one copy ticked foil'] as const)
     test(`SCAN-172 (c) / SPEC-020 AC 195 (1440): Add at 3 (x4), then ${what}: Undo leaves the unmarked row at x1, as before that Add`, async ({ page }) => {
       test.setTimeout(90_000);

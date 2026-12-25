@@ -709,6 +709,15 @@
     color: CanvasText;
   }
 }
+.promo-chip {
+  background: var(--color-variant-promo);
+  color: var(--color-variant-promo-text);
+
+  @media (forced-colors: active) {
+    background: Canvas;
+    color: CanvasText;
+  }
+}
 .scanned-foil {
   margin-left: var(--space-1);
   vertical-align: 1px;

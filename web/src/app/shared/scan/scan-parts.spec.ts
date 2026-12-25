@@ -238,6 +238,13 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     expect(key(p.next(1, 'up', { o: 'cw', bin: 'adapt' })[0])).toBe('name cw adapt'); // another direction: its list from the start
   });
 
+  it('H-1753 / SCAN-031, SCAN-155 names found in two directions in turn: a code is still read at least every 4 reads, in both directions', () => {
+    const p = new JobPlanner();
+    const jobs = Array.from({ length: 24 }, (_, i) => p.next(1, 'up', { o: i % 2 ? 'cw' : 'ccw', bin: 'adapt' })[0]);
+    for (let i = 0; i + 4 <= jobs.length; i++) expect(jobs.slice(i, i + 4).some((j) => j.kind === 'band'), `reads ${i} to ${i + 3}`).toBe(true);
+    expect(new Set(jobs.filter((j) => j.kind === 'band').map((j) => j.o))).toEqual(new Set(['cw', 'ccw']));
+  });
+
   it('AC 155 / SCAN-155 another card: the directions are tried from the start', () => {
     const p = new JobPlanner();
     p.next(5, 'up', null);

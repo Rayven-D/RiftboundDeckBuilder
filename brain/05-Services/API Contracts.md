@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.111
+version: 1.113
 ---
 # API Contracts
 
@@ -423,7 +423,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 ## Wishlist engine, store and sync (SPEC-016 0.1.3 WISH-010…095; SPEC-010 0.24 SYNC-021 v0.23; SPEC-003 IMP-052 / 073 / 075 v0.19.1; H-727)
 Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or clock. The Wishlist page is H-728, Deck detail "Add missing to wishlist" H-729 (SPEC-005 OWN-152: `app-deck-missing` inputs `wishlist`, `wishlistBlocked`, output `wishlistRequested`; the page sends the press to `Wishlist.addMissing` and its notice's 10 s Undo to `Wishlist.undo`; hidden in guest mode).
 - **Stored shapes** (`shared/storage/records.ts`): `WishlistEntryId` (`w_` + 6 base-62, `WISHLIST_ENTRY_ID_PATTERN`), `WishlistEntry { id, cardKey, printingId, anyPrinting, want 1..99, fromDecks: deckId → int, createdAt, updatedAt }`, `StoredWishlist { schemaVersion: 1, updatedAt, entries }`, `WishlistStore { load, save }`. Browser key `rift.wishlist` (`LocalWishlistStore`: newer / damaged never overwritten, WISH-083), `TrackedWishlistStore` (per-entry stamping, read-only area `wishlist`), `BrowserStores.wishlist`, `LocalAdapters.wishlist`. Cleared with the cache (SYNC-142: every `rift.` key).
-- **Entry rules** (`shared/storage/wishlist-entries.ts`, shared with the sync merge): `WISH_MAX_WANT` 99, `WISH_MAX_ENTRIES` 2000, `newWishlistEntryId(taken)`, `deckPart(e)`, `sameChoice(a, b)`, `olderFirst`, `capFromDecks(e, deckOrder)` (WISH-043: least recently updated deck first; unknown deck keys first), `dropGoneDecks(e, existing)`, `combineDuplicates(entries, now)` (WISH-091: older wins; max contribution per deck; larger user part; want capped at 99).
+- **Entry rules** (`shared/storage/wishlist-entries.ts`, shared with the sync merge): `WISH_MAX_WANT` 99, `WISH_MAX_ENTRIES` 2000, `newWishlistEntryId(taken)`, `deckPart(e)`, `sameChoice(a, b)`, `olderFirst`, `wishlistLeftSentence(removedCount)` (WISH-074; the import's and an accepted trade's notice, v1.113), `capFromDecks(e, deckOrder)` (WISH-043: least recently updated deck first; unknown deck keys first), `dropGoneDecks(e, existing)`, `combineDuplicates(entries, now)` (WISH-091: older wins; max contribution per deck; larger user part; want capped at 99).
 - **Computed types** (`core/wishlist/types.ts`): `WishlistInput { wishlist, decks, keptDeckIds?, places: PlacesView, catalog, banStatus(cardKey) }` (H-758: `keptDeckIds` = `decks.unreadableIds()`, records that exist but can't be read, so their `fromDecks` keys are not dropped; `setWant`, `setPrinting` and `applyArrivals` take the same list as an optional last argument), `NeededFor`, `WishlistEntryView` (spec shape), `WishlistView`, `AddMissingResult`, `ArrivalResult`, and `WishlistUndo` (builder addition: `{ id, before, after }[]`, device-local, the Undo record of Remove, Add missing and the import).
 - **Functions** (`core/wishlist/wishlist.ts`): `computeWishlistView(input)` (entries in stored order; `cardCount` / `copiesWanted` over all entries; the page sorts and filters); `neededFor(input, cardKey)` (live, Decks list order, never a locked deck), `chipText`, `printingLabelOf(catalog, printingId)` (COLL-101 (e)); `addCard(w, { cardKey, defaultPrintingId }, now, newId?)` → `'added' | 'max' | 'full'`; `wantedCopies(w, cardKey)`; `setWant(w, id, want, decks, now)`; `setPrinting(w, id, printingId | 'any', catalog, decks, now)` → `{ wishlist, mergedInto, notice }` (WISH-014 merge, "Combined with your other <label> entry."); `removeEntry(w, id, now)` → `{ wishlist, removed, undo }`, `removedNotice(name)`; `undoRecord(before, after)`, `undoWishlist(current, undo, now)` → `{ wishlist, partial, restored }` (an entry changed since is left: partial); `addMissing(input, deckId, now, newId?)` (spec signature + optional id source), `addMissingNotice(result, deckName)` → `{ kind: 'success' | 'info', text }` (WISH-054 (a)–(c)); `applyArrivals(w, before, after, tags, decks, now, catalog?)` (spec signature + optional catalog for the COPY-033 (b) order and WISH-082 (b)); `wishlistLeftSentence(e)` (WISH-074); `mergeWishlist(local, cloud, now)`; `WISH_TEXT`, `emptyWishlist(now)`.
 - **Builder choices (*default, proposed*, listed for the spec):** when 99 caps `want` in Add missing, `fromDecks[deck]` grows only by the copies actually added (so Σ fromDecks ≤ want never lowers another deck); a restored (Undo) entry gets `updatedAt = now`, everything else as it was, and a restore that would leave two entries of one choice combines them (WISH-014).
@@ -959,7 +959,7 @@ mode (H-728) reuse it unchanged.
   tags → group hidden) and, for the deck editor, `ownedTargets?(cardKey) → string[]` (the card's `p:<printingId>` with
   count ≥ 1 and `u:<cardKey>` with unassigned copies; the editor builds it from `cachedDeckOwnership(...).entries`, so
   dormant assignments never count; no `ownedTargets` → hidden). **As built:** the Collection host needs no target
-  function, because a Collection `SearchItem.id` *is* the entry's tag target (`p:<printingId>` / `u:<cardKey>`). Options
+  function: a Collection item carries its entry's targets in `SearchItem.tagTargets` (v1.113; without it, its `id`). Options
   = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
   `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
   key (cleared, never read, never counted). The search text never reads user tags.
@@ -974,6 +974,17 @@ mode (H-728) reuse it unchanged.
   is passed by the Collection page only (COLL-126 (b)). Deleting a tag removes its id from the Collection `tag`
   selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
   `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
+- **Tags and the ids of one printing (CARD-088, H-1775, v1.113):** the stored shape doesn't change; ids are resolved when tags
+  are read. `tagTargets({ collection, catalog }, cardKey, printingId | null)` (`core/decks/tag-targets.ts`) gives every stored target of
+  those copies: their own first, then the ones under the printing's other ids; left out are an id another card owns copies
+  under and, for copies under `<id>!<cardKey>`, the plain `<id>` (only their own with no other id, no catalog or the list off); `tagIdsOn(tags, targets)` the tags on any of them. `deckOwnership`,
+  `excludingTags({ tags, collection, catalog }, cardKey, copyKey)`, `ownedForDecksOf({ …, catalog? })`, the Your tags
+  filter and the tag editor read them. `ownedTargets(collection, catalog?)` → `OwnedTargets`: per stored target a **list** of
+  `{ cardKey, count, targets }`, so two cards under one id are both counted. `tagsOn`, `tagSuggestions`, `assignTag`,
+  `addTagByLabel`, `unassignTag`, `bulkCount`, `bulkRemoveOptions` and `bulkTag` take an optional last `owned`: a tag is put on
+  the target itself and taken off every id of the printing; `BulkDone.written` holds the stored targets written, which Undo
+  uses. `CardDialogTags.owned?()` and `BulkTagsDialogData.owned?()` carry it to the dialogs. Two cards whose copies are
+  stored under the same id still share that stored target (SPEC-007 AC 109).
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -1306,10 +1317,12 @@ independent marks set by one operation, `setMark` (was `setFoil`, foil only).
   for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
   `{ readAt, doc, tried? }`, kept through sign-out as the price document's. Asked for when the catalog loads for a
   signed-in user (v1.109; section "Stand-in list", **Browser**). Tests replace the read with `STAND_IN_READER`.
-- **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
-  `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
-  row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
-  read as before). `ScannedRow.foil?` for the review; `listToImport` adds `marks[id].f = n` for a foil line.
+- **Scan list (`shared/scan/scan-list.ts`, v1.112, H-1765):** `ScanLine.foil?: true`, `promo?: true`; a row is
+  `(printingId, kind)` with key `rowKey(id, foil, promo = false)` = `id`, `id~f`, `id~p` or `id~fp` (`keyMark(key)` gives the
+  kind back). `moveMark(list, key, 'foil' | 'promo') → list | 'full'` (one copy to the row that differs in that mark only,
+  `markedKey(key, mark)`; refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1, pr?: 1 }` (absent =
+  not marked; older lists read as before). `listToImport` adds a marked line's copies to `marks[id].f`, `.p` or `.fp`.
+  `ScannedRow` for the review has `foil?`, `promo?` and `word?: 'Foil' | 'Promo' | 'Promo foil'`, the marks its one chip doesn't say.
 - **Deck figures:** `deckOwnership`, the pools, availability, tiles, Fill and every deck price ignore marks (OWN-173);
   a test proves `deckOwnership` never reads `marks`.
 
@@ -1806,7 +1819,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.8.0 SCAN-001…132, 150…172, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780)
+## Camera card scan (as built: SPEC-020 0.9.0 SCAN-001…132, 150…181, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780, H-1765, H-1777)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1820,6 +1833,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   table, `scan-watch.ts` = the picture check and the read pace, v1.84, `scan-strip.ts` = what the card strip and "Not right?" show, v1.85), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
+- **Stand-ins (SCAN-177 to SCAN-181, H-1777, v1.112):** `ScanPrinting` gains `standIn` and `foilOnly`. `ScanCatalog.printings` has
+  only what is matched, offered and searched (no `gone` stand-in, no alias id); `byId` knows every id, for kept rows.
+  `Snap.shared?: ScanPrinting[]`: one code on two or more cards, all stand-ins; `printing` is null then. `printingsRead(snap)` = the
+  matched printing, or the shared ones, or none. A shared code locks only with one of the cards' names; else the picker asks
+  (`PickerRequest.shared`, `PICKER_REASONS.shared`).
 - **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
   video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
   { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
@@ -2019,9 +2037,17 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `--price-chip-hit` (the touch area's inset; never under 44 px wide), `--price-chip-size` and `--price-chip-pad` (the
     list's chip at 22.5rem and narrower: 12 px text, 4 px side padding).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
+  `loadCatalog() → Promise<ScanCards | null>` (null = can't load), `ScanCards { catalog, promo }` (v1.112): the catalog with its
+  stand-ins and `StandInData.promo()`, both kept until the screen closes. It
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
-- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count }] }`,
+- **Dialogs over the scanner (SCAN-004, H-1782, v1.112):** `closeWith(ref, under)` (`shared/dialog/close-with.ts`) closes `ref` with no
+  answer as soon as the dialog `under` it starts to close, and returns `ref`. The scanner's sheets, the extra copies dialog,
+  "Discard your list?" and the review use it.
+- **Back with stacked dialogs (`shared/dialog-history.ts`, H-1755, v1.112):** a dialog that closes while its history entry lies under
+  another dialog's leaves the entry; it is taken off as soon as the one above it has gone. So one Back closes one dialog and no
+  Back does nothing. `trackDialogBack` keeps its signature.
+- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count, f?: 1, pr?: 1 }] }`,
   1 ≤ n ≤ 99, order kept. Cleared on Start over, Discard, a written Add, SCAN-004 (sign-out or the collection
   becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key); H-1255: also when another tab signs out
   or switches account (a `storage` event that drops the account in `rift.syncLog`, or a cleared localStorage), and on
@@ -2033,7 +2059,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
   `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
 - **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
-  `ScannedRow { printingId, name, label, count }`. Opens on the review (Add only), lists "Scanned cards", and closes with
+  `ScannedRow { printingId, name, label, count, foil?, promo?, word? }`. Opens on the review (Add only), lists "Scanned cards", and closes with
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
@@ -2080,5 +2106,7 @@ Oldest first; the 3 newest entries stay here.
 - v1.109 (2026-12-24, H-1764, H-1769): no document or rules change. The app joins `prices/standins` to the card snapshot: section "Stand-in list", **Browser**. New optional `Printing` fields, `CollectionCatalogView.riot`, `printingOf` and its helpers. The CSV export writes `T1A` and `T1S` codes and keeps the code of a copy whose printing isn't known (SPEC-003 IMP-055 rule 5a).
 - v1.110 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
 - v1.111 (2026-12-25, H-1811, H-1776): no endpoint, document or rules change. `sendable` takes an optional `catalog`; `prefillFromQuery` takes the other ids of the linked printing before other printings; `CardData.checkPrintings`; the trade pages, a friend's pages and the deck editor follow `sourceChanged`, which now also comes when someone signs in on an open page and the stand-ins change its cards (H-1826). "TCGplayer prices": the daily run reads the price switch again inside its write (H-1766; live after a deploy).
+- v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
+- v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 
 History: [[API Contracts changelog]]
