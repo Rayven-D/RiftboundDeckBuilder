@@ -53,7 +53,7 @@ import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
 import { dialogEntryRemoved } from '../../shared/dialog-history';
-import { routeSettled, routeTransitionDone } from '../../shared/route-transition';
+import { routeSettled, routeTransitionDone, routeTransitionRunning } from '../../shared/route-transition';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
 import {
   DECK_FORMATS,
@@ -283,7 +283,8 @@ export class DeckEditor {
   });
   /** SPEC-023 DRAW-011: Test draw, from the draft as it is now (unsaved changes included). */
   protected testDraw(e: Event): void {
-    void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, e.currentTarget as HTMLElement);
+    const from = e.currentTarget as HTMLElement;
+    this.whenSettled(() => void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
   }
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
@@ -932,14 +933,28 @@ export class DeckEditor {
 
   // ---------------------------------------------------------------- overlays
 
+  private waiting = false;
+
+  /** The full editor's dialogs: at once, except right after Full editor was pressed (see `settled`). */
+  private whenSettled(open: () => void): void {
+    if (this.router.currentNavigation() === null && !routeTransitionRunning()) return open();
+    if (this.waiting) return;
+    this.waiting = true;
+    void this.settled()
+      .then((here) => here && open())
+      .finally(() => (this.waiting = false));
+  }
+
   protected openSheet(): void {
-    if (this.sheetRef) return;
-    this.sheetRef = openEditorSearchSheet(this.dialog, { ctx: this.searchCtx, tray: this.tray });
-    this.sheetRef.afterClosed().subscribe(() => (this.sheetRef = null));
+    this.whenSettled(() => {
+      if (this.sheetRef) return;
+      this.sheetRef = openEditorSearchSheet(this.dialog, { ctx: this.searchCtx, tray: this.tray });
+      this.sheetRef.afterClosed().subscribe(() => (this.sheetRef = null));
+    });
   }
 
   protected openDetails(cardKey: string): void {
-    openEditorCard(this.dialog, this.isPhone(), this.detailsOf(cardKey));
+    this.whenSettled(() => openEditorCard(this.dialog, this.isPhone(), this.detailsOf(cardKey)));
   }
 
   private detailsOf(cardKey: string): EditorCardData {

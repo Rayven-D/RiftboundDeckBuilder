@@ -194,6 +194,35 @@ test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: 
   await expect(heading(page)).toContainText('Legend');
 });
 
+test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step change or Full editor opens after it, once, and the tab lives', async ({ page }) => {
+  await open(page, SIZES[1]);
+  await chooseLegend(page);
+  // Presses without waiting for the page, as a keyboard can.
+  const pressBoth = (a: string, b: string) =>
+    page.evaluate(
+      ([x, y]) =>
+        new Promise<void>((done) => {
+          document.querySelector<HTMLElement>(x)!.click();
+          const until = Date.now() + 400;
+          const again = () => {
+            document.querySelector<HTMLElement>(y)?.click();
+            if (Date.now() < until && !document.querySelector('mat-dialog-container')) requestAnimationFrame(again);
+            else done();
+          };
+          again();
+        }),
+      [a, b],
+    );
+  const dialog = page.locator('mat-dialog-container');
+  for (const press of ['.bar .forward', 'button.switch-editor']) {
+    await pressBoth(press, 'app-editor-result button.body');
+    await expect(dialog).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  await expect(page).toHaveURL(/editor=full$/);
+});
+
 test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bottom bar sits on the tab bar and its buttons are at least 44 px', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, { width: 320, height: 640 });
