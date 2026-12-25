@@ -355,7 +355,7 @@ for (const width of [320, 390])
       await b.focus(); // the bar is always in view: no scroll
       expect(await page.evaluate(() => scrollY)).toBe(500);
     }
-    for (const close of ['button', 'Escape', 'Back']) {
+    for (const close of ['button', 'Escape', 'Back', 'outside']) {
       await page.locator('.bar .deck').click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);
@@ -365,8 +365,10 @@ for (const width of [320, 390])
       expect(await sheet.evaluate((e) => Array.from(e.querySelectorAll('app-editor-row')).filter((r) => r.scrollWidth > r.clientWidth).length)).toBe(0);
       if (close === 'button') await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       else if (close === 'Escape') await page.keyboard.press('Escape');
-      else await page.goBack();
+      else if (close === 'Back') await page.goBack();
+      else await page.mouse.click(width / 2, 4); // above the sheet
       await expect(sheet).toHaveCount(0);
+      await expect(page.locator('.bar .deck')).toBeFocused();
       await expect.poll(() => page.evaluate(() => scrollY), { message: close }).toBe(500);
       await expect(page).toHaveURL(/step=main$/);
     }
