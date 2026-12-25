@@ -279,6 +279,8 @@ export class ScanLoop {
   private lastCode: Job | null = null;
   /** Goes up when running reads no longer count (`dropReads`). */
   private epoch = 0;
+  /** SCAN-132 (b) (H-1757): the epoch of the last "Scan anyway"; a read from before it is no late read either (`forgetReads`). */
+  private lateFrom = 0;
   /** SCAN-126 (b), SCAN-131: goes up when the name checks still running are dropped (`halt`). */
   private checks = 0;
   /** H-1690 (SCAN-121 (a), SCAN-126, AC 90; SCAN-027, AC 113): goes up at a pause and at a lock (`stillWanted`). */
@@ -325,9 +327,18 @@ export class ScanLoop {
     return this.running && gen === this.gen;
   }
 
-  /** A read running now does not count (the card changed, or "Scan anyway", SCAN-132). */
+  /** A read running now does not count (the card changed); a sure one may still add its card (SCAN-112 (h)). */
   dropReads(): void {
     this.epoch++;
+  }
+
+  /**
+   * SCAN-132 (b) (H-1757): "Scan anyway": a read running now never counts. The press forgets the last card, so as a late read it
+   * would add the card the user turned down.
+   */
+  forgetReads(): void {
+    this.dropReads();
+    this.lateFrom = this.epoch;
   }
 
   /** SCAN-126: scanning was paused: reads in flight and name checks still running count for nothing. */
@@ -466,7 +477,7 @@ export class ScanLoop {
       const a = await this.runOn(slot, (s) => this.read(job, s, g, pic));
       if (!this.counts(epoch)) {
         // SCAN-112 (h) (0.4.2, RJ Q56): a sure read of a frame from before the picture changed still adds its card.
-        if (a.kind === 'code' && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
+        if (a.kind === 'code' && epoch >= this.lateFrom && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
           const late = this.decider.lateRead(a.read, this.now());
           if (late) this.emit(late, g);
         }
