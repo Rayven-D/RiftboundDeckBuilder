@@ -197,7 +197,8 @@
   height: var(--pill-h); // fixed: the guide box below must not move when "Scan anyway" comes (SCAN-132)
   padding: 0 var(--side);
 }
-.pill-box--anyway {
+.pill-box--anyway,
+.pill-box--extra {
   display: flex;
   align-items: center;
   align-self: flex-start; // 320 wide: a three-line message grows downwards, never up over Close (SCAN-096 (a))
@@ -211,7 +212,8 @@
     white-space: normal;
   }
 }
-.anyway {
+.anyway,
+.extra-pause {
   margin: 2px;
 }
 
@@ -534,6 +536,7 @@
 // The app's own outlined and text button (SCAN-129 (g), RJ Q33) in the green of the guide box and the timer bar (RJ Q34):
 // only the colours differ, the same in both themes.
 .anyway,
+.extra-pause,
 .not-right {
   --mat-button-outlined-label-text-color: var(--scan-accent);
   --mat-button-outlined-outline-color: var(--scan-accent);

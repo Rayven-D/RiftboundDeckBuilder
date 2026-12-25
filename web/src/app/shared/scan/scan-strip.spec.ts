@@ -351,7 +351,7 @@ describe('SPEC-020 0.4.0 "Scan anyway" (SCAN-132, SCAN-122, RJ Q31, Q32)', () =>
     expect(d.unmoved).toBe(true);
   });
 
-  it('AC 52, AC 117 / SCAN-132 the words', () => {
+  it('AC 52, AC 117, AC 185 / SCAN-132 (0.8.0), SCAN-167 (d) the words: "Card already scanned." alone is the pill at 99', () => {
     expect(SCAN_TEXT.sameCard).toBe('Card already scanned.');
     expect(SCAN_TEXT.scanAnyway).toBe('Scan anyway');
     expect(JSON.stringify(Object.values(SCAN_TEXT))).not.toMatch(/Add another|Added, now|Added\. Next/);

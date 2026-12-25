@@ -50,6 +50,8 @@ export interface ScanLoopHost {
   nameChecked(lock: Lock, asked: boolean, reads: readonly NameRead[]): void;
   /** SCAN-030: the pause just ended ("Next card"). */
   nextCard(): void;
+  /** SCAN-168 (H-1780): the 2 s of the same-card message are over: one more copy of the card in view. */
+  extraCopy?(): void;
   /** SCAN-112 (h): the card is on the list already. */
   listed?(printingId: string): boolean;
 }
@@ -347,6 +349,8 @@ export class ScanLoop {
     if (!was) return;
     this.dropReads();
     this.decider.guideMoved(this.now());
+    // SCAN-170 (d): the same-card message goes with it.
+    this.emit({ kind: 'idle', status: this.decider.heldStatus(this.now()) }, g);
   }
 
   private async run(gen: number): Promise<void> {
@@ -429,6 +433,14 @@ export class ScanLoop {
       this.planner.reset();
       // SCAN-154: the notice goes with the card, not with the next read.
       this.emit({ kind: 'idle', status: d.heldStatus(now) }, g);
+    }
+    if (d.extraDue(now)) {
+      // SCAN-168, SCAN-170 (a): only after this look, which shows that nothing moved. Reads still running count for nothing.
+      this.dropReads();
+      this.cancels++;
+      this.planner.reset();
+      this.host.extraCopy?.();
+      return;
     }
     const free = this.freeSlots(now);
     if (d.isHeld || d.isPending) {
