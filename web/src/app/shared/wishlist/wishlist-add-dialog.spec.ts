@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WISH_MAX_ENTRIES, addCard, emptyWishlist, removeOneCard, wantedCopies } from '../../core/wishlist/wishlist';
 import type { StoredWishlist } from '../storage/records';
 import { AppDialog } from '../app-dialog';
+import { withStandIns } from '../cards/stand-ins';
+import { FURY, REAL, listDoc } from '../cards/testing/stand-in-fixtures';
 import { resetDialogHistory } from '../dialog-history';
 import { generateLargeSample } from '../collection/sample-data';
 import { WishlistAddDialog, type WishlistAddDialogData, wishAddStatus } from './wishlist-add-dialog';
@@ -374,5 +376,14 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
       expect(searchBarIn(container()).filters(), c.name).toEqual(c.filters);
       expect(noMatchState(container()).buttons, c.name).toEqual([]);
     }
+  });
+
+  it('WISH-086, SEARCH-073, CARD-086 (a) / AC 35, SPEC-014 AC 27: the Fury Rune result shows the default printing: no chip and no stand-in line', async () => {
+    const { view } = withStandIns(REAL, listDoc());
+    await open({ ...fakePage().data, catalog: { ...view, cards: { [FURY]: view.cards[FURY] } } });
+    const li = resultOf('Fury Rune');
+    expect(li.querySelector('img')!.getAttribute('src')).toBe(REAL.printings[REAL.cards[FURY].defaultPrintingId].art.thumbnailUrl);
+    expect(li.querySelector('app-stand-in-chip')).toBeNull();
+    expect(container().textContent).not.toContain('Stand-in');
   });
 });

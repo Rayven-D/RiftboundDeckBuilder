@@ -54,6 +54,11 @@ p {
   margin: 0 0 var(--space-2);
 }
 
+.stand-in-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+}
+
 .strong {
   font-weight: 600;
 }

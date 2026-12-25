@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, Injector, OnDestroy, afterNextRender
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { CollectionCatalogView } from '../../core/decks/types';
+import { STAND_IN_LINE_TEXT } from '../cards/stand-in-text';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { TapReveal } from '../wishlist/tap-reveal';
 import { printingCode } from '../collection/collection-view';
@@ -57,7 +58,7 @@ interface Result {
   readonly count: number;
   readonly owned: number;
   readonly atMax: boolean;
-  /** SEARCH-065 (b), (f): the printing label, then "You own <n>" (text colour, weight 600) from 1. */
+  /** SEARCH-065 (b), (f): the printing label, "Stand-in picture" for a stand-in (SEARCH-073), then "You own <n>" (text colour, weight 600) from 1. */
   readonly lines: readonly AddCardsLine[];
 }
 
@@ -311,6 +312,7 @@ export class CollectionAddDialog implements OnDestroy {
       const label = printingLabel(p);
       const owned = this.data.ownedCopies(p.printingId);
       const lines: AddCardsLine[] = [{ text: label, cls: 'printing' }];
+      if (p.standIn) lines.push({ text: STAND_IN_LINE_TEXT, cls: 'stand-in' }); // SEARCH-073
       if (owned > 0) lines.push({ text: ADD_LIST_TEXT.owned(owned), kind: 'strong', cls: 'owned' });
       return {
         printingId: p.printingId,

@@ -5,6 +5,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDialog } from '../app-dialog';
+import { withStandIns } from '../cards/stand-ins';
+import { FURY, R01, REAL, RUNE, listDoc } from '../cards/testing/stand-in-fixtures';
 import { resetDialogHistory } from '../dialog-history';
 import { HOST_GROUPS } from '../search/card-search';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
@@ -387,5 +389,31 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
       expect(searchBarIn(container()).filters(), c.name).toEqual(c.filters);
       expect(noMatchState(container()).buttons, c.name).toEqual([]);
     }
+  });
+
+  /** The add search over Fury Rune alone, with the stand-in list on or off. */
+  const furyData = (enabled: boolean): CollectionAddDialogData => {
+    const { view } = withStandIns(REAL, listDoc({ enabled }));
+    return { ...fake().data, catalog: { ...view, cards: { [FURY]: view.cards[FURY] } }, ownedCopies: (id) => (id === R01 ? 2 : 0) };
+  };
+
+  it('SEARCH-073, CARD-086 (d) / AC 27: "Stand-in picture" directly under the printing label of a stand-in, before "You own n"; none on OGN-007, nothing on the pictures, Add 1 named as before', async () => {
+    await open(furyData(true));
+    await type('fury rune');
+    const lines = (id: string) => Array.from(result(id).querySelectorAll('.line')).map(text);
+    expect(lines(R01)).toEqual(['SFD-R01', 'Stand-in picture', 'You own 2']);
+    expect(lines('OGN-007b/298')).toEqual(['OGN-007b/298 Promo', 'Stand-in picture']);
+    expect(lines(RUNE)).toEqual([RUNE]);
+    expect(container().querySelector('app-stand-in-chip')).toBeNull();
+    for (const face of Array.from(container().querySelectorAll('.face'))) expect(text(face)).not.toContain('Stand-in');
+    expect(addOf(R01).getAttribute('aria-label')).toBe('Add 1 Fury Rune SFD-R01 to your list');
+  });
+
+  it('SEARCH-073 / AC 27: the list off: no stand-in is listed and no line shows', async () => {
+    await open(furyData(false));
+    await type('fury rune');
+    expect(result(RUNE)).not.toBeNull();
+    expect(result(R01)).toBeNull();
+    expect(container().textContent).not.toContain('Stand-in');
   });
 });

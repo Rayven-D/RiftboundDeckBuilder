@@ -5,7 +5,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { APHELIOS, JARVAN, JARVAN_ID, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, ENTRIES, FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, catalogWith, listDoc, riotPrinting } from '../../shared/cards/testing/stand-in-fixtures';
 import { createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
@@ -53,5 +53,23 @@ describe('TradeCards: the text of a stand-in (H-1764)', () => {
     expect(cards.printing(JARVAN_ID)).toBe('RAD-179*/167');
     await vi.waitFor(() => expect(cards.catalogFailed()).toBe(true));
     expect(cards.printing(JARVAN_ID)).toBe('RAD-179*/167');
+  });
+
+  it('TRADE-020, CARD-086 (a): standIn follows the printing the line reads as: a stand-in and a gone one yes; Riot’s, no printing, the list off, no list and Riot’s own SFD-R01 no', async () => {
+    const doc = { ...ENTRIES[R01], gone: true as const };
+    for (const [what, catalog, want] of [
+      ['listed', withStandIns(REAL, listDoc()).view, true],
+      ['gone', withStandIns(REAL, listDoc({ s: { [R01]: doc } })).view, true],
+      ['off', withStandIns(REAL, listDoc({ enabled: false })).view, false],
+      ['no list', REAL, false],
+      ['Riot has it', withStandIns(catalogWith(riotPrinting(R01, FURY, RUNE)), listDoc()).view, false],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const cards = setup(async () => ({ status: 'ok', catalog }));
+      expect(cards.standIn(FURY, R01), `${what}, still loading`).toBe(false);
+      await vi.waitFor(() => expect(cards.catalog()).toBe(catalog));
+      expect(cards.standIn(FURY, R01), what).toBe(want);
+      expect([cards.standIn(FURY, RUNE), cards.standIn(FURY, 'u')], what).toEqual([false, false]);
+    }
   });
 });
