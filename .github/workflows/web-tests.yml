@@ -1,0 +1,37 @@
+name: One unit spec
+
+# H-1745: one-off, one unit spec on a throwaway commit that must fail.
+on:
+  push:
+    branches: ['ci/spec-*']
+
+permissions:
+  contents: read
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  spec:
+    name: spec
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: The one spec, 10 times
+        run: |
+          bad=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do echo "RUN $i"; npx ng test --no-watch --include='src/app/shared/collection/card-dialog-promo.spec.ts' || bad=$((bad+1)); done
+          echo "FAILED RUNS: $bad of 10"; [ $bad = 0 ]
+      - name: The full unit job, once more
+        if: ${{ !cancelled() }}
+        run: npx ng test --no-watch
