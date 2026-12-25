@@ -81,7 +81,7 @@ as_of: 2026-12-04
 | RJ-supplied blanks | **none left** (H-182 answers applied, 0.3); the page text has no image-host blank either (H-208): that line is added only if a build loads card images from a third-party host (SYNC-103 item 9, release condition below) |
 | Card-image host line | **0.7 (H-1180): proposed in "Proposed 0.7 changes", names `map.rgpub.io`, approved by RJ 2026-12-10; still a manual release step, no automated check (AC 70).** Before 0.7: **not in the text; a manual release step, no automated check** (AC 70, SYNC-103 item 9). If any card image is loaded from a host other than Rift Builder's own hosting, the notice must name that host (see "Not in this text on purpose") and RJ re-approves before that build ships; the source is undecided until H-020 |
 | **0.12 price lines (H-1622)** | RJ decided to mention the setting (2026-12-22, "yes mention it in the privacy notice"); RJ approved the exact lines (changelog 0.12) as built, 2026-12-22 (relayed, verbatim: "As written. I'll approve it soon after the fix is in") |
-| **0.13 new-deck draft paragraph (H-1829)** | **not approved yet: waiting for RJ's approval.** It does not ship to production before he approves it |
+| **0.13 new-deck draft paragraph (H-1829)** | **not approved yet: waiting for RJ's approval.** It does not ship to production before RJ approves it |
 | Release-day date | `[set on release: date dev → main ships sign-in]` stays until the release step replaces it with the real date (effective and last-updated) |
 | Built page matches this text | yes: `/privacy` built in H-180, text updated to 0.4 in H-250 (AC 66 checks pass) |
 
