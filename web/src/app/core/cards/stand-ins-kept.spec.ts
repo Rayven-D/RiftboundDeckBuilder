@@ -246,15 +246,25 @@ describe('SPEC-003 IMP-055: exporting and importing owned stand-ins (H-1764)', (
   });
 
   for (const [name, list] of [['missing', null], ['switched off', listDoc({ enabled: false })]] as const)
-    it(`IMP-055 rule 7, CARD-091, CARD-092: with the list ${name}, the export changes nothing saved and says how many copies it wrote without their printing; importing it keeps every count`, async () => {
+    it(`IMP-055 rule 7, CARD-091, CARD-092: with the list ${name}, the export changes nothing saved and writes SFD R01 from the saved id; Jarvan IV is by name and in the notice; Replace with the list back gives SFD-R01 back`, async () => {
       const before = await saved();
       const o = await open(list);
       const { out, imp } = await reread(o);
       expect(await saved()).toEqual(before);
       expect(out.copies).toBe(9);
-      expect(out.notices).toEqual(['4 copies were saved without their printing.']);
-      const after = replaceCollection(imp, AT);
-      expect(after.cards[FURY]).toMatchObject({ quantity: 5, byPrinting: { [RUNE]: 2 } });
-      expect(after.cards[JARVAN]).toMatchObject({ quantity: 1, byPrinting: {} });
+      expect(out.csv).toContain('3,Fury Rune SFD R01\r\n');
+      expect(out.csv).not.toContain('!');
+      expect(out.notices).toEqual(['1 copy was saved without its printing.']);
+      // The list still missing or off: every copy counts for its card, with no pick.
+      const now = replaceCollection(imp, AT);
+      expect(imp.toPick).toEqual([]);
+      expect(now.cards[FURY]).toEqual({ quantity: 5, byPrinting: { [RUNE]: 2 } });
+      expect(now.cards[JARVAN]).toEqual({ quantity: 1, byPrinting: {} });
+      // The list back.
+      const back = await open(listDoc());
+      const file = await readImportFile(new File([out.csv], 'owned.csv', { type: 'text/csv' }));
+      const after = replaceCollection(resolveCollectionImport(parseCardText(file.text), back.catalog), AT);
+      expect(after.cards[FURY]).toEqual({ quantity: 5, byPrinting: { [RUNE]: 2, [R01]: 3 } });
+      expect(after.cards[JARVAN]).toEqual({ quantity: 1, byPrinting: {} });
     });
 });

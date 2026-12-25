@@ -5,7 +5,7 @@
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { exportCollectionCsv } from '../collection/export-csv';
 import { withStandIns } from '../cards/stand-ins';
-import { JARVAN, JARVAN_ID, REAL, listDoc } from '../cards/testing/stand-in-fixtures';
+import { FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, listDoc } from '../cards/testing/stand-in-fixtures';
 import { NO_TAGS } from '../deck-detail/copies-fixtures';
 import { replaceCollection, resolveCollectionImport } from './collection-commit';
 import { parseCardText, readImportFile } from './parse-card-list';
@@ -50,9 +50,15 @@ describe('SPEC-003 AC 83: export and re-import (H-1769)', () => {
     'ninetailed fox': { 'KDA-001*/005': 1 },
     [JARVAN]: { [JARVAN_ID]: 1 },
   };
-  const cards = Object.fromEntries(Object.entries(owned).map(([k, byPrinting]) => [k, { quantity: Object.values(byPrinting).reduce((a, b) => a + b, 0), byPrinting }]));
-  const out = (catalog: CollectionCatalogView) =>
-    exportCollectionCsv({ collection: { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards }, tags: NO_TAGS, printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} }, catalog });
+  const out = (catalog: CollectionCatalogView, copies = owned) => {
+    const cards = Object.fromEntries(Object.entries(copies).map(([k, byPrinting]) => [k, { quantity: Object.values(byPrinting).reduce((a, b) => a + b, 0), byPrinting }]));
+    return exportCollectionCsv({ collection: { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards }, tags: NO_TAGS, printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} }, catalog });
+  };
+  const replaced = async (csv: string, catalog: CollectionCatalogView) => {
+    const r = resolve((await readImportFile(new File([csv], 'owned.csv', { type: 'text/csv' }))).text, catalog);
+    expect([r.toPick, r.leftOut]).toEqual([[], []]);
+    return replaceCollection(r, '2026-12-25T10:00:00.000Z').cards;
+  };
 
   it('IMP-055 rules 4, 6 / AC 83: the rows carry the special-set codes and no notice shows', () => {
     const { csv, notices } = out(VIEW);
@@ -70,4 +76,31 @@ describe('SPEC-003 AC 83: export and re-import (H-1769)', () => {
     const after = replaceCollection(r, '2026-12-25T10:00:00.000Z').cards;
     expect(Object.fromEntries(Object.entries(after).map(([k, c]) => [k, c.byPrinting]))).toEqual(owned);
   });
+
+  for (const [name, catalog] of [['missing', REAL], ['off', OFF]] as const)
+    it(`IMP-055, CARD-091, CARD-092 (H-1764): with the list ${name}, SFD-R01 and special-set codes are written from the saved id and come back with the list; Jarvan IV, OGN-276a and OGN-007b go by name and are in the notice`, async () => {
+      const copies: typeof owned = {
+        ...owned,
+        [FURY]: { [RUNE]: 2, [R01]: 3, 'OGN-007b/298': 1 },
+        'aspirants climb': { 'OGN-276a/298': 2 },
+      };
+      const { csv, notices, copies: written } = out(catalog, copies);
+      const rows = csv.split('\r\n');
+      for (const row of ['3,Fury Rune SFD R01', '1,Fury Rune', '2,Fury Rune OGN 007/298', "2,Aspirant's Climb", '1,"Jarvan IV, Exemplar of Demacia"', '1,Gust T1S 001/005', '2,"Ambessa, The Wolf T1A 001/005"', '1,"Ahri, Nine-Tailed Fox KDA 001*/005"'])
+        expect(rows, row).toContain(row);
+      expect(written).toBe(13);
+      expect(notices).toEqual(['4 copies were saved without their printing.']); // 007b ×1, 276a ×2, Jarvan IV ×1
+
+      const quantities = { 'ambessa the wolf': 2, gust: 1, 'ninetailed fox': 1, [JARVAN]: 1, [FURY]: 6, 'aspirants climb': 2 };
+      const of = (cards: Awaited<ReturnType<typeof replaced>>) => Object.fromEntries(Object.entries(cards).map(([k, c]) => [k, c.quantity]));
+      const still = await replaced(csv, catalog); // the list still missing or off: by name, nothing lost
+      expect(of(still)).toEqual(quantities);
+      expect(still[FURY].byPrinting).toEqual({ [RUNE]: 2 });
+      const back = await replaced(csv, VIEW);
+      expect(of(back)).toEqual(quantities);
+      expect(back[FURY].byPrinting).toEqual({ [RUNE]: 2, [R01]: 3 });
+      expect(back['aspirants climb'].byPrinting).toEqual({});
+      expect(back[JARVAN].byPrinting).toEqual({});
+      for (const k of ['ambessa the wolf', 'gust', 'ninetailed fox']) expect(back[k].byPrinting, k).toEqual(owned[k]);
+    });
 });
