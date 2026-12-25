@@ -1,11 +1,9 @@
 // Deck detail (brain/04-UI/Decks.md §6–§10 with RJ's H-260 answers; Decks Components §5, §8, §9, §11).
-// Layout tokens `--deck-aside` and `--deck-bar` are local; `--dur-fill` is global (H-060).
+// The section bar, sections and panel are in shared/deck-detail/deck-body.scss.
+@use '../../shared/deck-detail/deck-card-grid';
+
 :host {
   display: block;
-  --deck-aside: 20rem;
-  --deck-bar: 3.25rem;
-  // OWN-158 (d) (H-788, R-01): Card view columns at least 8rem above 40rem (9rem elsewhere), with the wider canvas.
-  --tile-min: 8rem;
 }
 
 .visually-hidden:not(.sr-zero):not(.sr-comma) {
@@ -471,4 +469,32 @@ p {
 /* PRICE-062 (Brief H-1511 §3.1): one wrapping item of the ownership row, never truncated. */
 .deck-chip {
   flex: none;
+}
+
+// ---- loading (OWN-119 (a)): no shimmer
+.loading,
+.loading > .skeleton-delayed {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton-title {
+  width: min(24rem, 70%);
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.skeleton-heading {
+  width: 12rem;
+  height: 1.5rem;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.skeleton-tile {
+  aspect-ratio: var(--card-aspect-ratio);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
 }

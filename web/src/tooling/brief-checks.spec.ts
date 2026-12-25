@@ -173,7 +173,7 @@ describe('Brief H-733 checks (motion)', () => {
     expect(longJumpStart(300, 900, 800)).toBeNull();
     expect(longJumpStart(0, 1201, 800)).toBe(401);
     expect(longJumpStart(0, 5000, 0)).toBeNull();
-    const detail = read('app/pages/deck-detail/deck-detail.ts');
+    const detail = read('app/shared/deck-detail/deck-body.ts');
     expect(detail).toContain('longJumpStart(this.scrollY(), top, win.innerHeight)');
     expect(detail).toContain("if (pre !== null && !reduce) win.scrollTo({ top: pre, behavior: 'instant' })");
   });
