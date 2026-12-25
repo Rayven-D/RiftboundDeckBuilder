@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated [set on release: date dev → main ships the guided New deck]
+Last updated [set on release: date dev → main ships the next release]
 
 ## Who we are
 

@@ -8,12 +8,12 @@ import { PrivacyPage } from './privacy-page';
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
 /** SYNC-174 (b, c): "Effective" stays; privacy notice 0.13 (H-1829, the kept new deck): "Last updated" waits for its release date. */
-const DECK_MARKER = '[set on release: date dev → main ships the guided New deck]';
+const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = `Last updated ${DECK_MARKER}`;
+const UPDATED = `Last updated ${NEXT_MARKER}`;
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships the guided New deck\]/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships the next release\]/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
