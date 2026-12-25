@@ -885,3 +885,6 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1802 | spec-writer | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-24 | H-1792 | builder | opus, by opus | PASS | try 3 | — | — |
 | 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 2 | test-fail (the condition: 5 runs on GitHub) | — |
+| 2026-12-24 | H-1800 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-24 | H-1801 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-24 | H-1803 | builder | opus, by opus | PASS | try 1 | — | — |
