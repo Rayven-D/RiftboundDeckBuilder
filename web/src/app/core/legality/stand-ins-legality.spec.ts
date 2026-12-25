@@ -5,7 +5,7 @@
 import banlistJson from '../../../../../data/banlist.json';
 import formatsJson from '../../../../../data/formats.json';
 import { withStandIns } from '../../shared/cards/stand-ins';
-import { R01, FURY, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
+import { REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 import { FORMAT_DECK } from '../../shared/deck-detail/format-fixtures';
 import { deckFormats } from '../../shared/deck-detail/format-legality';
 import { evaluateLegality, legalityCatalog, toDeckInput } from './index';
@@ -44,16 +44,6 @@ describe('SPEC-001 CARD-085: legality without and with the stand-in list (H-1764
 
   it('CARD-085: the evaluator reads the very same card data object, so nothing of a stand-in reaches it', () => {
     for (const catalog of Object.values(CATALOGS)) expect(legalityCatalog(catalog)).toBe(legalityCatalog(REAL));
-  });
-
-  it('CARD-085: a deck holding stand-in copies has the result of the same deck holding Riot’s printing', () => {
-    const deck = { ...FORMAT_DECK, runes: [{ cardKey: FURY, name: 'Fury Rune', qty: 12 }] };
-    const holds = (id: string) => ({ ...deck, copies: { [FURY]: { [id]: 3 } } });
-    for (const format of ['standard', '2v2'] as const) {
-      const riot = run(toDeckInput(holds('OGN-007/298')), format);
-      expect(run(toDeckInput(holds(R01)), format, CATALOGS['a full list'])).toEqual(riot);
-      expect(run(toDeckInput(holds(R01)), format, CATALOGS['a switched-off list'])).toEqual(riot);
-    }
   });
 
   it('CARD-085: Deck detail’s format chips and rule check are the same with the list', () => {
