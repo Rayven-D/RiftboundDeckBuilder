@@ -16,7 +16,7 @@ import { provideTestStores } from '../../../core/storage/testing/test-stores';
 import { SyncService } from '../../../core/sync/sync.service';
 import { provideOpenGate } from '../../../core/sync/testing/open-gate';
 import { ION, ION_CATALOG, ionFolders } from '../../../shared/deck-detail/copies-fixtures';
-import type { CollectionCard, StoredFolders, UserDeck } from '../../../shared/storage/records';
+import type { CollectionCard, StoredFolders, StoredWishlist, UserDeck } from '../../../shared/storage/records';
 
 export const P = 'OGN-012';
 export const ALT = 'OGN-012a';
@@ -48,6 +48,7 @@ interface MarkPage {
   folders?: StoredFolders;
   foldersUnreadable?: boolean;
   decks?: UserDeck[];
+  wishlist?: StoredWishlist;
   /** A signed-in user with "Show TCGplayer prices" on (default) or off; absent = signed out. */
   signedIn?: { showPrices: boolean };
   providers?: Provider[];
@@ -58,6 +59,7 @@ export async function markPage(o: MarkPage) {
   await stores.raw.collection.save({ schemaVersion: 1, updatedAt: '2026-11-20T10:00:00.000Z', catalogVersion: 'test', cards: { [ION]: o.card, ...o.cards } });
   await stores.raw.folders.save(o.folders ?? ionFolders({}));
   for (const d of o.decks ?? []) await stores.raw.decks.put(d);
+  if (o.wishlist) await stores.raw.wishlist.save(o.wishlist);
   if (o.foldersUnreadable) stores.folders.load = () => Promise.reject(new Error('unreadable'));
   const whole = { ...CATALOG, cards: { ...CATALOG.cards, ...o.catalog?.cards }, printings: { ...CATALOG.printings, ...o.catalog?.printings } };
   const catalog = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: whole }) as CatalogResult;
