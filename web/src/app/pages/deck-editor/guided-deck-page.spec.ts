@@ -492,9 +492,11 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([name.getAttribute('aria-checked'), set.getAttribute('aria-checked')]).toEqual(['true', 'false']);
     set.click();
     await settle(h);
+    expect([name.getAttribute('aria-checked'), set.getAttribute('aria-checked')]).toEqual(['false', 'true']);
     expect(bar(h).sort()).toBe(bar(h).sorts()[0].value); // not before Show
     [...dialog()!.querySelectorAll<HTMLElement>('button')].find((x) => text(x).startsWith('Show'))!.click();
     await settle(h);
+    expect(dialog()).toBeNull();
     // Applied once the sheet's history entry is gone (H-1825).
     await vi.waitFor(() => expect(bar(h).sort()).toBe(bar(h).sorts()[1].value), 3000);
     await settle(h);
