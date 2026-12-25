@@ -56,7 +56,7 @@ describe('H-671 notices at the top on every width', () => {
     expect(own).toEqual([]);
   });
 
-  it('H-671 the notice sits just under the sticky header at every width: header height + top safe-area inset + space-2; top margin only, no !important', () => {
+  it('H-671 the usual place of a notice (above 40rem, and on phones with a dialog open) is just under the sticky header: header height + top safe-area inset + space-2; top margin only, no !important', () => {
     const [body] = rules(styles, SELECTOR);
     expect(body).toContain('margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-2));');
     expect(body).not.toMatch(/(^|[\s;])margin\s*:|margin-(bottom|left|right|inline|block)/);
@@ -64,6 +64,16 @@ describe('H-671 notices at the top on every width', () => {
     expect(body).toContain('pointer-events: auto;');
     expect(rules(styles, PANE)).toEqual(['pointer-events: none;']);
     expect(stripComments(styles)).not.toContain('mat-mdc-snack-bar-handset');
+  });
+
+  it('SYNC-161 (i) (H-1460) on phones with no dialog open the notice lies over the top bar: top safe-area inset + space-1, nothing else changed; the scan view keeps its own place', () => {
+    const css = stripComments(styles).replace(/\s+/g, ' ');
+    expect(css).toContain(
+      `@media (max-width: 40rem) { html:not(:has(mat-dialog-container:not(.mdc-dialog--closing))) ${SELECTOR} { margin-top: calc(env(safe-area-inset-top) + var(--space-1)); } }`,
+    );
+    expect(css).toContain(`html:has(.scan-screen-panel) ${SELECTOR} { margin-top: calc(56px + 48px + env(safe-area-inset-top) + var(--space-2)); }`);
+    // The usual place, the phone place and the scan view's: no other rule moves a notice.
+    expect(css.split(`${SELECTOR} {`)).toHaveLength(4);
   });
 
   it('H-671 no bottom lift is left: not over the phone tab bar (H-101), not above the floating button (H-176 / H-245)', () => {
