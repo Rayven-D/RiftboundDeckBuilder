@@ -9,11 +9,26 @@ export const STAND_IN_DOC_PATH = 'prices/standins';
 /** A list with another schemaVersion is left as it is by the run (PRICE-013) and is unusable in the app (CARD-092). */
 export const STAND_IN_SCHEMA_VERSION = 1;
 
+/** A TCGplayer set that Riot's card data lacks (CARD-093). Never a Riot set: no `CardSet`, set order or legality. */
+export interface SpecialSet {
+  code: string;
+  /** Display name, also the variant label and record type of its stand-ins. */
+  name: string;
+}
+
+/** CARD-093: the special sets, in their display order (after every Riot set). */
+export const SPECIAL_SETS: readonly SpecialSet[] = [
+  { code: 'SGN', name: 'Secret Garden' },
+  { code: 'T1A', name: 'T1 Player Bundle' },
+  { code: 'T1S', name: 'T1 Signature Edition' },
+  { code: 'KDA', name: 'K/DA Couture' },
+];
+
 /** One stand-in. Its key in `s` is its printingId (CARD-082). */
 export interface StandInEntry {
-  /** Riot set code, CARD-081 (d), e.g. "SFD". */
+  /** Riot set code, CARD-081 (d), e.g. "SFD"; or a special set's code, e.g. "T1S" (CARD-093). */
   set: string;
-  /** TCGplayer `Number`, e.g. "R01". */
+  /** TCGplayer `Number`, corrected (CARD-094) and without a special set's prefix, e.g. "R01", "001/005". */
   number: string;
   /** TCGplayer product name; never shown. */
   name: string;
@@ -27,6 +42,8 @@ export interface StandInEntry {
   f?: number;
   /** CARD-090: no product yields this card at this code any more. Absent otherwise. */
   gone?: true;
+  /** CARD-084: the product is a promo product; the printing itself is a promo. Absent otherwise. */
+  promo?: true;
 }
 
 export interface StandInDoc {
@@ -43,6 +60,6 @@ export interface StandInDoc {
   s: Record<string, StandInEntry>;
   /** CARD-088: old id to current id (always a key of `s`), TCGplayer renumbering only. */
   was: Record<string, string>;
-  /** PRICE-146: Riot printing ids that have a promo version, sorted, each once. Rebuilt whole by every run. */
+  /** PRICE-146: Riot printing ids that have a promo version (not the entries' `promo` flag), sorted, each once. Rebuilt whole by every run. */
   promo: string[];
 }

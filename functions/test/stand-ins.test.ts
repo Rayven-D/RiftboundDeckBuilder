@@ -1,4 +1,4 @@
-// The stand-in list (H-1763, ADR-0017): SPEC-001 CARD-081 to CARD-083, CARD-088, CARD-090 and SPEC-021 PRICE-011,
+// The stand-in list (H-1763, H-1769, ADR-0017): SPEC-001 CARD-081 to CARD-084, CARD-088, CARD-090, CARD-093, CARD-094 and SPEC-021 PRICE-011,
 // PRICE-013, PRICE-014, PRICE-140 to PRICE-142, PRICE-144, PRICE-146 (the function's part). Pure tests: no network, no emulator
 // (`npx vitest run test/stand-ins.test.ts`). Product ids and prices are invented; numbers and names are the spec's own
 // examples. The atomic write itself is tested in price-sync-firestore.test.ts.
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { printingRefs, setSizes, type CardSnapshotLike, type GroupData, type PrintingRef } from '../src/price-link';
 import { runPriceSync } from '../src/price-sync';
+import { SPECIAL_SETS } from '../../shared/stand-ins';
 import { buildStandIns, parseCollector, PROMO_GROUPS, readStandInList, type StandInList } from '../src/stand-ins';
 import {
   BUILD_1,
@@ -36,6 +37,10 @@ const PRINTINGS: PrintingRef[] = [
   ref('RAD-179/167', 'Aphelios, Exalted', 'Aphelios'),
   ref('OGN-101/298', 'Ahri, Alluring', 'Ahri'),
   ref('OGN-102/298', 'Ahri, Confident', 'Ahri'),
+  ref('OGN-202/298', 'Jinx, Rebel', 'Jinx'),
+  ref('OGN-120/298', 'Ambessa, The Wolf', 'Ambessa'),
+  ref('OGN-121/298', 'Bashful Bloom', 'Lillia, Bashful Bloom'),
+  ref('OGN-122/298', 'Nine-Tailed Fox', 'Ahri, Nine-Tailed Fox'),
 ];
 
 /** One product: group abbreviation, `Number`, name, productId, Normal price, Foil price. */
@@ -86,7 +91,7 @@ describe('SPEC-001 CARD-081 which products become stand-ins', () => {
       ['PR', '164a/167', 'Packed Amphitheater', 900004],
     ]);
     expect(Object.keys(s)).toEqual(['OGN-007b/298', 'OGN-276a/298', 'RAD-164a/167', 'SFD-R01']);
-    expect(s['OGN-007b/298']).toEqual({ set: 'OGN', number: '007b/298', name: 'Fury Rune (B)', cardKey: 'fury rune', id: 900002 });
+    expect(s['OGN-007b/298']).toEqual({ set: 'OGN', number: '007b/298', name: 'Fury Rune (B)', cardKey: 'fury rune', id: 900002, promo: true });
     expect(s['RAD-164a/167'].cardKey).toBe('packed amphitheater');
   });
 
@@ -95,7 +100,6 @@ describe('SPEC-001 CARD-081 which products become stand-ins', () => {
       ['OGS', '279/298', 'Fortified Position (Oversized)', 900010],
       ['OPP', '007/298', 'Fury Rune', 900011],
       ['RFTB', '001/003', 'Fury Rune', 900012],
-      ['RFTB', 'T1A 001/005', 'Fury Rune', 900013],
       ['GRFT', 'R04c', 'Body Rune (R04c)', 900014],
       ['UNL', 'T01 // T05', 'Fury Rune // Body Rune', 900015],
       ['SFD', 'R09', 'Not A Riot Card', 900016],
@@ -103,7 +107,7 @@ describe('SPEC-001 CARD-081 which products become stand-ins', () => {
       ['SFD', null, 'Fury Rune', 900018],
     ];
     for (const row of cases) expect(ids(run([row])), row.join(' ')).toEqual([]);
-    expect(run(cases).stats.leftOut).toEqual({ pair: 1, noSet: 3, name: 2 });
+    expect(run(cases).stats.leftOut).toEqual({ pair: 1, noSet: 2, name: 2, serial: 0 });
   });
 
   it('CARD-081 (d): a total that two sets share, or none has, gives no set', () => {
@@ -295,6 +299,129 @@ describe('SPEC-001 CARD-088, CARD-090 an id stays with its card: sequences of ru
   });
 });
 
+describe('SPEC-001 CARD-093 special sets', () => {
+  const AMBESSA = 'Ambessa, The Wolf';
+
+  it('CARD-093: the four sets, in order', () => {
+    expect(SPECIAL_SETS).toEqual([
+      { code: 'SGN', name: 'Secret Garden' },
+      { code: 'T1A', name: 'T1 Player Bundle' },
+      { code: 'T1S', name: 'T1 Signature Edition' },
+      { code: 'KDA', name: 'K/DA Couture' },
+    ]);
+  });
+
+  it('CARD-093 AC 33: SGN and KDA by productId, T1A and T1S by prefix; the number has no prefix', () => {
+    const { s, stats } = run([
+      ['RFTB', '001/003', 'Lillia, Bashful Bloom', 710874],
+      ['RFTB', 'T1A 001/005', `${AMBESSA} (T1 Worlds Champion Player Bundle)`, 900070],
+      ['RFTB', 'T1S 001/005', `${AMBESSA} (Signature Edition)`, 716012],
+      ['RFTB', '001*/005', 'Ahri, Nine-Tailed Fox', 732651],
+    ]);
+    expect(Object.keys(s)).toEqual(['KDA-001*/005', 'SGN-001/003', 'T1A-001/005', 'T1S-001/005']);
+    expect(s['SGN-001/003']).toEqual({ set: 'SGN', number: '001/003', name: 'Lillia, Bashful Bloom', cardKey: 'bashful bloom', id: 710874 });
+    expect(s['T1A-001/005']).toMatchObject({ set: 'T1A', number: '001/005', cardKey: 'ambessa the wolf', id: 900070 });
+    expect(s['T1S-001/005']).toMatchObject({ set: 'T1S', number: '001/005', id: 716012 });
+    expect(s['KDA-001*/005']).toMatchObject({ set: 'KDA', number: '001*/005', cardKey: 'ninetailed fox' });
+    expect(stats).toMatchObject({ listed: 4, codes: 4, leftOut: { noSet: 0 } });
+  });
+
+  it('CARD-093: every listed product id has its set; another product with such a number has none', () => {
+    const setOf = (id: number, number: string) => Object.values(run([['RFTB', number, 'Fury Rune', id]]).s).map((e) => e.set);
+    for (const id of [710873, 710874, 710875]) expect(setOf(id, '002/003')).toEqual(['SGN']);
+    for (const id of [732651, 732652, 732653, 732654, 732655]) expect(setOf(id, '002/005')).toEqual(['KDA']);
+    expect(setOf(900071, '002/003')).toEqual([]);
+    expect(setOf(900071, '002/005')).toEqual([]);
+    expect(setOf(900071, 'T1A002/005')).toEqual([]);
+  });
+
+  it('CARD-093 CARD-090: a special set entry goes and returns like any other', () => {
+    const row: Row = ['RFTB', 'T1A 001/005', AMBESSA, 900070];
+    const one = run([row]);
+    const two = run([], one);
+    expect(two.s['T1A-001/005'].gone).toBe(true);
+    expect(run([row], two).s).toEqual(one.s);
+  });
+});
+
+describe('SPEC-001 CARD-094 corrections and left-out products', () => {
+  it('CARD-094 AC 34: 732655 listed 005*/005 is KDA-005/005; once TCGplayer lists it right, nothing changes', () => {
+    const one = run([['RFTB', '005*/005', 'Packed Amphitheater', 732655]]);
+    expect(one.s).toEqual({ 'KDA-005/005': { set: 'KDA', number: '005/005', name: 'Packed Amphitheater', cardKey: 'packed amphitheater', id: 732655 } });
+    expect(run([['RFTB', '005/005', 'Packed Amphitheater', 732655]], one)).toMatchObject({ s: one.s, was: {} });
+  });
+
+  it('CARD-094 AC 34: 678052 is its own promo stand-in OGN-202b/298, and OGN-202/298 is listed in promo once, through 662882', () => {
+    const jinx: Row = ['PR', '202/298', 'Jinx, Rebel', 678052];
+    const both = run([jinx, ['OPP', '202/298', 'Jinx, Rebel', 662882]]);
+    expect(both.s).toEqual({ 'OGN-202b/298': { set: 'OGN', number: '202b/298', name: 'Jinx, Rebel', cardKey: 'jinx rebel', id: 678052, promo: true } });
+    expect(both.promo).toEqual(['OGN-202/298']);
+    expect(run([jinx]).promo).toEqual([]);
+  });
+
+  it('CARD-094 (a): only the listed wrong number is replaced, and only for that product', () => {
+    expect(ids(run([['PR', '203c/298', 'Jinx, Rebel', 678052]]))).toEqual(['OGN-203c/298']);
+    expect(ids(run([['PR', '202/298', 'Jinx, Rebel', 900072]]))).toEqual([]);
+  });
+
+  it('CARD-094 CARD-088: an entry stored under the wrong number moves to the right one, and the old id reads as it', () => {
+    const wrong: StandInList = {
+      s: { 'KDA-005*/005': { set: 'KDA', number: '005*/005', name: 'Packed Amphitheater', cardKey: 'packed amphitheater', id: 732655 } },
+      was: {},
+    };
+    const fixed = run([['RFTB', '005*/005', 'Packed Amphitheater', 732655]], wrong);
+    expect(ids(fixed)).toEqual(['KDA-005/005']);
+    expect(fixed.s['KDA-005/005'].gone).toBeUndefined();
+    expect(fixed.was).toEqual({ 'KDA-005*/005': 'KDA-005/005' });
+  });
+
+  it('CARD-094 (b) CARD-081 (g) AC 34: a serial-numbered product gives nothing and is never linked, whatever its id or price', () => {
+    const plain: Row = ['RFTB', 'T1S 003/005', 'Fury Rune (Signature Edition)', 716021, undefined, 4];
+    const serial: Row = ['RFTB', 'T1S 003/005', 'Fury Rune (Signature Edition) (Serial Numbered)', 716022, undefined, 99];
+    const lower: Row = ['RFTB', 'T1S 003/005', 'Fury Rune (Serial Numbered)', 900000];
+    const other: Row = ['RFTB', 'T1S 004/005', 'Body Rune (Serial Numbered)', 716028];
+    const out = run([lower, serial, plain, other]);
+    expect(ids(out)).toEqual(['T1S-003/005']);
+    expect(out.s['T1S-003/005']).toMatchObject({ id: 716021, f: 4 });
+    expect(out.stats.leftOut).toEqual({ pair: 0, noSet: 0, name: 0, serial: 3 });
+    // With only the serial product left, the entry is gone, not linked to it.
+    expect(run([serial], out).s['T1S-003/005']).toMatchObject({ id: 716021, gone: true });
+  });
+});
+
+describe('SPEC-001 CARD-084 the promo flag', () => {
+  it('CARD-084 AC 36: a linked product in OPP, PR or JDG sets promo: true; one from another group has no such field', () => {
+    for (const group of PROMO_GROUPS) expect(run([[group, '164a/167', 'Packed Amphitheater', 900004]]).s['RAD-164a/167'].promo, group).toBe(true);
+    const { s } = run([['SFD', 'R01a', 'Fury Rune', 900073], ['RFTB', '164a/167', 'Packed Amphitheater', 900074]]);
+    expect(s['SFD-R01a']).not.toHaveProperty('promo');
+    expect(s['RAD-164a/167']).not.toHaveProperty('promo');
+  });
+
+  it('CARD-084 AC 36: the four Worlds Bundle 2025 products in RFTB have the flag', () => {
+    const cards: [number, string, string][] = [
+      [670598, '263a/298', 'Fury Rune'],
+      [672073, '278a/298', 'Body Rune'],
+      [672083, '293a/298', 'Fortified Position'],
+      [672088, '276a/298', "Aspirant's Climb"],
+    ];
+    const { s, promo } = run(cards.map(([id, number, name]): Row => ['RFTB', number, name, id]));
+    for (const [, number] of cards) expect(s[`OGN-${number}`].promo, number).toBe(true);
+    expect(promo).toEqual([]);
+  });
+
+  it('CARD-084 CARD-083: the flag follows the linked product', () => {
+    const plain: Row = ['RFTB', '164a/167', 'Packed Amphitheater', 900075];
+    const one = run([plain, ['PR', '164a/167', 'Packed Amphitheater', 900076]]);
+    expect(one.s['RAD-164a/167']).not.toHaveProperty('promo');
+    expect(run([['PR', '164a/167', 'Packed Amphitheater', 900076]], one).s['RAD-164a/167']).toMatchObject({ id: 900076, promo: true });
+  });
+
+  it('CARD-084 CARD-090: a gone entry keeps the flag, because owned copies keep their label', () => {
+    const one = run([['PR', '164a/167', 'Packed Amphitheater', 900004]]);
+    expect(run([], one).s['RAD-164a/167']).toMatchObject({ gone: true, promo: true });
+  });
+});
+
 describe('SPEC-021 PRICE-141, PRICE-144 prices', () => {
   it('PRICE-141 PRICE-144: n and f are the market prices in cents, absent when there is none, and refreshed by each run', () => {
     const one = run([['SFD', 'R01', 'Fury Rune', 900001, 0.104, 1.25], ['SFD', 'R02', 'Fury Rune', 900042, undefined, 3]]);
@@ -358,17 +485,13 @@ describe('SPEC-021 PRICE-146 Riot printings that have a promo version', () => {
   });
 });
 
-/**
- * AC 1's fixture run plus the AC 38 product. The AC names product 900001, which the fixture already uses for AC 28's
- * Gust, and one id can't be two products: Gust is 900033 here.
- */
+/** AC 1's fixture run plus the AC 38 product. */
 function groupsWithRune(): FixtureGroup[] {
   const groups = fixtureGroups();
-  for (const row of [...groups[0].products, ...groups[0].prices]) if (row.productId === 900001) row.productId = 900033;
   groups.push({
     group: { groupId: 1004, abbreviation: 'SFD', name: 'Spiritforged' },
-    products: [product(900001, 'Fury Rune', 'R01')],
-    prices: [price(900001, 'Normal', 0.1)],
+    products: [product(900033, 'Fury Rune', 'R01')],
+    prices: [price(900033, 'Normal', 0.1)],
   });
   // And a promo version of a Riot printing, so `promo` is not empty.
   groups[2].products.push(product(900602, 'Ion Arc (Promo)', '012/298'));
@@ -395,13 +518,13 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
         categoryId: 89,
         buildAt: r.writes[0].buildAt,
         syncedAt: r.writes[0].syncedAt,
-        s: { 'SFD-R01': { set: 'SFD', number: 'R01', name: 'Fury Rune', cardKey: 'fury rune', id: 900001, n: 0.1 } },
+        s: { 'SFD-R01': { set: 'SFD', number: 'R01', name: 'Fury Rune', cardKey: 'fury rune', id: 900033, n: 0.1 } },
         was: {},
         promo: ['OGN-012/298'],
       },
     ]);
     expect(r.writes[0].p['SFD-R01']).toBeUndefined();
-    // The PR product, the UNL pair product, the promo version and 900001.
+    // The PR product, the UNL pair product, the promo version and 900033.
     expect(r.writes[0].stats.unlinkedProducts).toBe(4);
     // last-updated.txt, groups, then products and prices of the four groups.
     expect(r.requests).toHaveLength(10);
@@ -423,7 +546,7 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
         'OGN-030/298': { id: 900030, n: 5.57 },
         'OGN-099a/298': { id: 652799, f: 2.35 },
         'OGN-271/298': { id: 900271, n: 0.12 },
-        'OGN-033/298': { id: 900033 },
+        'OGN-033/298': { id: 900001 },
       },
       stats: { linked: 5, nameMismatch: ['OGN-271/298'], noMatch: ['OGN-007/298', 'UNL-T01', 'UNL-T02'], unlinkedProducts: 4, requests: 10 },
     };
@@ -434,7 +557,7 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     const later = await sync({
       ...emptyStandIns(BUILD_1),
       enabled: false,
-      s: { 'SFD-R05': { set: 'SFD', number: 'R05', name: 'Fury Rune', cardKey: 'fury rune', id: 900001, n: 7 } },
+      s: { 'SFD-R05': { set: 'SFD', number: 'R05', name: 'Fury Rune', cardKey: 'fury rune', id: 900033, n: 7 } },
       was: { 'SFD-R06': 'SFD-R05' },
     });
     expect(later.r.standInWrites[0].was).toEqual({ 'SFD-R05': 'SFD-R01', 'SFD-R06': 'SFD-R01' });
@@ -444,11 +567,50 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     }
   });
 
+  it('PRICE-140 PRICE-141 AC 45: special sets, corrections and the flag; the whole price document is as without stand-ins', async () => {
+    const groups = groupsWithRune();
+    groups.push({
+      group: { groupId: 1005, abbreviation: 'RFTB', name: 'Bundles' },
+      products: [
+        product(716012, 'Ambessa, The Wolf (Signature Edition)', 'T1S 001/005'),
+        product(716013, 'Ambessa, The Wolf (Signature Edition) (Serial Numbered)', 'T1S 001/005'),
+        product(732655, 'Packed Amphitheater', '005*/005'),
+        product(672088, "Aspirant's Climb", '276a/298'),
+      ],
+      prices: [price(716012, 'Foil', 5)],
+    });
+    groups[2].products.push(product(678052, 'Jinx, Rebel', '202/298'));
+    const printings = [...SYNC_PRINTINGS, ...PRINTINGS.filter((p) => p.printingId !== 'OGN-007/298')];
+    const r = recorder(fixtureRoutes(groups, BUILD_2), STORED, printings);
+    expect((await runPriceSync(r.deps)).status).toBe('written');
+    const { s } = r.standInWrites[0];
+    expect(Object.keys(s)).toEqual(['KDA-005/005', 'OGN-202b/298', 'OGN-276a/298', 'SFD-R01', 'T1S-001/005']);
+    expect(s['T1S-001/005']).toEqual({
+      set: 'T1S',
+      number: '001/005',
+      name: 'Ambessa, The Wolf (Signature Edition)',
+      cardKey: 'ambessa the wolf',
+      id: 716012,
+      f: 5,
+    });
+    expect(s['OGN-276a/298'].promo).toBe(true);
+    expect(s['OGN-202b/298'].promo).toBe(true);
+    // The same run with the stand-in step broken: the price document can't have used it.
+    const without = recorder(fixtureRoutes(groups, BUILD_2), STORED, printings);
+    without.deps.snapshot = () => ({ sets: null as unknown as typeof FIXTURE_SETS, printings });
+    await runPriceSync(without.deps);
+    expect(without.standInWrites).toEqual([]);
+    expect(without.writes).toHaveLength(1);
+    expect(r.writes).toEqual(without.writes);
+    // Price linking still reads 678052's own number: no printing of ours is in the group PR, so it stays unlinked.
+    expect(Object.values(r.writes[0].p).map((v) => v.id)).not.toContain(678052);
+  });
+
   it('PRICE-141 CARD-080: the list holds no image address and only the contract fields', async () => {
     const list = (await sync(null)).r.standInWrites[0];
     expect(JSON.stringify(list)).not.toMatch(/https?:|image/i);
     for (const e of Object.values(list.s)) {
-      for (const k of Object.keys(e)) expect(['set', 'number', 'name', 'cardKey', 'id', 'n', 'f', 'gone']).toContain(k);
+      for (const k of Object.keys(e)) expect(['set', 'number', 'name', 'cardKey', 'id', 'n', 'f', 'gone', 'promo']).toContain(k);
     }
   });
 
@@ -470,6 +632,9 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     [{ schemaVersion: undefined }, 'schemaVersion undefined'],
     [{ s: undefined }, 'no s or was map'],
     [{ s: { 'SFD-R01': { ...GOOD, cardKey: undefined } } }, 'entry SFD-R01'],
+    [{ s: { 'SFD-R01': { ...GOOD, id: undefined } } }, 'entry SFD-R01'],
+    [{ s: { 'SFD-R01': { ...GOOD, n: '0.10' } } }, 'entry SFD-R01'],
+    [{ s: { 'SFD-R01': { ...GOOD, promo: 'yes' } } }, 'entry SFD-R01'],
     [{ s: { 'SFD-R01': GOOD }, was: { 'SFD-R05': 'SFD-R06' } }, 'was SFD-R05'],
   ] as const;
 
@@ -544,7 +709,7 @@ describe('SPEC-021 the run writes the stand-in list beside the price document', 
     const { r } = await sync(null);
     expect(r.logs).toHaveLength(1);
     expect(r.logs[0].data).toMatchObject({
-      standIns: { listed: 1, codes: 1, gone: [], wasAdded: [], leftOut: { pair: 1, noSet: 1, name: 0 }, promo: 1 },
+      standIns: { listed: 1, codes: 1, gone: [], wasAdded: [], leftOut: { pair: 1, noSet: 1, name: 0, serial: 0 }, promo: 1 },
     });
     expect(r.writes[0].stats).not.toHaveProperty('standIns');
   });
