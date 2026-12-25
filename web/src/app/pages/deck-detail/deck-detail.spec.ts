@@ -424,14 +424,25 @@ describe('Deck detail (H-254)', () => {
     it('OWN-110: without scrollend the jump ends after a quiet moment', async () => {
       const h = await setup(URL_);
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      // H-1714: the quiet moment ends in the frame after its 150 ms (H-1218). On a loaded machine that frame came after this
+      // test's 200 ms, so the scroll below landed while the jump was still on; the frame now runs when the test says so.
+      const frames = new Map<number, FrameRequestCallback>();
+      let next = 0;
+      const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => (frames.set(++next, cb), next));
+      const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => void frames.delete(id));
       const links = qa(h, '.section-nav a');
       links[1].click();
       await new Promise((r) => setTimeout(r, 200));
+      const due = [...frames.values()];
+      frames.clear();
+      due.forEach((cb) => cb(performance.now()));
       Object.defineProperty(window, 'scrollY', { configurable: true, value: 300 });
       dispatchEvent(new Event('scroll'));
       await settle(h, 2);
       expect(links.filter((a) => a.getAttribute('aria-current') === 'location').map(text)).toEqual(['Sideboard 2']);
       Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      raf.mockRestore();
+      caf.mockRestore();
       scrollTo.mockRestore();
     });
 

@@ -60,12 +60,14 @@ for (const [path, item, vp, cpu = 1] of [
   ['/wishlist', 'ul.grid > li', { width: 375, height: 812 }],
 ] as [string, string, { width: number; height: number }, number?][]) {
   test(`R-06 (H-798): ${path} at ${vp.width} x ${vp.height}, CPU / ${cpu}, keeps its scroll position from the skeleton to the cards`, async ({ page, context }) => {
+    test.setTimeout(cpu > 1 ? 150_000 : 60_000);
     await blockFirebase(context);
     await page.setViewportSize(vp);
     await seedStorage(page, seed);
     if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
     await scrollDuringSkeleton(page, path);
-    await expect(page.locator(item).first()).toBeAttached();
+    // H-1712: at CPU / 6 the dev build takes 10 s or more to bring the cards; what is measured is the scroll position, not how fast.
+    await expect(page.locator(item).first()).toBeAttached({ timeout: cpu > 1 ? 60_000 : 10_000 });
     const end = await scrollSettled(page);
     const probe = await page.evaluate(() => (window as unknown as { probe: Probe }).probe);
     console.log(`H-798 ${path} ${vp.width}`, JSON.stringify(probe), 'end', end);
