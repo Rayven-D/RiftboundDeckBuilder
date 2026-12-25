@@ -1,6 +1,6 @@
 ---
 tags: [services, testing, playwright]
-updated: 2026-12-06
+updated: 2026-12-24
 ---
 # Browser Tests
 
@@ -64,6 +64,10 @@ For flows that need real accounts and the server (friends, trades), there is a s
   The emulator ports are shared with other sessions: if they are busy, wait.
 - **Browser:** Chromium's full browser (`channel: 'chromium'`). The default headless shell crashed the page right after
   the first sign-in sync on this PC (5 of 6 runs, 2026-12-06); the full browser never did.
+- **"spawn UNKNOWN" when the full browser starts (Windows, seen 2026-12-24):** if the browsers were installed from inside
+  the Claude desktop app, Windows keeps the app's `%LOCALAPPDATA%` writes in a private folder, and the full Chromium
+  can't be started through the normal path. For that run, set `PLAYWRIGHT_BROWSERS_PATH` to the real folder:
+  `%LOCALAPPDATA%\Packages\<the Claude package>\LocalCache\Local\ms-playwright`.
 - **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
   was the app: the Set a password dialog opened inside the link clean-up's route view transition (`vt-instant`), and
   Chromium's renderer died (`Target.targetCrashed` errorCode -2147483645, 0x80000003), in Playwright's Chromium and in
