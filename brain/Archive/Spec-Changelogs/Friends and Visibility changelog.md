@@ -9,6 +9,9 @@ superseded_by: "[[Friends and Visibility]]"
 
 Moved out of [[Friends and Visibility]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.5.0)
+- 0.3.4 (H-1519, H-1520, 2026-12-14; behaviour change; RJ, chat, 2026-12-14, verbatim, [[ADR-0016 TCGplayer Prices via TCGCSV]] W6, and "B. Track where the foils are"): FRND-071 (g) the TCGplayer price chip in a friend's card details ([[TCGplayer Prices]] PRICE-060); FRND-062 the view carries no marks (collection `m`, placement `m`, deck `copyMarks` dropped); new AC 29; Open question 22. RJ's words give the chip in card info dialogs and foils per place; the rest *default, proposed*. Pins SPEC-007 0.46, SPEC-010 0.40, SPEC-015 0.10, SPEC-021 0.2 (new dependency). Builders: H-1513 (chip), H-1521 (no marks in the view).
+
 ## Moved 2026-12-25 (with 0.4.0)
 - Merge note (H-1422 merge, 2026-12-14, no version change, quotes only): the account-menu examples in FRND-002 (a) and AC 7 read [username, email, status] / [RJ Smith, "rj@example.com", status]; the "Signed in as" prefix went in [[Accounts and Sync]] 0.38.1. Pins SPEC-005 0.47, SPEC-006 0.37, SPEC-015 0.8.1 (pin-only, H-1422).
 

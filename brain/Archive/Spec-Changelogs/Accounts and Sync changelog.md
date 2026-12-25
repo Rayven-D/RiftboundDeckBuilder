@@ -7,6 +7,9 @@ superseded_by: "[[Accounts and Sync]]"
 ---
 # Accounts and Sync changelog
 
+## Moved 2026-12-25 (with 0.47)
+- 0.44 (H-1554, H-1555, H-1556, H-1558, 2026-12-15; behaviour change; *default, proposed*, no RJ words; from [[Validation H-1539]]): new SYNC-189 (mark relabels keep their change time: log, push after a pull, tie to the cloud and repair again; `relabels` in the sync log) with notes in SYNC-018 (h), 020, 030, 031, 041, 043, 061, 127; SYNC-118 and SYNC-124 retry on Sync now and once per page load, and the status stays Error while a rejected item waits (SYNC-053, 084, 087 follow); new SYNC-190 (impossible marks are ignored per copy key, copies kept, cleaned silently, one shared reader), SYNC-047's v0.31 sentence replaced, SYNC-013, 018 (h), 020 follow; SYNC-125 names the 1-hour read while the price document is missing. ACs 29, 115 and 130 changed, new ACs 133 to 136; Open questions 42 to 44. No Firestore rules change. Pins SPEC-003 0.37, SPEC-015 0.11, SPEC-019 0.1.24, SPEC-021 0.2.3. Builder: H-1559.
+
 ## Moved 2026-12-25 (with 0.46)
 - 0.43 (H-1544 (c), (d), 2026-12-15; text only, to the build; *default, proposed*, no RJ words): SYNC-187 (b) says the switch writes at once, not debounced; SYNC-012, SYNC-112 and the `AccountDoc` interface name `showPrices`; the 0.39 line's "section R" now says "now section S, see 0.42" (nit). No rule changed; new Open question 41; AC 132 and section S keep their numbers. Pins SPEC-003 0.36, SPEC-006 0.39, SPEC-021 0.2.1. Builder: none.
 
