@@ -863,3 +863,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1792 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
 | 2026-12-24 | H-1793 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
 | 2026-12-24 | H-1794 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1763 | builder | opus, by opus | PASS | try 1 | — | — |
