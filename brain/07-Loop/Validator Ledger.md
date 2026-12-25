@@ -879,4 +879,4 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-24 | H-1771 | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-24 | H-1505 | builder | opus, by opus | FAIL | try 1 | test-missing, docs | — |
 | 2026-12-24 | H-1505 | builder | opus, by opus | PASS | try 2 | — | L-036 |
-| 2026-12-24 | H-1733 | builder | opus, by opus | PASS | try 1 | — | L-037 |
+| 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 1 | test-fail (the condition: 5 runs on GitHub) | L-037 |
