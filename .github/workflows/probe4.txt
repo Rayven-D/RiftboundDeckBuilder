@@ -1,0 +1,101 @@
+
+// ---- H-1745: a measurement on a test copy only. The path of DECK-155 (g) above, no reload, one case per fresh page.
+interface BackCase { name: string; tap?: boolean; quiet?: boolean; manual?: boolean; noBarFocus?: boolean; first?: boolean; wheel?: boolean }
+const BACK_CASES: BackCase[] = [
+  { name: 'as in the test, no frame log', quiet: true },
+  { name: 'as in the test' },
+  { name: 'real tap', tap: true },
+  { name: 'real tap, scrolled by wheel', tap: true, wheel: true },
+  { name: 'restoring kept off', manual: true },
+  { name: 'bar buttons not focused before', noBarFocus: true },
+  { name: 'Back as the first close', first: true },
+  { name: 'real tap, Back as the first close, bar not focused', tap: true, first: true, noBarFocus: true },
+];
+for (const touch of [false, true])
+  test.describe(touch ? 'touch' : 'no touch', () => {
+    test.use({ hasTouch: touch });
+    for (const width of [320, 390]) for (const c of BACK_CASES.filter((x) => !!x.tap === touch))
+      test(`PROBE Back (${width}) ${c.name}`, async ({ page }) => {
+        test.setTimeout(120_000);
+        const say = (l: string) => console.log(`${width} | ${c.name} | ${l}`);
+        const snap = async (what: string) => {
+          const s = await page.evaluate(() => {
+            const h = document.documentElement;
+            const a = document.activeElement;
+            return { y: Math.round(scrollY * 100) / 100, pin: h.classList.contains('cdk-global-scrollblock') ? h.style.top : '-', pageH: h.scrollHeight, focus: `${a?.tagName}.${a?.className}`.slice(0, 45), restore: history.scrollRestoration, entries: history.length, state: JSON.stringify(history.state), at: location.search };
+          });
+          say(`${what.padEnd(22)} ${JSON.stringify(s)}`);
+          return s.y;
+        };
+        await open(page, { width, height: width === 320 ? 640 : 844 });
+        await snap('opened');
+        await chooseLegend(page);
+        await snap('legend chosen');
+        await step(page, 'champion').click();
+        await expect(heading(page)).toContainText('Chosen Champion');
+        await page.locator('app-editor-result .plus').first().click();
+        await snap('champion chosen');
+        await step(page, 'main').click();
+        await expect(heading(page)).toContainText('Main Deck');
+        await page.locator('.switch button', { hasText: 'All cards' }).click();
+        await snap('main step');
+        await fillStep(page, 'main');
+        await snap('deck filled');
+        if (c.manual)
+          await page.evaluate(() => {
+            history.scrollRestoration = 'manual';
+            Object.defineProperty(history, 'scrollRestoration', { get: () => 'manual', set: () => undefined });
+          });
+        if (c.wheel) {
+          await page.mouse.move(width / 2, 300);
+          for (let i = 0; i < 60; i++) {
+            const y = await page.evaluate(() => scrollY);
+            if (Math.abs(y - 500) < 1) break;
+            await page.mouse.wheel(0, 500 - y);
+            await page.waitForTimeout(100);
+          }
+        } else await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
+        await snap('at 500');
+        if (!c.noBarFocus) for (const b of await page.locator('.bar button').all()) {
+          await b.focus();
+          expect(await page.evaluate(() => scrollY)).toBe(500);
+        }
+        const results: string[] = [];
+        for (const close of c.first ? ['Back'] : ['button', 'Escape', 'Back']) {
+          if (c.tap) {
+            const r = await page.evaluate(() => { const b = document.querySelector('.bar .deck')!.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+            await page.touchscreen.tap(r.x, r.y);
+          } else await page.locator('.bar .deck').click();
+          const sheet = page.getByRole('dialog');
+          await expect(sheet.locator('.zone')).toHaveCount(6);
+          const names = sheet.locator('[data-row^="main|"] .name', { hasText: /^Ahri, / });
+          for (const n of await names.all()) await n.evaluate((e) => [e.textContent, e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth]);
+          await snap(`${close}: sheet open`);
+          if (close === 'button') await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+          else if (close === 'Escape') await page.keyboard.press('Escape');
+          else {
+            if (!c.quiet) await page.evaluate(() => {
+              const w = window as any;
+              w.__log = [];
+              const t0 = performance.now();
+              const h = document.documentElement;
+              const line = () => `y=${Math.round(scrollY * 100) / 100} pin=${h.classList.contains('cdk-global-scrollblock') ? h.style.top : '-'} restore=${history.scrollRestoration} pageH=${h.scrollHeight} focus=${document.activeElement?.tagName} state=${JSON.stringify(history.state)}`;
+              const note = (why: string) => w.__log.push(`+${Math.round(performance.now() - t0)} ${why} ${line()}`);
+              addEventListener('popstate', () => note('POPSTATE'), true);
+              addEventListener('scroll', (e) => e.target === document && note('SCROLL'), true);
+              let last = '';
+              const tick = () => { const n = line(); if (n !== last) note('frame'); last = n; if (performance.now() - t0 < 2500) requestAnimationFrame(tick); };
+              tick();
+            });
+            await page.goBack();
+          }
+          await expect(sheet).toHaveCount(0);
+          await expect(page.locator('.bar .deck')).toBeFocused();
+          await page.waitForTimeout(close === 'Back' ? 1500 : 0);
+          results.push(`${close} ${await snap(`${close}: closed`)}`);
+        }
+        if (!c.quiet) for (const l of await page.evaluate(() => (window as any).__log as string[])) say(`    ${l}`);
+        say(`RESULT ${results.join(', ')}`);
+      });
+  });
