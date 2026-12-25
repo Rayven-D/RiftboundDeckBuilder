@@ -13,7 +13,7 @@ import { Device } from './testing/device';
 import { FakeFirestore } from './testing/fakes';
 import { MESSAGES } from './sync-engine';
 import { hasRelabels, hashPlacement, isRelabel } from './sync-log';
-import { planSetFoil, type FoilScope } from '../../core/copies/set-foil';
+import { planSetMark, type MarkName, type MarkScope } from '../../core/copies/set-mark';
 
 const A = 'f_aaaaaa';
 const B = 'f_bbbbbb';
@@ -562,13 +562,13 @@ describe('SPEC-010 AC 135 / AC 29: refused changes are tried again and the statu
 });
 
 /**
- * SPEC-003 0.39 IMP-083 (m3), (m4) (H-1641): the in-app foil change (the Collection Foil copies control, written as
- * `Copies.setFoil` writes it) is a user change: new change times, sent like any edit, read by a second device; unlike
- * COPY-109's relabel above it is never a relabel.
+ * SPEC-003 0.40 IMP-083 (m3), (m4) (H-1641, H-1765): the in-app mark change (the Collection Foil copies and Promo copies
+ * controls, written as `Copies.setMark` writes it) is a user change: new change times, sent like any edit, read by a
+ * second device; unlike COPY-109's relabel above it is never a relabel.
  */
 describe('SPEC-003 0.39 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as a user change; marks sync as before (H-1641, H-1652)', () => {
-  /** What `Copies.setFoil` writes, through the device's own stores (catalog not needed: one printing). */
-  async function setFoil(d: Device, scope: FoilScope, n: number): Promise<void> {
+  /** What `Copies.setMark` writes, through the device's own stores (catalog not needed: one printing). */
+  async function setMark(d: Device, scope: MarkScope, mark: MarkName, n: number): Promise<void> {
     const input = {
       collection: await d.collection(),
       tags: (await d.stores.tags.load())!,
@@ -577,21 +577,21 @@ describe('SPEC-003 0.39 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as
       locks: await d.stores.locks.load(),
       catalog: null,
     };
-    const plan = planSetFoil(input, 'gust', G, scope, n, new Date(d.now).toISOString());
+    const plan = planSetMark(input, 'gust', G, scope, mark, n, false, new Date(d.now).toISOString());
     if (!plan || plan === 'refused') throw new Error(`no plan: ${plan}`);
     for (const x of plan.decks) expect(await d.stores.decks.update(x, x.updatedAt)).toBe('ok');
     if (plan.folders) await d.stores.folders.save(plan.folders);
     await d.stores.collection.save(plan.collection);
   }
 
-  it('IMP-083 (m3), (m4): Master from 5 to 7 foil: card and placement get new t, they are pending as user changes (not relabels), the cloud gets them, a second device pulls the same marks', async () => {
+  it('IMP-083 (m3), (m4): Master from 7 to 9 foil (f 5 to 7): card and placement get new t, they are pending as user changes (not relabels), the cloud gets them, a second device pulls the same marks', async () => {
     const b = device(db, 5000);
     await signIn(b);
     await sync(b, 15_000); // the conversion's relabels go out first
     expect(cards(db).gust.t).toBe(1000);
 
     b.now = 20_000;
-    await setFoil(b, { kind: 'master' }, 7);
+    await setMark(b, { kind: 'master' }, 'foil', 9); // f 5 and fp 2 are 7 foil already; 9 marks the two unmarked copies
     const log = await b.log();
     expect(log.pending.cards).toContain('gust');
     expect(isRelabel(log, 'cards', 'gust')).toBe(false);
@@ -619,11 +619,32 @@ describe('SPEC-003 0.39 IMP-083 (m3), (m4), (m7): an in-app foil change syncs as
     await sync(b, 15_000);
     const before = { inbox: cards(db).gust.m[G], b: gust(db, B) };
     b.now = 20_000;
-    await setFoil(b, { kind: 'folder', folderId: A }, 1);
+    await setMark(b, { kind: 'folder', folderId: A }, 'foil', 1);
     await sync(b, 25_000);
     expect(gust(db, A)).toEqual({ c: { [G]: 3 }, t: 20_000, m: { [G]: { f: 1 } } });
     expect(gust(db, B)).toEqual(before.b);
     expect(cards(db).gust.m[G].f).toBe(before.inbox.f - 2); // the collection's total drops by the 2 unmarked in Folder A
     expectInvariant(db);
+  });
+
+  it('IMP-083 (m1), (m3) (0.40): Folder A (3 foil of 3) set to 2 promo: its placement goes up with new t and m f 1, fp 2, still 3 foil; a second device pulls the same marks', async () => {
+    const b = device(db, 5000);
+    await signIn(b);
+    await sync(b, 15_000);
+    const before = cards(db).gust.m[G];
+    b.now = 20_000;
+    await setMark(b, { kind: 'folder', folderId: A }, 'promo', 2);
+    expect(isRelabel(await b.log(), 'cards', 'gust')).toBe(false);
+    await sync(b, 25_000);
+    expect(gust(db, A)).toEqual({ c: { [G]: 3 }, t: 20_000, m: { [G]: { f: 1, fp: 2 } } });
+    expect(cards(db).gust.t).toBe(20_000);
+    expect(cards(db).gust.q).toBe(10);
+    expect(cards(db).gust.m[G]).toEqual({ f: before.f - 2, p: before.p, fp: before.fp + 2 });
+    expectInvariant(db);
+
+    const c = device(db, 30_000);
+    await signIn(c);
+    expect((await c.collection()).cards['gust'].marks?.[G]).toEqual({ f: before.f - 2, p: before.p, fp: before.fp + 2 });
+    await expectQuiet(db, b, c);
   });
 });

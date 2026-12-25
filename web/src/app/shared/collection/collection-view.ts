@@ -1,5 +1,5 @@
 import type { StoredFolders } from '../storage/records';
-import { MARK_KINDS, type MarkKind, markedCount } from '@shared/marks';
+import { MARK_KINDS, type MarkKind, markOf, markedCount } from '@shared/marks';
 /**
  * Collection page view model (SPEC-007 v0.7 as cut down by the approved brief
  * brain/04-UI/Collection.md rev 3; SPEC-008 holds and availability). Pure functions of the stored
@@ -160,6 +160,14 @@ export const markOfEntryId = (tileId: string): MarkKind | null => {
   const base = baseEntryId(tileId);
   return base === tileId ? null : (tileId.slice(base.length + 1) as MarkKind);
 };
+/** Whether a tile's copies carry the foil or the promo mark (`fp` carries both). */
+export const tileHasMark = (tileId: string, mark: 'foil' | 'promo'): boolean => {
+  const kind = markOfEntryId(tileId);
+  return kind === 'fp' || kind === (mark === 'foil' ? 'f' : 'p');
+};
+/** COLL-144 (d): the tile of the same printing that differs only in `mark` (`p:X~p` and foil: `p:X~fp`). */
+export const otherMarkTile = (tileId: string, mark: 'foil' | 'promo'): string =>
+  markEntryId(baseEntryId(tileId), markOf(tileHasMark(tileId, 'foil') !== (mark === 'foil'), tileHasMark(tileId, 'promo') !== (mark === 'promo')));
 
 /**
  * COLL-004: the variant label when `variant.kind` is not base / unknown: the printing's own `variant.label` ("Alt Art"),

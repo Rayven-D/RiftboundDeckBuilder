@@ -1,37 +1,41 @@
 /**
- * SPEC-007 0.47 COLL-139, COLL-140 (H-1641; RJ 2026-12-23: "Only show it if that specific card print has a non foil
- * version"; the data rule, the strings and the counts are *default, proposed*, Open question 32). Pure: no Angular, no
- * storage. Used by the Collection card dialog's Foil copies control and the scan screen's Foil tab (SPEC-020 SCAN-160).
+ * SPEC-007 0.49 COLL-139, COLL-140, COLL-143 (H-1641, H-1765; RJ 2026-12-23: "Only show it if that specific card print
+ * has a non foil version"; the data rule, the strings and the counts are *default, proposed*, Open questions 32, 34):
+ * which prints offer the foil and promo marks, and what their controls read. Pure: no Angular, no storage. Used by the
+ * Collection card dialog's Foil copies and Promo copies controls and the scan screen's Foil tab (SPEC-020 SCAN-160).
  */
 import type { TcgPriceDoc } from '@shared/tcg-prices';
 import { kindCount } from '@shared/marks';
+import { type MarkCount, type MarkName, kindsWith } from '../../core/copies/set-mark';
 import type { CardPlaceRow, PlacesView } from '../../core/copies/types';
-import type { CardKey, CopyKey } from '../storage/records';
+import type { CardKey, CopyKey, UserDeck } from '../storage/records';
 import type { PlaceSel } from './places-view';
 
-/** COLL-140 (2): the variant kinds that are foil only (research 7.7: alt-art 126, overnumbered 154, special-alt 11). */
-const FOIL_ONLY_KINDS: ReadonlySet<string> = new Set(['alt-art', 'overnumbered', 'special-alt']);
+/** COLL-140 (2): the variant kinds that are foil only. */
+const FOIL_ONLY_KINDS: ReadonlySet<string> = new Set(['alt-art', 'overnumbered', 'special-alt', 'signature']);
 
 /**
  * COLL-140: whether print `p` also exists as non-foil. (1) With a usable price document (`doc`: the caller passes it only
- * while prices are shown, PRICE-081, PRICE-100, PRICE-101) that has an entry for `p`: true when the entry has a Normal
- * price, false when it has only a Foil price. (2) Otherwise by `variant.kind` (never `recordTypes`, LEGAL-018): `base`
- * is true, `alt-art`, `overnumbered` and `special-alt` are false. Builder reading (*default, proposed*, not in the spec):
- * every other kind (ultimate, showcase, signature, promo, unknown) is false, since only `base` is named true. Never reads
- * the document itself; evaluated on every call, no stored flag.
+ * while prices are shown, PRICE-081, PRICE-100, PRICE-101) whose entry for `p` has a price: true when it has a Normal
+ * price, false when it has only a Foil price. (2) Otherwise (no entry, an entry with neither price, no document) by
+ * `variant.kind` (never `recordTypes`, LEGAL-018): false for `alt-art`, `overnumbered`, `special-alt` and `signature`,
+ * true for every other kind. Never reads the document itself; evaluated on every call, no stored flag.
  */
 export function hasNonFoilVersion(p: { readonly printingId: string; readonly variant: { readonly kind: string } } | null | undefined, doc: TcgPriceDoc | null): boolean {
   if (!p) return false;
   const e = doc?.p[p.printingId];
-  if (e) return e.n !== undefined;
-  if (FOIL_ONLY_KINDS.has(p.variant.kind)) return false;
-  return p.variant.kind === 'base';
+  if (e?.n !== undefined) return true;
+  if (e?.f !== undefined) return false;
+  return !FOIL_ONLY_KINDS.has(p.variant.kind);
 }
 
-/** COLL-139 (b): the foil-only copies of (card, copy key) in the place in view, and `<m>` = its unmarked plus foil-only. */
-export interface FoilCopies {
-  readonly count: number;
-  readonly max: number;
+/**
+ * COLL-143 (H-1765; RJ 2026-12-24): whether a printing has a promo version: its Riot printing id is on the list `promo`
+ * (`prices/standins`). False for every printing while no list is held. For the Promo copies row, and for the scan
+ * screen's Promo tab when it is built.
+ */
+export function hasPromoVersion(printingId: string, promo: readonly string[] | null | undefined): boolean {
+  return !!promo?.includes(printingId);
 }
 
 const inSel = (r: CardPlaceRow, sel: PlaceSel): boolean =>
@@ -41,32 +45,46 @@ const inSel = (r: CardPlaceRow, sel: PlaceSel): boolean =>
   (sel.kind === 'folder' && r.place.kind === 'folder' && r.place.folderId === sel.folderId);
 
 /**
- * COLL-139 (b), (c): the counts the control shows, from the places view (Card Inbox's marks are the remainder). A deck the
- * app can only read is left out, as `setFoil` skips it (IMP-083 (m2)); promo copies are never counted.
+ * COLL-139 (b), (c), COLL-143 (c): what a control reads in the place in view, from the places view (Card Inbox's marks are
+ * the remainder): the copies of (card, copy key) that carry `mark` (foil `f` + `fp`, promo `p` + `fp`), and `<m>`, all
+ * that place's copies. A deck the app can only read is left out, as `setMark` skips it (IMP-083 (m2)); so are the copies
+ * of `held` decks (deleted, Undo still open, COPY-055), which the places view already counts as Card Inbox's.
  */
-export function foilCopiesIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey, readOnlyDeck: (deckId: string) => boolean = () => false): FoilCopies {
+export function markCopiesIn(places: PlacesView, sel: PlaceSel, cardKey: CardKey, ck: CopyKey, mark: MarkName, readOnlyDeck: (deckId: string) => boolean = () => false, held: readonly UserDeck[] = []): MarkCount {
   let count = 0;
-  let unmarked = 0;
+  let max = 0;
   for (const r of places.byCard[cardKey]?.rows ?? []) {
     if (r.copyKey !== ck || !inSel(r, sel) || (r.place.kind === 'deck' && readOnlyDeck(r.place.deckId))) continue;
-    count += kindCount(r.count, r.marks, 'f');
-    unmarked += kindCount(r.count, r.marks, 'n');
+    max += r.count;
+    for (const x of kindsWith(mark)) count += kindCount(r.count, r.marks, x);
   }
-  return { count, max: count + unmarked };
+  if (sel.kind === 'master' || sel.kind === 'none') {
+    for (const d of held) {
+      const n = d.copies?.[cardKey]?.[ck] ?? 0;
+      max -= n;
+      for (const x of kindsWith(mark)) count -= kindCount(n, d.copyMarks?.[cardKey]?.[ck], x);
+    }
+  }
+  return { count, max };
 }
 
-/** COLL-139 (b), (f) strings (*default, proposed*; brief H-1640 §4). */
-export const FOIL_TEXT = {
-  label: 'Foil copies',
-  of: (m: number) => `of ${m.toLocaleString('en-US')}`,
-  group: (printingLabel: string) => `Foil copies of ${printingLabel}`,
-  fewer: 'Fewer foil copies',
-  more: 'More foil copies',
-  announce: (n: number, m: number) => `Foil copies: ${n.toLocaleString('en-US')} of ${m.toLocaleString('en-US')}`,
-} as const;
+/** COLL-139 (b), (f), COLL-143 (c), (e) strings (*default, proposed*; brief H-1640 §4). */
+function markText(label: string) {
+  const lower = label.toLowerCase();
+  const num = (n: number) => n.toLocaleString('en-US');
+  return {
+    label,
+    of: (m: number) => `of ${num(m)}`,
+    group: (printingLabel: string) => `${label} of ${printingLabel}`,
+    fewer: `Fewer ${lower}`,
+    more: `More ${lower}`,
+    announce: (n: number, m: number) => `${label}: ${num(n)} of ${num(m)}`,
+  };
+}
+export const MARK_TEXT = { foil: markText('Foil copies'), promo: markText('Promo copies') } as const;
 
 /** COLL-139 (d): a typed number, digits only; empty = null. Leading zeros are dropped; above `max` becomes `max`. */
-export function typedFoil(text: string, max: number): number | null {
+export function typedCopies(text: string, max: number): number | null {
   const digits = text.replace(/\D/g, '');
   if (!digits) return null;
   return Math.min(max, Number.parseInt(digits, 10));

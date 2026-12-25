@@ -10,7 +10,7 @@ import { CardData } from '../cards/card-data';
 import { AppStores } from '../storage/app-stores';
 import { CopiesLedger, NONE, applyMoves, autoFill, deckPlace, excludingTags, folderOrder, folderPlace, lockedDecks, planUndo, pushMove, samePlace, takeOrder } from './copies';
 import { placeMarksStored } from './place-marks';
-import { type FoilCount, type FoilScope, foilCount, planSetFoil } from './set-foil';
+import { type MarkCount, type MarkName, type MarkScope, markCount, planSetMark } from './set-mark';
 import { autoFillNotice, copiesWord, fillSources } from './notices';
 import { deckNeeds } from '../decks/shared-pool';
 import { migrateToCopies } from './migrate';
@@ -415,18 +415,18 @@ export class Copies {
   }
 
   /**
-   * SPEC-003 0.39 IMP-083 (m) (H-1641): sets the foil-only copies of (card, copy key) in `scope` to `n` by relabelling
-   * copies (`planSetFoil`), one write set (COPY-105) through the stores' own saves: a **user change**, so the changed
-   * collection, folders record and decks get new change times (IMP-083 (m3), unlike COPY-109's silent repair). No notice
-   * (m4). `'unavailable'` when the data can't be read (COPY-026); `'refused'` outside 0…maximum. A write that fails puts
-   * back what it had written and rethrows.
+   * SPEC-003 0.40 IMP-083 (m) (H-1641, H-1765): sets how many copies of (card, copy key) in `scope` carry `mark` to `n`
+   * by relabelling copies (`planSetMark`; `match` = those with the other mark on change first), one write set (COPY-105)
+   * through the stores' own saves: a **user change**, so the changed collection, folders record and decks get new change
+   * times (IMP-083 (m3), unlike COPY-109's silent repair). No notice (m4). `'unavailable'` when the data can't be read
+   * (COPY-026); `'refused'` outside 0…maximum. A write that fails puts back what it had written and rethrows.
    */
-  async setFoil(cardKey: CardKey, ck: CopyKey, scope: FoilScope, n: number): Promise<FoilCount | 'unavailable' | 'refused'> {
+  async setMark(cardKey: CardKey, ck: CopyKey, scope: MarkScope, mark: MarkName, n: number, match: boolean): Promise<MarkCount | 'unavailable' | 'refused'> {
     const input = await this.input();
     if (!input) return 'unavailable';
-    const plan = planSetFoil(input, cardKey, ck, scope, n, this.now());
+    const plan = planSetMark(input, cardKey, ck, scope, mark, n, match, this.now());
     if (plan === 'refused') return plan;
-    if (!plan) return foilCount(input, cardKey, ck, scope);
+    if (!plan) return markCount(input, cardKey, ck, scope, mark);
     const s = this.app.stores;
     await this.whileHeld(async () => {
       const before = new Map(input.decks.map((d) => [d.id, d] as const));
@@ -449,7 +449,7 @@ export class Copies {
       }
     });
     this.changed.next();
-    return { foil: plan.after, max: plan.max };
+    return { count: plan.after, max: plan.max };
   }
 
   /** The folders record to change (an empty one before the first folder, COPY-100). Throws when unreadable (COPY-026). */
@@ -705,6 +705,10 @@ export class Copies {
   /** The window ended (or Undo restored the deck): its copies are Card Inbox's (or the restored deck's) again. */
   releaseDeleted(deckId: string): void {
     if (this.deletedHolds.delete(deckId)) this.changed.next();
+  }
+  /** The deleted decks whose Undo window is open (for counts that must agree with `setMark`, which skips them). */
+  heldDecks(): readonly UserDeck[] {
+    return [...this.deletedHolds.values()];
   }
 
   /**

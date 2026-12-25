@@ -11,13 +11,13 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 
 | ID | Spec | Version | Status | Research and design notes |
 |---|---|---|---|---|
-| SPEC-001 | [[Card Data Model]] | 0.8.0 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
+| SPEC-001 | [[Card Data Model]] | 0.9.0 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
-| SPEC-003 | [[Collection Import]] | 0.39 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
+| SPEC-003 | [[Collection Import]] | 0.40 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.2 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.49.1 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.40 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
-| SPEC-007 | [[My Collection]] | 0.48 | review | [[Physical Copies Across Decks]], [[Collection]] |
+| SPEC-007 | [[My Collection]] | 0.49 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.44 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
@@ -31,7 +31,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-018 | [[Friends and Visibility]] | 0.3.4 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.25 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.7.1 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
-| SPEC-021 | [[TCGplayer Prices]] | 0.2.9 | draft | [[TCGplayer Card Prices 2026-12-14]] |
+| SPEC-021 | [[TCGplayer Prices]] | 0.3.0 | draft | [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-023 | [[Test Draw]] | 0.1.1 | draft | [[Rules Overview]], [[Deck Construction Rules]] |
 
 ## Cross-cutting constraints (apply to every spec)
