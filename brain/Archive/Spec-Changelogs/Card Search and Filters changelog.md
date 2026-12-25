@@ -9,6 +9,9 @@ superseded_by: "[[Card Search and Filters]]"
 
 Moved out of [[Card Search and Filters]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.9.2)
+- 0.8.3 (H-1767, 2026-12-24; behaviour change; [[ADR-0017 Stand-in Printings and Scan Matching]]; everything *default, proposed*): SEARCH-015 reads the special-set codes; SEARCH-027 places special sets after the Riot sets; SEARCH-030 says where stand-ins fall ("Showcase", "Promo"); Open question 20. Builder: with the special sets; `shared/search/card-search.ts` takes set codes and order from the Riot sets only. Before merge (H-1767 validation): AC 26.
+
 ## Moved 2026-12-25 (with 0.9.1)
 - 0.8.2 (H-1423, 2026-12-13; built as 0.8.1 on the H-1423 branch, renumbered at the merge onto 0.8.1 (H-1421); text only; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"; *default, proposed* where a Copy Review row offered an "or"): SEARCH-051 (b) host line and AC 25i follow [[Wishlist]] 0.2.17 and [[Trades]] 0.1.20: the Wishlist's no-match text is "No matches." and the count line hides at 0 matches; the Wishlist's limit help reads "Max 99."; the trade pickers read "`<a>` available" and "Can send `<v>`", and a locked tile's overlay is "Locked" with the chip only. No other requirement changed. Builder: H-1423.
 

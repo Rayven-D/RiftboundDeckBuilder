@@ -15,6 +15,7 @@ import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks';
 import type { SearchItem } from '../search/card-search';
 import type { FriendView } from '../friends/friend-view';
+import { wishlistLeftSentence } from '../storage/wishlist-entries';
 import { TRADE_BANNER_TEXT } from './trade-banner-text';
 import { copiesOf, viewerSides, type EmptySide, type TradeLine, type TradeRow } from './trades';
 
@@ -718,7 +719,7 @@ export function acceptDoneText(receipt: { received: readonly TradeLine[]; wishli
   const b = copiesOf(receipt.received);
   let text = `Done. ${cards(b)} in your Card Inbox.`; // T10 (H-1423)
   text += deckShortText(receipt.decksShort);
-  return text + wishlistSentence(receipt.wishlistRemoved);
+  return text + wishlistLeftSentence(receipt.wishlistRemoved);
 }
 
 /** TRADE-113: " `<deck>` is now `<m>` cop(y/ies) short." per deck left short (as COPY-023). */
@@ -726,12 +727,6 @@ export function deckShortText(decksShort: readonly { deckName: string; missing: 
   const per = new Map<string, number>();
   for (const d of decksShort) per.set(d.deckName, (per.get(d.deckName) ?? 0) + d.missing);
   return [...per].map(([name, m]) => ` ${name} is now ${copies(m)} short.`).join('');
-}
-
-/** SPEC-016 WISH-074's sentence ('' when nothing left the wishlist). */
-export function wishlistSentence(removed: number): string {
-  if (removed < 1) return '';
-  return removed === 1 ? ' 1 card removed: you have it now.' : ` ${removed.toLocaleString('en-US')} cards removed: you have them now.`;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { Component, inject, signal, type WritableSignal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogClose, MatDialogRef } from '@angular/material/dialog';
-import { takeUntil } from 'rxjs';
+import { closeWith } from '../dialog/close-with';
 import { DialogShell } from '../dialog/dialog-shell';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
@@ -156,9 +156,5 @@ export function openExtraDialog(dialog: MatDialog, data: ExtraDialogData, scanne
     ScanExtraDialog,
     dialogConfig('small', { data, role: 'alertdialog', disableClose: true, autoFocus: '.extra-add', restoreFocus: '.round.pause' }),
   );
-  scanner
-    .beforeClosed()
-    .pipe(takeUntil(ref.afterClosed()))
-    .subscribe(() => ref.close());
-  return ref;
+  return closeWith(ref, scanner);
 }

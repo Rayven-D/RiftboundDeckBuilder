@@ -120,4 +120,24 @@ describe('Trade pages: the stand-in list arrives while the page is open (H-1776)
     expect(picture(t)).toBe(PICTURE);
     expect(later.reads()).toBe(1);
   });
+
+  it('PRICE-145, TRADE-020 (H-1828): opened after the session was lost, with no list held, then signed in again on that page: the stand-in’s name and picture come without reopening', async () => {
+    const trade = tradeRow({ id: 'tradeR01', sending: [line(R01, 1)], receiving: [line('SFD-R77', 1)] });
+    const stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+    const later = signInLater('session-lost');
+    const prepare: NonNullable<Parameters<typeof openTrade>[1]>['prepare'] = (x) => {
+      x.trades.stored.set(trade.id, trade);
+      x.sync.signedIn.set(false);
+    };
+    const t = await openTrade('/friends/trades/tradeR01', { prepare, real: { stores, cardData: later.providers } });
+    expect(root(t.h).querySelector('.column')).toBeNull();
+    expect(later.reads()).toBe(0);
+    later.signIn();
+    await vi.waitFor(async () => {
+      await settle(t.h);
+      expect(meta(t)).toContain('SFD-R01, Stand-in picture');
+    });
+    expect(picture(t)).toBe(PICTURE);
+    expect(later.reads()).toBe(1);
+  });
 });

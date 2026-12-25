@@ -1,0 +1,35 @@
+name: Web lint and unit tests
+
+# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
+# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+on:
+  pull_request:
+    branches: [dev]
+    paths: ['web/**', 'shared/**']
+
+permissions:
+  contents: read
+
+# A new push to the PR stops the run of the older one.
+concurrency:
+  group: web-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run lint --prefix web
+      # Also when lint fails, so one run shows both.
+      - run: npm test --prefix web
+        if: ${{ !cancelled() }}

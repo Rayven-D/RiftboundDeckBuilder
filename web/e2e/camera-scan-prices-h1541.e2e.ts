@@ -286,6 +286,7 @@ test('SCAN-108 (g), (h) / PRICE-101 / SPEC-020 AC 141 (d), (f), SPEC-021 AC 35 (
   expect(await reads(page)).toBe(1);
   await noPrices(page);
   await closeScan(page);
+  await showCard(page, null); // else the first card may be added again just as the second one is laid, and its name check reads the second (H-1618)
   await openScan(page, false);
   expect(await reads(page)).toBe(2);
   await settle(page, 'end');

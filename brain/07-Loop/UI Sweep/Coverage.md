@@ -493,7 +493,7 @@ Note: the Collection Add menu "Search for a card" (SEARCH-065) is a Collection d
 | Page "Add cards" button, title row (outlined, `add` icon; icon-only on phones, aria-label "Add cards") | default, hover, focus, keyboard, phone icon-only, escape, offline | WISH-004 (a), WISH-021; hidden in empty and loading states |
 | Empty-state filled "Add cards" | default, focus, keyboard | WISH-080: "Your wishlist is empty" / "Add cards you're looking for, or add a deck's missing cards from the deck page." |
 | Deck detail Missing "Add to wishlist" (`bookmark_add`, aria-label "Add missing cards to wishlist"): one click, adds each card's shortfall; sums across decks, never twice for one deck | default, hover, focus, keyboard, disabled (aria-disabled, focusable, press shows reason), undo, signed out, long text, friend's deck, desktop and phone | OWN-152, WISH-050..056. "Added <n> copies of <m> cards to your wishlist." + Undo 10 s; info notice when nothing to add; blocked: "Your wishlist couldn't be read." / "Card data couldn't load, so cards can't be added right now."; partial Undo "Undid part of it: some cards had changed since." |
-| Collection import commit (count-down) | default, undo | WISH-070..076: "3 cards removed: you have them now." (singular "1 card removed: you have it now.") |
+| Collection import commit (count-down) | default, undo | WISH-070..076: "3 cards removed from your wishlist: you have them now." (singular "1 card removed from your wishlist: you have it now.") |
 
 ### Signed-out gate `/wishlist`
 | Element | Scenarios to test | Requirements / source |

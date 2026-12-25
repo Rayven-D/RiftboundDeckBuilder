@@ -462,10 +462,10 @@ describe('SPEC-019 notices (TRADE-110a, TRADE-113, TRADE-115)', () => {
       'Done. 1 card in your Card Inbox. Jinx Aggro is now 2 copies short.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 4)], wishlistRemoved: 1, decksShort: [] })).toBe(
-      'Done. 4 cards in your Card Inbox. 1 card removed: you have it now.',
+      'Done. 4 cards in your Card Inbox. 1 card removed from your wishlist: you have it now.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 4)], wishlistRemoved: 5, decksShort: [] })).toBe(
-      'Done. 4 cards in your Card Inbox. 5 cards removed: you have them now.',
+      'Done. 4 cards in your Card Inbox. 5 cards removed from your wishlist: you have them now.',
     );
     expect(acceptDoneText({ received: [line(ION, 'OGN-012', 1)], wishlistRemoved: 0, decksShort: [{ deckName: 'D', missing: 1 }] })).toBe(
       'Done. 1 card in your Card Inbox. D is now 1 copy short.',

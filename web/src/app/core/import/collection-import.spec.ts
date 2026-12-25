@@ -425,7 +425,7 @@ describe('SPEC-016 WISH-070…076 / SPEC-003 IMP-052, IMP-073, IMP-075 v0.19.1: 
     const out = await commitWith(importer, await prepared(importer, '3 Lightning Rush\n2 Gust'), 'add');
     expect(out).toEqual({ status: 'written' });
     expect(await wants()).toEqual({ [GUST]: 3 });
-    expect(snackText()).toBe('Added 5 copies of 2 cards. 1 card removed: you have it now.');
+    expect(snackText()).toBe('Added 5 copies of 2 cards. 1 card removed from your wishlist: you have it now.');
   });
 
   it('WISH-074 entries that only count down are not announced', async () => {

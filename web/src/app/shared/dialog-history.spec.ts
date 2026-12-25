@@ -4,7 +4,7 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { closeOnBack, dialogEntryRemoved, resetDialogHistory, takeDialogReopen } from './dialog-history';
+import { type CloseOnBackOptions, closeOnBack, dialogEntryRemoved, resetDialogHistory, takeDialogReopen } from './dialog-history';
 
 /**
  * H-699 (Brief H-698 S7, AC 12 / AC 13): the history entry a dialog pushes on open, popped by Back or removed on any
@@ -192,5 +192,137 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
     history.back();
     await p;
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  describe('H-1755 stacked dialogs: no entry is left behind', () => {
+    const PAGE = { page: 'h1755' };
+    const open = (opts: CloseOnBackOptions = {}) => {
+      const f = fakeRef();
+      const onBack = vi.fn();
+      const h = runInInjectionContext(injector, () => closeOnBack(f.ref, onBack, opts));
+      return { ...f, onBack, h };
+    };
+    const back = async () => {
+      const p = popped();
+      history.back();
+      await p;
+    };
+    /** The page's own entry is the current one, and one Back leaves the page. */
+    const oneBackLeaves = async () => {
+      expect(history.state).toEqual(PAGE);
+      await back();
+      expect(location.pathname).toBe('/h1755-before');
+    };
+    let home: string;
+    beforeEach(() => {
+      home = location.href;
+      history.pushState(null, '', '/h1755-before');
+      history.pushState(PAGE, '', '/h1755-page');
+    });
+    afterEach(async () => {
+      await historyQuiet();
+      history.replaceState(null, '', home);
+    });
+
+    it.each(['lower', 'upper'] as const)('H-1755 / Brief H-698 S7: two dialogs close at once, the %s one first: one Back leaves the page', async (first) => {
+      const lower = open();
+      const upper = open();
+      for (const d of first === 'lower' ? [lower, upper] : [upper, lower]) d.closed.next(undefined);
+      await dialogEntryRemoved();
+      expect(lower.onBack).not.toHaveBeenCalled();
+      expect(upper.onBack).not.toHaveBeenCalled();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 / Brief H-698 S7: three dialogs close at once: one Back leaves the page', async () => {
+      for (const d of [open(), open(), open()]) d.closed.next(undefined);
+      await dialogEntryRemoved();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 / Brief H-698 S7: only the lower dialog closes: Back closes the upper one, and the next Back leaves the page', async () => {
+      const lower = open();
+      const upper = open();
+      lower.closed.next(undefined);
+      await tick();
+      expect(upper.h.pushed()).toBe(true);
+      await back();
+      expect(upper.onBack.mock.calls).toEqual([[false]]);
+      upper.closed.next(undefined);
+      await dialogEntryRemoved();
+      expect(lower.onBack).not.toHaveBeenCalled();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 / Brief H-698 S7: a dialog opened while both entries are being taken off waits for the last one; Back closes it, and the next Back leaves the page', async () => {
+      const both = [open(), open()];
+      both.forEach((d) => d.closed.next(undefined));
+      await tick(); // the first history.back() is called
+      const next = open();
+      expect(next.h.pushed()).toBe(false);
+      await dialogEntryRemoved();
+      expect(next.h.pushed()).toBe(true);
+      await back();
+      expect(next.onBack).toHaveBeenCalledTimes(1);
+      next.closed.next(undefined);
+      await tick();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 / Brief H-698 S7: a dialog that opens another as it closes (its entry not yet off): after the second one closes, one Back leaves the page', async () => {
+      const first = open();
+      let second: ReturnType<typeof open> | undefined;
+      first.closed.subscribe(() => (second = open()));
+      first.closed.next(undefined);
+      await tick();
+      second!.closed.next(undefined);
+      await dialogEntryRemoved();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 / OWN-113: a link in the upper dialog, then Back: the upper one is open again on its entry; after it closes, one Back leaves the page', async () => {
+      const lower = open();
+      const upper = open({ reopen: () => ({ kind: 'deck-card', id: 'c' }) });
+      const router = TestBed.inject(Router);
+      const done = router.navigateByUrl('/elsewhere');
+      lower.closed.next(undefined);
+      upper.closed.next(undefined);
+      await done;
+      history.pushState({ navigationId: 9 }, '', '/h1755-elsewhere');
+      await tick();
+      await back();
+      const token = (history.state as Record<string, string>)['riftDialog'];
+      expect(history.state).toMatchObject({ riftDialogReopen: { kind: 'deck-card', id: 'c', token } });
+      const again = open({ adopt: token });
+      expect(again.h.pushed()).toBe(true);
+      again.closed.next(undefined);
+      await dialogEntryRemoved();
+      await oneBackLeaves();
+    });
+
+    it('H-1755 (RJ 2026-12-10): the scroll restoration is given back on the page\'s own entry, not on the lower dialog\'s', async () => {
+      let value = 'auto';
+      const set: { value: string; on: unknown }[] = [];
+      Object.defineProperty(history, 'scrollRestoration', {
+        configurable: true,
+        get: () => value,
+        set: (v: string) => {
+          value = v;
+          set.push({ value: v, on: history.state });
+        },
+      });
+      try {
+        const both = [open(), open()];
+        both.forEach((d) => d.closed.next(undefined));
+        await dialogEntryRemoved();
+        await tick();
+        expect(set).toEqual([
+          { value: 'manual', on: PAGE },
+          { value: 'auto', on: PAGE },
+        ]);
+      } finally {
+        Reflect.deleteProperty(history, 'scrollRestoration');
+      }
+    });
   });
 });

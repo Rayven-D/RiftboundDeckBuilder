@@ -307,7 +307,7 @@ export class Copies {
     const locked = lockedDecks(input.locks, input.decks);
     const blocked = (id: string) => locked.has(id) || !!input.readOnlyDeckIds?.has(id) || !input.decks.some((d) => d.id === id);
     if (!deck || blocked(deckId) || (from.kind === 'deck' && (from.deckId === deckId || blocked(from.deckId)))) return { taken: 0, moves: [] };
-    const excluded = (ck: string) => excludingTags(input.tags, cardKey, ck).length > 0;
+    const excluded = (ck: string) => excludingTags(input, cardKey, ck).length > 0;
     const held = Object.entries(deck.copies?.[cardKey] ?? {}).reduce((t, [ck, n]) => t + (excluded(ck) ? 0 : n), 0);
     let missing = (deckNeeds(deck).get(cardKey) ?? 0) - held;
     const counts = this.countsAt(input, cardKey, from);
@@ -357,7 +357,7 @@ export class Copies {
 
   /** missing(D, k) of a deck as stored (excluded copies don't count, COPY-040). */
   private missingIn(input: PlacesInput, deck: UserDeck, k: CardKey): number {
-    const excluded = (ck: string) => excludingTags(input.tags, k, ck).length > 0;
+    const excluded = (ck: string) => excludingTags(input, k, ck).length > 0;
     const held = Object.entries(deck.copies?.[k] ?? {}).reduce((t, [ck, n]) => t + (excluded(ck) ? 0 : n), 0);
     return Math.max(0, (deckNeeds(deck).get(k) ?? 0) - held);
   }
@@ -388,7 +388,7 @@ export class Copies {
       if (m.count < 1 || samePlace(m.from, m.to)) continue;
       if ((m.from.kind === 'deck' && blocked(m.from.deckId)) || (m.to.kind === 'deck' && blocked(m.to.deckId))) continue;
       if ((m.from.kind === 'folder' && !folderIds.has(m.from.folderId)) || (m.to.kind === 'folder' && !folderIds.has(m.to.folderId))) continue;
-      if (m.to.kind === 'deck' && excludingTags(input.tags, m.cardKey, m.copyKey).length > 0) continue;
+      if (m.to.kind === 'deck' && excludingTags(input, m.cardKey, m.copyKey).length > 0) continue;
       // COPY-108 (c): a move of one mark kind is capped at that kind's copies in From.
       let n = Math.min(m.count, m.mark ? L.kindAt(m.from, m.cardKey, m.copyKey, m.mark) : L.placed(m.from, m.cardKey, m.copyKey));
       if (m.to.kind === 'deck') {
