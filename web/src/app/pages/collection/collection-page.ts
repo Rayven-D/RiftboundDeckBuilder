@@ -995,6 +995,8 @@ export class CollectionPage {
       this.closeScan(); // SCAN-004: the page is gone (signed out): the scan view and its list go too
     });
 
+    // H-1749: known before the first render, so the test-data banner is drawn with the skeleton, never after it.
+    this.testData.set(this.stores.holdsTestCards());
     void this.load(true);
   }
 

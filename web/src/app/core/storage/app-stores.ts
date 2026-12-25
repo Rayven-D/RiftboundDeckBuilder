@@ -159,6 +159,7 @@ export class AppStores {
       get viewState() {
         return cur().viewState;
       },
+      holdsTestCards: () => cur().holdsTestCards(),
       get raw() {
         return cur().raw;
       },

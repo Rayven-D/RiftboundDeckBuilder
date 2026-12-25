@@ -1,4 +1,4 @@
-import { EMPTY_SNAPSHOT_AT, type StoredViewState, type UserDeck } from '../../shared/storage/records';
+import { EMPTY_SNAPSHOT_AT, type StoredCollection, type StoredViewState, type UserDeck } from '../../shared/storage/records';
 import { SHORT_TAG_ID, newTagId } from '../../shared/storage/tag-id';
 import { MemoryBackend } from './kv-backend';
 import {
@@ -201,6 +201,21 @@ describe('browser stores (SPEC-003/006/007/008 as mapped by SPEC-010)', () => {
     backend.set(STORAGE_KEYS.folders, JSON.stringify({ ...rec, schemaVersion: 2 }));
     await expect(s.load()).rejects.toBeInstanceOf(UnreadableRecordError);
     await expect(s.save(rec)).rejects.toBeInstanceOf(UnreadableRecordError);
+  });
+
+  it('H-1749 / TEST-010 holdsTestCards answers at once: test data with cards only, not a real, an emptied, a missing or an unreadable collection', async () => {
+    const s = new LocalCollectionStore(backend);
+    const rec = (catalogVersion: string, cards: StoredCollection['cards']): StoredCollection => ({ schemaVersion: 1, updatedAt: 'x', catalogVersion, cards });
+    const cards = { a: { p: { u: 1 } } } as unknown as StoredCollection['cards'];
+    expect(s.holdsTestCards()).toBe(false);
+    await s.save(rec('test-data-5000', cards));
+    expect(s.holdsTestCards()).toBe(true);
+    await s.save(rec('test-data-5000', {}));
+    expect(s.holdsTestCards()).toBe(false);
+    await s.save(rec('1.5.23', cards));
+    expect(s.holdsTestCards()).toBe(false);
+    backend.set(STORAGE_KEYS.collection, '{not json');
+    expect(s.holdsTestCards()).toBe(false);
   });
 
   it('SYNC-091 clearLocalData removes every Rift Builder record and nothing else', () => {

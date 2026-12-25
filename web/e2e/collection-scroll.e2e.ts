@@ -83,6 +83,25 @@ test('H-173: Large set at 390 px flicks without long frames, bounded DOM and CLS
   expect(stats.cls).toBe(0);
 });
 
+test('H-1749: a slow load (processor slowed 3x) of the Large set at 390 px moves nothing: the test-data banner is there from the first frame', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await seedStorage(page, seed);
+  await page.addInitScript(() => {
+    const w = window as unknown as { moved: { value: number; nodes: string[] }[] };
+    w.moved = [];
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as unknown as { value: number; sources: { node?: Element }[] }[])
+        w.moved.push({ value: e.value, nodes: e.sources.map((x) => String(x.node?.className ?? x.node?.nodeName)) });
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 3 });
+  await page.goto('/collection');
+  await expect(page.locator('[data-entry]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.banner--test')).toBeVisible();
+  await scrollSettled(page);
+  expect(await page.evaluate(() => (window as unknown as { moved: unknown[] }).moved)).toEqual([]);
+});
+
 test('COLL-093 e / H-173 5: opening a card and going Back on /collection at 390 px keeps the scroll position', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await seedStorage(page, seed);
