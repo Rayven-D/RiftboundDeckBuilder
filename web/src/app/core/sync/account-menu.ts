@@ -18,11 +18,8 @@ import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, firstValueFrom } from 'rxjs';
-import { AttentionBadge } from '../../shared/attention-badge';
-import { FriendsBadge } from '../friends/friends-badge';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { FriendsService } from '../friends/friends.service';
 import { TradesService } from '../trades/trades.service'; // H-880
 import { TradeNotices } from '../trades/trade-notices'; // H-834
@@ -72,13 +69,13 @@ let accountMenuSeq = 0;
  * the header toggle, SYNC-158). Exactly 3 dividers (H-110). Delete account and data lives in the Account
  * Information dialog (SYNC-152); there is no Settings item or `/account` link.
  *
- * H-246 (SYNC-150 g): below 40rem the same control is the tab bar's fourth tab. This one component (one
+ * H-246 (SYNC-150 g, SYNC-191): below 40rem the same control is the tab bar's last tab. This one component (one
  * `SyncService.start()`, one menu, one set of dialogs) owns both triggers; the tab's template is handed to the app
  * shell through `AccountTab`. Only one trigger is displayed at any width.
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink, AttentionBadge],
+  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -125,7 +122,7 @@ let accountMenuSeq = 0;
         <app-icon class="chevron" name="expand_more" />
       </button>
     }
-    <!-- SYNC-150 (g), H-246: the phone tab (below 40rem), rendered by the app shell in the tab bar's 4th column. It is
+    <!-- SYNC-150 (g), H-246: the phone tab (below 40rem), rendered by the app shell at the right end of the tab bar. It is
          declared here so it shares this component's state and the one menu below. A button, never aria-current;
          the active-tab look only while its menu or the sign-in dialog is open. -->
     <ng-template #accountTab>
@@ -143,18 +140,15 @@ let accountMenuSeq = 0;
       } @else {
         <!-- SYNC-150 v0.25 (R-32, RJ 2026-12-01 "keep it to the username"): the 28 px avatar in the icon slot and the
              username under it as the tab label ("Account" with no username); the accessible name is unchanged. -->
-        <!-- H-832 (SPEC-018 FRND-002 (b), FRND-003): on /friends/** the tab has the active look and aria-current;
-             the FRND-003 badge sits on the avatar and its count is in the name. -->
         <button
           type="button"
           class="account-tab signed-in"
           [matMenuTriggerFor]="menu"
           #tabButton
           #tabTrigger="matMenuTrigger"
-          [class.open]="tabTrigger.menuOpen || onFriends()"
-          [attr.aria-current]="onFriends() ? 'page' : null"
+          [class.open]="tabTrigger.menuOpen"
           (menuOpened)="menuOpened(tabButton, true)"
-          [attr.aria-label]="tabAccessibleName()"
+          [attr.aria-label]="accessibleName()"
         >
           <span class="tab-icon" aria-hidden="true">
             <span class="avatar avatar--tab">
@@ -164,9 +158,8 @@ let accountMenuSeq = 0;
                 <app-icon name="person" />
               }
             </span>
-            <span class="tab-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>
           </span>
-          <span class="tab-label" aria-hidden="true">{{ sync.username() ?? 'Account' }}</span>
+          <span class="tab-label" [class.username-label]="sync.username()" aria-hidden="true">{{ sync.username() ?? 'Account' }}</span>
         </button>
       }
     </ng-template>
@@ -203,17 +196,6 @@ let accountMenuSeq = 0;
         <!-- H-1420 S15 / SHELL-C3: offline, the status itself is the one line "Offline. Changes are saved on this
              device." (no separate "You're offline."). -->
         <mat-divider />
-        <!-- H-832 (SPEC-018 FRND-002 (b), SYNC-151 v0.27): phones only, Friends in a group of its own (4 dividers);
-             rendered only while the shell's 40rem query matches (and display: none from 40.0625rem as a backstop), so
-             on wider screens it is not in the DOM or the accessibility tree.
-             Needs the gate open; stays enabled offline (it opens a page). -->
-        @if (sync.accountReady() && phone()) {
-          <a mat-menu-item routerLink="/friends" class="phone-only friends-item">
-            <app-icon name="group" /><span class="friends-label">Friends@if (friendsBadge.count() > 0) {<span class="visually-hidden sr-zero">, {{ friendsBadge.count() }} waiting for you</span>}</span
-            >@if (friendsBadge.count() > 0) {<span class="menu-badge"><app-attention-badge [count]="friendsBadge.count()" /></span>}
-          </a>
-          <mat-divider class="phone-only" />
-        }
         @if (sync.deletion(); as deletion) {
           <!-- SYNC-096 (H-142): no Sync now while pull and push are blocked; the notice keeps "Try again". -->
           <button mat-menu-item type="button" [disabled]="!sync.online() || busy()" (click)="runDelete()">
@@ -342,7 +324,7 @@ let accountMenuSeq = 0;
       .account-trigger { display: none; }
     }
     /* SYNC-150 (g) / Brief H-246 Part B: the account tab. Same metrics as the app shell's tabs (app.scss .tab-bar a),
-       the whole column is the hit area; .open gives the active-tab look while its menu or dialog is open. */
+       the whole column is the hit area (it stretches in the shell's grid); .open gives the active-tab look while its menu or dialog is open. */
     .account-tab {
       position: relative;
       display: flex;
@@ -350,7 +332,6 @@ let accountMenuSeq = 0;
       align-items: center;
       justify-content: center;
       gap: 2px;
-      width: 100%;
       min-height: var(--tabbar-height);
       padding: var(--space-1) 2px;
       border: 0;
@@ -391,17 +372,10 @@ let accountMenuSeq = 0;
     /* SYNC-150 v0.25 (Brief H-786 §3.7): signed in, the avatar is back to 28 px in the 28 px icon slot (as the other
        tabs' icons), with the username label under it; the label ellipsizes within its column. */
     .account-tab .tab-label { display: block; width: 100%; text-align: center; }
+    /* SYNC-191 (d): a username never widens the account's part of the bar; it is cut to the room there is. */
+    .account-tab .username-label { width: 0; min-width: 100%; }
     .avatar--tab { font-size: var(--font-size-xs); }
     .avatar--tab app-icon { font-size: 20px; }
-    /* H-832 (FRND-003, Brief H-830 §2.2): the badge on the 28 px avatar's top-right corner, ringed in the bar colour;
-       Friends in the menu with the badge at the item's end, ringed in the menu colour. Phones only. */
-    .account-tab .tab-icon { position: relative; }
-    .tab-badge { position: absolute; top: -6px; left: calc(50% + 6px); display: inline-flex; --badge-ring: var(--color-sidebar); }
-    .friends-item app-icon { margin-inline-end: var(--space-3); font-size: 20px; vertical-align: middle; }
-    .menu-badge { display: inline-flex; margin-inline-start: var(--space-3); vertical-align: middle; --badge-ring: var(--color-surface-raised); }
-    @media (min-width: 40.0625rem) {
-      .phone-only { display: none; }
-    }
   `,
 })
 export class AccountMenu {
@@ -446,18 +420,8 @@ export class AccountMenu {
 
   /** SYNC-150 (b): first grapheme, upper-cased where the script has case; '' = the person icon. */
   protected readonly initial = computed(() => usernameInitial(this.sync.username()));
-  // ---- H-832 friends (SPEC-018 FRND-002 (b), FRND-003) ----
-  /** Started here (this component loads on every page), so the badge follows the request listeners everywhere. */
+  /** Started here (this component loads on every page), so the Friends badge follows the request listeners everywhere. */
   private readonly friendsService = inject(FriendsService);
-  protected readonly friendsBadge = inject(FriendsBadge);
-  /** FRND-002 (b): the route is under /friends, so the phone account tab is the active tab. */
-  protected readonly onFriends = signal(false);
-  /** FRND-003 (c): "Account: {username}, 3 waiting in Friends" while the badge shows. */
-  protected readonly tabAccessibleName = computed(() => {
-    const n = this.friendsBadge.count();
-    return n >= 1 ? `${this.accessibleName()}, ${n} waiting in Friends` : this.accessibleName();
-  });
-  // ---- end H-832 ----
   // ---- H-880 trades (SPEC-019 TRADE-110) ----
   /** Started here too, so the trades listener feeds the Friends badge on every page. */
   private readonly tradesService = inject(TradesService);
@@ -480,16 +444,6 @@ export class AccountMenu {
     this.phone.set(media?.matches ?? false);
     const onMedia = (e: MediaQueryListEvent) => this.phone.set(e.matches);
     media?.addEventListener?.('change', onMedia);
-    // H-832 (FRND-002 (b)): follow the route for the phone account tab's active state.
-    const router = inject(Router);
-    const isFriends = (url: string) => /^\/friends(\/|$|\?|#)/.test(url);
-    this.onFriends.set(isFriends(router.url));
-    router.events
-      .pipe(
-        filter((e) => e instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe((e) => this.onFriends.set(isFriends((e as NavigationEnd).urlAfterRedirects)));
     void this.friendsService;
     void this.tradesService; // H-880
     const tab = inject(AccountTab);
