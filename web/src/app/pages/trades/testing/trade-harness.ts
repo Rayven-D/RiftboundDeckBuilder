@@ -4,7 +4,7 @@
  * (TradeCards is replaced, so the tests say exactly which copies are where; TradeCards itself has its own test).
  */
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, signal, type WritableSignal } from '@angular/core';
+import { Component, signal, type Provider, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -181,7 +181,7 @@ export async function openTrade(
     /** H-864: the card data (default: none, so the pickers show no filter groups). */
     catalog?: CollectionCatalogView;
     /** H-1776: the real TradeCards over these stores and this card data; `mine` and `catalog` are not used then. */
-    real?: { stores: BrowserStores; cardData: Partial<CardData> };
+    real?: { stores: BrowserStores; cardData: Partial<CardData> | Provider[] };
   } = {},
 ): Promise<TradeTest> {
   const me = opts.me ?? 'uA';
@@ -213,7 +213,7 @@ export async function openTrade(
       provideRouter(TEST_ROUTES),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ...provideFakeFriends(sync),
-      ...(opts.real ? [provideTestStores(opts.real.stores), { provide: CardData, useValue: opts.real.cardData }] : []),
+      ...(opts.real ? [provideTestStores(opts.real.stores), ...(Array.isArray(opts.real.cardData) ? opts.real.cardData : [{ provide: CardData, useValue: opts.real.cardData }])] : []),
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }), isMatched: () => false } },
     ],
   });

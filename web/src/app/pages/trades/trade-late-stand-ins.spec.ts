@@ -6,6 +6,7 @@
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import type { CatalogResult } from '../../core/cards/card-data';
+import { signInLater } from '../../core/cards/testing/sign-in-later';
 import { createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
@@ -102,5 +103,21 @@ describe('Trade pages: the stand-in list arrives while the page is open (H-1776)
     expect(document.activeElement).toBe(field);
     await click(t, 'app-trade-picker .close-button', true);
     expect(txt(sending(t).querySelector('output'))).toBe('1');
+  });
+
+  it('PRICE-145, TRADE-020 (H-1826): opened signed out in a new browser, then signed in on that page: the stand-in’s name and picture come without reopening', async () => {
+    const trade = tradeRow({ id: 'tradeR01', sending: [line(R01, 1)], receiving: [line('SFD-R77', 1)] });
+    const stores = createBrowserStores(new MemoryBackend(), { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+    const later = signInLater();
+    const t = await openTrade('/friends/trades/tradeR01', { prepare: (x) => void x.trades.stored.set(trade.id, trade), real: { stores, cardData: later.providers } });
+    expect(root(t.h).querySelector('.column')).toBeNull();
+    expect(later.reads()).toBe(0);
+    later.signIn();
+    await vi.waitFor(async () => {
+      await settle(t.h);
+      expect(meta(t)).toContain('SFD-R01, Stand-in picture');
+    });
+    expect(picture(t)).toBe(PICTURE);
+    expect(later.reads()).toBe(1);
   });
 });
