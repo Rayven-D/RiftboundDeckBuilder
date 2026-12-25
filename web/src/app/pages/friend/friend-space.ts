@@ -1,6 +1,6 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { PriceAttribution } from '../../shared/prices/card-price';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -31,6 +31,7 @@ import {
 } from '../../shared/friends/friend-view';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { keepingFocus } from '../../shared/keep-focus';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
 import { FriendCollection } from './friend-collection';
@@ -74,6 +75,7 @@ export class FriendSpacePage {
   private readonly friends = inject(FriendsService);
   private readonly views = inject(FriendViews);
   private readonly cardData = inject(CardData);
+  private readonly injector = inject(Injector);
   private readonly title = inject(Title);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
@@ -125,6 +127,7 @@ export class FriendSpacePage {
   protected readonly catalogFailed = signal(false);
   protected readonly banData = signal<BanListFile | null>(null);
   protected readonly legality = signal<LegalityData | null>(null);
+  private catalogSeq = 0;
   /** H-939: my own Remove friend from this page drops the view and leaves; no call for the page that is closing. */
   private leaving = false;
 
@@ -153,12 +156,23 @@ export class FriendSpacePage {
       else this.title.setTitle(pageTitle(this.knownName() ?? '', page));
     });
     void this.loadCards();
+    // H-1776: the stand-in list arrived or changed: the catalog alone is swapped; the view, search and dialog stay.
+    this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => void this.loadCatalog());
+    inject(DestroyRef).onDestroy(() => this.catalogSeq++); // a load still running changes nothing
+  }
+
+  private async loadCatalog(): Promise<void> {
+    const seq = ++this.catalogSeq;
+    const r = await this.cardData.loadCatalog();
+    if (seq !== this.catalogSeq) return;
+    if (r.status === 'ok') {
+      keepingFocus(this.injector, () => this.catalog.set(r.catalog));
+      this.catalogFailed.set(false);
+    } else if (!this.catalog()) this.catalogFailed.set(true);
   }
 
   private async loadCards(): Promise<void> {
-    const r = await this.cardData.loadCatalog();
-    if (r.status === 'ok') this.catalog.set(r.catalog);
-    else this.catalogFailed.set(true);
+    await this.loadCatalog();
     this.banData.set(await this.cardData.loadBans().catch(() => null));
     this.legality.set(await Promise.resolve().then(() => this.cardData.loadLegalityData()).catch(() => null));
   }

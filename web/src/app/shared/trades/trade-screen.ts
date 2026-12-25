@@ -328,12 +328,14 @@ export interface TradeQuery {
  * TRADE-004 (b): a friend's wishlist card you own. Sending gets up to `count` copies of `card`, the linked printing
  * first and then your other sendable printings in COPY-033 (b) order (an Any entry; a specific entry's count never
  * reaches past its printing). `sendableOf` = what you can send of each copy key; `order` = your copy keys of the card.
+ * `samePrinting`: another id of the linked printing (SPEC-001 CARD-088), taken before the other printings (H-1811).
  * TRADE-004 (c): Ask for this card puts the shown printing ×1 in Receiving. Both boxes start unticked.
  */
 export function prefillFromQuery(
   q: TradeQuery,
   order: readonly string[],
   sendableOf: (copyKey: string) => number,
+  samePrinting: (copyKey: string) => boolean = () => false,
 ): TradeDraft {
   const d = emptyDraft();
   if (!q.card) return d;
@@ -341,7 +343,8 @@ export function prefillFromQuery(
   if (!q.printing) return d;
   let left = Math.min(TRADE_MAX_COUNT * TRADE_MAX_LINES, Math.max(0, Math.trunc(Number(q.count) || 0)));
   const give: TradeLine[] = [];
-  for (const c of [q.printing, ...order.filter((k) => k !== q.printing)]) {
+  const others = order.filter((k) => k !== q.printing);
+  for (const c of [q.printing, ...others.filter(samePrinting), ...others.filter((k) => !samePrinting(k))]) {
     if (left < 1) break;
     const n = Math.min(left, stepMax(sendableOf(c)));
     if (n < 1) continue;
@@ -728,7 +731,7 @@ export function deckShortText(decksShort: readonly { deckName: string; missing: 
 /** SPEC-016 WISH-074's sentence ('' when nothing left the wishlist). */
 export function wishlistSentence(removed: number): string {
   if (removed < 1) return '';
-  return removed === 1 ? ' 1 card left your wishlist: you have it now.' : ` ${removed.toLocaleString('en-US')} cards left your wishlist: you have them now.`;
+  return removed === 1 ? ' 1 card removed: you have it now.' : ` ${removed.toLocaleString('en-US')} cards removed: you have them now.`;
 }
 
 /**

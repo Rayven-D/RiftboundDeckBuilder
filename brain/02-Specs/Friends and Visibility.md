@@ -4,7 +4,7 @@ id: SPEC-018
 version: 0.3.5
 status: draft
 depends_on: [SPEC-001, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016, SPEC-019, SPEC-021]
-pins: "SPEC-001 0.11.0, SPEC-005 0.50, SPEC-006 0.40, SPEC-007 0.53, SPEC-010 0.45, SPEC-015 0.12, SPEC-016 0.3.3, SPEC-019 0.1.26, SPEC-021 0.4.0"
+pins: "SPEC-001 0.11.0, SPEC-005 0.50, SPEC-006 0.40, SPEC-007 0.53, SPEC-010 0.45, SPEC-015 0.12, SPEC-016 0.3.3, SPEC-019 0.1.27, SPEC-021 0.4.0"
 research: ["[[Firestore Data Shape]]"]
 decisions: ["[[ADR-0012 Cloud Functions and Friends]]", "[[ADR-0011 Workspace Redesign]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0003 Tournament Results Only]]"]
 plan: "[[Plan Friends and Trades]]"

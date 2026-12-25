@@ -139,6 +139,42 @@ describe('SPEC-021 PRICE-145: the early re-read from stored ids (H-1764)', () =>
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  /** What a trade page does with its lines once the catalog is there. */
+  const lookAtTrade = async (o: ReturnType<typeof setup>, ...copyKeys: string[]) => {
+    await look(o.catalog);
+    o.cardData.checkPrintings(copyKeys.map((copyKey) => ({ cardKey: FURY, copyKey })));
+    await new Promise((r) => setTimeout(r, 20));
+    await TestBed.inject(StandInData).settled();
+  };
+
+  it('PRICE-145 (H-1776): an unknown id in a trade makes one read, pages are told and then know it; an id that never resolves makes one read per 24 hours', async () => {
+    const { [R01]: _r01, ...without } = listDoc().s;
+    void _r01;
+    const o = setup({ cache: { readAt: now - 6 * MIN, doc: listDoc({ s: without }) } });
+    const told = vi.fn();
+    o.cardData.sourceChanged.subscribe(told);
+    await lookAtTrade(o, R01, 'SFD-R77');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect((await o.catalog()).printings[R01].standIn).toBe(true);
+    now += 10 * MIN;
+    await lookAtTrade(o, R01, 'SFD-R77');
+    expect(read).toHaveBeenCalledTimes(1);
+    await lookAtTrade(o, 'SFD-R78'); // another id has its own try
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('PRICE-145 (H-1776): a trade makes no read within 5 minutes of the last one, for ids that resolve, or for copies with no printing', async () => {
+    const o = setup({ cache: { readAt: now - 4 * MIN, doc: listDoc() } });
+    await lookAtTrade(o, 'SFD-R77');
+    expect(read).not.toHaveBeenCalled();
+    now += 2 * MIN;
+    await lookAtTrade(o, R01, 'OGN-007/298', 'u');
+    expect(read).not.toHaveBeenCalled();
+    await lookAtTrade(o, 'SFD-R77');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('PRICE-145: a wishlist entry for one printing counts too; an owned id that resolves makes no read', async () => {
     const { catalog, stores } = setup({ cache: { readAt: now - 6 * MIN, doc: listDoc() } });
     await stores.raw.collection.save(owned(R01));

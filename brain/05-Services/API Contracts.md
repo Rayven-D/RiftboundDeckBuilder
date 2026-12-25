@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.110
+version: 1.111
 ---
 # API Contracts
 
@@ -864,7 +864,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   - `partial`: a state document had another schema or didn't parse and was left out (FRND-064). `asOf`: server time, ISO.
 - **Hidden rules** reuse `shared/sharing.ts` (`hiddenSets`); `readSharing` fails closed (an entry that isn't exactly `{ h: false }` counts as hidden).
 - **Browser:** `FriendsRemote.friendView(uid)` → `FriendViewResult` (`{ ok: true, view }` | `FriendCallFailure` with `reason: FriendViewError | …`), never throws. `FriendViews` (`core/friends/friend-view.service.ts`, root): `state(uid)` signal `{ view, loading, error }`, `open(uid, force?)` (cached in memory 10 minutes, `FRIEND_VIEW_MAX_AGE_MS`; Refresh forces), `drop(uid)` (Remove friend; H-834 calls it after an accepted trade), `clear()` on sign-out (uid → null) or an account switch (uid A → B), not when the session restores on a cold load (null → uid, H-865); an answer to a call made before a `clear()` is never stored. Never stored in browser storage.
-- **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null)` → `{ count, first, owned }` (skips locked decks); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
+- **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null, catalog?)` → `{ count, first, owned }` (skips locked decks; with `catalog`, copies under every id of that printing count, CARD-088, and `first` is one stored id; a friend's Wishlist passes it, Ask for this card asks for one exact copy key and does not); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
 - **Routes:** `/friends/:uid` → `/friends/:uid/collection`; `/friends/:uid/collection`, `/decks`, `/decks/:deckId`, `/wishlist`; `/friends/trades/new` is a placeholder until H-834 (declared before `friends/:uid…`).
 - **Trade links** (for H-834's screen, `TRADE_NEW_PATH` = `/friends/trades/new`): header Trade `?with={uid}` (`tradeQuery`); card dialog Ask for this card `?with={uid}&card={cardKey}&ask={copyKey}` (`askQuery`); wishlist Trade `?with={uid}&card={cardKey}&printing={printingId}&count={n}` (`offerQuery`, n = min(want, your sendable copies)).
 ## Trades back end (SPEC-019 0.1.4 TRADE-050…068, TRADE-080…099, TRADE-110, TRADE-130, TRADE-131, TRADE-160, TRADE-161; H-880)
@@ -899,7 +899,7 @@ No endpoint change. The screens use the H-880 callables and port, plus three por
 - **`TradesService` additions:** `watch(id, next)`, `history(cursor, limit = 20)` (null while the account isn't known yet, so callers wait for `me()`), `receipt(id)`.
 - **`TradeNotices`** (`core/trades/trade-notices.ts`, root, started by the account menu next to `TradesService`): the TRADE-110a sign-in notice (`TradeNoticeBody` via `MatSnackBar.openFromComponent`: icon, text, **View trades** → `/friends/trades` with focus to `#trades-tab`, **Dismiss**), once per signed-in session, and the TRADE-113 notices for the other party's accept / decline / counter / cancel (with **View** → the trade).
 - **Routes:** `/friends/trades/new` (query `with`, plus `card` + `ask` or `card` + `printing` + `count`, as H-860 wrote them), `/friends/trades/:tradeId/counter`, `/friends/trades/:tradeId`, all before `/friends/:uid`. The editor routes have a leave guard (TRADE-017).
-- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery`, `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
+- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery` (fills the linked copy key, then other ids of the same printing, then your other printings, each up to what you can send of that key), `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
 - **Pickers (H-864, TRADE-011, TRADE-012):** `TradePicker` (`pages/trades/trade-picker.ts`) is the `app-card-search` add mode with host `trade` over the side's results, one `SearchItem` per printing: `pickSearchItems(rows, catalog)` (id `pickId(r)` = `cardKey|copyKey`; `printings` = the result's own printing, empty for `u` or a printing the card data doesn't know; a card the card data doesn't know becomes an all-Unknown card with its name, so the name search still finds it). `TradePickerData` gained `catalog: Signal<CollectionCatalogView | null>` (the filters' data). The rows (`PickRow`), counts, locked-deck reasons and Add are unchanged; the polite "Added `<card>`." status is the first element in the dialog's content (`.pick-status`). `TRADE_TEXT.pickerSearch` / `pickerEmpty` are gone (the search's own label and empty states replace them).
 
 ## Collection page (H-086)
@@ -915,7 +915,8 @@ Collection view model. TypeScript source of truth: `web/src/app/shared/collectio
   `checkSource()` finds a source other than the one last served; it runs on `AppStores.written` (a tracked save,
   guest mode on/off, and `externalWrite()` from `SyncService` after each engine status: first sync, pull, sign-out).
   A failed `/api` result is dropped on a source change, so it is fetched again rather than kept for the session.
-  Collection, Decks and deck detail re-read on `sourceChanged`. Test stubs of `CardData` must provide `sourceChanged`.
+  Collection, Decks, deck detail and Wishlist re-read on `sourceChanged`; the trade pages, a friend's pages and the deck
+  editor swap only the catalog, so what the user is doing stays (H-1776). Test stubs of `CardData` must provide `sourceChanged`.
 - **Ban data:** `CardData.loadBans()` returns `data/banlist.json` (bundled, H-194/H-344, see "Deck legality
   engine"); only a failed chunk load gives `null`, and then every card's `EntryBan` is `unknown` ("Ban status
   unknown", COLL-008).
@@ -2065,7 +2066,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - **`Printing`** gains optional `standIn`, `imagePrintingId`, `gone`, `setName`, `setRank`, `foilOnly`, `aliasOf` (an id kept only for stored copies; it reads as that printing) and `aliasOff` (the same while the list is off). `CollectionCatalogView.riot?` is the snapshot catalog without stand-ins; legality always reads it (CARD-085). `card.printingIds` holds only stand-ins that are offered.
   - **Lookups** (`core/decks/printing-of.ts`): `printingOf(catalog, cardKey, id)` for every stored id, undefined when it resolves to none, never another card's printing; `catalogId` for the id to price; `sameAsId` and `copiesOfPrinting` to add up copies under several ids of one printing (CARD-088); `codedPrintings(catalog)` for code lookups. Text never shows an id's part from `!` (CARD-082).
   - **Prices:** `PriceData.doc()` includes the stand-ins' own prices (PRICE-144); its reads are unchanged. `placeTotal`, `collectionTotal` and `deckTotals` take an optional `idOf(cardKey, copyKey)`.
-  - **List reads:** `StandInData.mayReread()` and `reread(ids)`: one early re-read for stored ids that resolve to nothing, each id at most once per 24 hours (PRICE-145); `changed` emits after a read that ended well.
+  - **List reads:** `StandInData.mayReread()` and `reread(ids)`: one early re-read for stored ids that resolve to nothing, each id at most once per 24 hours (PRICE-145); `changed` emits after a read that ended well. `CardData.checkPrintings(lines: { cardKey, copyKey }[])` does the same for a trade's lines (H-1776): the trade pages call it with the trade's and its rounds' lines.
 
 ## Changelog
 Oldest first; the 3 newest entries stay here.
@@ -2078,5 +2079,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.108 (2026-12-24, H-1769): `prices/standins` entries gain `promo?: true` and may have a special set's code in `set`; new shared `SPECIAL_SETS`; corrected numbers, no serial-numbered products, and `leftOut.serial` in the run log. `schemaVersion` stays 1; `prices/tcgplayer` does not change.
 - v1.109 (2026-12-24, H-1764, H-1769): no document or rules change. The app joins `prices/standins` to the card snapshot: section "Stand-in list", **Browser**. New optional `Printing` fields, `CollectionCatalogView.riot`, `printingOf` and its helpers. The CSV export writes `T1A` and `T1S` codes and keeps the code of a copy whose printing isn't known (SPEC-003 IMP-055 rule 5a).
 - v1.110 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
+- v1.111 (2026-12-25, H-1811, H-1776): no endpoint, document or rules change. `sendable` takes an optional `catalog`; `prefillFromQuery` takes the other ids of the linked printing before other printings; `CardData.checkPrintings`; the trade pages, a friend's pages and the deck editor follow `sourceChanged`. "TCGplayer prices": the daily run reads the price switch again inside its write (H-1766; live after a deploy).
 
 History: [[API Contracts changelog]]

@@ -394,6 +394,8 @@ export class DeckEditor {
     };
     addEventListener('storage', onStorage);
     this.app.written.pipe(takeUntilDestroyed()).subscribe(() => void this.refreshTags());
+    // H-1776: the stand-in list arrived or changed.
+    this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => void this.refreshCatalog());
     effect(() => {
       const groups = this.groups();
       untracked(() => {
@@ -426,16 +428,18 @@ export class DeckEditor {
     const next = tags ?? EMPTY_TAGS;
     if (cur.tags && next.updatedAt === cur.tags.updatedAt && JSON.stringify(next) === JSON.stringify(cur.tags)) return;
     let ownedTargets = cur.ownedTargets;
-    if (ownedTargets && cur.catalog) {
-      const input: DeckOwnershipInput = {
-        collection: cur.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: cur.catalog.catalogVersion, cards: {} },
-        tags: next,
-        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
-        catalog: cur.catalog,
-      };
-      ownedTargets = (k) => (cur.collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
-    }
+    if (ownedTargets && cur.catalog) ownedTargets = ownedTargetsOf(ownershipInput(cur.collection, next, cur.catalog));
     this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next }) });
+  }
+
+  /** H-1776: swaps the catalog only; the draft, the search, the scroll and open dialogs stay as they are. */
+  private async refreshCatalog(): Promise<void> {
+    const c = await this.cardData.loadCatalog().catch(() => null);
+    const cur = this.loaded();
+    if (!cur || c?.status !== 'ok' || c.catalog === cur.catalog || this.destroyed) return;
+    const ownedTargets = cur.ownedTargets && ownedTargetsOf(ownershipInput(cur.collection, cur.tags, c.catalog));
+    this.loaded.set({ ...cur, catalog: c.catalog, ownedTargets });
+    void this.refreshTags(); // one that was reading meanwhile gave way to this
   }
 
   private async load(id: string | null): Promise<void> {
@@ -489,26 +493,22 @@ export class DeckEditor {
       this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
       return;
     }
+    const legality = await Promise.resolve()
+      .then(() => this.cardData.loadLegalityData())
+      .catch(() => null);
+    const folders = await s.folders.load().catch(() => null);
+    // The catalog last, with no wait before it is shown, so one that changes meanwhile is not missed (H-1776).
     const catalogResult = await Promise.resolve()
       .then(() => this.cardData.loadCatalog())
       .catch(() => null);
     const catalog = catalogResult?.status === 'ok' ? catalogResult.catalog : null;
-    const legality = await Promise.resolve()
-      .then(() => this.cardData.loadLegalityData())
-      .catch(() => null);
     if (!current()) return;
     let pool: SharedPool | null = null;
     let ownedTargets: Loaded['ownedTargets'] = null;
     if (!collectionUnreadable && catalog) {
-      const input: DeckOwnershipInput = {
-        collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
-        tags: tags ?? EMPTY_TAGS,
-        printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
-        catalog,
-      };
-      pool = computeDeckPool({ decks, locks, folders: await s.folders.load().catch(() => null), ownership: input });
-      // SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry.
-      ownedTargets = (k) => (collection?.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : []);
+      const input = ownershipInput(collection, tags, catalog);
+      pool = computeDeckPool({ decks, locks, folders, ownership: input });
+      ownedTargets = ownedTargetsOf(input);
     }
     this.loaded.set({
       stored,
@@ -528,9 +528,7 @@ export class DeckEditor {
 
   protected async retryCatalog(): Promise<void> {
     await this.cardData.reload();
-    const l = this.loaded();
-    const c = await this.cardData.loadCatalog().catch(() => null);
-    if (l && c?.status === 'ok') this.loaded.set({ ...l, catalog: c.catalog });
+    await this.refreshCatalog();
   }
 
   // ---------------------------------------------------------------- draft changes
@@ -790,6 +788,19 @@ export class DeckEditor {
     this.app.majorAction();
   }
 }
+
+function ownershipInput(collection: StoredCollection | null, tags: StoredTags | null, catalog: CollectionCatalogView): DeckOwnershipInput {
+  return {
+    collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: catalog.catalogVersion, cards: {} },
+    tags: tags ?? EMPTY_TAGS,
+    printingCodes: { schemaVersion: 1, updatedAt: '', codes: {} },
+    catalog,
+  };
+}
+
+/** SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry. */
+const ownedTargetsOf = (input: DeckOwnershipInput) => (k: string) =>
+  input.collection.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : [];
 
 function saveError(err: unknown): string {
   if (err instanceof DeckStoreError) {

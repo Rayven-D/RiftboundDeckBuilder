@@ -10,6 +10,7 @@ superseded_by: "[[Trades]]"
 Moved out of [[Trades]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
 ## Moved 2026-12-25 (with 0.1.26)
+- 0.1.24 (H-1554, H-1556, 2026-12-15; behaviour change; *default, proposed*, no RJ words; from [[Validation H-1539]] run 3e): TRADE-084 and TRADE-090: invalid marks of a card, placement or deck are ignored per copy key, the copies stay available, the same shared reader as the client (SPEC-010 SYNC-190); `acceptTrade` writes cleaned marks only on what it changes; TRADE-106: a waiting relabel is not an edit and case (c) compares the change time only; AC 29's deck case replaced by new AC 30; Open questions 20 (e) and 22 (b), (c) replaced by 23. Pins SPEC-003 0.37, SPEC-010 0.44, SPEC-015 0.11. Builder: H-1559.
 - 0.1.23 (H-1537, 2026-12-14; text catch-up to the build H-1521, no builder item; *default, proposed*, no RJ words): the data contract and TRADE-104 name `deltas.placementMarks?` and `deltas.deckMarks?`; TRADE-090 states that a folder with a bad `m` is read as unmarked (counts kept) and a deck with a bad `copyMarks` is unreadable, and lists the server's whole deck check; new AC 29; Open question 22. Pin SPEC-010 0.41.
 
 ## Moved 2026-12-24

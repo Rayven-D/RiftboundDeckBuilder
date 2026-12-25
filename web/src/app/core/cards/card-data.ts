@@ -120,6 +120,14 @@ export class CardData {
     return this.standIns;
   }
 
+  /**
+   * SPEC-021 PRICE-145 (H-1776): printing ids shown from outside this user's records (a trade's lines): ids that resolve
+   * to no printing may cause the early re-read of the stand-in list. Nothing without a list side or with test data.
+   */
+  checkPrintings(lines: readonly { cardKey: string; copyKey: string }[]): void {
+    if (this.known === 'snapshot') void this.standIns?.then((s) => s?.checkPrintings(lines));
+  }
+
   reload(): Promise<CatalogResult> {
     this.catalog = null;
     this.snapshotCatalog = null;

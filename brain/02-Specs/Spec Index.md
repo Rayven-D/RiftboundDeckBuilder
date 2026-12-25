@@ -29,7 +29,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-016 | [[Wishlist]] | 0.3.3 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.2.3 | draft | [[UI Redesign Review 2026-12-01]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.3.5 | draft | [[Firestore Data Shape]] |
-| SPEC-019 | [[Trades]] | 0.1.26 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
+| SPEC-019 | [[Trades]] | 0.1.27 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.8.0 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
 | SPEC-021 | [[TCGplayer Prices]] | 0.4.0 | draft | [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-022 | [[Card Symbols and Keyword Tags]] | 0.2.0 | draft | [[Riot Card Design Elements 2026-12-24]], [[ADR-0018 Riot Icons and Keyword Colors]], [[Brief H-1790 Keyword Tags]], [[Brief H-1791 Card Symbols]] |
