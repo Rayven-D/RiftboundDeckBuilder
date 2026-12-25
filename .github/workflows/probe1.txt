@@ -1,0 +1,47 @@
+// Temporary, never committed: goes in web/e2e/ on a test copy. Prints where the page is around the Deck sheet (H-1829).
+// Run on 5b725c01 (before the fix) and on a017afd4 (after it). It only logs; it fails only if the page can't be used.
+import { expect, test } from '@playwright/test';
+import { blockFirebase, seedStorage } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+for (const [width, height] of [[320, 640], [390, 844]])
+  test(`probe ${width}`, async ({ page }) => {
+    await blockFirebase(page.context());
+    await page.setViewportSize({ width, height });
+    await seedStorage(page, await buildRealSeed());
+    page.on('dialog', (d) => void d.accept());
+    await page.goto('/decks/new');
+    await expect(page.locator('#guide-heading')).toContainText('Legend');
+    await page.locator('[data-result="ninetailed fox"] .plus').click();
+    await page.locator('button[data-step="main"]').click();
+    await expect(page.locator('#guide-heading')).toContainText('Main Deck');
+    await page.locator('.switch button', { hasText: 'All cards' }).click();
+    await page.waitForTimeout(1000);
+    const log = async (what: string) =>
+      console.log(`${width}`, what.padEnd(34), JSON.stringify(await page.evaluate(() => {
+        const b = document.querySelector('.bar .deck')!.getBoundingClientRect();
+        return { y: Math.round(scrollY), focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`.slice(0, 60), deckBottom: Math.round(b.bottom), h: innerHeight, pageH: document.documentElement.scrollHeight, pad: getComputedStyle(document.documentElement).scrollPaddingBottom };
+      })));
+    const at500 = async () => {
+      await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); scrollTo({ top: 500, behavior: 'instant' }); });
+      await page.waitForTimeout(300);
+    };
+    // 1. Focus alone, no sheet.
+    await at500(); await log('start');
+    await page.evaluate(() => document.querySelector<HTMLElement>('.bar .deck')!.focus({ preventScroll: true })); await page.waitForTimeout(500); await log('focus, preventScroll');
+    await at500();
+    await page.evaluate(() => document.querySelector<HTMLElement>('.bar .deck')!.focus()); await page.waitForTimeout(500); await log('focus, plain');
+    // 2. The sheet, every way to close it.
+    for (const how of ['button', 'Escape', 'Back', 'outside']) {
+      await at500();
+      await page.locator('.bar .deck').click();
+      await expect(page.getByRole('dialog').locator('.zone')).toHaveCount(6);
+      await page.waitForTimeout(600); await log(`${how}: sheet open`);
+      if (how === 'button') await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+      else if (how === 'Escape') await page.keyboard.press('Escape');
+      else if (how === 'Back') await page.goBack();
+      else await page.mouse.click(width / 2, 4);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.waitForTimeout(600); await log(`${how}: sheet closed`);
+    }
+  });
