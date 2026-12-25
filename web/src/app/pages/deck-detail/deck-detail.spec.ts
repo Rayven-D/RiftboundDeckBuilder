@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
  * OWN-050…053, OWN-110…119; ACs 7, 8, 17, 27…31, 33; SPEC-006 DECK-081…085, ACs 27…29; SPEC-008 SHARE-025, AC 22).
  */
 import { provideTestStores } from '../../core/storage/testing/test-stores';
+import { Location } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -22,6 +23,8 @@ import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
+import { DECK_CARD_DIALOG_KIND } from '../../shared/deck-detail/deck-card-dialog';
+import { trackRouteTransition } from '../../shared/route-transition';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
 import { DESC_COUNT_FROM } from '../../shared/deck-detail/deck-dialogs';
 import { initialHistory, keptVersions, withNewVersion } from '../../shared/deck-history/deck-history';
@@ -1848,6 +1851,46 @@ describe('Deck detail: Deck stats (H-730, SPEC-005 OWN-129…138, ACs 54, 58; he
     const full = await expand(h);
     expect(full.querySelectorAll('.chart .col').length).toBe(8);
     expect(text(full.querySelector('.list-head'))).toBe('11 cards');
+  });
+});
+
+/** H-699: the window's history entry of a deck card dialog left through a link; the router reads it after a Back. */
+function leaveReopenRecord(kind: string, id: string): void {
+  history.replaceState({ riftDialog: 'd-reopen', riftDialogReopen: { kind, id, token: 'd-reopen' } }, '');
+}
+
+describe('Deck detail: the card dialog reopened by Back (H-1505, H-699)', () => {
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('H-1505 / OWN-113 phone: it waits for the running route view transition, then opens once', async () => {
+    let finish: () => void = () => undefined;
+    try {
+      const h = await setup(URL_, { width: 'phone' });
+      const id = q(h, '[data-card]')!.dataset['card']!;
+      TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
+      await h.navigateByUrl('/changelog');
+      leaveReopenRecord(DECK_CARD_DIALOG_KIND, id);
+      trackRouteTransition(new Promise<void>((r) => (finish = r)));
+      TestBed.inject(Location).back();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(TestBed.inject(Router).url).toBe(URL_);
+        expect(q(h, '[data-card]')).not.toBeNull(); // the page has its data again
+      });
+      await new Promise((r) => setTimeout(r, 300)); // the scroll restore before the dialog is over
+      await settle(h);
+      expect(document.querySelector('mat-dialog-container')).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+      });
+    } finally {
+      finish();
+      history.replaceState(null, '');
+    }
   });
 });
 

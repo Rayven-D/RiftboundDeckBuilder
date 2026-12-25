@@ -15,6 +15,7 @@ import { CONFIRM_EMAIL_TEXT } from './sync-dialogs';
 import { AUTH_PROVIDERS } from './auth-providers';
 import { SYNC_ADAPTERS, SyncService, focusDocumentStart, refocusAfterDialog } from './sync.service';
 import type { SyncEngine } from '../../shared/sync/sync-engine';
+import { trackRouteTransition } from '../../shared/route-transition';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const buttons = (root: ParentNode) => Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
@@ -239,6 +240,36 @@ describe('H-108 another device: ConfirmEmailDialog (SPEC-010 SYNC-006, SYNC-005,
     const panel = dlg.closest<HTMLElement>('.cdk-overlay-pane')!;
     expect(panel.style.width).toBe('28rem');
     expect(panel.style.maxWidth).toBe('calc(-2rem + 100vw)');
+  });
+
+  it('H-1505 the dialog waits for a running route view transition, then opens', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      openLink();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(confirm()).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(() => expect(confirm()).not.toBeNull(), { timeout: 2000 });
+    } finally {
+      finish();
+    }
+  });
+
+  it('H-1505 no dialog when the link left the address while it waited (the user went to another page)', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      const { signIn } = openLink();
+      await new Promise((r) => setTimeout(r, 50));
+      history.replaceState(null, '', '/');
+      finish();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(confirm()).toBeNull();
+      expect(signIn).not.toHaveBeenCalled();
+    } finally {
+      finish();
+    }
   });
 
   it('H-108 Finish: Finish sign-in signs in with the trimmed address', async () => {

@@ -1,6 +1,6 @@
 ---
 tags: [ui, dialogs, conventions]
-updated: 2026-12-10 (H-1191: the shared Add cards element in What uses what)
+updated: 2026-12-24 (H-1505: the dialogs the app opens on its own)
 status: built, conventions *default, proposed*
 ---
 # Dialog Conventions
@@ -43,6 +43,27 @@ shell's Material title and content for its drag zones, so nothing changed there.
 8. **Titles** (RJ 2026-12-01, "headline font"): every dialog title is set in Archivo (`--font-display`) at 20 px, line-height 1.25; card dialogs keep the larger title (**Redesign B, 2026-12-04, *default, proposed*: the weight is 700 at normal width, it was 800, and the card dialog title is 26 px, it was 28**, see [[Redesign Option B 2026-12-04]] §1; RJ's "headline font" is unchanged). Dialogs grow with their content up to `calc(100svh - 4rem)` and only then scroll inside, with title and actions fixed. Selects in dialogs are Material selects (*default, proposed*). Built in H-788: `mat.dialog-overrides` subhead tokens plus a `.mat-mdc-dialog-title` font-stretch rule and the growth rule in `styles.scss`; the Move dialog's From and Printing are `mat-select`.
 
 9. **Surface, corners and scrim (Redesign B, 2026-12-04; all *default, proposed*, RJ decided none of the values).** Menus and dialogs share one surface: a hairline edge and the deeper lift shadow, with the action buttons on their own ruled footer strip. A desktop dialog has **20 px corners** (`--radius-xl`); a phone sheet has 20 px top corners and square bottom corners; a menu has 14 px corners with rounded item rows inset from its edge. Buttons in dialogs use the 10 px control corner (`--radius-control`). The scrim is cooler and fades in on `--dur-med` and **out on `--dur-fast`**, so it reaches 0 no later than the surface leaves ([[Brief H-733 Motion Fluidity]] §10 rule 4). The dark dialog border token value changed with the new surface colours. Sheets are `width: 100%` of the overlay; in a 390 px desktop window with classic scrollbars a 10 px strip of page shows at the right (the reserved scrollbar gutter, an open item, RP-08); on real phones the sheet is 0 to 390.
+
+## Dialogs the app opens on its own (H-1505)
+A dialog that opens inside a route view transition crashed Chromium's renderer (H-1322, H-699), so each one waits.
+Found by reading every `dialog.open` in `web/src/app` on 2026-12-24:
+
+| Dialog | Opened by | Waits with |
+|---|---|---|
+| Set a password | a sign-in without a password | `routeSettled()` (H-1322) |
+| Choose a username, Choose a new username | a sign-in, a released name | `routeSettled()` (H-1322) |
+| What's new | a sync pass with an unseen release | `routeSettled()` (H-1507) |
+| Finish signing in | an email link opened on another device | `routeSettled()` (H-1505) |
+| Import deck | `/decks?import=1` | `readyForDialog()`, which uses `routeSettled()` (H-1505) |
+| Add menu | `/collection?add=1` | `readyForDialog()` (H-1505) |
+| Card dialog, reopened by Back | Collection and Deck detail | `routeSettled()` (H-699, H-1751) |
+
+Two more can open without a press on the page. They don't wait, because no navigation has just finished:
+- **The scan's card picker** (SCAN-053) opens after an uncertain read, on a scan screen that is already open.
+- **Discard changes?** in the deck and trade editors also opens on the browser's Back. It holds that navigation until the
+  player answers, so waiting for the navigation to end would never open it.
+
+Every other dialog follows a press or a key. Notices (snack bars) are not on this list and don't wait.
 
 ## What uses what
 - **ConfirmDialog:** Delete deck (DECK-082), Lock in (SHARE-021), test data Replace / Remove / Add notice (TEST-022,

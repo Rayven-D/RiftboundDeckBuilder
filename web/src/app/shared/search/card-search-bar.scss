@@ -247,6 +247,20 @@
   }
 }
 
+// COLL-142 (H-1733, Brief H-1733 §2): the price panel, in the menus' look.
+.price-panel {
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--space-2));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+  outline: none;
+}
+
 // ---- chips (brief A4)
 .row--chips {
   flex-wrap: wrap;

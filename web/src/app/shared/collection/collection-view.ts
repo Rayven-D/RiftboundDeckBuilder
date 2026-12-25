@@ -325,12 +325,19 @@ const cmp = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
 
 // ---------------------------------------------------------------- search and sort
 
-export type CollectionSort = 'set' | 'name' | 'copies';
+export type CollectionSort = 'set' | 'name' | 'copies' | 'price-asc' | 'price-desc';
 export const SORTS: readonly { value: CollectionSort; label: string }[] = [
   { value: 'set', label: 'Set & number' },
   { value: 'name', label: 'Name' },
   { value: 'copies', label: 'Copies' },
 ];
+/** COLL-141 (H-1733): offered after Copies, only while prices are shown (COLL-142 (g)). */
+export const PRICE_SORTS: readonly { value: CollectionSort; label: string }[] = [
+  { value: 'price-asc', label: 'Price: low to high' },
+  { value: 'price-desc', label: 'Price: high to low' },
+];
+export const isPriceSort = (sort: CollectionSort): sort is 'price-asc' | 'price-desc' =>
+  sort === 'price-asc' || sort === 'price-desc';
 
 /**
  * COLL-040 / SPEC-001 CARD-038: every token of `nameKey(query)` (or of `looseKey(query)`, a leading "a" / "the"
@@ -354,10 +361,27 @@ export function queryTiles(
   return sortTiles(match ? tiles.filter((t) => match(t.cardKey, t.name)) : tiles, sort);
 }
 
-/** One of the three sorts (COLL-108 (b)) over already filtered tiles; ties keep the default order. */
-export function sortTiles(tiles: readonly CollectionTile[], sort: CollectionSort): CollectionTile[] {
+/**
+ * One of the sorts (COLL-108 (b), COLL-141) over already filtered tiles; ties keep the default order. The price sorts
+ * read `priceOf` (one copy's cents, PRICE-130; null = no price, last in both orders); without it they keep the default
+ * order.
+ */
+export function sortTiles(
+  tiles: readonly CollectionTile[],
+  sort: CollectionSort,
+  priceOf?: (tile: CollectionTile) => number | null,
+): CollectionTile[] {
   const out = [...tiles];
-  if (sort === 'name')
+  if (isPriceSort(sort)) {
+    const dir = sort === 'price-asc' ? 1 : -1;
+    const cents = (t: CollectionTile) => priceOf?.(t) ?? null;
+    out.sort((a, b) => {
+      const x = cents(a);
+      const y = cents(b);
+      if (x === null || y === null) return Number(x === null) - Number(y === null) || a.order - b.order;
+      return (x - y) * dir || a.order - b.order;
+    });
+  } else if (sort === 'name')
     out.sort((a, b) => nameCollator.compare(a.name, b.name) || a.order - b.order);
   else if (sort === 'copies') {
     // COLL-137 (b): a printing's tiles share its sort key (all its copies here) and stay together.
@@ -405,7 +429,8 @@ export function parseUrlQuery(params: { q?: string | null; sort?: string | null 
   const text = params.q ?? '';
   const raw = params.sort ?? null;
   if (raw === null || raw === '' || raw === 'set') return { text, sort: 'set', ignored: 0 };
-  if (raw === 'name' || raw === 'copies') return { text, sort: raw, ignored: 0 };
+  if (raw === 'name' || raw === 'copies' || raw === 'price-asc' || raw === 'price-desc')
+    return { text, sort: raw, ignored: 0 };
   return { text, sort: 'set', ignored: 1 };
 }
 
@@ -423,8 +448,9 @@ export function ignoredNotice(n: number): string | null {
   return `${n} filter ${n === 1 ? 'value' : 'values'} not found and ${n === 1 ? 'was' : 'were'} ignored`;
 }
 
-/** SPEC-007 `CollectionQuery.sort` stored in the view state for each of the three sorts. */
+/** SPEC-007 `CollectionQuery.sort` stored in the view state for each of the sorts. */
 export function storedSort(sort: CollectionSort): { field: string; dir: 'asc' | 'desc' } {
+  if (isPriceSort(sort)) return { field: 'price', dir: sort === 'price-asc' ? 'asc' : 'desc' };
   return sort === 'name'
     ? { field: 'name', dir: 'asc' }
     : sort === 'copies'
@@ -433,7 +459,8 @@ export function storedSort(sort: CollectionSort): { field: string; dir: 'asc' | 
 }
 
 export function sortFromStored(v: unknown): CollectionSort {
-  const field = (v as { field?: unknown } | null)?.field;
+  const { field, dir } = (v ?? {}) as { field?: unknown; dir?: unknown };
+  if (field === 'price') return dir === 'desc' ? 'price-desc' : 'price-asc';
   return field === 'name' ? 'name' : field === 'quantity' ? 'copies' : 'set';
 }
 

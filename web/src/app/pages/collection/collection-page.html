@@ -367,9 +367,12 @@
     [filters]="filters()"
     (filtersChange)="setFilters($event)"
     [groups]="groups()"
-    [sorts]="sorts"
-    [sort]="sort()"
+    [sorts]="sorts()"
+    [sort]="shownSort()"
     (sortChange)="setSort($any($event))"
+    [price]="priceFilter()"
+    (priceChange)="setPrice($event)"
+    (cleared)="clearPrice()"
     [disabled]="phase() !== 'ready'"
     [phone]="isPhone()"
     [stuck]="stuck()"
@@ -463,6 +466,7 @@
                 [selecting]="selecting()"
                 [selected]="selected().has(tile.entryId)"
                 [hiddenFromFriends]="hidden().cards.has(tile.cardKey)"
+                [price]="chipPrice(tile.entryId)"
                 (open)="onTile(tile.entryId)"
               />
             }

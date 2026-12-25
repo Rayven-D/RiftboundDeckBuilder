@@ -628,6 +628,10 @@ export class SyncService {
    * (100vw - 32px under 600px) keeps it the Sign in dialog's width.
    */
   private async confirmEmail(): Promise<string | undefined> {
+    // H-1505: not inside a route view transition (`/decks?import=1` drops its parameter while the session restores).
+    await routeSettled(this.router);
+    // The user went to another page meanwhile: the link is gone from the address, so there is nothing to finish.
+    if (this.destroyed || !isEmailLinkUrl(location.href)) return undefined;
     const ref = this.dialog.open<ConfirmEmailDialog, unknown, string>(ConfirmEmailDialog, dialogConfig('small', { restoreFocus: false }));
     const email = await firstValueFrom(ref.afterClosed());
     if (!this.destroyed) focusDocumentStart();
