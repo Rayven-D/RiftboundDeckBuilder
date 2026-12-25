@@ -234,6 +234,7 @@ export class WishlistStepper {
     }
     .stand-in-note {
       margin: 0;
+      font-size: var(--font-size-sm);
       text-align: center;
     }
     .art--landscape {
