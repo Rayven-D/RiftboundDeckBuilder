@@ -1,6 +1,6 @@
 ---
 title: Brief H-1883 - Friends and trades pages in the look of your own pages
-status: proposed (2026-12-25). RJ sees a mockup of §1 before it is built. RJ's words are in §0 only; everything else is "default, proposed".
+status: ready (2026-12-25). RJ saw the mockup of §1 and approved it (§0). RJ's words are in §0 only; everything else is "default, proposed".
 board: H-1883
 source: "[[07-Loop/UI Sweep/2026-12-25/Friends|UI Sweep Friends 2026-12-25]] (findings 1 to 27); [[Brief H-830 Friends and Trades]]; [[Design Direction]]; [[Decks Components]]; [[Collection Components]]; [[Brief H-708 Wishlist]]; [[Friends and Visibility]] SPEC-018; [[Trades]] SPEC-019; the code in web/src/app on 2026-12-25 (read, not run)"
 date: 2026-12-25
@@ -10,14 +10,14 @@ tags: [ui, brief, rj-requested, friends, trades]
 # Brief H-1883: Friends and trades pages in the look of your own pages
 
 > **Summary.**
-> - **Friends and trades lists** become the same kind of tile as Decks: card pictures first, three across at 1440, one across on a phone. The whole tile opens the friend or the trade (§1, the part to mock up).
+> - **Friends and trades lists** become the same kind of tile as Decks: card pictures first, three across at 1440, one across on a phone. The cards are the ones the friend picked ([[Brief H-1892 Profile Cards]]), else the Legends of their decks, else their initial. The whole tile opens the friend or the trade (§1).
 > - **A friend's page** gets one compact header: name and actions in one row, then the count, then the tabs. At 390 the tabs start 199 px from the top instead of about 266 (§2).
 > - **Search, filters and sort** are your own pages' bars on a friend's Collection, Decks and Wishlist (§3).
 > - **A friend's deck** uses the body of Deck detail (section bar, Card / List, side panel), read-only (§4).
 > - **A friend's wishlist card** opens in the side panel from 64rem (§5).
 > - **Empty, error and offline** use the shared framed block and one shared banner; the words stay (§6).
 > - **Cards on a trade open their details** (§1.6).
-> - No server change, no new color token. Three new strings (§7). Spec lines that must change: §9.
+> - No server change for these pages (picked cards need one, H-1892), no new color token. Three new strings (§7). Spec lines that must change: §9.
 
 ## 0. What RJ decided
 **RJ decided** (2026-12-25, relayed by the Session Orchestrator, verbatim): "yes to all, make it board run 4".
@@ -32,6 +32,12 @@ It answered this list, which is the orchestrator's wording, not RJ's. This brief
 - 7. Small things: phone buttons at 44 px, keyboard focus after sending a trade, a cancelled trade that still says "Waiting for you".
 - **a. Filters on a friend's Decks too: yes.** **b. Empty and offline texts: keep the words RJ shortened on 2026-12-13, unify only the look.** **c. On desktop, a friend's wishlist card opens in a side panel, like RJ's own page.**
 
+**RJ on the mockup and the cards** (2026-12-25, relayed by the Session Orchestrator, verbatim, in this order):
+- "i like it. since we're showing cards/decks now - allow each user to pick the 3 cards they want to show on thier "profile""
+- "and users can choose up to 3. by default, it'll just show their initial (like Kai in the photo). the stack can have 1 to 3 cards, but no more than 3. The user can change their displayed card any time they want"
+- "actually i lik that better. if they have no choices on the cards, just show their decks. and if they have no decks, just show the initial" ("that": the Legends of a friend's decks, as the mockup had it. This replaces the default in the line above it.)
+- "only let them pick cards they own. on the friends screen, there will be a 3 dot menu where they can select "Your Displayed Cards" where they can select their cards they want to display from their colletion" (built from H-1892)
+
 **Everything below this line is *default, proposed*.** "Phone" is `max-width: 40rem`, "desktop" is `min-width: 64rem`, as in the code. Sizes are worked out from the CSS and the sweep's pictures, not measured on a build.
 
 ## 1. Friends list and Trades (point 2; findings 18, 19, 25, 26)
@@ -42,6 +48,8 @@ Full-width rows leave a hole at 1440 between the name and the buttons. Decks alr
 - Frame: as `.deck-tile` (`shared/deck/deck-tile.ts:176`): 1 px `--color-border`, `--radius-lg`, `--color-surface`, `--shadow-rest`, class `lift`, padding `--space-4`, `--space-3` on phones. Hover (mouse only): edge `--color-border-strong`.
 - One layout at every width, so there is one tile to build and test.
 - **Requests stay as they are** (panel rows with Accept, Decline, Cancel request): they are questions to answer, and a stranger's cards can't be shown. They keep the letter circle.
+
+**Page header:** as built, plus the ⋮ menu of [[Brief H-1892 Profile Cards]] beside Add friend. The "Your username" line with Copy stays.
 
 ### 1.2 Friend tile (`app-friend-tile`, new, `shared/friends/friend-tile.ts`)
 ```
@@ -72,14 +80,23 @@ With a trade waiting (390, about 168 tall)  Before the pictures come, or none
 | Trade chip | 44 tall, no edge, muted text | 24 tall, outlined | today's `.trade-chip` (`friends-page.scss:285`) unchanged, on its own line |
 | Trade, More | 44 tall | 40 tall (mouse), 44 (touch) | Trade is `.button .button--outlined` with `swap_horiz` and its label at every width; More is a 44 px icon button at the right edge |
 
-**Which pictures, in this order, at most 3:** (1) the Legends of the friend's visible decks in deck order, each Legend once; (2) then cards of the visible collection in the "Set & number" order. Skip battlefields and tokens (they are landscape or not a card to show off) and cards without a picture address. Use the card's default printing (`catalog.cards[key].defaultPrintingId`), so a stand-in picture never needs its label here (CARD-085, CARD-086).
+**Which pictures** (the order is RJ's, §0; the details are proposed). The first step that gives a picture wins; steps are never mixed:
+1. **Picked cards** (`profileCards` in the friend's view): exactly those 1, 2 or 3, in the friend's order.
+2. **Nothing picked:** the Legends of the decks the friend shares, in deck order, each Legend once, up to 3. A deck without a Legend is skipped. Default printing (`catalog.cards[key].defaultPrintingId`).
+3. **No Legend to show:** the letter card.
+
+Collection cards are never used to fill the stack. Picks that are now hidden or no longer owned don't come from the server: the rest show alone, and when none are left it counts as nothing picked (step 2). Until the server part of H-1892 is live there is no `profileCards`, so step 2, then 3.
+
+**A stack of 1, 2 or 3:** the first card always sits at the left edge of the slot, on top; the second and third peek out to its right, one step each. With 1 or 2 cards the rest of the slot stays empty, so names line up from tile to tile.
+
+**Battlefields** can be picked. They are turned a quarter clockwise, so they fill the upright frame whole, like a card held in a hand: no crop, no bars (`app-card-thumb` input `turned`; set it from `landscapeFor(category)`). **A picked stand-in** shows the card's default printing here, so no label is needed on a small picture (CARD-085, CARD-086).
 
 **Counts:** "3 decks", "306 copies", "7 wanted" as separate items; singular "1 deck", "1 copy". "copies" (not "cards"), so the number and the word match the friend's own Collection page. A part at 0 is left out. All at 0: the approved "Nothing shared yet.".
 
-**Letter card instead of the letter circle:** until pictures come, or when there are none, the first picture's place holds a card-shaped box (same size) in `--color-surface-raised` with the letter in `--color-text`, `--font-size-lg`, 700. The size never changes, so nothing moves when art arrives.
+**Letter card instead of the letter circle:** until the view comes, or in step 3, the first card's place holds a card-shaped box (same size) in `--color-surface-raised` with the letter in `--color-text`, `--font-size-lg`, 700. The size never changes, so nothing moves when art arrives.
 
 ### 1.3 Loading a friend's pictures and counts
-- Source: `FriendViews` (`core/friends/friend-view.service.ts`), already cached 10 minutes in memory. No server change.
+- Source: `FriendViews` (`core/friends/friend-view.service.ts`), already cached 10 minutes in memory. The counts need the whole view (collection, decks, wishlist); the pictures come from its optional `profileCards`, or from its decks.
 - Load only tiles on screen (an `IntersectionObserver` with a 200 px margin), **3 at a time**, in list order. If a view is already held (`state(uid)().view`), use it and make no call, even when it is older than 10 minutes; opening the friend's page still refetches it.
 - One try per friend per visit to the page. If it fails, or the device is offline: the letter card and no counts, no message, no retry loop. A failure here must not show as a failure on the friend's page: that page calls `open()` again anyway.
 - The catalog comes from `CardData.loadCatalog()`, once for the page.
@@ -141,14 +158,14 @@ Pick: on the trade page and in the editor, pressing a card's picture or name ope
 | Load failed | banner (§6), then the last list if there is one | same |
 | Offline | banner (§6); last list; tiles still open; Remove friend, Cancel trade disabled as today | same |
 | A card without a picture | not chosen; if a picture fails to load, a plain `--color-art-placeholder` box, no text | the same box in its place; its name is in the hidden list |
-| Battlefield | never chosen | shown whole inside the upright frame on `--color-surface-raised` (`art--landscape`, built in `app-card-art`) |
+| Battlefield | only when picked: turned upright (§1.2) | shown whole inside the upright frame on `--color-surface-raised` (`art--landscape`, built in `app-card-art`) |
 | Many | 200 friends: `content-visibility: auto` with a reserved height, as the Decks grid (OWN-084) | 20 History tiles, then Show older trades |
 
-**`app-card-thumb` (new, `shared/deck/card-thumb.ts`):** `app-card-art` at a fixed width, always full color, decorative, with a blank placeholder. The blank placeholder exists as a `::ng-deep` rule in `trade-page.scss:5`; move it into this component and use it for the trade lines too. Inputs: `name`, `imageUrl`, `eager`. Width from `--thumb-w`.
+**`app-card-thumb` (new, `shared/deck/card-thumb.ts`):** `app-card-art` at a fixed width, always full color, decorative, with a blank placeholder. The blank placeholder exists as a `::ng-deep` rule in `trade-page.scss:5`; move it into this component and use it for the trade lines too. Inputs: `name`, `imageUrl`, `eager`, `turned`. Width from `--thumb-w`.
 
 **Both themes:** only tokens above; no value differs by hand. Muted text on `--color-surface` is 6.48 dark, 6.40 light; `--color-border-strong` 3.70 and 3.55 (H-830 §10). **Forced colors:** tiles, chips and picture boxes keep a 1 px `CanvasText` edge.
 
-**Accept (§1):** at 390 and 1440, both themes: a 20-character name is whole; a tap anywhere but Trade, More or the chip opens the friend; one Tab stop per friend page link; no tile changes height when pictures arrive; with the friend view blocked, tiles show the letter card and no error; a gift shows "Nothing"; a 5-copy side shows 3 pictures and a number that adds up; every button is 44 px on touch.
+**Accept (§1):** at 390 and 1440, both themes: a 20-character name is whole; a tap anywhere but Trade, More or the chip opens the friend; one Tab stop per friend page link; no tile changes height when pictures arrive; with the friend view blocked, tiles show the letter card and no error; picks show in the picked order, 1 or 2 picks show 1 or 2 cards, no picks show Legends, no Legends show the letter; a gift shows "Nothing"; a 5-copy side shows 3 pictures and a number that adds up; every button is 44 px on touch.
 
 ## 2. A friend's page header (point 3; findings 5, 6, 14, 15)
 ```
@@ -295,7 +312,8 @@ Do it in two commits: extract with no visible change on your own deck page (its 
 ## 9. Spec lines that say something else (for `spec-writer`, before the build)
 | ID | Must change |
 |---|---|
-| FRND-005 (d), (f) | tiles with pictures and counts; the tile opens the friend, no View; the chip has its own line |
+| FRND-005 (a), (d), (f) | tiles with pictures and counts; the tile opens the friend, no View; the chip has its own line; (a): a ⋮ menu beside Add friend (H-1892). "Your username" with Copy (b) stays |
+| FRND-062 | the optional `profileCards` (H-1892) |
 | FRND-025 | on a friend's deck the `h1` is the deck's name, with one ⋮ (Copy deck list, Add to my decks, Refresh) and no Remove friend; the count line; Refresh in the ⋮ only on phones |
 | FRND-066, FRND-068, AC 18 | the friends list now calls `getFriendView` too (tiles on screen, 3 at a time) and may show a held view older than 10 minutes |
 | FRND-058 | which filters and sorts are left out (§3), now that Decks has filters; reading the viewer's own collection for Owned |
@@ -306,8 +324,11 @@ Do it in two commits: extract with no visible change on your own deck page (its 
 | PRICE-131, COLL-141, COLL-142 | price sort, filter and tile chip also on a friend's Collection (PRICE-067 allows Collection tiles only) |
 | H-830 §4.1, §4.5, §5.1, §5.4, §5.6, §9 | this brief replaces their layout |
 
-## 10. Open choices for RJ
-1. **How many cards on a friend's tile?** Up to three, fanned (pick: it looks like a hand of cards), or one large Legend, as on a deck tile (calmer, but every friend shows one deck only).
-2. **Tiles side by side on desktop, or full-width rows?** Tiles, three across, like Decks (pick). Rows keep one friend per line but leave the middle empty.
-3. **Which cards?** The Legends of the friend's decks first (pick), or cards from their wishlist, which would say "this is what I'm looking for".
-4. **Cards on a trade open their details?** Yes (pick): you can read a card before giving yours away.
+## 10. Answered
+RJ saw these four choices in the mockup, with the picks below, and answered "i like it" (§0).
+1. **How many cards on a friend's tile:** up to three, fanned.
+2. **On desktop:** tiles side by side, like Decks.
+3. **Which cards:** the ones the friend picks; with no picks the Legends of their decks; with no decks the initial (RJ's later words, §0).
+4. **Cards on a trade open their details:** yes.
+
+Nothing is open here. Choices about picking the cards are in [[Brief H-1892 Profile Cards]].
