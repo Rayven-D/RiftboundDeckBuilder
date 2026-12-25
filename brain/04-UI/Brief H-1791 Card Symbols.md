@@ -88,22 +88,30 @@ Might: [might] 5
 - Two domains in Power: `Power: 1 [fury] Fury / [calm] Calm`, matching today's words.
 - **Token cards:** `Card Type: [unit] Token`. The icon comes from the card's stored `type` (`unit`, `gear`, `battlefield`), which the component doesn't receive today. Buff, Empowered and XP Tracker have an empty `type`: the word alone.
 - An icon and its name never split across lines. Lines wrap at the comma, slash or `|`. The icon may not make the 21 px line taller.
-- The energy number stays real text on a round background, so it is read and copied once, as today. All icons here sit beside a word or label and are silent. Copied text is the same as today.
+- The energy number is drawn (section 6, Alignment) with a hidden "5" beside it, so it is read and copied once, as today. All icons here sit beside a word or label and are silent. Copied text is the same as today.
 
 ## 6. Rules text and reminders
 **This changes [[Brief H-1790 Keyword Tags]]**, which says "no arrow end" and "not here: rules text". Labels in the Keywords section keep the plain end. Rules text gets the pointed end because Riot's text has a mark for it, `[>]`. Without the point we would have to print that mark or drop it silently.
 
 ### Line rhythm
-```css
-.rules, .definition { line-height: 1.5; }           /* as today, icons fit */
-.rules.has-tags, .definition.has-tags { line-height: 1.75; }
-.inline-icon { height: 1.15em; vertical-align: -0.2em; }
-.inline-tag { font-size: 0.93em; line-height: 1.5; padding: 0 0.8em; margin: 0; vertical-align: baseline; }
-```
-- 14 px text: lines are 21 px, or 24.5 px in a text with at least one tag. The whole text uses one value, so lines are evenly spaced. The tag is about 19.5 px high.
+- 14 px text: lines are 21 px, or 24.5 px in a text with at least one tag (`line-height` 1.5 or 1.75). The whole text uses one value, so lines are evenly spaced.
 - Everything is in `em`, so 200% text keeps the same rhythm. Line breaks from the card stay.
-- Symbols with nothing between them (`[1][C]`) stay on one line, 0.12em apart. A period, comma, colon or bracket right after an icon or tag stays with it. Other wrapping is at the text's own spaces.
-- A tag too long for the line wraps inside its shape, as in H-1790. No sideways scroll.
+- Symbols with nothing between them (`[1][C]`) stay on one line. A period, comma, colon or bracket right after a symbol or tag stays with it. Other wrapping is at the text's own spaces.
+- A tag is one unbroken piece. The longest fits a 390 px screen at 200% text. No sideways scroll.
+
+### Alignment (RJ asked for this, 2026-12-24)
+Applies to every symbol: Card facts, card text, inside tags, filters and chips. Everything lines up on one **middle line: half the height of the capital letters**, so it holds in every system font.
+```css
+.symbol { --h: 1.2; height: calc(var(--h) * 1em); width: auto;            /* 1.286 in Card facts and options, 1.14 inside a tag */
+  vertical-align: calc(0.35em - var(--h) * 0.5em);                        /* fallback for browsers without cap */
+  vertical-align: calc(0.5cap - var(--h) * 0.5em); }
+.tag { display: inline-block; line-height: 0; font-size: 0.95em; vertical-align: 0.0263cap; }
+.tag::before { content: ''; display: inline-block; height: 1.5em; vertical-align: calc(0.5cap - 0.75em); }  /* sets the tag's height */
+```
+- **Same height, same middle line:** the energy circle, runes, tap, Might and any rune beside each other have equal boxes. Each box fits the symbol's visible edges, so nothing sits off-center in empty space. Its width follows the shape.
+- **The number is drawn with the circle,** in one SVG: a digit shape centered by its visible edges, both ways, not typed text. One digit is 13 of the circle's 24 units high; two digits are smaller, 15.4 units wide at most, in a circle of the same size. The shapes come from Archivo 700, the app's headline font (free OFL license). They aren't Riot art.
+- **Gaps:** 0.16em between neighboring symbols; the text's own space between a symbol and a word; 0.08em to a bracket or punctuation mark that touches it.
+- **No flex centering beside text:** it centers on the font's line box, not on the letters, and is off by about 1 px in some fonts.
 
 ### Pieces
 | Token | With art | Hidden word |
@@ -114,7 +122,7 @@ Might: [might] 5
 | `[C]` on a two-domain card; `[A]` | any-rune icon, rainbow | 1 Power of any domain |
 | `[0]` to `[12]` | circle in text color, number in the surface color | 2 energy |
 
-- **Energy circle:** 1.2em high and at least as wide; two digits make it a rounded pill. Number 0.8em, bold, evenly spaced digits. The number is hidden from screen readers and can't be selected.
+- **Energy circle:** always round, also with two digits. The whole drawing is hidden from screen readers; the hidden word is what is read and copied.
 - **Costs inside a tag** (directly after Equip, Empower, Repeat, Flow): 0.3em after the keyword, one color, white in both themes. The any rune is the plain version. The energy circle is white with its number in the tag's fill. Without art, the raw token sits in the same place in white: `Equip [C]`.
 - After Add, or after a dash (`[Equip] — [A]`), costs stay outside the tag, in color.
 - **Why round runes in text:** without a disc, Fury (2.90), Mind (2.61) and Chaos (1.88) are too faint on the dark dialog in their one color. All six use the disc, so runes in a text look alike. On cards, runes in text have no disc.
@@ -195,11 +203,14 @@ Check at 1440 and 390, light and dark.
 - [ ] Measured: white symbols on discs and the rainbow at least 3:1 in both themes; every rune, rainbow and tag has the same color in light and dark; numbers in energy circles at least 4.5:1.
 - [ ] `Card Type: Token` shows the unit icon on Bird, the gear icon on Gold, and none on Buff.
 - [ ] Copying Reckless Innovator's text gives "1 energy, 1 Chaos Power" once, with no extra line breaks. A screen reader reads the same.
+- [ ] **Alignment, measured in a browser** at 390 px, at 100% and 200% text, in Card facts, card text and inside a tag, for 0 to 12: the digits' center is within 0.5 px of the circle's, both ways; the circle and the symbols beside it have the same height and the same vertical center within 0.5 px, and that center is within 0.5 px of the middle of the capital letters; gaps between neighboring symbols differ by at most 0.5 px.
 - [ ] Forced colors: every icon, number and tag is visible. Tab order is the same as before.
 - [ ] An unknown token such as `[Q]` shows as `[Q]`.
 
 ## 10. Questions for RJ
-**Orchestrator's pick, 2026-12-24 (*default, proposed* until RJ answers): keep the card's own colors** for all six discs, option (b), and for the rainbow rune. Reasons: RJ's "None of the colors for these icons should change" and "perfect 1:1 copies". This differs from the recommendation below and from the colors in section 7, which follow RJ's answer.
+**Answered 2026-12-24.** The orchestrator asked: "Go with this look and my four picks?" RJ, relayed, verbatim: "Everything looks great. Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons". Read as yes to all four: the card's own colors for runes and rainbow; keyword tags may go live before Riot answers; tag letters in normal case; Deck stats unchanged.
+
+**Orchestrator's pick, 2026-12-24 (confirmed by RJ): keep the card's own colors** for all six discs, option (b), and for the rainbow rune. Reasons: RJ's "None of the colors for these icons should change" and "perfect 1:1 copies". This differs from the recommendation below and from the colors in section 7, which follow RJ's answer.
 - **Weaker contrast, accepted with this pick:** the white symbol is 2.05 on Order's disc and 2.99 on Body's. On white, the rainbow's yellow is 1.79 and its green 2.99; on the dark dialog, its blue is 2.70.
 - The name always goes with the icon: visible in filters and Card facts, **a hidden word only** in card text. So in card text, someone who sees poorly but uses no screen reader has just the icon.
 

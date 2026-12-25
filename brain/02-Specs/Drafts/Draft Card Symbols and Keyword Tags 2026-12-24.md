@@ -13,7 +13,7 @@ updated: 2026-12-24
 - **New spec (proposed):** SPEC-022 Card Symbols and Tags, IDs `SYM-`. SPEC-005, SPEC-011 and SPEC-014 get small changes that point to it.
 - **Card text** is shown as words, keyword tags and symbols. Stored text and search don't change (SYM-001 to SYM-009).
 - **Words:** each symbol that replaces a token is read and copied as a word (SYM-010 to SYM-013).
-- **Symbols** show in domain and type filters, chips and Card facts, always beside the name (SYM-020 to SYM-025).
+- **Symbols** show in domain and type filters, chips and Card facts, always beside the name (SYM-020 to SYM-026).
 - **Release:** the public art list stays empty until Riot says yes, and the build enforces it (SYM-030 to SYM-038).
 - **Tags** need no Riot art and can ship first. White text in both themes (SYM-040 to SYM-043).
 - **Replaces:** "Color swatches only" and the ban on domain symbols. Deck stats stays as it is unless RJ says otherwise.
@@ -29,6 +29,7 @@ updated: 2026-12-24
 - "The simple ones" (which runes the filters and card details use)
 - "and make sure the texts on the keywords are white, even in dark mode. they should still be readable"
 - "Always just use white text for the keywords. Use the same color for light and dark mode. None of the colors for these icons should change"
+- To the question "Go with this look and my four picks?": "Everything looks great. Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons"
 
 Being replaced: "Color swatches only" (2026-12-09, H-965).
 
@@ -70,10 +71,11 @@ Research: [[Riot Card Design Elements 2026-12-24]] (token table, tag colors, pol
 | ID | Level | Requirement | Source |
 |---|---|---|---|
 | SYM-020 | MUST | **Filters and chips, every host.** Domain options and chips: the rune as a colored disc with a white symbol (a Fits chip: one per domain, in order). Type options and chips Legend, Champion, Unit, Spell, Gear, Rune, Battlefield: the type symbol. Might chips: the Might symbol. Power chips: the plain any rune. "Token", "No domain", "Unknown" and Energy chips stay text. | discs and simple drawings: RJ "The simple ones"; the lists default |
-| SYM-021 | MUST | **Card facts** ([[Your Decks Ownership View]] OWN-014a): the type symbol on `Card Type:`, a disc before each domain on `Domain:` and each rune on `Power:`, the Might symbol on `Might:`, and the Energy number on a round background (still real text, read and copied once). Labels, words and line order don't change. | default |
+| SYM-021 | MUST | **Card facts** ([[Your Decks Ownership View]] OWN-014a): the type symbol on `Card Type:`, a disc before each domain on `Domain:` and each rune on `Power:`, the Might symbol on `Might:`, and the Energy number in a circle (read and copied once). Labels, words and line order don't change. | default |
 | SYM-022 | MUST | **Token cards** show their own type's symbol beside the word Token (`unit`, `gear`, `battlefield`, from the stored `type`). Buff, Empowered and XP Tracker have no type: the word alone. | RJ: "token unit uses unit icon, token gear uses gear icon"; the rest default |
 | SYM-023 | MUST | The name or label always stays. Color or a symbol is never the only signal. In forced-colors mode every symbol, number and tag stays visible. | default |
 | SYM-025 | MUST | **One color set for both themes.** Each rune disc, its white symbol, the any-rune rainbow and each tag has exactly the same colors in light and dark, in every place. **Exception:** single-color symbols (card types, Might, exhaust, plain any rune, energy circle) follow the text color, or they would vanish in one theme. Values and contrast: the two briefs. | RJ: "Use the same color for light and dark mode. None of the colors for these icons should change"; the exception default |
+| SYM-026 | MUST | **Alignment.** In a line of text, in Card facts and inside a tag, all symbols have the same height and share one middle line, half the height of the capital letters. The number in an energy circle is centered in it by its visible edges, both ways, one or two digits. The circle has the same size for every number. Gaps between neighboring symbols are equal. Tolerance 0.5 px, also at 200% text. Values: [[Brief H-1791 Card Symbols]] section 6. | RJ 2026-12-24: "Let's fix the spacing for the energy costs tho as they look a little misaligned with the number inside and with the rest of the icons"; the rule itself default |
 | SYM-024 | MUST | No other place changes (card tiles, deck rows, deck stats, rule-check messages, number buttons, Keywords filter, image alt text): the "Stays as is" list in [[Brief H-1791 Card Symbols]]. | default |
 
 ### D. Art list and release rule
@@ -173,6 +175,7 @@ Card strings are from `data/cards.json`. "Art" means the 16 made-up test shapes.
 - **A11 Art** **Given** art **Then** "Fury" has a disc and is still named "Remove filter: Fury"; a Fits chip has one disc per domain; `Card Type: Token` has the unit symbol on Mech, the gear symbol on Gold, none on Buff.
 - **A12 Tags** **Given** light and dark **Then** Hidden, Shield 3, Deflect and Stun are green, magenta, lime and grey, each with white text at 4.5:1 or more.
 - **A16 Same colors** **Given** art **When** the theme changes between light and dark **Then** the computed colors of every rune disc, the rainbow and every tag are identical, and single-color symbols take the text color.
+- **A17 Alignment** **Given** art, 390 px wide, 100% and 200% text **When** the energy circles 0 to 12 are measured in Card facts, card text (`[1][C]`) and inside a tag (`[Repeat] [1][C]`) **Then** the digits' center is within 0.5 px of the circle's both ways, circle and neighboring symbols have the same height and vertical center within 0.5 px, and the gaps between neighbors differ by at most 0.5 px.
 - **A13 Build check** **Then** an empty list builds; art without approval, 15 of 16, or a withdrawn approval each stop both the production and preview build; 16 with approval builds.
 - **A14 Leak check** **Given** a local file of made-up shapes and no approval **When** a source file imports it, or it sits under `web/public/`, or git tracks it **Then** the build fails; **When** none of these **Then** it passes and the output holds none of its strings.
 - **A15 Local view** **When** `build.mjs` runs as `prod` or `preview` with a local file present **Then** the output has no local art; `build.mjs symbols-local` is refused.
