@@ -356,6 +356,7 @@ for (const width of [320, 390])
       expect(await page.evaluate(() => scrollY)).toBe(500);
     }
     for (const close of ['button', 'Escape', 'Back', 'outside']) {
+      expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(500);
       await pressInPlace(page, page.locator('.bar .deck'));
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);

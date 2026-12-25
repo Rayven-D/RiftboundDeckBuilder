@@ -127,6 +127,7 @@ test('H-1829 phone (390): closing Add cards keeps the place in the deck', async 
   await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(300);
   for (const close of ['Done', 'Escape', 'Back']) {
+    expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(300);
     await pressInPlace(page, open);
     const sheet = page.getByRole('dialog');
     await expect(sheet.locator('app-editor-result').first()).toBeVisible();
