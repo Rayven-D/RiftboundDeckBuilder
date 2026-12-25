@@ -1912,7 +1912,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
-    and no decision waits; in the countdown the lock waits for zero as any other.
+    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757).
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
