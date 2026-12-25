@@ -73,6 +73,13 @@ let addFriendSeq = 0;
     </app-dialog-shell>
   `,
   styles: `
+    /* H-1888: the buttons are 44 px on touch, as on the page (the dialog is outside the page's host). */
+    @media (pointer: coarse) {
+      :host {
+        --mat-button-filled-container-height: 44px;
+        --mat-button-text-container-height: 44px;
+      }
+    }
     .field { width: 100%; }
     .counter {
       margin: var(--space-1) 0 0;

@@ -59,11 +59,6 @@
   }
 }
 
-.alert-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
 // Brief §7.5 "outlined, danger text" (H-905): Material's outlined label colour comes from its own token and beat a
 // plain `color`, so the token is set here (Decline, the alert's Decline, Cancel trade).
 .danger-text {

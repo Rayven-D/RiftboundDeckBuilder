@@ -88,3 +88,4 @@ For flows that need real accounts and the server (friends, trades), there is a s
 | Test (file in `web/e2e/`) | Checks |
 |---|---|
 | `trades-two-user.emu.ts` | **SPEC-019 AC 23 / TRADE-163 (d)** ([[Trades]]): two fresh accounts become friends; A wishes for a card; B offers it from A's wishlist and asks for one of A's cards; A counters (×2); B accepts. Both cloud collections move by the right counts, A's wishlist counts down, the notices on both sides (sent, counter-offer, "Trade done", "accepted your trade" with the wishlist sentence), B's accepted trade page (Accepted, no actions, "Added to Card Inbox") and A's History. |
+| `displayed-cards-h1892.emu.ts` | **SPEC-018 ACs 41, 43 to 45, 47** ([[Friends and Visibility]]): A picks two cards and saves; B sees them on A's tile in that order, the Battlefield turned; A hides the first and B sees only the second after Refresh; A removes both and B sees the Legends of A's decks. The menu and the picker at 1440 and 390. |

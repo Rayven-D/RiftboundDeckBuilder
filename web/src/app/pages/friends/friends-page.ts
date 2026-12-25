@@ -9,26 +9,40 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { CardData } from '../../core/cards/card-data';
+import type { CollectionCatalogView } from '../../core/decks/types';
 import { FriendsBadge } from '../../core/friends/friends-badge';
 import { FriendsService, type RowActionResult } from '../../core/friends/friends.service';
+import { ProfileCards } from '../../core/friends/profile-cards.service';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
 import { usernameInitial } from '../../shared/account/username';
+import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
+import { PHONE } from '../../shared/card-sheet/card-sheet';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+import { Banner } from '../../shared/banner';
 import { EmptyState } from '../../shared/empty-state';
+import { DISPLAYED_CARDS_TEXT } from '../../shared/friends/displayed-cards';
+import { FriendTile, type WaitingTrades } from '../../shared/friends/friend-tile';
 import { FRIENDS_TEXT, type FriendRequestRow, type FriendRow } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { injectNotices } from '../../shared/notice/notice-snack-bar';
+import { noticeOptions } from '../../shared/sync/notice';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import { friendOf } from '../../shared/trades/trade-screen';
 import { TradesList } from '../trades/trades-list';
 import { AddFriendDialog, type AddFriendDialogData } from './add-friend-dialog';
+import { DISPLAYED_CARDS_TITLE_ID, DisplayedCardsPicker, type DisplayedCardsResult } from './displayed-cards-picker';
 
 export type FriendsTab = 'friends' | 'trades';
 
@@ -43,21 +57,14 @@ interface PendingFocus {
 }
 
 /**
- * H-832: the friend pages (`/friends/:uid/…`, H-860) and trades (SPEC-019, H-834) are not built yet, so the rows'
- * View and Trade actions stay hidden until those routes exist (a link to a missing route would land on Home).
- */
-export const FRIEND_PAGES_BUILT = true;
-export const TRADES_BUILT = true;
-
-/**
- * SPEC-018 FRND-004, FRND-005 (H-832; layout Brief H-830 §4): the Friends page. Header with Add friend and "Your
- * username: {name}" with Copy; the Friends | Trades tab links; the Friends tab holds Requests (incoming with Accept and
- * Decline, then outgoing with Cancel request) and the friends list (sorted by name, ⋮ with Remove friend). The Trades
- * tab is SPEC-019's (H-834) and shows its empty state until then. Without a username only the FRND-004 panel shows.
+ * SPEC-018 FRND-004, FRND-005 (H-832; layout Brief H-830 §4, tiles Brief H-1883 §1): the Friends page. Header with Add
+ * friend, the ⋮ with Your Displayed Cards (FRND-078, H-1892) and "Your username: {name}" with Copy; the Friends | Trades tab links; the Friends tab holds Requests (incoming
+ * with Accept and Decline, then outgoing with Cancel request) and one tile per friend (sorted by name, FRND-075). The
+ * Trades tab is SPEC-019's (H-834). Without a username only the FRND-004 panel shows.
  */
 @Component({
   selector: 'app-friends-page',
-  imports: [EmptyState, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, TradesList],
+  imports: [Banner, EmptyState, FriendTile, Icon, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink, TradesList],
   templateUrl: './friends-page.html',
   styleUrl: './friends-page.scss',
 })
@@ -71,11 +78,14 @@ export class FriendsPage {
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly notices = injectNotices();
+  protected readonly profileCards = inject(ProfileCards);
+  private picker: MatDialogRef<DisplayedCardsPicker, DisplayedCardsResult> | null = null;
 
+  protected readonly cardsText = DISPLAYED_CARDS_TEXT;
   protected readonly text = FRIENDS_TEXT;
   protected readonly offlineText = MESSAGES.offline;
-  protected readonly friendPagesBuilt = FRIEND_PAGES_BUILT;
-  protected readonly tradesBuilt = TRADES_BUILT;
 
   protected readonly username = this.sync.username;
   protected readonly hasUsername = this.friendsSvc.hasUsername;
@@ -92,7 +102,7 @@ export class FriendsPage {
    */
   protected readonly waiting = computed(() => {
     const me = this.trades.me();
-    const out = new Map<string, { count: number; link: string[]; query: Record<string, string> | null }>();
+    const out = new Map<string, WaitingTrades>();
     if (!me) return out;
     for (const t of this.trades.awaitingMe()) {
       const uid = friendOf(t, me);
@@ -106,8 +116,21 @@ export class FriendsPage {
     }
     return out;
   });
-  /** Brief §9: skeleton rows while the friends list has not reported yet. */
-  protected readonly loading = computed(() => !this.friendsSvc.listLoaded() && !this.friendsSvc.loadFailed());
+  /** H-1882: "No friends yet." only once the server has said so. */
+  protected readonly noFriends = computed(() => this.friendsSvc.listAnswered() && this.friends().length === 0);
+  /** FRND-075 (f): skeleton tiles until there is a list, the server's "none", a failure or the offline banner. */
+  protected readonly loading = computed(
+    () => this.sync.online() && !this.friends().length && !this.noFriends() && !this.friendsSvc.loadFailed(),
+  );
+
+  protected readonly failedBanner = computed(() => this.sync.online() && this.friendsSvc.loadFailed());
+  /** FRND-021 (e): offline with nothing known about the friends list. */
+  protected readonly offlineUnknown = computed(() => !this.sync.online() && !this.friends().length && !this.noFriends());
+  /** FRND-074 (b): the offline banner goes with something to show. */
+  protected readonly offlineBanner = computed(() => !this.sync.online() && (!this.offlineUnknown() || this.hasRequests()));
+
+  /** FRND-076: names and pictures for the tiles; read once, when there are friends to show. */
+  protected readonly catalog = signal<CollectionCatalogView | null>(null);
 
   /** The row whose action is running (`list:uid`); its buttons show the busy state, the others wait. */
   protected readonly busy = signal<string | null>(null);
@@ -117,7 +140,18 @@ export class FriendsPage {
 
   constructor() {
     const release = this.friendsSvc.watchList();
-    inject(DestroyRef).onDestroy(release);
+    inject(DestroyRef).onDestroy(() => {
+      release();
+      this.picker?.close(); // signed out while it was open
+    });
+    headingAfterBanner('.load-failed', this.failedBanner);
+    const cardData = inject(CardData);
+    const tilesShow = computed(() => this.tab() === 'friends' && this.friends().length > 0);
+    effect(() => {
+      if (!tilesShow() || untracked(this.catalog)) return;
+      // Without the card data the tiles keep their initials (FRND-076 (c)).
+      void cardData.loadCatalog().then((r) => r.status === 'ok' && this.catalog.set(r.catalog), () => undefined);
+    });
     // Brief §4.2: once the row has left the list (the listener dropped it), move focus to its neighbour.
     effect(() => {
       const p = this.pendingFocus();
@@ -146,8 +180,26 @@ export class FriendsPage {
       dialogConfig('small', { data, autoFocus: false, restoreFocus: opener }),
     );
     await firstValueFrom(ref.afterClosed());
-    // FRND-010: focus returns to Add friend.
-    if (opener.isConnected && document.activeElement !== opener) opener.focus();
+    // FRND-010: focus returns to Add friend (the header's, when the empty list's own button has gone).
+    const back = opener.isConnected ? opener : this.host.nativeElement.querySelector<HTMLElement>('.add-friend');
+    if (back && document.activeElement !== back) back.focus();
+  }
+
+  /** FRND-078, FRND-081 (b) (H-1892): the picker; when it closes focus is on ⋮ again, or on Add friend when ⋮ has gone. */
+  protected async openDisplayedCards(): Promise<void> {
+    if (this.picker) return;
+    const more = () => this.host.nativeElement.querySelector<HTMLElement>('.page-more');
+    this.picker = this.dialog.open<DisplayedCardsPicker, undefined, DisplayedCardsResult>(DisplayedCardsPicker, {
+      ...addCardsDialogConfig(this.breakpoints.isMatched(PHONE)),
+      autoFocus: 'dialog', // the search box may not be there yet; the picker moves focus to it
+      ariaLabelledBy: DISPLAYED_CARDS_TITLE_ID,
+      restoreFocus: more() ?? true,
+    });
+    const result = await firstValueFrom(this.picker.afterClosed());
+    this.picker = null;
+    const back = more() ?? this.host.nativeElement.querySelector<HTMLElement>('.add-friend');
+    if (back && document.activeElement !== back) back.focus();
+    if (result === 'saved') this.notices.open(DISPLAYED_CARDS_TEXT.saved, 'OK', noticeOptions('success'));
   }
 
   protected copy(): void {

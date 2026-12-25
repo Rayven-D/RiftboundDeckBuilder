@@ -12,6 +12,12 @@ export interface FriendViewState {
   readonly error: FriendViewFailure | null;
 }
 
+/** A call in flight. `quiet`: made for a tile on the friends list (FRND-077), so its failure shows nowhere. */
+interface RunningCall {
+  readonly quiet: boolean;
+  run: Promise<void>;
+}
+
 const EMPTY: FriendViewState = { view: null, loading: false, error: null };
 
 /**
@@ -45,7 +51,7 @@ export class FriendViews {
   private readonly sync = inject(SyncService);
   private readonly cache = new Map<string, { view: FriendView; at: number }>();
   private readonly states = new Map<string, WritableSignal<FriendViewState>>();
-  private readonly running = new Map<string, Promise<void>>();
+  private readonly running = new Map<string, RunningCall>();
   /** Bumped per uid by every `drop()`: an answer to a call made before it is not kept (H-939). */
   private readonly drops = new Map<string, number>();
   /** Bumped by every `clear()`: an answer to a call made before it belongs to the account before and is not kept. */
@@ -73,7 +79,8 @@ export class FriendViews {
 
   /**
    * Opens a friend page: uses the cached view when it is younger than 10 minutes (FRND-068), else calls
-   * `getFriendView`. `force` (Refresh, FRND-069) always calls. A call already running is shared.
+   * `getFriendView`. `force` (Refresh, FRND-069) always calls. A call already running is shared; when that is a tile's
+   * and it fails, the page makes its own (FRND-077 (e)).
    */
   open(uid: string, force = false): Promise<void> {
     const hit = this.cache.get(uid);
@@ -82,12 +89,26 @@ export class FriendViews {
       return Promise.resolve();
     }
     const busy = this.running.get(uid);
-    if (busy) return busy;
-    const run = this.fetch(uid).finally(() => {
-      if (this.running.get(uid) === run) this.running.delete(uid);
+    if (busy?.quiet) {
+      const epoch = this.epoch;
+      return busy.run.then(() => (this.epoch === epoch ? this.open(uid) : undefined));
+    }
+    return busy?.run ?? this.start(uid, false);
+  }
+
+  /** FRND-077: loads the view for a tile, unless one of any age is held. A failure leaves the state as it was. */
+  preload(uid: string): Promise<void> {
+    if (this.cache.has(uid)) return Promise.resolve();
+    return this.running.get(uid)?.run ?? this.start(uid, true);
+  }
+
+  private start(uid: string, quiet: boolean): Promise<void> {
+    const call: RunningCall = { quiet, run: Promise.resolve() };
+    call.run = this.fetch(uid, quiet).finally(() => {
+      if (this.running.get(uid) === call) this.running.delete(uid);
     });
-    this.running.set(uid, run);
-    return run;
+    this.running.set(uid, call);
+    return call.run;
   }
 
   /** FRND-023 / FRND-069: drops one friend's view (a removal, an accepted trade with them). */
@@ -105,6 +126,8 @@ export class FriendViews {
    */
   keepOnly(friendUids: ReadonlySet<string>): void {
     for (const uid of [...this.cache.keys()]) if (!friendUids.has(uid)) this.drop(uid);
+    // A tile's call may have read the friend's data just before the edge went: its answer isn't kept either.
+    for (const [uid, call] of [...this.running]) if (call.quiet && !friendUids.has(uid)) this.drop(uid);
   }
 
   /** FRND-068: sign-out or an account switch. */
@@ -125,15 +148,19 @@ export class FriendViews {
     return s;
   }
 
-  private async fetch(uid: string): Promise<void> {
+  private async fetch(uid: string, quiet: boolean): Promise<void> {
     const s = this.slot(uid);
     const kept = this.cache.get(uid)?.view ?? null;
     if (!this.sync.online()) {
+      if (quiet) return;
       // FRND-067 (e) / brief §5.6: offline shows the cached view if there is one.
       s.set({ view: kept, loading: false, error: 'offline' });
       return;
     }
-    s.set({ view: kept, loading: true, error: null });
+    // FRND-074 (c): a failure stays on screen (with its Try again button) until the new answer.
+    const old = s();
+    const before = old.error;
+    s.set({ view: kept, loading: true, error: before === 'failed' || before === 'sharing-unreadable' ? before : null });
     const epoch = this.epoch;
     const drops = this.drops.get(uid) ?? 0;
     let r: FriendViewResult;
@@ -150,6 +177,10 @@ export class FriendViews {
     if (r.ok) {
       this.cache.set(uid, { view: r.view, at: this.now() });
       s.set({ view: r.view, loading: false, error: null });
+      return;
+    }
+    if (quiet) {
+      s.set(old);
       return;
     }
     const error = failureOf(r);

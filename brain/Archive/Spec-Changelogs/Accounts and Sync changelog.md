@@ -7,6 +7,12 @@ superseded_by: "[[Accounts and Sync]]"
 ---
 # Accounts and Sync changelog
 
+## Moved 2026-12-25 (with 0.47)
+- 0.44 (H-1554, H-1555, H-1556, H-1558, 2026-12-15; behaviour change; *default, proposed*, no RJ words; from [[Validation H-1539]]): new SYNC-189 (mark relabels keep their change time: log, push after a pull, tie to the cloud and repair again; `relabels` in the sync log) with notes in SYNC-018 (h), 020, 030, 031, 041, 043, 061, 127; SYNC-118 and SYNC-124 retry on Sync now and once per page load, and the status stays Error while a rejected item waits (SYNC-053, 084, 087 follow); new SYNC-190 (impossible marks are ignored per copy key, copies kept, cleaned silently, one shared reader), SYNC-047's v0.31 sentence replaced, SYNC-013, 018 (h), 020 follow; SYNC-125 names the 1-hour read while the price document is missing. ACs 29, 115 and 130 changed, new ACs 133 to 136; Open questions 42 to 44. No Firestore rules change. Pins SPEC-003 0.37, SPEC-015 0.11, SPEC-019 0.1.24, SPEC-021 0.2.3. Builder: H-1559.
+
+## Moved 2026-12-25 (with 0.46)
+- 0.43 (H-1544 (c), (d), 2026-12-15; text only, to the build; *default, proposed*, no RJ words): SYNC-187 (b) says the switch writes at once, not debounced; SYNC-012, SYNC-112 and the `AccountDoc` interface name `showPrices`; the 0.39 line's "section R" now says "now section S, see 0.42" (nit). No rule changed; new Open question 41; AC 132 and section S keep their numbers. Pins SPEC-003 0.36, SPEC-006 0.39, SPEC-021 0.2.1. Builder: none.
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-010 0.44)
 > Read this first. Full detail below only if needed.
@@ -131,7 +137,6 @@ preview deploy path (H-078), the v0.10 UI items (H-140…H-145 and the extended 
 and the notice kinds (H-116).
 
 ### Changelog entries
-- 0.43 (H-1544 (c), (d), 2026-12-15; text only, to the build; *default, proposed*, no RJ words): SYNC-187 (b) says the switch writes at once, not debounced; SYNC-012, SYNC-112 and the `AccountDoc` interface name `showPrices`; the 0.39 line's "section R" now says "now section S, see 0.42" (nit). No rule changed; new Open question 41; AC 132 and section S keep their numbers. Pins SPEC-003 0.36, SPEC-006 0.39, SPEC-021 0.2.1. Builder: none.
 - 0.42 (2026-12-15; merge of this branch with H-1506 on `dev`; numbers only, no behaviour change): the two branches both used AC 129, Open question 37 and section R. `dev` keeps them for `lastSeenRelease` (SYNC-188); the prices switch (SYNC-187) is now AC 132, Open question 40 and section S. Versions 0.39 to 0.41 (H-1510 to H-1537) were this branch's numbers and are not the same as 0.39.0 (H-1506). Pins moved to 0.42.
 - 0.41 (H-1537, 2026-12-14; text catch-up to the build H-1521, no builder item; *default, proposed*, no RJ words): SYNC-112's exact key list for a live deck takes optional `copyMarks` (a map of 1 to 150 entries, only beside `copies`), as `firestore.rules` already does; new AC 131; Open question 39. Pins SPEC-019 0.1.23.
 - 0.40 (H-1519, H-1520, 2026-12-14; behaviour and data change; RJ, chat, 2026-12-14, verbatim, asked "foil and promo marks are stored per card, not per place: price foil copies only in Master, or track marks per place?": "B. Track where the foils are"): SYNC-018 (h) deck `copyMarks`, (g) the trade `update()` writes it; SYNC-020 placement `m`; SYNC-091 and SYNC-141 (e) name the cached price document as not cleared by sign-out; SYNC-104 (e) Home's footer carries TCGplayer's notice ([[TCGplayer Prices]] PRICE-090, [[Home Page]] HOME-005); SYNC-187 (c) cite fixed (SYNC-091, was SYNC-090); new AC 130; Open question 38. RJ's words give foils per place; the shapes, the cache and the footer rule *default, proposed*. Pins SPEC-003 0.35, SPEC-006 0.38, SPEC-007 0.46, SPEC-015 0.10, SPEC-017 0.2.2, SPEC-018 0.3.4, SPEC-019 0.1.22, SPEC-021 0.2. Builders: H-1513 (footer notice), H-1521 (shapes and rules).

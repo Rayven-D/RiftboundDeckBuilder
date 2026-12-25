@@ -232,10 +232,11 @@ async function deleteAll(db: Firestore, refs: DocumentReference[]): Promise<void
 
 /**
  * FRND-090 / SPEC-010 SYNC-173 step 2b: removes both edges of every friendship of `uid`, every request from or to
- * `uid`, the `usernames/` claim held by `uid` (the name is free afterwards), the FRND-016 rate document, and cancels
- * open trades and anonymises the rest (SPEC-019 TRADE-131, H-880). Needs no username and no account document (step 2
- * already deleted it). Idempotent: a second call after a partial failure finishes the rest. Returns the counts it
- * removed (for tests; nothing is logged but counts).
+ * `uid`, the `usernames/` claim held by `uid` (the name is free afterwards), the FRND-016 rate document, the displayed
+ * cards `users/{uid}/profile/cards` (SYNC-192: no client may delete them), and cancels open trades and anonymises the
+ * rest (SPEC-019 TRADE-131, H-880). Needs no username and no account document (step 2 already deleted it). Idempotent:
+ * a second call after a partial failure finishes the rest. Returns the counts it removed (for tests; nothing is logged
+ * but counts).
  */
 export async function deleteSocial(uid: string): Promise<{ edges: number; requests: number; claims: number }> {
   const db = getFirestore();
@@ -254,6 +255,7 @@ export async function deleteSocial(uid: string): Promise<{ edges: number; reques
   for (const r of [...sent.docs, ...received.docs]) refs.push(r.ref);
   for (const c of claims.docs) refs.push(c.ref);
   refs.push(db.collection('rateLimits').doc(uid));
+  refs.push(users(db).doc(uid).collection('profile').doc('cards')); // SYNC-192 (e), H-1892
   await deleteAll(db, refs);
   logger.info('deleteSocialData', { uid, edges: friends.size, requests: sent.size + received.size, claims: claims.size });
   return { edges: friends.size, requests: sent.size + received.size, claims: claims.size };

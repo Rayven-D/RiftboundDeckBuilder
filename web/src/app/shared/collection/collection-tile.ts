@@ -38,8 +38,11 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
       class="tile"
       [class.tile--stand-in]="tile().standIn"
       [class.tile--selected]="selecting() && selected()"
+      [class.tile--disabled]="selecting() && disabled()"
       [attr.role]="selecting() ? 'checkbox' : null"
       [attr.aria-checked]="selecting() ? selected() : null"
+      [attr.aria-disabled]="selecting() && disabled() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
       [attr.aria-label]="selecting() ? selectLabel() : label()"
       [attr.data-entry]="tile().entryId"
       [tabIndex]="focusable() ? 0 : -1"
@@ -70,12 +73,13 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
           <!-- COLL-125: bottom right of the art; with a band it is projected into the band and stacks above it. -->
           <app-count-badge [count]="tile().count" />
         }
-        @if (hiddenFromFriends() && !selecting()) {
+        @if (hiddenMark()) {
           <!-- H-833 FRND-043 (brief H-830 §6.4): every printing of a hidden card; the check takes this corner in Select
-               mode (COLL-118 (b)). Never dims the art (dimmed art means "missing"). -->
+               mode (COLL-118 (b)), unless the tile can't be picked (FRND-079 (d)). Never dims the art (dimmed art means
+               "missing"). -->
           <span class="hidden-dot" aria-hidden="true"><app-icon name="visibility_off" /></span>
         }
-        @if (selecting()) {
+        @if (selecting() && !hiddenMark()) {
           <!-- COLL-118 (Brief H-707 §10): 24 px check on a scrim circle; the whole tile toggles. -->
           <span class="check" [class.check--on]="selected()" aria-hidden="true">
             @if (selected()) {
@@ -192,6 +196,12 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
     }
+    .tile--disabled {
+      cursor: not-allowed;
+    }
+    .tile--disabled app-card-art {
+      opacity: 0.45;
+    }
     .check {
       position: absolute;
       top: 6px;
@@ -251,11 +261,16 @@ export class CollectionTile {
   /** COLL-118 Select mode: the tile toggles instead of opening, and shows its check. */
   readonly selecting = input(false);
   readonly selected = input(false);
+  /** Select mode only (H-1892 FRND-079 (d), FRND-080 (d)): `aria-disabled` and dimmed; a press still emits `open`, the host does nothing. */
+  readonly disabled = input(false);
+  /** Id of the text that says why (`aria-describedby`). */
+  readonly describedBy = input<string | null>(null);
   /** H-833 SPEC-018 FRND-043: the card (every printing) is hidden from friends. */
   readonly hiddenFromFriends = input(false);
   /** SPEC-021 PRICE-130 / PRICE-131 (H-1733): the tile's one-copy price while a price sort is on; null = no chip. */
   readonly price = input<CopyPrice | null>(null);
 
+  protected readonly hiddenMark = computed(() => this.hiddenFromFriends() && (!this.selecting() || this.disabled()));
   /** The chip is a link: the tile has a TCGplayer product and Select mode is off. */
   protected readonly linked = computed(() => !this.selecting() && this.price()?.productId != null);
   protected readonly priceText = computed(() => {
@@ -300,7 +315,7 @@ export class CollectionTile {
     if (this.selecting()) e.preventDefault();
   }
   protected readonly selectLabel = computed(
-    () => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}${standInNameSuffix(this.tile().standInPicture)}${this.priceSuffix()}`,
+    () => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}${standInNameSuffix(this.tile().standInPicture)}${this.disabled() && this.hiddenFromFriends() ? ', hidden from friends' : ''}${this.priceSuffix()}`,
   );
   protected readonly bandText = computed(() => {
     const b = this.band();

@@ -17,7 +17,14 @@ import {
   type FriendRow,
 } from '@shared/friends';
 import { GET_FRIEND_VIEW, type FriendView } from '@shared/friend-view';
-import type { FriendCallFailure, FriendCallResult, FriendsRemote, FriendViewResult, Unsubscribe } from '../../../shared/friends/friends';
+import type {
+  FriendCallFailure,
+  FriendCallResult,
+  FriendsRemote,
+  FriendViewResult,
+  ListenerNext,
+  Unsubscribe,
+} from '../../../shared/friends/friends';
 
 const CALL_TIMEOUT_MS = 20_000;
 
@@ -46,31 +53,43 @@ export class FirestoreFriendsRemote implements FriendsRemote {
     private readonly functions: Functions | null,
   ) {}
 
-  watchIncoming(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe {
+  watchIncoming(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe {
     return this.watchRequests('to', uid, next, error);
   }
 
-  watchOutgoing(uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe {
+  watchOutgoing(uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe {
     return this.watchRequests('from', uid, next, error);
   }
 
   /**
    * FRND-015: one equality filter, so the automatic single-field index serves it; the newest-first order is applied
    * by the caller (`sortRequests`), which needs no composite index.
+   * H-1882: metadata changes are included in every listener here, or an empty answer from the cache that the server then
+   * confirms would never be reported as the server's.
    */
-  private watchRequests(field: 'from' | 'to', uid: string, next: (rows: FriendRequestRow[]) => void, error: () => void): Unsubscribe {
+  private watchRequests(field: 'from' | 'to', uid: string, next: ListenerNext<FriendRequestRow>, error: () => void): Unsubscribe {
     const other = field === 'to' ? 'from' : 'to';
     return onSnapshot(
       query(collection(this.db, 'friendRequests'), where(field, '==', uid)),
-      (snap) => next(snap.docs.map((d) => requestRow(d.data(), other))),
+      { includeMetadataChanges: true },
+      (snap) =>
+        next(
+          snap.docs.map((d) => requestRow(d.data(), other)),
+          !snap.metadata.fromCache,
+        ),
       () => error(),
     );
   }
 
-  watchFriends(uid: string, next: (rows: FriendRow[]) => void, error: () => void): Unsubscribe {
+  watchFriends(uid: string, next: ListenerNext<FriendRow>, error: () => void): Unsubscribe {
     return onSnapshot(
       collection(this.db, 'users', uid, 'friends'),
-      (snap) => next(snap.docs.map((d) => ({ uid: d.id, username: str(d.data()['username']) }))),
+      { includeMetadataChanges: true },
+      (snap) =>
+        next(
+          snap.docs.map((d) => ({ uid: d.id, username: str(d.data()['username']) })),
+          !snap.metadata.fromCache,
+        ),
       () => error(),
     );
   }

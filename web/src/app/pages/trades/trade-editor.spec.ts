@@ -8,7 +8,7 @@ import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
 import type { TradeLine } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
-import { ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
+import { tradeCatalog, ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
 
 const ION = 'Ion Arc';
 const RUSH = 'Lightning Rush';
@@ -106,6 +106,38 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     expect(lineEls(t, 0)[0].querySelector('.remove')!.getAttribute('aria-label')).toBe('Remove Ion Arc');
     await click(t, '.line .remove');
     expect(lineEls(t, 0)).toHaveLength(0);
+    expect(document.activeElement).toBe(columns(t)[0].querySelector('.add-cards')); // AC 34 (H-1889): the only line
+  });
+
+  it('TRADE-013 / AC 34 (H-1889) removing a line moves focus to the next line\'s Remove, else the previous one\'s, in that column', async () => {
+    const three = tradeRow({ id: 't3', sending: [line(RUSH, 'OGN-030', 1)], receiving: [line('A', 'a1', 1), line('B', 'b1', 1), line('C', 'c1', 1)] });
+    const t = await openTrade('/friends/trades/t3/counter', { me: 'uB', prepare: ({ trades }) => trades.stored.set('t3', three) });
+    const remove = (i: number) => lineEls(t, 0)[i].querySelector<HTMLElement>('.remove')!;
+    const focused = () => document.activeElement?.getAttribute('aria-label');
+    expect(lineEls(t, 0)).toHaveLength(3);
+    remove(1).click();
+    await settle(t.h);
+    expect(focused()).toBe('Remove C');
+    remove(1).click();
+    await settle(t.h);
+    expect(focused()).toBe('Remove A');
+    remove(0).click();
+    await settle(t.h);
+    expect(document.activeElement).toBe(columns(t)[0].querySelector('.add-cards'));
+  });
+
+  it('TRADE-005 (H-1882) the counter screen with a cold cache: loading, then the failure banner; never "Trade not found"; the server\'s answer opens it', async () => {
+    const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uB', prepare: ({ trades }) => void (trades.tradeAnswer = 'cache') });
+    expect(txt(root(t.h).querySelector('.loading'))).toBe('Loading…');
+    t.trades.tradeListeners[0].error();
+    await settle(t.h);
+    expect(root(t.h).querySelector('.load-failed')!.getAttribute('role')).toBe('alert');
+    expect(txt(root(t.h))).not.toContain('Trade not found');
+    await click(t, '.load-failed button');
+    t.trades.emitTrade(tradeRow({ id: 'tradeAC2' }));
+    await settle(t.h);
+    expect(root(t.h).querySelector('.load-failed')).toBeNull();
+    expect(root(t.h).querySelector('.columns')).not.toBeNull();
   });
 
   it('TRADE-004 (c) / AC 24 Ask for this card: Receiving "Ion Arc (OGN-012)" ×1, Sending empty, "I send nothing" unticked; Review shows "Add a card to send, or tick \'I send nothing\'."', async () => {
@@ -489,36 +521,64 @@ describe('SPEC-019 the counter screen (H-834)', () => {
     expect(TestBed.inject(Router).url).toBe('/friends/trades/tradeAC2');
   });
 
-  it('TRADE-032 / T8 (H-1423) a trade that isn\'t waiting for me: the h1 "This trade can\'t be countered" and View only', async () => {
+  it('TRADE-032 / T8 (H-1423) a trade that isn\'t waiting for me: the h1 "This trade can\'t be countered" and View, under the back link', async () => {
     const t = await openTrade('/friends/trades/tradeAC2/counter', { me: 'uA', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
     expect(root(t.h).querySelector('.columns')).toBeNull();
     expect(Array.from(root(t.h).querySelectorAll('h1')).map(txt)).toEqual(["This trade can't be countered"]);
-    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['View']);
-    expect(root(t.h).querySelector('a')!.getAttribute('href')).toBe('/friends/trades/tradeAC2');
-    expect(root(t.h).querySelector('app-empty-state')).toBeNull();
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'View']); // FRND-074 (a)
+    expect(root(t.h).querySelector('app-empty-state a')!.getAttribute('href')).toBe('/friends/trades/tradeAC2');
+    expect(txt(root(t.h).querySelector('app-empty-state h1'))).toBe("This trade can't be countered");
   });
 
-  it('TRADE-060 (4) / T15 (H-1423) a trade that can\'t be read: the h1 "Trade not found" and Back to Trades only', async () => {
+  it('TRADE-021 (a), (e) / AC 37 (H-1884) a line\'s picture and name open its read-only details; the draft stays, nothing asks to discard it, and the stepper and Remove stay outside the button', async () => {
+    const t = await openTrade(WISH_URL, { catalog: tradeCatalog() });
+    await addFromPicker(t, 1, RUSH);
+    const [give] = lineEls(t, 0);
+    const open = give.querySelector<HTMLButtonElement>('button.line-open')!;
+    expect(open.getAttribute('aria-label')).toBe('Ion Arc, OGN-012');
+    expect(txt(document.getElementById(open.getAttribute('aria-describedby')!))).toBe('4 available, 1 in locked decks');
+    expect(open.querySelector('.stepper, .remove, output')).toBeNull();
+    open.click();
+    await settle(t.h);
+    const details = () => overlay()!.querySelector<HTMLElement>('app-friend-wish-dialog');
+    expect(txt(details()!.querySelector('h2'))).toBe(ION);
+    expect(txt(details()!.querySelector('.strong'))).toBe('× 2');
+    details()!.querySelector<HTMLButtonElement>('.step-bar button[aria-label="Next card"]')!.click();
+    await settle(t.h);
+    expect(txt(details()!.querySelector('h2'))).toBe(RUSH);
+    details()!.querySelector<HTMLButtonElement>('.close-button')!.click();
+    await settle(t.h);
+    expect(details()).toBeNull();
+    expect(overlay()!.querySelector('app-confirm-dialog')).toBeNull();
+    expect(document.activeElement).toBe(lineEls(t, 1)[0].querySelector('.line-open'));
+    expect([lineEls(t, 0), lineEls(t, 1)].map((ls) => ls.map((l) => txt(l.querySelector('output'))))).toEqual([['2'], ['1']]);
+    give.querySelector<HTMLElement>('.more')!.click();
+    await settle(t.h);
+    expect(details()).toBeNull();
+    expect(txt(lineEls(t, 0)[0].querySelector('output'))).toBe('3');
+  });
+
+  it('TRADE-060 (4) / T15 (H-1423) a trade that can\'t be read: the h1 "Trade not found" and Back to Trades, under the back link', async () => {
     const t = await openTrade('/friends/trades/nope/counter', { me: 'uB' });
     expect(Array.from(root(t.h).querySelectorAll('h1')).map(txt)).toEqual(['Trade not found']);
-    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Back to Trades']);
-    expect(root(t.h).querySelector('a')!.getAttribute('href')).toBe('/friends/trades');
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'Back to Trades']);
+    expect(root(t.h).querySelector('app-empty-state a')!.getAttribute('href')).toBe('/friends/trades');
   });
 
-  it('TRADE-004 / T7 (H-1423) /friends/trades/new with no friend: the h1 "Pick a friend to trade with" and the Friends button only', async () => {
+  it('TRADE-004 / T7 (H-1423) /friends/trades/new with no friend: the h1 "Pick a friend to trade with" and the Friends button, under the back link', async () => {
     const t = await openTrade('/friends/trades/new', { me: 'uA' });
     expect(root(t.h).querySelector('.columns')).toBeNull();
     expect(Array.from(root(t.h).querySelectorAll('h1')).map(txt)).toEqual(['Pick a friend to trade with']);
-    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Friends']);
-    expect(root(t.h).querySelector('a')!.getAttribute('href')).toBe('/friends');
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'Friends']);
+    expect(root(t.h).querySelector('app-empty-state a')!.getAttribute('href')).toBe('/friends');
   });
 
-  it('TRADE-060 (8) / F8 (H-1423) a trade with someone who isn\'t a friend: the h1 "You\'re not friends." (no "this player") and the Friends button only', async () => {
+  it('TRADE-060 (8) / F8 (H-1423) a trade with someone who isn\'t a friend: the h1 "You\'re not friends." (no "this player") and the Friends button, under the back link', async () => {
     const t = await openTrade('/friends/trades/new?with=uZ', { me: 'uA', prepare: ({ friendsRemote }) => void (friendsRemote.viewReply = () => ({ ok: false, code: 'permission-denied', reason: 'not-friends' })) });
     expect(root(t.h).querySelector('.columns')).toBeNull();
     expect(Array.from(root(t.h).querySelectorAll('h1')).map(txt)).toEqual(["You're not friends."]);
     expect(txt(root(t.h))).not.toContain('this player');
-    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Friends']);
+    expect(Array.from(root(t.h).querySelectorAll('a')).map(txt)).toEqual(['Trades', 'Friends']);
   });
 });
 

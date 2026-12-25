@@ -194,20 +194,24 @@ test('SPEC-018 FRND-072, AC 30 (1440 and 390, dark and light): a friend’s SFD-
       await shot(page, `friend-${path}-${look}`);
 
       await standIn.locator('button.tile').click();
-      await expect(dialog(page)).toBeVisible();
-      await sentenceUnder(dialog(page), art);
-      expect(await contrast(dialog(page).locator('.stand-in-note'))).toBeGreaterThanOrEqual(4.5);
+      // FRND-071 (h): the Wishlist's side panel from 64rem; else the dialog or sheet.
+      const panel = page.locator('app-friend-wishlist aside.sidebar');
+      const wide = (await panel.count()) > 0;
+      const details = wide ? panel : dialog(page);
+      await expect(details).toBeVisible();
+      await sentenceUnder(details, art);
+      expect(await contrast(details.locator('.stand-in-note'))).toBeGreaterThanOrEqual(4.5);
       await shot(page, `friend-${path}-details-${look}`);
-      await closeDialog(page);
+      if (!wide) await closeDialog(page);
       await riot.locator('button.tile').click();
-      await expect(dialog(page)).toContainText(RUNE);
-      await expect(dialog(page).getByText(SENTENCE)).toHaveCount(0);
-      await closeDialog(page);
+      await expect(details).toContainText(RUNE);
+      await expect(details.getByText(SENTENCE)).toHaveCount(0);
+      if (!wide) await closeDialog(page);
     });
   }
 
   await page.goto(`/friends/${ari.uid}/decks/${DECK}`);
-  const card = page.locator('button.card-press');
+  const card = page.locator('app-deck-card-tile button');
   await expect(card).toHaveCount(1);
   await everyLook(page, async (look) => {
     const none = async (part: Locator) => {
@@ -218,6 +222,11 @@ test('SPEC-018 FRND-072, AC 30 (1440 and 390, dark and light): a friend’s SFD-
     await none(page.locator('main'));
     await shot(page, `friend-deck-${look}`);
     await card.click();
+    // FRND-073 (d): the side panel from 64rem (already in <main>), the dialog or sheet below.
+    if (await page.locator('.panel').count()) {
+      await expect(page.locator('.panel')).toContainText('Fury Rune');
+      return;
+    }
     await expect(dialog(page)).toContainText('Fury Rune');
     await none(dialog(page));
     await closeDialog(page);

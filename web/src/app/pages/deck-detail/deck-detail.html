@@ -3,23 +3,11 @@
 
 @switch (phase()) {
   @case ('loading') {
-    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections, no shimmer. R-06 (H-788): rendered
-         while loading and revealed by CSS after 200 ms (shared/skeleton.ts). -->
+    <!-- OWN-119 (a): after 200 ms a title bar placeholder and two skeleton sections (shared/deck-detail/deck-skeleton.ts). -->
     <div class="loading" aria-busy="true">
       <app-back-link to="/decks" label="Decks" />
       <h1 class="visually-hidden">Deck detail</h1>
-      <div class="skeleton-delayed">
-        <span class="visually-hidden">Loading this deck…</span>
-        <div class="skeleton-title skeleton-block" aria-hidden="true"></div>
-        @for (s of [0, 1]; track s) {
-          <div class="skeleton-heading skeleton-block" aria-hidden="true"></div>
-          <div class="grid" aria-hidden="true">
-            @for (t of skeletonTiles; track t) {
-              <div class="skeleton-tile skeleton-block"></div>
-            }
-          </div>
-        }
-      </div>
+      <app-deck-skeleton />
     </div>
   }
 
@@ -258,131 +246,34 @@
         </section>
       }
 
-      <!-- OWN-110 section bar + OWN-114 view toggle, sticky under the page header. -->
-      <div class="deck-bar">
-        <nav class="section-nav" aria-label="Deck sections">
-          <ul>
-            @for (s of v.sections; track s.zone) {
-              <li>
-                <a
-                  [attr.href]="'/decks/' + d.deck.id + '#zone-' + s.zone"
-                  [attr.data-zone]="s.zone"
-                  [class.empty]="s.cards.length === 0"
-                  [attr.aria-current]="currentZone() === s.zone ? 'location' : null"
-                  (click)="jump($event, s.zone)"
-                  >{{ navLabel(s) }}</a
-                >
-              </li>
-            }
-          </ul>
-        </nav>
-        <div class="view-toggle" role="group" aria-label="Show cards as">
-          <button type="button" [attr.aria-pressed]="mode() === 'card'" (click)="setMode('card')">
-            <app-icon name="grid_view" /><span class="toggle-label">Card view</span>
-          </button>
-          <button type="button" [attr.aria-pressed]="mode() === 'list'" (click)="setMode('list')">
-            <app-icon name="view_list" /><span class="toggle-label">List view</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="layout" [class.layout--panel]="isDesktop()">
-        <div class="sections">
-          @for (s of v.sections; track s.zone; let si = $index) {
-            <section class="zone" [id]="'section-' + s.zone" [attr.aria-labelledby]="'zone-' + s.zone">
-              <h2 class="zone-title chip-row" [id]="'zone-' + s.zone" tabindex="-1">
-                {{ zoneLabel[s.zone] }}@for (c of sectionCounts(s); track $index) {<app-meta-chip [text]="c" />}
-              </h2>
-              @if (s.cards.length === 0) {
-                <p class="empty-zone">{{ text.emptyZone }}</p>
-              } @else {
-                <ul
-                  [class]="mode() === 'card' ? 'grid' : 'rows'"
-                  role="list"
-                  [attr.aria-label]="zoneLabel[s.zone]"
-                  (keydown)="onGridKey($event, s)"
-                  (focusin)="onGridFocus($event, s)"
-                >
-                  @for (c of s.cards; track cardId(c); let i = $index) {
-                    <li>
-                      @if (mode() === 'card') {
-                        <app-deck-card-tile
-                          [card]="c"
-                          [selected]="isDesktop() && selectedId() === cardId(c)"
-                          [opensDialog]="!isDesktop()"
-                          [focusable]="isActive(s.zone, i)"
-                          [eager]="si < 3 && i < 10"
-                          (pressed)="press(c)"
-                        />
-                      } @else {
-                        <app-deck-card-row
-                          [card]="c"
-                          [selected]="isDesktop() && selectedId() === cardId(c)"
-                          [opensDialog]="!isDesktop()"
-                          [focusable]="isActive(s.zone, i)"
-                          (pressed)="press(c)"
-                        />
-                      }
-                    </li>
-                  }
-                </ul>
-              }
-            </section>
-          }
-          <!-- PRICE-090 (H-1513): the attribution at the foot of the page's content. -->
-          <app-price-attribution class="price-attribution" />
-        </div>
-
-        @if (isDesktop()) {
-          <!-- OWN-111: the persistent panel with the tabs "Card" and "Missing" (no percentage in either). -->
-          <aside class="panel" aria-label="Card and missing cards">
-            <div class="tabs" role="tablist" aria-label="Deck panel">
-              <button
-                type="button"
-                role="tab"
-                id="deck-tab-card"
-                aria-controls="deck-tabpanel"
-                [attr.aria-selected]="tab() === 'card'"
-                [tabIndex]="tab() === 'card' ? 0 : -1"
-                (click)="selectTab('card')"
-                (keydown)="onTabKey($event)"
-              >
-                Card
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="deck-tab-missing"
-                aria-controls="deck-tabpanel"
-                [attr.aria-selected]="tab() === 'missing'"
-                [tabIndex]="tab() === 'missing' ? 0 : -1"
-                (click)="selectTab('missing')"
-                (keydown)="onTabKey($event)"
-              >
-                Missing
-              </button>
-            </div>
-            <div #panelBody class="tabpanel" id="deck-tabpanel" role="tabpanel" tabindex="0" [attr.aria-labelledby]="'deck-tab-' + tab()">
-              @if (tab() === 'card') {
-                @if (selected(); as c) {
-                  <app-deck-card-content
-                    [card]="c"
-                    [locked]="locked()"
-                    [ownershipAvailable]="v.ownershipAvailable"
-                    [fullUrl]="fullUrl(c)"
-                    [lockContext]="lockContext()"
-                    [copies]="copiesFor(c)"
-                    (fill)="fillFree(c)"
-                    (moveHere)="moveHere(c, $event)"
-                  />
-                }
-              } @else {
-                <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
-              }
-            </div>
-          </aside>
-        }
-      </div>
+      <!-- The section bar, sections and desktop panel (shared/deck-detail/deck-body.ts). -->
+      <ng-template #cardPanel let-c>
+        <app-deck-card-content
+          [card]="c"
+          [locked]="locked()"
+          [ownershipAvailable]="v.ownershipAvailable"
+          [fullUrl]="fullUrl(c)"
+          [lockContext]="lockContext()"
+          [copies]="copiesFor(c)"
+          (fill)="fillFree(c)"
+          (moveHere)="moveHere(c, $event)"
+        />
+      </ng-template>
+      <ng-template #missingPanel>
+        <app-deck-missing [view]="v" copyPlacement="heading" [fillable]="fillable()" (copyRequested)="copyMissing($event)" (fillRequested)="fillFree()" [wishlist]="!guest()" [wishlistBlocked]="d.wishlistBlocked !== null" (wishlistRequested)="addToWishlist()" />
+      </ng-template>
+      <app-deck-body
+        [view]="v"
+        [deckHref]="'/decks/' + d.deck.id"
+        [cardPanel]="cardPanel"
+        [missingPanel]="missingPanel"
+        [(selectedId)]="picked"
+        (cardOpened)="openCard($event)"
+        (announce)="status.set($event)"
+      >
+        <!-- PRICE-090 (H-1513): the attribution at the foot of the page's content. -->
+        <app-price-attribution class="price-attribution" />
+      </app-deck-body>
     }
   }
 }

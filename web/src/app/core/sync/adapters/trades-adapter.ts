@@ -89,8 +89,9 @@ export class FirestoreTradesRemote implements TradesRemote {
     private readonly functions: Functions | null,
   ) {}
 
-  /** TRADE-110: one listener; the composite index `parties CONTAINS, status ASC, updatedAt DESC` serves it (TRADE-161). */
-  watchOpen(uid: string, next: (rows: TradeRow[]) => void, error: () => void): Unsubscribe {
+  /** TRADE-110: one listener; the composite index `parties CONTAINS, status ASC, updatedAt DESC` serves it (TRADE-161).
+   *  H-1882: metadata changes are included, so the server's confirmation of a cached answer is reported too. */
+  watchOpen(uid: string, next: (rows: TradeRow[], fromServer: boolean) => void, error: () => void): Unsubscribe {
     return onSnapshot(
       query(
         collection(this.db, 'trades'),
@@ -98,7 +99,12 @@ export class FirestoreTradesRemote implements TradesRemote {
         where('status', '==', 'pending'),
         orderBy('updatedAt', 'desc'),
       ),
-      (snap) => next(snap.docs.map((d) => tradeRow(d.id, d.data()))),
+      { includeMetadataChanges: true },
+      (snap) =>
+        next(
+          snap.docs.map((d) => tradeRow(d.id, d.data())),
+          !snap.metadata.fromCache,
+        ),
       () => error(),
     );
   }
@@ -115,15 +121,19 @@ export class FirestoreTradesRemote implements TradesRemote {
   // ---- H-834 (the trade screens) ----
 
   /** TRADE-115: the trade screen watches its trade; a read the rules refuse (no longer a party) reports null. */
-  watchTrade(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): Unsubscribe {
+  watchTrade(tradeId: string, next: (row: TradeRow | null, fromServer: boolean) => void, error: () => void): Unsubscribe {
     return onSnapshot(
       doc(this.db, 'trades', tradeId),
-      (snap) => next(snap.exists() ? tradeRow(snap.id, snap.data()) : null),
-      (e) => ((e as { code?: string }).code === 'permission-denied' ? next(null) : error()),
+      { includeMetadataChanges: true },
+      (snap) => next(snap.exists() ? tradeRow(snap.id, snap.data()) : null, !snap.metadata.fromCache),
+      (e) => ((e as { code?: string }).code === 'permission-denied' ? next(null, true) : error()),
     );
   }
 
-  /** TRADE-111 History, served by the index `parties CONTAINS, status ASC, closedAt DESC` (TRADE-161). */
+  /**
+   * TRADE-111 History, served by the index `parties CONTAINS, status ASC, closedAt DESC` (TRADE-161). H-1882: with the
+   * server out of reach `getDocs` answers from the local cache; an empty one is a failed read, not an empty History.
+   */
   async history(uid: string, cursor: TradeHistoryCursor | null, limit: number): Promise<{ rows: TradeRow[]; cursor: TradeHistoryCursor | null } | null> {
     try {
       const after = cursor as unknown as QueryDocumentSnapshot | null;
@@ -137,6 +147,7 @@ export class FirestoreTradesRemote implements TradesRemote {
           limitTo(limit),
         ),
       );
+      if (snap.empty && snap.metadata.fromCache) return null;
       const last = snap.docs.length === limit ? snap.docs[snap.docs.length - 1] : null;
       return { rows: snap.docs.map((d) => tradeRow(d.id, d.data())), cursor: last as unknown as TradeHistoryCursor | null };
     } catch {

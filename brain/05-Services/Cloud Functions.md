@@ -105,7 +105,10 @@ The table above was written for the release with marks and prices. For the stand
   - Functions: all 15 expected ones were active (2nd gen, `us-south1`, `nodejs22`). After the deploy only `syncTcgPrices` had a new version.
   - The live source of `syncTcgPrices` was **not** compared line by line. The evidence: its last deploy was 2026-12-23 04:20 UTC, two minutes after 26b210bf was committed, and its runs on 2026-12-23 and 2026-12-24 had no errors.
   - `prices/standins` didn't exist yet.
-- **Status 2026-12-25:** steps 3 and 4 done from dev 5222a9dc with RJ's OK (rules 14:33 UTC, `syncTcgPrices` 14:44 UTC, after the 10 minutes' wait). No "Force run". Step 5, the first run at 21:00 UTC, is not checked yet.
+- **Status 2026-12-25:** steps 3 and 4 done from dev 5222a9dc with RJ's OK (rules 14:33 UTC, `syncTcgPrices` 14:44 UTC, after the 10 minutes' wait). No "Force run". Step 5, the first run (21:00:06 UTC; figures from the Session Orchestrator, not read again here): "syncTcgPrices written"; `prices/standins` exists with `schemaVersion: 1`, `enabled: true` and 117 entries, all with name, key and id; `prices/tcgplayer` is enabled and has the same time.
+  - Stand-ins: 117 cards with 116 codes; none gone; left out: pair 26, noSet 6, serial 5. Promo: 191.
+  - Prices linked: 1,394. No name match: UNL-T01 to T08, VEN-T01 to T06. Name mismatch: OGN-271 to 274/298, SFD-T01 to T03.
+  - The Riot data session's own look at the run is still to come.
 
 ## Gotchas
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.

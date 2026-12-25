@@ -19,16 +19,16 @@ const settle = () => new Promise((r) => setTimeout(r));
 let log: string[] = [];
 
 class FakeTradesRemote implements TradesRemote {
-  readonly listeners: { uid: string; next: (rows: TradeRow[]) => void }[] = [];
+  readonly listeners: { uid: string; next: (rows: TradeRow[], fromServer: boolean) => void }[] = [];
   readonly calls: { name: string; input: unknown }[] = [];
   readonly stored = new Map<string, TradeRow>();
-  watchOpen(uid: string, next: (rows: TradeRow[]) => void): Unsubscribe {
+  watchOpen(uid: string, next: (rows: TradeRow[], fromServer: boolean) => void): Unsubscribe {
     const l = { uid, next };
     this.listeners.push(l);
     return () => this.listeners.splice(this.listeners.indexOf(l), 1);
   }
-  emit(rows: TradeRow[]): void {
-    for (const l of this.listeners) l.next(rows);
+  emit(rows: TradeRow[], fromServer = true): void {
+    for (const l of this.listeners) l.next(rows, fromServer);
   }
   async getTrade(id: string) {
     return this.stored.get(id) ?? null;
@@ -141,6 +141,18 @@ describe('TradesService (SPEC-019, H-880)', () => {
       ['uC', 1],
     ]);
     expect(service.loaded()).toBe(true);
+  });
+
+  it('TRADE-110a / TRADE-111 (H-1882) an empty answer from the cache is not the first result; the server’s is', async () => {
+    const { service } = setup();
+    TestBed.tick();
+    await settle();
+    remote.emit([], false);
+    expect([service.loaded(), service.answered()]).toEqual([false, false]);
+    remote.emit([row('t1', 'uA')], false);
+    expect([service.loaded(), service.answered()]).toEqual([true, false]);
+    remote.emit([]);
+    expect([service.open().length, service.answered()]).toEqual([0, true]);
   });
 
   it('TRADE-110 the count drops only when a trade stops awaiting me', async () => {

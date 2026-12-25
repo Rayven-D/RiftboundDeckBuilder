@@ -1,0 +1,257 @@
+// What your own deck page and a friend's share around the body (deck-body.scss): the header band (title row, meta line,
+// ownership row) and the Missing row below 64rem. Used by pages/deck-detail and pages/friend/friend-deck.
+:host {
+  display: block;
+}
+
+.visually-hidden:not(.sr-zero):not(.sr-comma) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+p {
+  margin: 0;
+}
+
+// ---- header (OWN-010; OWN-156 compact arrangement, H-788 / Brief H-786 §2.4)
+// The back link is the shared app-back-link (styles.scss .back-link, the R-05 page-header pattern).
+// R-05: the back link sits right above the title row (no gap), as on the editor and Version history.
+.deck-header {
+  display: grid;
+  margin-bottom: var(--space-5);
+}
+
+// Redesign B: the deck header is the page header band, ruled off from the sections (from 40rem).
+@media (min-width: 40rem) {
+  .deck-header {
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+.header-body,
+.header-info {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+// OWN-156: from 40rem the deck info at the left and the compact Deck stats card at the right, top-aligned; one column
+// (info, then stats) on phones (OWN-129 (a)).
+@media (min-width: 40rem) {
+  .header-body {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    align-items: start;
+    gap: var(--space-5);
+  }
+  // H-1422 (DECK-C13): no compact stats card, so the deck info takes the whole row.
+  .header-body--solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .header-stats {
+    margin-top: var(--space-2);
+  }
+}
+
+// H-662 / H-668: the deck name, its lock toggle and More actions on one row that never wraps: the toggle and More keep
+// their 44 px and their place (More pinned to the right edge), the name takes the remaining width and wraps. All three
+// are top-aligned, so the buttons sit level with the name's first line.
+.title-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0 var(--space-2);
+
+  > .more {
+    flex: none;
+    margin-inline-start: auto;
+  }
+}
+
+// OWN-149 (a) (H-720): name and main-format label share the title side; the label follows the name and wraps under it.
+.deck-title {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.deck-format {
+  flex: none;
+  // Sits on the name's first line box; the h1 has 6 px (8 px on phones) of block padding.
+  padding-block: 6px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+
+  @media (max-width: 39.99rem) {
+    padding-block: 8px 0;
+  }
+}
+
+.deck-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  // Centre a one-line name on the 44 px buttons; longer names start at the same top line.
+  padding-block: 6px;
+  font-size: var(--font-size-xl);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+
+  // H-788 (R-05): 24 px on phones, as every page h1.
+  @media (max-width: 39.99rem) {
+    padding-block: 8px;
+    font-size: var(--font-size-h1-phone);
+  }
+}
+
+// OWN-156 (b) / OWN-170 (H-1212, idea B B4): one muted line of separate items (source, player, Source link, legality,
+// Rule check), no glyph between them, each item wrapping whole only when needed. Baseline-aligned, so a tournament
+// deck's dates line hangs under its title.
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+// The verdict text sets the item's baseline, so it lines up with the other items of the baseline-aligned meta line
+// (Validation H-1212 retry 9: the centred icon set it, 2.5 px high); the icon stays centred on the text line.
+.legality {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-weight: 600;
+
+  app-icon {
+    align-self: center;
+    font-size: 16px;
+  }
+}
+
+.legality--legal app-icon {
+  color: var(--color-accent-text);
+}
+
+.legality--illegal app-icon {
+  color: var(--color-danger);
+}
+
+.legality--incomplete app-icon {
+  color: var(--color-text-muted);
+}
+
+// OWN-156 (d): the ownership row: meter, the copies and cards lines inline (they wrap together), Edit cards at the right
+// from 40rem; on phones Edit cards is a full-width button under the row.
+.ownership-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+
+// 8rem x 6 px, track raised with a hairline, fill accent from the left (accent on raised: 5.06:1 dark, 4.65:1 light).
+.meter {
+  flex: none;
+  position: relative;
+  width: 8rem;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+}
+
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-accent);
+}
+
+.summary {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+.copies {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+// H-669: the header's Copy missing list split button moved into the Missing area (app-deck-missing).
+// H-668: on the title row next to the 44 px lock toggle, at least 44 px at every width.
+.more {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  font-size: 24px;
+}
+
+.menu-icon {
+  margin-inline-end: var(--space-2);
+  font-size: 20px;
+}
+
+.missing-flow {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+// OWN-161 (b): the collapsed disclosure is one row (its button is 44px high; the open block brings its own padding).
+.missing-flow--row {
+  padding-block: 0;
+}
+
+// OWN-156 (d) / OWN-122 (H-788): Edit cards at the right end of the ownership row from 40rem; full width on phones.
+// A friend's deck has Trade in the same place (FRND-073 (b)).
+.edit-cards,
+.trade {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 44px;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.edit-cards[aria-disabled='true'],
+.trade[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.edit-cards--wide,
+.trade--wide {
+  display: flex;
+  flex: 1 1 100%;
+  justify-content: center;
+  width: 100%;
+  margin-inline-start: 0;
+}

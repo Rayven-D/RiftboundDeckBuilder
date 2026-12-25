@@ -16,6 +16,7 @@ export const SYNCED_NOTICE = 'Synced.';
 import { enabledProviders } from '../../shared/sync/sync-types';
 import type { AuthService, RemoteStore, SyncStatus } from '../../shared/sync/sync-types';
 import type { FriendsRemote } from '../../shared/friends/friends';
+import type { ProfileCardsRemote } from '../../shared/friends/profile-cards';
 import type { TradesRemote } from '../../shared/trades/trades';
 import { AppStores } from '../storage/app-stores';
 import { repairAfterPull } from '../copies/copies.service';
@@ -45,6 +46,8 @@ export type AdapterLoader = () => Promise<{
   auth: AuthService;
   remote: RemoteStore;
   friends?: FriendsRemote;
+  /** SPEC-010 SYNC-192 (H-1892): the user's own displayed cards. */
+  profileCards?: ProfileCardsRemote;
   trades?: TradesRemote;
   /** SPEC-021 PRICE-112 (H-1513): the public price document's reader. */
   prices?: { read(): Promise<unknown> };
@@ -265,6 +268,11 @@ export class SyncService {
    */
   async friendsRemote(): Promise<FriendsRemote | null> {
     return (await this.adapters()).friends ?? null;
+  }
+
+  /** SPEC-010 SYNC-192 (H-1892): the user's own displayed cards (as `friendsRemote`); `null` when the adapters lack it. */
+  async profileCardsRemote(): Promise<ProfileCardsRemote | null> {
+    return (await this.adapters()).profileCards ?? null;
   }
 
   /**

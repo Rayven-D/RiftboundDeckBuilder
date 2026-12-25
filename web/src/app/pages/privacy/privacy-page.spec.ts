@@ -7,12 +7,13 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-23 release date of the 0.12 price text (SPEC-021 / SYNC-187, H-1622). */
+/** SYNC-174 (b, c): "Effective" stays; the text changed since the last release (H-1892), so "Last updated" waits for the next one's date. */
+const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = 'Last updated December 23, 2026';
+const UPDATED = `Last updated ${NEXT_MARKER}`;
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-23/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships the next release\]/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -47,12 +48,11 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style) and shows the last-updated date 2026-12-23 as "December 23, 2026", with no release marker left', async () => {
+  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style); "Last updated" shows the release marker as written (the release step dates it)', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('November 25, 2026')).toHaveLength(2); // effective date
-    expect(text(el).split('December 23, 2026')).toHaveLength(2); // last-updated date
-    expect(text(el)).not.toContain('[set on release');
+    expect(text(el).split('[set on release')).toHaveLength(2); // only the last-updated marker
     expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
   });
 
@@ -88,6 +88,20 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     ]) {
       expect(all, s).toContain(s);
     }
+  });
+
+  it('SYNC-174 (f) / SPEC-010 AC 145 (H-1892) the page holds the three displayed-cards changes word for word, each in its place, with the dates as before', async () => {
+    const el = await render();
+    const all = text(el);
+    const items = Array.from(el.querySelectorAll('li')).map(text);
+    const hide = items.indexOf('what you chose to hide from friends (decks, folders and cards);');
+    expect(hide).toBeGreaterThan(-1);
+    expect(items[hide + 1]).toBe('the cards you pick to show your friends (up to three);');
+    expect(all).toContain(
+      'Everything is visible to your friends until you hide it. Your friends also see the cards you pick to show, unless you hide them or no longer have them. Friends never see your email address',
+    );
+    expect(all).toContain('wishlist, friends, friend requests, the cards you picked to show and username saved in it');
+    expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
   });
 
   it('SYNC-183 (e) (H-1311) the page carries Privacy Notice 0.10: the hashed password line and "Sign-in and password reset emails are sent from"', async () => {
@@ -140,7 +154,7 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
 
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
     expect(text(await render())).toContain(
-      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.',
+      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests, the cards you picked to show and username saved in it, on every device, and cancels your open trades.',
     );
   });
 
