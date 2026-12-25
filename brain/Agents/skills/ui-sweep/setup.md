@@ -55,8 +55,8 @@ async (page) => {
 ```
 
 ## Sign in (paste into `browser_run_code_unsafe`)
-Signs the current page in as `EMAIL` through the app's email-link flow (email link only, no
-password, as of 2026-12-13), reading the link from the Auth emulator. Replace `EMAIL`.
+Signs the current page in as `EMAIL` through the app's email-link flow (with a
+password layout first, as of 2026-12-25), reading the link from the Auth emulator. Replace `EMAIL`.
 
 ```js
 async (page) => {
@@ -68,13 +68,23 @@ async (page) => {
   await page.getByRole('button', { name: 'Sign in' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Email address' }).fill(EMAIL);
-  await dialog.getByRole('button', { name: 'Send link' }).click();
+  const mail = dialog.getByRole('button', { name: 'Email me a sign-in link' });
+  await mail.click(); // the password field goes away
+  await dialog.getByLabel('Password', { exact: true }).waitFor({ state: 'detached' });
+  await mail.click(); // sends the link
   let link;
   for (let i = 0; i < 40 && !link; i++) { const c = await codes(); if (c.length > had) link = c.pop().oobLink; else await page.waitForTimeout(250); }
   if (!link) throw new Error('no sign-in link from the Auth emulator');
   const sent = new URL(link), back = new URL(sent.searchParams.get('continueUrl'));
   for (const k of ['mode', 'oobCode', 'apiKey', 'lang']) { const v = sent.searchParams.get(k); if (v) back.searchParams.set(k, v); }
   await page.goto(back.toString());
+  // First sign-in only: "Set a password". Made at runtime, never written down.
+  const set = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Set a password' }) });
+  if (await set.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
+    await set.getByLabel('New password', { exact: true }).fill(['Sweep', 'pass', Date.now().toString(36)].join('-'));
+    await set.getByRole('button', { name: 'Save password' }).click();
+    await set.waitFor({ state: 'hidden' });
+  }
   return 'signed in ' + EMAIL;
 }
 ```

@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, Injector, inject, isDevMode } from '@angular/core';
+import { Injectable, InjectionToken, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { BanListFile, CollectionCatalogView } from '../decks';
 import type { FormatsFile, LegalityData } from '../legality/types';
@@ -55,16 +55,21 @@ export class CardData {
   /** The source the catalog last resolved to (pages read that one); `snapshot` until anything else is known. */
   private known: CatalogSource = 'snapshot';
   private checkSeq = 0;
+  /** H-1826: a page got the catalog without the stand-ins' side, because nobody was signed in. */
+  private withoutStandIns = false;
 
   /**
    * H-679: emits when the catalog source changed (the stored collection's test marker appeared, changed or went: a
-   * first sync or pull, a test load or remove, guest mode on or off, a sign-out). Pages that show the catalog (or its
+   * first sync or pull, a test load or remove, guest mode on or off, a sign-out), or its stand-ins did (H-1764, H-1826). Pages that show the catalog (or its
    * error, or an empty collection) read it again then, so no reload is needed.
    */
   readonly sourceChanged = new Subject<void>();
 
   constructor() {
     this.app.written.subscribe(() => void this.checkSource());
+    effect(() => {
+      if (this.gate.state() === 'open') untracked(() => void this.signedIn());
+    });
   }
 
   /**
@@ -94,12 +99,26 @@ export class CardData {
       this.snapshotFailed = true;
       return { status: 'error' };
     });
-    const loading = this.gate.state() === 'signed-out' ? null : this.loadStandIns();
+    const signedOut = this.gate.state() === 'signed-out';
+    if (signedOut) this.withoutStandIns = true;
+    const loading = signedOut ? null : this.loadStandIns();
     const result = await this.snapshotCatalog;
     const standIns = await loading;
     if (result.status !== 'ok' || !standIns) return result;
     const catalog = standIns.apply(result.catalog);
     return catalog === result.catalog ? result : { status: 'ok', catalog };
+  }
+
+  /**
+   * H-1826: the user signed in on a page that already has the catalog. Joins the list this browser holds and tells the
+   * pages if that changed anything; joining also asks for a list that is due (PRICE-145), whose arrival tells them itself.
+   */
+  private async signedIn(): Promise<void> {
+    if (!this.withoutStandIns) return;
+    this.withoutStandIns = false;
+    const before = await this.snapshotCatalog;
+    const now = await this.loadSnapshotCatalog();
+    if (before?.status === 'ok' && now.status === 'ok' && now.catalog !== before.catalog && this.known === 'snapshot') this.sourceChanged.next();
   }
 
   /** Null when the chunk fails to load: Riot printings only, no error (CARD-092); the next load tries again. */

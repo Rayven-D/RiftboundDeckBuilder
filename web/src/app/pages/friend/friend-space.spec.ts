@@ -3,7 +3,7 @@
  * the generated test catalog with the gate open and a fake `getFriendView`.
  */
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { signal, type WritableSignal } from '@angular/core';
+import { signal, type Provider, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,6 +15,7 @@ import { Subject, of } from 'rxjs';
 import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/friend-view';
 import { routes } from '../../app.routes';
 import { CardData, type CatalogResult } from '../../core/cards/card-data';
+import { signInLater } from '../../core/cards/testing/sign-in-later';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { StandInPrices } from '../../core/prices/stand-in-prices';
 import { makeDeck } from '../../core/decks/engine-fixtures';
@@ -114,7 +115,7 @@ let arrive: (catalog: CollectionCatalogView) => void;
 
 async function setup(
   path: string,
-  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards']; myLocked?: UserDeck } = {},
+  opts: { reply?: FakeFriendsRemote['viewReply']; mine?: boolean; uid?: string | null; held?: Promise<void>; catalog?: CollectionCatalogView; myCards?: StoredCollection['cards']; myLocked?: UserDeck; realCards?: Provider[] } = {},
 ): Promise<RouterTestingHarness> {
   remote = new FakeFriendsRemote();
   remote.viewReply = opts.reply ?? (() => ({ ok: true, view: zoe() }));
@@ -163,7 +164,7 @@ async function setup(
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       provideTestStores(stores),
       ...provideFakeFriends(sync, (gateOpen = signal(true))),
-      { provide: CardData, useValue: cardData },
+      ...(opts.realCards ?? [{ provide: CardData, useValue: cardData }]),
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: q.includes('min-width'), breakpoints: {} }), isMatched: () => false } },
     ],
   });
@@ -1043,6 +1044,18 @@ describe('Friend space (SPEC-018, H-860)', () => {
       expect(document.activeElement).toBe(held);
       expect(txt(el(h).querySelector(`${tile} app-stand-in-chip`))).toBe('Stand-in');
       expect(viewCalls()).toBe(calls);
+    });
+
+    it('CARD-086, PRICE-145 (H-1826): a friend’s Collection opened signed out in a new browser, then signed in on that page: the stand-in comes without reopening', async () => {
+      const later = signInLater();
+      const h = await setup('/friends/uB/collection', { reply, realCards: later.providers });
+      expect(later.reads()).toBe(0);
+      later.signIn();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(txt(el(h).querySelector(`app-collection-tile button[data-entry="p:${R01}"] app-stand-in-chip`))).toBe('Stand-in');
+      });
+      expect(later.reads()).toBe(1);
     });
 
     it.each([R01, RAD])('PRICE-145: a friend’s Collection: the tiles take their new order, the search text and the focus on %s stay', async (id) => {
