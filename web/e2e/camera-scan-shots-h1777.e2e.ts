@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { showCard } from './fake-camera';
-import type { Seed } from './fixtures';
+import { type Seed, dismissNotice } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { FURY_RUNE, JA, JINX, W, WIELDER, box, lock, openScan, rows, settled, showList, strip, tab } from './scan-stand-ins';
 
@@ -54,6 +54,8 @@ for (const [width, scheme] of [[320, 'dark'], [390, 'light']] as const)
     await openScan(page, seed, { width, height: width === 320 ? 640 : 844 }, { scheme });
     await showCard(page, { code: 'RAD • 176*/167', name: ['Exemplar of Demacia'] });
     await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible({ timeout: 40_000 });
+    await dismissNotice(page); // blocked Firebase's "Couldn't sync." lies over the title
+    await page.waitForTimeout(3000); // the card pictures
     await settled(page);
     await page.screenshot({ path: join(DIR!, `picker-star-${width}-${scheme}.png`) });
   });
