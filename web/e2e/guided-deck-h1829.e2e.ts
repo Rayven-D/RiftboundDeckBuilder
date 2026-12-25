@@ -351,6 +351,10 @@ for (const width of [320, 390])
     await fillStep(page, 'main');
     await page.evaluate(() => scrollTo({ top: 500, behavior: 'instant' }));
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
+    for (const b of await page.locator('.bar button').all()) {
+      await b.focus(); // the bar is always in view: no scroll
+      expect(await page.evaluate(() => scrollY)).toBe(500);
+    }
     for (const close of ['button', 'Escape', 'Back']) {
       await page.locator('.bar .deck').click();
       const sheet = page.getByRole('dialog');

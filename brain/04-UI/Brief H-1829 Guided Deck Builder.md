@@ -219,7 +219,7 @@ Main Deck [25 / 40]
 └──────────────────────────────────────────┘
 ```
 - The step row shows only numbers and checks on phones; the heading below names the step. Six buttons fit at 320 px.
-- The bottom bar sits on the tab bar: `bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom))`, 48 px buttons. Add its height to the page's bottom space and to `scroll-padding-bottom`, so the last tile and a focused button are never behind it.
+- The bottom bar sits on the tab bar: `bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom))`, 48 px buttons. Give the buttons of the step its height as `scroll-margin-bottom` (not `scroll-padding-bottom` on the page: focus on the bar's own buttons would then move the list), so the last tile and a focused button are never behind it.
 - Only the search row sticks at the top; the step row and heading scroll away. Otherwise two bars above and two below leave too little for cards.
 - **Deck sheet:** all six zones with −, + and ⋮. Close, swipe and Back return to the same scroll position.
 - With the keyboard open, the bottom bar must not cover the search results. Check on a real phone.

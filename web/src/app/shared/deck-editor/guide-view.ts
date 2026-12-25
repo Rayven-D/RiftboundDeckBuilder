@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { displayName, domainDisplayName } from '../../core/cards/display-names';
 import { ZONE_ORDER, type DeckZone } from '../../core/decks';
@@ -360,8 +360,6 @@ export class GuideView implements OnInit {
   // ---------------------------------------------------------------- moving between steps (DECK-168)
 
   constructor() {
-    this.doc.documentElement.classList.add('has-guide-bar');
-    inject(DestroyRef).onDestroy(() => this.doc.documentElement.classList.remove('has-guide-bar'));
     let last: GuideStep | null = null;
     effect(() => {
       const step = this.step();
