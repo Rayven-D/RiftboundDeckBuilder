@@ -1,7 +1,13 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: 44rem;
+}
+
+// DECK-168 (b): 44 px with a mouse too, where the app's buttons are 40 px.
+.button {
+  min-height: 44px;
 }
 
 .check {
@@ -99,9 +105,19 @@ h3 {
 }
 
 .leads {
-  display: grid;
-  grid-template-columns: minmax(3.5rem, 1fr) minmax(3.5rem, 1fr) minmax(8rem, 2fr);
+  display: flex;
+  flex-wrap: wrap; // large text: the runes go under the pictures
   gap: 0 var(--space-4);
+
+  .zone {
+    flex: 1 1 3.5rem;
+    min-width: min-content;
+    max-width: 100%;
+  }
+
+  [data-part='runes'] {
+    flex: 2 1 8rem;
+  }
 }
 
 .pic {

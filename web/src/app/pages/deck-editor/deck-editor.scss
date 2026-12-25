@@ -29,11 +29,14 @@
   }
 
   .deck-options {
+    --mat-icon-button-state-layer-size: 44px;
     flex: none;
     margin-right: calc(-1 * var(--space-2));
   }
 
   .open-deck {
+    // Focus comes back here from the Deck sheet: no scroll while the button is in view under the header.
+    scroll-margin-top: calc(-1 * var(--space-2));
     flex: none;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;

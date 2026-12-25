@@ -104,9 +104,10 @@ for (const size of SIZES) {
     await dismissNotice(page);
     await shot(page, `guide-legend-${size.label}`);
     await chooseLegend(page);
-    await expect(page.locator('app-guide .line', { hasText: 'Runes added: 6 Calm, 6 Mind' })).toBeVisible();
-
+    // The account owns no Legend: that line comes first here (DECK-154), the runes on the next step.
+    await expect(page.locator('app-guide .line')).toHaveText("You don't own any legends yet. Showing all.");
     await next(page).click();
+    await expect(page.locator('app-guide .line')).toHaveText('Runes added: 6 Calm, 6 Mind');
     await expect(page).toHaveURL(/\/decks\/new\?step=champion$/);
     await expect(heading(page)).toBeFocused();
     await expect(page.locator('app-card-search')).toHaveCount(0);
@@ -265,6 +266,7 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
 });
 
 const go = async (page: Page, id: string) => {
+  if (await page.locator('mat-snack-bar-container').count()) await dismissNotice(page); // "Couldn't sync." lies over the chain
   await step(page, id).click();
   await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
 };
@@ -340,7 +342,7 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
       const [r, card, list] = [p, document.querySelector(`[data-result="${k}"]`)!, p.parentElement!].map((e) => e.getBoundingClientRect());
       const tabs = document.querySelector('app-tab-bar, .tab-bar')?.getBoundingClientRect().top || innerHeight;
       const row = [...document.querySelectorAll('[data-result]')].map((e) => e.getBoundingClientRect()).filter((x) => Math.abs(x.top - card.top) < 2);
-      return { wide: Math.round(r.width - list.width), under: r.top >= Math.max(...row.map((x) => x.bottom)), seen: r.bottom <= Math.min(tabs, innerHeight) + 1, card: card.top >= 0, first: row[0].left - list.left < 2 };
+      return { wide: Math.abs(Math.round(r.width - list.width)), under: r.top >= Math.max(...row.map((x) => x.bottom)), seen: r.bottom <= Math.min(tabs, innerHeight) + 1, card: card.top >= 0, first: row[0].left - list.left < 2 };
     }, first);
     expect(at).toEqual({ wide: 0, under: true, seen: true, card: true, first: true });
     // Another card's tag: the pressed one stays where it is.
@@ -421,7 +423,7 @@ test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async 
     await shot(page, `guide-filter-${size.label}`);
     const order = () => cards(page).evaluateAll((b) => b.slice(0, 12).map((x) => x.getAttribute('aria-label')).join());
     const before = await order();
-    await sheet.getByRole('radio', { checked: false }).click();
+    await sheet.getByRole('radio', { name: 'Set & number' }).click();
     await sheet.getByRole('button', { name: /^Show/ }).click();
     await expect(sheet).toHaveCount(0);
     await expect.poll(order).not.toBe(before); // the sort is applied
@@ -443,10 +445,14 @@ const lowContrast = (page: Page) =>
       const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    return Array.from(document.querySelectorAll<HTMLElement>('#guide-heading .value, #guide-heading .note, app-guide .line, .end button, .name-line h1, .open-deck, app-guide-card .name, app-guide-card .fact, app-guide-card .tag, app-guide-panel p, app-guide-panel button, app-guide-deck-list .row span')).flatMap((e) => {
-      if (!e.offsetWidth || !e.textContent?.trim() || e.matches('[aria-disabled="true"], :disabled')) return [];
+    return Array.from(document.querySelectorAll<HTMLElement>('#guide-heading .value, #guide-heading .note, app-guide .line, .end button, .name-line h1, .open-deck, app-guide-card .name, app-guide-card .fact, app-guide-card .tag, app-guide-panel p, app-guide-panel button, app-guide-deck-list .row span, button[data-step] .number, button[data-step] .step-name')).flatMap((e) => {
+      if (!e.offsetWidth || !e.textContent?.trim() || e.closest('[aria-disabled="true"], :disabled')) return [];
       const back: string[] = [];
       for (let p: HTMLElement | null = e; p; p = p.parentElement) back.unshift(getComputedStyle(p).backgroundColor);
+      // A tag's green or the chain's fill lies in a pseudo-element under the text.
+      const shape = e.closest('button[data-step]')?.querySelector('.shape');
+      if (shape) back.push(getComputedStyle(shape, '::after').backgroundColor);
+      if (e.matches('.tag')) back.push(getComputedStyle(e, '::before').backgroundColor);
       const under = paint(back);
       const over = paint([...back, getComputedStyle(e).color]);
       const ratio = (Math.max(under, over) + 0.05) / (Math.min(under, over) + 0.05);
@@ -468,8 +474,7 @@ for (const width of [320, 768, 1440])
       });
       expect(dark).toBe(colorScheme === 'dark');
       for (const id of ['champion', 'main', 'battlefields', 'sideboard', 'review', 'legend']) {
-        await step(page, id).click();
-        await expect(step(page, id)).toHaveAttribute('aria-current', 'step');
+        await go(page, id);
         expect(await page.locator('.main-col > section').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
         await noSidewaysScroll(page);
         await expect.poll(() => lowContrast(page), { message: id }).toEqual([]); // a hover colour may still be fading

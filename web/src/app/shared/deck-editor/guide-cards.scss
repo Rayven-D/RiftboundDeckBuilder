@@ -226,6 +226,11 @@ h2 {
   cursor: not-allowed;
 }
 
+// DECK-168 (b): 44 px with a mouse too, where the app's buttons are 40 px.
+.button {
+  min-height: 44px;
+}
+
 .button,
 .text-button {
   scroll-margin-top: var(--guide-top);
