@@ -1,0 +1,44 @@
+name: Recheck
+
+# H-1745: one-off, a second run of one browser file on the same commit.
+on:
+  push:
+    branches: ['ci/recheck-*']
+
+permissions:
+  contents: read
+
+jobs:
+  file:
+    name: prices-h1513
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/prices-h1513.e2e.ts --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+          NG_CLI_ANALYTICS: 'false'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: prices-h1513
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-price
+          path: web/playwright-report/results.json
+          retention-days: 5
