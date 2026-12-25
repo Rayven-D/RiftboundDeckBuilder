@@ -39,6 +39,8 @@ export interface FriendViewInput {
   wishlist: { entries: FriendViewInputWish[] };
   /** FRND-040; null = no sharing document (everything visible, FRND-041). */
   sharing: SharingMaps | null;
+  /** FRND-084: the owner's `profile/cards` document as stored, unchecked; missing or null = no picks. */
+  profile?: unknown;
 }
 
 export type FolderIconId = 'binder' | 'box' | 'topLoader';
@@ -80,6 +82,8 @@ export interface FriendView {
   decks: FriendDeckView[];
   /** FRND-055: entries of cards not hidden, in the owner's default (Recently added) order. */
   wishlist: FriendWishlistEntry[];
+  /** FRND-084 (b): 1 to 3 cards the owner picked to show, in their order; absent when there are none. */
+  profileCards?: ProfileCard[];
   /** FRND-064: some of the owner's data couldn't be read and was left out. */
   partial: boolean;
   /** ISO, server time of the read. */
@@ -117,6 +121,15 @@ export interface FriendWishlistEntry {
   anyPrinting: boolean;
   want: number;
 }
+
+/** FRND-084: one picked card, a printing the owner has. */
+export interface ProfileCard {
+  cardKey: string;
+  printingId: string;
+}
+
+/** FRND-080: never more than this many picked cards. */
+export const PROFILE_CARDS_MAX = 3;
 
 /** FRND-061 / FRND-064 / FRND-067: the `reason` of a refused call. */
 export type FriendViewError = 'unauthenticated' | 'invalid-argument' | 'no-username' | 'not-friends' | 'sharing-unreadable';
@@ -236,7 +249,22 @@ export function buildFriendView(input: FriendViewInput, asOf: string, partial = 
     .filter((e) => !H.cards.has(e.cardKey))
     .map((e) => ({ id: e.id, cardKey: e.cardKey, printingId: e.printingId, anyPrinting: e.anyPrinting, want: e.want }));
 
-  return { uid: input.uid, username: input.username, collection, folders, decks, wishlist, partial, asOf };
+  // FRND-084 (b): only picks whose printing the friend sees in the collection above; the rest leave no trace.
+  const profileCards = (readProfileCards(input.profile) ?? [])
+    .filter((c) => Object.hasOwn(collection, c.cardKey) && Object.hasOwn(collection[c.cardKey], c.printingId))
+    .slice(0, PROFILE_CARDS_MAX);
+
+  return {
+    uid: input.uid,
+    username: input.username,
+    collection,
+    folders,
+    decks,
+    wishlist,
+    ...(profileCards.length ? { profileCards } : {}),
+    partial,
+    asOf,
+  };
 }
 
 // ---- readFriendViewInput: the owner's Firestore documents → FriendViewInput (FRND-063, FRND-064) ----
@@ -250,6 +278,8 @@ export interface FriendViewSource {
   locks: unknown;
   wishlist: unknown;
   sharing: unknown;
+  /** FRND-084: `profile/cards`; null or absent when missing or not readable. */
+  profile?: unknown;
   /** The live deck documents (`deletedAt == null`). */
   decks: { id: string; data: unknown }[];
 }
@@ -292,6 +322,26 @@ export function readSharing(doc: unknown): SharingMaps | null | 'unreadable' {
     }
   }
   return maps;
+}
+
+/**
+ * FRND-084: the picks in a `profile/cards` document, in stored order, without malformed entries, copies with no printing
+ * (`u`) and repeats. Not limited to three and not checked against the collection. Null when the document is missing,
+ * has another schema or isn't one: that never makes the view `partial`.
+ */
+export function readProfileCards(doc: unknown): ProfileCard[] | null {
+  if (known(doc) !== 'ok') return null;
+  const cards = (doc as Record<string, unknown>)['cards'];
+  if (!Array.isArray(cards)) return null;
+  const isId = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max;
+  const out: ProfileCard[] = [];
+  for (const c of cards as unknown[]) {
+    if (!isObj(c)) continue;
+    const { cardKey, printingId } = c;
+    if (!isId(cardKey, 200) || !isId(printingId, 40) || printingId === 'u') continue;
+    if (!out.some((o) => o.cardKey === cardKey && o.printingId === printingId)) out.push({ cardKey, printingId });
+  }
+  return out;
 }
 
 function readDeckCard(v: unknown): FriendDeckCard | null | 'bad' {
@@ -474,7 +524,7 @@ export function readFriendViewInput(src: FriendViewSource): FriendViewRead {
   return {
     ok: true,
     partial,
-    input: { uid: src.uid, username: src.username, collection, folders, decks, locks, wishlist, sharing },
+    input: { uid: src.uid, username: src.username, collection, folders, decks, locks, wishlist, sharing, profile: src.profile },
   };
 }
 

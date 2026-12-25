@@ -90,6 +90,20 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     }
   });
 
+  it('SYNC-174 (f) / SPEC-010 AC 145 (H-1892) the page holds the three displayed-cards changes word for word, each in its place, with the dates as before', async () => {
+    const el = await render();
+    const all = text(el);
+    const items = Array.from(el.querySelectorAll('li')).map(text);
+    const hide = items.indexOf('what you chose to hide from friends (decks, folders and cards);');
+    expect(hide).toBeGreaterThan(-1);
+    expect(items[hide + 1]).toBe('the cards you pick to show your friends (up to three);');
+    expect(all).toContain(
+      'Everything is visible to your friends until you hide it. Your friends also see the cards you pick to show, unless you hide them or no longer have them. Friends never see your email address',
+    );
+    expect(all).toContain('wishlist, friends, friend requests, the cards you picked to show and username saved in it');
+    expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
+  });
+
   it('SYNC-183 (e) (H-1311) the page carries Privacy Notice 0.10: the hashed password line and "Sign-in and password reset emails are sent from"', async () => {
     const all = text(await render());
     expect(all).toContain(
@@ -140,7 +154,7 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
 
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
     expect(text(await render())).toContain(
-      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.',
+      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests, the cards you picked to show and username saved in it, on every device, and cancels your open trades.',
     );
   });
 

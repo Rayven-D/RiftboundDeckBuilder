@@ -21,6 +21,7 @@ you send a friend request to or who sends you one;
 - your decks: names, where each came from, notes and card lists;
 - your friends list and your friend requests (who you asked, and who asked you);
 - what you chose to hide from friends (decks, folders and cards);
+- the cards you pick to show your friends (up to three);
 - trades you propose, receive, accept or decline with a friend: the cards in them and their status.
 - your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;
 - the times you locked decks, timestamps of changes, the version of the app that last wrote your data, and the latest What's new update you've seen.
@@ -61,7 +62,7 @@ Your data is stored by Google Firebase in the United States. If you are outside 
 
 ## Who can read it
 
-You can read all of your data through the app. **Your friends can see your collection, your decks (with which copies each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.** Everything is visible to your friends until you hide it. Friends never see your email address, your tags, your deck notes or your deck history. People who are not your friends see none of your collection, decks or wishlist; someone who types your exact username can send you a friend request, and you decide whether to accept it. We do not look at anyone's collection or decks. The project owner can technically open the database as an administrator; we only do so to fix a problem or when you ask.
+You can read all of your data through the app. **Your friends can see your collection, your decks (with which copies each deck holds and whether it is locked), your folders and your wishlist, except the decks, folders and cards you hide.** Everything is visible to your friends until you hide it. Your friends also see the cards you pick to show, unless you hide them or no longer have them. Friends never see your email address, your tags, your deck notes or your deck history. People who are not your friends see none of your collection, decks or wishlist; someone who types your exact username can send you a friend request, and you decide whether to accept it. We do not look at anyone's collection or decks. The project owner can technically open the database as an administrator; we only do so to fix a problem or when you ask.
 
 ## What your browser keeps
 
@@ -79,7 +80,7 @@ Until you delete your account. When you sign out, the copy on your device is cle
 
 - Change what you store in the app at any time.
 - Hide decks, folders or single cards from your friends, and remove a friend, at any time.
-- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.
+- Delete everything: open the account menu, choose **Account Information**, then **Delete account and data**. This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests, the cards you picked to show and username saved in it, on every device, and cancels your open trades.
 - For anything else, write to [riftbuilder.support@gmail.com](mailto:riftbuilder.support@gmail.com).
 
 ## Your rights (people in the EU and UK)

@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/friends/friends';
 import { SignInGate } from '../../sync/sign-in-gate';
 import { SyncService } from '../../sync/sync.service';
+import { FakeProfileCardsRemote } from './fake-profile-cards';
 
 interface Listener<T> {
   uid: string;
@@ -83,13 +84,19 @@ export class FakeFriendsRemote implements FriendsRemote {
 }
 
 /** The parts of `SyncService` the friends side reads, as plain signals. */
-export function fakeSync(remote: FakeFriendsRemote, opts: { username?: string | null; uid?: string | null } = {}) {
+export function fakeSync(
+  remote: FakeFriendsRemote,
+  opts: { username?: string | null; uid?: string | null; profileCards?: FakeProfileCardsRemote } = {},
+) {
+  const profileCards = opts.profileCards ?? new FakeProfileCardsRemote();
   return {
     username: signal<string | null>(opts.username === undefined ? 'RJ Smith' : opts.username),
     uid: signal<string | null>(opts.uid === undefined ? 'uA' : opts.uid),
     online: signal(true),
     accountReady: signal(true),
     friendsRemote: async () => remote,
+    /** H-1892: no saved cards unless the test passes its own `profileCards`. */
+    profileCardsRemote: async () => profileCards,
     openAddUsername: async () => undefined,
     // SYNC-187 / PRICE-080 (H-1513): signed in, prices on; no price document (PRICE-101: prices stay off, no read error).
     signedIn: signal(true),
