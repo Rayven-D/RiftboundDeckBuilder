@@ -106,3 +106,15 @@ Spec first (this part to Retry 3), then the build ("Build").
 - AC 189 does not say that SCAN-150's limit on moves was lifted for the measurement.
 - API Contracts goes from 1.103 to 1.105; 1.104 is on another branch.
 - The build warns that the initial bundle is 4 bytes over its 600 kB budget.
+
+## Build, retry 1
+
+**Verdict: PASS.** Commit `7a14b044`, base `3611c8a2`, 2026-12-25. Read only, as before. Judged: H-1780 and the merge resolution, not the merged branches' own work.
+
+- **Both failures closed.** AC 61 with `AC61_ALL=1`, `--repeat-each=4`: two jobs, each 84 of 84 (all 21 tests, 4 times). Unit: 4570 of 4570, with the DECK-098 fix `021c8543` on the branch; no new `NG0` code or unhandled error.
+- **Reused:** GitHub run 51744153988 on `aaa44e5b`, which is `7a14b044` plus three `.github` files (checked by diff). Logs opened: "AC 184, AC 154" 20 of 20, the 15 camera files 459 passed, 1 failed, 7 skipped (6 of them are AC 189's measurement), prices-h1513 15, sign-out 2, types, lint and build green. The initial bundle is within its budget again.
+- **The one failure is not this change's:** low-confidence-h1710, AC 170 at 390 (1.04 s against 2.5 s), as on two other branches; it passed on this PC at `0d64343f`. It is row H-1779.
+- **Scan code:** `web/src/app/shared/scan/`, the shared dialogs and `fake-camera.ts` are identical to `0d64343f`; only the strip e2e differs, by a shared helper that closes the notice (`dismissNotice`). So the review, the older runs and AC 189's figures still hold.
+- **Merge:** compared by script, every line either side added to the four notes is in the merged text, apart from version numbers, pins and the remark that 0.7.1 is on another branch. The Spec Index row follows the other side's short form; the 0.8.0 history is in SPEC-020's changelog. API Contracts 1.103 to 1.110 are all listed, H-1780's as 1.110. Pre-check: PASS, 0 fail; its 4 WARNs belong to the merged branches.
+- **The two spec points:** Open question 51 and AC 189 now say them, and both match the code and the test (`movesMax: 1000`).
+- Not tested yet: different cards swapped with a shaking phone and the real 2 s, and the dead Back press (H-1755, H-1756).
