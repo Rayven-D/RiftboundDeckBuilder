@@ -150,6 +150,66 @@ test('SYNC-191 (b, d, e, f) / AC 141, AC 142: at 320 with text at 200 % only the
   await expect(account.locator('button')).toBeFocused();
 });
 
+test('SYNC-191 (d, f) / AC 141 (H-1893): Friends and Trades never scroll sideways with text at 200 %, signed in and out, at 390, 360 and 320', async ({ page, context }) => {
+  await blockFirebase(context);
+  for (const signedIn of [false, true]) {
+    if (signedIn) await seedStorage(page, three);
+    for (const path of ['/friends', '/friends/trades'])
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        await page.goto(path);
+        await expect(page.locator('.tab-account button')).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await bigText(page);
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(extra, `${path} at ${width}, signed ${signedIn ? 'in' : 'out'}`).toBeLessThanOrEqual(0);
+      }
+  }
+});
+
+test('SYNC-191 (d) / AC 141 (H-1893): the account tab shows its whole label, with the tail of the "g", at 100 % and 200 % text; the label sits where the others do', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/');
+  const label = page.locator('.tab-account .tab-label');
+  await expect(label).toHaveText('Sign in');
+  // The line metrics of Segoe UI, Windows' font, where the tail was cut; a shallower font would hide the fault.
+  await page.addStyleTag({
+    content: `@font-face { font-family: 'Deep'; src: local('Segoe UI'), local('Liberation Sans'), local('Arial'), local('DejaVu Sans'); ascent-override: 108%; descent-override: 25%; line-gap-override: 0%; }
+      :root { --font-sans: 'Deep' !important; } .tab-label { font-family: 'Deep' !important; }`,
+  });
+  for (const zoom of [100, 200]) {
+    if (zoom === 200) await bigText(page);
+    const m = await label.evaluate(async (e) => {
+      const cs = getComputedStyle(e);
+      const font = `${cs.fontWeight} ${cs.fontSize} 'Deep'`;
+      const loaded = await document.fonts.load(font, e.textContent!);
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const text = range.getBoundingClientRect(); // the font's own box: ascent above and descent below the baseline
+      const c = document.createElement('canvas').getContext('2d')!;
+      c.font = font;
+      const ink = c.measureText(e.textContent!);
+      const box = e.getBoundingClientRect(); // no border: what overflow: hidden leaves visible
+      const other = document.querySelector('nav.tab-bar li .tab-label')!;
+      const r2 = document.createRange();
+      r2.selectNodeContents(other);
+      return {
+        fonts: loaded.length,
+        inkBottom: text.bottom - ink.fontBoundingBoxDescent + ink.actualBoundingBoxDescent,
+        inkTop: text.bottom - ink.fontBoundingBoxDescent - ink.actualBoundingBoxAscent,
+        box: { top: box.top, bottom: box.bottom },
+        beside: r2.getBoundingClientRect().bottom - text.bottom,
+      };
+    });
+    console.log(`H-1893 label ${zoom} %`, JSON.stringify(m));
+    expect(m.fonts).toBe(1);
+    expect(m.inkBottom).toBeLessThanOrEqual(m.box.bottom);
+    expect(m.inkTop).toBeGreaterThanOrEqual(m.box.top);
+    expect(Math.abs(m.beside)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('SYNC-191 (d) / AC 143: at 320 a long username is cut and leaves every tab as wide as a short one, also with text at 200 %', async ({ page, context }) => {
   await blockFirebase(context);
   await page.setViewportSize({ width: 320, height: 780 });

@@ -363,11 +363,17 @@
     gap: var(--space-3);
   }
 
+  /* H-1841: with large text the title goes under the icon; beside it, a word would stick out of the tile and the page. */
   .step {
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     column-gap: var(--space-4);
     padding: var(--space-4);
+  }
+
+  .step-title {
+    flex: 1 1 8rem;
   }
 
   /* Icon on the left of the title (H-1420 H3: no subtitle); the whole tile is the link, so no arrow. */

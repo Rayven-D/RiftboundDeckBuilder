@@ -372,6 +372,8 @@ let accountMenuSeq = 0;
     /* SYNC-150 v0.25 (Brief H-786 §3.7): signed in, the avatar is back to 28 px in the 28 px icon slot (as the other
        tabs' icons), with the username label under it; the label ellipsizes within its column. */
     .account-tab .tab-label { display: block; width: 100%; text-align: center; }
+    /* H-1893: room below the line for the tail of a "g", which overflow: hidden cut off; the margin takes it back. */
+    .account-tab .tab-label { padding-bottom: 0.2em; margin-bottom: -0.2em; }
     /* SYNC-191 (d): a username never widens the account's part of the bar; it is cut to the room there is. */
     .account-tab .username-label { width: 0; min-width: 100%; }
     .avatar--tab { font-size: var(--font-size-xs); }
