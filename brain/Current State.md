@@ -56,7 +56,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-021 [[TCGplayer Prices]] | 0.2.9 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733, not built) |
 
 ## Waiting on RJ
-- **Board run 2026-12-23, second part (PR #273, yours to merge after H-1730 passes):** H-1690 and H-1730 are still in validation. Price sort and filter (H-1732) defaults beyond your four answers will come as *default, proposed*.
+- **PR #273 (board run 2026-12-23, second part): ready for you to merge.** H-1690, H-1730, H-1734, H-1743 and H-1744 passed on 2026-12-24.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
@@ -83,7 +83,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Resume here (parked 2026-12-24 08:00, RJ moved to the laptop):** (1) finish H-1730's validation retry on `loop/board-2026-12-23-flakes` (PR #273): AC 61 batch 2 and the camera-scan*.e2e.ts files; on PASS mark H-1690 and H-1730 done. (2) H-1732 Collection price sort and range filter spec (RJ's answers are in the row), then H-1733 build, on a new branch from dev. Then H-1731, H-1221, H-1503 to H-1505.
+**Next:** H-1732 (price sort and filter spec, done) and the build H-1733, H-1503, H-1504 and H-1505 are on `loop/combined-2026-12-24`, still to be tested; the specs and board rows are on `loop/board-2026-12-24`. Both come in the next PR. H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
