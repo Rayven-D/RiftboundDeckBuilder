@@ -166,6 +166,8 @@ function printsToLay(which: string): Print[] {
   const twins = new Set(signed.map((p) => p.publicCode.replace('*', '')));
   if (which === 'signed') return signed;
   if (which === 'plain') return all.filter((p) => twins.has(p.publicCode));
+  // L-027: 20 alternate arts from all sets; 'plain' in the summary then means the right print, 'another number' its base print.
+  if (which === 'alt') return all.filter((p) => p.orientation === 'portrait' && /\da\/\d+$/.test(p.publicCode)).filter((_, i, a) => i % Math.floor(a.length / 20) === 0).slice(0, 20);
   if (which === 'turned') return all.filter((p) => ['OGN-275/298', 'RAD-163/167', 'UNL-215/219', 'VEN-165/166'].includes(p.publicCode));
   return all.filter((p) => {
     const [, n, size] = /-(\d+)\/(\d+)$/.exec(p.publicCode) ?? [];
@@ -203,7 +205,7 @@ const readSince = (page: Page, from: number) =>
 const quantile = (times: readonly number[], q: number) => (times.length ? `${Math.round([...times].sort((a, b) => a - b)[Math.min(times.length - 1, Math.floor(times.length * q))])} ms` : '-');
 
 test('AC 231, AC 232 / SCAN-182 to SCAN-184: stars missed, false stars and the added time, counted on Riot\'s card pictures (set STAR_COUNT)', async ({ page }) => {
-  test.skip(!COUNT, 'a count, not a check: set STAR_COUNT to signed, plain, control or turned');
+  test.skip(!COUNT, 'a count, not a check: set STAR_COUNT to signed, plain, control, turned or alt');
   const prints = printsToLay(COUNT!).slice(Number(process.env['STAR_FROM'] ?? 0), Number(process.env['STAR_TO'] ?? 4));
   const ways = laysToUse();
   test.setTimeout(60_000 + prints.length * ways.length * 20_000);
