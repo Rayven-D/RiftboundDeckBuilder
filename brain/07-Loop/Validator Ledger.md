@@ -944,23 +944,23 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1746 | ui-engineer | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1484 | spec-writer | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1745 | builder | opus, by opus | PASS | try 1 | — | — |
-| 2026-12-25 | H-1880 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1881 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1882 | builder | not stated | PASS | try 1 | — | L-041 |
-| 2026-12-25 | H-1883 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1884 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1885 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1886 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1887 | builder | not stated | FAIL | try 1 | spec-drift | — |
-| 2026-12-25 | H-1887 | builder | not stated | PASS | try 2 | — | — |
-| 2026-12-25 | H-1888 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1889 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1890 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1891 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1892 | builder | not stated | PASS | try 1 | over-claim (fixed before the verdict) | L-011 |
-| 2026-12-25 | H-1893 | builder | not stated | FAIL | try 1 | spec-drift | — |
-| 2026-12-25 | H-1893 | builder | not stated | PASS | try 2 | — | — |
-| 2026-12-25 | H-1895 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1896 | spec-writer | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1897 | builder | not stated | PASS | try 1 | — | — |
-| 2026-12-25 | H-1841 | builder | not stated | PASS | try 1 | — | — |
+| 2026-12-25 | H-1880 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1881 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1882 | builder | opus, by opus | PASS | try 1 | — | L-041 |
+| 2026-12-25 | H-1883 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1884 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1885 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1886 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1887 | builder | opus, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1887 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1888 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1889 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1890 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1891 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1892 | builder | opus, by opus | PASS | try 1 | over-claim (fixed before the verdict) | L-011 |
+| 2026-12-25 | H-1893 | builder | opus, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1893 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1895 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1896 | spec-writer | opus, by sonnet and opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1897 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1841 | builder | opus, by opus | PASS | try 1 | — | — |
