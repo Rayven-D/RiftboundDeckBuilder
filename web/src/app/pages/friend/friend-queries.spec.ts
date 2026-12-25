@@ -382,9 +382,9 @@ describe('A friend\'s search, filters and sorts (SPEC-018 FRND-058)', () => {
         constructor(cb: (e: { isIntersecting: boolean }[]) => void) {
           seen.push(cb);
         }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe = () => undefined;
+        unobserve = () => undefined;
+        disconnect = () => undefined;
       },
     );
     const h = await setup(`/friends/uB/${page}`);
@@ -412,6 +412,7 @@ describe('A friend\'s search, filters and sorts (SPEC-018 FRND-058)', () => {
 
   it.each(['collection', 'wishlist', 'decks'])('FRND-058 (b): another friend\'s %s starts fresh, and Back brings the search back', async (page) => {
     const h = await setup(`/friends/uB/${page}`);
+    TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
     await search(h, 'zzz');
     expect(noMatchState(el(h)).heading).not.toBe('');
     await h.navigateByUrl(`/friends/uC/${page}`);

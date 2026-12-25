@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Banner } from './banner';
+import { Icon } from './icon';
 
 @Component({
   imports: [Banner],
@@ -18,7 +20,8 @@ describe('app-banner (SPEC-018 FRND-074 (b), H-1887)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const get = (c: string) => el.querySelector<HTMLElement>(`app-banner.${c}`)!;
-    expect(['a', 'b', 'c'].map((c) => get(c).querySelector('app-icon')!.getAttribute('name'))).toEqual(['warning', 'info', 'error']);
+    const icons = fixture.debugElement.queryAll(By.directive(Icon)).map((i) => (i.componentInstance as Icon).name());
+    expect(icons).toEqual(['warning', 'info', 'error']);
     expect(['a', 'b', 'c'].map((c) => get(c).getAttribute('role'))).toEqual(['alert', 'status', 'alert']);
     expect(get('a').querySelector('p')!.textContent).toBe("Couldn't load.");
     expect(get('a').querySelector('.action button')!.textContent).toBe('Try again');
