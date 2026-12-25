@@ -125,6 +125,8 @@ for (const [label, size] of [['1440', { width: 1440, height: 900 }], ['390', { w
       await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 
       // SEARCH-015 / AC 26: a special-set number; then the saved copies are as they were (CARD-082).
+      // A closed dialog takes its own history entry off with history.back() (dialog-history.ts); a goto before that is aborted.
+      await expect.poll(() => page.evaluate(() => history.state?.riftDialog ?? null)).toBeNull();
       await page.goto('/collection?q=KDA-001');
       await expect.poll(() => ids(page), { timeout: 20_000 }).toEqual([`p:${KDA}~p`]);
       expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null').cards, COLLECTION_KEY)).toEqual(OWNED);
