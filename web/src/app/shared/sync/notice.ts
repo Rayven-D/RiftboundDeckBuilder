@@ -12,8 +12,9 @@ export const SUCCESS_NOTICE_MS = 6000;
 
 /**
  * H-671 (RJ 2026-11-26: "All notices, not just the deck ones. All notices will move to the top"): where every notice
- * opens, at every width: the top, centred (styles.scss puts it just under the sticky header). Every snack bar call
- * takes it, through `noticeOptions()` or by spreading it into its own options. Not Material's
+ * opens, at every width: the top, centred (styles.scss puts it just under the sticky header, or over the top bar on
+ * phones with no dialog open, H-1460). Every snack bar call takes it, through `noticeOptions()` or by spreading it
+ * into its own options. Not Material's
  * MAT_SNACK_BAR_DEFAULT_OPTIONS: providing that token in app.config pulls the snack-bar module into the initial bundle
  * (+66 kB, over the 500 kB budget warning), so the one setting lives here.
  */

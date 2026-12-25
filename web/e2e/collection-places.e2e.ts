@@ -126,7 +126,7 @@ test('H-723 / COLL-121 phone 390: the location switcher (the heading row) opens 
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
   await expect(rail(page)).toHaveCount(0);
-  // Keyboard, not a click: the blocked sync's "Couldn't sync" notice sits over the heading row on phones.
+  // The keyboard way in.
   await page.getByRole('button', { name: 'Location: Master collection' }).focus();
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog');

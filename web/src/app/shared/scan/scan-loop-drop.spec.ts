@@ -2,9 +2,15 @@
  * H-1690 (SPEC-020 SCAN-121 (a), SCAN-126, AC 90; SCAN-027, AC 113): a read whose crop is still being cut out of the video
  * (`createImageBitmap`, off the main thread) when scanning pauses or a card locks is not handed to the reader. On a loaded
  * machine the cut took long enough for such a read to start after the pause, or beside the lock's name check.
+ * H-1757 (SCAN-132 (b), SCAN-112 (h)): what a read already with the reader still counts for when it ends.
  */
-import { ScanLoop } from './scan-loop';
-import { DROPPED, wrap } from './scan-reader';
+import { ScanDecider } from './scan-decider';
+import type { Job } from './scan-jobs';
+import { ScanLoop, type ScanLoopHost } from './scan-loop';
+import { DROPPED, wrap, type OcrWorker } from './scan-reader';
+import { ScanScreen } from './scan-screen';
+import { SCAN_TUNING } from './scan-tuning';
+import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
 interface Self {
   host: { video: HTMLVideoElement; hidden: () => boolean };
@@ -101,6 +107,147 @@ describe('H-1730 the last check comes after the image is encoded, just before th
       await read;
       expect(recognize).toHaveBeenCalledTimes(1);
       expect(recognize.mock.calls[0]?.[0 as never]).toEqual(new Uint8Array([137, 80, 78, 71]));
+    });
+  }
+});
+
+describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-132 (b)) or after its card was covered (SCAN-112 (h))', () => {
+  const A = 'OGN-247/298';
+  const B = 'OGN-265/298';
+  const GUIDE = { x: 100, y: 50, w: 240, h: 335 };
+  const JOB: Job = { kind: 'band', o: 'up', bin: 'adapt' };
+  let now: number;
+  let d: ScanDecider;
+  let loop: ScanLoop;
+  /** The codes added by the loop, and the printings on the list. */
+  let added: string[];
+  let listed: Set<string>;
+
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    added = [];
+    listed = new Set();
+    d = new ScanDecider((k) => realScan().scan.printingsOf(k));
+    d.start();
+    const video = document.createElement('video');
+    Object.defineProperty(video, 'videoWidth', { value: 640 });
+    Object.defineProperty(video, 'videoHeight', { value: 480 });
+    const host: ScanLoopHost = {
+      video,
+      guide: () => GUIDE,
+      hidden: () => false,
+      status: () => undefined,
+      lock: (l) => {
+        added.push(l.printing.code);
+        listed.add(l.printing.printingId);
+      },
+      picker: () => undefined,
+      nameChecked: () => undefined,
+      nextCard: () => undefined,
+      listed: (id) => listed.has(id),
+    };
+    loop = new ScanLoop(host, [], d, realScan().index, realScan().names);
+    // No pixels here: a crop is ready at once, and a lock has no snapshot for its name check.
+    Object.assign(loop, { running: true, prepare: async () => undefined, snapshotName: () => false });
+  });
+  afterEach(() => {
+    loop.stop();
+    vi.restoreAllMocks();
+  });
+
+  /** A full scan's read of `code` starts now; the returned call lets the reader answer it, surely. */
+  const read = (code: string): (() => Promise<void>) => {
+    let answer: () => void = () => undefined;
+    const waits = new Promise<void>((r) => (answer = r));
+    const ocr: OcrWorker = {
+      readCode: () => waits.then(() => ({ text: code, confidence: 90, lines: [] })),
+      readName: async () => ({ text: '', confidence: 0 }),
+      terminate: async () => undefined,
+    };
+    const slot = { ocr, canvas: document.createElement('canvas'), busy: false, epoch: null, since: 0 };
+    const done = (loop as unknown as { readCard(j: Job, s: object, g: object, pic: null): Promise<void> }).readCard(JOB, slot, GUIDE, null);
+    return () => {
+      now += 100;
+      answer();
+      return done;
+    };
+  };
+  /** "Scan anyway", as the screen does it. */
+  const press = () => {
+    now += 100;
+    const screen = { anyway: () => true, decider: d, loop, last: { set: () => undefined }, status: { set: () => undefined }, announce: () => undefined };
+    (ScanScreen.prototype as unknown as { scanAnyway(this: object): void }).scanAnyway.call(screen);
+    now += 100;
+  };
+  /** The picture changes while a read runs: the loop's look drops the reads (`tick`). */
+  const cover = () => {
+    d.picture(cardPicture(1), (now += 66));
+    expect(d.picture(cardPicture(3), (now += 66))).toBe('another');
+    loop.dropReads();
+  };
+  const countdownOver = () => {
+    now += SCAN_TUNING.pauseMs;
+    d.endPauseIfDue(now);
+    expect(d.phase).toBe('scanning');
+  };
+  /** A was added and taken off the list again, the countdown is over. */
+  const removed = async () => {
+    await read(A)();
+    expect(added).toEqual([A]);
+    listed.clear();
+    added = [];
+    countdownOver();
+  };
+  /** A was added, its name check asked, and the user skipped it. */
+  const skipped = () => {
+    const r = d.handle({ code: codeRead(A, 90) }, now);
+    const request = r.kind === 'lock' ? d.checkName(r.lock, nameRead('Herald of the Arcane')) : null;
+    expect(request?.best).toBe(printing(A));
+    d.chosen(request!, null, now);
+    countdownOver();
+  };
+
+  for (const [what, before] of [
+    ['removed', removed],
+    ['skipped', skipped],
+  ] as const) {
+    it(`SCAN-132 (b) / SPEC-020 AC 118 (${what} card): its sure read is with the reader at the press and ends after it: nothing is added`, async () => {
+      await before();
+      const answer = read(A);
+      press();
+      await answer();
+      expect(added).toEqual([]);
+      expect(d.phase).toBe('scanning');
+    });
+  }
+
+  it('SCAN-112 (h) stays: a card covered while its read runs, with no press, is still added', async () => {
+    await removed();
+    const answer = read(B);
+    cover();
+    await answer();
+    expect(added).toEqual([B]);
+  });
+
+  it('SCAN-112 (h), SCAN-132 (b): so is one whose read started after a press', async () => {
+    await removed();
+    press();
+    const answer = read(A);
+    cover();
+    await answer();
+    expect(added).toEqual([A]);
+  });
+
+  for (const [what, code] of [
+    ['the same card', A],
+    ['another card', B],
+  ]) {
+    it(`SCAN-132 (b), (c) / SPEC-020 AC 118 (${what}): a read started after the press adds its card on one sure read`, async () => {
+      await removed();
+      press();
+      await read(code)();
+      expect(added).toEqual([code]);
     });
   }
 });

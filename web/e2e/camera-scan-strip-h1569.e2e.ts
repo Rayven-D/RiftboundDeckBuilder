@@ -35,6 +35,8 @@ const DESKTOP = { width: 1440, height: 900 };
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 const JINX: FakeCard = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
 const JINX_ROW = 'OGN-030a/298';
+/** Its code read in full, as `parseCodes` takes it: a sure read at confidence 60 or more. */
+const JINX_READ = /OGN[\s.,:;_\-'"`~*•]*030a\s*\/\s*298/;
 const BASE_ROW = 'OGN-030/298';
 const VIKTOR: FakeCard = { code: 'OGN • 265/298', name: ['Herald of the Arcane'] };
 const VIKTOR_ROW = 'OGN-265/298';
@@ -188,9 +190,16 @@ async function held(page: Page, card: FakeCard, want: string): Promise<number> {
   await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
   return t0;
 }
-/** The card in the box, one copy taken off the list with "None of these": "Removed. Show the next card." and "Scan anyway". */
-async function takenOff(page: Page): Promise<void> {
+/**
+ * The card in the box, one copy taken off the list with "None of these": "Removed. Show the next card." and "Scan anyway".
+ * `asked` runs while the sheet is open (nothing is read then); a full scan starts when it closes.
+ */
+async function takenOff(page: Page, asked?: () => Promise<void>): Promise<void> {
   await notRight(page).click();
+  if (asked) {
+    await expect(sheet(page)).toBeVisible();
+    await asked();
+  }
   await sheet(page).getByRole('button', { name: 'None of these' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(pill(page)).toHaveText(REMOVED);
@@ -277,6 +286,63 @@ async function holdNameChecks(page: Page): Promise<void> {
 }
 /** The reader's answers wait until `releaseReader`. */
 const holdReads = (page: Page) => page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
+/**
+ * H-1757: the next full scan's code read (`readCard`, not a light check) that reads `code` in full waits with its answer until
+ * `pressThenLetFullRead`; every other read goes on. The scan's order starts anew, as after a movement, so the card's code comes before its
+ * name can end the full scan.
+ */
+async function holdFullRead(page: Page, code: RegExp): Promise<void> {
+  await page.evaluate((source) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __fullRead: { from: number | null; go: () => void } };
+    const loop = w.ng.getComponent(document.querySelector('app-scan-screen'))['loop'] as Any;
+    const full = (w.__fullRead = { from: null as number | null, go: () => undefined as void });
+    const readCard = loop['readCard'] as (job: Any, slot: Any, ...rest: unknown[]) => Promise<void>;
+    loop['planner'].reset();
+    loop['readCard'] = function (this: unknown, job: Any, slot: Any, ...rest: unknown[]) {
+      if (job['kind'] !== 'band' || full.from !== null) return readCard.call(this, job, slot, ...rest);
+      const ocr = slot['ocr'] as Any;
+      const from = performance.now();
+      slot['ocr'] = {
+        ...ocr,
+        readCode: async (...a: unknown[]) => {
+          const r = (await ocr['readCode'](...a)) as { text: string };
+          if (full.from === null && new RegExp(source, 'i').test(r.text)) {
+            full.from = from;
+            delete loop['readCard'];
+            await new Promise<void>((go) => (full.go = go));
+          }
+          return r;
+        },
+      };
+      return readCard.call(this, job, slot, ...rest).finally(() => (slot['ocr'] = ocr));
+    };
+  }, code.source);
+}
+/** `holdFullRead` has its read: it started before now, and its answer waits. */
+const fullReadHeld = (page: Page) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __fullRead: { from: number | null } }).__fullRead.from !== null), { intervals: [20], timeout: 20_000 }).toBe(true);
+/** Presses "Scan anyway", which must show, and only then lets the read of `holdFullRead` answer. Returns when it pressed (page clock). */
+async function pressThenLetFullRead(page: Page): Promise<number> {
+  await expect(anyway(page)).toBeVisible();
+  const { t, age } = await page.evaluate(() => {
+    const full = (window as unknown as { __fullRead: { from: number; go: () => void } }).__fullRead;
+    (document.querySelector('app-scan-screen .anyway') as HTMLElement).click();
+    const t = performance.now();
+    full.go();
+    return { t, age: t - full.from };
+  });
+  expect(age, 'the read must not have timed out before the press (`readTimeoutMs`), else it proves nothing').toBeLessThan(8000);
+  return t;
+}
+/** The picture check keeps the picture it has, the reader's answers wait, and the video shows `card` instead. After `freezable`. */
+async function swapUnseen(page: Page, card: FakeCard | null): Promise<void> {
+  await freeze(page, true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __frozen?: boolean }).__frozen), { intervals: [20] }).toBe(true);
+  await holdReads(page);
+  const shown = await show(page, card);
+  await expect.poll(async () => (await scanCounts(page, shown + 100)).grabs, { intervals: [20] }).toBeGreaterThanOrEqual(3);
+}
 const hidePage = (page: Page, hidden: boolean) =>
   page.evaluate((hidden) => {
     Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
@@ -1166,32 +1232,25 @@ test.describe('SPEC-020 0.4.0 "Scan anyway" and the 3 s countdown (SCAN-132, SCA
     await freezable(page);
     await openScan(page, { confidence: 75 });
     await held(page, JINX, `${JINX_ROW} x1`);
-    await takenOff(page);
-    // A light check of the held card is on its way when the button is pressed, then the box is empty. (Was: the card leaves and
-    // comes back; since 0.4.1 the button goes at once with the card, SCAN-154.)
-    await holdReads(page);
-    await expect.poll(async () => (await readerState(page)).held, { intervals: [20] }).toBeGreaterThan(0);
-    await anyway(page).click({ timeout: 800 });
-    await show(page, null);
-    await page.waitForTimeout(300);
+    // H-1757: a sure code read of the full scan is on its way at the press (a light check never adds a card late, SCAN-112 (h)). The
+    // box is empty by then, unseen by the picture check, so a read started after the press finds nothing.
+    await takenOff(page, () => holdFullRead(page, JINX_READ));
+    await fullReadHeld(page);
+    await swapUnseen(page, null);
+    await pressThenLetFullRead(page);
     await releaseReader(page);
+    await freeze(page, false);
     await page.waitForTimeout(4000);
     expect(await list(page)).toBe('');
     // One read of another card right after a press (no second read, no name) is enough.
     await held(page, JINX, `${JINX_ROW} x1`);
-    await takenOff(page);
+    await takenOff(page, () => holdFullRead(page, JINX_READ));
+    await fullReadHeld(page);
     // The other card comes in just before the press; the button still shows, as the picture check gets an unchanged picture
     // and the text checks' answers wait (SCAN-154 takes it away at once else). The press with the first card still in the box
     // would scan that one, which is its job.
-    await freeze(page, true);
-    await page.waitForTimeout(500); // a look (8 a second while held, SCAN-114) has to keep the first card's picture
-    await holdReads(page);
-    await show(page, KAISA);
-    const t = await page.evaluate(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-      (document.querySelector('app-scan-screen .anyway') as HTMLElement).click();
-      return performance.now();
-    });
+    await swapUnseen(page, KAISA);
+    const t = await pressThenLetFullRead(page);
     await releaseReader(page);
     await expect.poll(async () => (await list(page)).split(', '), { timeout: 30_000 }).toContain(`${KAISA_ROW} x1`);
     expect(await list(page)).toBe(`${KAISA_ROW} x1`);

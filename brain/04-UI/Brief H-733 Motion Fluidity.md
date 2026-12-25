@@ -216,7 +216,7 @@ Builder may split H-734 into parts by priority. Keep them on the same branch / P
 6. Decks: tapping each ownership chip moves no other chip (x-positions identical ±0.5px). The active-filter row grows and shrinks over ~220ms. Tiles move to their new places, leaving tiles fade, and typing in "Search decks" animates nothing.
 7. Card dialog / sheet Next and Previous: content enters from the right on Next and from the left on Previous (12px, 220ms). Rapid clicks never queue.
 8. Desktop dialogs (card, Import deck, account dialogs) rise 8px from 98% scale. No dialog zooms from 80%. Exits are 120ms.
-9. Notices enter downward from under the header (8px, 220ms) and leave in 120ms. The swipe-to-dismiss timings come from the tokens.
+9. Notices enter downward to their place (SYNC-161; 8px, 220ms) and leave in 120ms. The swipe-to-dismiss timings come from the tokens.
 10. Card art that loads after the page fades in over 120ms. Cached art shows at once. No layout shift while images load.
 11. With a throttled network (Slow 4G): the skeleton appears after 200ms, and the content fades in over it. Layout shift at the swap < 0.01. No shimmer.
 12. Sidebar items (desktop; "header tabs" before Redesign B) and the phone tab bar: the indicator slides from the old tab to the new one in 220ms. From Home it fades in.

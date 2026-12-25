@@ -1039,7 +1039,7 @@ export class ScanScreen {
    */
   protected scanAnyway(): void {
     if (!this.anyway() || this.decider.phase !== 'scanning') return;
-    this.loop?.dropReads();
+    this.loop?.forgetReads();
     this.decider.scanAnyway(performance.now());
     this.last.set(null);
     this.gone = null;
