@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { attachScanLog, installFakeCamera, installHeldReader, installScanLog, pageNow, type FakeCard } from './fake-camera';
+import { attachScanLog, holdExtraCopy, installFakeCamera, installHeldReader, installScanLog, pageNow, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const PHONE = { width: 390, height: 844 };
@@ -51,6 +51,7 @@ async function openScan(page: Page, o: { confidence?: number; readMs?: number })
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: o.confidence ?? 90, readMs: o.readMs, misread: MISREAD });
   await installFakeCamera(page, { fixed: true, shake: 0 });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(PHONE);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);

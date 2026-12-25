@@ -5,12 +5,12 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { attachScanLog, installFakeCamera, installHeldReader, installScanLog, pageNow, readerCalls, type FakeCard } from './fake-camera';
+import { attachScanLog, holdExtraCopy, installFakeCamera, installHeldReader, installScanLog, pageNow, readerCalls, SAME_CARD, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const PHONE = { width: 390, height: 844 };
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
-const SAME = 'Card already scanned.';
+const SAME = SAME_CARD;
 
 const KAISA: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
 const VIKTOR: FakeCard = { code: 'OGN • 265/298', name: ['Herald of the Arcane'] };
@@ -40,6 +40,7 @@ async function openScan(page: Page, o: { size?: typeof PHONE; open?: boolean; sh
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: o.confidence ?? 90, readMs: o.readMs });
   await installFakeCamera(page, { fixed: !o.follow, shake: o.shake ?? 0 });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   // What the pill says, on the page clock.
   await page.addInitScript(() => {
     const pills: { t: number; v: string }[] = [];
