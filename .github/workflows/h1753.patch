@@ -1,0 +1,13 @@
+diff --git a/web/src/app/shared/scan/scan-jobs.ts b/web/src/app/shared/scan/scan-jobs.ts
+index e1976d4..36aef7c 100644
+--- a/web/src/app/shared/scan/scan-jobs.ts
++++ b/web/src/app/shared/scan/scan-jobs.ts
+@@ -84,7 +84,7 @@ export class JobPlanner {
+     if (seen && seen.o !== this.knownFor) {
+       // H-1753 (SCAN-031): names found in two directions in turn started each direction with its name again and again, so no code
+       // was ever read there: its code comes first then.
+-      this.knownStep = this.knownFor !== null && this.names >= NAMES_IN_A_ROW ? 1 : 0;
++      this.knownStep = 0;
+       this.knownFor = seen.o;
+     }
+     // Two agreeing reads lock only with different filters (SCAN-022). `seen` may be a misread: the other directions follow.

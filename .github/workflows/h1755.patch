@@ -1,0 +1,12 @@
+diff --git a/web/src/app/shared/dialog-history.ts b/web/src/app/shared/dialog-history.ts
+index ad1a790..1b2c79b 100644
+--- a/web/src/app/shared/dialog-history.ts
++++ b/web/src/app/shared/dialog-history.ts
+@@ -289,7 +289,6 @@ export function trackDialogBack(
+     // again, now if it is the current one, else once the entries above it have gone (H-1755).
+     if (navigated && !covered) return;
+     if (navigated || currentState()?.[MARKER] !== token) {
+-      ended.add(token);
+       return;
+     }
+     cleanups++;

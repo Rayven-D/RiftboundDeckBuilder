@@ -1,0 +1,13 @@
+diff --git a/web/src/app/core/cards/card-data.ts b/web/src/app/core/cards/card-data.ts
+index ab1a797..bb77987 100644
+--- a/web/src/app/core/cards/card-data.ts
++++ b/web/src/app/core/cards/card-data.ts
+@@ -96,7 +96,7 @@ export class CardData {
+    */
+   loadSnapshotCatalog(): Promise<CatalogResult> {
+     const result = this.joinedCatalog();
+-    if (this.gate.state() !== 'open') this.beforeSignIn ??= result;
++    if (this.gate.state() === 'signed-out') this.beforeSignIn ??= result;
+     return result;
+   }
+ 

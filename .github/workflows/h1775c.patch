@@ -1,0 +1,13 @@
+diff --git a/web/src/app/core/decks/tag-targets.ts b/web/src/app/core/decks/tag-targets.ts
+index 50dc7d1..06820f1 100644
+--- a/web/src/app/core/decks/tag-targets.ts
++++ b/web/src/app/core/decks/tag-targets.ts
+@@ -50,7 +50,7 @@ export function tagTargets({ collection, catalog }: TagSource, cardKey: CardKey,
+   if (!catalog) return [`p:${printingId}`];
+   const readsAs = sameAsId(catalog, cardKey, printingId);
+   const others = [readsAs, ...aliasIdsOf(catalog, readsAs)].filter(
+-    (id) => id !== printingId && printingId !== `${id}!${cardKey}` && !ownedByAnother(collection, cardKey, id),
++    (id) => id !== printingId && !ownedByAnother(collection, cardKey, id),
+   );
+   return [...new Set([printingId, ...others])].map((id) => `p:${id}`);
+ }

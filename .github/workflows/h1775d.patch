@@ -1,0 +1,14 @@
+diff --git a/web/src/app/shared/collection/tag-edit.ts b/web/src/app/shared/collection/tag-edit.ts
+index 2f1bf3d..5aa3676 100644
+--- a/web/src/app/shared/collection/tag-edit.ts
++++ b/web/src/app/shared/collection/tag-edit.ts
+@@ -260,8 +260,7 @@ export function ownedTargets(collection: StoredCollection | null, catalog: Colle
+     const entry = { cardKey, count, targets: tagTargets(source, cardKey, printingId) };
+     for (const t of entry.targets) {
+       const list = out.get(t);
+-      if (list) list.push(entry);
+-      else out.set(t, [entry]);
++      if (!list) out.set(t, [entry]);
+     }
+   };
+   for (const [cardKey, rec] of Object.entries(collection.cards)) {

@@ -1,0 +1,13 @@
+diff --git a/web/src/app/shared/scan/scan-screen.ts b/web/src/app/shared/scan/scan-screen.ts
+index bf3b972..c842ddf 100644
+--- a/web/src/app/shared/scan/scan-screen.ts
++++ b/web/src/app/shared/scan/scan-screen.ts
+@@ -477,7 +477,7 @@ export class ScanScreen {
+     effect(() => {
+       const list = this.list();
+       const withRun = this.asking();
+-      if (this.cardData() === 'ready') untracked(() => this.store.save(withRun ? withRun(list) : list));
++      if (this.cardData() === 'ready' && !withRun) untracked(() => this.store.save(list));
+     });
+     // SCAN-091: the loading lines are announced as they change.
+     effect(() => {

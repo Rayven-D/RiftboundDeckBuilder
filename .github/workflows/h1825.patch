@@ -1,0 +1,13 @@
+diff --git a/web/src/app/shared/search/card-search-bar.ts b/web/src/app/shared/search/card-search-bar.ts
+index 9424f35..47f6048 100644
+--- a/web/src/app/shared/search/card-search-bar.ts
++++ b/web/src/app/shared/search/card-search-bar.ts
+@@ -376,7 +376,7 @@ export class CardSearchBar {
+       this.sheetOpen = false;
+       if (this.destroyed) return;
+       // H-1825: the host puts the filters in the address, so the sheet's history entry has to be gone first.
+-      if (result) void dialogEntryRemoved().then(() => this.destroyed || this.apply(result));
++      if (result) this.apply(result);
+       afterNextRender(() => opener?.focus(), { injector: this.injector });
+     });
+   }

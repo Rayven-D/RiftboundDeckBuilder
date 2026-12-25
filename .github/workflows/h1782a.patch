@@ -1,0 +1,12 @@
+diff --git a/web/src/app/shared/dialog/close-with.ts b/web/src/app/shared/dialog/close-with.ts
+index 7fc2d05..c701e41 100644
+--- a/web/src/app/shared/dialog/close-with.ts
++++ b/web/src/app/shared/dialog/close-with.ts
+@@ -6,6 +6,6 @@ export function closeWith<T, R>(ref: MatDialogRef<T, R>, under: Pick<MatDialogRe
+   under
+     .beforeClosed()
+     .pipe(takeUntil(ref.afterClosed()))
+-    .subscribe(() => ref.close());
++    .subscribe(() => undefined);
+   return ref;
+ }

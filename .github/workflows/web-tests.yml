@@ -1,26 +1,24 @@
-name: Web lint and unit tests
+name: Counter-proofs of board run 3 (red is expected)
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: one-off. Each fix is taken out on its own; the tests written for it should then fail.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/run3-counter-proofs']
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  unit:
+    name: Unit tests without each fix - RED IS EXPECTED
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +26,40 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - name: Eight patches, one after the other
+        run: |
+          red=0
+          go() { p=$1; shift; inc=(); for f in "$@"; do inc+=(--include "$f"); done; bash ../.github/workflows/counter-proof.sh $p npx ng test --watch=false "${inc[@]}" || red=$((red+1)); }
+          go h1753 src/app/shared/scan/scan-parts.spec.ts
+          go h1755 src/app/shared/dialog-history.spec.ts
+          go h1828 src/app/core/cards/catalog-stand-ins.spec.ts src/app/pages/trades/trade-late-stand-ins.spec.ts
+          for x in a b c d; do go h1775$x src/app/shared/collection/tag-other-ids.spec.ts; done
+          go h1782a src/app/shared/dialog/close-with.spec.ts src/app/shared/scan/scan-discard.spec.ts
+          echo "@@ $red of 8 patches made their tests end red"
+          [ $red = 0 ]
+  browser:
+    name: Browser test without ${{ matrix.p }} - RED IS EXPECTED
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { p: h1825, args: 'e2e/filters-sheet-back-h1825.e2e.ts --repeat-each=5' }
+          - { p: h1782b, args: 'e2e/camera-scan-extra-h1780.e2e.ts -g "then a reload before the answer"' }
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: bash ../.github/workflows/counter-proof.sh ${{ matrix.p }} npx playwright test ${{ matrix.args }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
