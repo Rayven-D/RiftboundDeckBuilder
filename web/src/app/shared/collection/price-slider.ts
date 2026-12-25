@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, Injector, afterNextRender, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   LAST_STOP,
   PRICE_STOPS,
@@ -53,6 +53,7 @@ const TAP_SLOP = 10;
             [value]="'' + (h === 'low' ? lo() : hi())"
             [attr.aria-label]="h === 'low' ? 'Lowest price' : 'Highest price'"
             [attr.aria-valuetext]="spoken(h)"
+            (keydown)="onKey()"
             (input)="onInput(h, $event)"
             (change)="commit()"
           />
@@ -227,6 +228,14 @@ export class PriceSlider {
   readonly rangeChange = output<PriceRange>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly changes = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
+  /**
+   * The range as last committed here or set by the host. The host's new `range` only arrives with the next change
+   * detection: on a slow device more keys come before it, and one read from the old range would undo the last move.
+   * After that change detection the host's range counts again, whatever it is.
+   */
+  private readonly current = linkedSignal(() => this.range());
   private readonly draft = signal<PriceRange | null>(null);
   protected readonly dragging = signal<Handle | null>(null);
   private drag: { id: number; handle: Handle; offset: number } | null = null;
@@ -244,7 +253,7 @@ export class PriceSlider {
     ['$1,000+', LAST_STOP],
   ].map(([text, i]) => ({ text: text as string, at: (i as number) / LAST_STOP }));
 
-  private readonly shown = computed(() => this.draft() ?? this.range());
+  private readonly shown = computed(() => this.draft() ?? this.current());
   protected readonly lo = computed(() => lowIndex(this.shown()));
   protected readonly hi = computed(() => highIndex(this.shown()));
 
@@ -261,12 +270,24 @@ export class PriceSlider {
     this.setDraft(moveHandle(this.shown(), handle, Number((e.target as HTMLInputElement).value)));
   }
 
+  /**
+   * Before the browser handles a key: it counts from the input's value, between its min and max, so those must show
+   * every earlier change, drawn or not. Taps and drags don't use them and keep the normal redraw.
+   */
+  protected onKey(): void {
+    this.changes.detectChanges();
+  }
+
   /** A release, a tap or a key: the new range goes to the host once. */
   protected commit(): void {
     const next = this.draft();
     if (!next) return;
+    const changed = !samePrice(next, this.current());
+    this.current.set(next);
     this.setDraft(null);
-    if (!samePrice(next, this.range())) this.rangeChange.emit(next);
+    if (!changed) return;
+    this.rangeChange.emit(next);
+    afterNextRender(() => this.current.set(this.range()), { injector: this.injector });
   }
 
   // ---------------------------------------------------------------- pointer
@@ -354,7 +375,7 @@ export class PriceSlider {
 
   private moveNearest(x: number): void {
     const index = this.stopAt(x);
-    this.setDraft(moveHandle(this.range(), nearestHandle(this.range(), index), index));
+    this.setDraft(moveHandle(this.shown(), nearestHandle(this.shown(), index), index));
     this.commit();
   }
 }

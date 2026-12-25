@@ -4,7 +4,7 @@ id: SPEC-020
 version: 0.7.1
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.9.0, SPEC-003 0.40, SPEC-007 0.49, SPEC-010 0.44, SPEC-014 0.8.2, SPEC-015 0.12, SPEC-021 0.3.0"
+pins: "SPEC-001 0.10.0, SPEC-003 0.41, SPEC-007 0.50, SPEC-010 0.44, SPEC-014 0.9.0, SPEC-015 0.12, SPEC-021 0.4.0"
 research: ["[[Adding Cards Options]] (option 3, H-1102 box)", "[[Adding Cards Sources]] (facts 1.6, 1.7, 1.8, 2.1, 2.2, 6.1, 6.4)", "[[Scan Heat Investigation 2026-12-14]] (unverified; code facts and desktop measurements, phone figures are estimates)"]
 decisions: ["[[ADR-0014 On-Device Card Scanning]] (accepted, RJ 2026-12-11)"]
 board: H-1102, H-1229, H-1421, H-1560, H-1565, H-1568, H-1569, H-1570, H-1552, H-1575, H-1600, H-1601, H-1602, H-1604, H-1605, H-1609, H-1610, H-1623, H-1576, H-1607, H-1577, H-1566, H-1567, H-1715, H-1720, H-1640
