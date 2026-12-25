@@ -79,22 +79,22 @@ export class GuideActions {
     const card = catalog?.cards[cardKey];
     if (!g || !catalog || !card || this.asking || this.host.draft().legend?.cardKey === cardKey) return;
     if (!fitsZone(g, cardKey, 'legend', null)) return;
-    const change = setLegend(g, this.host.draft(), card, catalog);
+    let change = setLegend(g, this.host.draft(), card, catalog);
     const name = displayName(card);
     if (change.cards > 0) {
       this.asking = true;
       const ok = await this.host
         .settled()
-        .then(
-          (here) =>
-            here &&
-            confirmDialog(this.dialog, {
-              title: GUIDE_TEXT.changeTitle(name),
-              body: GUIDE_TEXT.changeBody(removedCount(change)),
-              confirm: GUIDE_TEXT.change,
-              danger: true,
-            }),
-        )
+        .then((here) => {
+          if (!here) return false;
+          change = setLegend(g, this.host.draft(), card, catalog); // the deck may have changed during the wait
+          return confirmDialog(this.dialog, {
+            title: GUIDE_TEXT.changeTitle(name),
+            body: GUIDE_TEXT.changeBody(removedCount(change)),
+            confirm: GUIDE_TEXT.change,
+            danger: true,
+          });
+        })
         .finally(() => (this.asking = false));
       if (!ok) return;
     }

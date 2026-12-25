@@ -29,6 +29,7 @@ import { REAL } from '../../shared/cards/testing/stand-in-fixtures';
 import { newDraft, zoneCount } from '../../shared/deck-editor/editor-draft';
 import { GuideQueries } from '../../shared/deck-editor/guide-host';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
+import { trackRouteTransition } from '../../shared/route-transition';
 import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
 import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
@@ -549,6 +550,61 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(q(h, 'app-guide')).toBeNull();
     expect(url()).toBe('/decks/new?editor=full');
     expect(row(h, 'main', PLAIN[0])).not.toBeNull();
+  });
+
+  it('DECK-155 (f) a dialog asked for while a step change still runs opens after it, and only the first press counts', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)] });
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((done) => (finish = done)));
+    const [a, b] = PLAIN;
+    for (const k of [a, b]) tile(h, k).querySelector<HTMLElement>('button.body')!.click();
+    await tick(h);
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(0);
+    finish();
+    await tick(h);
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    expect(text(dialog())).toContain(shown(a));
+  });
+
+  it('DECK-163 a card taken out while Change Legend waits is not counted any more', async () => {
+    const deck = saved((d) => fill(d, 'main'));
+    const kept = new Set(setLegend(G, deck, card(BODY_ORDER), REAL).deck.main.map((e) => e.cardKey));
+    const gone = deck.main.find((e) => !kept.has(e.cardKey))!;
+    const h = await setup(`${EDIT}?step=legend`, { decks: [deck] });
+    const asked = () => Number(/\d+/.exec(text(dialog()!.querySelector('.confirm-body')))![0]);
+    await click(h, plus(h, BODY_ORDER));
+    const n = asked();
+    dialogButton('Cancel').click();
+    await settle(h);
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((done) => (finish = done)));
+    plus(h, BODY_ORDER).click();
+    await tick(h);
+    expect(dialog()).toBeNull();
+    [...row(h, 'main', gone.cardKey)!.querySelectorAll('button')].find((x) => /^Remove /.test(x.getAttribute('aria-label') ?? ''))!.click();
+    await tick(h);
+    finish();
+    await tick(h);
+    expect(asked()).toBe(n - 1);
+  });
+
+  it('DECK-165 (b) two leaves while a step change still runs ask once', async () => {
+    const h = await setup('/decks/new');
+    await click(h, plus(h, AHRI));
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((done) => (finish = done)));
+    const router = TestBed.inject(Router);
+    void router.navigateByUrl('/decks');
+    await tick(h);
+    void router.navigateByUrl('/collection');
+    await tick(h);
+    expect(dialog()).toBeNull();
+    finish();
+    await tick(h);
+    expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    dialogButton('Keep editing').click();
+    await settle(h);
+    expect(url()).toBe('/decks/new?step=legend');
   });
 
   it('DECK-165 AC 81 a step change never asks; Discard asks, goes to Decks and leaves nothing in session storage', async () => {

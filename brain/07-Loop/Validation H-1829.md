@@ -2,7 +2,7 @@
 tags: [loop, validation]
 item: H-1829
 date: 2026-12-25
-verdict: FAIL
+verdict: PASS PENDING
 ---
 # Validation H-1829 (guided New deck)
 
@@ -43,3 +43,45 @@ Branch `claude/guided-deck-builder-c684d7`, compared with `923eea6d`. Asked for 
 
 ## Left for pass 2
 Type check, lint, build, `npm test` (with a scan for `NG0` codes), the full browser run, `new-deck-draft-h1829.emu.ts` on the emulators, failures 1, 2 and 5 in a real browser, AC 83 at 1440, 768, 390 and 320 in both themes (only 320 has a test, and none checks the last tile), keyboard only, the Deck sheet's scroll position, reduced motion, 200 % text, older browser tests that open New deck.
+
+## Pass 2, reading and GitHub logs
+**Verdict: PASS PENDING** the runs under "Still to run". All 5 failures of pass 1 are fixed, each with a test that would catch it. No new failure found.
+
+Read at `5d45eb2a`, compared with `8ae0c92f`. Nothing was run in this pass.
+
+### Pass 1 failures
+| # | Fix | Test that catches it |
+|---|---|---|
+| 1 | An address whose step can't show is replaced with the step shown (`nameStep`) | `guided-deck-page.spec.ts` "DECK-153 (a) DECK-155 (c) AC 71": `?step=main`, choose a Legend, still Legend |
+| 2 | The step is written before a step change, and after a dialog has closed and its history entry is gone | browser test "DECK-165 (c) AC 81" (Legend chosen in Card details, Back asks "Discard changes?"), and a unit test for the opening step |
+| 3 | Tab title follows the name, and is set again after each step change | title asserts in the AC 78 and AC 81 unit tests |
+| 4 | "Last updated" is a release marker | `privacy-page.spec.ts`, `privacy-notice-checks.spec.ts` |
+| 5 | Focus moves to **All cards** (all three Show all cards buttons use it) | focus assert in the AC 76 unit test (jsdom, not a browser) |
+
+### Results reused (logs opened)
+Each run's commit is the named commit plus workflow files only (`git diff --stat` checked).
+
+| Run | Commit | Result |
+|---|---|---|
+| 51837569603 | `1c52a25f` | Types, lint, build pass. Guide test 10 of 10 in each of 6 runs. deck-editor 3, sheet-height 4. Main browser set, 8 parts: 490 passed, 1 skipped (`redesign-h788` screenshots). Friends 8, trades 1, stand-in label 2, prices 15 |
+| 51836765207 | `5c712f22` | Unit 4730 and speed 2 pass, no unhandled errors. decks-copy-h1422 10, redesign-h789 6. The run itself is red: the guide test failed 1 of 3 (footer over Next at 390) |
+
+- **Unit, decks-copy and redesign-h789 from `5c712f22`:** acceptable. Up to `1c52a25f` only `guide-view.scss`, the guide's browser test and one spec line changed. After that only the privacy date line and its two unit files.
+- **Emulator runs on the author's PC:** `new-deck-draft-h1829` 1 of 1 and `camera-scan-signout` 2 of 2 are reported, but no output or exact commit was given, so they are **not verified**. Since `a71fc1db` nothing changed in `kept-draft.ts`, `kept-draft-guard.ts`, `browser-stores.ts` or `app.ts`; `deck-editor.ts` changed only in waits, Start over's included.
+
+### Waiting code (`nameStep`, `settled`, `mayOpen`, `moveOn`, `whenSettled`)
+No deadlock found: `nameStep` waits for open dialogs, and `settled` skips it while one is open. `naming`, `moving` and `opening` are reset in `finally`. After leaving the page `settled` gives false. The bar is sticky at every width; its phone rule and the tab bar share the 40rem limit.
+
+### Notes (small, none blocks)
+- `guide-actions.ts` `chooseLegend` works out the new deck before the wait. A change made during the wait would be lost on **Change Legend**. The wait is a few frames, so a person can hardly do it.
+- `deck-editor.ts` `save` ignores the answer of `settled()` before the "changed in another tab" question, so that question can still open after the user left. The late question itself is older than this item.
+- `canLeave` now waits before its question. A second Back or link press in that wait could open the question twice. Not reproduced.
+- A change made in a dialog reaches the address only when the dialog closes. On the opening step a reload with the dialog still open comes back at the first unfinished step, not the same one (DECK-166 (b)).
+- The "same moment" browser test checks one dialog and a living tab, not that the dialog came after the step change. It would catch a missing wait only through a Chromium crash, and runs at 1440 only. Nothing tests the wait for the leave question, Start over, Test draw or Change Legend.
+- New `NG0956` console warnings (development only) in 24 places of the guide's unit run: `guide-view.html` builds a new element per step on purpose.
+
+### Still to run
+- `privacy-page.spec.ts` and `privacy-notice-checks.spec.ts` on `5d45eb2a` (they read as correct).
+- `new-deck-draft-h1829.emu.ts`, `camera-scan-signout.emu.ts` and `whats-new-h1507.emu.ts` on the final code, output kept.
+- AC 83 and brief section 14: 768 px has no guide test at all. The last tile, a focused button behind the bar, a whole deck by keyboard only and both themes have no evidence at any width. Sideways scroll is checked at 320 on every step, at 390 and 1440 on Review only.
+- Pictures of the final layout.

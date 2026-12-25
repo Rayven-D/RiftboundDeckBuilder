@@ -242,7 +242,7 @@ const covered = (page: Page) =>
     }),
   );
 
-for (const size of [{ label: '320', width: 320, height: 640 }, ...SIZES]) {
+for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', width: 768, height: 1024 }, ...SIZES]) {
   test(`DECK-155 (a) DECK-168 (${size.label}): on every step, at the top and at the end of the page, nothing lies on Back, Deck and Next`, async ({ page }) => {
     await open(page, size);
     const check = async (id: string) => {
@@ -250,6 +250,15 @@ for (const size of [{ label: '320', width: 320, height: 640 }, ...SIZES]) {
         await page.evaluate((e) => scrollTo({ top: e ? document.documentElement.scrollHeight : 0, behavior: 'instant' }), end);
         await expect.poll(() => covered(page), { message: `${id}, ${end ? 'end' : 'top'}` }).toEqual([]);
       }
+      await noSidewaysScroll(page);
+      // At the end of the page the last tile's buttons are free of the bar; focus alone brings them there too.
+      const last = page.locator('app-editor-result .plus').last();
+      if (!(await last.count())) return;
+      const free = () => last.evaluate((b) => document.querySelector('.bar')!.getBoundingClientRect().top - b.getBoundingClientRect().bottom);
+      await expect.poll(free, { message: `${id}, last tile` }).toBeGreaterThanOrEqual(0);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await last.focus();
+      await expect.poll(free, { message: `${id}, last tile focused` }).toBeGreaterThanOrEqual(0);
     };
     await check('legend, nothing chosen');
     await chooseLegend(page);
@@ -281,6 +290,59 @@ for (const size of [{ label: '320', width: 320, height: 640 }, ...SIZES]) {
     }
   });
 }
+
+test('DECK-168 (1440): a whole legal deck with the keyboard only', async ({ page }) => {
+  await open(page, SIZES[1]);
+  /** Tab (or Shift+Tab) until the focused element matches. */
+  const tabTo = async (selector: string, key = 'Tab', most = 80) => {
+    for (let i = 0; i < most; i++) {
+      await page.keyboard.press(key);
+      if (await page.evaluate((s) => !!document.activeElement?.matches(s), selector)) return;
+    }
+    throw new Error(`${selector} not reached with ${key}`);
+  };
+  const FREE = 'app-editor-result .plus:not([aria-disabled="true"]):not(.act--on)';
+  const skip = async (key?: string) => {
+    await tabTo('button.skip', key);
+    await page.keyboard.press('Enter');
+    await expect(next(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+  };
+  await tabTo(FREE);
+  await page.keyboard.press('Enter');
+  await expect(step(page, 'legend')).toHaveAttribute('aria-label', /complete$/);
+  await skip('Shift+Tab');
+  await expect(heading(page)).toBeFocused();
+  await expect(heading(page)).toContainText('Chosen Champion');
+  await tabTo(FREE);
+  await page.keyboard.press('Enter');
+  await skip('Shift+Tab');
+  for (const [id, name] of [['main', 'Main Deck'], ['battlefields', 'Battlefields']] as const) {
+    await expect(heading(page)).toBeFocused();
+    await expect(heading(page)).toContainText(name);
+    const all = page.locator('.switch button', { hasText: 'All cards' });
+    if ((await all.getAttribute('aria-pressed')) !== 'true') {
+      await tabTo('.switch button[aria-pressed="false"]');
+      await page.keyboard.press('Enter');
+    }
+    for (let i = 0; i < 60; i++) {
+      const label = (await step(page, id).getAttribute('aria-label')) ?? '';
+      if (/complete$/.test(label)) break;
+      if (!(await page.evaluate((s) => !!document.activeElement?.matches(s), FREE))) await tabTo(FREE);
+      await page.keyboard.press('Enter');
+      await expect(step(page, id)).not.toHaveAttribute('aria-label', label);
+    }
+    await expect(step(page, id)).toHaveAttribute('aria-label', /complete$/);
+    await skip('Shift+Tab');
+  }
+  await expect(heading(page)).toContainText('Sideboard');
+  await skip();
+  await expect(heading(page)).toContainText('Review');
+  await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
+  await tabTo('.bar .save');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}$/);
+});
 
 test('DECK-155 DECK-168 (320): every step fits with no sideways scroll, the bottom bar sits on the tab bar and its buttons are at least 44 px', async ({ page }) => {
   const errors = watchErrors(page);

@@ -1015,9 +1015,13 @@ export class DeckEditor {
   // ---------------------------------------------------------------- Save / Discard / leaving (DECK-119, DECK-120)
 
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
+  private leaves = 0;
+
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
+    const leave = ++this.leaves;
     await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
+    if (leave !== this.leaves) return false; // a newer Back or link took this one's place and asks itself
     const ok = await confirmDiscard(this.dialog);
     if (ok) {
       this.leaving = true;
@@ -1092,7 +1096,7 @@ export class DeckEditor {
         return;
       }
       // DECK-094: changed in another tab since the draft started.
-      await this.settled();
+      if (!(await this.settled())) return;
       const choice = await askConflict(this.dialog);
       if (choice === 'overwrite') {
         const again = await this.stores.decks.get(stored.id);
