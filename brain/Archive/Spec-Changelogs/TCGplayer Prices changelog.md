@@ -9,6 +9,9 @@ superseded_by: "[[TCGplayer Prices]]"
 
 Moved out of [[TCGplayer Prices]]. Newest first.
 
+## Moved 2026-12-25 (with 0.4.1)
+- 0.2.9 (H-1732, 2026-12-24; behaviour change; RJ, chat, 2026-12-23 and 2026-12-24, verbatim in section N): new section N, PRICE-130 (the price a Collection tile sorts and filters by: one copy's, no price is not $0.00) and PRICE-131 (the price chip on Collection tiles while a price sort is active, a link to TCGplayer: RJ, chat, 2026-12-24, verbatim, "Yes, make it a link"); PRICE-050, PRICE-052, PRICE-067, AC 31 and the Out of scope line on prices on tiles, sorting and filtering name the exception; new AC 37 and Open question 31. RJ's words give one copy's price for the sort, the price on tiles while sorting by price, that it is a link, and that no price isn't $0.00; the rest *default, proposed*. Pin SPEC-007 0.48. Builder: H-1733. Amended before release: PRICE-131 says "the same link" and names [[H-1733 Price Filter Brief]] for the look (*default, proposed*).
+
 ## Moved 2026-12-24
 ### Summary as it stood on 2026-12-24 (SPEC-021 0.2.8)
 > Read this first. Full detail below only if needed.

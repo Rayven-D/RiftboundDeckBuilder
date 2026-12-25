@@ -1,0 +1,134 @@
+<!-- The page's one polite status line (the picked card, OWN-111 (b)). -->
+<p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
+
+<!-- FRND-073 (a): your own deck page's header band, with the friend's numbers. -->
+<header class="deck-header">
+  <app-back-link [to]="['/friends', uid(), 'decks']" [label]="name() ? text.decksBack(name()!) : text.decks" />
+  @if (shown(); as s) {
+    <div class="header-body" [class.header-body--solo]="!statsShowable(deckStats())">
+      <div class="header-info">
+        <div class="title-row">
+          <div class="deck-title">
+            <h1 class="deck-name">{{ s.deck.name }}</h1>
+            <span class="deck-format"><span class="visually-hidden">Format: </span>{{ s.deck.format === '2v2' ? '2v2' : 'Standard' }}</span>
+          </div>
+          <button matIconButton type="button" class="more" [matMenuTriggerFor]="deckMenu" [attr.aria-label]="text.moreActions">
+            <app-icon name="more_vert" />
+          </button>
+          <mat-menu #deckMenu="matMenu" xPosition="before">
+            <!-- FRND-059 (a), FRND-073 (b): Copy deck list, Add to my decks (RJ §11.25), then Refresh. -->
+            <button mat-menu-item type="button" (click)="copyList()">
+              <app-icon name="content_copy" class="menu-icon" />{{ text.copyDeckList }}
+            </button>
+            <button
+              mat-menu-item
+              type="button"
+              [attr.aria-disabled]="!sync.online() || adding() ? 'true' : null"
+              [attr.aria-describedby]="sync.online() ? null : 'add-offline'"
+              [attr.aria-busy]="adding() ? 'true' : null"
+              (click)="addToMine()"
+            >
+              <app-icon name="library_add" class="menu-icon" />{{ text.addToMyDecks }}
+              @if (!sync.online()) {
+                <span id="add-offline" class="menu-note">{{ text.offline }}</span>
+              }
+            </button>
+            <mat-divider />
+            <button
+              mat-menu-item
+              type="button"
+              [attr.aria-disabled]="!sync.online() || refreshing() ? 'true' : null"
+              [attr.aria-describedby]="sync.online() ? null : 'refresh-offline'"
+              [attr.aria-busy]="refreshing() ? 'true' : null"
+              (click)="refresh()"
+            >
+              <app-icon name="refresh" class="menu-icon" />{{ text.refresh }}
+              @if (!sync.online()) {
+                <span id="refresh-offline" class="menu-note">{{ text.offline }}</span>
+              }
+            </button>
+          </mat-menu>
+        </div>
+        <p class="meta-line">
+          <span class="read-only"><app-meta-chip [text]="text.readOnlyChip" [lead]="false" /></span>
+          @if (s.entry.summary.lockBadge; as lock) {
+            <app-lock-badge [label]="lock" />
+          }
+          @if (legalityNote(); as note) {
+            <!-- FRND-053 (b): a deck with hidden cards has no verdict. -->
+            <span class="legality legality--incomplete"><app-icon name="help" />{{ note }}</span>
+          } @else if (s.entry.summary.legalityShown) {
+            @let verdict = s.entry.summary.legalityVerdict;
+            <span [class]="'legality legality--' + verdict">
+              <app-icon [name]="verdict === 'legal' ? 'check_circle' : verdict === 'illegal' ? 'block' : 'help'" />{{ s.entry.summary.legalityLabel }}
+            </span>
+          }
+        </p>
+        <!-- FRND-052: what the friend holds in this deck, never the viewer's collection. -->
+        <div class="ownership-row">
+          @let m = meter();
+          @if (m !== null) {
+            <span class="meter" aria-hidden="true">@if (m > 0) {<span class="meter-fill" [style.width.%]="m * 100"></span>}</span>
+          }
+          @let h = header()!;
+          <p class="summary">
+            <span class="copies">{{ h.copies }}</span>
+            @if (h.cards) {
+              <span class="cards">{{ h.cards }}</span>
+            }
+            @if (hiddenLine(); as hidden) {
+              <!-- FRND-053: the hidden cards' names are never sent. -->
+              <span class="hidden-cards"><app-icon name="visibility_off" />{{ hidden }}</span>
+            }
+          </p>
+          <!-- FRND-025 / FRND-073 (b): Trade where Edit cards sits on your own page. -->
+          <a
+            class="button button--outlined trade"
+            [class.trade--wide]="isPhone()"
+            [routerLink]="sync.online() ? tradeNew : null"
+            [queryParams]="tradeWith()"
+            [attr.aria-disabled]="sync.online() ? null : 'true'"
+            [attr.title]="sync.online() ? null : text.offline"
+            ><app-icon name="swap_horiz" />{{ text.tradeWith(name() ?? text.unknownName) }}</a
+          >
+        </div>
+      </div>
+      @if (statsShowable(deckStats())) {
+        <app-deck-stats-compact class="header-stats" [stats]="deckStats()" (expand)="openStats()" />
+      }
+    </div>
+  } @else if (!gone()) {
+    <h1 class="visually-hidden">Deck detail</h1>
+  }
+</header>
+
+<!-- The page's banners: offline, a failed Refresh, partial data (FRND-073 (f), FRND-074 (b)). -->
+<ng-content />
+
+@if (shown(); as s) {
+  @let v = s.entry.view;
+  @if (!isDesktop() && v.summary.copiesRequired > 0) {
+    <!-- FRND-073 (d) / OWN-161: what the friend still needs for this deck, behind the Show row. -->
+    <section class="missing-flow" [class.missing-flow--row]="v.missing.length > 0" aria-label="Missing cards">
+      <app-deck-missing [view]="v" [showCopy]="false" [disclosure]="true" />
+    </section>
+  }
+  <ng-template #cardPanel let-c>
+    <app-deck-card-content [card]="c" [friend]="true" [fullUrl]="fullUrl(c)" />
+  </ng-template>
+  <ng-template #missingPanel>
+    <app-deck-missing [view]="v" [showCopy]="false" />
+  </ng-template>
+  <app-deck-body
+    [view]="v"
+    [deckHref]="'/friends/' + uid() + '/decks/' + deckId()"
+    [cardPanel]="cardPanel"
+    [missingPanel]="missingPanel"
+    (cardOpened)="openCard($event)"
+    (announce)="status.set($event)"
+  />
+} @else if (gone()) {
+  <app-empty-state [heading]="text.deckGone" [headingLevel]="1" />
+} @else {
+  <div aria-busy="true"><app-deck-skeleton /></div>
+}

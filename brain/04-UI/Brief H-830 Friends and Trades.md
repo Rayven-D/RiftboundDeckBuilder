@@ -451,7 +451,7 @@ Trade from Ana                                         Counter-offer · round 2 
   - Title "Accept Ana's trade?"
   - Body "3 cards leave your collection and 2 arrive in your Card Inbox." Plus a warning line for each deck that loses a copy: "Jinx Aggro will be missing 1 Kiln Brawler."
   - Buttons **Cancel** · **Accept trade**.
-  - **Success:** the notice "Done. 2 cards in your Card Inbox." (updated H-1423, 2026-12-13; was "Trade done. 2 cards are in your Card Inbox."). If the wishlist counted down, the notice adds "1 card removed: you have it now." (was "left your wishlist") (the WISH-070s sentence). Then the client runs `syncNow()` and the page shows the trade in its History state.
+  - **Success:** the notice "Done. 2 cards in your Card Inbox." (updated H-1423, 2026-12-13; was "Trade done. 2 cards are in your Card Inbox."). If the wishlist counted down, the notice adds "1 card removed from your wishlist: you have it now." (updated H-1759, 2026-12-25) (the WISH-070s sentence). Then the client runs `syncNow()` and the page shows the trade in its History state.
 - **Decline:** ConfirmDialog, danger. Title "Decline Ana's trade?" Body "The trade ends." (updated H-1423, 2026-12-13; it went on "Ana can send a new one, or you can counter instead."). Buttons **Cancel** · **Decline trade**. Notice: "Trade declined."
 - **Counter:** opens `/friends/trades/:id/counter` (§7.6).
 - **Waiting for Ana** (you sent it): the same page with the status "Waiting for Ana" and one action, **Cancel trade**. Its ConfirmDialog, danger, reads: "Cancel this trade?" / "Ana won't be able to accept it." / **Keep trade** · **Cancel trade**. Notice: "Trade cancelled."

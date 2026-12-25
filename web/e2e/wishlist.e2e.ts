@@ -1,6 +1,6 @@
 /**
- * H-728 (SPEC-016 WISH-001…007, 020…034, 080…085; SPEC-010 SYNC-150 (h); Brief H-708 §10): the Wishlist page in a real
- * browser on the Large test set (signed-in look, Firebase blocked). Phone tabs (four, no Events), desktop tabs, the
+ * H-728 (SPEC-016 WISH-001…007, 020…034, 080…085; SPEC-010 SYNC-191; Brief H-708 §10): the Wishlist page in a real
+ * browser on the Large test set (signed-in look, Firebase blocked). Phone tabs (four and the account, no Events), desktop tabs, the
  * empty state and Add cards (AC 3, AC 19), the desktop sidebar, the tablet dialog and the phone sheet (AC 14), the
  * details order (AC 15), Remove with Undo (AC 12). No console errors.
  */
@@ -29,7 +29,7 @@ function watchErrors(page: Page): string[] {
 const snack = (page: Page) => page.locator('mat-snack-bar-container').last();
 const tiles = (page: Page) => page.locator('app-wishlist-tile button.tile');
 
-test('AC 1 (WISH-001, 002; SYNC-150 h): H-1183: four equal phone columns (Decks, Collection, Wishlist, Account), none truncated; no Events tab, /tournaments opens by URL; desktop tabs without Tournaments; footer Assets link', async ({ page, context }) => {
+test('AC 1 (WISH-001, 002; SYNC-191 c, d): five equal phone tabs (Decks, Collection, Wishlist, Friends, Account), none truncated; no Events tab, /tournaments opens by URL; desktop tabs without Tournaments; footer Assets link', async ({ page, context }) => {
   await blockFirebase(context);
   const errors = watchErrors(page);
   await seedStorage(page, three);
@@ -37,16 +37,16 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): H-1183: four equal phone columns (Decks,
     await page.setViewportSize({ width, height: 780 });
     await page.goto('/wishlist');
     const bar = page.locator('nav.tab-bar');
-    const items = bar.locator('li');
-    await expect(items).toHaveCount(4);
+    const items = bar.locator('li, .tab-account');
+    await expect(items).toHaveCount(5);
     // SYNC-150 v0.25 (H-789): the signed-in account tab has a label too, "Account" with no username.
-    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Account']);
-    // Four equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
+    await expect(bar.locator('.tab-label')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Friends', 'Account']);
+    // Five equal cells, each at least 64 px wide and tall; no label cut with an ellipsis.
     const boxes = await items.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
     for (const w of boxes) expect(Math.abs(w - boxes[0])).toBeLessThan(1);
     // 64 px each on a phone; a desktop browser's classic scrollbar takes 15 px of a 320 px window.
-    const room = await bar.locator('ul').evaluate((u) => u.getBoundingClientRect().width);
-    expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 4 - 0.5));
+    const room = await bar.evaluate((b) => b.getBoundingClientRect().width);
+    expect(boxes[0]).toBeGreaterThanOrEqual(Math.min(64, room / 5 - 0.5));
     const cut = await bar.locator('.tab-label').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
     expect(cut, `labels truncated at ${width}`).toBe(0);
     // The active Wishlist tab: aria-current; the icon stays outlined (WISH-002).
@@ -59,7 +59,7 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): H-1183: four equal phone columns (Decks,
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/wishlist');
-  // WISH-001 v0.1.12 / AC 1 (H-829, H-832, H-934): Friends sits right after Wishlist in the desktop sidebar; the phone bar has three tabs and the account (H-1183).
+  // WISH-001 v0.1.12 / AC 1 (H-829, H-832, H-934): Friends sits right after Wishlist in the desktop sidebar; the phone bar has the same four and the account (SYNC-191).
   await expect(page.locator('nav.site-nav a')).toHaveText(['Decks', 'Collection', 'Wishlist', 'Friends']);
   await expect(page.locator('nav.site-nav').getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page');
   // SYNC-104 (e) / AC 117: the footer links, in order; Assets opens /styleguide in the same tab
@@ -69,26 +69,167 @@ test('AC 1 (WISH-001, 002; SYNC-150 h): H-1183: four equal phone columns (Decks,
   expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test('AC 1 (WISH-001; SYNC-150 g, SYNC-156; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other three labels are not cut', async ({ page, context }) => {
+test('AC 1 (WISH-001; SYNC-150 g, SYNC-156, SYNC-191 d; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other four labels are not cut', async ({ page, context }) => {
   await blockFirebase(context);
   const username = 'A'.repeat(20);
   await seedStorage(page, three);
-  // The username is read from the sync log (SYNC-156); same seeding as redesign-h789.e2e.ts.
-  await page.evaluate((name) => {
-    const key = 'rift.syncLog';
-    const log = JSON.parse(localStorage.getItem(key)!);
-    localStorage.setItem(key, JSON.stringify({ ...log, username: name }));
-  }, username);
+  await setUsername(page, username);
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/wishlist');
   const bar = page.locator('nav.tab-bar');
   await expect(bar.locator('li')).toHaveCount(4);
-  const account = bar.locator('li').nth(3);
+  const account = bar.locator('.tab-account');
   await expect(account.locator('.tab-label')).toHaveText(username);
   await expect(bar.getByRole('button', { name: `Account: ${username}`, exact: true })).toBeVisible();
   await expect(account.locator('button.account-tab')).toHaveAttribute('aria-label', `Account: ${username}`);
   const cut = await bar.locator('.tab-label').evaluateAll((els) => els.map((e) => e.scrollWidth > e.clientWidth));
-  expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Account').toEqual([false, false, false, true]);
+  expect(cut, 'only the Account label is cut: Decks, Collection, Wishlist, Friends, Account').toEqual([false, false, false, false, true]);
+});
+
+/** Puts a username in the seeded sync log (SYNC-156); call it right after `seedStorage`, before the app starts. */
+async function setUsername(page: Page, username: string): Promise<void> {
+  await page.evaluate((name) => {
+    const log = JSON.parse(localStorage.getItem('rift.syncLog')!);
+    localStorage.setItem('rift.syncLog', JSON.stringify({ ...log, username: name }));
+  }, username);
+}
+/** Text at 200 %: the browser's own font size setting, which every rem follows. */
+const bigText = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+/** True when the tab's box is inside the list's visible box (within 1 px). */
+const inView = (page: Page, path: string) =>
+  page.locator(`nav.tab-bar a[href="${path}"]`).evaluate((a) => {
+    const t = a.getBoundingClientRect();
+    const l = a.closest('ul')!.getBoundingClientRect();
+    return t.left >= l.left - 1 && t.right <= l.right + 1;
+  });
+
+test('SYNC-191 (b, d, e, f) / AC 141, AC 142: at 320 with text at 200 % only the four tabs scroll, the account tab stays put, and the open page and keyboard focus bring their tab into view', async ({ page, context }) => {
+  await blockFirebase(context);
+  await seedStorage(page, three);
+  await page.setViewportSize({ width: 320, height: 780 });
+  const bar = page.locator('nav.tab-bar');
+  const list = bar.locator('ul');
+  const account = bar.locator('.tab-account');
+
+  await page.goto('/friends');
+  await expect(account.locator('button')).toBeVisible();
+  await bigText(page);
+  await expect(list).toHaveClass('more-before');
+  await expect.poll(() => inView(page, '/friends')).toBe(true);
+  await expect(bar.locator('[aria-current]')).toHaveCount(1);
+  await expect(bar.locator('a[href="/friends"]')).toHaveAttribute('aria-current', 'page');
+
+  const atEnd = (await account.boundingBox())!;
+  const right = await bar.evaluate((b) => b.getBoundingClientRect().right);
+  expect(Math.abs(atEnd.x + atEnd.width - right)).toBeLessThanOrEqual(1);
+  await list.evaluate((l) => (l.scrollLeft = 0));
+  await expect(list).toHaveClass('more-after');
+  const atStart = (await account.boundingBox())!;
+  expect(Math.abs(atStart.x - atEnd.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(atStart.width - atEnd.width)).toBeLessThanOrEqual(1);
+  // No label cut, every tab at least 44 x 44, the page never scrolls sideways.
+  for (const box of await bar.locator('a, button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  expect(await bar.locator('.tab-label').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // A tab opens its page and is then fully in view.
+  await bar.locator('a[href="/decks"]').click();
+  await page.waitForURL(/\/decks/);
+  await expect.poll(() => inView(page, '/decks')).toBe(true);
+
+  // Tab key: Decks, Collection, Wishlist, Friends, account; each one in view.
+  await bar.locator('a[href="/decks"]').focus();
+  for (const path of ['/collection', '/wishlist', '/friends']) {
+    await page.keyboard.press('Tab');
+    await expect(bar.locator(`a[href="${path}"]`)).toBeFocused();
+    await expect.poll(() => inView(page, path), path).toBe(true);
+  }
+  await page.keyboard.press('Tab');
+  await expect(account.locator('button')).toBeFocused();
+});
+
+test('SYNC-191 (d, f) / AC 141 (H-1893): Friends and Trades never scroll sideways with text at 200 %, signed in and out, at 390, 360 and 320', async ({ page, context }) => {
+  await blockFirebase(context);
+  for (const signedIn of [false, true]) {
+    if (signedIn) await seedStorage(page, three);
+    for (const path of ['/friends', '/friends/trades'])
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        await page.goto(path);
+        await expect(page.locator('.tab-account button')).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await bigText(page);
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(extra, `${path} at ${width}, signed ${signedIn ? 'in' : 'out'}`).toBeLessThanOrEqual(0);
+      }
+  }
+});
+
+test('SYNC-191 (d) / AC 141 (H-1893): the account tab shows its whole label, with the tail of the "g", at 100 % and 200 % text; the label sits where the others do', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto('/');
+  const label = page.locator('.tab-account .tab-label');
+  await expect(label).toHaveText('Sign in');
+  // The line metrics of Segoe UI, Windows' font, where the tail was cut; a shallower font would hide the fault.
+  await page.addStyleTag({
+    content: `@font-face { font-family: 'Deep'; src: local('Segoe UI'), local('Liberation Sans'), local('Arial'), local('DejaVu Sans'); ascent-override: 108%; descent-override: 25%; line-gap-override: 0%; }
+      :root { --font-sans: 'Deep' !important; } .tab-label { font-family: 'Deep' !important; }`,
+  });
+  for (const zoom of [100, 200]) {
+    if (zoom === 200) await bigText(page);
+    const m = await label.evaluate(async (e) => {
+      const cs = getComputedStyle(e);
+      const font = `${cs.fontWeight} ${cs.fontSize} 'Deep'`;
+      const loaded = await document.fonts.load(font, e.textContent!);
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const text = range.getBoundingClientRect(); // the font's own box: ascent above and descent below the baseline
+      const c = document.createElement('canvas').getContext('2d')!;
+      c.font = font;
+      const ink = c.measureText(e.textContent!);
+      const box = e.getBoundingClientRect(); // no border: what overflow: hidden leaves visible
+      const other = document.querySelector('nav.tab-bar li .tab-label')!;
+      const r2 = document.createRange();
+      r2.selectNodeContents(other);
+      return {
+        fonts: loaded.length,
+        inkBottom: text.bottom - ink.fontBoundingBoxDescent + ink.actualBoundingBoxDescent,
+        inkTop: text.bottom - ink.fontBoundingBoxDescent - ink.actualBoundingBoxAscent,
+        box: { top: box.top, bottom: box.bottom },
+        beside: r2.getBoundingClientRect().bottom - text.bottom,
+      };
+    });
+    console.log(`H-1893 label ${zoom} %`, JSON.stringify(m));
+    expect(m.fonts).toBe(1);
+    expect(m.inkBottom).toBeLessThanOrEqual(m.box.bottom);
+    expect(m.inkTop).toBeGreaterThanOrEqual(m.box.top);
+    expect(Math.abs(m.beside)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('SYNC-191 (d) / AC 143: at 320 a long username is cut and leaves every tab as wide as a short one, also with text at 200 %', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 320, height: 780 });
+  const measured: Record<string, number[]> = {};
+  for (const username of ['Al', 'W'.repeat(20)]) {
+    await seedStorage(page, three);
+    await setUsername(page, username);
+    await page.goto('/wishlist');
+    const cells = page.locator('nav.tab-bar').locator('li, .tab-account');
+    const label = page.locator('.tab-account .tab-label');
+    await expect(label).toHaveText(username);
+    const widths = () => cells.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+    measured[username] = await widths();
+    await bigText(page);
+    measured[username].push(...(await widths()));
+    expect(await label.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(username !== 'Al');
+  }
+  const [short, long] = Object.values(measured);
+  expect(short).toHaveLength(10);
+  short.forEach((w, i) => expect(Math.abs(w - long[i])).toBeLessThanOrEqual(1));
 });
 
 test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty state, then Add cards "Add 1" adds 1 (×1, split overlay), then 2, to an Any entry', async ({ page, context }) => {

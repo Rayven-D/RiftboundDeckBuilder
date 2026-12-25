@@ -15,8 +15,10 @@ type CallName = 'propose' | 'counter' | 'accept' | 'decline' | 'cancel';
 
 /** H-834 tests: an in-memory `TradesRemote`. Push rows with `emitOpen` / `emitTrade`; calls are recorded and answered by `reply`. */
 export class FakeTradesRemote implements TradesRemote {
-  readonly openListeners: { uid: string; next: (rows: TradeRow[]) => void; error: () => void }[] = [];
-  readonly tradeListeners: { id: string; next: (row: TradeRow | null) => void }[] = [];
+  readonly openListeners: { uid: string; next: (rows: TradeRow[], fromServer: boolean) => void; error: () => void }[] = [];
+  readonly tradeListeners: { id: string; next: (row: TradeRow | null, fromServer: boolean) => void; error: () => void }[] = [];
+  /** H-1882: what a new `watchTrade` hears first: the server's answer, one from the local cache, or nothing yet. */
+  tradeAnswer: 'server' | 'cache' | 'none' = 'server';
   readonly calls: { name: CallName; input: Record<string, unknown> }[] = [];
   readonly stored = new Map<string, TradeRow>();
   readonly receipts = new Map<string, TradeReceiptView>();
@@ -31,24 +33,24 @@ export class FakeTradesRemote implements TradesRemote {
     value: { tradeId: input['tradeId'], revision: 1, status: name === 'decline' ? 'declined' : name === 'cancel' ? 'cancelled' : name === 'accept' ? 'accepted' : 'pending' },
   });
 
-  watchOpen(uid: string, next: (rows: TradeRow[]) => void, error: () => void): Unsubscribe {
+  watchOpen(uid: string, next: (rows: TradeRow[], fromServer: boolean) => void, error: () => void): Unsubscribe {
     const l = { uid, next, error };
     this.openListeners.push(l);
     return () => this.openListeners.splice(this.openListeners.indexOf(l), 1);
   }
-  emitOpen(rows: TradeRow[]): void {
-    for (const l of [...this.openListeners]) l.next(rows);
+  emitOpen(rows: TradeRow[], fromServer = true): void {
+    for (const l of [...this.openListeners]) l.next(rows, fromServer);
   }
-  watchTrade(id: string, next: (row: TradeRow | null) => void): Unsubscribe {
-    const l = { id, next };
+  watchTrade(id: string, next: (row: TradeRow | null, fromServer: boolean) => void, error: () => void): Unsubscribe {
+    const l = { id, next, error };
     this.tradeListeners.push(l);
-    queueMicrotask(() => next(this.stored.get(id) ?? null));
+    if (this.tradeAnswer !== 'none') queueMicrotask(() => next(this.stored.get(id) ?? null, this.tradeAnswer === 'server'));
     return () => this.tradeListeners.splice(this.tradeListeners.indexOf(l), 1);
   }
   /** Stores the trade and tells its watchers. */
   emitTrade(row: TradeRow): void {
     this.stored.set(row.id, row);
-    for (const l of [...this.tradeListeners]) if (l.id === row.id) l.next(row);
+    for (const l of [...this.tradeListeners]) if (l.id === row.id) l.next(row, true);
   }
   async getTrade(id: string): Promise<TradeRow | null> {
     return this.stored.get(id) ?? null;

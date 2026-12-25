@@ -3,7 +3,6 @@ import { PageNotices } from '../../shared/notice/page-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT } from '@angular/common';
 import {
-  ApplicationRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -39,14 +38,11 @@ import {
   type DeckOwnershipInput,
   type DeckOwnershipView,
   type DeckTileSummary,
-  type DeckZone,
   type OwnershipCard,
   type SharedPool,
   type StoredTags,
   type UserDeck,
-  type ZoneSection,
 } from '../../core/decks';
-import { gridMove } from '../../shared/collection/collection-view';
 import { CollectionImport } from '../../core/import/collection-import';
 import { DECK_SAVE_TEXT, DeckImport, NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
@@ -55,6 +51,7 @@ import { GuestBanner } from '../collection/guest-banner';
 import { KEY_PREFIX } from '../../core/storage/kv-backend';
 import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
+import { DESKTOP, DeckBody } from '../../shared/deck-detail/deck-body';
 import { DeckCardContent } from '../../shared/deck-detail/deck-card-content';
 import {
   DECK_CARD_DIALOG_KIND,
@@ -63,42 +60,31 @@ import {
   DeckCardDialogData,
   DeckCardDialogResult,
 } from '../../shared/deck-detail/deck-card-dialog';
-import { DeckCardRow } from '../../shared/deck-detail/deck-card-row';
 import { PHONE as SHEET_PHONE, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { takeDialogReopen } from '../../shared/dialog-history';
 import { routeSettled } from '../../shared/route-transition';
-import { startScopedTransition } from '../../shared/scoped-transition';
-import { longJumpStart, playEnter, playHeight } from '../../shared/motion';
-import { SectionBox, anchorScrollDelta, captureAnchor } from '../../shared/deck-detail/view-anchor';
+import { playHeight } from '../../shared/motion';
 import { ListItems, restoreListScroll, saveListScrollOnLeave, takeListScroll } from '../../shared/list-scroll';
 
 /** The page's card tiles / rows for the Back scroll restore, keyed by card id. */
 const DECK_CARDS: ListItems = { selector: '[data-card]', key: (el) => el.getAttribute('data-card') };
 import type { NameLockContext } from '../../shared/deck-detail/name-lock-action';
-import { DeckCardTile } from '../../shared/deck-detail/deck-card-tile';
 import { confirmDelete, openRenameDialog, openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
 import { CopyMode, DeckMissing } from '../../shared/deck-detail/deck-missing';
+import { DeckSkeleton } from '../../shared/deck-detail/deck-skeleton';
 import {
-  DECK_VIEW_KEY,
   DETAIL_TEXT,
-  DeckViewMode,
-  ZONE_LABEL,
-  cardId,
   duplicateDeck,
   exportDeckText,
   exportFileName,
   findCard,
-  firstCardId,
   fullArtUrl,
   headerSummary,
   ownershipMeter,
   isReadOnlyDeck,
   mergedMissingText,
-  navLabel,
   neighbourId,
   newerDeckRecord,
-  parseViewMode,
-  sectionCounts,
   sourceParts,
 } from '../../shared/deck-detail/detail-view';
 import { DeckListFocus } from '../../shared/deck/deck-list-focus';
@@ -106,7 +92,6 @@ import { DeckLocks } from '../../shared/deck/deck-locks.service';
 import { LockActions } from '../../shared/deck/lock-actions';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
-import { MetaChip } from '../../shared/meta-chip';
 import type { StoredFolders, StoredPrintingCodes } from '../../shared/storage/records';
 import type { PlaceRef } from '../../core/copies/types';
 import { Copies } from '../../core/copies/copies.service';
@@ -136,6 +121,9 @@ import { catalogId } from '../../core/decks/printing-of';
 import { afterPaint } from '../../shared/skeleton';
 import { BackLink } from '../../shared/back-link';
 
+/** The body's device storage seam, still found here by the specs of this and the neighbouring pages. */
+export { DEVICE_STORAGE } from '../../shared/deck-detail/deck-body';
+
 const EMPTY_ZONES: DeckZones = { legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [] };
 
 /**
@@ -153,20 +141,7 @@ export const RAW_DECK_RECORD = new InjectionToken<(id: string) => string | null>
   },
 });
 
-/** OWN-114: where the Card view / List view choice is kept (this device only). Replaceable in tests. */
-export const DEVICE_STORAGE = new InjectionToken<Pick<Storage, 'getItem' | 'setItem'> | null>('DEVICE_STORAGE', {
-  providedIn: 'root',
-  factory: () => {
-    try {
-      return globalThis.localStorage ?? null;
-    } catch {
-      return null;
-    }
-  },
-});
-
 type Phase = 'loading' | 'ready' | 'not-found';
-type PanelTab = 'card' | 'missing';
 
 interface Loaded {
   deck: UserDeck;
@@ -193,20 +168,6 @@ interface Loaded {
 }
 
 const PHONE = '(max-width: 39.99rem)';
-const DESKTOP = '(min-width: 64rem)';
-/** OWN-110: gap between the sticky bars and a section heading after a jump; the current-section test uses the same line. */
-const LAND_GAP = 12;
-/** OWN-110: a jump counts as finished after this long without a scroll event (for browsers without `scrollend`, or a
- * jump stopped short). H-1218: it is decided one frame later, after that frame's scroll event (see `armJumpEnd`). */
-const JUMP_IDLE_MS = 150;
-/** OWN-160: frames after a Card / List switch in which the place is held. */
-const PLACE_FRAMES = 6;
-/** OWN-110: a jump has arrived within this distance of its target (fractional scroll positions, rounded page height). */
-const JUMP_ARRIVED_PX = 1.5;
-/** OWN-110: moving this much further from the target during a jump means the user scrolled away. */
-const JUMP_AWAY_PX = 40;
-/** OWN-110: room left beside the current link when the section bar scrolls sideways to show it. */
-const NAV_MARGIN = 8;
 const DELETE_UNDO_MS = 10_000;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
@@ -220,10 +181,9 @@ function localToday(): string {
 /**
  * Deck detail (`/decks/:id`; SPEC-005 OWN-010, OWN-011, OWN-110…119; brief brain/04-UI/Decks.md §6–§10 as changed by
  * RJ's H-260 answers; Decks Components §5, §8, §9, §11, §12, §13). One scrolling page: the header with the summary and
- * the completion percentage (`view.summary.completionPercent`, as it is), the sticky section bar with the Card / List
- * view toggle, the six sections in Riot order, and on desktop (64rem and wider) the persistent panel with the Card and
- * Missing tabs, the first card selected on load. Below 64rem a press opens the card dialog and the missing list sits
- * under the header. Rename only (no card editor, DECK-080 deferred).
+ * the completion percentage (`view.summary.completionPercent`, as it is), then the shared `app-deck-body` (section bar,
+ * Card / List view, sections and, from 64rem, the panel with the Card and Missing tabs). Below 64rem a press opens the
+ * card dialog and the missing list sits under the header. Rename only (no card editor, DECK-080 deferred).
  *
  * Every number comes from `computeDeckOwnership` / `summarizeDeck` over all decks and one `computeDeckPool` run, as on
  * the list (OWN-073). Lock in / Unlock is H-060's shared `app-lock-actions`, since H-662 an icon-only toggle right after
@@ -234,16 +194,15 @@ function localToday(): string {
   imports: [
     PriceChip,
     PriceAttribution,
-    MetaChip,
     BackLink,
     RouterLink,
     GuestBanner,
     EmptyState,
     Icon,
-    DeckCardTile,
-    DeckCardRow,
+    DeckBody,
     DeckCardContent,
     DeckMissing,
+    DeckSkeleton,
     LockActions,
     MatIconButton,
     MatMenu,
@@ -254,10 +213,8 @@ function localToday(): string {
     HiddenBadge,
   ],
   templateUrl: './deck-detail.html',
-  styleUrls: ['./deck-detail.scss', './deck-detail-sections.scss'],
+  styleUrl: './deck-detail.scss',
   host: {
-    '(window:scroll)': 'onScroll()',
-    '(window:scrollend)': 'onScrollEnd()',
     '(window:focus)': 'checkToday()',
     '(document:visibilitychange)': 'checkToday()',
   },
@@ -280,13 +237,11 @@ export class DeckDetail {
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
-  private readonly appRef = inject(ApplicationRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly deckImport = inject(DeckImport);
   private readonly collectionImport = inject(CollectionImport);
   private readonly newId = inject(NEW_DECK_ID);
   private readonly rawRecord = inject(RAW_DECK_RECORD);
-  private readonly device = inject(DEVICE_STORAGE);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly deckLocks = inject(DeckLocks);
   private readonly listFocus = inject(DeckListFocus);
@@ -339,10 +294,8 @@ export class DeckDetail {
   }
 
   protected readonly text = DETAIL_TEXT;
-  protected readonly zoneLabel = ZONE_LABEL;
   protected readonly statsShowable = statsShowable;
   protected readonly phase = signal<Phase>('loading');
-  protected readonly skeletonTiles = [0, 1, 2, 3, 4];
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly view = computed(() => this.loaded()?.view ?? null);
   /** OWN-129 / OWN-138 (b): the deck's stats from the stored deck and the card data; null = card data not loaded. */
@@ -396,42 +349,16 @@ export class DeckDetail {
   protected readonly descOverflows = signal(false);
   private readonly desc = viewChild<ElementRef<HTMLElement>>('desc');
 
-  // ---- sections, view mode and selection (OWN-110…114)
-  protected readonly mode = signal<DeckViewMode>(parseViewMode(this.readDevice()));
-  protected readonly currentZone = signal<DeckZone>('legend');
-  /** The card the user picked; null = the first card (OWN-111 (b)). Never stored. */
-  private readonly picked = signal<string | null>(null);
-  protected readonly selectedId = computed(() => {
-    const v = this.view();
-    if (!v) return null;
-    const p = this.picked();
-    return p !== null && findCard(v, p) ? p : firstCardId(v);
-  });
-  protected readonly selected = computed(() => {
-    const v = this.view();
-    return v ? findCard(v, this.selectedId()) : null;
-  });
-  protected readonly tab = signal<PanelTab>('card');
+  /** The card picked in the body's panel; null = the first card (OWN-111 (b)). Never stored. */
+  protected readonly picked = signal<string | null>(null);
   /** OWN-161 (c): the Missing disclosure below 64rem; in memory only, collapsed whenever a deck opens. */
   protected readonly missingOpen = signal(false);
-  /** Roving tab stop per section grid (OWN-038). */
-  private readonly active = signal<Partial<Record<DeckZone, number>>>({});
-  private readonly panelBody = viewChild<ElementRef<HTMLElement>>('panelBody');
 
   private loadSeq = 0;
   private reloadScheduled = false;
   private today = localToday();
   private destroyed = false;
   private loadedId: string | null = null;
-  /** OWN-110: a section-bar jump in flight (its scroll target and last distance to it), and the section it pinned as current once it ended. */
-  private jumping: { zone: DeckZone; top: number; left: number } | null = null;
-  private pinned: { zone: DeckZone; y: number } | null = null;
-  /** OWN-160 (c): the place a Card / List switch cut short by the page end left; `mode` is the view it was in. */
-  private keptPlace: { mode: DeckViewMode; index: number; top: number; endY: number } | null = null;
-  /** Ends the frames of `holdPlace()` in progress. */
-  private stopHold: () => void = () => undefined;
-  private jumpTimer: ReturnType<typeof setTimeout> | undefined;
-  private jumpFrame = 0;
   /** Set once a delete is under way: the page is leaving, so lock-change re-reads are skipped. */
   private leaving = false;
 
@@ -445,11 +372,7 @@ export class DeckDetail {
       const id = this.deckId();
       untracked(() => {
         this.picked.set(null);
-        this.tab.set('card');
         this.missingOpen.set(false);
-        this.stopHold();
-        this.keptPlace = null;
-        this.active.set({});
         this.descExpanded.set(false);
         this.nameExpanded.set(false);
         this.banDismissed.set(false);
@@ -457,18 +380,6 @@ export class DeckDetail {
         this.loadedId = null;
         void this.load(id, true);
       });
-    });
-
-    // OWN-111 (b): a picked card that left the deck is replaced by the first card, with a polite status.
-    effect(() => {
-      const v = this.view();
-      const p = untracked(this.picked);
-      if (v && p !== null && !findCard(v, p)) {
-        untracked(() => {
-          this.picked.set(null);
-          this.status.set(DETAIL_TEXT.cardLeft);
-        });
-      }
     });
 
     // Document title: "<deck name> | Rift Builder" (brief §6; the pipe joins tab-title parts only).
@@ -533,8 +444,6 @@ export class DeckDetail {
     this.destroyRef.onDestroy(() => {
       removeEventListener('storage', this.onSharingStorage);
       this.destroyed = true;
-      this.stopHold();
-      this.clearJumpEnd();
       removeEventListener('storage', onStorage);
     });
   }
@@ -606,7 +515,6 @@ export class DeckDetail {
           if (!reopen || this.destroyed || this.loadedId !== id || !v || !findCard(v, reopen.id)) return;
           if (this.isDesktop()) {
             this.picked.set(reopen.id);
-            this.tab.set('card');
           } else {
             // After the route's view transition: an overlay added mid-transition crashed Chromium (H-699 e2e).
             void routeSettled(this.router).then(() => {
@@ -720,299 +628,6 @@ export class DeckDetail {
     await this.load(this.deckId(), false);
   }
 
-  // ---------------------------------------------------------------- sections
-
-  protected sectionCounts(s: ZoneSection): string[] {
-    const v = this.view();
-    return v ? sectionCounts(s, v) : [];
-  }
-
-  protected readonly navLabel = navLabel;
-  protected readonly cardId = cardId;
-
-  protected isActive(zone: DeckZone, i: number): boolean {
-    return (this.active()[zone] ?? 0) === i;
-  }
-
-  /**
-   * OWN-110: the section in view gets `aria-current="location"`: the last section whose heading has reached the
-   * landing line (the bottom of the sticky bars plus `LAND_GAP`, the same line `jump()` scrolls a heading to). While a
-   * jump is in flight the target stays current; after it, the target stays current until the user scrolls the page
-   * (a section near the end of the page may not be able to reach the line). H-791: only an arrival ends a jump (or the
-   * user scrolling away), so a late `scrollend` of an earlier scroll does not.
-   */
-  protected onScroll(): void {
-    const v = this.view();
-    if (!v) return;
-    const y = this.scrollY();
-    if (this.keptPlace && Math.abs(y - this.keptPlace.endY) >= 2) this.keptPlace = null;
-    if (this.jumping) {
-      const left = this.jumpDistance(this.jumping.top);
-      if (left <= this.jumping.left + JUMP_AWAY_PX) {
-        this.jumping.left = left;
-        this.armJumpEnd();
-        return;
-      }
-      this.clearJumpEnd();
-      this.jumping = null;
-    }
-    if (this.pinned) {
-      if (Math.abs(y - this.pinned.y) < 2) return;
-      this.pinned = null;
-    }
-    const line = this.stickyOffset() + LAND_GAP + 2;
-    let current: DeckZone = v.sections[0]?.zone ?? 'legend';
-    for (const s of v.sections) {
-      const el = this.doc.getElementById(`zone-${s.zone}`);
-      if (el && el.getBoundingClientRect().top <= line) current = s.zone;
-    }
-    this.setCurrentZone(current);
-  }
-
-  private scrollY(): number {
-    return this.doc.defaultView?.scrollY ?? 0;
-  }
-
-  private stickyOffset(): number {
-    const header = this.doc.querySelector('.site-header')?.getBoundingClientRect().height ?? 64;
-    const bar = this.doc.querySelector('.deck-bar')?.getBoundingClientRect().height ?? 52;
-    return header + bar;
-  }
-
-  /** Marks the current section and keeps its link visible in the bar by scrolling only the bar (never the page). */
-  private setCurrentZone(zone: DeckZone): void {
-    if (zone === this.currentZone()) return;
-    this.currentZone.set(zone);
-    const nav = this.doc.querySelector<HTMLElement>('.section-nav');
-    const link = nav?.querySelector<HTMLElement>(`a[data-zone="${zone}"]`);
-    if (!nav || !link) return;
-    const n = nav.getBoundingClientRect();
-    const l = link.getBoundingClientRect();
-    // Instant and on the bar only: a page scroll (a jump in flight) is never touched.
-    if (l.left < n.left) nav.scrollLeft += Math.floor(l.left - n.left) - NAV_MARGIN;
-    else if (l.right > n.right) nav.scrollLeft += Math.ceil(l.right - n.right) + NAV_MARGIN;
-  }
-
-  /**
-   * OWN-110: an in-page link scrolls the page so the section heading lands just under the sticky bars (smoothly
-   * unless reduced motion), focuses the heading and marks the section current at once. The page scroll is the only
-   * scroll started; `onScroll` leaves it alone until it ends (`scrollend` at the target, or no scroll event for `JUMP_IDLE_MS`).
-   */
-  protected jump(e: Event, zone: DeckZone): void {
-    e.preventDefault();
-    const heading = this.doc.getElementById(`zone-${zone}`);
-    const win = this.doc.defaultView;
-    if (!heading || !win) return;
-    const reduce = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
-    const top = Math.max(0, Math.round(this.scrollY() + heading.getBoundingClientRect().top - this.stickyOffset() - LAND_GAP));
-    this.stopHold();
-    this.pinned = null;
-    this.jumping = { zone, top, left: Infinity };
-    this.setCurrentZone(zone);
-    heading.focus({ preventScroll: true });
-    // Brief H-733 S15: a target more than 1.5 screens away is reached by an instant jump to one screen short of it,
-    // then smooth scrolling for the last screen. Short jumps scroll smoothly all the way.
-    const pre = longJumpStart(this.scrollY(), top, win.innerHeight);
-    if (pre !== null && !reduce) win.scrollTo({ top: pre, behavior: 'instant' });
-    win.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
-    this.armJumpEnd();
-  }
-
-  /** How far the page still is from `top`, or from the end of the page when it can't scroll that far. */
-  private jumpDistance(top: number): number {
-    const max = Math.max(0, this.doc.documentElement.scrollHeight - (this.doc.defaultView?.innerHeight ?? 0));
-    return Math.abs(Math.min(top, max) - this.scrollY());
-  }
-
-  /** H-791: the `scrollend` of an earlier scroll can arrive right after a jump starts; only an arrival ends the jump. */
-  protected onScrollEnd(): void {
-    if (this.jumping && this.jumpDistance(this.jumping.top) <= JUMP_ARRIVED_PX) this.endJump();
-  }
-
-  /** At the target the section is pinned as current; a jump the user stopped short goes back to the normal test. */
-  private endJump(): void {
-    const jump = this.jumping;
-    if (!jump) return;
-    this.clearJumpEnd();
-    this.jumping = null;
-    if (this.jumpDistance(jump.top) <= JUMP_ARRIVED_PX) this.pinned = { zone: jump.zone, y: this.scrollY() };
-    else this.onScroll();
-  }
-
-  /**
-   * H-1218: the quiet moment is checked again in the next frame, after that frame's scroll event. A long task on the
-   * main thread (150 ms or more) lets the timer run before the scroll event of a jump still under way; ending the jump
-   * then dropped its target, and a short page's last section was never marked current. A scroll event in that frame
-   * re-arms the timer (`onScroll`), so only a page that has really stopped ends the jump.
-   */
-  private armJumpEnd(): void {
-    this.clearJumpEnd();
-    const win = this.doc.defaultView;
-    this.jumpTimer = setTimeout(() => {
-      if (win?.requestAnimationFrame) this.jumpFrame = win.requestAnimationFrame(() => this.endJump());
-      else this.endJump();
-    }, JUMP_IDLE_MS);
-  }
-
-  private clearJumpEnd(): void {
-    clearTimeout(this.jumpTimer);
-    if (this.jumpFrame) this.doc.defaultView?.cancelAnimationFrame(this.jumpFrame);
-    this.jumpFrame = 0;
-  }
-
-  /**
-   * OWN-114 Card / List. Brief H-733 S1: the section at the reading line stays where it was (the views differ in
-   * height, so the browser would otherwise clamp or keep a scroll offset that lands elsewhere), and the cards
-   * cross-fade in place (`vt-view-swap`, styles.scss; the header, section bar and panel stay still). Reduced motion
-   * or no view transitions: the same anchor, an instant swap. OWN-160: when the other view's page ends first, the
-   * page stops at its end and the place is kept in memory; switching straight back returns to it.
-   */
-  protected setMode(mode: DeckViewMode): void {
-    const v = this.view();
-    const win = this.doc.defaultView;
-    if (mode !== this.mode() && v && win) {
-      const zones = v.sections.map((s) => s.zone);
-      const line = this.stickyOffset() + LAND_GAP + 2;
-      const boxes = this.sectionBoxes(zones);
-      const anchor = captureAnchor(boxes, line, this.scrollY());
-      const from = this.mode();
-      const kept = this.keptPlace;
-      this.keptPlace = null;
-      const back = kept && kept.mode === mode && Math.abs(this.scrollY() - kept.endY) < 2 ? kept : null;
-      void startScopedTransition(
-        () => {
-          this.mode.set(mode);
-          this.appRef.tick();
-          if (back) {
-            this.holdPlace(() => this.sectionBoxes(zones)[back.index].top - back.top);
-          } else if (anchor) {
-            const left = () => anchorScrollDelta(anchor, this.sectionBoxes(zones)[anchor.index], line);
-            this.holdPlace(left, () => {
-              const cut = Math.abs(left()) >= 2;
-              this.keptPlace = cut ? { mode: from, index: anchor.index, top: boxes[anchor.index].top, endY: this.scrollY() } : null;
-            });
-          }
-        },
-        'vt-view-swap',
-        this.doc,
-      );
-    } else this.mode.set(mode);
-    try {
-      this.device?.setItem(DECK_VIEW_KEY, mode);
-    } catch {
-      // a full or blocked storage keeps the choice for this page only
-    }
-  }
-
-  /**
-   * Scrolls by what `left` says is missing, now and over the next `PLACE_FRAMES` frames (the new view can still change
-   * height in its first frames), then reports with `placed`. The user's own input, or another switch, ends it.
-   */
-  private holdPlace(left: () => number, placed?: () => void): void {
-    const win = this.doc.defaultView!;
-    this.stopHold();
-    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-    let frame = 0;
-    let handle = 0;
-    const stop = () => {
-      win.cancelAnimationFrame(handle);
-      for (const type of inputs) win.removeEventListener(type, stop);
-      this.stopHold = () => undefined;
-    };
-    for (const type of inputs) win.addEventListener(type, stop, { passive: true });
-    this.stopHold = stop;
-    const step = () => {
-      const dy = Math.round(left());
-      if (dy !== 0) win.scrollBy({ top: dy, behavior: 'instant' });
-      placed?.();
-      if (++frame > PLACE_FRAMES) stop();
-      else handle = win.requestAnimationFrame(step);
-    };
-    step();
-  }
-
-  /** Each section's heading top and section bottom, in viewport coordinates (S1 anchor). */
-  private sectionBoxes(zones: readonly DeckZone[]): SectionBox[] {
-    return zones.map((z) => {
-      const top = this.doc.getElementById(`zone-${z}`)?.getBoundingClientRect().top ?? 0;
-      const bottom = this.doc.getElementById(`section-${z}`)?.getBoundingClientRect().bottom ?? top;
-      return { top, bottom };
-    });
-  }
-
-  private readDevice(): string | null {
-    try {
-      return this.device?.getItem(DECK_VIEW_KEY) ?? null;
-    } catch {
-      return null;
-    }
-  }
-
-  /** OWN-038: arrow-key roving inside one section's grid or list (one Tab stop per section). */
-  protected onGridKey(e: KeyboardEvent, section: ZoneSection): void {
-    const list = e.currentTarget as HTMLElement;
-    const buttons = Array.from(list.querySelectorAll<HTMLElement>('[data-card]'));
-    const index = buttons.indexOf((e.target as HTMLElement).closest<HTMLElement>('[data-card]')!);
-    if (index < 0) return;
-    const top = buttons[0].offsetTop;
-    const cols = Math.max(1, buttons.filter((b) => b.offsetTop === top).length);
-    const next = gridMove(e.key, e.ctrlKey || e.metaKey, index, buttons.length, cols);
-    if (next === null) return;
-    e.preventDefault();
-    this.active.update((a) => ({ ...a, [section.zone]: next }));
-    buttons[next]?.focus();
-  }
-
-  protected onGridFocus(e: FocusEvent, section: ZoneSection): void {
-    const list = e.currentTarget as HTMLElement;
-    const buttons = Array.from(list.querySelectorAll<HTMLElement>('[data-card]'));
-    const i = buttons.indexOf((e.target as HTMLElement).closest<HTMLElement>('[data-card]')!);
-    if (i >= 0 && i !== this.active()[section.zone]) this.active.update((a) => ({ ...a, [section.zone]: i }));
-  }
-
-  /** OWN-038: select the card in the panel (desktop) or open the card dialog (below 64rem). */
-  protected press(card: OwnershipCard): void {
-    const id = cardId(card);
-    if (this.isDesktop()) {
-      const changed = this.selectedId() !== id || this.tab() !== 'card';
-      this.picked.set(id);
-      this.tab.set('card');
-      // H-468 (10): tell screen-reader users where the result went (the panel updates silently otherwise).
-      this.status.set(DETAIL_TEXT.showing(card.name));
-      this.panelBody()?.nativeElement.scrollTo?.({ top: 0 });
-      // Brief H-733 S6: the panel's card rises 4 px into place (no direction: any card can be picked).
-      if (changed)
-        afterNextRender(() => playEnter(this.panelBody()?.nativeElement.firstElementChild, { axis: 'y', shift: '4px' }), {
-          injector: this.injector,
-        });
-      return;
-    }
-    this.openCard(id);
-  }
-
-  // ---------------------------------------------------------------- panel tabs (OWN-111 (c))
-
-  protected selectTab(tab: PanelTab, focus = false): void {
-    // Brief H-733 S6: Card / Missing swap their content with a short fade (--dur-fast).
-    if (tab !== this.tab())
-      afterNextRender(() => playEnter(this.panelBody()?.nativeElement, { dur: '--dur-fast' }), { injector: this.injector });
-    this.tab.set(tab);
-    if (focus) afterNextRender(() => this.doc.getElementById(`deck-tab-${tab}`)?.focus(), { injector: this.injector });
-  }
-
-  protected onTabKey(e: KeyboardEvent): void {
-    const order: PanelTab[] = ['card', 'missing'];
-    const i = order.indexOf(this.tab());
-    let next: PanelTab | null = null;
-    if (e.key === 'ArrowRight') next = order[(i + 1) % 2];
-    else if (e.key === 'ArrowLeft') next = order[(i + 1) % 2];
-    else if (e.key === 'Home') next = 'card';
-    else if (e.key === 'End') next = 'missing';
-    if (next === null) return;
-    e.preventDefault();
-    this.selectTab(next, true);
-  }
-
   protected fullUrl(card: OwnershipCard): string | null {
     return fullArtUrl(card, this.loaded()?.catalog ?? null);
   }
@@ -1051,7 +666,7 @@ export class DeckDetail {
 
   // ---------------------------------------------------------------- card dialog (OWN-113)
 
-  private openCard(id: string, historyToken: string | null = null): void {
+  protected openCard(id: string, historyToken: string | null = null): void {
     const data: DeckCardDialogData = {
       cardId: id,
       historyToken,

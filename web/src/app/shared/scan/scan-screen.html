@@ -106,26 +106,35 @@
     <div class="slot">
       @if (ready()) {
         @if (strip(); as s) {
-          <!-- SPEC-020 0.7.0 SCAN-160 (H-1641, brief H-1640 §1): the strip and its Foil tab are one shape; the tab is out of
+          <!-- SPEC-020 0.7.0 SCAN-160 (H-1641, brief H-1640 §1): the strip and its tab are one shape; the tab is out of
                flow (the strip, the slot and the guide never move) and before the strip in the DOM (Tab order). -->
           <div class="strip-wrap">
-          @if (foilTab(); as ft) {
-            <!-- RJ Q65: the strip's fill, the shimmer on the outside edges only, "Foil" plain white; RJ Q66: no timer. -->
+          @if (tab(); as t) {
+            <!-- RJ Q65: the strip's fill, the shimmer on the outside edges only, "Foil" plain white; RJ Q66: no timer.
+                 SCAN-174 (H-1765; RJ: "add a promo control beside the foil one"): one tab, Foil left, Promo right. -->
             <div
               class="foil-tab"
+              [class.foil-tab--pair]="t.foil && t.promo"
+              [class.foil-tab--promo]="!t.foil"
               [class.strip--in]="entrance() === 1"
               [class.strip--in-again]="entrance() === 2"
               animate.leave="foil-tab--out"
             >
-              <mat-checkbox class="foil-check" [checked]="ft.checked" aria-describedby="scan-foil-desc" (change)="toggleFoil($event)">{{ words.foilTab }}</mat-checkbox>
-              <span class="visually-hidden" id="scan-foil-desc">{{ ft.describe }}</span>
+              @if (t.foil) {
+                <mat-checkbox class="foil-check" [checked]="s.foil" aria-describedby="scan-foil-desc" (change)="toggleMark('foil', $event)">{{ words.foilTab }}</mat-checkbox>
+                <span class="visually-hidden" id="scan-foil-desc">{{ words.foilDescribe(s.p.name, s.label) }}</span>
+              }
+              @if (t.promo) {
+                <mat-checkbox class="foil-check promo-check" [checked]="s.promo" aria-describedby="scan-promo-desc" (change)="toggleMark('promo', $event)">{{ words.promoTab }}</mat-checkbox>
+                <span class="visually-hidden" id="scan-promo-desc">{{ words.promoDescribe(s.p.name, s.label) }}</span>
+              }
             </div>
           }
           <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
           <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2" (animationend)="onStripAnimationEnd($event)">
             @for (a of [s]; track a.p.printingId) {
               <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
-                <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" [mark]="s.foil ? 'f' : null" decorative eager />
+                <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" [mark]="s.mark" decorative eager />
               </span>
             }
             <!-- SCAN-130: room for one more line under the code. -->
@@ -133,11 +142,18 @@
               <span class="strip-name">{{ s.p.name }}</span>
               <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
               <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
-              <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price, its name ends ", foil". -->
-              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '') + (s.foil ? words.foilSuffix : '')" [printingId]="s.p.printingId" [mark]="s.foil ? 'f' : null" />
+              <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price, its name ends ", foil"; promo changes no
+                   price (SCAN-176 (c)). -->
+              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" />
             </span>
             <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
-            <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+            <span class="not-right-box">
+              <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+              <!-- SCAN-181 (a) (H-1777; RJ: "Yes show label"): the button's name says it too. -->
+              @if (s.p.standIn) {
+                <span class="strip-stand-in" aria-hidden="true">{{ standInText }}</span>
+              }
+            </span>
             @if (bar(); as k) {
               @for (b of [k]; track b.key) {
                 <span class="drain" aria-hidden="true"></span>
@@ -223,20 +239,25 @@
     <div class="rows-wrap" id="scan-rows">
       @if (rows().length) {
         <ul class="rows" [attr.aria-label]="words.yourList">
-          <!-- SCAN-161 (a) (H-1641, RJ Q64): one row per printing and kind; a foil row has the FOIL chip on its art. -->
+          <!-- SCAN-161 (a) (H-1641, RJ Q64), SCAN-175 (c) (H-1765): one row per printing and kind; a marked row has one chip on
+               its art (its printing's own, else PROMO, else FOIL), and a mark the chip doesn't say follows its code. -->
           @for (row of rows(); track row.key; let i = $index) {
             <li class="row" [class.row--fresh]="freshRow() === row.key" [class.row--foil]="row.foil">
-              <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.controlName)" (click)="change(row)">
+              <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.changeName)" (click)="change(row)">
                 <span class="row-art" [class.row-art--wide]="row.p?.landscape">
-                  <app-card-art [name]="row.name" state="full" [fill]="1" [imageUrl]="row.p?.imageUrl ?? null" [landscape]="row.p?.landscape ?? null" [mark]="row.foil ? 'f' : null" compact decorative />
+                  <app-card-art [name]="row.name" state="full" [fill]="1" [imageUrl]="row.p?.imageUrl ?? null" [landscape]="row.p?.landscape ?? null" [variant]="row.mark && row.p?.variant" [recordTypes]="row.mark && row.p?.recordTypes" [mark]="row.mark" compact decorative />
                 </span>
                 <span class="row-text">
                   <span class="row-name">{{ row.name }}</span>
-                  <span class="row-code">{{ row.label }}</span>
+                  <span class="row-code">{{ row.label }}@if (row.word) { {{ row.word }}}</span>
+                  <!-- SCAN-181 (b) (H-1777). -->
+                  @if (row.p?.standIn) {
+                    <span class="row-stand-in">{{ standInText }}</span>
+                  }
                 </span>
               </button>
               <!-- SCAN-108 (b), (f) (H-1610): the row's printing's link chip, drawn as the third line of its text; next in the Tab order. -->
-              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label + (row.foil ? words.foilSuffix : '')" [printingId]="row.printingId" [mark]="row.foil ? 'f' : null" />
+              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label + words.markSuffix(row.mark)" [printingId]="row.printingId" [mark]="row.mark" />
               <button
                 type="button"
                 class="step fewer"

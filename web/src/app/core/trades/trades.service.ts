@@ -15,6 +15,7 @@ import type {
 import { awaitingCount, newTradeId } from '../../shared/trades/trades';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
+import { ListenerState } from '../friends/listener-state';
 import { SignInGate } from '../sync/sign-in-gate';
 import { SyncService } from '../sync/sync.service';
 
@@ -56,6 +57,7 @@ export function openTradesPerFriend(rows: readonly TradeRow[], me: string): Map<
  * - TRADE-110: while the gate is open and the user has a username, one listener on the open trades. It feeds `open`,
  *   the trades part of the Friends badge (`FriendsBadge.trades`, pending trades awaiting me) and
  *   `FriendsService.openTrades` (per friend). It stops on sign-out, on losing the username and when the gate closes.
+ * - H-1882: an empty answer from the local cache never counts as "no trades"; only the server's does (`ListenerState`).
  * - TRADE-103: when one of my trades leaves the open list as `accepted` (accepted by the friend, or on another device),
  *   one `syncNow()` runs if online with the gate open.
  * - TRADE-101 / TRADE-102: propose, counter and accept flush first and send nothing when that fails (`OFFLINE`,
@@ -71,10 +73,15 @@ export class TradesService {
 
   /** TRADE-110: my open trades, newest `updatedAt` first. */
   readonly open = signal<TradeRow[]>([]);
-  /** The listener has reported once (TRADE-110a waits for it). */
-  readonly loaded = signal(false);
-  /** The listener failed; `retry()` restarts it. */
-  readonly loadFailed = signal(false);
+  private readonly state = new ListenerState(this.sync.online);
+  /** The listener has something to show: rows, or the server's answer (TRADE-110a waits for it). */
+  readonly loaded = this.state.loaded.asReadonly();
+  /** H-1882: the server has answered; no open trades means "none" only then. */
+  readonly answered = this.state.answered.asReadonly();
+  /** The listener failed or the server didn't answer in time; `retry()` restarts it. */
+  readonly loadFailed = this.state.failed.asReadonly();
+  /** Try again is running. */
+  readonly retrying = this.state.retrying.asReadonly();
   /** The uid the listener runs for, or null (gate closed, no username, session not restored yet). */
   readonly me = computed(() => (this.gate.open() && !!this.sync.username() ? this.sync.uid() : null));
   /** TRADE-111 "Waiting for you". */
@@ -87,35 +94,44 @@ export class TradesService {
   private readonly acceptedHere = new Set<string>();
 
   constructor() {
+    // The uid the listener last started for: the same one again is Try again, another one starts from nothing.
+    let startedFor: string | null = null;
     effect((onCleanup) => {
       const uid = this.me();
       this.retries();
-      if (!uid) return this.clear();
+      const again = uid === startedFor;
+      startedFor = uid;
+      if (!again) this.clear();
+      if (!uid) return;
+      if (again) this.state.restart();
+      else this.state.start();
       let known: Set<string> | null = null;
       onCleanup(
-        this.listen((remote) => [
-          remote.watchOpen(
-            uid,
-            (rows) => {
-              this.open.set(rows);
-              this.loaded.set(true);
-              this.loadFailed.set(false);
-              this.badge.trades.set(awaitingCount(rows, uid));
-              this.friends.openTrades.set(openTradesPerFriend(rows, uid));
-              const ids = new Set(rows.map((r) => r.id));
-              if (known) for (const id of known) if (!ids.has(id)) void this.leftOpen(remote, id);
-              known = ids;
-            },
-            () => this.loadFailed.set(true),
-          ),
-        ]),
+        this.listen(
+          (remote) => [
+            remote.watchOpen(
+              uid,
+              (rows, fromServer) => {
+                if (!this.state.accept(rows.length, fromServer)) return;
+                this.open.set(rows);
+                this.badge.trades.set(awaitingCount(rows, uid));
+                this.friends.openTrades.set(openTradesPerFriend(rows, uid));
+                const ids = new Set(rows.map((r) => r.id));
+                if (known) for (const id of known) if (!ids.has(id)) void this.leftOpen(remote, id);
+                known = ids;
+              },
+              () => this.state.fail(),
+            ),
+          ],
+          () => this.state.fail(),
+        ),
       );
     });
   }
 
-  /** Restarts the listener after a failure. */
+  /** Restarts the listener after a failure; what already shows stays until it answers. */
   retry(): void {
-    this.loadFailed.set(false);
+    if (this.retrying()) return;
     this.retries.update((n) => n + 1);
   }
 
@@ -161,9 +177,12 @@ export class TradesService {
 
   // ---- H-834 (the trade screens) ----
 
-  /** TRADE-115: watches one trade (the trade screen); the returned function stops it. */
-  watch(tradeId: string, next: (row: TradeRow | null) => void, error: () => void): () => void {
-    return this.listen((remote) => [remote.watchTrade(tradeId, next, error)]);
+  /**
+   * TRADE-115: watches one trade (the trade screen); the returned function stops it. A `null` that isn't `fromServer`
+   * means only that the cache doesn't hold it (H-1882).
+   */
+  watch(tradeId: string, next: (row: TradeRow | null, fromServer: boolean) => void, error: () => void): () => void {
+    return this.listen((remote) => [remote.watchTrade(tradeId, next, error)], error);
   }
 
   /** TRADE-111 History: one page of 20 closed trades after `cursor` (null = the newest); null when the read failed. */
@@ -209,16 +228,13 @@ export class TradesService {
     return this.sync.tradesRemote().catch(() => null);
   }
 
-  /** Starts listeners once the adapters are there; the returned cleanup stops them (also if they start later). */
-  private listen(start: (remote: TradesRemote) => Unsubscribe[]): () => void {
+  /** Starts listeners once the adapters are there (`failed` when they can't load); the returned cleanup stops them (also if they start later). */
+  private listen(start: (remote: TradesRemote) => Unsubscribe[], failed: () => void): () => void {
     let stopped = false;
     let stops: Unsubscribe[] = [];
     void this.remote().then((remote) => {
       if (stopped) return;
-      if (!remote) {
-        this.loadFailed.set(true);
-        return;
-      }
+      if (!remote) return failed();
       stops = start(remote);
     });
     return () => {
@@ -230,7 +246,7 @@ export class TradesService {
 
   private clear(): void {
     this.open.set([]);
-    this.loaded.set(false);
+    this.state.stop();
     this.badge.trades.set(0);
     this.friends.openTrades.set(new Map());
   }

@@ -45,6 +45,7 @@ import {
   type StoredCollection,
   type UserDeck,
 } from '../../core/decks';
+import { tagTargets } from '../../core/decks/tag-targets';
 import { DECK_SAVE_TEXT, NEW_DECK_ID } from '../../core/import/deck-import';
 import type { LegalityData } from '../../core/legality/types';
 import { AppStores } from '../../core/storage/app-stores';
@@ -577,7 +578,7 @@ export class DeckEditor {
     if (cur.tags && next.updatedAt === cur.tags.updatedAt && JSON.stringify(next) === JSON.stringify(cur.tags)) return;
     let ownedTargets = cur.ownedTargets;
     if (ownedTargets && cur.catalog) ownedTargets = ownedTargetsOf(ownershipInput(cur.collection, next, cur.catalog));
-    this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next }) });
+    this.loaded.set({ ...cur, tags: next, ownedTargets, ownedForDecks: ownedForDecksOf({ collection: cur.collection, tags: next, catalog: cur.catalog }) });
   }
 
   /** H-1776: swaps the catalog only; the draft, the search, the scroll and open dialogs stay as they are. */
@@ -586,7 +587,8 @@ export class DeckEditor {
     const cur = this.loaded();
     if (!cur || c?.status !== 'ok' || c.catalog === cur.catalog || this.destroyed) return;
     const ownedTargets = cur.ownedTargets && ownedTargetsOf(ownershipInput(cur.collection, cur.tags, c.catalog));
-    this.loaded.set({ ...cur, catalog: c.catalog, ownedTargets });
+    const ownedForDecks = ownedForDecksOf({ collection: cur.collection, tags: cur.tags ?? EMPTY_TAGS, catalog: c.catalog });
+    this.loaded.set({ ...cur, catalog: c.catalog, ownedTargets, ownedForDecks });
     this.settleGuide();
     void this.refreshTags(); // one that was reading meanwhile gave way to this
   }
@@ -666,7 +668,7 @@ export class DeckEditor {
       collection: collectionUnreadable ? null : collection,
       readable: !collectionUnreadable,
       pool,
-      ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS }),
+      ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS, catalog }),
       tags: collectionUnreadable ? null : tags,
       ownedTargets,
     });
@@ -1135,9 +1137,9 @@ function ownershipInput(collection: StoredCollection | null, tags: StoredTags | 
   };
 }
 
-/** SEARCH-036 (e): owned printings (count >= 1) and unassigned copies; dormant assignments are no entry. */
+/** SEARCH-036 (e): owned printings (count >= 1), under any of their ids (CARD-088), and unassigned copies; dormant assignments are no entry. */
 const ownedTargetsOf = (input: DeckOwnershipInput) => (k: string) =>
-  input.collection.cards[k] ? cachedDeckOwnership(input, k).entries.map((e) => e.entryId) : [];
+  input.collection.cards[k] ? cachedDeckOwnership(input, k).entries.flatMap((e) => tagTargets(input, k, e.printingId)) : [];
 
 function saveError(err: unknown): string {
   if (err instanceof DeckStoreError) {

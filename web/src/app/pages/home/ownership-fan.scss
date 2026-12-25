@@ -189,8 +189,16 @@
     position: static;
   }
 
+  /* H-1841: with large text the fan stops growing where three cards and their chips still fit the screen (it is a picture
+     with a text alternative). At normal text size the rem values win from 340 px up. */
   .fan {
-    --card-w: 7rem;
+    --card-w: min(7rem, 33vw);
+  }
+
+  .fan-chip {
+    --font-size-xs: min(0.75rem, 3.75vw);
+    --space-1: min(0.25rem, 1.25vw);
+    --space-2: min(0.5rem, 2.5vw);
   }
 
   /* H-1748: from the card's right edge, so a wide system font grows into the fan and never past a 320 px page. */

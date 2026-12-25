@@ -1174,6 +1174,54 @@ describe('ImportDialog scan review with foil rows (SPEC-003 0.39 IMP-084 (c), (d
   });
 });
 
+describe('ImportDialog scan review with four kinds of rows (SPEC-003 IMP-084 (c), (d), SPEC-020 AC 209, SCAN-175 (c), SCAN-176 (b); H-1765)', () => {
+  const catalog = makeCatalog(['Wielder of Water']);
+  const w = Object.values(catalog.printings)[0];
+  const kinds = [{}, { foil: true as const }, { promo: true as const }, { foil: true as const, promo: true as const }];
+  const list = kinds.map((k) => ({ printingId: w.printingId, cardKey: w.cardKey, count: 1, ...k }));
+  const base = { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1 };
+  function open(rows: object[], commit: ImportCommitter['commit'] = vi.fn()) {
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(list, catalog), rows } } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return f;
+  }
+  const items = (f: Fixture) => Array.from(el(f).querySelectorAll('.scanned-row'));
+  const words = (r: Element) => r.querySelector('.scanned-code')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('AC 209 / IMP-084 (d): four rows named ending nothing, ", foil", ", promo" and ", promo foil", with the chip and the word as in the scan list', async () => {
+    const f = open([base, { ...base, foil: true }, { ...base, promo: true }, { ...base, foil: true, promo: true, word: 'Foil' }]);
+    await settle(f);
+    expect(items(f).map((r) => r.getAttribute('aria-label'))).toEqual(['', ', foil', ', promo', ', promo foil'].map((end) => `Wielder of Water, OGN-055/298, 1 copy${end}`));
+    expect(items(f).map((r) => r.querySelector('.foil-chip')?.textContent?.trim() ?? null)).toEqual([null, 'FOIL', 'PROMO', 'PROMO']);
+    expect(words(items(f)[3])).toMatch(/^OGN-055\/298 Foil ?PROMO$/);
+  });
+
+  it('SCAN-175 (c) / IMP-084 (d): under a chip of the printing\'s own (AA) the word says every mark and no mark chip shows', async () => {
+    const aa = { ...base, label: 'OGN-030a/298 Alt Art' };
+    const f = open([{ ...aa, foil: true, word: 'Foil' }, { ...aa, promo: true, word: 'Promo' }, { ...aa, foil: true, promo: true, word: 'Promo foil' }]);
+    await settle(f);
+    expect(items(f).map(words)).toEqual(['Foil', 'Promo', 'Promo foil'].map((x) => `OGN-030a/298 Alt Art ${x}`));
+    expect(el(f).querySelector('.scanned-row .foil-chip')).toBeNull();
+  });
+
+  it('AC 209 / IMP-084 (c): Add cards writes byPrinting x4 and marks f 1, p 1, fp 1', async () => {
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const f = open([base], commit);
+    await settle(f);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    const [prepared] = commit.mock.calls[0];
+    expect(prepared.status === 'ok' && prepared.resolved.cards[w.cardKey]).toEqual({ quantity: 4, byPrinting: { [w.printingId]: 4 }, marks: { [w.printingId]: { f: 1, p: 1, fp: 1 } } });
+  });
+});
+
 describe('SPEC-003 0.39 IMP-083 (m8): the review step for a scan shows the foil word; a text import\'s review still does not ((j); H-1652)', () => {
   const button = (f: Fixture, label: string) => Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label)!;
 

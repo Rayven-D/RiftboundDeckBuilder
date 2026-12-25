@@ -1,11 +1,12 @@
 // SPEC-018 Friends and Visibility 0.2, sections E and F (H-860): `getFriendView` on the emulators.
 // FRND-050…057, FRND-060…066; ACs 9, 10, 11, 12, 16, 17 and 19. Every case checks the serialized response, so a hidden
 // deck, folder or card is shown never to leave the server (FRND-063).
-import { Timestamp } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { DocumentReference, Timestamp } from 'firebase-admin/firestore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
 import type { FriendView } from '../../shared/friend-view';
 import type { ClaimUsernameReply } from '../../shared/username';
+import { readFriendView } from '../src/friend-view';
 import { adminDb, call, clearEmulators, seedAccount, signUp } from './emulator';
 
 interface User {
@@ -267,6 +268,76 @@ describe('FRND-050…057 / FRND-062 what a friend sees', () => {
     const v = (await view(a, b.uid)).body.result!;
     expect(v.decks.map((d) => d.id)).toContain(JINX);
     expect(await snapshot()).toBe(before);
+  });
+});
+
+describe('FRND-084 the displayed cards in the view (H-1892)', () => {
+  const GUST = { cardKey: 'gust', printingId: 'OGN-020' };
+  const ARC = { cardKey: 'ion arc', printingId: 'OGN-012' };
+  const RAY = { cardKey: 'hextech ray', printingId: 'OGN-030a' };
+  const KEN = { cardKey: 'kennen', printingId: 'OGN-100' };
+  const pick = (uid: string, data: Record<string, unknown>) =>
+    db().collection('users').doc(uid).collection('profile').doc('cards').set({ ...meta, ...data });
+
+  it('FRND-084 (b) / AC 45 the picks in order; a hidden card and one held only by a hidden deck are dropped without a trace', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid);
+    await pick(b.uid, { cards: [GUST, ARC, RAY] });
+    expect((await view(a, b.uid)).body.result!.profileCards).toEqual([GUST, ARC, RAY]);
+    // Hiding Jinx Aggro takes both Hextech Ray copies with it; one Ion Arc is left in Card Inbox.
+    await seedB(b.uid, { cards: ['gust'], decks: [JINX] });
+    const v = (await view(a, b.uid)).body.result!;
+    expect(v.profileCards).toEqual([ARC]);
+    expect(v.partial).toBe(false);
+    // Hextech Ray itself isn't hidden: B's wishlist still names it, but no longer in the printing that was picked.
+    expect(JSON.stringify(v)).not.toMatch(/gust|OGN-020|OGN-030a/i);
+    await seedB(b.uid);
+    expect((await view(a, b.uid)).body.result!.profileCards).toEqual([GUST, ARC, RAY]);
+  });
+
+  it('AC 45 a document holding a card B does not own, a repeat, a u entry, a broken one and four good ones: the first three that pass', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid);
+    await pick(b.uid, {
+      cards: [{ cardKey: 'teemo', printingId: 'OGN-099' }, GUST, GUST, { cardKey: 'gust', printingId: 'u' }, 'text', KEN, { ...ARC, note: 'secret' }, RAY],
+    });
+    const v = (await view(a, b.uid)).body.result!;
+    expect(v.profileCards).toEqual([GUST, KEN, ARC]);
+    expect(JSON.stringify(v)).not.toMatch(/teemo|secret/);
+  });
+
+  it('FRND-084 (c) / AC 45 schemaVersion 2, or cards that are not a list: no profileCards, the rest is whole and not partial', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid);
+    for (const data of [{ schemaVersion: 2, cards: [GUST] }, { cards: 'gust' }, {}]) {
+      await pick(b.uid, data);
+      const v = (await view(a, b.uid)).body.result!;
+      expect(v).not.toHaveProperty('profileCards');
+      expect(v.partial).toBe(false);
+      expect(v.decks).toHaveLength(2);
+    }
+  });
+
+  it('FRND-084 (c) the read of the displayed cards fails: the view still comes, without them and not partial', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid);
+    await pick(b.uid, { cards: [GUST] });
+    const get = DocumentReference.prototype.get;
+    let failed = 0;
+    const spy = vi.spyOn(DocumentReference.prototype, 'get').mockImplementation(function (this: DocumentReference) {
+      if (!this.path.endsWith('/profile/cards')) return get.call(this);
+      failed++;
+      return Promise.reject(new Error('read failed'));
+    });
+    try {
+      const v = await readFriendView(a.uid, b.uid, db());
+      expect(failed).toBe(1);
+      expect(v).not.toHaveProperty('profileCards');
+      expect(v.partial).toBe(false);
+      expect(v.decks).toHaveLength(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

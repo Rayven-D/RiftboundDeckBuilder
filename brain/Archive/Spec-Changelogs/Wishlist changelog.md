@@ -9,6 +9,9 @@ superseded_by: "[[Wishlist]]"
 
 Moved out of [[Wishlist]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
+## Moved 2026-12-25 (with 0.3.4)
+- 0.3.1 (H-1774, 2026-12-25; *default, proposed*): WISH-012 the select shows a specific entry's own printing also when it is no longer offered.
+
 ## Moved 2026-12-25 (with 0.3.3)
 - 0.3.0 (H-1510, 2026-12-14; behaviour change; RJ, chat, 2026-12-14, verbatim, [[ADR-0016 TCGplayer Prices via TCGCSV]] W7, W10, W11): WISH-004 (a) the "Wishlist total" chip; WISH-033 (i) the price link chip in the card details; WISH-007 and Out of scope allow prices as those chips only; AC 34; Open question 26. RJ's words give the details price and the grand total; the rest *default, proposed*. Pins SPEC-001 0.8.0, SPEC-003 0.34, SPEC-005 0.48, SPEC-007 0.45, SPEC-010 0.39, SPEC-015 0.9, SPEC-021 0.1. Builder: H-1513.
 

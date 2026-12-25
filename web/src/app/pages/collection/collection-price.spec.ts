@@ -484,8 +484,11 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     await settle(h);
     await range1to5(h);
     q('app-card-filters-sheet .show').click();
-    await settle(h);
-    expect(order(h)).toEqual([FOIL, ALT]);
+    // H-1825: applied once the sheet's history entry is gone.
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(order(h)).toEqual([FOIL, ALT]);
+    });
     expect(filterChips(h)).toEqual(['Remove filter: Price: $1.00 to $5.00']);
   });
 
@@ -496,8 +499,10 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     Array.from(document.querySelectorAll<HTMLButtonElement>('app-card-filters-sheet .footer button'))[0].click();
     await settle(h);
     q('app-card-filters-sheet .show').click();
-    await settle(h);
-    expect(order(h)).toEqual(SET_ORDER);
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(order(h)).toEqual(SET_ORDER);
+    });
     expect(url()).toBe('/collection');
   });
 });

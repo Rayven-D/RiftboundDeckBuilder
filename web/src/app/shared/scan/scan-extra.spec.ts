@@ -19,7 +19,7 @@ import {
   answerRun,
   answeredRun,
   changePrinting,
-  moveFoil,
+  moveMark,
   moveInRun,
   printingListed,
   removeRow,
@@ -527,7 +527,7 @@ describe('SPEC-020 0.8.0 the dialog: what it does to the list (SCAN-172)', () =>
 
   it('AC 195 / SCAN-172 (c) Undo after − twice, or after one copy was ticked foil: never below what the row had before the Add', () => {
     expect(undone([row(4)], run, 3, (l) => stepDown(stepDown(l, U), U))).toEqual([row(1)]);
-    expect(undone([row(4)], run, 3, (l) => moveFoil(l, p.printingId, true) as ScanList)).toEqual([row(1, true), row(1)]);
+    expect(undone([row(4)], run, 3, (l) => moveMark(l, p.printingId, 'foil') as ScanList)).toEqual([row(1, true), row(1)]);
   });
 
   it('SCAN-172 (c) Undo after +: the copy the user added stays', () => {

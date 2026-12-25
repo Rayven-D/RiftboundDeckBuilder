@@ -55,8 +55,8 @@ export class CardData {
   /** The source the catalog last resolved to (pages read that one); `snapshot` until anything else is known. */
   private known: CatalogSource = 'snapshot';
   private checkSeq = 0;
-  /** H-1826: a page got the catalog without the stand-ins' side, because nobody was signed in. */
-  private withoutStandIns = false;
+  /** H-1826, H-1828: the catalog pages first got while the gate wasn't open; null = none since it opened, or a new list came. */
+  private beforeSignIn: Promise<CatalogResult> | null = null;
 
   /**
    * H-679: emits when the catalog source changed (the stored collection's test marker appeared, changed or went: a
@@ -94,14 +94,18 @@ export class CardData {
    * AC 12). An error when the chunk fails to load or the snapshot holds no cards. For a signed-in user it holds the
    * stand-ins of the list this browser has (SPEC-001 CARD-080, H-1764); with no list it is the snapshot catalog itself.
    */
-  async loadSnapshotCatalog(): Promise<CatalogResult> {
+  loadSnapshotCatalog(): Promise<CatalogResult> {
+    const result = this.joinedCatalog();
+    if (this.gate.state() !== 'open') this.beforeSignIn ??= result;
+    return result;
+  }
+
+  private async joinedCatalog(): Promise<CatalogResult> {
     this.snapshotCatalog ??= this.readSnapshot().catch((): CatalogResult => {
       this.snapshotFailed = true;
       return { status: 'error' };
     });
-    const signedOut = this.gate.state() === 'signed-out';
-    if (signedOut) this.withoutStandIns = true;
-    const loading = signedOut ? null : this.loadStandIns();
+    const loading = this.gate.state() === 'signed-out' ? null : this.loadStandIns();
     const result = await this.snapshotCatalog;
     const standIns = await loading;
     if (result.status !== 'ok' || !standIns) return result;
@@ -110,15 +114,17 @@ export class CardData {
   }
 
   /**
-   * H-1826: the user signed in on a page that already has the catalog. Joins the list this browser holds and tells the
-   * pages if that changed anything; joining also asks for a list that is due (PRICE-145), whose arrival tells them itself.
+   * H-1826, H-1828: the user signed in, or signed in again, on a page that already has the catalog. Joins the list this
+   * browser holds and tells the pages if that changed anything; joining also asks for a list that is due (PRICE-145),
+   * whose arrival tells them itself.
    */
   private async signedIn(): Promise<void> {
-    if (!this.withoutStandIns) return;
-    this.withoutStandIns = false;
-    const before = await this.snapshotCatalog;
+    const first = this.beforeSignIn;
+    if (!first) return;
+    this.beforeSignIn = null;
+    const before = await first;
     const now = await this.loadSnapshotCatalog();
-    if (before?.status === 'ok' && now.status === 'ok' && now.catalog !== before.catalog && this.known === 'snapshot') this.sourceChanged.next();
+    if (before.status === 'ok' && now.status === 'ok' && now.catalog !== before.catalog && this.known === 'snapshot') this.sourceChanged.next();
   }
 
   /** Null when the chunk fails to load: Riot printings only, no error (CARD-092); the next load tries again. */
@@ -128,7 +134,9 @@ export class CardData {
         const standIns = this.injector.get(m.CatalogStandIns);
         // A newer list gave other printings: pages showing the snapshot catalog read it again.
         standIns.changed.subscribe(() => {
-          if (this.known === 'snapshot') this.sourceChanged.next();
+          if (this.known !== 'snapshot') return;
+          this.beforeSignIn = null;
+          this.sourceChanged.next();
         });
         return standIns;
       })
@@ -150,6 +158,7 @@ export class CardData {
   reload(): Promise<CatalogResult> {
     this.catalog = null;
     this.snapshotCatalog = null;
+    this.beforeSignIn = null;
     this.snapshotFailed = false;
     return this.loadCatalog();
   }
@@ -165,6 +174,7 @@ export class CardData {
     this.known = source;
     if (this.snapshotFailed) {
       this.snapshotCatalog = null;
+      this.beforeSignIn = null;
       this.snapshotFailed = false;
     }
     this.sourceChanged.next();

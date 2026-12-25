@@ -161,6 +161,53 @@ test('H-1748: Home at 320 px fits with a wide system font (DejaVu Sans, or Verda
   }
 });
 
+test('H-1841 / SYNC-191 (f) / SPEC-010 AC 141: signed out with text at 200 % at 390, 360 and 320 Home has no sideways scroll and the whole fan is on screen, both themes', async ({ page }) => {
+  for (const scheme of ['light', 'dark'] as const)
+    for (const width of [390, 360, 320]) {
+      await openSignedOut(page, { width, height: 844 }, scheme);
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await expect(page.locator('app-ownership-fan .fan-chip')).toHaveCount(3);
+      const m = await page.evaluate(() => {
+        const room = document.documentElement.clientWidth;
+        const x = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return { left: Math.round(r.left), right: Math.round(r.right) };
+        };
+        return {
+          extra: document.documentElement.scrollWidth - room,
+          room,
+          wide: [...document.querySelectorAll('main *, footer *')].filter((e) => x(e).right > room).map((e) => `${e.tagName} ${e.className} ${x(e).right}`).slice(0, 8),
+          stepsCut: [...document.querySelectorAll('.step')].filter((e) => e.scrollWidth > e.clientWidth).length,
+          fan: [...document.querySelectorAll('app-ownership-fan .fan-art, app-ownership-fan .fan-chip')].map(x),
+        };
+      });
+      console.log(`H-1841 ${width} ${scheme}`, JSON.stringify(m));
+      await shot(page, `h1841-200-${width}-${scheme}`);
+      expect(m.extra, `sideways scroll at ${width}: ${m.wide.join(' | ')}`).toBeLessThanOrEqual(0);
+      expect(m.stepsCut).toBe(0);
+      for (const b of m.fan) {
+        expect(b.left).toBeGreaterThanOrEqual(0);
+        expect(b.right).toBeLessThanOrEqual(m.room);
+      }
+    }
+});
+
+test('H-1841: at normal text size Home is as it was at 390 and 360: fan cards 112 px wide, chip text 12 px, the step titles beside their icons', async ({ page }) => {
+  for (const width of [390, 360]) {
+    await openSignedOut(page, { width, height: 844 });
+    const fan = page.locator('app-ownership-fan');
+    expect(await fan.locator('.fan-card').evaluateAll((els) => els.map((e) => (e as HTMLElement).offsetWidth))).toEqual([112, 112, 112]);
+    expect(await fan.locator('.fan-chip').evaluateAll((els) => els.map((e) => getComputedStyle(e).fontSize))).toEqual(['12px', '12px', '12px']);
+    const beside = await page.locator('.step').evaluateAll((els) =>
+      els.map((e) => {
+        const [icon, title] = ['.step-icon', '.step-title'].map((q) => e.querySelector(q)!.getBoundingClientRect());
+        return title.left - icon.right === 16 && title.top > icon.top && title.bottom < icon.bottom;
+      }),
+    );
+    expect(beside).toEqual([true, true, true]);
+  }
+});
+
 test('HOME-072 / AC 12: with slow scripts the panels keep their size from the first frame and nothing below them moves (CLS 0 on Home)', async ({ page }) => {
   await blockFirebase(page.context());
   await page.setViewportSize(DESKTOP);

@@ -27,6 +27,7 @@ import {
   olderFirst,
   sameChoice,
 } from '../../shared/storage/wishlist-entries';
+export { wishlistLeftSentence } from '../../shared/storage/wishlist-entries';
 import { printingCode, variantLabel } from '../../shared/collection/collection-view';
 import { printingOf, sameAsId } from '../decks/printing-of';
 import { canonicalJson } from '../../shared/sync/sync-log';
@@ -520,7 +521,7 @@ export function applyArrivals(
     for (const ck of takeOrder(catalog, k, arrived.keys())) {
       if (take >= any.want) break;
       const avail = arrived.get(ck) ?? 0;
-      if (avail < 1 || (linked && excludingTags(tags, k, ck).length > 0)) continue;
+      if (avail < 1 || (linked && excludingTags({ tags, collection: after, catalog }, k, ck).length > 0)) continue;
       const t = Math.min(avail, any.want - take);
       arrived.set(ck, avail - t);
       take += t;
@@ -532,14 +533,6 @@ export function applyArrivals(
     .map((e) => (updated.has(e.id) ? updated.get(e.id)! : e))
     .filter((e): e is WishlistEntry => e !== null);
   return { wishlist: { ...wishlist, updatedAt: now, entries }, result };
-}
-
-/** WISH-074: the sentence added to the import's commit notice when e ≥ 1 entries left ('' when none). */
-export function wishlistLeftSentence(removedCount: number): string {
-  if (removedCount < 1) return '';
-  return removedCount === 1
-    ? ' 1 card removed: you have it now.'
-    : ` ${removedCount.toLocaleString('en-US')} cards removed: you have them now.`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

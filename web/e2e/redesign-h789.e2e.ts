@@ -335,11 +335,17 @@ test('R-32 SYNC-150 (g) v0.25 / SPEC-010 AC 100: the phone account tab shows the
       const avatar = tab.querySelector<HTMLElement>('.avatar--tab')!.getBoundingClientRect();
       const ls = getComputedStyle(label);
       const os = getComputedStyle(other);
+      // The text's own box, not the label's: that one has room below for the tail of a "g" (H-1893).
+      const textBottom = (e: Element) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect().bottom;
+      };
       return {
         aria: tab.getAttribute('aria-label'),
         label: label.textContent!.trim(),
         avatar: [Math.round(avatar.width), Math.round(avatar.height)],
-        baseline: Math.round(label.getBoundingClientRect().bottom - other.getBoundingClientRect().bottom),
+        baseline: Math.round(textBottom(label) - textBottom(other)),
         style: [ls.fontSize, ls.fontWeight] .join(' ') === [os.fontSize, os.fontWeight].join(' '),
         overflow: ls.textOverflow,
         cut: label.scrollWidth > label.clientWidth,

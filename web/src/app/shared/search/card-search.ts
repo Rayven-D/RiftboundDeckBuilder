@@ -84,8 +84,8 @@ export interface CardSearchQuery extends CardFilters {
 export interface SearchItem {
   /** `cardKey` (card-level) or the entry id (Collection). */
   readonly id: string;
-  /** Collection: the entry's stored tag target (SEARCH-036 (d)), when not `id`. */
-  readonly tagTarget?: string;
+  /** Collection: the stored tag targets whose tags the entry carries (SEARCH-036 (d), CARD-088), when not only `id`. */
+  readonly tagTargets?: readonly string[];
   readonly card: PlayableCard;
   /**
    * Card-level: every printing of the card (a printing-level filter matches when any does, SEARCH-002). Entry: the
@@ -101,15 +101,17 @@ export interface CardSearchInput {
   /** The base set (SEARCH-002, SEARCH-037, SEARCH-061). */
   readonly items: readonly SearchItem[];
   readonly sets: readonly CardSet[];
-  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). */
-  readonly ownedQuantity?: (cardKey: string) => number;
+  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). A friend's
+   *  wishlist answers per entry (`itemId`, SPEC-018 FRND-058 (e)). */
+  readonly ownedQuantity?: (cardKey: string, itemId: string) => number;
   /** SPEC-002 `banStatus` for today in the host's format; null = ban data not loaded (group hidden, SEARCH-033). */
   readonly banStatus: ((cardKey: string) => BanState) | null;
   /** SEARCH-036: the account's SPEC-007 tags and assignments; null or missing = not loaded (Your tags hidden). */
   readonly tags?: StoredTags | null;
   /**
    * SEARCH-036 (e), deck editor: the card's owned tag targets (`p:<printingId>` with count >= 1, `u:<cardKey>` with
-   * unassigned copies; dormant assignments are not targets). The Collection host needs none: an entry's id is its target.
+   * unassigned copies, and the other ids of those printings, CARD-088; dormant assignments are not targets). The Collection
+   * host needs none: its items carry their targets.
    */
   readonly ownedTargets?: (cardKey: string) => readonly string[];
 }
@@ -374,7 +376,7 @@ function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly s
   const owned = input.ownedTargets;
   const targets =
     input.host === 'collection'
-      ? (i: SearchItem): readonly string[] => [i.tagTarget ?? i.id]
+      ? (i: SearchItem): readonly string[] => i.tagTargets ?? [i.id]
       : owned
         ? (i: SearchItem) => owned(i.card.cardKey)
         : null;
@@ -437,7 +439,7 @@ function choiceGroup(input: CardSearchInput, id: ChoiceGroupId): FilterGroup | n
   }
   const qty = input.ownedQuantity;
   if (!qty) return null;
-  const owned = input.items.filter((i) => qty(i.card.cardKey) >= 1).length;
+  const owned = input.items.filter((i) => qty(i.card.cardKey, i.id) >= 1).length;
   return {
     id,
     label: GROUP_LABEL.owned,
@@ -602,7 +604,7 @@ export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[
     if (g.id === 'owned') {
       const qty = input.ownedQuantity;
       if (!qty || q.owned === 'all') continue;
-      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey) >= 1 : (i) => qty(i.card.cardKey) < 1);
+      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey, i.id) >= 1 : (i) => qty(i.card.cardKey, i.id) < 1);
       continue;
     }
     const valid = new Set(shownOptions(g, q).map((o) => o.value));

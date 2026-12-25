@@ -254,7 +254,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
 
   // Friends (SPEC-018).
   await a.getByRole('link', { name: 'Friends' }).first().click();
-  await a.getByRole('button', { name: 'Add friend' }).click();
+  await a.getByRole('button', { name: 'Add friend' }).first().click();
   await a.getByRole('dialog').getByLabel('Username').fill(B.name);
   await a.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
   await expect(a.getByRole('dialog')).toBeHidden();
@@ -282,14 +282,18 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   // shows A's data once the session restores.
   await b.goto(`/friends/${uidA}/wishlist`);
   // H-904 / H-910: the tile's Trade link is named "Trade: offer …" (its visible word first) and its icon sits on the label,
-  // at 1440 and 390; the same in the details panel.
-  const tradeLink = b.getByRole('link', { name: `Trade: offer ${WISHED.name}`, exact: true }); // F12 (H-1423): no "to <friend>"
+  // at 1440 and 390; the same in the details: the side panel at 1440, the sheet at 390 (FRND-071 (h)).
+  const tradeLink = b.locator('.wish-cell').getByRole('link', { name: `Trade: offer ${WISHED.name}`, exact: true }); // F12 (H-1423): no "to <friend>"
   for (const width of [1440, 390]) {
     await b.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await expect(tradeLink).toHaveText('Trade');
     await expectIconsAligned([['wishlist tile Trade', tradeLink]]);
     await b.locator('.wish-cell app-wishlist-tile button').first().click();
-    await expectIconsAligned([['wishlist panel Trade', b.getByRole('dialog').getByRole('link', { name: /^Trade: offer/ })]]);
+    await expectIconsAligned([['wishlist details Trade', b.locator('app-friend-wish-details').getByRole('link', { name: /^Trade: offer/ })]]);
+    if (width === 1440) {
+      await expect(b.getByRole('dialog')).toHaveCount(0);
+      continue;
+    }
     await b.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(b.getByRole('dialog')).toBeHidden();
   }
@@ -335,8 +339,8 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(notice(b)).toContainText(`Trade sent to ${A.name}.`);
-  // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's row shows "Trade waiting for you" linking to the trade;
-  // at 1440 an outlined chip after the name, at 390 the row's muted second line (no border) under the name.
+  // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's tile shows "Trade waiting for you" linking to the trade,
+  // on its own line under the name: at 1440 an outlined chip, at 390 muted text with no border.
   const tradeId = (await (await fetch(`${FIRESTORE}:runQuery`, {
     method: 'POST',
     headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
@@ -363,13 +367,12 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     });
     if (width === 1440) {
       expect(look.border).toBe('1px'); // outlined
-      expect(chipBox.y).toBeLessThan(nameBox.y + nameBox.height); // same line as the name
-      expect(chipBox.x).toBeGreaterThan(nameBox.x + nameBox.width - 1);
     } else {
       expect(look.border).toBe('0px');
-      expect(look.color).toBe(look.mutedRgb); // muted second line
-      expect(chipBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
+      expect(look.color).toBe(look.mutedRgb);
+      expect(chipBox.height).toBeGreaterThanOrEqual(44);
     }
+    expect(chipBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
     await shot(a, `h1125-chip-${width}`);
   }
   await a.setViewportSize({ width: 1440, height: 900 });
@@ -423,9 +426,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     // Friends page: Add friend (icon only on a phone), Copy, the row's Trade; the Friends | Trades track.
     await spa(a, '/friends');
     await expectIconsAligned([
-      ['Add friend', a.getByRole('button', { name: 'Add friend' })],
+      ['Add friend', a.getByRole('button', { name: 'Add friend' }).first()],
       ['Copy', a.locator('.your-name .copy')],
-      ['row Trade', a.locator('[data-list="friends"] li a.trade')],
+      ['tile Trade', a.locator('[data-list="friends"] li a.trade')],
     ]);
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(a, theme);
@@ -434,16 +437,20 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
       await shot(a, `h909-friends-${width}-${theme}`);
     }
     // A friend's Collection: Trade with, the sub-nav track, Ask for this card in the card dialog.
-    await a.locator('[data-list="friends"] li').getByRole('link', { name: 'View' }).click();
+    // FRND-075 (d) / AC 40: a tap on the pictures opens the friend, as anywhere on the tile but its controls.
+    await expect(a.locator('[data-list="friends"] li').getByRole('link', { name: `View ${B.name}`, exact: true })).toHaveCount(1);
+    await a.locator('[data-list="friends"] li').first().click({ position: { x: 40, y: 40 } });
+    await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/collection$`));
     if (wide) await expectIconsAligned([[`Trade with ${B.name}`, a.getByRole('link', { name: `Trade with ${B.name}` })]]);
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(a, theme);
-      await expectActiveSegmentEdge(a, a.locator('.friend-tab.active'), a.locator('.friend-tabs'));
+      await expectActiveSegmentEdge(a, a.locator('.tab-link.active'), a.locator('.tab-links'));
       await shot(a, `h909-friend-subnav-${width}-${theme}`);
     }
     await setTheme(a, 'light');
     await a.getByRole('searchbox', { name: 'Search', exact: true }).fill(ASKED.name); // a card with a sendable copy
-    await a.locator('app-collection-tile button').first().click();
+    // By name: the search waits a moment after typing, so until then the first tile is another card.
+    await a.locator('app-collection-tile').getByRole('button', { name: new RegExp(`^${ASKED.name}(?!\\d)`) }).first().click();
     await a.getByRole('dialog').getByRole('button', { name: new RegExp(`Show ${ASKED.copy}`) }).click(); // the printing that isn't in a locked deck
     const ask = a.getByRole('dialog').getByRole('link', { name: /^Ask for this card, / });
     await expect(ask).toHaveText('Ask for this card'); // H-903 / F11 (H-1423): the visible text; the name starts with it
@@ -451,10 +458,11 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
     await a.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
     await expect(a.getByRole('dialog')).toBeHidden();
     // H-919: the friend's deck page has no sub-nav; the deck title is high on the page.
-    await a.locator('.friend-tab', { hasText: 'Decks' }).click();
+    await a.locator('.tab-link', { hasText: 'Decks' }).click();
     await a.locator('app-deck-tile a').first().click();
-    await expect(a.locator('.friend-tabs')).toHaveCount(0);
-    await expect(a.getByRole('heading', { level: 1 })).toContainText(B.name);
+    await expect(a.locator('.tab-links')).toHaveCount(0);
+    await expect(a.getByRole('heading', { level: 1 })).toHaveCount(1); // FRND-073 (a): the deck's name, no friend header
+    await expect(a.getByRole('link', { name: `Back to ${B.name}'s decks` })).toBeVisible();
     await expect(a.getByRole('link', { name: `Trade with ${B.name}` })).toBeAttached();
     const title = (await a.locator('.deck-name').boundingBox())!;
     if (wide) expect(title.y).toBeLessThanOrEqual(300);
@@ -483,7 +491,9 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   // A: the trade waits for A (TRADE-110 / 111) → Review → Counter (TRADE-019: A becomes the proposer).
   await a.getByRole('link', { name: 'Friends' }).first().click();
   await a.locator('.friends-tab', { hasText: 'Trades' }).click();
-  await a.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ }).click();
+  // TRADE-111a (d) / AC 36: a tap anywhere on the tile opens the trade.
+  await expect(a.locator('[data-list="trades-you"]').getByRole('link', { name: /^Review/ })).toHaveCount(1);
+  await a.locator('[data-list="trades-you"] > li').first().click({ position: { x: 40, y: 90 } });
   await expect(a.getByRole('heading', { level: 1 })).toHaveText(`Trade from ${B.name}`);
   // H-912: "Waiting for you" once (the meta line); the bar shows the totals from A's side, at 1440 and 390.
   await expect(a.locator('.trade-meta .status')).toHaveText('Waiting for you');
@@ -494,6 +504,35 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(a.locator('.trade-bar .totals')).toHaveText('You give 1, You get 1');
   await expect(a.locator('main').getByText('Waiting for you', { exact: true })).toHaveCount(1);
   await shot(a, 'h912-trade-390-light');
+  // TRADE-021 / AC 37 (H-1884): a line opens the read-only details (a sheet at 390); Next goes on to Receiving and stops;
+  // Close and the system Back return to the line; nothing on the trade changes.
+  for (const width of [1440, 390]) {
+    await a.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const open = a.locator('.column .line-open');
+    await expect(open).toHaveCount(2);
+    expect((await open.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const second = (await open.nth(1).locator('.name').textContent())!.trim();
+    await open.first().click();
+    const details = a.locator('app-friend-wish-dialog');
+    await expect(details.locator('h2')).toHaveText(ASKED.name);
+    await expect(details.locator('.strong')).toHaveText('× 1');
+    await expect(details.locator('app-card-facts')).toBeVisible();
+    await expect(details.locator('a.trade, .stepper, output')).toHaveCount(0);
+    await shot(a, `h1884-trade-details-${width}`);
+    const next = details.locator(width === 390 ? '.step-bar' : '.head-actions').getByRole('button', { name: 'Next card' });
+    await next.click();
+    await expect(details.locator('h2')).toHaveText(second);
+    await expect(next).toBeDisabled();
+    await details.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(details).toHaveCount(0);
+    await expect(open.nth(1)).toBeFocused();
+    const url = a.url();
+    await open.first().click();
+    await expect(details).toBeVisible();
+    await a.goBack();
+    await expect(details).toHaveCount(0);
+    expect(a.url()).toBe(url);
+  }
   await a.setViewportSize({ width: 1440, height: 900 });
   // H-905: Decline in the danger colour, light and dark, ≥ 4.5:1 against the bar.
   for (const theme of ['light', 'dark'] as const) {
@@ -594,7 +633,19 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await expect(notice(b)).toContainText('Done. 2 cards in your Card Inbox.', { timeout: 60_000 });
   // TRADE-113: A is told, with the wishlist sentence from A's receipt.
   await expect(notice(a)).toContainText(`${B.name} accepted your trade.`);
-  await expect(notice(a)).toContainText('1 card removed: you have it now.');
+  await expect(notice(a)).toContainText('1 card removed from your wishlist: you have it now.');
+  // H-1759: the longer text isn't cut off, nor pushes a button out, on narrow phones.
+  for (const width of [320, 375, 390]) {
+    await a.setViewportSize({ width, height: 844 });
+    const fits = () =>
+      notice(a).evaluate((n) =>
+        [n, ...n.querySelectorAll('*')].every((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left >= 0 && r.right <= document.documentElement.clientWidth;
+        }),
+      );
+    await expect.poll(fits, { message: `trade notice at ${width}` }).toBe(true);
+  }
   // H-900 at 390: View and Dismiss; Dismiss by keyboard closes it and focus isn't lost.
   await expect(notice(a).getByRole('button', { name: 'View' })).toBeVisible();
   const dismissA = notice(a).getByRole('button', { name: 'Dismiss' });
