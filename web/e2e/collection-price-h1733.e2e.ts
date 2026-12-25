@@ -347,6 +347,10 @@ for (const [label, size, scheme] of [
             });
           await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         };
+        const tap = async (x: number, y: number) => {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
         await page.goto('/collection');
         await ready(page);
         const sheet = page.locator('app-card-filters-sheet');
@@ -368,7 +372,8 @@ for (const [label, size, scheme] of [
           const y = strip.y + 22;
           await touch([stopX(strip, 0), y], [stopX(strip, 4), y]); // a drag
           await expect(low).toHaveAttribute('aria-valuetext', '$1.00');
-          await page.touchscreen.tap(stopX(strip, 9), y); // a tap on the bare track
+          // A tap on the bare track soon after the drag, by the same finger source: Chromium sends no click for it.
+          await tap(stopX(strip, 9), y);
           await expect(high).toHaveAttribute('aria-valuetext', '$50.00');
           await touch([stopX(strip, 9), y], [stopX(strip, 6), y]);
           await expect(high).toHaveAttribute('aria-valuetext', '$5.00');

@@ -605,5 +605,14 @@ describe('H-1733 faults the browser tests found', () => {
     await settle(h);
     expect(high()).toBe('$50.00');
     expect(url()).toBe('/collection?priceMax=50');
+    // The click a browser may still send for that tap does nothing more; a mouse click works as before.
+    const click = (x: number, pointerType: string) =>
+      strip.dispatchEvent(new PointerEvent('click', { bubbles: true, clientX: x, clientY: 22, pointerType }));
+    click(155, 'touch');
+    await settle(h);
+    expect(high()).toBe('$50.00');
+    click(155, 'mouse'); // stop 6; the low handle is at stop 0, the high one at 9
+    await settle(h);
+    expect(high()).toBe('$5.00');
   });
 });

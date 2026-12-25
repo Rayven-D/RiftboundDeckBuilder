@@ -15,7 +15,7 @@ type Handle = 'low' | 'high';
 
 /** Brief H-1733 §1: the first and last stop are this far from the strip's edges. */
 const INSET = 35;
-/** A press on the track that moves further than this is a swipe, not a tap. */
+/** A touch on the track that moves further than this is a swipe, not a tap. */
 const TAP_SLOP = 10;
 
 /**
@@ -35,6 +35,7 @@ const TAP_SLOP = 10;
         [class.strip--dragging]="dragging()"
         [style.--lo]="lo() / last"
         [style.--hi]="hi() / last"
+        (click)="onTrackClick($event)"
         (pointerdown)="onTrackDown($event)"
         (pointerup)="onTrackUp($event)"
         (pointercancel)="press = null"
@@ -229,7 +230,7 @@ export class PriceSlider {
   private readonly draft = signal<PriceRange | null>(null);
   protected readonly dragging = signal<Handle | null>(null);
   private drag: { id: number; handle: Handle; offset: number } | null = null;
-  /** The press on the bare track that may become a tap. */
+  /** The touch on the bare track that may become a tap. */
   protected press: { id: number; x: number; y: number } | null = null;
 
   protected readonly handles: readonly Handle[] = ['low', 'high'];
@@ -322,13 +323,21 @@ export class PriceSlider {
     this.setDraft(null);
   }
 
+  /** A mouse press on the bare track. A touch or pen tap is done at its `pointerup`; its click, if one comes, is ignored. */
+  protected onTrackClick(e: MouseEvent): void {
+    const type = (e as PointerEvent).pointerType;
+    if (type === 'touch' || type === 'pen' || !this.bare(e)) return;
+    this.moveNearest(e.clientX);
+  }
+
   /**
-   * A tap on the bare track, by pointer events: after a handle was dragged by touch, Chromium sends no click for the
-   * next tap. A swipe is cancelled by the browser (it scrolls the sheet) or moves too far, so it changes nothing.
+   * A touch or pen tap on the bare track, by pointer events: after a handle was dragged by touch, Chromium sends no
+   * click for the next tap. A swipe is cancelled by the browser (it scrolls the sheet) or moves too far, so it changes
+   * nothing.
    */
   protected onTrackDown(e: PointerEvent): void {
-    const bare = e.isPrimary && e.button === 0 && !(e.target as HTMLElement).closest('.hit, .input');
-    this.press = bare ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+    const tap = e.isPrimary && e.pointerType !== 'mouse' && this.bare(e);
+    this.press = tap ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
   }
 
   protected onTrackUp(e: PointerEvent): void {
@@ -336,7 +345,15 @@ export class PriceSlider {
     if (!p || e.pointerId !== p.id) return;
     this.press = null;
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP) return;
-    const index = this.stopAt(e.clientX);
+    this.moveNearest(e.clientX);
+  }
+
+  private bare(e: Event): boolean {
+    return !(e.target as HTMLElement).closest('.hit, .input');
+  }
+
+  private moveNearest(x: number): void {
+    const index = this.stopAt(x);
     this.setDraft(moveHandle(this.range(), nearestHandle(this.range(), index), index));
     this.commit();
   }
