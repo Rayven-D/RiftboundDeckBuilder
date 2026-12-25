@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.111
+version: 1.112
 ---
 # API Contracts
 
@@ -1306,10 +1306,12 @@ independent marks set by one operation, `setMark` (was `setFoil`, foil only).
   for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
   `{ readAt, doc, tried? }`, kept through sign-out as the price document's. Asked for when the catalog loads for a
   signed-in user (v1.109; section "Stand-in list", **Browser**). Tests replace the read with `STAND_IN_READER`.
-- **Scan list (`shared/scan/scan-list.ts`):** `ScanLine.foil?: true`; a row is `(printingId, kind)` with key
-  `rowKey(id, foil)` = `id` or `id~f`. `moveFoil(list, printingId, toFoil) → list | 'full'` (one copy of the strip's
-  row, refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1 }` (absent = unmarked; older lists
-  read as before). `ScannedRow.foil?` for the review; `listToImport` adds `marks[id].f = n` for a foil line.
+- **Scan list (`shared/scan/scan-list.ts`, v1.112, H-1765):** `ScanLine.foil?: true`, `promo?: true`; a row is
+  `(printingId, kind)` with key `rowKey(id, foil, promo = false)` = `id`, `id~f`, `id~p` or `id~fp` (`keyMark(key)` gives the
+  kind back). `moveMark(list, key, 'foil' | 'promo') → list | 'full'` (one copy to the row that differs in that mark only,
+  `markedKey(key, mark)`; refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1, pr?: 1 }` (absent =
+  not marked; older lists read as before). `listToImport` adds a marked line's copies to `marks[id].f`, `.p` or `.fp`.
+  `ScannedRow` for the review has `foil?`, `promo?` and `word?: 'Foil' | 'Promo' | 'Promo foil'`, the marks its one chip doesn't say.
 - **Deck figures:** `deckOwnership`, the pools, availability, tiles, Fill and every deck price ignore marks (OWN-173);
   a test proves `deckOwnership` never reads `marks`.
 
@@ -1806,7 +1808,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.8.0 SCAN-001…132, 150…172, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780)
+## Camera card scan (as built: SPEC-020 0.9.0 SCAN-001…132, 150…181, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780, H-1765, H-1777)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1820,6 +1822,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   table, `scan-watch.ts` = the picture check and the read pace, v1.84, `scan-strip.ts` = what the card strip and "Not right?" show, v1.85), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
+- **Stand-ins (SCAN-177 to SCAN-181, H-1777, v1.112):** `ScanPrinting` gains `standIn` and `foilOnly`. `ScanCatalog.printings` has
+  only what is matched, offered and searched (no `gone` stand-in, no alias id); `byId` knows every id, for kept rows.
+  `Snap.shared?: ScanPrinting[]`: one code on two or more cards, all stand-ins; `printing` is null then. `printingsRead(snap)` = the
+  matched printing, or the shared ones, or none. A shared code locks only with one of the cards' names; else the picker asks
+  (`PickerRequest.shared`, `PICKER_REASONS.shared`).
 - **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
   video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
   { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
@@ -2019,9 +2026,17 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `--price-chip-hit` (the touch area's inset; never under 44 px wide), `--price-chip-size` and `--price-chip-pad` (the
     list's chip at 22.5rem and narrower: 12 px text, 4 px side padding).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
+  `loadCatalog() → Promise<ScanCards | null>` (null = can't load), `ScanCards { catalog, promo }` (v1.112): the catalog with its
+  stand-ins and `StandInData.promo()`, both kept until the screen closes. It
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
-- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count }] }`,
+- **Dialogs over the scanner (SCAN-004, H-1782, v1.112):** `closeWith(ref, under)` (`shared/dialog/close-with.ts`) closes `ref` with no
+  answer as soon as the dialog `under` it starts to close, and returns `ref`. The scanner's sheets, the extra copies dialog,
+  "Discard your list?" and the review use it.
+- **Back with stacked dialogs (`shared/dialog-history.ts`, H-1755, v1.112):** a dialog that closes while its history entry lies under
+  another dialog's leaves the entry; it is taken off as soon as the one above it has gone. So one Back closes one dialog and no
+  Back does nothing. `trackDialogBack` keeps its signature.
+- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count, f?: 1, pr?: 1 }] }`,
   1 ≤ n ≤ 99, order kept. Cleared on Start over, Discard, a written Add, SCAN-004 (sign-out or the collection
   becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key); H-1255: also when another tab signs out
   or switches account (a `storage` event that drops the account in `rift.syncLog`, or a cleared localStorage), and on
@@ -2033,7 +2048,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
 - **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
   `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
 - **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
-  `ScannedRow { printingId, name, label, count }`. Opens on the review (Add only), lists "Scanned cards", and closes with
+  `ScannedRow { printingId, name, label, count, foil?, promo?, word? }`. Opens on the review (Add only), lists "Scanned cards", and closes with
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
@@ -2080,5 +2095,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.109 (2026-12-24, H-1764, H-1769): no document or rules change. The app joins `prices/standins` to the card snapshot: section "Stand-in list", **Browser**. New optional `Printing` fields, `CollectionCatalogView.riot`, `printingOf` and its helpers. The CSV export writes `T1A` and `T1S` codes and keeps the code of a copy whose printing isn't known (SPEC-003 IMP-055 rule 5a).
 - v1.110 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
 - v1.111 (2026-12-25, H-1811, H-1776): no endpoint, document or rules change. `sendable` takes an optional `catalog`; `prefillFromQuery` takes the other ids of the linked printing before other printings; `CardData.checkPrintings`; the trade pages, a friend's pages and the deck editor follow `sourceChanged`, which now also comes when someone signs in on an open page and the stand-ins change its cards (H-1826). "TCGplayer prices": the daily run reads the price switch again inside its write (H-1766; live after a deploy).
+- v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
 
 History: [[API Contracts changelog]]
