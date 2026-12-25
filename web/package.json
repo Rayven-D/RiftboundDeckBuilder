@@ -11,7 +11,7 @@
     "check:privacy-release": "node scripts/check-privacy-release.mjs",
     "report:keywords": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/keyword-report.mjs",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
+    "test": "node scripts/test.mjs",
     "lint": "ng lint",
     "e2e": "playwright test",
     "e2e:emulators": "node scripts/e2e-emulators.mjs",

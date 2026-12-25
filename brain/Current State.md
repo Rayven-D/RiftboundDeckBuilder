@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -37,7 +37,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines |
 | SPEC-003 [[Collection Import]] | 0.39 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
 | SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.49 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
+| SPEC-005 [[Your Decks Ownership View]] | 0.49.1 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
 | SPEC-006 [[Deck Import]] | 0.40 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
 | SPEC-007 [[My Collection]] | 0.48 `review` | FOIL / PROMO chips and mark tiles; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
@@ -54,9 +54,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-019 [[Trades]] | 0.1.25 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 | SPEC-020 [[Camera Card Scan]] | 0.7.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.2.9 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
+| SPEC-023 [[Test Draw]] | 0.1.1 draft | A dialog on Deck detail and in the deck editor that draws 4 random Main Deck cards; one mulligan of up to 2; nothing is saved |
 
 ## Waiting on RJ
-- **The Collection price sort and filter PR (`loop/combined-2026-12-24`): ready for you to merge.** H-1733 passed on 2026-12-25; H-1503, H-1504, H-1505 and H-1771 on 2026-12-24.
+- **In `dev` since 2026-12-25, to try on staging:** the Collection price sorts and price slider ([[My Collection]] Open question 33), Test draw ([[Test Draw]] Open question 2). On your phone: tap the slider's track, then drag the handle at once.
 - **Board run 2026-12-23:** try H-1607 and the low-confidence picker (SCAN-052 (e)) on the stand; decide H-1717 (builder.md sentence on test titles). Still parked: H-1606, H-1570.
 - **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
@@ -83,7 +84,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next:** H-1221 waits for its desktop branch.
+**Next, one PR each:** promo control (H-1765), icons and keyword tags (H-1790 to H-1794), stand-ins (H-1764), scanner (H-1780). H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
