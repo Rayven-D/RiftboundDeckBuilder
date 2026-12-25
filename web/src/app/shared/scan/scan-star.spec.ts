@@ -118,6 +118,25 @@ describe('SPEC-020 SCAN-183 a closer look before the plain print', () => {
     }
   });
 
+  it('AC 221 / SCAN-183 (c), SCAN-112 (h) a first sure read without the star, then reads with it by both filters, also late ones: one signed print, never a second row', () => {
+    for (const second of [false, true]) {
+      const d = riot.decider();
+      const added: string[] = [];
+      const take = (r: Decision | null) => void (r && r.kind !== 'idle' && r.kind !== 'look' && added.push(`${says(r)}`));
+      // The first read's own frame shows the star, or (`second`) only the second look does.
+      const first = d.handle({ code: riot.read('OGN 299/298', 90, 'adapt', second ? undefined : star) }, 0);
+      expect(first.kind).toBe(second ? 'look' : 'lock');
+      take(second ? d.looked(true, 400) : first);
+      for (const [text, bin] of [['OGN 299*/298', 'otsu'], ['OGN 299/298', 'otsu'], ['OGN 299*/298', 'adapt']] as const) take(d.lateRead(riot.read(text, 90, bin), 500));
+      for (let t = 600, i = 0; t < 15_000; t += 400, i++) {
+        d.endPauseIfDue(t);
+        take(d.takeFired());
+        take(d.handle({ code: riot.read('OGN 299*/298', 90, i % 2 ? 'otsu' : 'adapt') }, t));
+      }
+      expect(added, `second look: ${second}`).toEqual(['OGN-299*/298']);
+    }
+  });
+
   it('AC 221 / SCAN-183 (c), SCAN-154 the signed card stays the last card: its name and its code without the star show the same-card message', () => {
     const d = riot.decider();
     d.handle({ code: riot.read('OGN 299/298', 90, 'adapt', star) }, 0);
