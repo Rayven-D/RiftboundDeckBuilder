@@ -115,21 +115,81 @@ function expectSameBox(a: Rect, b: Rect, what: string): void {
   for (const k of ['top', 'left', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k]), `${what} ${k}: ${a[k]} vs ${b[k]}`).toBeLessThanOrEqual(1);
 }
 
-/** A real touch drag (CDP touch events, so the browser makes `pointerType: 'touch'` pointer events) on `target`. */
-async function touchDrag(page: Page, target: Locator, dx: number, dy: number, ms: number, steps = 8): Promise<void> {
+/** A touch that is still down: `to` moves it to an offset from where it started, `release` lifts it there. */
+interface HeldTouch {
+  to(dx: number, dy: number, ms: number, steps?: number): Promise<void>;
+  release(): Promise<void>;
+}
+
+/**
+ * Puts a real finger down (CDP touch events, so the browser makes `pointerType: 'touch'` pointer events) on the middle of
+ * `target`, `startDx` px beside it.
+ */
+async function touchHold(page: Page, target: Locator, startDx = 0): Promise<HeldTouch> {
   const box = (await target.boundingBox())!;
-  const x = box.x + box.width / 2;
+  const x = box.x + box.width / 2 + startDx;
   const y = box.y + box.height / 2;
   const cdp = await page.context().newCDPSession(page);
   const at = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number, py: number) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py, id: 1 }] });
+  let now = { dx: 0, dy: 0 };
   await at('touchStart', x, y);
-  for (let i = 1; i <= steps; i++) {
-    await at('touchMove', x + (dx * i) / steps, y + (dy * i) / steps);
-    if (ms) await page.waitForTimeout(ms / steps);
-  }
-  await at('touchEnd', x + dx, y + dy);
-  await cdp.detach();
+  return {
+    async to(dx, dy, ms, steps = 8) {
+      const from = now;
+      for (let i = 1; i <= steps; i++) {
+        now = { dx: from.dx + ((dx - from.dx) * i) / steps, dy: from.dy + ((dy - from.dy) * i) / steps };
+        await at('touchMove', x + now.dx, y + now.dy);
+        if (ms) await page.waitForTimeout(ms / steps);
+      }
+    },
+    async release() {
+      await at('touchEnd', x + now.dx, y + now.dy);
+      await cdp.detach();
+    },
+  };
+}
+
+/** A whole touch drag: down, move, up. */
+async function touchDrag(page: Page, target: Locator, dx: number, dy: number, ms: number, steps = 8): Promise<void> {
+  const touch = await touchHold(page, target);
+  await touch.to(dx, dy, ms, steps);
+  await touch.release();
+}
+
+type Look = { left: number; top: number; opacity: number };
+/** Where the notice is drawn right now, with every running or filling animation counted. */
+const lookOf = (notice: Locator): Promise<Look> =>
+  notice.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { left: r.left, top: r.top, opacity: Number(getComputedStyle(e).opacity) };
+  });
+
+/** With the finger still down: the notice is `dx` px from its place, on the same line, and faded by the distance. */
+async function expectFollows(notice: Locator, rest: Look, width: number, dx: number): Promise<void> {
+  await expect.poll(async () => Math.abs((await lookOf(notice)).left - rest.left - dx), { message: `the notice is ${dx} px from its place`, timeout: 2_000 }).toBeLessThanOrEqual(2);
+  const held = await lookOf(notice);
+  expect(Math.abs(held.top - rest.top)).toBeLessThanOrEqual(1);
+  expect(held.opacity).toBeCloseTo(Math.max(0.4, 1 - Math.abs(dx) / width), 1);
+}
+
+/** Records the notice in every frame from now until it is gone, and the notice animations that start. */
+async function watchNotice(notice: Locator): Promise<() => Promise<{ frames: Look[]; animations: string[] }>> {
+  await notice.evaluate((e) => {
+    const seen = { frames: [] as Look[], animations: [] as string[] };
+    (window as unknown as { h1901: typeof seen }).h1901 = seen;
+    e.addEventListener('animationstart', (a) => {
+      if (a.target === e) seen.animations.push(a.animationName);
+    });
+    const frame = () => {
+      if (!e.isConnected) return;
+      const r = e.getBoundingClientRect();
+      seen.frames.push({ left: r.left, top: r.top, opacity: Number(getComputedStyle(e).opacity) });
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  return () => notice.page().evaluate(() => (window as unknown as { h1901: { frames: Look[]; animations: string[] } }).h1901);
 }
 
 async function collectionWithNotice(page: Page, vp: { width: number; height: number }): Promise<Locator> {
@@ -238,6 +298,131 @@ test.describe('phones (touch)', () => {
     const w = (await notice.boundingBox())!.width;
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), -0.5 * w, 0, 300);
     await expect(notice).toHaveCount(0);
+  });
+
+  // H-1901 (RJ 2026-12-25: "when the user swipes, the notice should follow the swipe"): what is drawn while the finger is
+  // down and while the notice leaves, with the real CSS animations on. The tests above only look after the release.
+  for (const side of [-1, 1] as const) {
+    test(`SYNC-162 (c) / H-1901 (390): a swipe to the ${side < 0 ? 'left' : 'right'} moves the notice with the finger, and it leaves that way without coming back to the centre`, async ({ page, context }) => {
+      await blockFirebase(context);
+      const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+      const w = (await notice.boundingBox())!.width;
+      const rest = await lookOf(notice);
+      const touch = await touchHold(page, notice.locator('app-notice .mat-mdc-snack-bar-label'));
+      await touch.to(side * 40, 0, 200);
+      await expectFollows(notice, rest, w, side * 40);
+      const dx = side * Math.round(0.4 * w);
+      await touch.to(dx, 0, 200);
+      await expectFollows(notice, rest, w, dx);
+      const held = await lookOf(notice);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      await expect(notice).toHaveCount(0);
+      const { frames, animations } = await seen();
+      const travelled = frames.map((f) => side * (f.left - rest.left));
+      for (let i = 0; i < frames.length; i++) {
+        expect(travelled[i], `frame ${i} never goes back`).toBeGreaterThanOrEqual((i ? travelled[i - 1] : Math.abs(dx)) - 2);
+        expect(frames[i].opacity, `frame ${i} never brightens`).toBeLessThanOrEqual((i ? frames[i - 1].opacity : held.opacity) + 0.01);
+      }
+      expect(Math.max(...travelled)).toBeGreaterThan(w);
+      expect(frames[frames.length - 1].opacity).toBeLessThan(0.05);
+      expect(animations).toEqual([]); // no exit animation on top
+    });
+  }
+
+  test('SYNC-162 (c) / H-1901 (390): a short drag moves the notice and springs back; the entrance does not replay, and OK still plays the normal exit', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    const w = (await notice.boundingBox())!.width;
+    const rest = await lookOf(notice);
+    const label = notice.locator('app-notice .mat-mdc-snack-bar-label');
+    const dx = Math.round(0.15 * w);
+    for (const side of [1, -1]) {
+      const touch = await touchHold(page, label);
+      await touch.to(side * dx, 0, 600);
+      await expectFollows(notice, rest, w, side * dx);
+      const held = await lookOf(notice);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      await page.waitForTimeout(500); // the spring back (--dur-fast), and longer than an entrance would take
+      const { frames, animations } = await seen();
+      expect(animations).toEqual([]);
+      expect(Math.min(...frames.map((f) => f.opacity))).toBeGreaterThanOrEqual(held.opacity - 0.01);
+      for (const f of frames) expect(Math.abs(f.top - rest.top)).toBeLessThanOrEqual(1);
+      expect(await lookOf(notice)).toEqual(rest);
+      expect(rest.opacity).toBe(1);
+    }
+    const seen = await watchNotice(notice);
+    await notice.getByRole('button', { name: 'OK' }).tap();
+    await expect(notice).toHaveCount(0);
+    expect((await seen()).animations).toEqual(['notice-out']);
+  });
+
+  test('SYNC-162 (c) / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    await notice.getByRole('button', { name: 'OK' }).tap();
+    await expect(notice).toHaveCount(0);
+    await page.locator('app-collection-tile button').first().click();
+    const dialog = await opened(page);
+    // A 5 s entrance, so the drag surely starts while it runs.
+    await page.evaluate(() => document.documentElement.style.setProperty('--dur-med', '5s'));
+    await dialog.getByRole('button', { name: 'Hide from friends' }).click();
+    await expect(notice).toContainText('Hidden from friends.');
+    const w = (await notice.boundingBox())!.width;
+    // Its place at rest: the entrance only moves it down, to 64 px with a dialog open (SYNC-161 (i) (2)).
+    const rest: Look = { left: (await lookOf(notice)).left, top: 64, opacity: 1 };
+    const undo = notice.getByRole('button', { name: 'Undo' });
+    const hidden = dialog.getByRole('button', { name: 'Show to friends' });
+    const early = await touchHold(page, undo);
+    await early.to(-60, 0, 300);
+    await expectFollows(notice, rest, w, -60);
+    await early.to(0, 0, 300); // slowly back to the start, so the finger lifts over Undo
+    await expectFollows(notice, rest, w, 0);
+    await early.release();
+    await page.waitForTimeout(200);
+    expect(await lookOf(notice)).toEqual(rest);
+    await expect(hidden).toBeVisible(); // nothing was undone
+
+    // From the text to the button: released over where Undo was.
+    const onto = await touchHold(page, undo, -50);
+    await onto.to(50, 0, 250);
+    await expectFollows(notice, rest, w, 50);
+    await onto.release();
+    await page.waitForTimeout(200);
+    await expect(notice).toContainText('Hidden from friends.');
+    await expect(hidden).toBeVisible();
+
+    await undo.tap();
+    await expect(dialog.getByRole('button', { name: 'Hide from friends' })).toBeVisible();
+  });
+
+  test('SYNC-162 (c) / H-1901 (390, reduced motion): the notice follows the finger; it returns and leaves at once, with nothing in between', async ({ page, context }) => {
+    await blockFirebase(context);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    const w = (await notice.boundingBox())!.width;
+    const rest = await lookOf(notice);
+    const label = notice.locator('app-notice .mat-mdc-snack-bar-label');
+    for (const share of [0.15, 0.5]) {
+      const dx = -Math.round(share * w);
+      const touch = await touchHold(page, label);
+      await touch.to(dx, 0, 600);
+      await expectFollows(notice, rest, w, dx);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      if (share < 0.3) {
+        await page.waitForTimeout(300);
+        expect(await lookOf(notice)).toEqual(rest);
+      } else {
+        await expect(notice).toHaveCount(0);
+      }
+      // Every visible frame is under the finger or, after the short drag only, back in its place.
+      const places = share < 0.3 ? [dx, 0] : [dx];
+      for (const f of (await seen()).frames) {
+        if (f.opacity > 0) expect(Math.min(...places.map((p) => Math.abs(f.left - rest.left - p)))).toBeLessThanOrEqual(2);
+      }
+    }
   });
 
   for (const vp of [
