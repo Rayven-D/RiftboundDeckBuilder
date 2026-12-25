@@ -78,10 +78,10 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
-- **SPEC-001 0.6 `review` (H-941 part b, *default, proposed*):** Open questions 13 (set order; RAD is not last), 19 (identity = `name` + `subtitle`, champion units as "Kai'Sa, Survivor") and 20 (Legends by title only, "Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
+- **SPEC-001 `review` (H-941 part b, *default, proposed*):** Open questions 13 (set order; RAD is not last) and 19 (identity = `name` + `subtitle`, champion units as "Kai'Sa, Survivor"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
 - **Before real card images ship:** add `map.rgpub.io` to the privacy notice's card-image host line (SYNC-103 item 9). Custom domain later (H-203).
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
-- **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
+- **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order) and 19 (identity name + subtitle); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
