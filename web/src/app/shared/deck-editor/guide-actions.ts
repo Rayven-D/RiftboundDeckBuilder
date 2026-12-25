@@ -115,7 +115,7 @@ export class GuideActions {
 
   /** DECK-155 (f): Card details with the guide's limits. */
   async details(cardKey: string): Promise<void> {
-    if (!(await this.mayOpen())) return;
+    if (!(await this.host.mayOpen())) return;
     const zones = (): DeckZone[] => {
       const g = this.host.rules();
       const d = this.host.draft();
@@ -140,15 +140,6 @@ export class GuideActions {
         else this.inc(zone, cardKey);
       },
     });
-  }
-
-  private opening = false;
-
-  /** Waits until a dialog may open; false for a second press meanwhile, or when the page is gone. */
-  async mayOpen(): Promise<boolean> {
-    if (this.opening) return false;
-    this.opening = true;
-    return this.host.settled().finally(() => (this.opening = false));
   }
 
   private put(deck: UserDeck, zone: DeckZone, cardKey: string): void {

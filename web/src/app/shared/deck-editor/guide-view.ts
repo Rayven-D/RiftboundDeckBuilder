@@ -316,7 +316,7 @@ export class GuideView implements OnInit {
   }
 
   protected async openDeck(): Promise<void> {
-    if (await this.actions.mayOpen()) openGuideDeck(this.dialog, this.host().phone(), { host: this.host(), actions: this.actions });
+    if (await this.host().mayOpen()) openGuideDeck(this.dialog, this.host().phone(), { host: this.host(), actions: this.actions });
   }
 
   protected skipToNext(): void {

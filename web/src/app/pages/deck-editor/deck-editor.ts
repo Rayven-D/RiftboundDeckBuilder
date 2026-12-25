@@ -468,6 +468,7 @@ export class DeckEditor {
     retryCatalog: () => void this.retryCatalog(),
     retryRules: () => void this.retryRules(),
     settled: () => this.settled(),
+    mayOpen: () => this.mayOpen(),
     say: (text) => {
       clearTimeout(this.sayTimer);
       this.sayTimer = setTimeout(() => this.announce(text), this.sayMs);
@@ -947,16 +948,19 @@ export class DeckEditor {
 
   // ---------------------------------------------------------------- overlays
 
-  private waiting = false;
+  private opening = false;
+
+  /** Waits as `settled`, for the guide and the full editor together; false for a second press meanwhile. */
+  private async mayOpen(): Promise<boolean> {
+    if (this.opening) return false;
+    this.opening = true;
+    return this.settled().finally(() => (this.opening = false));
+  }
 
   /** The full editor's dialogs: at once, except right after Full editor was pressed (see `settled`). */
   private whenSettled(open: () => void): void {
     if (!this.moving && this.router.currentNavigation() === null && !routeTransitionRunning()) return open();
-    if (this.waiting) return;
-    this.waiting = true;
-    void this.settled()
-      .then((here) => here && open())
-      .finally(() => (this.waiting = false));
+    void this.mayOpen().then((may) => may && open());
   }
 
   protected openSheet(): void {

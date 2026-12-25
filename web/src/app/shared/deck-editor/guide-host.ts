@@ -50,6 +50,8 @@ export interface GuideHost {
   say(text: string): void;
   /** Wait for this before opening a dialog: no step change is running any more. False when the page is gone. */
   settled(): Promise<boolean>;
+  /** The same before a dialog the user opens with a press; also false for a second press while the first waits. */
+  mayOpen(): Promise<boolean>;
   /** An info notice for this page (DECK-155 (b), DECK-159). */
   notice(text: string): void;
   /** Card details as the full editor opens them; the guide replaces what its limits change. */

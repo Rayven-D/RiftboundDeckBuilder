@@ -58,7 +58,12 @@ async function chooseLegend(page: Page): Promise<void> {
 /** Presses the open + buttons until the step is complete. */
 async function fillStep(page: Page, id: 'main' | 'battlefields'): Promise<void> {
   const free = page.locator('app-editor-result .plus:not([aria-disabled="true"]):not(.act--on)');
-  for (let i = 0; i < 100 && !/complete$/.test((await step(page, id).getAttribute('aria-label')) ?? ''); i++) await free.first().click();
+  for (let i = 0; i < 100; i++) {
+    const label = (await step(page, id).getAttribute('aria-label')) ?? '';
+    if (/complete$/.test(label)) break;
+    await free.first().click();
+    await expect(step(page, id)).not.toHaveAttribute('aria-label', label); // counted, so the next look sees "Max" or "Full"
+  }
   await expect(step(page, id)).toHaveAttribute('aria-label', /complete$/);
 }
 
