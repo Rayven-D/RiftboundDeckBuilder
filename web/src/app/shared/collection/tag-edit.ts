@@ -242,7 +242,10 @@ export function tagSuggestions(stored: StoredTags, target: TagTarget, text: stri
 export interface OwnedEntry {
   readonly cardKey: string;
   readonly count: number;
-  /** Its tag targets: its own (`p:<printingId>` or `u:<cardKey>`) first, then the printing's other ids (CARD-088). */
+  /**
+   * Its tag targets: its own (`p:<printingId>` or `u:<cardKey>`) first, then the printing's other ids (CARD-088), without
+   * one another card owns copies under: an edit never touches that card's tags.
+   */
   readonly targets: readonly TagTarget[];
 }
 /** Per stored tag target, the owned entries that carry its tags: more than one where ids of one printing, or two cards, meet. */
@@ -250,14 +253,13 @@ export type OwnedTargets = ReadonlyMap<TagTarget, readonly OwnedEntry[]>;
 
 /** The owned entries by tag target. Without the catalog, each entry has only its own target. */
 export function ownedTargets(collection: StoredCollection | null, catalog: CollectionCatalogView | null = null): OwnedTargets {
-  const out = new Map<TagTarget, OwnedEntry[]>();
+  const entries: OwnedEntry[] = [];
+  /** Own target → its card; null when two cards share it. */
+  const ownerOf = new Map<TagTarget, string | null>();
   const add = (cardKey: string, printingId: string | null, count: number) => {
-    const entry = { cardKey, count, targets: tagTargets(catalog, cardKey, printingId) };
-    for (const t of entry.targets) {
-      const list = out.get(t);
-      if (list) list.push(entry);
-      else out.set(t, [entry]);
-    }
+    const targets = tagTargets(catalog, cardKey, printingId);
+    entries.push({ cardKey, count, targets });
+    ownerOf.set(targets[0], ownerOf.has(targets[0]) ? null : cardKey);
   };
   for (const [cardKey, rec] of Object.entries(collection?.cards ?? {})) {
     let assigned = 0;
@@ -267,6 +269,16 @@ export function ownedTargets(collection: StoredCollection | null, catalog: Colle
     }
     const unassigned = rec.quantity - assigned;
     if (unassigned > 0) add(cardKey, null, unassigned);
+  }
+  const out = new Map<TagTarget, OwnedEntry[]>();
+  for (const e of entries) {
+    const targets = e.targets.filter((t, i) => i === 0 || !ownerOf.has(t) || ownerOf.get(t) === e.cardKey);
+    const entry = { ...e, targets };
+    for (const t of targets) {
+      const list = out.get(t);
+      if (list) list.push(entry);
+      else out.set(t, [entry]);
+    }
   }
   return out;
 }
