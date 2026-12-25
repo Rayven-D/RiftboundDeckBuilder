@@ -1,5 +1,5 @@
-// SPEC-020 0.7.0 SCAN-160, SCAN-165 (H-1641): the scan screen's Foil tab, a part of the scan screen's styles kept in its
-// own sheet so each stays under the component style budget (H-1655, as scan-list.scss).
+// SPEC-020 SCAN-160, SCAN-165 (H-1641), SCAN-174 (H-1765): the scan screen's tab with the Foil and Promo boxes, a part of the
+// scan screen's styles kept in its own sheet so each stays under the component style budget (H-1655, as scan-list.scss).
 // ---------------------------------------------------------------- the Foil tab (SPEC-020 0.7.0 SCAN-160, SCAN-165; H-1641)
 // Brief H-1640 §1 (RJ Q65): the tab grows out of the strip's top edge at its right end, in the strip's own fill; the
 // rainbow shimmer runs on its outside edges (top, left, right) only; the edge on the strip has no border. Out of flow: the
@@ -21,6 +21,7 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
+  width: 92px; // SCAN-174 (a): the border and two cells of 44 px, the same in every form
   height: 40px;
   padding: 2px 2px 0; // the 2 px border, drawn by ::before (no border at the bottom)
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -48,11 +49,10 @@
     pointer-events: none;
   }
 
-  // The hit area reaches 4 px into the strip's top edge: 44 px high (SCAN-160 (c), SCAN-165 (a)).
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 -4px;
+  // SCAN-174 (b): with Promo alone the border is still and plain: the shimmer means foil.
+  &--promo::before {
+    background: #94a3b8;
+    animation: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -149,11 +149,13 @@
   --mat-checkbox-selected-focus-state-layer-color: var(--scan-on-video);
   --mat-checkbox-selected-pressed-state-layer-color: var(--scan-on-video);
   --mat-checkbox-state-layer-size: 36px;
+  --mat-checkbox-touch-target-display: none; // the cell is the target (below); Material's 48 px one would reach the other box
   position: relative;
   z-index: 1;
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
-  padding: 0 var(--space-3) 0 0;
   border-radius: 9px;
 
   // SCAN-165 (a): the focus ring inside the tab (2 px white, offset −5 px, 9 px radius), never on the shimmer.
@@ -169,17 +171,55 @@
   }
 }
 
-// SCAN-160 (b) (brief H-1640 §1.5): the checkbox's label fills the tab, so the whole tab is its hit area. The label is
-// Material's own markup, so it is reached with ::ng-deep (moved here from styles.scss, H-1655).
+// SCAN-160 (b) (brief H-1640 §1.5): the checkbox's label fills its cell, the whole tab for a box alone. It is Material's own
+// markup, so it is reached with ::ng-deep (moved here from styles.scss, H-1655).
 .foil-check ::ng-deep {
   .mdc-form-field {
+    justify-content: center;
+    width: 100%;
     height: 100%;
+    cursor: pointer;
+
+    // The hit area: over the border and 4 px into the strip's top edge, 44 px high (SCAN-160 (c), SCAN-165 (a)).
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -2px -2px -4px;
+    }
+  }
+  .mdc-checkbox {
+    z-index: 1;
   }
   .mdc-label {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    padding-right: var(--space-3);
-    cursor: pointer;
+    margin: 0;
+  }
+}
+
+// SCAN-174 (a): "Promo" is wider than "Foil", so its box alone has a smaller state layer.
+.promo-check {
+  --mat-checkbox-state-layer-size: 28px;
+}
+
+// SCAN-174 (a), (c), (d): two cells of 44 px, each box over its label; a cell's target and focus ring stay inside it.
+.foil-tab--pair .foil-check {
+  --mat-checkbox-state-layer-size: 24px;
+  --mat-checkbox-label-text-size: 12px;
+  --mat-checkbox-label-text-line-height: 14px;
+
+  &:has(input:focus-visible) {
+    outline-offset: -2px;
+  }
+
+  ::ng-deep {
+    .mdc-form-field {
+      flex-direction: column;
+
+      &::after {
+        inset-inline: 0;
+      }
+    }
+    .mdc-label {
+      padding: 0;
+    }
   }
 }

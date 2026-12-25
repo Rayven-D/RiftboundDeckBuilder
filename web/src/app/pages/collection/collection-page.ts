@@ -2263,8 +2263,8 @@ export class CollectionPage {
       chime,
       loadCatalog: async () => {
         const c = await this.cardData.loadSnapshotCatalog();
-        // Riot printings only until the scanner knows stand-ins (SPEC-020).
-        return c.status === 'ok' ? (c.catalog.riot ?? c.catalog) : null;
+        // SPEC-020 SCAN-177, SCAN-180 (a) (H-1777): Riot's printings and the stand-ins, with the promo ids of the same list.
+        return c.status === 'ok' ? { catalog: c.catalog, promo: this.standIns.promo() } : null;
       },
       review: (list, catalog, rows) => this.reviewScan(list, catalog, rows),
     };

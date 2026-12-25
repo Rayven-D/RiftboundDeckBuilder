@@ -411,6 +411,24 @@
   }
 }
 
+// SCAN-181 (a) (H-1777): "Stand-in picture" under the button and out of the flow: nothing in the strip moves or shrinks.
+.not-right-box {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.strip-stand-in {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgb(255 255 255 / 75%);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
 .drain {
   position: absolute;
   inset: auto 0 0;

@@ -26,7 +26,7 @@ import {
   type Orientation,
   type Rect,
 } from './scan-geometry';
-import { matchNames, type CodeIndex, type NameIndex } from './snap';
+import { matchNames, printingsRead, type CodeIndex, type NameIndex } from './snap';
 import { snapFor, snapOnTop, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
 import { pictureOf, type Picture } from './scan-watch';
 
@@ -501,8 +501,7 @@ export class ScanLoop {
   /** This read found the last card: its checks read it the same way (SCAN-150). */
   private readLast(a: Attempt): boolean {
     if (a.kind === 'name') return !!a.read.matches[0] && this.decider.isLastName(a.read.matches[0].card.name);
-    const p = a.read.snap.printing;
-    return !!p && !a.read.snap.partial && this.decider.isLast(p);
+    return !a.read.snap.partial && printingsRead(a.read.snap).some(this.decider.isLast);
   }
 
   /** SCAN-150: the light check of the held card, on one worker. */
@@ -585,9 +584,10 @@ export class ScanLoop {
     await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx }, go);
     const code = await slot.ocr.readCode(slot.canvas, go);
     const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isLast);
-    const hit = !!snap.printing && !snap.partial;
+    const found = printingsRead(snap)[0];
+    const hit = !!found && !snap.partial;
     if (hit) this.lastCode = { kind: 'band', o, bin };
-    const confidence = (hit ? this.wordConfidence(o, code.lines, snap.printing!.printingId) : null) ?? code.confidence;
+    const confidence = (hit ? this.wordConfidence(o, code.lines, found.printingId) : null) ?? code.confidence;
     const read: CodeRead = { orient: o, snap, confidence, raw: code.text, bin };
     this.decider.noteCode(read, this.now(), frameAt);
     return { kind: 'code', read };
@@ -608,7 +608,7 @@ export class ScanLoop {
 
   /** SCAN-021: the mean confidence of the words that make up the snapped code (a whole line, or 1 to 3 words in a row). */
   private wordConfidence(o: Orientation, lines: readonly ReadLine[], want: string): number | null {
-    const ok = (text: string) => snapFor(text, o, this.index).printing?.printingId === want;
+    const ok = (text: string) => printingsRead(snapFor(text, o, this.index))[0]?.printingId === want;
     let group = lines.find((l) => l.words.length <= 4 && ok(l.text))?.words;
     const ws = lines.flatMap((l) => l.words);
     for (let i = 0; !group && i < ws.length; i++) {

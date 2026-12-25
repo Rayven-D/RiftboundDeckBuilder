@@ -53,10 +53,15 @@ function unknownJobs(pref: Orientation): Job[] {
   ];
 }
 
+/** H-1753: after this many name reads in a row, a change from one found direction to another starts with the new one's code. */
+const NAMES_IN_A_ROW = 2;
+
 export class JobPlanner {
   private step = 0;
   private knownStep = 0;
   private knownFor: Orientation | null = null;
+  /** H-1753: the name reads handed out since the last code read. */
+  private names = 0;
   /** SCAN-150: the reads that last found the last card: its checks read it the same way. */
   private good: Partial<Record<Job['kind'], Job>> = {};
 
@@ -65,6 +70,7 @@ export class JobPlanner {
     this.step = 0;
     this.knownStep = 0;
     this.knownFor = null;
+    this.names = 0;
   }
 
   /** A card was added; `read`: how its code was read. */
@@ -76,12 +82,18 @@ export class JobPlanner {
   /** The next `n` reads of a card not locked yet. `pref` is tried first; `seen`: where something was read. */
   next(n: number, pref: Orientation, seen: Seen | null): Job[] {
     if (seen && seen.o !== this.knownFor) {
+      // H-1753 (SCAN-031): names found in two directions in turn started each direction with its name again and again, so no code
+      // was ever read there: its code comes first then.
+      this.knownStep = this.knownFor !== null && this.names >= NAMES_IN_A_ROW ? 1 : 0;
       this.knownFor = seen.o;
-      this.knownStep = 0;
     }
     // Two agreeing reads lock only with different filters (SCAN-022). `seen` may be a misread: the other directions follow.
     const list = [...(seen ? knownJobs(seen.o, other(seen.bin)) : []), ...unknownJobs(pref)];
-    return Array.from({ length: n }, () => list[(seen ? this.knownStep++ : this.step++) % list.length]);
+    return Array.from({ length: n }, () => {
+      const job = list[(seen ? this.knownStep++ : this.step++) % list.length];
+      this.names = job.kind === 'name' ? this.names + 1 : 0;
+      return job;
+    });
   }
 
   /** SCAN-150: this read found the last card. */
