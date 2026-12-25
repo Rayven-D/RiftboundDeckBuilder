@@ -1,4 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
+import { StandInChip } from '../cards/stand-in-chip';
+import { standInNameSuffix } from '../cards/stand-in-text';
 import { CardArt } from '../deck/card-art';
 import {
   CollectionTile as TileModel,
@@ -23,7 +25,7 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
  */
 @Component({
   selector: 'app-collection-tile',
-  imports: [CardArt, CountBadge, LockBand, Icon, PriceChip],
+  imports: [CardArt, CountBadge, LockBand, Icon, PriceChip, StandInChip],
   host: {
     role: 'listitem',
     '[attr.aria-setsize]': 'setSize()',
@@ -59,6 +61,11 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
           [badge]="tile().count >= 2"
           decorative
         />
+        @if (tile().standInPicture) {
+          <!-- COLL-145 / CARD-086 (c): top right of the art, in Select mode too. Not the dashed frame ("tile--stand-in"),
+               which marks unassigned and missing-printing entries. -->
+          <app-stand-in-chip />
+        }
         @if (!bandShown()) {
           <!-- COLL-125: bottom right of the art; with a band it is projected into the band and stacks above it. -->
           <app-count-badge [count]="tile().count" />
@@ -293,7 +300,7 @@ export class CollectionTile {
     if (this.selecting()) e.preventDefault();
   }
   protected readonly selectLabel = computed(
-    () => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}${this.priceSuffix()}`,
+    () => `Select ${this.tile().name}, ${this.tile().printingLabel}${markNameSuffix(this.tile().mark)}${standInNameSuffix(this.tile().standInPicture)}${this.priceSuffix()}`,
   );
   protected readonly bandText = computed(() => {
     const b = this.band();

@@ -11,7 +11,7 @@ import { APHELIOS, ENTRIES, FURY, JARVAN, R01, REAL, RUNE, catalogWith, listDoc,
 import { baseEntryId, buildCollectionView, otherMarkTile, searchItems, tagTargetOf } from '../../shared/collection/collection-view';
 import { copyKeyOf } from '../../shared/collection/places-view';
 import { type CardSearchInput, emptyFilters, searchCards } from '../../shared/search/card-search';
-import type { CollectionCard, StoredTags } from '../../shared/storage/records';
+import type { CollectionCard, StoredTags, StoredWishlist } from '../../shared/storage/records';
 import { P, clearOverlays, markPage } from './testing/mark-page';
 
 const VIEW = withStandIns(REAL, listDoc()).view;
@@ -123,6 +123,106 @@ describe('CollectionPage: Riot adds a printing under another id, or reuses a sta
     expect(t.page().textContent).toContain('$5.00');
     expect(t.page().textContent).toContain('$5.40'); // the place's total, with Ion Arc
     expect(t.page().textContent).not.toContain('$99');
+  });
+});
+
+describe('CollectionPage: the stand-in label (H-1810, COLL-145)', () => {
+  it.each([
+    ['listed', {}, true],
+    ['gone', { s: { [R01]: { ...ENTRIES[R01], gone: true as const } } }, true],
+    ['the list off', { enabled: false }, false],
+  ])('COLL-145, CARD-086 / AC 110 (%s): the chip, the name and the sentence directly under the picture; Select keeps the chip and names it', async (_what, over, has) => {
+    const t = await markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: { quantity: 2, byPrinting: { [R01]: 2 } } },
+      catalog: only(withStandIns(REAL, listDoc(over)).view, FURY, R01),
+    });
+    const tile = () => t.page().querySelector<HTMLElement>(`[data-entry="p:${R01}"]`)!;
+    const chip = () => tile().querySelector('app-stand-in-chip')?.textContent?.trim() ?? null;
+    const label = has ? 'SFD-R01, stand-in picture' : 'OGN-007/298';
+    expect(chip()).toBe(has ? 'Stand-in' : null);
+    expect(tile().getAttribute('aria-label')).toBe(`Fury Rune, ${label}, 2 copies`);
+    expect(t.page().querySelector(`[data-entry="p:${P}"] app-stand-in-chip`)).toBeNull();
+    await t.open(`p:${R01}`);
+    expect(t.q('.art-frame + .stand-in-note')?.textContent ?? null).toBe(has ? LABEL : null);
+    expect(t.q('.stand-in-note') !== null).toBe(has);
+    await t.close();
+    t.page().querySelector<HTMLElement>('button.select-button')!.click();
+    await t.settle();
+    expect(chip()).toBe(has ? 'Stand-in' : null);
+    expect(tile().getAttribute('aria-label')).toBe(`Select Fury Rune, ${label}`);
+  });
+});
+
+describe('The label on a page changes nothing else (H-1815, CARD-086 (e))', () => {
+  /** The same catalog with `standIn` taken off every printing: the same data, no label. */
+  const plain = (v: CollectionCatalogView): CollectionCatalogView => ({
+    ...v,
+    printings: Object.fromEntries(Object.entries(v.printings).map(([id, p]) => [id, { ...p, standIn: undefined }])),
+  });
+  const PRICES = {
+    schemaVersion: 1, enabled: true, source: 'tcgcsv', categoryId: 89, currency: 'USD',
+    buildAt: '2026-12-14T20:06:31+0000', syncedAt: '2026-12-14T21:00:00.000Z',
+    p: { [RUNE]: { id: 900007, n: 0.25 }, [R01]: { id: 900033, n: 0.3 }, [P]: { id: 900012, n: 0.4 }, [B]: { id: 900035, f: 5 } },
+    stats: { linked: 4, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
+  };
+  const OWNED = { quantity: 5, byPrinting: { [R01]: 2, [B]: 1, [RUNE]: 2 } };
+  const at = '2026-12-25T10:00:00.000Z';
+  const WISHES: StoredWishlist = {
+    schemaVersion: 1,
+    updatedAt: at,
+    entries: [R01, RUNE].map((printingId, i) => ({ id: `w_00000${i}`, cardKey: FURY, printingId, anyPrinting: false, want: 2, fromDecks: {}, createdAt: at, updatedAt: at })),
+  };
+  const start = (view: CollectionCatalogView, url: string) =>
+    markPage({
+      card: { quantity: 1, byPrinting: { [P]: 1 } },
+      cards: { [FURY]: structuredClone(OWNED) },
+      catalog: only(view, FURY, R01, B),
+      wishlist: structuredClone(WISHES),
+      url,
+      signedIn: { showPrices: true },
+      providers: [{ provide: PRICE_READER, useValue: async () => PRICES }],
+    });
+  const names = (page: HTMLElement) => [...page.querySelectorAll('button.tile')].map((b) => b.getAttribute('aria-label')!);
+  async function recordsAsStored(t: Awaited<ReturnType<typeof start>>) {
+    expect((await t.stores.raw.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 1, byPrinting: { [P]: 1 } }, [FURY]: OWNED });
+    expect(await t.stores.raw.wishlist.load()).toEqual(WISHES);
+  }
+
+  it('CARD-086 (e) / AC 37: Collection in a price sort: the same order, price chips, count line and names (but for the label) with and without it; the stored records stay as they were', async () => {
+    const seen = [];
+    for (const view of [VIEW, plain(VIEW)]) {
+      clearOverlays();
+      TestBed.resetTestingModule();
+      const t = await start(view, '/collection?sort=price-asc');
+      const chips = [...t.page().querySelectorAll('app-collection-tile')].map((x) => x.querySelector('app-price-chip')!.textContent!.trim());
+      seen.push({ order: t.tiles(), chips, count: t.page().querySelector('#count-line')!.textContent, names: names(t.page()) });
+      expect(t.page().querySelectorAll('app-stand-in-chip')).toHaveLength(view === VIEW ? 2 : 0);
+      await t.open(`p:${R01}`);
+      expect(t.q('.stand-in-note') !== null).toBe(view === VIEW);
+      await t.close();
+      await recordsAsStored(t);
+    }
+    const [labelled, without] = seen;
+    expect(labelled.order).toEqual([`p:${RUNE}`, `p:${R01}`, `p:${P}`, `p:${B}`]);
+    expect(labelled.chips.map((x) => x.match(/\$[\d.]+/)?.[0])).toEqual(['$0.25', '$0.30', '$0.40', '$5.00']);
+    expect({ ...labelled, names: labelled.names.map((n) => n.replace(', stand-in picture', '')) }).toEqual(without);
+  });
+
+  it('CARD-086 (e) / AC 37: Wishlist: the same tiles with and without the label; the stored records stay as they were', async () => {
+    const seen: string[][] = [];
+    for (const view of [VIEW, plain(VIEW)]) {
+      clearOverlays();
+      TestBed.resetTestingModule();
+      const t = await start(view, '/wishlist');
+      seen.push(names(t.page()));
+      expect(t.page().querySelectorAll('app-stand-in-chip')).toHaveLength(view === VIEW ? 1 : 0);
+      t.page().querySelector<HTMLElement>('button.tile')!.click();
+      await t.settle();
+      await recordsAsStored(t);
+    }
+    expect(seen[0]).toHaveLength(2);
+    expect(seen[0].map((n) => n.replace(', stand-in picture', ''))).toEqual(seen[1]);
   });
 });
 

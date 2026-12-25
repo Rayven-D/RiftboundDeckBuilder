@@ -13,6 +13,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
 import type { PlacesView } from '../../../core/copies/types';
 import type { CollectionCatalogView, Printing } from '../../../core/decks';
+import { printingOf } from '../../../core/decks/printing-of';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../../core/friends/testing/fake-friends';
 import { FakeTradesRemote, withTrades } from '../../../core/trades/testing/fake-trades';
 import type { FriendView } from '../../../shared/friends/friend-view';
@@ -198,6 +199,7 @@ export async function openTrade(
     name: (k: string) => k,
     printing: (c: string) => (c === 'u' ? 'Printing not specified' : c),
     label: (k: string, c: string) => `${k} (${c === 'u' ? 'no printing' : c})`,
+    standIn: (k: string, c: string) => printingOf(opts.catalog ?? EMPTY_CATALOG, k, c)?.standIn === true,
     thumb: () => null,
   };
   TestBed.configureTestingModule({

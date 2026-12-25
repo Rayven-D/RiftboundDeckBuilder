@@ -112,6 +112,12 @@ export class TradeCards {
     return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey, cardKey)})`;
   }
 
+  /** TRADE-020 / SPEC-001 CARD-086: the art is a stand-in's; false for `u`, which shows the default printing. */
+  standIn(cardKey: string, copyKey: string): boolean {
+    const catalog = this.catalog();
+    return copyKey !== 'u' && !!catalog && printingOf(catalog, cardKey, copyKey)?.standIn === true;
+  }
+
   /** The art of the printing (or the card's default printing for `u`). */
   thumb(cardKey: string, copyKey: string): string | null {
     const catalog = this.catalog();

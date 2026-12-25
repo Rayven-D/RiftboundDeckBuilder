@@ -6,6 +6,7 @@
 import { catalogId, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import type { CardPlaces, PlaceRef } from '../../core/copies/types';
+import { standInNameSuffix } from '../cards/stand-in-text';
 import { variantChipKey } from '../deck/variant-chip';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { Folder, UserDeck } from '../storage/records';
@@ -68,11 +69,11 @@ export function wantLine(v: WishlistEntryView): { want: string; printing: string
 export const entryName = (v: WishlistEntryView): string => v.cardName ?? WISH_PAGE_TEXT.gone;
 
 /**
- * WISH-005: "<card name>, <printing label> or 'any printing', want <n>" + ", needed for <deck>" / ", needed for <m>
+ * WISH-005: "<card name>, <printing label> or 'any printing', want <n>" (WISH-086: ", stand-in picture" after the label) + ", needed for <deck>" / ", needed for <m>
  * decks" + ", banned" (Standard `banned` only; ban data unknown adds nothing, WISH-084).
  */
 export function tileAccessibleName(v: WishlistEntryView): string {
-  const parts = [entryName(v), v.entry.anyPrinting ? 'any printing' : v.printingLabel, `want ${n(v.entry.want)}`];
+  const parts = [entryName(v), v.entry.anyPrinting ? 'any printing' : v.printingLabel + standInNameSuffix(v.standInPicture), `want ${n(v.entry.want)}`];
   if (v.neededFor.length === 1) parts.push(`needed for ${v.neededFor[0].deckName}`);
   else if (v.neededFor.length > 1) parts.push(`needed for ${v.neededFor.length} decks`);
   if (v.ban !== 'unknown' && v.ban.status === 'banned') parts.push('banned');

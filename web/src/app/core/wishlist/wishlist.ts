@@ -126,6 +126,7 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
       imageUrl: printing?.art.thumbnailUrl ?? null,
       variantKind: printing?.variant.kind ?? null,
       variantRecordTypes: printing?.recordTypes ?? null,
+      ...(printing?.standIn && !entry.anyPrinting ? { standInPicture: true as const } : {}),
       deckLinked: deckPart(entry) >= 1,
       neededFor: nf,
       chipText: chipText(nf),
