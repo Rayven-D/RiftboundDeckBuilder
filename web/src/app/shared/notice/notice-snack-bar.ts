@@ -38,7 +38,7 @@ export interface NoticeData {
  *   behind an Undo stays); below that it snaps back. Above 40rem or with a mouse: no swipe, OK only (Brief H-972).
  *   `touch-action: pan-y` and a mostly-horizontal start leave vertical scrolling alone. Reduced motion: it closes
  *   without the slide and snaps back without a transition.
- * - The notice follows the finger (H-1901): styles.scss's entrance animation keeps its end values (fill `both`), which
+ * - The notice follows the finger (H-1901): the entrance animation keeps its end values (fill `forwards` or `both`), which
  *   win over inline styles, so a swipe cancels it first. A swiped-out notice doesn't play the exit animation.
  * - A swipe that starts or ends on a button presses nothing.
  * - OK or a swipe that closes it gives focus back to where it was before (a dialog keeps its focus, H-198).

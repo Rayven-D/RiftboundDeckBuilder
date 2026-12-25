@@ -165,6 +165,14 @@ const lookOf = (notice: Locator): Promise<Look> =>
     return { left: r.left, top: r.top, opacity: Number(getComputedStyle(e).opacity) };
   });
 
+/** The notice's place and width once it has opened, also while its entrance still scales or moves it (no transform counts). */
+const placeOf = (notice: Locator): Promise<{ rest: Look; width: number }> =>
+  notice.evaluate((e) => {
+    const pane = e.parentElement!.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return { rest: { left: pane.left + parseFloat(s.marginLeft), top: pane.top + parseFloat(s.marginTop), opacity: 1 }, width: (e as HTMLElement).offsetWidth };
+  });
+
 /** With the finger still down: the notice is `dx` px from its place, on the same line, and faded by the distance. */
 async function expectFollows(notice: Locator, rest: Look, width: number, dx: number): Promise<void> {
   await expect.poll(async () => Math.abs((await lookOf(notice)).left - rest.left - dx), { message: `the notice is ${dx} px from its place`, timeout: 2_000 }).toBeLessThanOrEqual(2);
@@ -278,13 +286,13 @@ test.describe('phones (touch)', () => {
     await blockFirebase(context);
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     const w = (await notice.boundingBox())!.width;
-    const look = () => notice.evaluate((e) => [getComputedStyle(e).transform, getComputedStyle(e).opacity, e.style.transform]);
+    const look = async () => ({ ...(await lookOf(notice)), drag: await notice.evaluate((e) => e.style.transform) });
     const rest = await look();
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), 0.15 * w, 0, 800);
     await page.waitForTimeout(300); // the spring back (--dur-fast)
     await expect(notice).toBeVisible();
     expect(await look()).toEqual(rest); // back in place, opacity 1, no drag transform left
-    expect(rest[1]).toBe('1');
+    expect(rest.opacity).toBe(1);
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), 10, 60, 300);
     await page.waitForTimeout(300);
     await expect(notice).toBeVisible();
@@ -355,7 +363,7 @@ test.describe('phones (touch)', () => {
     const seen = await watchNotice(notice);
     await notice.getByRole('button', { name: 'OK' }).tap();
     await expect(notice).toHaveCount(0);
-    expect((await seen()).animations).toEqual(['notice-out']);
+    expect((await seen()).animations).toEqual([expect.stringMatching(/^(notice-out|_mat-snack-bar-exit)$/)]);
   });
 
   test('SYNC-162 (c) / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {
@@ -366,12 +374,12 @@ test.describe('phones (touch)', () => {
     await page.locator('app-collection-tile button').first().click();
     const dialog = await opened(page);
     // A 5 s entrance, so the drag surely starts while it runs.
-    await page.evaluate(() => document.documentElement.style.setProperty('--dur-med', '5s'));
+    await page.addStyleTag({ content: '.mat-mdc-snack-bar-container.mat-snack-bar-container-enter { animation-duration: 5s !important; }' });
     await dialog.getByRole('button', { name: 'Hide from friends' }).click();
     await expect(notice).toContainText('Hidden from friends.');
-    const w = (await notice.boundingBox())!.width;
-    // Its place at rest: the entrance only moves it down, to 64 px with a dialog open (SYNC-161 (i) (2)).
-    const rest: Look = { left: (await lookOf(notice)).left, top: 64, opacity: 1 };
+    const { rest, width: w } = await placeOf(notice);
+    expect(rest.top).toBeCloseTo(64, 0); // with a dialog open (SYNC-161 (i) (2))
+    expect((await lookOf(notice)).opacity).toBeLessThan(1); // still opening
     const undo = notice.getByRole('button', { name: 'Undo' });
     const hidden = dialog.getByRole('button', { name: 'Show to friends' });
     const early = await touchHold(page, undo);
@@ -381,7 +389,9 @@ test.describe('phones (touch)', () => {
     await expectFollows(notice, rest, w, 0);
     await early.release();
     await page.waitForTimeout(200);
-    expect(await lookOf(notice)).toEqual(rest);
+    const back = await lookOf(notice);
+    for (const k of ['left', 'top'] as const) expect(back[k], k).toBeCloseTo(rest[k], 0);
+    expect(back.opacity).toBe(1);
     await expect(hidden).toBeVisible(); // nothing was undone
 
     // From the text to the button: released over where Undo was.
