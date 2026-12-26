@@ -392,12 +392,22 @@ test('DECK-169 (c) DECK-173 (e) (390) / H-2115: in a window 450 px high Next fol
   await expect(next(page)).toHaveAccessibleName(WORDS.main);
   expect((await box(next(page))).width).toBe(56);
   await shot(page, 'next-panel-390x450');
-  // On screen as it opened, with nothing over it.
+  await expect(corner(item)).toBeFocused();
+  const header = await box(page.locator('.site-header'));
+  expect((await box(corner(item))).y, 'the focused corner is below the header').toBeGreaterThanOrEqual(header.y + header.height);
+  // On screen as it opened, with nothing over it. The buttons are round, so the points lie on their middle lines: near a
+  // corner of the box they would be outside the button.
   for (const name of ['.minus', '.plus'])
     expect(
       await panel.locator(name).evaluate((b) => {
         const r = b.getBoundingClientRect();
-        return [r.left + 2, r.right - 2].flatMap((x) => [r.top + r.height / 2, r.bottom - 6].map((y) => b.contains(document.elementFromPoint(x, y))));
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        return [
+          [r.left + 2, y],
+          [r.right - 2, y],
+          [x, r.top + 2],
+          [x, r.bottom - 2],
+        ].map(([px, py]) => b.contains(document.elementFromPoint(px, py)));
       }),
       name,
     ).toEqual([true, true, true, true]);
