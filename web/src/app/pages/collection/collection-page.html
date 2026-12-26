@@ -121,7 +121,7 @@
 </ng-template>
 <!-- H-2182: one button whose text changes, so focus stays on it. From 40rem beside Done, on phones in the selection bar. -->
 <ng-template #selectAllButton>
-  <button matButton type="button" class="select-all" appOnePress (click)="toggleAll()">{{ allSelected() ? selectText.deselectAll : selectText.selectAll }}</button>
+  <button matButton type="button" class="select-all" (click)="toggleAll()">{{ allSelected() ? selectText.deselectAll : selectText.selectAll }}</button>
 </ng-template>
 <ng-template #placeTools>
   @if (isPhone()) {
