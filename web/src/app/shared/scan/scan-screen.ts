@@ -1082,6 +1082,7 @@ export class ScanScreen {
    * (SCAN-022) waits for its name check: the triad if the name is confirmed, else the picker's two-note.
    */
   private onLock(l: Lock): void {
+    if (l.covered) return this.addCovered(l.printing);
     this.gone = null;
     const before = this.list();
     this.list.update((list) => addScanned(list, l.printing));
@@ -1094,6 +1095,22 @@ export class ScanScreen {
     this.signalAdded(l.printing, true, !waits, full);
     this.tickFor = l.evidence.promo && !full ? l.at : null;
     if (!l.nameCheck) this.tickPromo(l);
+  }
+
+  /**
+   * SCAN-112 (h): a slow read added a card that the last card was laid on meanwhile: one more copy, with its sound, buzz and
+   * announcement. The card in view stays that last one, and so do the strip, its "Not right?" and its name check; no countdown.
+   */
+  private addCovered(p: ScanPrinting): void {
+    const before = this.list();
+    this.list.update((l) => addScanned(l, p));
+    // Under the row the strip shows; with the last card skipped or removed, the strip shows this one.
+    const shown = this.last() ? this.strip()?.key : undefined;
+    this.order.update((o) => (shown ? markAdded(markAdded(o, p.printingId), shown) : markAdded(o, p.printingId)));
+    this.signal('confirmed');
+    this.clearLockView();
+    this.onStatus(this.decider.heldStatus(performance.now()));
+    this.announce(this.list() === before ? ADD_LIST_TEXT.atMax : SCAN_TEXT.addedAnnounce(p.name, p.code, rowCount(this.list(), p.printingId)));
   }
 
   /**

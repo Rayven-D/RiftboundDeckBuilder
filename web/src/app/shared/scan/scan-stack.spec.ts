@@ -1178,6 +1178,68 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
     expect(d.phase).toBe('paused');
   });
 
+  /** B in view and being read since 100; A laid on it at 1000 and added at 1400. */
+  const laidOver = () => {
+    const d = decider();
+    look(d, B.pic, 0);
+    expect(look(d, A.pic, 1000, 4)[0]).toBe('another');
+    const r = d.handle(tick(sure(A)), 1400);
+    if (r.kind !== 'lock') throw new Error(r.kind);
+    return { d, lock: r.lock };
+  };
+
+  for (const [what, at] of [['in the countdown of', 2000], ['after the countdown of', 5000]] as const) {
+    it(`SCAN-112 (h), SCAN-028 a slow read of a card ends ${what} the card laid on it: each is added once, and the one on top stays the last card`, () => {
+      const { d } = laidOver();
+      const added = [A.code];
+      const add = (r: Decision | null) => {
+        const code = lockOf(r);
+        if (code) added.push(code);
+      };
+      for (let t = 1600; t < 25_000; t += 200) {
+        d.picture(A.pic, t);
+        if (d.endPauseIfDue(t)) add(d.takeFired());
+        if (t === at) add(d.lateRead(sure(B), t, 100, B.pic));
+        else if (t > at) add(d.handle(tick(sure(A), A.name), t));
+      }
+      expect(added).toEqual([A.code, B.code]);
+      const [a, b] = [printing(A.code), printing(B.code)];
+      expect([d.isLast(a), d.isLast(b), d.inPile(b), d.unmoved, d.heldStatus()]).toEqual([true, false, true, true, 'same-card']);
+      // Another copy of the covered card, laid on top now, counts.
+      next(d, B, 26_000);
+    });
+  }
+
+  it('SCAN-112 (h), SCAN-116, SCAN-131 on the screen: the covered card gets its row and is said; the strip stays on the card on top, whose name check still takes back its own copy', () => {
+    const { d, lock } = laidOver();
+    const [a, b] = [printing(A.code), printing(B.code)];
+    const run = () => {
+      const screen = screenRules(d);
+      screen.lock(lock);
+      screen.tick('foil');
+      return screen;
+    };
+    const [screen, other] = [run(), run()];
+    expect(lockOf(d.lateRead(sure(B), 2000, 100, B.pic))).toBeNull(); // it waits for the end of the countdown
+    d.endPauseIfDue(1400 + T.pauseMs);
+    const late = d.takeFired();
+    if (late?.kind !== 'lock') throw new Error('nothing added');
+    for (const s of [screen, other]) {
+      s.lock(late.lock);
+      expect(s.list().map((l) => [l.printingId, l.count, !!l.foil])).toEqual([[b.printingId, 1, false], [a.printingId, 1, true]]);
+      expect(s.strip()).toMatchObject({ p: a, foil: true });
+      expect(s.barRow()).toBeNull();
+      expect(s.announcement()).toContain(`Added ${b.name}, ${b.code}. Now 1.`);
+    }
+    // The row on top removed: the strip falls back to the covered card (SCAN-117 (b)).
+    other.removeRow(`${a.printingId}~f`);
+    expect(other.strip()?.p.code).toBe(b.code);
+    const request = d.checkName(lock, nameRead(C.name));
+    expect(request?.best.code).toBe(a.code);
+    screen.pick(request!, null);
+    expect(screen.list().map((l) => [l.printingId, l.count])).toEqual([[b.printingId, 1]]);
+  });
+
   it('SCAN-112 (h) not the last card added, nor a card of this pile, nor an unsure read, nor while a decision waits: nothing', () => {
     const d = locked(A);
     expect(d.lateRead(sure(A), 5000)).toBeNull();

@@ -127,6 +127,8 @@ export interface Lock {
   readonly at: number;
   /** SCAN-112 (h): a late read's lock: when its frame was taken. */
   readonly frameAt?: number;
+  /** The same: the last card was laid on it since, and stays the last card, and the one in view. */
+  readonly covered?: true;
 }
 
 /** SCAN-052: why the picker opens. */
@@ -400,6 +402,8 @@ export class ScanDecider {
    */
   private stirredAt = -Infinity;
   private laidAt = -Infinity;
+  /** When the last card was added, skipped or chosen. */
+  private addedAt = -Infinity;
   /** SCAN-186 (b): the plain print a read just added, as long as its row is as that read left it. */
   private justRead: ScanPrinting | null = null;
   /** SCAN-152: the cards scanned lately, newest last: their codes may peek out of the pile, so they count only with their name. */
@@ -942,7 +946,8 @@ export class ScanDecider {
     // SCAN-186: a decision that waited is compared with the picture it waited on.
     if (pending?.kind === 'lock') this.fired = this.lock({ ...pending.lock, pic: pending.lock.pic ?? ref }, now);
     else if (pending) this.fired = this.picker(pending.picker);
-    else {
+    // The last card still lies on a covered one: the full scan starts for whatever is there, as with nothing waiting.
+    if (!pending || (pending.kind === 'lock' && pending.lock.covered)) {
       this.look(now, true);
       this.named = false;
     }
@@ -1267,8 +1272,11 @@ export class ScanDecider {
     if (isPlain(p.code) && [this.otherPrint(p), ...this.starPrints(p, read)].some((x) => x && (this.isLast(x) || this.inPile(x)))) return null;
     if (this.misreadOf(p, frameAt)) return null;
     // H-1911: a frame from before the last card was laid there shows another card: that row is not put right by it (SCAN-186 (b)).
-    if (frameAt < this.laidAt) this.justRead = null;
-    return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false, frameAt, pic }, read, now, true);
+    const older = frameAt < this.laidAt;
+    if (older) this.justRead = null;
+    // Not of a frame from after the add: while the guide box settles, `laidAt` may be later than that.
+    const covered = older && frameAt < this.addedAt && this.remembered;
+    return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false, frameAt, pic, ...(covered && { covered }) }, read, now, true);
   }
 
   /**
@@ -1671,6 +1679,7 @@ export class ScanDecider {
     const lock: Lock = { ...rest, at: now };
     this.addToPile(lock.printing);
     this.readAt.set(lock.printing.printingId, lock.frameAt ?? now);
+    if (lock.covered) return { kind: 'lock', lock }; // nothing is new on top: no pause, and all that is known of the last card stays
     this.lastOrient = lock.orient;
     this.lastLockAt = now;
     this.added([lock.printing], now);
@@ -1696,6 +1705,7 @@ export class ScanDecider {
     this.stopExtra();
     this.remembered = true;
     this.laidAt = this.stirredAt;
+    this.addedAt = now;
     this.still = true;
     this.addedMoving = null;
     this.phase = 'paused';
