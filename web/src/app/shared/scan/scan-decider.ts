@@ -38,7 +38,7 @@
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
-import { aboveSize, editDistance, hasAddedCharacter, matchNames, nameScore, nearestOf, plainCode, printingsRead, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
+import { aboveSize, editDistance, hasAddedCharacter, matchNames, nameScore, nearestOf, plainCode, printingsRead, showsPromo, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
 import type { Seen } from './scan-jobs';
 import type { StarSign } from './star-look';
 import { PictureStreak, ReadPace, changedTiles, detailOf, type Picture } from './scan-watch';
@@ -105,6 +105,8 @@ export interface LockEvidence {
   readonly names: readonly NameMatch[];
   /** The close codes of its reads, nearest first, at most 5. */
   readonly codes: readonly ScanPrinting[];
+  /** SCAN-187 (a): the promo mark was read after its number (only looked for with `promoTick` on). */
+  readonly promo?: true;
 }
 
 /** A card the scan locked (SCAN-021, SCAN-022, SCAN-025). */
@@ -1386,7 +1388,9 @@ export class ScanDecider {
     }
     for (const t of l.snapTop) if (t.dist <= this.t.maxDist) code(t.printing, t.dist);
     const codes = [...dist].sort((a, b) => a[1] - b[1]).slice(0, this.t.pickerCodeCandidates).map(([p]) => p);
-    return { sure: l.rule === 'exact code', names, codes };
+    // The mark changes no match: it is looked for in the text already read, once the card is decided.
+    const promo = this.t.promoTick && this.fresh(now).some((e) => e.kind === 'code' && e.read.snap.printing === l.printing && showsPromo(e.read.raw, l.printing.code));
+    return { sure: l.rule === 'exact code', names, codes, ...(promo && { promo }) };
   }
 
   /** SCAN-184 (a): the reader saw this read's star surely, or a read of the other filter showed one after the same number. */
