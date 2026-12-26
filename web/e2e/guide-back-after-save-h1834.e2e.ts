@@ -70,6 +70,40 @@ for (const size of [
     expect(errors).toEqual([]);
   });
 
+  test(`DECK-165 (c) AC 81 / H-1834 (${size.width}): from Save to the deck's page no other step shows, and it is quick`, async ({ page }) => {
+    await start(page, size);
+    await go(page, 'review');
+    await page.waitForTimeout(500); // the step's change has ended
+    await page.evaluate(() => {
+      const seen = { steps: [] as string[], scroll: [] as number[], ms: 0 };
+      (window as unknown as { h1834: typeof seen }).h1834 = seen;
+      let from = 0;
+      document.addEventListener('click', () => (from ||= performance.now()), true);
+      const frame = () => {
+        const h = document.querySelector('#guide-heading');
+        if (from && !h) {
+          seen.ms = performance.now() - from;
+          return;
+        }
+        if (from) {
+          seen.steps.push(h!.textContent!.trim());
+          seen.scroll.push(Math.round(scrollY));
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    await page.locator('app-guide-review .save').click();
+    await expect(page).toHaveURL(SAVED);
+    await expect(page.locator('app-guide')).toHaveCount(0);
+    const { steps, scroll, ms } = await page.evaluate(() => (window as unknown as { h1834: { steps: string[]; scroll: number[]; ms: number } }).h1834);
+    console.log(`H-1834 (${size.width}): ${Math.round(ms)} ms from Save until the guide is gone; scroll places ${[...new Set(scroll)].join(', ')}`);
+    expect(steps.length).toBeGreaterThan(0);
+    for (const s of steps) expect(s).toContain('Review');
+    expect(ms).toBeGreaterThan(0);
+    expect(ms).toBeLessThan(1000); // the wait for Back never ran into its limit
+  });
+
   test(`DECK-165 (c) AC 81 / H-1834 (${size.width}): Save from a middle step, after a dialog was opened and closed, also leaves all steps`, async ({ page }) => {
     await start(page, size);
     await go(page, 'battlefields');
