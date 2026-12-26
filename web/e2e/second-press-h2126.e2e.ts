@@ -55,11 +55,10 @@ for (const size of [
     const at = overlap((await open.boundingBox())!, [theirs], 'Delete from collection… and the question\'s Delete');
 
     await pressBoth(page, at);
-    await expect(question(page)).toBeVisible();
     await pressPauseOver(page);
-    expect(await under(page, at)).toBe('Delete'); // where the second press landed
+    expect(await owned(page, WATER), 'copies after the double press').toBe(5);
     await expect(question(page)).toBeVisible();
-    expect(await owned(page, WATER)).toBe(5);
+    expect(await under(page, at)).toBe('Delete'); // where the second press landed
     await page.mouse.click(at.x, at.y);
     await expect(question(page)).toHaveCount(0);
     await expect(notice(page)).toContainText('Deleted 1 copy of Wielder of Water.');
@@ -92,11 +91,10 @@ test('COLL-025 / H-2127 (1440): Delete of a tag pressed twice where the question
   const at = overlap(theirs, rows, "the question's Delete tag and the rows' Delete");
 
   await pressBoth(page, at);
-  await expect(answer).toBeVisible();
   await pressPauseOver(page);
-  expect(await under(page, at)).toBe('Delete tag');
+  expect(await stored(), 'tags after the double press').toBe(4);
   await expect(answer).toBeVisible();
-  expect(await stored()).toBe(4);
+  expect(await under(page, at)).toBe('Delete tag');
   await page.mouse.click(at.x, at.y);
   await expect(notice(page)).toContainText(/^\s*Tag “T .+” deleted\./);
   expect(await stored()).toBe(3);
