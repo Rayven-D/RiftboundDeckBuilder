@@ -1939,7 +1939,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
-    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757).
+    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)).
+  - **One card, one row (SCAN-186, H-1853):** `Decision` has a new kind `{ kind: 'corrected', from, to }`: the plain print just added turned out to be its `a` print
+    while it lay unmoved. The loop calls `ScanLoopHost.corrected?(from, to)` (new, optional); the screen moves one copy, with its marks, to the
+    row of `to`. `SCAN_TUNING.nameLead` (0.1): how much better a name must fit another card than the last card before it counts for that one.
+  - **Promo by the printed P (SCAN-187, H-1768), switched off by `SCAN_TUNING.promoTick: false`:** `showsPromo(raw, code)` (`snap.ts`) and `LockEvidence.promo?`.
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
@@ -1965,7 +1969,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     scan starts once the picture has stood still for `stillMs` 120, at most `settleMs` later. At most `movesMax` 4 in
     `movesMs` 6 s; one more waits for its turn, it is never dropped. No picture takes the last card back.
   - **Another print of the last card (SCAN-025, SCAN-158):** its own code read by both filters is added; read by one filter only
-    (twice or more), the app asks 6 s after zero, with the other print as the best guess. A sure read of the last card's own code
+    (twice or more), the app asks 6 s after zero, with the other print as the best guess (an `a` print over a card that lies unmoved since its add: the row is put right instead, SCAN-186). A sure read of the last card's own code
     cancels an unsure read of the other print, never a sure one. A code one character from any card of the pile (its `a` or `*` left
     out) counts as a possible misread of it (both filters, or its name, needed). The last card's or a pile card's code does not steer
     the next reads (`seen()`): they look for a new card. A pile card's code read surely 3 times (`held.codeReads`) with no name for
@@ -1993,7 +1997,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - **`JobPlanner` (`scan-jobs.ts`; replaces `plan(PlanInput)`):** `Job { kind: 'band' | 'name', o, bin }`, always the whole
     code band or name area of one direction; `Seen { o, bin }` = where something was read (`ScanDecider.seen()`).
     `next(n, pref, seen)`: the next `n` reads of a card not locked yet: the code in every direction (adaptive), then the names
-    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest.
+    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest; the filter that found something there first
+    sets that order, and it stays while the direction does (H-1920).
     `check(kind, o)`: a held card's one read, with the filter that last found it (`found(job)`). `reset()`: the directions from the
     start; `added(read)`: a card was added, `read` = how its code was read (v1.87).
   - **The list is an overlay (SCAN-157, H-1602):** on a phone the stage keeps room for the closed tray only (`--tray-row`), and
