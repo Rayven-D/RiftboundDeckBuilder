@@ -4,7 +4,7 @@ id: SPEC-012
 version: 0.4.1
 status: draft
 depends_on: [SPEC-010]
-pins: "SPEC-010 0.50.1"
+pins: "SPEC-010 0.50.2"
 updated: 2026-12-26
 board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507, H-1893, H-1980, H-2071
 research: []

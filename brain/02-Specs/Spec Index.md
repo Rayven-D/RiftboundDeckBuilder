@@ -16,22 +16,22 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-003 | [[Collection Import]] | 0.46 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.3 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.55.2 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
-| SPEC-006 | [[Deck Import]] | 0.45 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
-| SPEC-007 | [[My Collection]] | 0.60.1 | review | [[Physical Copies Across Decks]], [[Collection]] |
+| SPEC-006 | [[Deck Import]] | 0.45.1 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
+| SPEC-007 | [[My Collection]] | 0.60.2 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
-| SPEC-010 | [[Accounts and Sync]] | 0.50.1 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
+| SPEC-010 | [[Accounts and Sync]] | 0.50.2 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
 | SPEC-011 | [[Keyword Explanations]] | 0.6.0 | review | [[Card Keywords]], [[Card Data & Images]], [[Keyword Definitions in the Riot API]], [[ADR-0008 Keyword Glossary Source]] |
 | SPEC-012 | [[Changelog]] | 0.4.1 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
-| SPEC-014 | [[Card Search and Filters]] | 0.12.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
+| SPEC-014 | [[Card Search and Filters]] | 0.12.1 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.15 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
 | SPEC-016 | [[Wishlist]] | 0.3.7 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.3.0 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
-| SPEC-018 | [[Friends and Visibility]] | 0.6.0 | draft | [[Firestore Data Shape]] |
-| SPEC-019 | [[Trades]] | 0.1.31 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
-| SPEC-020 | [[Camera Card Scan]] | 0.12.1 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
-| SPEC-021 | [[TCGplayer Prices]] | 0.4.3 | draft | [[TCGplayer Card Prices 2026-12-14]] |
+| SPEC-018 | [[Friends and Visibility]] | 0.6.1 | draft | [[Firestore Data Shape]] |
+| SPEC-019 | [[Trades]] | 0.1.32 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
+| SPEC-020 | [[Camera Card Scan]] | 0.12.2 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
+| SPEC-021 | [[TCGplayer Prices]] | 0.4.4 | draft | [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-022 | [[Card Symbols and Keyword Tags]] | 0.2.1 | draft | [[Riot Card Design Elements 2026-12-24]], [[ADR-0018 Riot Icons and Keyword Colors]], [[Brief H-1790 Keyword Tags]], [[Brief H-1791 Card Symbols]] |
 | SPEC-023 | [[Test Draw]] | 0.1.1 | draft | [[Rules Overview]], [[Deck Construction Rules]] |
 
