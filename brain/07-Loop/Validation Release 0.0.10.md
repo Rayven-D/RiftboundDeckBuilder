@@ -113,9 +113,10 @@ headline too; proposed: title `A new Home`, no short line.
 | same: services, functions | 148 in 11 files; 162 in 8 files |
 | GitHub 51942260431: browser and two-user files | 1,309 passed, 1 failed, 9 skipped, no reruns, over 109 of the 116 files in `web/e2e` (own count from the log). The other 7 are on the PC list. The skipped tests and the known limits are listed under the table |
 | the 1 failed: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed) | the card was not held again after the full scan. Repeated on `6c0b7461` (51943262967) and `f447e1de` (51943285424): this case 10 of 10 on each, the same with the list open 10 of 10 on each. Not reproduced; probably timing, not proven |
-| PC: rules | 153 of 153 (reported by the PC session) |
-| PC: functions tests that stay there | 70 passed, 1 skipped (`price-link-cache`, its local data is missing) (reported) |
-| PC: emulator and camera files | **not run yet** |
+| PC: rules | 153 of 153, all 15 files (reported by the PC session, no log read) |
+| PC: the 6 functions files that stay there | 70 passed, 1 skipped (reported). The skipped one is the full price linking of `price-link-cache` (1,394 links): its local price data is missing, and `price-link.ts` did change since `main`. Later, not a blocker: the price run of 2026-12-25 with this code went well |
+| PC: emulator files | 45 passed, 0 failed, 0 skipped (reported): `friend-collection-h2060` 8, `displayed-cards-h1892` 7, `new-deck-draft-h1829` 1, `marks-compat-h1559` 9, `camera-scan-signout` 4, `password-sign-in` 16. Each number equals the tests in the file. The memory guard stopped `password-sign-in` once during test 10; tests 10 and 11 then passed in a run of their own |
+| PC: camera files with real pictures (`camera-scan-shots-h1777` and others) | **not run**: moved by the orchestrator to the final commit of the scanner fixes |
 | AC 61 wrong-card batches | not in either round. Last: 168 of 168 at `f447e1de`; the read and lock code is unchanged since. **The fixes for H-2100 and H-2101 touch it, so run both batches again after them** |
 
 **The 9 skipped tests** all need a setting that the round leaves off on purpose; none is a check that should have run:
