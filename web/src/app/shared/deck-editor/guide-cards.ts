@@ -103,10 +103,12 @@ export class GuideCards {
   protected readonly point = signal(0);
 
   constructor() {
-    // DECK-169 (e): the panel goes with its card.
+    // DECK-169 (a), (e): the panel goes with its card, and its point follows the card to another column.
     effect(() => {
       const k = this.open();
-      if (k !== null && !this.shown().some((c) => c.cardKey === k)) untracked(() => this.open.set(null));
+      if (k === null) return;
+      const there = this.shown().some((c) => c.cardKey === k);
+      untracked(() => (there ? this.after(() => this.place()) : this.open.set(null)));
     });
   }
 
@@ -129,10 +131,7 @@ export class GuideCards {
     const now = ctx.cards().find((x) => x.cardKey === c.cardKey);
     if (!now || now.count <= c.count || !ctx.firstPanel()) return;
     this.open.set(c.cardKey);
-    this.after(() => {
-      this.place();
-      this.reveal(c.cardKey);
-    });
+    this.after(() => this.reveal(c.cardKey));
   }
 
   protected corner(c: GuideCardView): void {
@@ -143,7 +142,6 @@ export class GuideCards {
     this.open.set(this.open() === c.cardKey ? null : c.cardKey);
     this.after(() => {
       this.scrollBy((card?.getBoundingClientRect().top ?? 0) - top);
-      this.place();
       if (this.open() !== null) this.reveal(c.cardKey);
       this.find('.corner', card)?.focus({ preventScroll: true });
     });

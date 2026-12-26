@@ -61,10 +61,10 @@ const noSidewaysScroll = async (page: Page) =>
     }),
   ).toEqual([]);
 
-async function open(page: Page, size: { width: number; height: number }): Promise<void> {
+async function open(page: Page, size: { width: number; height: number }, units?: number): Promise<void> {
   await blockFirebase(page.context());
   await page.setViewportSize(size);
-  await seedStorage(page, await buildRealSeed());
+  await seedStorage(page, await buildRealSeed({ units }));
   // A reload with an unsaved deck asks first (beforeunload).
   page.on('dialog', (d) => void d.accept());
   await page.goto('/decks/new');
@@ -565,6 +565,42 @@ test('DECK-171 DECK-120 (1440) / H-2112: browser Back on the question of Discard
   await expect(page.getByRole('button', { name: 'Deck options' })).toBeFocused();
   await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const size of SIZES)
+  test(`DECK-169 (a) (${size.label}) / H-2114: the panel's point stays under its card when My cards or Show all cards moves the card to another column`, async ({ page }) => {
+    await open(page, size, 80); // enough own cards that some stand elsewhere among all cards
+    await chooseLegend(page);
+    await go(page, 'main');
+    /** The left edge of each listed card, by key. */
+    const columns = () => page.locator('[data-result]').evaluateAll((all) => Object.fromEntries(all.map((e) => [e.getAttribute('data-result')!, Math.round(e.getBoundingClientRect().left)])));
+    await expect(mine(page)).toHaveAttribute('aria-pressed', 'true');
+    await still(page);
+    const own = await columns();
+    await showAll(page);
+    await still(page);
+    const all = await columns();
+    const moves = Object.keys(own).find((k) => k in all && Math.abs(all[k] - own[k]) > 20)!;
+    expect(moves, 'a card in both lists, in another column').toBeTruthy();
+    await art(page, moves).click();
+    await expect(page.locator('#guide-panel')).toBeVisible();
+    /** From the point's middle to the card's. */
+    const off = () =>
+      page.evaluate((k) => {
+        const panel = document.querySelector('#guide-panel')!;
+        const card = document.querySelector(`[data-result="${k}"]`)!.getBoundingClientRect();
+        const point = panel.getBoundingClientRect().left + panel.clientLeft + Number.parseFloat(getComputedStyle(panel, '::before').left) + 6;
+        return Math.abs(point - (card.left + card.width / 2));
+      }, moves);
+    const left = async () => (await art(page, moves).boundingBox())!.x;
+    await expect.poll(off, { message: 'opened' }).toBeLessThanOrEqual(2);
+    for (const what of ['My cards', 'all cards']) {
+      const before = await left();
+      await mine(page).click();
+      await expect.poll(async () => Math.abs((await left()) - before), { message: `${what}: the card changed column` }).toBeGreaterThan(20);
+      await expect(page.locator('#guide-panel')).toBeVisible();
+      await expect.poll(off, { message: what }).toBeLessThanOrEqual(2);
+    }
+  });
 
 test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
   for (const size of SIZES) {
