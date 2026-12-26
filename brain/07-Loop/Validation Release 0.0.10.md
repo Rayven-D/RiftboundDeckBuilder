@@ -7,7 +7,7 @@ updated: 2026-12-26
 The whole of `dev` at `6c0b7461` as the release candidate, compared with `main` (0.0.9). Every item was validated alone before;
 this note covers only what the whole can show. Opus validator, 2026-12-26.
 
-**Try 2 on the fixes: see "Retry 2" at the end.**
+**Final verdict: PASS on `b10ba97f` (try 3), see "Retry 3" at the end.** Tries 1 and 2 below are history.
 
 ## Verdict (try 1): FAIL for now, nothing that blocks for good
 Three faults to fix before the release (H-2100, H-2101, H-2102) and the known ban list gap. Test rounds: see "Test rounds".
@@ -228,8 +228,8 @@ Each test copy differs from `a2915d2c` only in its test setup; the proof copies 
 - Price linking on live data, and everything under "Not covered" above that needs a phone, a browser or real cards.
 
 ## Retry 3
-Try 3 of 3, 2026-12-26: `b10ba97f`, on top of try 2's `a2915d2c`, 188 files. **Interim: the verdict waits for the runs under "Still open".**
-Nothing found so far that blocks the release. All changed app code was read; the tests ran in other sessions, and their logs were checked here.
+Try 3 of 3, 2026-12-26: `b10ba97f`, on top of try 2's `a2915d2c`, 188 files. **Verdict: PASS. Nothing found blocks the release.**
+All changed app code was read. The tests ran in other sessions: the GitHub logs were checked here, the PC figures and the retest by hand are as reported.
 
 | Point | By reading | Its test fails without the fix |
 |---|---|---|
@@ -267,9 +267,31 @@ Nothing found so far that blocks the release. All changed app code was read; the
 | GitHub 51991719627 on `79f80b1e`: AC 61 twice | 168 of 168 |
 | GitHub 51999199943 on `d009729e`: Select all and Hide pressed twice, 10 each | 260 of 260 |
 
-### Still open
-- The sweep's retest by hand on the final commit.
-- One reading of the stand-in list's switch, see below.
+### Retest by hand on `b10ba97f`
+Done by the UI sweep on the emulators, 390 x 844 with touch and 1440 x 900 (its report: `UI Sweep/2026-12-26/Retest.md`, commit d1cf205d). Read here in full, not repeated.
+- Every sweep fix planned for 0.0.10 is in its list, and each one passed. No copy, tag, deck, friend, trade or gift was lost by a double press with finger or mouse.
+- H-2078, H-2108 and H-2109 are not in that list; they rest on their tests.
+- A friend's Collection and Wishlist (H-2177) kept the filter in every try. Why the sweep lost it there on `a2915d2c` is not explained; at worst a filter has to be chosen again.
+
+New findings. All can wait for 0.0.11:
+
+| Row | Judgement |
+|---|---|
+| H-2191, P2: by keyboard at 1440, Enter twice opens the Delete question twice; answering both deletes a second copy, and Undo brings back only one | **Later, but first in 0.0.11**: it is the only one that can cost a copy. It takes two quick key presses and then a second Delete in a question that is still open. Very likely older than this release: `openDelete` and `dialogConfig` are the same on `main`, and the new double-press rule leaves keys alone on purpose. 0.0.9 was not run |
+| H-2190, P3: Escape closes the filter menu and ends Select mode | later; the selection is lost, no card |
+| H-2168, P3: "You're offline." stays until OK | later. New in 0.0.10, but every error notice in the app stays until it is closed |
+| H-2192, H-2193, H-2165, H-2166, H-2167, H-2169, all P3 | later; nothing is lost |
+
+### Conditions
+- The pins of row H-640 are corrected with the bookkeeping, before the PR.
+- If any app code changes after `b10ba97f`, that change needs its own check.
+
+### Not covered in try 3
+- A real phone with its on-screen keyboard, Safari and Firefox.
+- A counter-offer really sent by hand, and a real Delete after Select all by hand at 1440 (the emulator test covers that Delete).
+- At 1440 some controls had only text under the second press, and some places were not tried there. For those the tests count, not the retest.
+- One browser tab grew to about 1 GB during the retest, not explained. Measured afterwards, the app went from 25.5 to 32.5 MB in 30 rounds, most of it in the first; adding cards for a long time was not measured.
+- The switch of the stand-in list (H-1840, see below), the checks named for H-1930, H-1894 and H-1607, and [[Tournament Results]], which is still too old (H-2106).
 
 ### Price run of 2026-12-26, 21:00 UTC (H-1840)
 The public price document was read here after the run; the log figures are as reported by the orchestrator.
