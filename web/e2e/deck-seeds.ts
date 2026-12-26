@@ -1,8 +1,12 @@
 /**
- * The real card snapshot and five decks for the deck pages: one with 16 cards you don't own, one whose 9 cards lie free in Card
- * Inbox, one complete, one complete and locked, and one with two versions. No card pictures are needed.
+ * The real card snapshot and five decks for the deck pages: one with 16 cards you don't own, one whose 18 cards lie free in Card
+ * Inbox (so many that a card takes the place of the button that fills it), one complete, one complete and locked, and one with two versions. No card pictures are needed.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { catalogFromSnapshot, type CardSnapshotFile } from '../src/app/core/cards/card-snapshot';
+import { displayName } from '../src/app/core/cards/display-names';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { sampleDeckId } from '../src/app/shared/collection/sample-data';
 import { savedRecord } from '../src/app/shared/deck-editor/editor-draft';
@@ -19,13 +23,25 @@ export const VERSIONS = { id: sampleDeckId(205), name: 'E2E Versions' };
 
 const AT = '2026-12-01T10:00:00.000Z';
 
+/** A Legend and a Champion of its own, so Import deck has nothing to ask. */
+function legendAndChampion() {
+  const file = JSON.parse(readFileSync(resolve(__dirname, '../../data/cards.json'), 'utf8')) as CardSnapshotFile;
+  const cards = Object.values(catalogFromSnapshot(file)!.cards).sort((a, b) => a.cardKey.localeCompare(b.cardKey));
+  for (const legend of cards.filter((c) => c.category === 'legend')) {
+    const champion = cards.find((c) => c.isChampionUnit && c.tags.some((t) => legend.tags.includes(t)));
+    if (champion) return { legend, champion };
+  }
+  throw new Error('no Legend with a Champion');
+}
+
+/** `list` is a deck list that Import deck can save as it is. */
 export async function deckSeed(): Promise<Seed & { list: string }> {
   const real = await buildRealSeed({ units: 400, battlefields: 0 });
   const unowned = Object.values(real.catalog.cards).filter((c) => !c.isChampionUnit && !real.collection.cards[c.cardKey]);
-  if (unowned.length < 28) throw new Error(`only ${unowned.length} cards the seed doesn't own`);
+  if (unowned.length < 37) throw new Error(`only ${unowned.length} cards the seed doesn't own`);
   const [ready, locked, versions, ...others] = unowned;
-  const free = others.slice(0, 9);
-  const missing = others.slice(9, 25);
+  const free = others.slice(0, 18);
+  const missing = others.slice(18, 34);
   type Card = (typeof unowned)[number];
   const line = (c: Card, qty: number) => ({ cardKey: c.cardKey, name: c.name, qty });
   const held = (c: Card, n: number) => ({ [c.cardKey]: { [c.defaultPrintingId]: n } });
@@ -56,6 +72,7 @@ export async function deckSeed(): Promise<Seed & { list: string }> {
   ];
   const two = Object.fromEntries([...free, ready, locked].map((c) => [c.cardKey, { quantity: 2, byPrinting: { [c.defaultPrintingId]: 2 } }]));
   const collection: StoredCollection = { ...real.collection, cards: { ...real.collection.cards, ...two } };
+  const { legend, champion } = legendAndChampion();
   const locks = JSON.parse(real.entries[STORAGE_KEYS.locks]) as StoredDeckLocks;
   return {
     entries: {
@@ -66,7 +83,7 @@ export async function deckSeed(): Promise<Seed & { list: string }> {
     },
     collection,
     decks,
-    list: missing.slice(0, 3).map((c) => `3 ${c.name}`).join('\n'),
+    list: ['Legend:', `1 ${displayName(legend)}`, 'Champion:', `1 ${displayName(champion)}`, 'Main Deck:', ...missing.slice(0, 3).map((c) => `3 ${displayName(c)}`)].join('\n'),
   };
 }
 
