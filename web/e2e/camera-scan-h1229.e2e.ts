@@ -629,7 +629,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(noise).toEqual([]);
   });
 
-  test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same four pills; no camera request; no address opens the scanner directly', async ({ page }) => {
+  test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same five pills; no camera request; no address opens the scanner directly', async ({ page }) => {
     await blockFirebase(page.context());
     await installFakeCamera(page, {});
     await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
