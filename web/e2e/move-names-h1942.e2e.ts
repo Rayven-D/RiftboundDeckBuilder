@@ -37,7 +37,7 @@ async function moveFromBinder(page: Page): Promise<string[]> {
   await dismissNotice(page);
   const cards = await tiles.evaluateAll((bs) => bs.map((b) => ({ entry: b.getAttribute('data-entry')!, name: b.getAttribute('aria-label')!.split(',')[0] })));
   await page.goto('/collection');
-  const from = page.locator('app-move-dialog mat-select[aria-labelledby="move-from-label"]');
+  const from = page.locator('app-move-dialog').getByRole('combobox', { name: 'From', exact: true });
   for (const { entry, name } of cards) {
     await page.getByRole('searchbox').fill(name);
     await page.locator(`app-collection-tile button.tile[data-entry="${entry}"]`).click();
@@ -73,7 +73,7 @@ for (const width of [1440, 390]) {
     expect([...options, ...radios].filter((n) => !n.trim() || / ,|·/.test(n)), 'no empty name, no space before a comma, no dot').toEqual([]);
 
     // Not cut: the name's text is no wider than its box, and the count beside it is whole too.
-    const row = page.locator('app-move-dialog mat-select[aria-labelledby="move-from-label"] .opt-row');
+    const row = page.locator('app-move-dialog').getByRole('combobox', { name: 'From', exact: true }).locator('.opt-row');
     const cut = await row.evaluate((r) => [...r.querySelectorAll<HTMLElement>('.opt-name, .opt-attr')].map((e) => [e.textContent!.trim(), e.scrollWidth - e.clientWidth]));
     console.log(`Move at ${width}: ${JSON.stringify(cut)}`);
     expect(cut.filter(([, over]) => Number(over) > 0)).toEqual([]);
