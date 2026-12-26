@@ -304,7 +304,7 @@
           <span>@for (s of marks; track $index) {<app-card-symbol class="chip-mark" [draw]="s" [plain]="s === 'any'" />}{{ c.text }}</span><app-icon name="close" />
         </button>
       }
-      <button type="button" class="clear-all" appOnePress (click)="clearAll()">Clear all</button>
+      <button type="button" class="clear-all" (click)="clearAll()">Clear all</button>
     </div>
   }
 
