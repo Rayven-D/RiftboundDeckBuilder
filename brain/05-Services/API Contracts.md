@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.118
+version: 1.119
 ---
 # API Contracts
 
@@ -1970,21 +1970,31 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     binarisations; when the local one's read does not confirm the lock (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy
     is read too and a confirming read wins.
   - **A sure read of a frame from before a change (SCAN-112 (h), 0.4.2, RJ Q56, v1.88):** a read that ends after the picture
-    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now, frameAt?)` → `Decision | null`
+    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now, frameAt?, pic?)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
     and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)). A frame from before the last card was laid
     there (`frameAt`), or from before the picture was compared again after a menu or a move of the guide box, never
-    puts that card's row right (H-1911, H-1915).
+    puts that card's row right (H-1911, H-1915). **v1.119 (SPEC-020 0.12.0, H-1914):** nor does it lock a card whose code is one
+    character from that of a pile card a read added, when nothing moved between that read and this frame. `Lock.frameAt?`: a late
+    read's lock, when its frame was taken. `pic`: the
+    picture of that frame, used inside the decider only (it is not on the `Lock`).
   - **One card, one row (SCAN-186, H-1853):** `Decision` has a new kind `{ kind: 'corrected', from, to }`: the plain print just added turned out to be its `a` print
     while it lay unmoved. The loop calls `ScanLoopHost.corrected?(from, to)` (new, optional); the screen moves one copy, with its marks, to the
     row of `to`. `SCAN_TUNING.nameLead` (0.1): how much better a name must fit another card than the last card before it counts for that one.
+    A card added while something moves lies unmoved only when the picture at the end of that movement is the one of the frame the card
+    was read from (`lateRead`'s `pic`), at most shifted; with no such picture it counts as moved (v1.119, H-1918).
+  - **A shake is no movement (SCAN-150, 0.12.0, H-1919, v1.119):** while a card is being read (scanning; nothing held, waiting, looked at for a
+    star, no same-card message, no movement waiting its turn), `ScanDecider.picture` returns null for a picture that is the one before, only
+    shifted: the reads that run, what was read and the read order stay. The shake takes one of the 4 moves in 6 s (`held.movesMax`) while one is free. `scan-watch.ts`: `changedTiles(a, b, dx?, dy?, most?)` compares `b`
+    with `a` moved by `dx`, `dy` px and stops counting past `most`; `onlyShifted(a, b)` tries every shift of up to `SCAN_TUNING.shake.x` 2 and
+    `shake.y` 3 px for one with at most `shake.tiles` 0 changed tiles (false when over 40 % of either picture is blown out).
   - **Promo by the printed P (SCAN-187, H-1768), switched off by `SCAN_TUNING.promoTick: false`:** `showsPromo(raw, code)` (`snap.ts`) and `LockEvidence.promo?`.
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, tilePx: 9,
-    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
+    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `shake: { x: 2, y: 3, tiles: 0 }` (v1.119), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
 - **Cards scanned as a pile (SCAN-150 to SCAN-156, SCAN-158, SCAN-159, H-1600, v1.87):** no new storage, request or string. Every number is
   *default, proposed*.
   - **The countdown and zero (SCAN-158):** in the 3 s one read at a time (the first 0.3 s after the add, then one a second), none while
@@ -2164,3 +2174,4 @@ History: [[API Contracts changelog]]
 - v1.116 (2026-12-25, H-1104, H-1101): no endpoint, document or rules change. New section ""I own this deck" and Set checklist": `CollectionImport.commitOwnDeck`, `own-deck.ts`, the two dialogs, `app-card-count-tile`, `plus` on the count tag, and `checklistSet` in the stored view state. The Add menu has five pills, four without a camera.
 - v1.117 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
 - v1.118 (2026-12-25, H-1980): no endpoint, document or rules change. Release entries may have `features` (`ChangelogFeature`); the bullets of such an entry show as the last row, `OTHER_SMALL_THINGS`; the What's new dialog has `WHATS_NEW_LEAD` under its title. SPEC-012 0.4.0.
+- v1.119 (2026-12-25, H-1919, H-1914, H-1918): no endpoint, document or rules change. "Camera card scan" now follows SPEC-020 0.12.0 (was 0.11.0): `changedTiles(a, b, dx?, dy?, most?)`, `onlyShifted`, `SCAN_TUNING.shake`, `Lock.frameAt?`, `lateRead`'s `pic?`, and what `ScanDecider.picture` and `lateRead` no longer count.

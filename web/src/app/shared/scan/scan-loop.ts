@@ -496,7 +496,7 @@ export class ScanLoop {
       if (!this.counts(epoch)) {
         // SCAN-112 (h) (0.4.2, RJ Q56): a sure read of a frame from before the picture changed still adds its card.
         if (a.kind === 'code' && epoch >= this.lateFrom && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
-          const late = this.decider.lateRead(a.read, this.now(), a.frameAt);
+          const late = this.decider.lateRead(a.read, this.now(), a.frameAt, pic);
           if (late) this.emit(late, g);
         }
         return;
