@@ -3,6 +3,7 @@
  * and at 390 "Generated Binder" isn't cut off in the From field.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { TEST_FOLDER_IDS } from '../src/app/shared/collection/test-ids';
 import { blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 
@@ -10,6 +11,11 @@ const NAME = 'Generated Binder';
 let seed: Seed;
 test.beforeAll(async () => {
   seed = await buildSeed();
+  // The test data puts every copy of the binder's cards in it: take one copy out, so that card is in the Card Inbox too.
+  const record = JSON.parse(seed.entries[STORAGE_KEYS.folders]) as { placements: Record<string, Record<string, Record<string, number>>> };
+  const held = Object.values(record.placements[TEST_FOLDER_IDS[0]]).find((byKey) => Object.values(byKey)[0] >= 2)!;
+  held[Object.keys(held)[0]] -= 1;
+  seed.entries[STORAGE_KEYS.folders] = JSON.stringify(record);
 });
 
 /** Chrome's own names of the nodes with this role (CDP). */
