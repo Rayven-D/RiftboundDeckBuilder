@@ -9,6 +9,9 @@ superseded_by: "[[Changelog]]"
 
 Moved out of [[Changelog]]. Newest first.
 
+## Moved 2026-12-25 (with 0.4.0)
+- 0.2.1 (2026-12-14, ID fix only): the 0.1.10 requirement "What `0.0.6` leaves out" is now LOG-073; LOG-060 was already the sign-in release rule (RJ, chat, 2026-12-14: "Keep both"). AC 13 and the 0.1.10 line below follow.
+
 ## Moved 2026-12-25 (with 0.3.1)
 - 0.2.0 (H-1420, 2026-12-13; copy and layout, so a minor bump; RJ, chat, 2026-12-13, verbatim: "Bugs + all copy as proposed"): LOG-020 and LOG-070 meta line is the date only, no version and no `·` (*default, proposed*, operator's call); LOG-023 intro line removed; LOG-072 rule at 390; ACs 1, 3, 4, 6, 11, 12 follow; Open question 6 (open for RJ, the operator's default applied). The LOG-020 and LOG-023 Source cells carry the same labels (H-1434). Labels (H-1435, no new bump): LOG-072's rule at 390, changelog page only, is *default, proposed* (operator, H-1420), new Open question 7; the Summary and Open question 6 say H13 offered "`0.0.5 · December 13, 2026`, or date only" and the operator took date only. Entries of released versions are not rewritten (H-1430). Pin [[Accounts and Sync]] 0.38.1 (0.37.0 on the H-1420 branch). Merged after dev's 0.1.10: AC 13 (entry `0.0.6`) follows the date-only meta line. Builder: H-1420.
 
