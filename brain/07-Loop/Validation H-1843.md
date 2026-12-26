@@ -97,3 +97,7 @@ At 0c53732e. Read, grep and git only; nothing run. **PASS, with conditions:** th
 
 **Lesson, proposed:** when a size moves from px to rem, follow every offset computed from it, also negative lifts on
 hosts with fixed px, at 200 % text.
+
+**Conditions met (2026-12-25, GitHub, reported by the test session):** on 0c53732e types, lint, build and the strip file
+91 of 91 in 3 tries, and the counter-proof fails in all four sizes at the new check; on 23305f18 units 4975 of 4975,
+count-badge-h1200 7 of 7 and the camera set 420 passed, 7 skipped, 1 failed (the known H-1779).
