@@ -204,7 +204,7 @@ h2 {
 
   // DECK-169 (c): too low to end above Next (LOW in guide-view.ts): its buttons end beside the folded Next.
   @media (max-width: 40rem) and (max-height: 36rem) {
-    padding-right: calc(var(--fab-size) + var(--space-2));
+    --proof: 0;
   }
 
   &::before {
