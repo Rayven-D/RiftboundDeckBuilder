@@ -17,7 +17,7 @@ You can use Home and Tournaments without an account; Rift Builder stores nothing
 - your username, the name you choose. Each username belongs to one account. Your friends see it, and so does anyone
 you send a friend request to or who sends you one;
 - your collection: card identifiers, counts and printing identifiers;
-- your tags: labels, colours and settings;
+- your tags: labels, colors and settings;
 - your decks: names, where each came from, notes and card lists;
 - your friends list and your friend requests (who you asked, and who asked you);
 - what you chose to hide from friends (decks, folders and cards);
