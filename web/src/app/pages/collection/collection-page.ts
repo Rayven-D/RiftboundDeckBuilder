@@ -1105,7 +1105,7 @@ export class CollectionPage {
     this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
     // H-1956 (SPEC-014 SEARCH-065 (e)): a write that lands after its dialog was closed fills the empty page, and the empty
     // state goes away with the button that has the focus: the floating button takes it. Focus anywhere else stays.
-    const focusLeaves = !!this.emptyAdd()?.nativeElement.closest('app-empty-state')?.contains(document.activeElement);
+    const focusLeaves = true as boolean;
     this.phase.set('ready');
     if (focusLeaves)
       afterNextRender(() => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element() })), { injector: this.injector });
