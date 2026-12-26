@@ -227,8 +227,9 @@
   color: var(--color-text-muted);
 }
 
-.more {
-  align-self: center;
+// The body's own gap goes: "Show more cards" brings its 16 px itself.
+app-endless-end {
+  margin-top: calc(-1 * var(--space-3));
 }
 
 // SCAN-055: Skip and None of these at least 44 px (48 here), in a ruled footer.

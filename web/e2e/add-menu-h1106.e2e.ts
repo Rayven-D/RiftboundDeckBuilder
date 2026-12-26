@@ -340,10 +340,10 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await box.fill('OGN-039a');
     await expect(dlg(page).locator('li.result')).toHaveCount(1);
     await expect(result(page, 'OGN-039a/298')).toBeVisible();
-    // 23a: cleared, the whole catalog, 60 results then Show more cards.
+    // 23a: cleared, the whole catalog, 60 results; more come by scrolling (SEARCH-083), so Show more cards is there but not seen.
     await box.fill('');
     await expect(dlg(page).locator('li.result')).toHaveCount(60);
-    await expect(dlg(page).getByRole('button', { name: 'Show more cards' })).toBeVisible();
+    await expect(dlg(page).getByRole('button', { name: 'Show more cards' })).toHaveCSS('opacity', '0');
     // 23c: groups.
     await expect(dlg(page).locator('.row--groups .filter-button')).toHaveText([/Domain/, /Type/, /Set/, /Variant/, /More/]);
     await expect(dlg(page).locator('.sort-select')).toHaveText('Name'); // SEARCH-065 (c) v0.6

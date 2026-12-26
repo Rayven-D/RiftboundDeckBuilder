@@ -22,7 +22,7 @@ import { resetDialogHistory } from '../dialog-history';
 import { CollectionAddDialog, type CollectionAddDialogData } from '../import/collection-add-dialog';
 import { catalogOf, fixtureCard } from '../search/search-fixtures';
 import { WishlistAddDialog, type WishlistAddDialogData } from '../wishlist/wishlist-add-dialog';
-import { ADD_CARDS_PAGE, ADD_CARDS_SORTS, AddCardsBody, AddCardsResultDef } from './add-cards-body';
+import { ADD_CARDS_SORTS, AddCardsBody, AddCardsResultDef } from './add-cards-body';
 import { addCardsDialogConfig } from './add-cards-shell';
 
 @Component({ template: '' })
@@ -277,15 +277,18 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     }
   });
 
-  it('SEARCH-068 (d): 60 results first; Show more cards adds 60; a new query starts again at 60', async () => {
+  it('SEARCH-068 (d), SEARCH-083 (b), (c), (e) / AC 36, AC 37: 60 results first; Show more cards (always seen without an IntersectionObserver) adds 60; a changed result keeps them, a new query starts again at 60', async () => {
     const f = TestBed.createComponent(BodyHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     const count = () => el.querySelectorAll('li.plain').length;
-    expect(ADD_CARDS_PAGE).toBe(60);
     expect(count()).toBe(60);
     const more = () => Array.from(el.querySelectorAll<HTMLButtonElement>('button.more')).find((b) => text(b) === 'Show more cards');
+    expect(more()!.classList).not.toContain('more--quiet');
     more()!.click();
+    f.detectChanges();
+    expect(count()).toBe(120);
+    f.componentInstance.results.update((all) => all.map((r) => ({ ...r })));
     f.detectChanges();
     expect(count()).toBe(120);
     more()!.click();

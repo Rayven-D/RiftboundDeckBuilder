@@ -213,12 +213,12 @@ test('H-1056 (17): the 99-limit help sits on the card and does not make its grid
   await expect.poll(() => blocked.locator('.help').evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
 });
 
-test('H-1054 / WISH-085: at 390 the Add cards sheet\'s Show more cards is at least 44 px high', async ({ page }) => {
+test('H-1054 / WISH-085 / SEARCH-083 (e): at 390 the Add cards sheet\'s Show more cards is at least 44 px high', async ({ page }) => {
   await blockFirebase(page.context());
   await page.setViewportSize(PHONE);
   const dlg = await openAdd(page);
   const more = dlg.getByRole('button', { name: 'Show more cards' });
-  await more.scrollIntoViewIfNeeded();
+  // Not scrolled to: near the end the list adds cards by itself and the button moves on.
   const box = (await more.boundingBox())!;
   console.log(`H-1054 Show more cards ${box.width}x${box.height}`);
   expect(box.height).toBeGreaterThanOrEqual(44);
