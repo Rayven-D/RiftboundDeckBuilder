@@ -108,7 +108,7 @@ export class GuideCards {
       const k = this.open();
       if (k === null) return;
       const there = this.shown().some((c) => c.cardKey === k);
-      untracked(() => (there ? this.after(() => this.place()) : this.open.set(null)));
+      untracked(() => (there ? undefined : this.open.set(null)));
     });
   }
 
