@@ -1,7 +1,7 @@
 /**
- * R-06 (H-798), COLL-066, FRND-093 (H-2060): `app-tile-rows` before and after its first layout. jsdom has no layout, so
- * the first test looks for the reads that would force one. In a browser: e2e/skeleton-scroll.e2e.ts and the R-06 tests of
- * e2e/friend-collection-h2060.emu.ts.
+ * R-06 (H-798), COLL-066 (H-2060): `app-tile-rows` before and after its first layout. jsdom has no layout, so the first
+ * test looks for the reads that would force one. In a browser, on your own Collection: e2e/skeleton-scroll.e2e.ts and
+ * e2e/tab-switch-top.e2e.ts.
  */
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
