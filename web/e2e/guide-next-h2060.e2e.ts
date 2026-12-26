@@ -54,23 +54,44 @@ const shot = async (page: Page, name: string) => {
   if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
 };
 
-/** The page itself gets `width` px: a scrollbar the browser draws in it comes on top. */
-async function open(page: Page, size: { width: number; height: number }, data = seed): Promise<void> {
+interface Size {
+  width: number;
+  height: number;
+}
+
+async function prepare(page: Page, size: Size, data = seed): Promise<void> {
   await blockFirebase(page.context());
   await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
   await page.setViewportSize(size);
   await seedStorage(page, data);
   await page.evaluate((v) => localStorage.setItem('riftPrices.tcgplayer', v), PRICES);
   page.on('dialog', (d) => void d.accept());
+}
+
+/**
+ * The page itself gets `width` px. The root keeps room for a scrollbar (`scrollbar-gutter: stable`), also in a headless
+ * browser, which hides the bar and counts that room in `clientWidth`; so the root's own box is measured.
+ */
+async function fit(page: Page, size: Size): Promise<void> {
+  await page.waitForTimeout(700); // the page's styles, its own thin scrollbar with them, are there
+  await dismissNotice(page);
+  const width = () => page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+  const bar = (await page.evaluate(() => innerWidth)) - (await width());
+  if (bar > 0) await page.setViewportSize({ width: size.width + bar, height: size.height });
+  await page.waitForTimeout(200);
+  expect(await width()).toBe(size.width);
+}
+
+async function openGuide(page: Page, size: Size): Promise<void> {
   await page.goto('/decks/new');
   await expect(heading(page)).toContainText('Legend');
   await expect(items(page).first()).toBeVisible();
-  await page.waitForTimeout(700); // the page's styles, its own thin scrollbar with them, are there
-  await dismissNotice(page);
-  const bar = await page.evaluate(() => innerWidth - document.documentElement.clientWidth);
-  if (bar > 0) await page.setViewportSize({ width: size.width + bar, height: size.height });
-  await page.waitForTimeout(200);
-  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(size.width);
+  await fit(page, size);
+}
+
+async function open(page: Page, size: Size, data = seed): Promise<void> {
+  await prepare(page, size, data);
+  await openGuide(page, size);
 }
 
 /** Next has arrived too: until then it is drawn smaller. */
@@ -200,6 +221,30 @@ for (const size of SIZES)
       await expect(tag(page, 'review')).toHaveAttribute('aria-current', 'step');
       await expect(next(page)).toHaveCount(0);
     });
+
+test('DECK-173 (a) AC 91 (390): Next has its right and bottom edge where Collection has those of its Add to your collection button', async ({ page }) => {
+  await prepare(page, PHONE);
+  /** The floating button's edges at the top of the page, with the footer too far down to lift it. */
+  const edges = async () => {
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(next(page)).not.toHaveClass(/arriving|collapsed/);
+    await still(page);
+    expect((await box(page.locator('.site-footer'))).y, 'the footer is below the screen').toBeGreaterThan(PHONE.height);
+    const b = await box(next(page));
+    return { right: b.x + b.width, bottom: b.y + b.height };
+  };
+  await page.goto('/collection');
+  await expect(next(page)).toHaveAccessibleName('Add to your collection');
+  await expect(page.locator('app-collection-tile').first()).toBeVisible();
+  await fit(page, PHONE);
+  const add = await edges();
+  await openGuide(page, PHONE);
+  await chooseLegend(page);
+  await expect(next(page)).toHaveAccessibleName(WORDS.legend);
+  const step = await edges();
+  expect(Math.abs(step.right - add.right), 'right').toBeLessThanOrEqual(1);
+  expect(Math.abs(step.bottom - add.bottom), 'bottom').toBeLessThanOrEqual(1);
+});
 
 for (const size of [{ label: '1024', width: 1024, height: 768 }, DESKTOP])
   test(`DECK-173 (a), (d) AC 92 (${size.label}): Next ends where the cards do and touches nothing of the deck list, sidebar open and closed; it stays in place while the page scrolls and never folds`, async ({ page }) => {
