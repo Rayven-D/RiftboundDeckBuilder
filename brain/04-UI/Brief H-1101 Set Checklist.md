@@ -104,6 +104,7 @@ Everything below is *default, proposed*.
 - **Show list** swaps the grid for only the tapped cards, from every set, in set and number order, with the same tiles. Here the line reads "OGN 007a" and the name is shown under it. The bar shows "Your list" and a chip "12 copies of 7 cards". The button becomes **Hide list** and goes back to the same place in the set.
 - A card taken down to 0 stays with its + until the list is hidden, so a slip can be fixed.
 - **No separate review step.** Everything here is an exact printing the user tapped, so there is nothing to match or correct, unlike a scan or a paste. Search for a card works the same way, and Undo is there for 10 s. The panel Search for a card uses for its list is too small here: it shows about 5 lines on a phone, and this list can hold a whole binder.
+- Run 10's two ideas (H-1846) are answered in [[Brief H-1944 Place Row and Checklist]] §2 and §3, *default, proposed*: (a) pulling **Show list** out to the cards' edge, no; (b) a regular-weight name in Your list, yes.
 - **Add 12 copies** saves as Search for a card does: the "Fill your decks?" step in this dialog when short decks would take copies, then "Added 12 copies of 7 cards." with Undo.
 
 ## 5. States

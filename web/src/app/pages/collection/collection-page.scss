@@ -411,6 +411,8 @@ cdk-virtual-scroll-viewport {
 }
 
 .selection-actions {
+  // H-1954: an icon in Material's slot would make Remove 8px wider.
+  --mat-button-text-with-icon-horizontal-padding: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -489,14 +491,15 @@ cdk-virtual-scroll-viewport {
 // place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
 .place-switcher {
   display: inline-flex;
-  // H-1842: it asks for 90px at normal text and 290px at 200 %, takes what is free, and the tools go under it when that
-  // isn't there (COLL-121). Measured at normal text, a folder's four tools being 196px and the gap 12px: at 360 the row
-  // is 318px, so 110px is left and they stay beside it; at 320 it is 278px, 70px is left (22px for the words: "G / e…"), so they go under it.
-  flex: 1 1 calc(10em - 110px);
+  // COLL-121, H-1944 (Brief H-1944 §1): it asks for 140px at normal text and 340px at 200 %, never less than its longest
+  // word, never more than the whole name, and takes what is free; the tools go under it when that isn't there. At normal
+  // text a folder's four tools (196px and the 12px gap) leave 124px at 360, so they go under it; Master collection's three
+  // (152px) leave 168px there and stay, and 128px at 320, where they go under it.
+  flex: 1 1 calc(10em - 60px);
+  min-width: min-content;
   max-width: max-content;
   align-items: center;
   gap: 8px; // px here and below: the room is for the name, however large the text
-  min-width: 0;
   min-height: 44px;
   margin-inline-start: -4px;
   padding: 0 4px;
@@ -541,7 +544,10 @@ cdk-virtual-scroll-viewport {
   // Two lines of 20 px at 1.1 keep the switcher at its 44 px (COLL-121 (a)) and the first tile top within 240 px.
   line-height: 1.1;
   text-align: start;
-  overflow-wrap: anywhere;
+  // Not `anywhere`, which would make one letter the least width. A word longer than the row still breaks: 56px is the
+  // icon, chevron, gaps and padding (60px) less the 4px the button is pulled out.
+  max-width: calc(100cqi - 56px);
+  overflow-wrap: break-word;
 }
 
 .head--switcher {
@@ -555,6 +561,10 @@ cdk-virtual-scroll-viewport {
   @container (max-width: 10rem) {
     .place-switcher-icon {
       display: none;
+    }
+
+    .place-switcher-name {
+      max-width: calc(100cqi - 28px); // without the icon and its gap
     }
   }
 
