@@ -11,6 +11,8 @@ import type { CommitHooks, PreparedOk } from '../../shared/import/collection-com
 import type { FillAnswer, FillNote, FillStep } from '../../shared/import/fill-step';
 import type { CopyCounts, StoredCollection, UserDeck } from '../../shared/storage/records';
 import { ION, ION_CATALOG, JINX, KENNEN, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { deckPlace } from '../copies';
+import { Copies } from '../copies/copies.service';
 import { CollectionImport } from './collection-import';
 
 /**
@@ -213,6 +215,24 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
     expect(await ionOwned()).toBe(0);
     expect(await deckHas(JINX)).toBe(0);
     expect(await deckHas(KENNEN)).toBe(0);
+  });
+
+  it('COPY-064 / IMP-075: Undo also takes back a copy marked foil in the deck since the commit', async () => {
+    const importer = await setup({ collection: owned(0), decks: [jinx()] });
+    await importer.commit(importOf(2), 'add', asker('fill').hooks);
+    const copies = TestBed.inject(Copies);
+    copies.now = () => '2027-01-01T00:00:00.000Z'; // not the commit's own time
+    expect(await copies.setMark(ION, 'OGN-012', deckPlace(JINX), 'foil', 1, false)).toEqual({ count: 1, max: 2 });
+    await flush();
+    snackAction()!.click();
+    await flush();
+    dialogButton('Undo import').click(); // the mark changed the collection, so it is asked first (COLL-058)
+    await flush();
+    await flush();
+    expect(snackText()).toContain('Import undone.');
+    expect(await ionOwned()).toBe(0);
+    expect((await deckRecord(JINX))?.copies).toBeUndefined();
+    expect((await deckRecord(JINX))?.copyMarks).toBeUndefined();
   });
 
   it('IMP-081 AC 56 / COPY-067 AC 33 / IMP-075 v0.21: a deck changed by hand after the commit is left as it is; the unchanged deck gives its copies back and the rest follows COPY-061', async () => {

@@ -29,7 +29,7 @@ import {
 } from '../../shared/deck-detail/copies-fixtures';
 import { fixtureF1 } from '../../shared/import/testing/fixture-f1';
 import { Copies, repairAfterPull } from './copies.service';
-import { NONE, applyMoves, autoFill, computePlaces, deckPlace, folderPlace, planImportFill, planUndo } from './copies';
+import { NONE, applyMoves, autoFill, computePlaces, deckPlace, folderPlace, planImportFill, planUndo, reversePlaced } from './copies';
 import { placeMarks, placeMarksStored } from './place-marks';
 import { repairStored } from './removal';
 import type { PlacesInput } from './types';
@@ -453,6 +453,33 @@ describe('SPEC-015 0.10 AC 39: Delete from a place takes that place\'s copies (C
     expect(await card()).toStrictEqual({ quantity: 1, byPrinting: { [P]: 1 } });
     expect((await fury()).copies).toEqual({ [FURY]: { [P]: 1 } });
     expect((await fury()).copyMarks).toBeUndefined();
+  });
+});
+
+describe('COPY-064 / COPY-108 (c): undoing moves whose copies were marked since', () => {
+  const PI = 'OGN-012';
+  const toJinx = (mark: 'n' | 'f', count: number) => ({ cardKey: ION, copyKey: PI, mark, count, from: folderPlace(MAIN_BINDER), to: deckPlace(JINX) });
+  const jinxWith = (n: number, foil: number): PlacesInput => ({
+    collection: collection({ [ION]: { quantity: n, byPrinting: { [PI]: n }, marks: { [PI]: { f: foil } } } }),
+    tags: NO_TAGS,
+    folders: ionFolders({}),
+    decks: [{ ...ionDeck(JINX, 'Jinx Aggro', n, { [ION]: { [PI]: n } }), copyMarks: { [ION]: { [PI]: { f: foil } } } }],
+    locks: NO_LOCKS,
+    catalog: ION_CATALOG,
+  });
+
+  it('COPY-064: a copy marked foil since goes back too, still foil', () => {
+    const i = jinxWith(2, 1);
+    const back = reversePlaced(i, [toJinx('n', 2)]);
+    const after = applyMoves({ folders: i.folders, decks: i.decks, collection: i.collection }, back, AT);
+    expect(after.decks[0].copies).toBeUndefined();
+    expect(after.folders!.placements).toEqual({ [MAIN_BINDER]: { [ION]: { [PI]: 2 } } });
+    expect(after.folders!.placementMarks).toEqual({ [MAIN_BINDER]: { [ION]: { [PI]: { f: 1 } } } });
+  });
+
+  it('COPY-108 (c): with no mark changed, the foil copy that was moved goes back, not the unmarked one the deck had', () => {
+    const i = jinxWith(2, 1);
+    expect(reversePlaced(i, [toJinx('f', 1)])).toEqual([{ ...toJinx('f', 1), from: deckPlace(JINX), to: folderPlace(MAIN_BINDER) }]);
   });
 });
 
