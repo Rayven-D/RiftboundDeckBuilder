@@ -462,3 +462,51 @@ for (const width of [390, 320])
         if (name === 'Select all') await selectAll(page).click();
       }
     });
+
+/** Measuring only, never merge: which parts of the selection bar are free at each scroll position, with Select all and as before it. */
+for (const [width, height, text] of [[390, 844, '200%'], [320, 844, '200%'], [390, 664, '200%'], [320, 568, '200%'], [320, 568, '100%'], [390, 844, '100%']] as const)
+  for (const before of [false, true])
+    test(`REACH ${width}x${height} ${text} ${before ? 'before' : 'now'}`, async ({ page }) => {
+      await open(page, { width, height });
+      await startSelecting(page);
+      await selectAll(page).click();
+      const css = before ? ' .selection-bar .select-all { display: none !important; } .selection-bar--phone .selection-count { flex: 1 0 100% !important; }' : '';
+      await page.addStyleTag({ content: `html { font-size: ${text} !important; }${css}` });
+      await page.waitForTimeout(500);
+      const free: Record<string, number> = {};
+      const say = async (where: string) => {
+        await page.waitForTimeout(300);
+        const m = await page.evaluate(() => {
+          const b = document.querySelector('.selection-bar')!;
+          const at = (e: Element) => e.getBoundingClientRect();
+          const parts: [string, Element][] = [['count', b.querySelector('.selection-count')!], ['chip', b.querySelector('app-meta-chip')!]];
+          for (const x of b.querySelectorAll('button')) if (at(x).height) parts.push([x.getAttribute('aria-label') ?? x.textContent!.trim(), x]);
+          const shown = parts.map(([n, e]) => {
+            const r = at(e);
+            let hit = 0;
+            for (let i = 0; i < 20; i++) {
+              const y = r.top + ((i + 0.5) * r.height) / 20;
+              const top = document.elementFromPoint(r.left + Math.min(20, r.width / 2), y);
+              if (top && b.contains(top)) hit++;
+            }
+            return [n, hit * 5, Math.round(r.top)] as const;
+          });
+          const s = document.querySelector('app-card-search')!;
+          return { y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight, bar: [Math.round(at(b).top), Math.round(at(b).height)], search: Math.round(at(s).bottom), shown };
+        });
+        for (const [n, p] of m.shown) free[n] = Math.max(free[n] ?? 0, p);
+        console.log(`REACH ${width}x${height} ${text} ${before ? 'before' : 'now'} ${where}: scroll ${m.y}/${m.max}; bar top ${m.bar[0]} height ${m.bar[1]}; search ends ${m.search}; ${m.shown.map(([n, p, y]) => `${n} ${p}% (${y})`).join(', ')}`);
+      };
+      await page.evaluate(() => scrollTo(0, 0));
+      await say('top');
+      for (const y of [100, 200, 300, 400, 500, 700, 1000, 3000]) {
+        await page.evaluate((to) => scrollTo(0, to), y);
+        await say(`at ${y}`);
+      }
+      for (let i = 0; i < 4; i++) {
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        await page.waitForTimeout(400);
+      }
+      await say('end');
+      console.log(`REACH ${width}x${height} ${text} ${before ? 'before' : 'now'} BEST: ${Object.entries(free).map(([n, p]) => `${n} ${p}%`).join(', ')}`);
+    });
