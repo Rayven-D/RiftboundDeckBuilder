@@ -4,6 +4,12 @@ updated: 2026-12-25
 ---
 # Validation Board Run 7 2026-12-25
 
+**Summary (final state, round 2, b95e7944)**
+- **PASS:** H-1779, H-1754, H-1756, H-1781.
+- **PASS with one deviation:** H-1654, H-1657, H-1660 had one full round on the final code instead of two. Decided by the Session Orchestrator, not by RJ.
+- **H-1742: not PASS yet, stays on `verify`.** One step is open: L-020's new sentence, added by the Setup session once this branch is in dev. Everything else in its Accept passes.
+- No test was run for this note. All results are reused from GitHub and from one emulator run on the PC.
+
 ## Round 1 (reading)
 
 **Summary**
@@ -56,3 +62,67 @@ Yes, by reading. Every change of the list is recorded every 10 ms and the whole 
 
 ### Skipped (memory limit on this PC)
 V-008 (lint, build, unit), types, every browser, emulator and rules test, the L-020 rerun, and L-027 (scan logic did not change).
+
+## Round 2 (reading, final)
+
+Branch at b95e7944, base origin/dev 228bb5a2. Counts are taken from the saved logs, not from the rows.
+
+### Is the code tested the code on the branch?
+- The runs were made on commits that add only workflow files and scripts on top of b80faf01 and 2bb518f8.
+- b80faf01 to HEAD, outside `brain/`: three lines of element types in two browser tests, and `camera-scan-shake-a-h1915.e2e.ts` removed by the merge of dev. No app code. The full round can be reused.
+- 2bb518f8 to HEAD, outside `brain/`: only that removed file. Lint and types still count.
+
+### Repeats (run 51892806897, b80faf01): 230 passed, 0 failed, 0 skipped, retries off
+| Item | Result |
+|---|---|
+| H-1779 | 20 of 20 for each of two tests. The full-code test checks that only `adapt` read the card, and the 2500 ms check is unchanged |
+| H-1754 | 20 of 20 at each speed. All 40 logs: alt art added 6 of 6, other card added 6 of 6, no question, no plain card on the list at the end |
+| H-1756 | 20 of 20 for each of two tests |
+| H-1654 | (1) 10 of 10, and 20 of 20 for the two other AC 61 swap tests; (2) 10 of 10 for each of four tests; (3) 10 of 10 |
+| H-1657 | 10 of 10, alone |
+| H-1660 | 10 of 10 for the test that failed ("a press with no card"), 10 of 10 for the double tap test, alone |
+
+### Full round (run 51892843555, b80faf01)
+- 37 jobs green, 1159 passed, 13 skipped, 0 failed. All tests of these items ran in it once and passed.
+- The 13 skipped: 6 measurements (AC 189), 4 shake counts (H-1915), and one each of the idle heat time, the star count and the page header pictures. None belongs to these items.
+- One of the 1159 is an expected failure: AC 161 at 3 s a read, marked as a known limit by H-1600. The same on dev.
+- Not in the round: `camera-scan-shots-h1777` (pictures only, off by default) and five emulator files: `marks-compat-h1559`, `camera-scan-signout`, `displayed-cards-h1892`, `new-deck-draft-h1829`, `password-sign-in`.
+
+### Lint, types, build, units (run 51893376971, 2bb518f8)
+- Types 0 errors, lint "All files pass", build done, 5271 unit tests and 2 speed tests passed, the two changed files 21 of 21.
+- The unit log has NG0956, NG0955 and NG0912 warnings and no unhandled error. This branch changes no app code.
+
+### Emulators on the PC
+`marks-compat-h1559`: 9 of 9 on 91840109, as given. A try before it failed 9 of 9 because the browser could not start; no test ran in it. The run is from before the merge of dev, which changed `functions/src/trades.ts`. It proves this branch's type fix, not the merged code.
+
+### Round 1 failures
+| Round 1 | Now |
+|---|---|
+| H-1781: not shown on the final code | Fixed: lint and types 0 on 2bb518f8, camera tests green on b80faf01 |
+| H-1742: L-020 not changed | Open, as agreed. Not a new failure |
+| Proposal note: "the server alone used 3.6 GB" | Fixed: it now says the whole machine |
+| H-1754 row: H-1920 not found | Fixed: H-1920 and `camera-scan-lost-a-h1920.e2e.ts` came with board run 6 and are in dev |
+| Browser Tests note: "in both filters" for any card | Fixed: it names the card of H-1779, and the misread test says "some codes" |
+
+The H-1756 countdown test now also checks that the next card was laid inside the countdown.
+
+### Did a test get looser than on dev?
+- No check, limit or wait was removed or widened.
+- Misread: the workaround of ce328c4a is gone, so the plain print on the list fails the test again. One check is new (alt art added at least once). The cards are now `light`, so a dark print read by one filter is no longer tried here.
+- The misread test looks at the list at the end. In the lost "a" test of the same round the plain print was added first and put right at normal speed. The misread test would not see that.
+- Low confidence: stricter. `fake-camera.ts`: the new `pale` card and types only. `camera-scan-extra-h1780`: two tests added. `marks-compat-h1559.emu`: `deleted: false` in two records, no check changed.
+- `redesign-h788`: one listener is removed by name instead of all; the same effect.
+
+### Rows and notes
+- The numbers in the eight rows match the logs. The decisions are named as the Session Orchestrator's.
+- "Several full rounds on 2026-12-25" (H-1654) is right: the saved logs hold many, on earlier code. In those logs the AC 109 and AC 17 tests also failed now and then, before their fixes; AC 61, AC 54 and AC 116 did not.
+- Correction to round 1: H-1660's 20 runs are 10 for each of two tests, not 10 for each size.
+- Proposal note, two old lines: "Shared state" still says the config always starts its own server and that sharing needs an option, and the Summary says the run time was not measured. The option exists and the trial measured it.
+- H-1742, "separate outputs": the trial log shows a different `--output` for each run and one address for both (116 and 88 passed, twice).
+
+### Board after the merge
+Against dev, only the eight rows differ. No row is missing or added, and the order is the same.
+
+### Lessons and skipped
+- Applied: L-001, L-002 (log only), L-003, L-020 (the repeats), L-037, L-041.
+- Skipped because of the limits: my own lint, build, unit, types, browser, emulator and rules runs, and the L-020 rerun on the base. L-027 does not apply: this branch changes no scan code.

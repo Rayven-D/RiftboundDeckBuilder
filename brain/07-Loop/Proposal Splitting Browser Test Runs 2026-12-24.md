@@ -11,7 +11,7 @@ updated: 2026-12-25
 - The proposal (H-1742) was asked for by the Session Orchestrator so later runs could be split safely.
 - Sorted by reading and by scripted search, not by running. 72 `*.e2e.ts` files on `loop/combined-2026-12-24`; the `.emu.ts` files are not covered.
 - 13 files show no timing and could run beside another run. The other 59 should keep a run of their own for now.
-- The gain is small: the 13 files hold about 29 of the tests outside the camera scan. Their run time was not measured.
+- The gain is small: the 13 files hold about 29 of the tests outside the camera scan. Their run time: see the trial.
 
 ## Groups
 
@@ -33,7 +33,7 @@ bulk-tags, card-details-h1471, card-search, card-sheet, cold-load, collection-fo
 - Tests don't share a page: each gets its own browser context. The module variables are `seed` data built in `beforeAll`, separate in each run.
 - Two runs in one checkout do share `web/test-results/`: give each its own `--output`. Never run the same file in both.
 - add-menu-h1106 and whats-new-h1507 write screenshots into `brain/`; keep each in one run only.
-- `playwright.config.ts` always starts its own server on `E2E_PORT`. Sharing one server, which saves about 2.8 GB, needs a small config option.
+- `playwright.config.ts` starts its own server on `E2E_PORT`, unless `E2E_BASE_URL` names one that already runs (added with the trial). Sharing one was estimated to save about 2.8 GB.
 
 ## The trial (2026-12-25)
 
