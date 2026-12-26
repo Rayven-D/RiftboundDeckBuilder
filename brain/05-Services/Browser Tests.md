@@ -22,8 +22,14 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
   sessions use 4200). If 4310 is busy (another worktree's run) Playwright refuses to start: wait, or run on
   another port with `E2E_PORT=4311 npm run e2e` (PowerShell: `$env:E2E_PORT=4311; npm run e2e`).
 - **Sharing one server (H-1742):** with `E2E_BASE_URL=http://localhost:4310` the tests use a server that already runs. Two runs may
-  then go side by side, each with its own `--output`, but only for the 13 files without timing (group A in
-  [[Proposal Splitting Browser Test Runs 2026-12-24]]) and on a PC with about 6 GB free. It saved 15 %; on GitHub nothing changes.
+  then go side by side in one checkout, but only with files of **group A**, never the same file in both, each run with its own
+  `--output`, on a PC with about 6 GB free. Every other file runs alone.
+  - **Group A**, the 13 files without a clock, frame measuring or a fixed wait: card-tag-search, collection-places,
+    decks-copy-h1422, decks-copy-h1450, footer-riot-h1187, guest-test-data, home-hero-spacing, import-export-shapes-h1163,
+    import-format-line-h1149, import-marks-h1168, list-scroll-back, user-tags-filter, wishlist-no-match-h1080.
+  - Decided by the Session Orchestrator on 2026-12-25 (not by RJ), after the trial in GitHub run 51875553293 (64e04a99): 408 of 408
+    passed, 15 % faster together. On GitHub nothing changes. Numbers and the other groups:
+    [[Proposal Splitting Browser Test Runs 2026-12-24]].
 - First build takes about 20 to 40 s; the five tests about 40 s. One worker, Chromium only, no retries.
 - Output: `web/test-results/` (trace of a failed test, open with `npx playwright show-trace <zip>`); git-ignored, as is `web/playwright-report/`.
 - Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`) and
