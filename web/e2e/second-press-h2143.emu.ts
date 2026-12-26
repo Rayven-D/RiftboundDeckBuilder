@@ -8,7 +8,7 @@
  */
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
-import { middleOf, overlap, pressBoth, type Box, type Spot } from './double-press';
+import { middleOf, overlap, pressBoth, under, type Box, type Spot } from './double-press';
 import { SEEN_RELEASE, pressPauseOver, scrollSettled } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
@@ -211,6 +211,25 @@ for (const height of [760, 900])
       await expect(rows('friends')).toHaveCount(FRIENDS);
     });
   }
+
+test('FRND-078 / H-2151 (1440): Your Displayed Cards pressed twice: the picker stays, though the second press lies beside it; a press there after the pause closes it', async () => {
+  await open('/friends', { width: 1440, height: 900 }, rows('friends'));
+  await page.locator('.page-more').click();
+  const item = page.getByRole('menuitem', { name: 'Your Displayed Cards' });
+  await expect(item).toBeVisible();
+  await still();
+  const box = (await item.boundingBox())!;
+  const at = { x: box.x + box.width - 12, y: box.y + box.height / 2 }; // the end near the edge of the window
+  const picker = page.locator('app-displayed-cards-picker');
+  await pressBoth(page, at);
+  await expect(picker).toBeVisible();
+  await pressPauseOver(page);
+  await still();
+  await expect(picker).toBeVisible();
+  expect(await under(page, at)).toBe('the backdrop');
+  await page.mouse.click(at.x, at.y);
+  await expect(picker).toHaveCount(0);
+});
 
 test('TRADE-111 / H-2143 (390): Show older trades pressed twice: 20 more, and the trade that lies there now stays shut; a press after the pause opens it', async () => {
   await open('/friends/trades', PHONE, rows('trades-history'));

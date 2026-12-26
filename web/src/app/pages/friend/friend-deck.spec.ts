@@ -20,6 +20,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import { DEVICE_STORAGE } from '../../shared/deck-detail/deck-body';
 import { friendViewToStores } from '../../shared/friends/friend-view';
+import { watchPresses } from '../../shared/second-press';
 import { FriendDeck } from './friend-deck';
 
 const sample = generateLargeSample(30);
@@ -337,6 +338,23 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     expect(mine[0]).toMatchObject({ source: { kind: 'user', text: 'Copied from Zoë', url: null }, sourceFormat: 'manual', notes: '' });
     expect(notices).toEqual(["Added to your decks. 2 hidden cards weren't copied."]);
     expect(vi.mocked(TestBed.inject(MatSnackBar).open).mock.calls[0][1]).toBe('Open');
+  });
+
+  it('FRND-070 / H-2151: Add to my decks pressed twice adds one deck and opens no trade, though "Trade with Zoë" lies under the menu; a press elsewhere works', async () => {
+    const e = await setup();
+    watchPresses(); // the app's dialogs start it (app.config.ts)
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: {} });
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const press = (x: number) => new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 300 });
+    const add = (await openMenu(e))[1];
+    const trade = e.querySelector<HTMLAnchorElement>('.ownership-row > a.trade')!;
+    add.dispatchEvent(press(500));
+    trade.dispatchEvent(press(500));
+    expect(go).not.toHaveBeenCalled();
+    trade.dispatchEvent(press(600));
+    expect(go).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    expect(await stores.decks.list()).toHaveLength(1);
   });
 
   it('FRND-070 / COPY-035: the viewer\'s own copies move into the new deck; the notice says so, with Undo and Open', async () => {

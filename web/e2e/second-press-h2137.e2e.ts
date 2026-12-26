@@ -181,6 +181,50 @@ test('FRND-041 / H-2137 (390): Hide from friends in the deck menu pressed twice 
   await expect(notice(page)).toContainText('Hidden from friends.');
 });
 
+/**
+ * Opens the deck's menu; where Duplicate is, and Edit cards moved to `below` px under its middle, so it is sure what lies there. Style
+ * sheets, not a style: a page drawn anew keeps them.
+ */
+async function duplicateOverEditCards(page: Page, below: number): Promise<{ item: Box; edit: Box }> {
+  const edit = page.locator('main .edit-cards');
+  await expect(edit).toBeVisible();
+  await page.addStyleTag({ content: 'main .edit-cards { position: fixed !important; z-index: 5; width: 60px !important; margin: 0 !important; }' });
+  await still(page);
+  const item = (await (await openMenuItem(page, 'Duplicate')).boundingBox())!;
+  const [x, y] = [item.x + item.width / 2 - 30, item.y + item.height / 2 - 22 + below];
+  await page.addStyleTag({ content: `main .edit-cards { left: ${x}px !important; top: ${y}px !important; }` });
+  await still(page);
+  return { item, edit: (await edit.boundingBox())! };
+}
+const editPage = new RegExp(`/decks/${MISSING.id}/edit`);
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`OWN-146 / H-2151, H-2172 (${size.width}): Duplicate in the deck menu pressed twice makes one copy and presses nothing under the menu; a press after the pause does`, async ({ page }) => {
+    await openSeeded(page, seed, size, `/decks/${MISSING.id}`);
+    const decks = await deckCount(page);
+    const { item, edit } = await duplicateOverEditCards(page, 0);
+    const at = overlap(item, [edit], 'Duplicate and Edit cards');
+    await pressBoth(page, at);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(notice(page)).toContainText('Deck duplicated');
+    await pressPauseOver(page);
+    await expect(page).toHaveURL(new RegExp(`/decks/${MISSING.id}$`));
+    expect(await deckCount(page)).toBe(decks + 1);
+    await page.mouse.click(at.x, at.y); // Edit cards lay there
+    await expect(page).toHaveURL(editPage);
+  });
+
+  test(`OWN-122 / H-2151 (${size.width}): Duplicate chosen and Edit cards pressed 300 ms later at another place: both work`, async ({ page }) => {
+    await openSeeded(page, seed, size, `/decks/${MISSING.id}`);
+    const decks = await deckCount(page);
+    const { item, edit } = await duplicateOverEditCards(page, 70);
+    const middle = (b: Box): Spot => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    await pressBoth(page, middle(item), middle(edit), 300);
+    await expect(page).toHaveURL(editPage);
+    await expect.poll(() => deckCount(page)).toBe(decks + 1);
+  });
+}
+
 for (const size of [DESKTOP, PHONE])
   test(`DECK-140 / H-2139 (${size.width}): New deck from this pressed twice in the list makes one deck; a press after the pause makes another`, async ({ page }) => {
     await openSeeded(page, seed, size, `/decks/${VERSIONS.id}/history`);

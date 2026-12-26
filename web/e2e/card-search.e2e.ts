@@ -5,7 +5,8 @@
  * keeps the old query. No console errors.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase } from './fixtures';
+import { middleOf, pressEach } from './double-press';
+import { blockFirebase, pressPauseOver } from './fixtures';
 
 async function loadGuestCollection(page: Page): Promise<void> {
   await page.goto('/collection');
@@ -63,6 +64,25 @@ test('H-710 desktop: group buttons with data only, a menu applies at once, chips
   await expect(bar.locator('.chip')).toHaveCount(0);
   await expect(page).toHaveURL(/\/collection$/);
   expect(errors).toEqual([]);
+});
+
+test('SEARCH-053 / H-2151 (1440): quick presses on one row of a filter menu all count, and the menu stays open', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loadGuestCollection(page);
+  await page.locator('app-card-search .filter-button[data-group="cat"]').click();
+  const menu = page.locator('.mat-mdc-menu-panel');
+  const unit = menu.getByRole('menuitemcheckbox', { name: /^Unit/ });
+  await expect(unit).toBeVisible();
+  await page.waitForTimeout(400); // the menu's opening
+  const at = await middleOf(unit);
+  await pressEach(page, [at, at]);
+  await pressPauseOver(page);
+  await expect(unit).toHaveAttribute('aria-checked', 'false'); // on and off again
+  await pressEach(page, [at, at, at]);
+  await pressPauseOver(page);
+  await expect(unit).toHaveAttribute('aria-checked', 'true');
+  await expect(menu).toBeVisible();
 });
 
 test('H-710 phone 390: the Filters sheet applies on Show, Back keeps the query', async ({ page, context }) => {

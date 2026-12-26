@@ -75,7 +75,7 @@
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="duplicate()"><app-icon name="library_add" class="menu-icon" matMenuItemIcon />Duplicate</button>
                 <button mat-menu-item type="button" [disabled]="d.readOnly" (click)="rename()"><app-icon name="edit" class="menu-icon" matMenuItemIcon />Rename</button>
                 <!-- H-833 FRND-041 (brief H-830 §6.2): after Rename, on every deck (locked and read-only too); not a lock. -->
-                <button mat-menu-item type="button" [attr.title]="deckHidden() ? null : sharingText.deckHelp" appOnePress (click)="toggleHidden()">
+                <button mat-menu-item type="button" [attr.title]="deckHidden() ? null : sharingText.deckHelp" (click)="toggleHidden()">
                   <app-icon [name]="deckHidden() ? 'visibility' : 'visibility_off'" class="menu-icon" matMenuItemIcon />{{ deckHidden() ? sharingText.showAction : sharingText.hideAction }}
                 </button>
                 <!-- OWN-127 (H-712): on every deck, locked and read-only included. -->

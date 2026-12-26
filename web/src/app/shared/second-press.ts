@@ -22,7 +22,12 @@ function onPress(e: MouseEvent): void {
   if (armed && e.timeStamp - armed.timeStamp <= SECOND_PRESS_MS && Math.hypot(e.clientX - armed.clientX, e.clientY - armed.clientY) <= SECOND_PRESS_PX) {
     e.preventDefault();
     e.stopImmediatePropagation();
-  } else if (e.type === 'click') last = { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY };
+  } else if (e.type === 'click') {
+    last = { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY };
+    // H-2151: an item closes its menu, and the page lies under it. The card filters stay open for one press after another.
+    const item = e.target instanceof Element ? e.target.closest('.mat-mdc-menu-item') : null;
+    if (item && !item.closest('.search-menu')) armed = last;
+  }
 }
 
 /** Listens for the page's life, before everything else. Called again it adds nothing: a window has a listener once. */
@@ -37,7 +42,8 @@ export function watchPresses(): void {
  * It would land on what stands there now: a question's Delete, the backdrop, the tab bar under a closed sheet. For
  * `SECOND_PRESS_MS` after the last click, a pointer press within `SECOND_PRESS_PX` of it is taken off before anything else
  * sees it (its mousedown too, so focus stays). Elsewhere, later, or by keyboard or screen reader: untouched.
- * `AppDialog` calls it for every dialog, sheet and question; within one dialog or without any, `appOnePress` does.
+ * `AppDialog` calls it for every dialog, sheet and question; within one dialog or without any, `appOnePress` does; a menu's
+ * item needs neither (`onPress`).
  */
 export function armSecondPress(): void {
   armed = last;

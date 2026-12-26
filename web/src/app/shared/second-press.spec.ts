@@ -1,6 +1,7 @@
 /** H-2122 to H-2132: the second press of a double press does nothing; every other press goes through. */
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { OnePress, SECOND_PRESS_MS, SECOND_PRESS_PX, armSecondPress, dialogClosing, pageDrawn, sinceDialogClosing, watchPresses } from './second-press';
 
 /** Far past any press of another test: the rule lives as long as the page, and spec files share one. */
@@ -121,6 +122,62 @@ describe('the second press of a double press', () => {
     now.mockReturnValue(base + 500);
     pageDrawn();
     expect(arrives(click(510))).toBe(true);
+  });
+
+  describe('H-2151: a menu', () => {
+    @Component({
+      imports: [MatMenu, MatMenuItem, MatMenuTrigger],
+      template: `
+        <button type="button" id="more" [matMenuTriggerFor]="more">More</button>
+        <mat-menu #more="matMenu"><button mat-menu-item type="button" (click)="chosen()"><span>Duplicate</span></button></mat-menu>
+        <button type="button" id="type" [matMenuTriggerFor]="type">Type</button>
+        <mat-menu #type="matMenu" class="search-menu"><button mat-menu-item type="button" (click)="keepOpen($event)"><span>Unit</span></button></mat-menu>
+      `,
+    })
+    class Menus {
+      readonly chosen = vi.fn();
+      keepOpen(e: Event): void {
+        e.stopPropagation();
+        this.chosen();
+      }
+    }
+    /** Opens the menu; the words of its item, which a finger lands on. */
+    function open(id: 'more' | 'type'): { words: HTMLElement; chosen: Menus['chosen'] } {
+      const f = TestBed.createComponent(Menus);
+      f.detectChanges();
+      (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`#${id}`)!.click();
+      f.detectChanges();
+      return { words: document.querySelector<HTMLElement>('.mat-mdc-menu-panel .mat-mdc-menu-item span')!, chosen: f.componentInstance.chosen };
+    }
+
+    it('its item gets its first press; the second one does nothing to what lies under it, a press elsewhere or later works', () => {
+      const { words, chosen } = open('more');
+      words.dispatchEvent(click(0));
+      expect(chosen).toHaveBeenCalledTimes(1);
+      expect(arrives(click(130))).toBe(false);
+      expect(arrives(click(140, 101 + SECOND_PRESS_PX))).toBe(true);
+      expect(arrives(click(SECOND_PRESS_MS + 1))).toBe(true);
+    });
+
+    it('an item chosen by keyboard or screen reader starts nothing', () => {
+      const { words, chosen } = open('more');
+      arrives(click(0));
+      words.dispatchEvent(click(50, 100, 100, 0));
+      expect(chosen).toHaveBeenCalledTimes(1);
+      expect(arrives(click(130))).toBe(true);
+    });
+
+    it('a press beside it that only closes it starts nothing', () => {
+      open('more');
+      document.querySelector('.cdk-overlay-backdrop')!.dispatchEvent(click(0));
+      expect(arrives(click(130))).toBe(true);
+    });
+
+    it('SEARCH-053: a card filter menu stays open, so each quick press on its item counts', () => {
+      const { words, chosen } = open('type');
+      for (let i = 0; i < 4; i++) words.dispatchEvent(click(i * 100));
+      expect(chosen).toHaveBeenCalledTimes(4);
+    });
   });
 
   it('H-2132: appOnePress: the button gets its first press, what comes in its place not the second', () => {

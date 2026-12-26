@@ -126,7 +126,6 @@ import { type DeckStep, deckChipName, deckChipText, deckTotalOnly, deckTotals, n
 import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
 import { catalogId } from '../../core/decks/printing-of';
 import { afterPaint } from '../../shared/skeleton';
-import { OnePress } from '../../shared/second-press';
 import { BackLink } from '../../shared/back-link';
 
 /** The body's device storage seam, still found here by the specs of this and the neighbouring pages. */
@@ -221,7 +220,6 @@ function localToday(): string {
     MatDivider,
     DeckStatsCompact,
     HiddenBadge,
-    OnePress,
   ],
   templateUrl: './deck-detail.html',
   styleUrl: './deck-detail.scss',
