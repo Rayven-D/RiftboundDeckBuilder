@@ -230,11 +230,14 @@ for (const size of [
     });
 
     for (const theme of THEMES) {
-      test(`LOG-029 / AC 26 / AC 34 look, ${theme}: headline 16 px at 600; short line, lines and the bullets under Other small things 14 px muted, at most 60ch; the same on the page and in the dialog`, async ({ page }) => {
+      test(`LOG-029 / AC 26 / AC 34 look, ${theme}: headline 16 px at 600; short line, lines and the bullets under Other small things 14 px muted, at most 60ch, no rule under the last row; the same on the page and in the dialog`, async ({ page }) => {
         const check = async (root: Locator) => {
           expect(await look(root.locator('.feature-title').first())).toEqual({ size: '16px', weight: '600', color: 'text' });
           expect((await look(root.locator('.feature-short').first())).size).toBe('14px');
           expect((await look(root.locator('.feature-short').first())).color).toBe('muted');
+          // A thin rule between the rows, none under the last one.
+          const rules = await root.locator('.feature').evaluateAll((rows) => rows.map((e) => getComputedStyle(e).borderBottomWidth));
+          expect(rules).toEqual([...ENTRY_10.features!.map(() => '1px'), '0px']);
           await openAll(page, root);
           await page.mouse.move(0, 0);
           const lines = root.locator('.feature-lines > li');
@@ -254,6 +257,15 @@ for (const size of [
         await page.unrouteAll({ behavior: 'wait' });
         const d = await openDialog(page, DATED_10, '0.0.9', theme);
         await shot(page, `dialog-${size.width}-closed-${theme}`);
+        if (shots) {
+          const other = d.locator('summary').last();
+          for (const name of ['other-open', null]) {
+            await other.click();
+            await page.mouse.move(0, 0);
+            await rest(page);
+            if (name) await shot(page, `dialog-${size.width}-${name}-${theme}`);
+          }
+        }
         await check(d);
         await region(page).evaluate((el) => el.scrollTo({ top: 0 }));
         await shot(page, `dialog-${size.width}-open-${theme}`);
@@ -478,13 +490,21 @@ test.describe('320 wide', () => {
 test.describe('390 x 844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('LOG-091 / LOG-092 (d) dialog with 0.0.10, all rows closed: everything fits, so the content does not scroll and is no tab stop', async ({ page }) => {
+  test('LOG-091 / LOG-092 (d) / AC 32 / AC 37 dialog with 0.0.10, all rows closed: everything fits, so the content does not scroll and is no tab stop; a tap opens and closes a row', async ({ page }) => {
     const d = await openDialog(page, DATED_10, '0.0.9');
     await expect(d.locator('summary')).toHaveCount(ENTRY_10.features!.length + 1);
     await expect(d.locator('details[open]')).toHaveCount(0);
     expect(await region(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     await expect(region(page)).not.toHaveAttribute('tabindex');
     await expect(d.locator('summary').last()).toBeInViewport({ ratio: 1 });
+    // AC 32: a finger opens and closes a row in the dialog too.
+    const last = d.locator('details').last();
+    await last.locator('summary').tap();
+    await expect(last).toHaveAttribute('open');
+    await rest(page);
+    await last.locator('summary').tap();
+    await expect(last).not.toHaveAttribute('open');
+    await expect(d).toBeVisible();
   });
 });
 
