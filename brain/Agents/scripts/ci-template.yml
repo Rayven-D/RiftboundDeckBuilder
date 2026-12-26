@@ -44,6 +44,8 @@ jobs:
         working-directory: web
       - run: npm run build --prefix functions
         if: ${{ !cancelled() }}
+      - run: npm run types:e2e --prefix web
+        if: ${{ !cancelled() }}
       - run: npm run lint --prefix web
         if: ${{ !cancelled() }}
       - run: npm run build --prefix web
