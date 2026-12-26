@@ -12,6 +12,8 @@ GitHub, commit 6e9daca0 (before the fix), the app's real reader, a drawn UNL-113
 - In the 10 others the right code was read 7 to 9 times a lay, but the scan saw 10 to 12 movements a lay. Each drops the running reads and what was read, and starts the read order again.
 - In 7 of the 10 the name was never read. From the second lay on the card is in the pile, so it needs its name (SCAN-152).
 
+**After the fix** (4e378a2c, the same test three times, GitHub run 51902769402): 36 of 36 lays added, none only asked about, each 3.0 to 6.2 s after it was laid, and no other card. 37 movements in the 36 lays.
+
 ## The limit: a shake against another card
 Riot's pictures of 111 cards, 6105 pairs, on the PC, in memory only. Each pair is compared with shifts of up to 2 px across and 3 px down; counted are the tiles of 24 that still differ at the best shift. A shake needs 0.
 
