@@ -7,7 +7,7 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 8, copies and trades (laptop, `claude/board-run-8-copies-trades-887c38`)
+## 2026-12-25: Board run 8, copies and trades (laptop, PR 295, merged as 98eb5dc4)
 - PASS, closed: H-1770, H-1850, H-1899 on try 1; H-1851 and H-1465 on try 2 ([[Validation Board Run 8 2026-12-25]]).
 - An old and a new number of one printing count as one for cards that arrive from the wishlist, and for tags when a trade is accepted. A place's count leaves out cards the card data doesn't have.
 - H-1850 (stays as it is) and H-1899 (how often a friend's page reads) are decisions of the run, *default, proposed*.
