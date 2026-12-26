@@ -1,7 +1,27 @@
+/* Three cards overlap too much for three chips in a row: the middle one goes to its card's top edge, the front one
+ * lines up with its card's right edge. */
+@mixin chips-apart {
+  .fan-chip {
+    left: var(--space-1);
+  }
+
+  .fan-card--1 .fan-chip {
+    top: calc(-1 * var(--space-3));
+    bottom: auto;
+  }
+
+  /* H-1748: from the card's right edge, so a wide system font grows into the fan and never past a 320 px page. */
+  .fan-card--2 .fan-chip {
+    right: var(--space-1);
+    left: auto;
+  }
+}
+
 :host {
   position: relative;
   display: grid;
   place-items: center;
+  container: fan / inline-size;
 }
 
 .hero-mark {
@@ -14,10 +34,11 @@
  * Each card is placed with margins (no transform), so it doesn't create its own stacking
  * context: the tilt is on the art only, and every chip can sit above all three cards.
  * --deal-x / --deal-y move a card back onto the pile (the middle card's spot) for the deal-in.
- * Card width per Brief H-786 §1.2: 9rem from 64rem (visual height <= 260px), 8rem from 40rem, 7rem on phones.
+ * Card width per Brief H-786 §1.2: 9rem (visual height <= 260px), 7rem on phones. In a narrower column the cards shrink
+ * so that the whole fan fits it: it is 2.9 cards wide, spread on hover too.
  */
 .fan {
-  --card-w: 9rem;
+  --card-w: min(9rem, 34cqi);
   --card-h: calc(var(--card-w) * 88 / 63);
 
   position: relative;
@@ -153,19 +174,11 @@
   }
 }
 
-@media (max-width: 64rem) {
-  .fan {
-    --card-w: 8rem;
-  }
+@container fan (max-width: 27rem) {
+  @include chips-apart;
 
   .fan-chip {
-    left: var(--space-1);
-  }
-
-  /* Chips are wider than the gap between cards here: lift the middle card's chip to its top edge. */
-  .fan-card--1 .fan-chip {
-    top: calc(-1 * var(--space-3));
-    bottom: auto;
+    --font-size-xs: min(0.75rem, 4.2cqi);
   }
 }
 
@@ -176,6 +189,8 @@
  * stays centred on the mark, and the deal-in and reduced-motion rules are unchanged.
  */
 @media (max-width: 40rem) {
+  @include chips-apart;
+
   :host {
     margin-top: var(--space-2);
   }
@@ -200,11 +215,5 @@
     --font-size-xs: min(0.75rem, 3.75vw);
     --space-1: min(0.25rem, 1.25vw);
     --space-2: min(0.5rem, 2.5vw);
-  }
-
-  /* H-1748: from the card's right edge, so a wide system font grows into the fan and never past a 320 px page. */
-  .fan-card--2 .fan-chip {
-    right: var(--space-1);
-    left: auto;
   }
 }

@@ -139,7 +139,7 @@
     <div class="panel-body panel-body--wishlist" inert>
       <p class="ex-buttons">
         <span class="chip-row">Missing<app-meta-chip [text]="ex.missing + ' copies'" /></span>
-        <span class="button button--outlined">{{ ex.ownDeck }}</span>
+        <span class="button button--outlined"><app-icon name="bookmark_add" />Add to wishlist</span>
       </p>
       <div class="ex-wishes">
         @for (w of wishes(); track w.entry.id) {
@@ -186,7 +186,7 @@
 <section id="locks-history" class="band feature feature--flip" aria-labelledby="locks-history-title">
   <div class="feature-copy">
     <p class="eyebrow"><app-icon name="lock" />Locks and history</p>
-    <h2 id="locks-history-title" class="feature-title">Lock a deck. Go back any time.</h2>
+    <h2 id="locks-history-title" class="feature-title">Lock a deck. <span class="keep">Go back any time.</span></h2>
     <p class="feature-text">Lock a deck's copies. Restore any saved version.</p>
     <div class="feature-actions">
       <a matButton="outlined" routerLink="/decks">Open Decks</a>

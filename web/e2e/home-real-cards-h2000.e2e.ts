@@ -299,6 +299,19 @@ test('HOME-064 / HOME-063 / SPEC-017 AC 10 (390 x 844): the footer starts within
   for (const w of m.tiles) expect(w).toBeGreaterThanOrEqual(96);
 });
 
+test('HOME-020 (390, 375, 360): the step chain names the open step, inside its tag', async ({ page }) => {
+  for (const width of [390, 375, 360]) {
+    await open(page, { width, height: 844 });
+    const names = page.locator('#deck-building .step-name:visible');
+    await expect(names).toHaveText(['Main Deck']);
+    const m = await names.evaluate((n) => {
+      const tag = n.closest('.tag')!;
+      return { inside: n.getBoundingClientRect().right <= tag.getBoundingClientRect().right && n.getBoundingClientRect().left >= tag.getBoundingClientRect().left, cut: tag.scrollWidth - tag.clientWidth, chain: n.closest('ol')!.scrollWidth - n.closest('ol')!.clientWidth };
+    });
+    expect(m).toEqual({ inside: true, cut: 0, chain: 0 });
+  }
+});
+
 test('HOME-064 (1440, 1024, 768): every panel is composed: nothing pinned to one side, no empty half; no sideways scroll', async ({ page }) => {
   for (const width of [1440, 1024, 768]) {
     await open(page, { width, height: 900 });
@@ -316,6 +329,38 @@ test('HOME-064 (1440, 1024, 768): every panel is composed: nothing pinned to one
       expect(Math.abs(s.left - s.right)).toBeLessThanOrEqual(4);
       expect(s.right).toBeLessThan(s.width / 3);
     }
+  }
+});
+
+test('HOME-061 (1440 to 641): the hero has two columns, the whole fan is on the page beside the copy, no chip over another (at 1440 they touch); no sideways scroll', async ({ page }) => {
+  await open(page, DESKTOP);
+  for (const width of [1440, 1280, 1100, 1025, 1024, 960, 900, 820, 768, 700, 641]) {
+    await page.setViewportSize({ width, height: 900 });
+    const measure = () =>
+      page.evaluate(() => {
+        const rect = (e: Element) => e.getBoundingClientRect();
+        const fan = [...document.querySelectorAll('app-ownership-fan :is(.fan-art, .fan-chip)')].map(rect);
+        const chips = [...document.querySelectorAll('app-ownership-fan .fan-chip')].map(rect);
+        const ink = [...document.querySelectorAll('.hero-title .line, .hero-lede')].map((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return range.getBoundingClientRect().right;
+        });
+        const buttons = [...document.querySelectorAll('.hero-actions a')].map((e) => rect(e).right);
+        return {
+          extra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          left: Math.min(...fan.map((r) => r.left)) - Math.max(...ink, ...buttons),
+          right: rect(document.body).right - Math.max(...fan.map((r) => r.right)),
+          overlaps: chips.flatMap((a, i) => chips.slice(i + 1).filter((b) => a.left < b.right - 3 && b.left < a.right - 3 && a.top < b.bottom && b.top < a.bottom)).length,
+        };
+      });
+    // The cards move to their new places with a short transition.
+    await expect.poll(async () => (await measure()).right, { message: `fan inside the page at ${width}` }).toBeGreaterThanOrEqual(0);
+    await expect.poll(async () => (await measure()).left, { message: `fan beside the copy at ${width}` }).toBeGreaterThanOrEqual(0);
+    const m = await measure();
+    console.log(`HOME-061 ${width}`, JSON.stringify(m));
+    expect(m.extra).toBeLessThanOrEqual(0);
+    expect(m.overlaps).toBe(0);
   }
 });
 

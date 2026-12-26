@@ -55,16 +55,22 @@
   --mat-button-outlined-container-height: 48px;
 }
 
+/* As strong an edge as the look-alikes in the panels beside them. */
+:is(.hero-actions, .feature-actions) a[matButton] {
+  --mat-button-outlined-outline-color: var(--color-border-strong);
+}
+
 /* HOME-063: every action is a 44px target. */
 .feature-actions a[matButton] {
   --mat-button-filled-container-height: 44px;
   --mat-button-outlined-container-height: 44px;
 }
 
-/* Two columns from 40rem (HOME-061): copy and actions left, fan right. */
+/* Two columns from 40rem (HOME-061): copy and actions left, fan right. The fan's column keeps the room its three cards
+ * need (26.5rem at full size, else 40% of the row), so they never stick out of the page; the title wraps instead. */
 @media (min-width: 40.01rem) {
   .hero {
-    grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 36rem) minmax(min(26.5rem, max(40%, 15.5rem)), 1fr);
     align-items: center;
     gap: var(--space-6);
     padding: var(--space-6) 0 var(--space-6);
@@ -240,6 +246,11 @@
   text-wrap: balance;
 }
 
+/* A second sentence goes to the next line whole, when it fits there. */
+.keep {
+  display: inline-block;
+}
+
 .feature-text {
   max-width: 32rem;
   margin: 0 0 var(--space-5);
@@ -294,7 +305,7 @@
   align-items: start;
 }
 
-/* Narrower than in the guide: at 390 px the open step's name still fits, at 320 px all six marks do. */
+/* Narrower than in the guide: from 360 px the open step's name still fits, at 320 px all six marks do. */
 .ex-chain {
   --tag-min: 44px;
 }
@@ -303,6 +314,17 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px; // each card 96px or more at 375px (HOME-063)
+}
+
+/* HOME-020: the guide drops the open step's name here, as its tools row says it; Home has no such row. */
+@container (min-width: 20rem) and (max-width: 21.74rem) {
+  .panel-body--deck .ex-chain ::ng-deep .at {
+    flex-grow: 3;
+
+    .step-name {
+      display: inline;
+    }
+  }
 }
 
 /* H-1943: the energy levels keep to their bars with large text. */
@@ -485,6 +507,16 @@
 
 /* ---- Phones (HOME-025, HOME-063) ---- */
 @media (max-width: 40rem) {
+  /* H-1943: with large text the count tags grow only as far as the small cards bear it; FOIL stays right above them
+   * (count-badge.ts, card-art.ts). At normal text size nothing changes. */
+  :is(.ex-guide, .ex-tiles, .ex-wishes) ::ng-deep app-count-badge .badge {
+    height: min(1.625rem, 8.2vw);
+  }
+
+  .ex-tiles ::ng-deep .ribbon.ribbon--badge {
+    bottom: calc(var(--count-badge-lift, 0px) + 8px + min(1.625rem, 8.2vw));
+  }
+
   .hero {
     padding-top: var(--space-5);
   }

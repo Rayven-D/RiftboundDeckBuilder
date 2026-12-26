@@ -276,13 +276,15 @@ describe('HomePage (SPEC-017)', () => {
     expect(b.panel.querySelector('app-lock-band')).toBeNull();
   });
 
-  it('HOME-022 / AC 5: band 6 (Missing cards and wishlist) shows "Missing", "5 copies", the "I own this deck" look-alike and two wishlist tiles, ×3 and ×2, with no deck chip', async () => {
+  it('HOME-022 / AC 5: band 6 (Missing cards and wishlist) shows "Missing", "5 copies", the "Add to wishlist" look-alike and two wishlist tiles, ×3 and ×2, with no deck chip', async () => {
     const b = bandOf(await render(), 'wishlist');
     expect(b.copy).toEqual(['Missing cards and wishlist', 'Keep track of the cards you still need.', "Add a deck's missing cards in one step."]);
     expect(b.caption).toBe('Rift Builder / Wishlist, Example');
     expect(b.alt).toBe(". Example: a deck's 5 missing copies on the wishlist: Falling Star and Thousand-Tailed Watcher.");
     expect(flat(b.panel.querySelector('.ex-buttons .chip-row'))).toBe('Missing, 5 copies');
-    expect(Array.from(b.panel.querySelectorAll('.ex-buttons .button')).map((x) => [x.tagName, text(x)])).toEqual([['SPAN', OWN_DECK_TITLE]]);
+    // Deck detail's button, not "I own this deck": the band is about adding the missing cards to the wishlist.
+    expect(Array.from(b.panel.querySelectorAll('.ex-buttons .button')).map((x) => [x.tagName, text(x)])).toEqual([['SPAN', 'Add to wishlist']]);
+    expect(b.panel.querySelector('.ex-buttons .button app-icon')).not.toBeNull();
     const tiles = Array.from(b.panel.querySelectorAll('app-wishlist-tile'));
     expect(tiles.map((t) => [text(t.querySelector('.name')), text(t.querySelector('app-count-badge')), t.querySelector('app-needed-for-chip')])).toEqual([
       ['Falling Star', '×3', null],

@@ -70,7 +70,7 @@ Caption: Rift Builder / Collection
 
 ### Band 6: Missing cards and wishlist
 Caption: Rift Builder / Wishlist
-- One line: "Missing" with `app-meta-chip` "{missing} copies", then the "I own this deck" span (as band 4).
+- One line: "Missing" with `app-meta-chip` "{missing} copies", then an "Add to wishlist" span with `bookmark_add` (Deck detail's button; changed after the review of the built page, was "I own this deck").
 - **Two `app-wishlist-tile`:** Falling Star ×{all the deck needs}, Thousand-Tailed Watcher ×{what the deck needs, minus the 1 owned}. `chipText` null (one deck).
 - Hidden text: ". Example: a deck's {missing} missing copies on the wishlist: Falling Star and Thousand-Tailed Watcher."
 - 1440 and 390: the line on top, the pair centered (11rem at most each), as today.
