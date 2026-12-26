@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-020
-version: 0.12.0
+version: 0.12.1
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.12.2, SPEC-003 0.46, SPEC-007 0.60, SPEC-010 0.50.1, SPEC-014 0.11.2, SPEC-015 0.15, SPEC-021 0.4.3"
+pins: "SPEC-001 0.12.2, SPEC-003 0.46, SPEC-007 0.60.1, SPEC-010 0.50.1, SPEC-014 0.12.0, SPEC-015 0.15, SPEC-021 0.4.3"
 research: ["[[Adding Cards Options]] (option 3, H-1102 box)", "[[Adding Cards Sources]] (facts 1.6, 1.7, 1.8, 2.1, 2.2, 6.1, 6.4)", "[[Scan Heat Investigation 2026-12-14]] (unverified; code facts and desktop measurements, phone figures are estimates)"]
 decisions: ["[[ADR-0014 On-Device Card Scanning]] (accepted, RJ 2026-12-11)", "[[ADR-0017 Stand-in Printings and Scan Matching]] (accepted, RJ 2026-12-24)"]
 board: H-1102, H-1229, H-1421, H-1560, H-1565, H-1568, H-1569, H-1570, H-1552, H-1575, H-1600, H-1601, H-1602, H-1604, H-1605, H-1609, H-1610, H-1623, H-1576, H-1607, H-1577, H-1566, H-1567, H-1715, H-1720, H-1640, H-1780, H-1761, H-1762, H-1765, H-1777, H-1900, H-1853, H-1758, H-1768, H-1844, H-1920, H-1914, H-1918, H-1919
@@ -865,7 +865,7 @@ All are for RJ and *default, proposed* unless stated.
 (h) **How strong a shake is covered:** a shake of 3 % of the guide box is. **A shake of 5 % is better than before but not reliable.** In the browser with the real reader (GitHub, a drawn card), lays added before and after: 3 %, 6 of 36 and 36 of 36; 5 %, 2 of 18 and 8 of 18; no other card in any. The code was read right almost every time. About every 1.3 s the picture jumps past the shake limit; that counts as a card being laid and drops what was read, and from the second lay on the card also needs its name (SCAN-152), about 5 s in all. H-2034 is for this. Wider limits are no simple answer: at 3 and 4 px the tests of H-1911 and H-1915 would fail, in which a drawn card moved by 5 and 4 px must count as a movement.
 
 ## Changelog
-- (H-2060) 2026-12-26 (behaviour change): SCAN-054 and SCAN-101: the picker's search results load while scrolling ([[Card Search and Filters]] SEARCH-083, which carries RJ's words and the *default, proposed* details).
+- 0.12.1 (H-2060, 2026-12-26; behaviour change): SCAN-054 and SCAN-101: the picker's search results load while scrolling ([[Card Search and Filters]] SEARCH-083, which carries RJ's words and the *default, proposed* details).
 - 0.12.0 (H-1919, H-1914, H-1918, 2026-12-25; behaviour change; no RJ words, all *default, proposed*): SCAN-150, a shake of the phone while a card is being read is no movement (`shake` in SCAN-100); SCAN-112 (h), a late read one character from a pile card's code adds nothing while nothing moved; SCAN-186, a card added by a late read during a movement lies unmoved only if the picture ends as it was; SCAN-027 says the name check is what asks about a wrong digit (no change); ACs 245 to 257, AC 244 amended; Open question 54 (f) corrected, 57. Needs a builder change.
 - 0.11.0 (H-1853, H-1758, 2026-12-25; behaviour change; no RJ words, all *default, proposed*): section W, SCAN-186 (one card, one row); SCAN-126 (a) says reads in flight at a pause or a camera restart also count for nothing as late reads; SCAN-112 (h) and SCAN-153 point to SCAN-186; ACs 233 to 237 and 244; Open question 54. **Section X, SCAN-187 (H-1768): the scan ticks Promo by the printed P, built and switched off;** SCAN-163 (d), SCAN-173 (f) and SCAN-175 (e) point to it; ACs 238 to 241; Open question 55. **SCAN-123 (b) (H-1844): the count tag's number grows with large text, up to 17 px;** AC 242; Open question 56. **SCAN-155 (b) (H-1920): the two filters take turns in the direction where something was read;** AC 243. Built in board run 6.
 - 0.10.2 (H-1101, 2026-12-25; text only, no change to scanning; follows [[My Collection]] COLL-131 (a)): SCAN-001, SCAN-002 and ACs 1 and 2 name the five pills (four without a camera), with Set checklist.

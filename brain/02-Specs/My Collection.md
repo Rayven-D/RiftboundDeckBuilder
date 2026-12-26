@@ -1,11 +1,11 @@
 ---
 tags: [spec]
 id: SPEC-007
-version: 0.60
-updated: 2026-12-25
+version: 0.60.1
+updated: 2026-12-26
 status: review
 depends_on: ["SPEC-001", "SPEC-002", "SPEC-003", "SPEC-011", "SPEC-014", "SPEC-015", "SPEC-021"]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-003 0.46, SPEC-011 0.6.0, SPEC-014 0.11.2, SPEC-015 0.15, SPEC-021 0.4.3"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-003 0.46, SPEC-011 0.6.0, SPEC-014 0.12.0, SPEC-015 0.15, SPEC-021 0.4.3"
 research: ["[[Sets]]", "[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]", "[[Ban List]]", "[[Collection Import Formats]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]", "[[ADR-0017 Stand-in Printings and Scan Matching]]"]
 ui: ["[[Collection]]", "[[Collection Components]]", "[[H-1640 Foil Marking Brief]]"]
@@ -1134,7 +1134,7 @@ catalog printing (open question 1).
 - **40. For RJ, *default, proposed* (v0.60, H-1943, H-1944), no RJ words.** (a) COLL-094 (l): with large text the floating button's label wraps (other choice: the icon alone). (b) COLL-121: the icon buttons go under a place name that doesn't fit beside them, which costs about 52 px before the first card there. Right?
 
 ## Changelog
-- (H-2060) 2026-12-26 (text only for the Collection page; *default, proposed*): COLL-093 (a) names one exception, the keyboard and screen reader button of the card searches ([[Card Search and Filters]] SEARCH-083); COLL-094 (a) says the guide's Next floats the same way ([[Deck Import]] DECK-173); COLL-093 (its first sentence and (e)) points to [[Friends and Visibility]] FRND-093, a friend's Collection, which follows it.
+- 0.60.1 (H-2060, 2026-12-26; text only for the Collection page; *default, proposed*): COLL-093 (a) names one exception, the keyboard and screen reader button of the card searches ([[Card Search and Filters]] SEARCH-083); COLL-094 (a) says the guide's Next floats the same way ([[Deck Import]] DECK-173); COLL-093 (its first sentence and (e)) points to [[Friends and Visibility]] FRND-093, a friend's Collection, which follows it.
 - 0.60 (H-1943, H-1944, 2026-12-25; behaviour change, large text and phones; *default, proposed*, no RJ words): COLL-094 (l), the floating button's label wraps and is never cut; COLL-121, the icon buttons go under a place name that doesn't fit beside them; ACs 117, 118; Open question 40.
 - 0.59 (H-1101, 2026-12-25; behaviour change; *default, proposed*; RJ asked for the screen, "your picks on both", not for this entry's place): **Set checklist** in the Add menu, between Search for a card and Scan cards (COLL-131 (a), COLL-133 (b), COLL-134 (h), ACs 74 to 77 and 116).
 - 0.58.1 (H-1908, 2026-12-25; text only, no behaviour change): ACs 109, 112 and 114 are marked as made-up cases, since the signed Jarvan IV's number was corrected ([[Card Data Model]] CARD-094 (a)).

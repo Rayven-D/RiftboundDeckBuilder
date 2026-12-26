@@ -4,7 +4,7 @@ id: SPEC-013
 version: 0.5.0
 status: review
 depends_on: ["SPEC-007", "SPEC-003", "SPEC-008", "SPEC-010", "SPEC-015"]
-pins: "SPEC-003 0.46, SPEC-005 0.55.1, SPEC-007 0.60, SPEC-010 0.50.1, SPEC-015 0.15, SPEC-016 0.3.7"
+pins: "SPEC-003 0.46, SPEC-005 0.55.1, SPEC-007 0.60.1, SPEC-010 0.50.1, SPEC-015 0.15, SPEC-016 0.3.7"
 research: ["[[Firestore Data Shape]]", "[[Collection Test Data]]"]
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0004 Hosting (Deferred)]]"]
 board: H-204, H-205, H-252, H-664, H-667, H-672, H-679, H-703, H-719, H-740, H-754, H-769, H-770, H-772, H-807, H-812, H-886, H-1182, H-1421
