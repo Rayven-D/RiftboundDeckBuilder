@@ -153,8 +153,8 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
       /* 44 px up from the art's bottom edge, from its left edge to 4 px past the chip. */
       --price-chip-hit: -21px -5px -5px;
       position: absolute;
-      bottom: var(--space-1);
-      left: var(--space-1);
+      bottom: 4px;
+      left: 4px;
       z-index: 3;
       max-width: calc(100% - 2 * var(--space-1));
     }

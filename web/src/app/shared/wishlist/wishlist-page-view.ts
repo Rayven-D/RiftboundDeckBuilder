@@ -59,10 +59,9 @@ export function tilePrintingText(v: WishlistEntryView): string {
   return variantChipKey(v.variantRecordTypes, v.variantKind) ? v.printingLabel.split(' ')[0] : v.printingLabel;
 }
 
-/** WISH-005 v0.2.15 (H-1212, B5): "Want 2", and for a specific entry the printing "OGN-012a Showcase" on a muted
- *  second line (`printing`, null for any printing). */
-export function wantLine(v: WishlistEntryView): { want: string; printing: string | null } {
-  return { want: `Want ${n(v.entry.want)}`, printing: v.entry.anyPrinting ? null : tilePrintingText(v) };
+/** WISH-005: a specific entry's printing on the tile's muted line, "OGN-012a Showcase"; null for any printing. */
+export function tilePrintingLine(v: WishlistEntryView): string | null {
+  return v.entry.anyPrinting ? null : tilePrintingText(v);
 }
 
 /** The shown name: the card name, or the WISH-082 (b) placeholder. */

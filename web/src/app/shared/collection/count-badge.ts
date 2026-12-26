@@ -8,7 +8,9 @@ import { copiesText } from './collection-view';
  * outside a tile that already names the count, set `announce` to add a visually hidden "3 copies".
  *
  * COLL-125 (H-1200, RJ 2026-12-09: "slightly bigger", then "Move it to the bottom right"; numbers *default,
- * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures. It sits 4 px above the art's
+ * proposed*): at the bottom right of the art, its right edge 4 px in, 24 px tall (26 px at 40rem and below), 14 px bold tabular figures.
+ * H-1843 (RJ 2026-12-25): a slanted green tag like the keywords on the cards. Its height is in rem, so it grows with large text; the variant
+ * ribbon above it (`card-art.ts`) counts with the same height. It sits 4 px above the art's
  * bottom edge, or 4 px above a bottom overlay: the host sets `--count-badge-lift` to the overlay's top edge (px above
  * the art's bottom edge). Placed with `right` / `bottom`, never a transform, so the editor's count-up bump (scale,
  * `bump`) plays in place (COLL-125 (e)); at 1.15 it grows about 3 px a side, inside the 4 px inset.
@@ -21,7 +23,7 @@ import { copiesText } from './collection-view';
   selector: 'app-count-badge',
   template: `
     @if (count() >= from()) {
-      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}</span>
+      <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}@if (note()) {<small>{{ note() }}</small>}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
       }
@@ -33,25 +35,45 @@ import { copiesText } from './collection-view';
     }
     .badge {
       position: absolute;
-      right: var(--space-1);
-      bottom: calc(var(--count-badge-lift, 0px) + var(--space-1));
+      /* 4 px, not --space-1: the gaps stay the same with large text, as those of the chips below it. */
+      right: 4px;
+      bottom: calc(var(--count-badge-lift, 0px) + 4px);
       z-index: 1;
+      --slant: 7px;
       display: flex;
+      gap: 4px;
       align-items: center;
       justify-content: center;
-      height: 24px;
-      min-width: 32px;
-      padding: 0 var(--space-1);
-      border: 1px solid var(--color-border-strong);
-      border-radius: var(--radius-sm);
-      background: var(--color-surface-raised);
-      box-shadow: var(--shadow-rest);
-      color: var(--color-text);
+      box-sizing: border-box;
+      height: 1.5rem;
+      min-width: 36px;
+      /* Short of room (large text on a small card), the sides get narrower; the figures stay centered. */
+      max-width: calc(100% - 8px);
+      padding: 0 11px;
+      /* The white edge; the green is ::before, 1.5 px in. The same in both themes, as the keyword tags. */
+      background: #ffffff;
+      clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+      print-color-adjust: exact;
+      color: #ffffff;
+      font-family: var(--font-display);
       font-size: var(--font-size-sm);
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       line-height: 1;
       white-space: nowrap;
+    }
+    .badge::before {
+      content: '';
+      position: absolute;
+      inset: 1.5px;
+      z-index: -1;
+      background: #0b836b;
+      clip-path: inherit;
+    }
+    small {
+      font-family: var(--font-sans);
+      font-size: var(--font-size-xs);
+      font-weight: 600;
     }
     .badge.middle {
       top: 0;
@@ -59,10 +81,18 @@ import { copiesText } from './collection-view';
       margin-block: auto;
     }
     .badge.top-left {
-      inset: var(--space-1) auto auto var(--space-1);
+      --slant: 6px;
+      inset: 4px auto auto 4px;
+      /* px, as the strip's picture, name and code: at every text size it stays clear of the variant chip below it. */
+      height: 24px;
+      padding: 0 8px;
+      font-size: 14px;
     }
     @media (max-width: 40rem) {
       .badge {
+        height: 1.625rem;
+      }
+      .badge.top-left {
         height: 26px;
       }
     }
@@ -82,8 +112,13 @@ import { copiesText } from './collection-view';
     }
     @media (forced-colors: active) {
       .badge {
-        border-color: CanvasText;
+        border: 1px solid CanvasText;
         background: Canvas;
+        clip-path: none;
+        color: CanvasText;
+      }
+      .badge::before {
+        display: none;
       }
     }
     .visually-hidden {
@@ -107,6 +142,8 @@ export class CountBadge {
   readonly middle = input(false);
   /** Top left instead of bottom right (SPEC-020 SCAN-123, the scan screen's card strip only). */
   readonly topLeft = input(false);
+  /** A short word after the number in the same tag, smaller ("×3 Max", the new deck builder). */
+  readonly note = input('');
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }
