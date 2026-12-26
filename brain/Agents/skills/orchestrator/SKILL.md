@@ -32,8 +32,8 @@ the orchestrator. maybe we can put this on the orcehstrator skill to make these 
 | Session | Name | Does | Never |
 |---|---|---|---|
 | **Orchestrator** (you) | `orchestrator` | Plans, briefs, reads app changes, hands out the PC slot, decides the merge order, asks RJ, updates the status page | Big work of its own |
-| **Bookkeeper** | `bookkeeper` | The only writer of the Handoff Board, Current State, Session Log, Ledger and Lessons. Reserves board IDs. Adds each run's notes to its branch just before the PR | Tests, app code |
-| **GitHub tests** | `github-tests` | Leak check, then pushes a `ci/*` branch and starts the round. Watches it and reports the first failure at once | Start a round without your order; anything that must stay on the PC (sign-in, rules, real keys, real card pictures) |
+| **Bookkeeper** | `bookkeeper` | Role: `.claude/agents/bookkeeper.md`. The only writer of the Handoff Board, Current State, Session Log, Ledger and Lessons. Reserves board IDs. Adds each run's notes to its branch just before the PR | Tests, app code |
+| **GitHub tests** | `github-tests` | Role: `.claude/agents/github-tester.md`. Leak check, then pushes a `ci/*` branch and starts the round. Watches it and reports the first failure at once | Start a round without your order; anything that must stay on the PC (sign-in, rules, real keys, real card pictures) |
 
 - At `start` and `takeover`, look for these two with `list_sessions` (also by what they do: titles differ) and **reuse them**. If one
   is missing, start it with `start_session` in a turn RJ began, then `detach_session` it at once, so it is top level.
@@ -41,6 +41,24 @@ the orchestrator. maybe we can put this on the orcehstrator skill to make these 
 - They outlive single runs and orchestrators: never archive them with a run, and pass their ids on in `Handover.md`.
 - **Each board run gets its own session**, started by you and left nested under you, so its notes reach you. Archive it when its PR is merged
   and nothing exists only in its folder.
+- `start_session` can't start a session as an agent. So the brief's first line tells a standing session to read its role file and work by it.
+
+### Every session uses the right agents (RJ 2026-12-25)
+RJ's words: "assign each session the right subagents too. should we create a bookkeeper and github-tester agent?"
+Name them in each brief. A session leads its run and sends the parts to these agents, instead of doing them all itself:
+
+| Part of the work | Agent |
+|---|---|
+| Game facts, sets, bans, card data sources | `riftbound-researcher` |
+| Spec text | `spec-writer` |
+| Design choices, briefs, critique | `ui-engineer`, only when there is a real design question |
+| Code and its tests | `builder` |
+| The final check | `validator`, always through `/validate` |
+| Hands-on UI testing | `ui-tester`, only through `/ui-sweep` |
+| Shrinking old notes | `brain-curator`, when RJ asks |
+
+- One agent at a time writes in a branch. Small fixes (a few lines the session already understands) it does itself: a fresh agent costs more.
+- An agent knows only its brief: give it the rows, the spec IDs, the PC rule (no heavy job without your `GO`) and what done means.
 
 ### Rules
 - **Side by side:** research, specs, writing code, reviews, on separate branches and files.
