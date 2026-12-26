@@ -322,8 +322,8 @@ export const SCENARIOS: readonly Scenario[] = [
       await expect.poll(() => params(page)).toEqual(filtered);
       await openSheet(page);
       await dialog(page).getByRole('button', { name: list.kind === 'cards' ? 'Clear all' : 'Clear filters', exact: true }).click();
-      // SEARCH-050: a card list keeps the typed name. OWN-105 (c): Clear filters on Decks takes the search off too.
-      await expectHeld(page, list, await pressShow(page, list, 0, list.kind === 'cards' ? searched : {}));
+      // In the sheet both keep the search: SEARCH-050 on the card lists, and on Decks as the search is on the toolbar.
+      await expectHeld(page, list, await pressShow(page, list, 0, searched));
       await backLeaves(page, list);
     },
   },
@@ -366,6 +366,10 @@ export const SCENARIOS: readonly Scenario[] = [
     title: 'Filters opened right after the last letter and closed without Show: the text stays',
     run: async (page, list) => {
       for (const [how, close] of CLOSES) {
+        // From the whole list again: the last text and the earlier search find as many.
+        await field(page).fill('');
+        await expect.poll(() => params(page)).toEqual({});
+        await expect(page.locator(list.count)).not.toHaveText(new RegExp(`^\\s*(Showing )?${list.typed[0]} `));
         await search(page, list, EARLIER[list.kind]);
         const took = await typeThenOpen(page, list, 0);
         await close(page);
