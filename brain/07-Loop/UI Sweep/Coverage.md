@@ -929,7 +929,7 @@ Specs: SPEC-016 Wishlist 0.3.7, SPEC-014 0.12.0 (SEARCH-083), SPEC-021 TCGplayer
 ## Friends and trades
 key: friends
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-25 @ 734941f1 ([[Sweep 2026-12-25]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/friends`, `/friends/trades`, `/friends/trades/new`, `/friends/trades/:tradeId`, `/friends/trades/:tradeId/counter`, `/friends/:uid/collection`, `/friends/:uid/decks`, `/friends/:uid/decks/:deckId`, `/friends/:uid/wishlist`
 Specs: [[Friends and Visibility]] (SPEC-018), [[Trades]] (SPEC-019), [[Accounts and Sync]] (unique usernames, trade notices)
 Briefs: [[Brief H-830 Friends and Trades]], [[Critique Friends and Trades 2026-12-06]], [[Friends Page Build H-832]], [[Friend Pages Build H-860]], [[Trade Screens Build H-834]]
@@ -1143,6 +1143,20 @@ Specs: SPEC-018 Friends and Visibility 0.6.0, SPEC-019 Trades 0.1.31, SPEC-015 P
 6. Friend header at 390 with a 20-char name, offline and loading.
 7. Friend deck page: new layout, Add to my decks and Copy from the ⋮.
 8. Unreachable server and cancel-while-open: states that depend on live listeners.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| `/friends/trades` | Show older trades, last page: where focus goes; open a trade and Back. | sweep 2026-12-26 |
+| Trade banner | after the trade was answered without visiting the Trades list. | sweep 2026-12-26 |
+| Remove friend, Cancel trade | double press on a tile in the second column. | sweep 2026-12-26 |
+| Your Displayed Cards | opened again while the notice of the last save shows. | sweep 2026-12-26 |
+| Trade notice "<name> sent a counter-offer." with View, pressed on another trade's page. |  | sweep 2026-12-26 |
+| Counter-offer | nothing changed: "Same as the trade. Accept or change a card." | sweep 2026-12-26 |
+| A friend's Wishlist at 1440 | side panel: next with `[` and `]`, Clear selection, a filter that hides the selected card, no match. | sweep 2026-12-26 |
+| A friend's locked deck | words in the side panel against the tile. | sweep 2026-12-26 |
+| Card details | where focus goes after Hide from friends. | sweep 2026-12-26 |
+| ⋮ menu items | double press. | sweep 2026-12-26 |
 
 ## App shell and account
 key: shell
