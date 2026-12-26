@@ -3,12 +3,6 @@ import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import {
-  CdkFixedSizeVirtualScroll,
-  CdkVirtualForOf,
-  CdkVirtualScrollableWindow,
-  CdkVirtualScrollViewport,
-} from '@angular/cdk/scrolling';
-import {
   ChangeDetectorRef,
   Component,
   DestroyRef,
@@ -54,6 +48,7 @@ import {
   MarkControl,
 } from '../../shared/collection/card-dialog';
 import { CollectionTile } from '../../shared/collection/collection-tile';
+import { TileRows, TileRowsTile } from '../../shared/collection/tile-rows';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
 import {
@@ -84,14 +79,10 @@ import {
   isPriceSort,
   buildCollectionView,
   cardDetail,
-  chunkRows,
-  gridLayout,
   countLine,
-  gridMove,
   ignoredNotice,
   parseUrlQuery,
   queryUnresolved,
-  rowHeightFor,
   searchItems,
   showingLine,
   distinctCards,
@@ -344,10 +335,8 @@ interface Loaded {
     PageFab,
     FileDrop,
     CollectionTile,
-    CdkVirtualScrollViewport,
-    CdkVirtualScrollableWindow,
-    CdkFixedSizeVirtualScroll,
-    CdkVirtualForOf,
+    TileRows,
+    TileRowsTile,
     CardSearchBar,
     MatIconButton,
     MatButton,
@@ -808,30 +797,9 @@ export class CollectionPage {
       initialValue: true,
     },
   );
-  private readonly gridWidth = signal(0);
-  /** COLL-123: three across with an 8 px gap on phones; the column minimum decides above 40rem. */
-  private readonly layout = computed(() =>
-    gridLayout(this.width(), this.tileMin(), this.isPhone() ? 'phone' : this.isDesktop() ? 'desktop' : 'tablet'),
-  );
-  protected readonly gap = computed(() => this.layout().gap);
-  protected readonly cols = computed(() => this.layout().cols);
-  protected readonly rowHeight = computed(() =>
-    rowHeightFor(this.width(), this.cols(), this.gap()),
-  );
-  protected readonly rows = computed(() => chunkRows(this.results(), this.cols()));
-  /**
-   * Rows in the first screen load their images eagerly: any of them can be the LCP image (NG0913,
-   * H-095 fix 9). Rows further down stay lazy (COLL-067).
-   */
-  protected readonly eagerRows = computed(() =>
-    Math.ceil((globalThis.innerHeight || 1000) / Math.max(1, this.rowHeight())),
-  );
-  private readonly width = computed(() => this.gridWidth() || 1152);
-  private readonly tileMin = signal(144);
-
-  // ---- roving focus (brief §7)
-  protected readonly activeIndex = signal(0);
-  private readonly gridHost = viewChild<ElementRef<HTMLElement>>('gridHost');
+  /** The virtual rows (shared/collection/tile-rows.ts): layout, the one Tab stop and its keys. */
+  private readonly tileRows = viewChild(TileRows);
+  private readonly gridHost = viewChild(TileRows, { read: ElementRef<HTMLElement> });
   private readonly search = viewChild(CardSearchBar);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   protected readonly stuck = signal(false);
@@ -842,10 +810,6 @@ export class CollectionPage {
 
   constructor() {
     this.prices.want(); // PRICE-112: this page shows place totals
-    const rem =
-      Number.parseFloat(globalThis.getComputedStyle?.(document.documentElement).fontSize ?? '') ||
-      16;
-    this.tileMin.set(9 * rem);
 
     // URL ↔ query (COLL-060…063): URL wins; without params the remembered query comes back.
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
@@ -906,7 +870,7 @@ export class CollectionPage {
       untracked(() => {
         this.persistQuery(q, sort, filters, price);
         // COLL-093 (d), but never while a COLL-093 (e) Back restore is still waiting for the rows.
-        if (this.restoreScroll === null) this.scrollListToTop();
+        if (this.restoreScroll === null) this.tileRows()?.toTop();
       });
     });
     // H-723 COPY-075: `in` → the place, once the folders are read; an unknown id (or any `in` while the folders can't be
@@ -938,7 +902,7 @@ export class CollectionPage {
         if (this.placeChanges++ === 0) return;
         this.selecting.set(false);
         this.selected.set(new Set());
-        this.activeIndex.set(0);
+        this.tileRows()?.activeIndex.set(0);
         const focus = this.focusPlace;
         this.focusPlace = false;
         afterNextRender(
@@ -955,19 +919,6 @@ export class CollectionPage {
       const shown = new Set(this.results().map((t) => t.entryId));
       const sel = untracked(this.selected);
       if ([...sel].some((id) => !shown.has(id))) this.selected.set(new Set([...sel].filter((id) => shown.has(id))));
-    });
-    // Keep the roving tab stop on a tile that exists.
-    effect(() => {
-      const n = this.results().length;
-      if (untracked(this.activeIndex) >= n) this.activeIndex.set(0);
-    });
-
-    effect((onCleanup) => {
-      const host = this.gridHost()?.nativeElement;
-      if (!host || typeof ResizeObserver === 'undefined') return;
-      const ro = new ResizeObserver((entries) => this.gridWidth.set(entries[0].contentRect.width));
-      ro.observe(host);
-      onCleanup(() => ro.disconnect());
     });
     effect((onCleanup) => {
       const el = this.sentinel()?.nativeElement;
@@ -1369,73 +1320,18 @@ export class CollectionPage {
     this.search()?.focus();
   }
 
-  // ---------------------------------------------------------------- grid keyboard
-
-  /** The tile's button of the list item `el` is in: also from its price chip, a sibling of the button (PRICE-131). */
-  private tileButton(el: EventTarget | null): HTMLElement | null {
-    return (el as HTMLElement).closest('app-collection-tile')?.querySelector<HTMLElement>('[data-entry]') ?? null;
-  }
-
-  protected onGridKey(e: KeyboardEvent): void {
-    const target = this.tileButton(e.target);
-    if (!target) return;
-    const index = this.indexOf().get(target.dataset['entry'] ?? '') ?? this.activeIndex();
-    const next = gridMove(e.key, e.ctrlKey || e.metaKey, index, this.results().length, this.cols());
-    if (next === null) return;
-    e.preventDefault();
-    this.activeIndex.set(next);
-    this.focusTile(this.results()[next].entryId);
-  }
-
-  protected onGridFocus(e: FocusEvent): void {
-    const id = this.tileButton(e.target)?.dataset['entry'];
-    const i = id ? this.indexOf().get(id) : undefined;
-    if (i !== undefined) this.activeIndex.set(i);
-  }
-
-  /**
-   * COLL-093 (d): a search or sort change shows the result from the top of the list. Only scrolls back when the
-   * list's top has gone under the sticky header and toolbar; the page above the list is left as it is.
-   */
-  private scrollListToTop(): void {
-    const host = this.gridHost()?.nativeElement;
-    if (!host) return;
-    const header =
-      host.ownerDocument.querySelector('.site-header')?.getBoundingClientRect().height ?? 64;
-    const toolbar =
-      host.ownerDocument.querySelector('.toolbar')?.getBoundingClientRect().height ?? 56;
-    const top = Math.max(0, host.getBoundingClientRect().top + scrollY - header - toolbar);
-    if (scrollY > top) scrollTo({ top });
-  }
-
-  /** Scrolls the tile's row into view (it may not be rendered yet) and focuses its button. */
+  /** Scrolls to the tile and focuses it. The rows get the page's newest tiles first (a dialog may just have changed them). */
   private focusTile(entryId: string): void {
-    const host = this.gridHost()?.nativeElement;
-    const index = this.indexOf().get(entryId);
-    if (!host || index === undefined) return;
-    this.activeIndex.set(index);
-    const h = this.rowHeight();
-    const top = host.getBoundingClientRect().top + scrollY + Math.floor(index / this.cols()) * h;
-    const header =
-      host.ownerDocument.querySelector('.site-header')?.getBoundingClientRect().height ?? 64;
-    const toolbar =
-      host.ownerDocument.querySelector('.toolbar')?.getBoundingClientRect().height ?? 56;
-    const visibleTop = scrollY + header + toolbar;
-    // H-245 Accept 6 (COLL-094 e): keep the row clear of the floating button (and the phone tab bar). A scripted
-    // scroll ignores scroll-padding, so read the page's bottom padding (the FAB clearance; 0 without a button).
-    const bottomPad = parseFloat(getComputedStyle(host.ownerDocument.documentElement).scrollPaddingBottom) || 0;
-    const visibleBottom = scrollY + innerHeight - bottomPad;
-    if (top < visibleTop) scrollTo({ top: top - header - toolbar });
-    else if (top + h > visibleBottom) scrollTo({ top: top + h - innerHeight + bottomPad });
-    // The Tab stop moves in the same step as the focus: a Tab pressed before the next render would skip the tile's price link.
+    const rows = this.tileRows();
+    if (!rows) return;
     this.changes.detectChanges();
-    let tries = 0;
-    const attempt = () => {
-      const el = host.querySelector<HTMLElement>(`[data-entry="${CSS.escape(entryId)}"]`);
-      if (el) el.focus({ preventScroll: true });
-      else if (tries++ < 10) requestAnimationFrame(attempt);
-    };
-    attempt();
+    rows.focusTile(entryId);
+  }
+
+  /** The tile at the Tab stop, or the last one when the list got shorter. */
+  private nearestTile() {
+    const tiles = this.results();
+    return tiles[Math.min(this.tileRows()?.activeIndex() ?? 0, tiles.length - 1)];
   }
 
   // ---------------------------------------------------------------- dialog
@@ -1499,14 +1395,14 @@ export class CollectionPage {
             ...NOTICE_POSITION,
           });
         }
-        const fallback = this.results()[Math.min(this.activeIndex(), this.results().length - 1)];
+        const fallback = this.nearestTile();
         if (fallback) this.focusTile(fallback.entryId);
         return;
       }
       // COLL-136 (g), (h): the tile of the card last shown; if it is no longer among the tiles shown (moved out of
       // the place), the nearest remaining tile.
       if (!this.indexOf().has(id)) {
-        const near = this.results()[Math.min(this.activeIndex(), this.results().length - 1)];
+        const near = this.nearestTile();
         if (near) this.focusTile(near.entryId);
         return;
       }
