@@ -1,11 +1,11 @@
 ---
 tags: [spec]
 id: SPEC-015
-version: 0.13
+version: 0.14
 updated: 2026-12-25
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014, SPEC-019, SPEC-021]
-pins: "SPEC-001 0.12.0, SPEC-003 0.44, SPEC-005 0.51, SPEC-006 0.41, SPEC-007 0.56, SPEC-010 0.48.0, SPEC-014 0.9.2, SPEC-018 0.5.0, SPEC-019 0.1.28, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.1, SPEC-003 0.44, SPEC-005 0.52, SPEC-006 0.42, SPEC-007 0.57, SPEC-010 0.49.0, SPEC-014 0.9.3, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-021 0.4.1"
 supersedes: "SPEC-008 [[Shared Cards and Lock-in]] (shared pool, card-name locks, lock storage)"
 research: ["[[Physical Copies Across Decks]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]
@@ -416,6 +416,7 @@ Nothing is BLOCKED on research. **Questions 3 to 18 are resolved: RJ 2026-11-30,
 - **Open for RJ (0.8.1, H-1422): the notices after the copy pass.** RJ's words: "Bugs + all copy as proposed" give the strings ("Deck saved." with Undo, "Restored.", "Deck created.", "Deck is locked.", "Can't lock. Missing `<x>` copies.", "Cards and copies stay put until you unlock.", "`<deck name>` unlocked."). *Default, proposed*, please confirm: that the Undo of COPY-035 stays on "Restored." and "Deck created." when copies moved (the row named only the words), and that a notice shows no copy counts at all, so the user no longer sees where the copies came from.
 
 ## Changelog
+- 0.14 (H-1465, 2026-12-25; behaviour change; *default, proposed*, no RJ words): COPY-075 the rail's counts leave out unresolved cards.
 - 0.13 (H-1775, 2026-12-25; behaviour change; *default, proposed*, no RJ words; describes the build, commits ab897e2c and cb130633): COPY-040 a tag on any id of a printing covers its copies under all its ids, with the exceptions of SPEC-007 COLL-020. Pin SPEC-007 0.54.
 - 0.12 (H-1616, 2026-12-22; text catch-up to the build H-1615, no builder item; RJ, chat, 2026-12-22, verbatim, asked "Should I confirm the 0.0.8 rule for trades from an unconverted account, or would you rather talk it through first?": "Confirm"): COPY-109 "In a trade" states the unconverted giver (a: RJ's "Confirm"), the half-converted giver (b) and the clamp (c), both *default, proposed*; new AC 43; Open question 32. Pin SPEC-019 0.1.25.
 - 0.11 (H-1553, H-1554, H-1556, 2026-12-15; behaviour change; *default, proposed*, no RJ words; from [[Validation H-1539]]): COPY-109 no longer stamps a relabel like a user change: `t`, `copiesUpdatedAt`, `updatedAt` and the folders record's `updatedAt` stay, it is sent and merged by SPEC-010 SYNC-189, a real edit wins and the marks are placed again; invalid stored marks are ignored per copy key, the copies kept, and cleaned in storage and cloud (SYNC-190); new ACs 40 to 42; Open question 31. Pins SPEC-003 0.37, SPEC-010 0.44, SPEC-019 0.1.24, SPEC-021 0.2.3. Builder: H-1559.

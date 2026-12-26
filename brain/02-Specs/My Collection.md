@@ -1,11 +1,11 @@
 ---
 tags: [spec]
 id: SPEC-007
-version: 0.56
+version: 0.57
 updated: 2026-12-25
 status: review
 depends_on: ["SPEC-001", "SPEC-002", "SPEC-003", "SPEC-011", "SPEC-014", "SPEC-015", "SPEC-021"]
-pins: "SPEC-001 0.12.0, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-011 0.5.0, SPEC-014 0.9.2, SPEC-015 0.13, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.1, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-011 0.5.0, SPEC-014 0.9.3, SPEC-015 0.14, SPEC-021 0.4.1"
 research: ["[[Sets]]", "[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]", "[[Ban List]]", "[[Collection Import Formats]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]", "[[ADR-0017 Stand-in Printings and Scan Matching]]"]
 ui: ["[[Collection]]", "[[Collection Components]]", "[[H-1640 Foil Marking Brief]]"]
@@ -1127,6 +1127,7 @@ catalog printing (open question 1).
 - **39. For RJ, *default, proposed* (v0.56, H-1843): the count tag (COLL-125 (c)).** RJ's words give the new deck builder's look on every `×N` on a card, and name Collection and Wishlist. **Not his words:** (a) the size stays 24 and 26 px (the design's is 28), so nothing around it moves; (b) counts in text and in list rows stay text ("3× Ion Arc", "+3" beside a trade's pictures); (c) on Wishlist tiles (RJ: the count on the card instead of "Want 10") it shows from 2 copies, as on Collection, and a friend's Wishlist and Home's example do the same; (d) with large text the tag grows, except on the scan strip.
 
 ## Changelog
+- 0.57 (H-1465, H-1770, H-1850, H-1851, 2026-12-25; behaviour change; *default, proposed*, no RJ words): COLL-112 and new AC 115, place counts leave out unresolved cards; COLL-001 says two ids of one printing give two tiles (new Open question 39); Open question 38 (b) to (e) decided or closed.
 - 0.56 (H-1843, 2026-12-25; behaviour change; RJ, relayed, verbatim: "I really like the design for this. Can we add this card count styling to the rest of the app? Like in collections and wishlist? And everywhere where there's a xN on a card"): COLL-125 (c), (d) and AC 73: the count badge is a slanted green tag on every host, and it grows with large text. RJ's words give the look and where; the numbers are *default, proposed*. What a screen reader says is unchanged.
 - 0.55 (H-1880, 2026-12-25; behaviour change; RJ, relayed, verbatim: "yes to all, make it board run 4"): the price sorts, the price filter and the tile price also on a friend's Collection (COLL-141 (f), COLL-142, Out of scope; [[Friends and Visibility]] FRND-058 (c)). RJ's words give the same sorting and filters as your own page; the rest *default, proposed*. Pin SPEC-021 0.4.1. Builder: H-1880.
 - 0.54 (H-1775, 2026-12-25; behaviour change; *default, proposed*, no RJ words; describes the build, commits ab897e2c, cb130633 and a follow-up fix): a tag stored on any id of a printing is on all its copies, except through an id another card owns copies under, or the plain id for an `<id>!<cardKey>` copy (COLL-020); the 20-tag limit counts all ids (COLL-022), two tiles of one printing count as 2 cards in bulk (COLL-027 (c)), counts include every id and both cards under one stored id (COLL-127 (b)); ACs 112 to 114; Open question 38, with the rare cases left to H-1850 in (d) and (e). Pin SPEC-015 0.13.

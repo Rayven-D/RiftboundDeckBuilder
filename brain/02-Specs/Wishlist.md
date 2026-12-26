@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-016
-version: 0.3.6
+version: 0.3.7
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-013, SPEC-014, SPEC-015, SPEC-019, SPEC-021]
-pins: "SPEC-001 0.12.0, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-005 0.51, SPEC-007 0.56, SPEC-010 0.48.0, SPEC-013 0.5.0, SPEC-014 0.9.2, SPEC-015 0.13, SPEC-019 0.1.28, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.1, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-005 0.52, SPEC-007 0.57, SPEC-010 0.49.0, SPEC-013 0.5.0, SPEC-014 0.9.3, SPEC-015 0.14, SPEC-019 0.1.29, SPEC-021 0.4.1"
 research: ["[[Firestore Data Shape]]", "[[Card Data & Images]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0003 Tournament Results Only]]", "[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]
 ui: ["[[Direction H-708 Wishlist]]", "[[Brief H-698 Card Dialog Mobile]]", "[[Note H-977 Wishlist Overlay]]"]
@@ -337,6 +337,7 @@ Nothing is BLOCKED on research: this spec states no game rule. **`unverified`:**
 29. ~~"removed" in the notice could be read as removed from the collection (WISH-074).~~ **Closed 2026-12-25 (v0.3.4, H-1759): the sentence names the wishlist.** RJ, relayed by the Session Orchestrator, "pick the first of each besides the folliwng": the option he picked was the plural "`<e>` cards removed from your wishlist: you have them now." (the option's text, not his own words). The singular "1 card removed from your wishlist: you have it now." is *default, proposed*.
 
 ## Changelog
+- 0.3.7 (H-1770, H-1851, 2026-12-25; behaviour change; *default, proposed*, no RJ words): WISH-072 a specific entry counts copies stored under any id of its printing. On an accepted trade this needs a functions deploy.
 - 0.3.6 (H-1843, 2026-12-25; behaviour change; RJ, relayed, verbatim: "And for wishlist instead of "Want 10" at the bottom, it'll just have the count on that card, like every other card count here"): WISH-005, ACs 3 and 32: the wanted count is the `×N` tag on the card; the line "Want n" under it is gone. From 2 copies, a friend's Wishlist and Home's example alike: *default, proposed*. The accessible names keep "want n".
 - 0.3.5 (H-1891, 2026-12-25; behaviour change; RJ, relayed, verbatim: "yes to all, make it board run 4"): WISH-030 a friend's wishlist has the sidebar from 64rem too ([[Friends and Visibility]] FRND-071 (h)). RJ's words give the side panel on desktop; the rest *default, proposed*. Pins SPEC-007 0.55, SPEC-019 0.1.28, SPEC-021 0.4.1. Builder: H-1891. **H-1893** (RJ, relayed, verbatim in RJ's words): WISH-001, AC 1 and the Summary, the phone bar has a Friends tab after Wishlist ([[Accounts and Sync]] SYNC-191, pin 0.46). Builder: H-1893.
 - 0.3.4 (H-1759, 2026-12-25; text only; RJ, relayed, verbatim: "pick the first of each besides the folliwng"): WISH-074, ACs 7 and 29 and Open question 7 read "`<e>` cards removed from your wishlist: you have them now."; Open question 29 closed. The option RJ picked was that plural sentence (not his own words); the singular "1 card removed from your wishlist: you have it now." is *default, proposed*. Builder: H-1759.

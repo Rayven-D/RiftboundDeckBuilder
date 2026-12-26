@@ -1,10 +1,10 @@
 ---
 tags: [spec, friends, trades]
 id: SPEC-019
-version: 0.1.28
+version: 0.1.29
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-016, SPEC-018, SPEC-021]
-pins: "SPEC-001 0.12.0, SPEC-003 0.44, SPEC-005 0.51, SPEC-007 0.56, SPEC-010 0.48.0, SPEC-014 0.9.2, SPEC-015 0.13, SPEC-016 0.3.6, SPEC-018 0.5.0, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.1, SPEC-003 0.44, SPEC-005 0.52, SPEC-007 0.57, SPEC-010 0.49.0, SPEC-014 0.9.3, SPEC-015 0.14, SPEC-016 0.3.7, SPEC-018 0.5.1, SPEC-021 0.4.1"
 research: []
 brief: "[[Brief H-830 Friends and Trades]]"
 decisions: ["ADR-0012 Cloud Functions and cross-user data (being written in H-829)", "[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
@@ -469,6 +469,7 @@ Nothing is BLOCKED. Every item below was *default, proposed* until RJ answered; 
 28. **For RJ (v0.1.28), *default, proposed*: the price in a trade line's card details (TRADE-021 (b)).** It is the same chip as in every card details; the trade itself still shows no price or total (TRADE-002). **Default: show it**; the other choice is to leave it out there.
 
 ## Changelog
+- 0.1.29 (H-1770, H-1851, 2026-12-25; behaviour change after a functions deploy; *default, proposed*, no RJ words): TRADE-094 wishlist arrivals and exclude tags count for every id of a printing; TRADE-162 `printingIds()`; TRADE-012 a picker row is searched by its card's own printing; new AC 38.
 - 0.1.28 (H-1882, H-1887, H-1889, H-1890, 2026-12-25; behaviour change; RJ, relayed, verbatim: "yes to all, make it board run 4"): no "No trades yet" before the server answers (TRADE-111, TRADE-110a); guard pages framed (TRADE-005); focus after removing a line, sending and accepting (TRADE-013, 015, 018); a trade that closes while open (TRADE-115); ACs 33 to 35; Open question 27. Details beyond the orchestrator's list are *default, proposed*. Pins SPEC-007 0.55, SPEC-016 0.3.5, SPEC-018 0.4.0. Builders: the H-IDs above. **H-1893:** on phones Friends and its badge are a bottom-bar tab (TRADE-005, TRADE-110; [[Accounts and Sync]] SYNC-191, pin 0.46). **H-1883** (RJ, relayed, "i like it"): trade tiles (new TRADE-111a; TRADE-111 follows), card details from a trade line (new TRADE-021; TRADE-002 note), ACs 36 and 37. Builder: H-1883.
 - 0.1.27 (H-1811, 2026-12-25; behaviour change; *default, proposed*): TRADE-004 (b) copies under another id of the linked printing count and are pre-filled too; Open question 26. Built in the same change.
 - 0.1.26 (H-1810, 2026-12-25; behaviour change; RJ, relayed, verbatim: "Yes show label"): TRADE-020 ("Stand-in picture" on a stand-in's trade line and picker result); AC 32; Open question 25. RJ's words give the label everywhere; the words and their place *default, proposed*. Pins SPEC-001 0.11.0, SPEC-007 0.52, SPEC-014 0.9.1, SPEC-016 0.3.2, SPEC-018 0.3.5. Builder: H-1810.
