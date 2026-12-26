@@ -13,14 +13,21 @@ async function ask(dialog: MatDialog, data: ConfirmDialogData, closeOnNavigation
   return firstValueFrom(openConfirmDialog(dialog, data, { closeOnNavigation }).afterClosed());
 }
 
-/** DECK-120: "Discard changes?" (H-1422 I3) Keep editing (focused) / Discard changes (danger). True = discard. */
-export async function confirmDiscard(dialog: MatDialog): Promise<boolean> {
-  const r = await ask(dialog, {
-    title: EDITOR_TEXT.discardTitle,
-    cancel: EDITOR_TEXT.keep,
-    confirm: EDITOR_TEXT.discard,
-    danger: true,
-  });
+/**
+ * DECK-120: "Discard changes?" (H-1422 I3) Keep editing (focused) / Discard changes (danger). True = discard. The route
+ * guard's question closes on navigation; one asked on the page (Start over) passes false, so Back closes only the question.
+ */
+export async function confirmDiscard(dialog: MatDialog, closeOnNavigation = true): Promise<boolean> {
+  const r = await ask(
+    dialog,
+    {
+      title: EDITOR_TEXT.discardTitle,
+      cancel: EDITOR_TEXT.keep,
+      confirm: EDITOR_TEXT.discard,
+      danger: true,
+    },
+    closeOnNavigation,
+  );
   return r === true;
 }
 
