@@ -363,9 +363,16 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
     const [below, header] = await page.evaluate(() => [document.querySelector('.chain')!.getBoundingClientRect().top, document.querySelector('.site-header')!.getBoundingClientRect().bottom]);
     expect(Math.abs(below - header)).toBeLessThanOrEqual(1);
     await expect(page.locator('.chain--stuck')).toHaveCount(1);
-    // What gets focus is never under the chain or the tab bar.
-    for (const b of [cards(page).last(), next(page)]) {
+    // What gets focus is never under the chain, the tab bar or the floating Next. The card by its key: more may be added after it.
+    const last = (await page.locator('[data-result]').last().getAttribute('data-result'))!;
+    for (const b of [art(page, last), next(page)]) {
       await b.focus();
+      await expect
+        .poll(() => b.evaluate((e) => {
+          const [r, n] = [e, document.querySelector('.page-fab') ?? e].map((x) => x.getBoundingClientRect());
+          return document.activeElement === e && (!document.querySelector('.page-fab:not(:focus)') || r.right <= n.left || n.right <= r.left || r.bottom <= n.top || n.bottom <= r.top);
+        }))
+        .toBe(true);
       await expect
         .poll(() => b.evaluate((e) => {
           const r = e.getBoundingClientRect();

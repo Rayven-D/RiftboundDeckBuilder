@@ -73,12 +73,13 @@ const PLACES: { name: string; open: (page: Page, size: Size) => Promise<List>; d
       await seedStorage(page, real);
       await page.goto('/decks/new');
       await expect(page.locator('#guide-heading')).toContainText('Legend');
-      const mine = page.locator('button.mine');
-      if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
-      await expect(mine).toHaveAttribute('aria-pressed', 'false');
       await page.locator('[data-result="ninetailed fox"] button.card').click();
       await page.locator('button[data-step="main"]').click();
       await expect(page.locator('#guide-heading')).toContainText('Main Deck');
+      // All cards. Here, not on the Legend step: with no Legend owned the switch is off for good there (DECK-160 (b)).
+      const mine = page.locator('button.mine');
+      if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
+      await expect(mine).toHaveAttribute('aria-pressed', 'false');
       return listIn(page.locator('app-guide-cards'), page.locator('html'), 'li[data-result]', 'editor-search-count');
     },
   },
@@ -267,10 +268,10 @@ test('SEARCH-083 (c) / AC 37 (390): My cards on or off in the guide starts at th
   await toEnd(list);
   await expect.poll(() => list.items.count()).toBeGreaterThan(60);
   await settled(page, list);
-  await pressInPlace(page, mine);
+  await mine.dispatchEvent('click'); // the row is above the screen now, and this leaves the page where it is
   await expect(mine).toHaveAttribute('aria-pressed', 'true');
   expect(await settled(page, list)).toBeLessThanOrEqual(60);
-  await pressInPlace(page, mine);
+  await mine.dispatchEvent('click');
   await expect(mine).toHaveAttribute('aria-pressed', 'false');
   expect(await settled(page, list)).toBe(60);
   const bar = (await list.bar.boundingBox())!;
