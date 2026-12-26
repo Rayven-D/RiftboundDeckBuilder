@@ -169,8 +169,11 @@ let nextId = 0;
     }
     /* OWN-174 (b): full width on phones and in the desktop panel, its content's width between. */
     .own {
-      --mat-button-filled-container-height: 44px;
+      /* At least 44px, and taller when large text wraps. */
+      height: auto;
+      min-height: 44px;
       margin: 0 0 var(--space-3);
+      padding-block: 4px;
     }
     .own app-icon {
       margin-inline-end: var(--space-2);

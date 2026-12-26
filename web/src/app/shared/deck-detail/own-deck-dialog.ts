@@ -120,6 +120,13 @@ interface Tile {
       flex: 1 0 100%;
       min-width: 0;
     }
+    /* Material's height is fixed: a label that wraps (large text on a narrow phone) would lie over the button above. */
+    .own-deck-cancel,
+    .own-deck-confirm {
+      height: auto;
+      min-height: 40px;
+      padding-block: 4px;
+    }
     .changed,
     .error {
       display: flex;

@@ -185,12 +185,20 @@ for (const size of SIZES) {
   });
 }
 
+/** A label that wraps stays inside its button. */
+async function labelInside(button: Locator): Promise<void> {
+  const [outer, label] = [(await button.boundingBox())!, (await button.locator('.mdc-button__label').boundingBox())!];
+  expect(label.y).toBeGreaterThanOrEqual(outer.y - 1);
+  expect(label.y + label.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
+}
+
 for (const width of [390, 320]) {
   test(`OWN-175, OWN-177 (${width}, 200 % text): names wrap whole, both buttons can be pressed, nothing is wider than the page`, async ({ page }) => {
     await open(page, { width, height: 844 });
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
     expect(await sideways(page.locator('html'))).toBeLessThanOrEqual(0);
+    await labelInside(own(page));
     await own(page).click();
     await expect(dlg(page).locator('.own-deck-confirm')).toBeFocused();
     expect(await sideways(page.locator('html'))).toBeLessThanOrEqual(0);
@@ -206,6 +214,7 @@ for (const width of [390, 320]) {
     for (const sel of ['.own-deck-cancel', '.own-deck-confirm']) {
       const button = dlg(page).locator(sel);
       await button.click({ trial: true });
+      await labelInside(button);
       const box = (await button.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
