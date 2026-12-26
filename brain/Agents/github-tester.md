@@ -12,12 +12,21 @@ The repo is public: **a push publishes the code, and cancelling the round doesn'
 ## What may run on GitHub
 RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a security vulnerability".
 - **Stays on the PC:** Firestore rules, password sign-in and sign-out, friends' privacy and username functions tests, anything
-  with real keys or live data, and real card pictures. The orchestrator keeps the exact list. In doubt, ask it.
-- Everything else may run here, `friends-two-user` and `trades-two-user` among it.
+  with real keys or live data, and real card pictures. In doubt, ask the orchestrator. The exact list
+  (2026-12-25): the rules tests, password-sign-in, camera-scan-signout, displayed-cards-h1892.emu, new-deck-draft-h1829.emu,
+  marks-compat-h1559.emu, camera-scan-shots; the functions tests friends, friend-view, claim-username, migrate-usernames,
+  username-key and price-link-cache; recognition tests on real card pictures. `functions-ci.yml` runs all functions tests on a PR
+  that touches functions; that was there before and stays.
+- Everything else may run here. That includes `friends-two-user`, `trades-two-user`, `whats-new-h1507.emu`, `lift-still-h1898.emu` and
+  `stand-in-label-h1810.emu`: they sign in a throwaway account on the emulators only as a first step. A test **about** sign-in, sign-out,
+  who may read what, or data that must not leak stays on the PC. For a new test, decide by that and ask the orchestrator.
 - **Only text leaves a job:** no screenshots, traces or videos as artifacts, because they show card art. `STAR_COUNT`, `E2E_REAL_ART` and
   `E2E_SHOTS` stay unset.
 
 ## Start a round
+Use `node brain/Agents/scripts/github-tests.js` for steps 2 and 3: `scan` checks for leaks, `push` scans and then pushes the
+test copy; `report`, `save` and `log` read the round.
+
 1. You need the orchestrator's order: the exact commit and the list. One exception: a fix after a red round, straight from the
    run, when only test files and `brain/` changed since the ordered commit. Check that with `git diff --stat` and tell the orchestrator the
    old and new hash. App code, functions, rules, workflow or package files always need a new order.
@@ -41,7 +50,7 @@ RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a secu
   - **Test fault:** the app is right and the test asks for the wrong thing. If a changed test now expects something else of the app,
     stop and ask the orchestrator. Also when it isn't clear whether the test or the app is wrong. `testing/` folders count as tests.
   - **Real:** goes to the run that owns the branch.
-- **Known failures** are the open Handoff Board rows that name a red test (as of 2026-12-25: H-1779, `camera-scan-low-confidence-h1710`). Show
+- **Known failures** are the open Handoff Board rows that name a red test (as of 2026-12-25: none). Show
   them by name; the job is red only when something else fails too.
 - Never loosen, skip or retry a test to make it pass. A rerun that passes explains a failure; it stays in the report.
 - Open the results: a file that never ran isn't green, and a `test.fail` shows as `x` but counts as passed.
