@@ -32,6 +32,7 @@ write when you learn.**
 | `brain-curator` | Keeping the brain lean, **writes no specs, research or code**: moves history out of live notes into `brain/Archive/`, shortens Summaries, strips provenance breadcrumbs and redundant links, archives finished validation notes and briefs, fixes links. Never changes what a note means. Run by RJ every so often, one area per run | `brain/` (moves only), `brain/Archive/` |
 | `bookkeeper` | The shared notes while several runs work side by side: board, Current State, Session Log, ledger, lessons, ID ranges. **Writes no code, specs or research.** Role of a standing session | those five notes, `brain/Archive/` |
 | `github-tester` | Test rounds on GitHub, on the orchestrator's order: leak check, `ci/*` copy, sorting failures. **Changes no app code.** Role of a standing session | `ci/*` branches only |
+| `pc-tester` | The PC's one test slot and its queue, memory checks, the tests that must stay on the PC. **Changes no app code.** Role of a standing session | nothing in the repo |
 
 Flow: **researcher → spec-writer → (ui-engineer brief) → builder**, with RJ in the loop on UI and on every ADR.
 Only `builder` changes code. `ui-engineer` guides the UI design and files `builder` items.
