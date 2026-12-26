@@ -417,7 +417,7 @@ test('DECK-169 (c) DECK-173 (e) (390) / H-2115: in a window 450 px high Next fol
     const r = await box(b);
     expect(r.x + r.width).toBeLessThanOrEqual(n.x);
   }
-  expect(await sideways(page)).toBe(0);
+  expect(await sideways(page)).toBeLessThanOrEqual(0); // below 0: the room kept for a scrollbar
   await pressInPlace(page, panel.locator('.plus'));
   await expect(panel.locator('.qty')).toHaveText('2');
   await wheel(page, -5000);
