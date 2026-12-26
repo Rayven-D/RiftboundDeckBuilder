@@ -31,8 +31,8 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
 - **Lint and types (H-1781):** `npm run lint` covers `e2e/**/*.ts` too, and `npm run types:e2e` checks their types with
   `e2e/tsconfig.json` (the project's path settings, which Playwright reads from there as well). Both run on every PR into `dev`
   that touches `web/` or `shared/`. An object shape is an `interface`, not a `type`.
-- **Fake cards (`fake-camera.ts`):** the default card prints dark on light. Windows reads that in the Otsu filter only, GitHub's Linux
-  machines in both filters (H-1779). A test that depends on which filter reads the card uses `light` (white on dark, as most
+- **Fake cards (`fake-camera.ts`):** the default card prints dark on light. For the card of H-1779, Windows reads that
+  in the Otsu filter only and GitHub's Linux machines in both; other codes can differ. A test that depends on which filter reads the card uses `light` (white on dark, as most
   real cards: both filters) or `pale` (white on light grey: the adaptive filter only).
 
 ## Test data and the sign-in gate (why it works this way)

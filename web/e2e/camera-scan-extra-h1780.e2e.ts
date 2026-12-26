@@ -540,7 +540,7 @@ test.describe('SPEC-020 0.8.0 a pile of the same card, and what stops the 2 s (S
       let covered = 0;
       for (const c of [WIELDER, VIKTOR, KAISA, MISTRESS, SWARM, FARRON]) {
         const laid = await show(page, { ...c, light: true });
-        if (covered && when === 'message') expect(laid - covered, 'the next card was laid within the 2 s').toBeLessThan(1900);
+        if (covered) expect(laid - covered, `the next card was laid within the ${when}`).toBeLessThan(when === 'message' ? 1900 : 2900);
         counted.push(`${c.code!.replace(' • ', '-')} x1`);
         steps.push([...counted].sort().join(', '));
         const at = await reads(page, steps.at(-1)!, laid, 30_000);

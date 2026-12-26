@@ -4,7 +4,7 @@
  * still: no question may open that could add it again (by a pick or by Skip); a different card laid on it is still added or asked
  * about. With the misread printed on the card from the start it is never added (a question for an unreadable card, as before).
  * H-1754: the cards print white on dark (`light`), as real cards do, so both filters read them. With the default dark print
- * GitHub's machines read a code in one filter only and a name now and then: at 1.4 s a read a card could take longer than the 15 s
+ * GitHub's machines read some codes in one filter only and a name now and then: at 1.4 s a read a card could take longer than the 15 s
  * waited here, and the alt art was often asked about instead of added, which left nothing to check.
  * The adaptive filter often loses the fake card's small `a` (`UNL 113/219`): then the scanner adds the plain print, as RJ chose (Q61;
  * whether to look twice is H-1852). That is not this test's subject, so the reader here gives the `a` back, and "read wrong" is

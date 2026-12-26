@@ -46,7 +46,7 @@ GitHub run 51875553293, commit 64e04a99, one machine with 4 cores and 16 GB, one
 | One after the other | 197 s | 204 s | 401 s | 4.6 GB |
 
 - 61 s (15 %) faster together, but each half took about 65 % longer, so tests that check times must stay alone.
-- The server alone used 3.6 GB. The side-by-side part ran on a fresh server, which may have slowed it a little.
+- With only the server running, the whole machine used 3.6 GB (its own system included). The side-by-side part ran on a fresh server, which may have slowed it a little.
 
 ## Before using it (as proposed; step 1 is done, group B was not tried)
 
