@@ -5,12 +5,12 @@
  *
  * One throwaway account signs in and loads the Large test set, so its app knows the generated cards; the prices are made up and
  * lie in its browser's cache. The friend is invented and written as the admin: the first 50 generated cards, all on the
- * wishlist too, and the test set's three decks, two of them locked. No card pictures: the test set draws the app's own.
+ * wishlist too, and the test set's three decks, two of them locked, with three copies of the open one. No card pictures: the test set draws the app's own.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { generateLargeSample } from '../src/app/shared/collection/sample-data';
+import { generateLargeSample, sampleDeckId } from '../src/app/shared/collection/sample-data';
 import { environment } from '../src/environments/environment.emulators';
-import { SEEN_RELEASE } from './fixtures';
+import { OPEN_DECK_ID, SEEN_RELEASE } from './fixtures';
 import { PHONE, PRICE_KEY, SCENARIOS, generatedPrices, listReady, type ListPage } from './phone-filters';
 
 const PROJECT = environment.firebase.projectId;
@@ -76,7 +76,10 @@ async function writeFriend(): Promise<void> {
     ...meta(),
     locks: Object.fromEntries(sample.locks.map((l) => [`d|${l.deckId}`, { lockedAt: T0, t: T0 }])),
   });
-  for (const d of sample.decks)
+  // Three more that a search for "Generated" leaves out, as buildSeed's `extraDecks`.
+  const open = sample.decks.find((d) => d.id === OPEN_DECK_ID)!;
+  const more = [1, 2, 3].map((n) => ({ ...open, id: sampleDeckId(100 + n), name: `E2E Deck ${n}` }));
+  for (const d of [...sample.decks, ...more])
     await write(`${at}/decks/${d.id}`, {
       ...account(), deletedAt: null, name: d.name, format: d.format, source: { kind: 'user' }, sourceFormat: 'manual', notes: '', catalogVersion: 'generated',
       legend: json(d.legend), champion: json(d.champion), main: json(d.main), sideboard: json(d.sideboard), runes: json(d.runes), battlefields: json(d.battlefields),
