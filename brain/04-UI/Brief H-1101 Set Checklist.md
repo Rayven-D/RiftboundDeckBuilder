@@ -79,7 +79,7 @@ Everything below is *default, proposed*.
 
 - The tag is the shared count tag (`count-badge.ts`: slanted, white edge, 26 px tall on phones, 24 px on desktop), in its normal corner. The slate fill is the one new colour, the same in both themes like the green. White on it is 16:1.
 - AA, ON, SIG, ULT and SP chips stay where they are everywhere: 4 px above the tag.
-- **Under the picture, one line:** the number (`--font-size-sm`, weight 600, tabular figures: "007a", "301*", "T01") and, only when the user owns some, "Own 3" at the right (`--font-size-xs`, `--color-text-muted`). No name: it is on the card, and leaving it out shows more cards. Screen readers get it.
+- **Under the picture, one line:** the number (`--font-size-sm`, weight 600, tabular figures: "007a", "301*", "T01") and, only when the user owns some, "Own 3" right after it, 6 px apart (`--font-size-xs`, `--color-text-muted`; not at the right edge, where it ran into the next card's number in the pictures). No name: it is on the card, and leaving it out shows more cards. Screen readers get it.
 - **Own 3** counts what is in the collection now. The tag counts only this list. − stops at 0 of this list and never lowers the collection.
 - **Stand-in pictures:** the existing muted line "Stand-in picture" under the number. **No picture:** the placeholder with the name.
 - **Battlefields** lie sideways: shown whole inside the upright frame, as in Collection. Use the printing's `orientation`, not the card's type: two Unleashed tokens (Baron Pit T01, Brush T03) are sideways too.
