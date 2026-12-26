@@ -75,6 +75,7 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
           lines: [
             'Friends now show as tiles with card pictures. Choose yours in Your Displayed Cards.',
             "Search, filter and sort a friend's Collection, Decks and Wishlist.",
+            'On phones, Friends now has its own tab at the bottom.',
           ],
         },
         {
