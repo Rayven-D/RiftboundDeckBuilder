@@ -26,6 +26,7 @@ import {
   stepDown,
   stepUp,
   swapOne,
+  type RowKey,
   type ScanList,
 } from './scan-list';
 import { markAdded, stripPrinting } from './scan-strip';
