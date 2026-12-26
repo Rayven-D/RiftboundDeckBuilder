@@ -21,7 +21,9 @@ import { AppDialog } from '../../shared/app-dialog';
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { FakeObserver, fakeFocusVisible } from '../../shared/endless-list/testing/fake-near-end';
 import type { ProfileCard } from '../../shared/friends/profile-cards';
+import { emptyFilters } from '../../shared/search/card-search';
 import { catalogOf, fixtureCard, ownAll, type FixtureCard } from '../../shared/search/search-fixtures';
+import { pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 import { RemoteError } from '../../shared/sync/sync-types';
 import { FriendsGate } from './friends-gate';
 
@@ -639,6 +641,21 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(q('input[type="search"], .save, .cancel, .places')).toBeNull();
     await press(q('.close-text')!);
     await until(() => !picker());
+  });
+
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    await open();
+    const bar = searchBarIn(picker()!);
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await flush();
+    const clear = picker()!.querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(picker()!, 'Clear all');
+    await flush();
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(picker()!.querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
   });
 
   it('FRND-082 (g) / AC 46 the collection still loading: tile placeholders', async () => {

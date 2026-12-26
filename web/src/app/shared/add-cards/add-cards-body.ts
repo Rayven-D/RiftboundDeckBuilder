@@ -33,7 +33,7 @@ export class AddCardsResultDef {
  * editor as it is, 2026-12-10: "actually just keep the deck editor the same as it is now").
  *
  * The host gives each result's markup as a template (`appAddCardsResult`, an `<li>` holding `app-add-cards-tile`); the
- * grid, its gaps and the empty states are only here. Clear search empties the box and puts focus in it (SEARCH-068 (e)).
+ * grid, its gaps and the empty states are only here. Clear search empties the box; it and Clear all put focus in it (SEARCH-068 (e)).
  */
 @Component({
   selector: 'app-add-cards-body',
@@ -56,7 +56,7 @@ export class AddCardsResultDef {
     @if (results().length === 0) {
       @if (noMatchFiltered()) {
         <app-empty-state class="no-match" [heading]="noMatch">
-          <button type="button" class="button button--outlined clear-all" (click)="filters.set(emptyFilters())">Clear all</button>
+          <button type="button" class="button button--outlined clear-all" (click)="clearAll()">Clear all</button>
         </app-empty-state>
       } @else if (text().trim()) {
         <app-empty-state class="no-match" [heading]="'No cards match “' + text().trim() + '”.'">
@@ -135,7 +135,6 @@ export class AddCardsBody<T = unknown> {
   protected readonly resultDef = contentChild(AddCardsResultDef);
   private readonly bar = viewChild<CardSearchBar>('bar');
   protected readonly noMatch = NO_MATCH_FILTERS;
-  protected readonly emptyFilters = emptyFilters;
   protected readonly endless = new EndlessList(() => this.results(), () => [this.text(), this.filters(), this.sort()], () => this.atLeast());
   /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
   protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
@@ -143,6 +142,12 @@ export class AddCardsBody<T = unknown> {
   /** SEARCH-068 (e): Clear search empties the box and puts focus in it, in every host. */
   protected clearSearch(): void {
     this.text.set('');
+    this.focus();
+  }
+
+  /** H-2152: Clear all goes with its message, so the search box gets the focus here too. The typed text stays (SEARCH-050). */
+  protected clearAll(): void {
+    this.filters.set(emptyFilters());
     this.focus();
   }
 
