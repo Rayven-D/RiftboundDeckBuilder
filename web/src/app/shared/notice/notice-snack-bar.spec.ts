@@ -19,8 +19,11 @@ const buttons = () => Array.from(container()?.querySelectorAll('button') ?? []).
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 let snackBar: MatSnackBar;
+/** A key ends the double press (second-press.ts), so no test's press is taken for the second one of the test before it. */
+const forgetPress = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
 
 beforeEach(() => {
+  forgetPress();
   TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
   snackBar = TestBed.runInInjectionContext(() => injectNotices());
 });
@@ -108,17 +111,20 @@ describe('H-680 notice buttons and swipe', () => {
   describe('SYNC-162: what lies under a notice, pressed in the same place right after its button', () => {
     let below: HTMLButtonElement;
     let pressed = 0;
-    const press = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 340, clientY: 30 }));
-    const forget = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    const press = (el: Element) => {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 340, clientY: 30 });
+      // As in a browser; jsdom stamps events with the time of day, and the notice counts from `performance.now()`.
+      Object.defineProperty(click, 'timeStamp', { value: performance.now() });
+      el.dispatchEvent(click);
+    };
     beforeEach(() => {
-      forget();
       pressed = 0;
       below = document.createElement('button');
       below.addEventListener('click', () => pressed++);
       document.body.appendChild(below);
     });
     afterEach(() => {
-      forget();
+      forgetPress(); // for the spec files after this one in the same window
       below.remove();
     });
 
