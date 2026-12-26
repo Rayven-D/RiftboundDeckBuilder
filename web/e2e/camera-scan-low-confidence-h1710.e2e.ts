@@ -4,9 +4,10 @@
  * question; now "Is this the right card?" opens 2.5 s after the sharp stretch began, nothing is added until a choice, and a
  * skipped card is not asked about again while it lies there.
  *
- * The fake card prints dark text, which only the Otsu filter reads (`otsu` and `flip` are one filter, SCAN-022); the AC's
- * example is a card only `adapt` reads, which the fake camera cannot draw. The rule is the same for either filter (the unit
- * tests in `scan-decider.spec.ts` use `adapt`). The card has no name lines, so no name is ever read.
+ * The fake card is `pale`: white print on light grey, which only the adaptive filter reads, as in the AC's example. H-1779: it was
+ * the default dark print, meant for the Otsu filter alone, but on GitHub's Linux machines (most likely their font) the adaptive filter read that too
+ * (`VENI77/166`), so the scanner locked by "2 of 3" and asked after about 1 s. The test now checks which filters read the code.
+ * The card has no name lines, so no name is ever read.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
@@ -17,7 +18,7 @@ const PHONE = { width: 390, height: 844 };
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 const ROW = 'VEN-177/166';
 /** Renekton, Brute (overnumbered), with no name printed: its code is all there is to read. */
-const CARD: FakeCard = { code: 'VEN • 177/166' };
+const CARD: FakeCard = { code: 'VEN • 177/166', pale: true };
 const REASON = 'Read with low confidence (VEN-177/166). Tap the right card.';
 
 let seed: Seed;
@@ -33,6 +34,12 @@ const lines = (page: Page): Promise<Record<string, number>> =>
     const ls = (JSON.parse(sessionStorage.getItem(key) ?? '{}') as { lines?: { p: string; n: number }[] }).lines ?? [];
     return Object.fromEntries(ls.map((l) => [l.p, l.n]));
   }, KEPT_KEY);
+/** The filters that read the card's full code so far (from the scan log; `flip` is Otsu too, SCAN-022). */
+const filters = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const log = (window as unknown as { __scanLog: { m: string; read?: { p: string | null; partial: boolean; bin: string } }[] }).__scanLog;
+    return [...new Set(log.flatMap((e) => (e.m === 'noteCode' && e.read?.p && !e.read.partial ? [e.read.bin === 'flip' ? 'otsu' : e.read.bin] : [])))];
+  });
 const lay = (page: Page, card: FakeCard | null): Promise<number> =>
   page.evaluate((c) => {
     (window as unknown as { __cam: { card: unknown } }).__cam.card = c;
@@ -64,6 +71,7 @@ test.describe('H-1710 the picker for a full code read only in one filter, below 
     const laid = await lay(page, CARD);
     await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
     const opened = await pageNow(page);
+    expect(await filters(page), 'the fake card is read in one filter only').toEqual(['adapt']);
     expect(opened - laid, 'SCAN-052 (e): not before 2.5 s of sharp frames').toBeGreaterThanOrEqual(2500);
     await expect(sheet(page).locator('.reason')).toHaveText(REASON);
     await expect(sheet(page).locator('.opt-best .code')).toHaveText(/^VEN-177\/166/);
@@ -89,6 +97,7 @@ test.describe('H-1710 the picker for a full code read only in one filter, below 
     await sheet(page).locator('.opt-best').click();
     await expect(sheet(page)).toHaveCount(0);
     await expect.poll(() => lines(page)).toEqual({ [ROW]: 1 });
+    expect(await filters(page), 'the fake card is read in one filter only').toEqual(['adapt']);
   });
 
   test('AC 170 / SCAN-021 (390): the same card read at confidence 90 is added at once by its code, and no picker opens', async ({ page }) => {

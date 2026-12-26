@@ -24,7 +24,7 @@ import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures'
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
 
-type Entry = { version: string; date: string | null; title: string };
+interface Entry { version: string; date: string | null; title: string }
 const DATED = (CHANGELOG as Entry[]).filter((e) => e.date !== null);
 const NEWEST = DATED[0];
 const vNum = (v: string) => Number(v.split('.')[2]);

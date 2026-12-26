@@ -107,7 +107,7 @@ async function sortBy(page: Page, label: string, phone: boolean): Promise<void> 
   }
 }
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box { x: number; y: number; width: number; height: number }
 const meet = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
