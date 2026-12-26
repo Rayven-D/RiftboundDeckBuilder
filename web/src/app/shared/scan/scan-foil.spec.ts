@@ -30,8 +30,10 @@ import {
 } from './scan-list';
 import { markAdded, stripPrinting } from './scan-strip';
 import { SCAN_TEXT } from './scan-text';
-import type { PickerRequest } from './scan-decider';
+import { ScanDecider, type PickerRequest } from './scan-decider';
 import type { ScanPrinting } from './scan-catalog';
+import { nameRead, codeRead, printing, realScan } from './testing/scan-fixtures';
+import { screenRules } from './testing/scan-screen-rules';
 
 const W = { printingId: 'OGN-055/298', cardKey: 'wielder of water' };
 const J = { printingId: 'OGN-030a/298', cardKey: 'jinx, demolitionist' };
@@ -128,10 +130,100 @@ describe('SPEC-020 0.7.0 SCAN-162: the tab with the other list actions (H-1641)'
     expect(changePrinting([...list, { ...base, count: 1, foil: true }], WF, base)).toEqual([{ ...base, count: 3, foil: true }]);
   });
 
-  it('SCAN-053 (a): the picker\'s Skip of a confirm removes the guess\'s copy, from its foil row if the tab made it foil meanwhile', () => {
+  it('SCAN-053 (a) (H-2101): the picker\'s Skip of a confirm removes one copy of the row it is told, and of no other row of the guess', () => {
     const request = { mode: 'confirm', best: { ...W } as unknown as ScanPrinting } as unknown as PickerRequest;
-    expect(applyPickerChoice([{ ...W, count: 1, foil: true }], request, null).list).toEqual([]);
-    expect(applyPickerChoice([{ ...W, count: 1 }], request, null).list).toEqual([]);
+    const both: ScanList = [{ ...W, count: 1, foil: true }, { ...W, count: 1 }];
+    expect(applyPickerChoice(both, request, null, WF).list).toEqual([{ ...W, count: 1 }]);
+    expect(applyPickerChoice(both, request, null).list).toEqual([{ ...W, count: 1, foil: true }]);
+    expect(applyPickerChoice(both, request, null, null).list).toEqual(both);
+    expect(applyPickerChoice([{ ...W, count: 1 }], request, null, WF).list).toEqual([{ ...W, count: 1 }]); // that row is gone
+  });
+});
+
+describe('SPEC-020 SCAN-053 (a), SCAN-162 (a), SCAN-175 (e): the name check asks about a card marked meanwhile (H-2101)', () => {
+  const [P, O] = [printing('OGN-055/298'), printing('OGN-030/298')];
+  interface Marks {
+    foil?: true;
+    promo?: true;
+  }
+  const row = (p: ScanPrinting, count: number, marks: Marks = {}) => ({ printingId: p.printingId, cardKey: p.cardKey, count, ...marks });
+  const [F, PR, FP] = [rowKey(P.printingId, true), rowKey(P.printingId, false, true), rowKey(P.printingId, true, true)];
+  type Screen = ReturnType<typeof screenRules>;
+
+  /** `P` scanned onto `before`; `meanwhile` while its name check runs, which then reads another card's name and asks. */
+  const asked = (before: ScanList, meanwhile: (s: Screen) => void) => {
+    const d = new ScanDecider((k) => realScan().scan.printingsOf(k));
+    d.start();
+    const r = d.handle({ code: codeRead('OGN 055/298', 90) }, 1000);
+    if (r.kind !== 'lock') throw new Error(r.kind);
+    const s = screenRules(d, before);
+    s.lock(r.lock);
+    meanwhile(s);
+    const reads = [nameRead('Herald of the Arcane')];
+    const request = d.checkName(r.lock, reads);
+    if (request?.mode !== 'confirm') throw new Error('nothing asked');
+    s.nameChecked(r.lock, true, reads);
+    return { s, answer: (choice: ScanPrinting | null) => (s.pick(request, choice), s.list()) };
+  };
+  const ticks = (...marks: ('foil' | 'promo')[]) => (s: Screen) => marks.forEach((m) => s.tick(m));
+  const cases: [string, ('foil' | 'promo')[], RowKey, Marks][] = [
+    ['Foil', ['foil'], F, { foil: true }],
+    ['Promo', ['promo'], PR, { promo: true }],
+    ['Foil and Promo', ['foil', 'promo'], FP, { foil: true, promo: true }],
+    ['Foil ticked and unticked', ['foil', 'foil'], P.printingId, {}],
+  ];
+
+  for (const [what, marks, key, kind] of cases) {
+    it(`SCAN-053 (a), SCAN-175 (e) ${what}: Skip and another card take the copy the scan added, an older unmarked one stays; the other card comes unmarked`, () => {
+      const skip = asked([row(P, 1)], ticks(...marks));
+      expect(skip.s.strip()?.key).toBe(key);
+      expect(skip.answer(null)).toEqual([row(P, 1)]);
+      expect(skip.s.strip()?.key).toBe(P.printingId);
+      const other = asked([row(P, 1)], ticks(...marks));
+      expect(other.answer(O)).toEqual([row(O, 1), row(P, 1)]);
+      expect(other.s.strip()?.key).toBe(O.printingId);
+      expect(asked([], ticks(...marks)).answer(null)).toEqual([]);
+    });
+
+    it(`SCAN-053 (a), SCAN-161 (c) ${what}: the card itself chosen: the list, the strip, its boxes and the timer bar stay on that copy's row, its count is said, and the next tick changes that copy`, () => {
+      for (const older of [0, 2]) {
+        const { s, answer } = asked(older ? [row(P, older)] : [], ticks(...marks));
+        const list = s.list();
+        const count = rowCount(list, key);
+        expect(count).toBe(kind.foil || kind.promo ? 1 : older + 1);
+        expect(answer(P)).toEqual(list);
+        expect(s.strip()).toMatchObject({ key, foil: !!kind.foil, promo: !!kind.promo, count });
+        expect(s.barRow()).toBe(key);
+        expect(s.announcement()).toContain(`Now ${count}.`);
+        s.tick('promo');
+        const next = rowKey(P.printingId, !!kind.foil, !kind.promo);
+        expect(s.strip()?.key).toBe(next);
+        expect(s.list()).toEqual(moveMark(list, key, 'promo'));
+      }
+    });
+  }
+
+  it('SCAN-053 (a) its row was lowered in the list meanwhile: Skip takes one copy of that row, and none of another', () => {
+    const { s, answer } = asked([row(P, 2, { foil: true }), row(P, 1)], (x) => (x.tick('foil'), x.fewer(F)));
+    expect(s.list()).toEqual([row(P, 2, { foil: true }), row(P, 1)]);
+    expect(answer(null)).toEqual([row(P, 1, { foil: true }), row(P, 1)]);
+  });
+
+  it('SCAN-053 (a) its row was removed meanwhile: Skip and another card take nothing, also when the older copy was marked since; the card itself is added again', () => {
+    const removed = (s: Screen) => (s.tick('foil'), s.removeRow(F));
+    expect(asked([row(P, 1)], removed).answer(null)).toEqual([row(P, 1)]);
+    expect(asked([row(P, 1)], removed).answer(O)).toEqual([row(O, 1), row(P, 1)]);
+    expect(asked([row(P, 1)], (s) => (removed(s), s.tick('foil'))).answer(null)).toEqual([row(P, 1, { foil: true })]);
+    expect(asked([], removed).answer(null)).toEqual([]);
+    const { s, answer } = asked([], removed);
+    expect(answer(P)).toEqual([row(P, 1)]);
+    expect(s.announcement()).toContain('Now 1.');
+  });
+
+  it('SCAN-053 (a), SCAN-162 (c) its row was removed and put back with Undo: Skip takes that copy', () => {
+    const { s, answer } = asked([row(P, 1)], (x) => (x.tick('foil'), x.removeRow(F), x.undo()));
+    expect(s.list()).toEqual([row(P, 1, { foil: true }), row(P, 1)]);
+    expect(answer(null)).toEqual([row(P, 1)]);
   });
 });
 

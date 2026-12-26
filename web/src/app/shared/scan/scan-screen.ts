@@ -278,8 +278,11 @@ export class ScanScreen {
   private removeNotice: MatSnackBarRef<unknown> | null = null;
   /** SCAN-042: the 2-of-3 lock whose sound waits for its name check (its `at`), or null. */
   private soundAfterCheck: number | null = null;
-  /** H-1577: the printing of the last lock when it found that printing at 99 and added nothing (else null). */
-  private fullLock: string | null = null;
+  /**
+   * The last lock, until a choice or an extra copy (H-2101): the row that has its copy now, which its name check may ask about.
+   * Null: it added none (H-1577: 99 were there), or that row was removed.
+   */
+  private asked: { row: RowKey | null } | null = null;
   /** SCAN-187 (b): the lock whose copy may still get its Promo tick: not once a box was used, or a check asked. */
   private tickFor: number | null = null;
   protected readonly announcement = signal('');
@@ -1000,7 +1003,7 @@ export class ScanScreen {
     if (!p || rowCount(this.list(), p.printingId) >= ADD_LIST_MAX) return this.decider.stopExtra();
     this.list.update((l) => addScanned(l, p));
     this.run = [...(this.decider.extraCopies ? this.run : []), rowKey(p.printingId, false)];
-    this.fullLock = null;
+    this.asked = null;
     this.soundAfterCheck = null;
     this.decider.extraAdded(performance.now());
     this.signalAdded(p, true, true);
@@ -1083,12 +1086,13 @@ export class ScanScreen {
     const before = this.list();
     this.list.update((list) => addScanned(list, l.printing));
     // H-1577: a lock of a printing already at 99 added nothing; its name check's picker must not take a copy back.
-    this.fullLock = this.list() === before ? l.printing.printingId : null;
+    const full = this.list() === before;
+    this.asked = { row: full ? null : l.printing.printingId };
     this.evidence = { id: l.printing.printingId, at: l.at, e: l.evidence };
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
-    this.signalAdded(l.printing, true, !waits, this.list() === before);
-    this.tickFor = l.evidence.promo && !this.fullLock ? l.at : null;
+    this.signalAdded(l.printing, true, !waits, full);
+    this.tickFor = l.evidence.promo && !full ? l.at : null;
     if (!l.nameCheck) this.tickPromo(l);
   }
 
@@ -1139,16 +1143,17 @@ export class ScanScreen {
    * SCAN-040 to SCAN-043: the card view, the buzz (once per card added) and the announcement; the countdown. SCAN-042
    * (RJ 2026-12-11): a lock plays the bright triad (`confirmed`); a card added from the picker plays nothing more (its
    * two-note played when the picker opened; *default, proposed*). `atMax`: the list had 99 of it, so nothing was added.
+   * `row`: the row its copy is on (H-2101).
    */
-  private signalAdded(p: ScanPrinting, signal: boolean, triad = false, atMax = false): void {
-    const count = rowCount(this.list(), p.printingId);
+  private signalAdded(p: ScanPrinting, signal: boolean, triad = false, atMax = false, row: RowKey = p.printingId): void {
+    const count = rowCount(this.list(), row);
     if (signal) this.signal(triad ? 'confirmed' : null);
     this.last.set(p);
     this.fullSaid = null;
-    this.toStrip(p);
+    this.toStrip(row);
     // SCAN-157 (e): the closed list's kept line makes room for the strip; it would stay over "Not right?" while focused.
     if (!this.expanded() && this.host.querySelector('.kept')?.contains(document.activeElement)) this.host.querySelector<HTMLElement>('.toggle')?.focus();
-    this.counting.set({ key: ++this.countKey, id: p.printingId });
+    this.counting.set({ key: ++this.countKey, id: row });
     this.locked.set(true);
     this.note.set('');
     // SCAN-165 (b), SCAN-175 (f): " Foil box available." when the tab shows for the new card.
@@ -1157,9 +1162,8 @@ export class ScanScreen {
     this.startCountdown();
   }
 
-  /** SCAN-116: the strip shows the row `key` now (a printing's unmarked row by default), with its entrance. */
-  private toStrip(p: ScanPrinting | RowKey): void {
-    const key = typeof p === 'string' ? p : p.printingId;
+  /** SCAN-116: the strip shows the row `key` now, with its entrance. */
+  private toStrip(key: RowKey): void {
     this.order.update((o) => markAdded(o, key));
     this.entrance.update((n) => (n === 1 ? 2 : 1));
   }
@@ -1210,6 +1214,7 @@ export class ScanScreen {
     const key = markedKey(s.key, mark);
     this.list.set(next);
     this.run = moveInRun(this.run, s.key, key);
+    if (this.asked?.row === s.key) this.asked.row = key;
     this.order.update((o) => markAdded(o, key));
     const c = this.counting();
     if (c && c.id === s.key) this.counting.set({ ...c, id: key }); // the same run of the bar, not a new one
@@ -1279,10 +1284,10 @@ export class ScanScreen {
   /** SCAN-053: the picker that opened by itself closed, with a choice or none (Skip). */
   private picked(request: PickerRequest, choice: ScanPrinting | null): void {
     const before = rowCount(this.list(), choice?.printingId ?? '');
-    // H-1577 (SCAN-053 (a), Open question 35 (r6)): the lock asked about found its card at 99 and added nothing.
-    const full = request.mode === 'confirm' && this.fullLock === request.best.printingId;
-    this.fullLock = null;
-    const out = applyPickerChoice(this.list(), request, choice, !full);
+    // The row with the copy a lock added (H-2101); null: none (H-1577, SCAN-053 (a), Open question 35 (r6): it was at 99).
+    const row = request.mode === 'confirm' ? (this.asked?.row ?? null) : null;
+    this.asked = null;
+    const out = applyPickerChoice(this.list(), request, choice, row);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
     this.gone = choice ? null : SCAN_TEXT.skipped;
@@ -1292,8 +1297,8 @@ export class ScanScreen {
       if (!printingListed(this.list(), request.best.printingId)) this.order.update((o) => o.filter((id) => keyPrinting(id) !== request.best.printingId));
     } else this.evidence = null; // SCAN-119 (c): a choice has none
     this.decider.chosen(request, choice, performance.now());
-    const kept = request.mode === 'confirm' && out.shown?.printingId === request.best.printingId;
-    if (out.shown) this.signalAdded(out.shown, out.signal, false, kept ? full : rowCount(this.list(), out.shown.printingId) === before);
+    if (row !== null && out.shown?.printingId === request.best.printingId) this.signalAdded(out.shown, out.signal, false, false, row);
+    else if (out.shown) this.signalAdded(out.shown, out.signal, false, rowCount(this.list(), out.shown.printingId) === before);
     else this.startCountdown();
   }
 
@@ -1367,8 +1372,8 @@ export class ScanScreen {
     const { foil, promo } = this.marksOn(to, row);
     const key = rowKey(to.printingId, foil, promo);
     // H-1577: a lock at 99 added no copy of `from`, so none is taken back.
-    const full = this.fullLock === from.printingId;
-    this.fullLock = null;
+    const full = this.asked?.row === null;
+    this.asked = null;
     this.evidence = null;
     this.last.set(to);
     const before = this.list();
@@ -1538,7 +1543,14 @@ export class ScanScreen {
     // SCAN-132 (a), SCAN-170 (d): the last row of the card in view, of any kind (SCAN-162 (e)).
     const p = this.last();
     const gone = p?.printingId === row.printingId && !printingListed(this.list(), row.printingId);
-    this.sayRemoved(row.name, row.p?.code ?? row.printingId, line, index, p && gone ? this.turnDown(p) : undefined);
+    // H-2101: the last lock's copy went with its row; it is back with an Undo.
+    const asked = this.asked?.row === row.key ? this.asked : null;
+    if (asked) asked.row = null;
+    const undone = p && gone ? this.turnDown(p) : undefined;
+    this.sayRemoved(row.name, row.p?.code ?? row.printingId, line, index, () => {
+      if (asked) asked.row = row.key;
+      undone?.();
+    });
     afterNextRender(
       () => {
         const changes = [...this.host.querySelectorAll<HTMLElement>('.row-change')];
@@ -1609,6 +1621,7 @@ export class ScanScreen {
   protected startOver(): void {
     this.list.set([]);
     this.order.set([]);
+    this.asked = null;
     const p = this.last();
     if (p) this.turnDown(p); // SCAN-170 (d): the card in view left the list too
     this.store.clear();
