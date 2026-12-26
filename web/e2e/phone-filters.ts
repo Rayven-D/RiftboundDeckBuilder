@@ -90,7 +90,7 @@ const numberIn = (text: string): string => {
 /** The page is loaded and no notice covers it. Once per load. */
 export async function listReady(page: Page, list: ListPage): Promise<void> {
   await expect(page.locator(list.count)).toHaveText(/\d/, { timeout: 30_000 }); // only once the list is there, also with no match
-  await expect(filtersButton(page)).toBeEnabled();
+  if (page.viewportSize()!.width <= PHONE.width) await expect(filtersButton(page)).toBeEnabled(); // wider, each filter is a menu
   await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' });
 }
 
