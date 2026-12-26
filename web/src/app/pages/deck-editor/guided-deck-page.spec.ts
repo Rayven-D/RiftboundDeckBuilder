@@ -611,6 +611,8 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await click(h, step(h, 'review'));
     expect(q(h, '.verdict')!.textContent).toContain('Not legal in Standard');
     expect(qa(h, '.problems li').length).toBeGreaterThan(0);
+    // The problems are read before Save.
+    expect(q(h, '.problems')!.compareDocumentPosition(q(h, '.save')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(q(h, '.missing')).toBeNull();
     const name = q(h, '#guide-deck-name') as HTMLInputElement;
     expect([name.value, name.getAttribute('maxlength')]).toEqual(['Ahri, Nine-Tailed Fox', '80']);

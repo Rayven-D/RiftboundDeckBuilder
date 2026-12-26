@@ -146,7 +146,7 @@ Order: `h2`, search, My cards, filter button. It wraps when it must.
 - **Sideboard.** As Main Deck; "Optional" in the tools row, Next always filled.
 - **Review**, top to bottom:
   1. `h2` "Review": on screen only when the chain has no names, else for screen readers.
-  2. The verdict with its icon and problem count, "5 copies missing" (hidden at 0 or when the collection can't be read), **Save** (full width on phones).
+  2. The verdict with its icon and problem count, "5 copies missing" (hidden at 0 or when the collection can't be read). Above 40rem **Save** is at the right of this line; on phones it comes after the problems, full width.
   3. The problems, open, one per line, and what was not checked. This is also where an unfinished deck says what is short. Save stays possible: an unfinished or not legal deck saves without a question, as today. While saving: `aria-disabled` and `aria-busy`. After a failed Save: today's notice, everything stays.
   4. **Deck name** (new decks only), today's field.
   5. Legend and Champion as small pictures, Runes beside them.

@@ -35,7 +35,6 @@ import type { GuideHost } from './guide-host';
       @if (missing(); as m) {
         <p class="missing">{{ m }}</p>
       }
-      <button type="button" class="button save" [attr.aria-disabled]="h.saving() ? 'true' : null" [attr.aria-busy]="h.saving() ? 'true' : null" (click)="h.save()">Save</button>
       @if (h.legality(); as l) {
         @if (l.problems.length > 0 || l.notChecked.length > 0) {
           <ul class="problems">
@@ -48,6 +47,7 @@ import type { GuideHost } from './guide-host';
           </ul>
         }
       }
+      <button type="button" class="button save" [attr.aria-disabled]="h.saving() ? 'true' : null" [attr.aria-busy]="h.saving() ? 'true' : null" (click)="h.save()">Save</button>
     </section>
 
     @if (h.isNew()) {

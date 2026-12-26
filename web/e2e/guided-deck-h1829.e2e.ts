@@ -155,6 +155,9 @@ for (const size of SIZES) {
     await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
     await expect(page.getByText('Guided deck')).toHaveCount(0);
     await noSidewaysScroll(page);
+    // Review ends where the chain ends.
+    const right = async (selector: string) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().right);
+    expect(Math.abs((await right('app-guide-review')) - (await right('nav.chain')))).toBeLessThanOrEqual(1);
     await shot(page, `guide-review-${size.label}`);
     await page.locator('#guide-deck-name').fill('Fox fire');
     await page.locator('#guide-deck-name').blur();
@@ -387,6 +390,9 @@ for (const width of [320, 390])
       await noSidewaysScroll(page);
       await expect(page.locator('.step-name:visible')).toHaveCount(0);
     }
+    // DECK-164: on phones the problems come right after the verdict, then Save.
+    await go(page, 'review');
+    expect((await page.locator('app-guide-review .problems').boundingBox())!.y).toBeLessThan((await page.locator('app-guide-review .save').boundingBox())!.y);
     // DECK-172 (a): the deck list keeps every name whole and inside its row.
     await page.locator('.open-deck').click();
     const rows = page.getByRole('dialog').locator('.row');
