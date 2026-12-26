@@ -605,7 +605,10 @@ export class CardDialog {
     if (!this.sheet.swallowClick()) this.close();
   }
 
-  /** Every way out ends here. A typed number is saved first; Escape has already dropped it. */
+  /**
+   * Close, Escape, backdrop, swipe and Back end here; a link in the dialog ends in `leave()`. Both save a typed number
+   * first; Escape has already dropped it.
+   */
   private report(): void {
     this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false });
@@ -736,6 +739,7 @@ export class CardDialog {
 
   /** H-699: a deck link closes the dialog; its history entry stays so Back reopens it. */
   protected leave(): void {
+    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false, navigated: true });
   }
 

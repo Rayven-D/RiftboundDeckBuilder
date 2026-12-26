@@ -5,6 +5,7 @@
  * list (`prices/standins`, PRICE-145, PRICE-146) is what `listed` gives its reader.
  */
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { CardData } from '../../core/cards/card-data';
 import { provideCardSnapshot, snapshotOf } from '../../core/cards/testing/card-snapshot';
 import { PRICE_READER } from '../../core/prices/price-notice';
@@ -485,6 +486,31 @@ describe('CollectionPage: changing marks (H-1765, COLL-144)', () => {
     expect(t.q('.foil-box')).toBeNull();
     expect(setMark).toHaveBeenCalledTimes(saves);
     expect(await t.marks()).toEqual(saves ? { [P]: { f: 2 } } : undefined);
+  });
+
+  it.each<['foil' | 'promo', object]>([
+    ['foil', { f: 2 }],
+    ['promo', { p: 2 }],
+  ])('COLL-139 (d), COLL-143 (d): a typed %s count whose box never lost focus, then a deck link: one save, and the link is followed', async (mark, marks) => {
+    const t = await markPage({
+      card: { quantity: 3, byPrinting: { [P]: 3 } },
+      decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { [P]: 1 } })],
+      providers: listed(P),
+    });
+    await t.open(BASE);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true); // the deck page is not part of this
+    const setMark = vi.spyOn(TestBed.inject(Copies), 'setMark');
+    const box = t.q<HTMLInputElement>(`.${mark}-box`)!;
+    box.value = '2';
+    box.dispatchEvent(new Event('input'));
+    t.q('a.deck-link')!.click();
+    box.dispatchEvent(new FocusEvent('blur')); // the box leaves with the dialog: nothing is saved twice
+    await t.settle();
+    expect(t.q(`.${mark}-box`)).toBeNull();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(String(go.mock.calls[0][0])).toBe(`/decks/${JINX}`);
+    expect(setMark).toHaveBeenCalledTimes(1);
+    expect(await t.marks()).toEqual({ [P]: marks });
   });
 
   it('COLL-139 (d), COLL-143 (d) / AC 106: a save that fails changes nothing: both rows show the stored numbers and a notice shows', async () => {
