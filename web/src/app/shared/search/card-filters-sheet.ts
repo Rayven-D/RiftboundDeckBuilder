@@ -94,6 +94,8 @@ export class CardFiltersSheet {
   protected readonly buttons = searchButtons(this.data.groups);
   protected readonly main = this.buttons.filter((b) => b.id !== 'more');
   protected readonly more = this.buttons.find((b) => b.id === 'more') ?? null;
+  /** SEARCH-074 (g): the guide's sheet shows "Include rules text" itself when More would hold nothing else (H-1832). */
+  protected readonly rulesOnly = !!this.data.sort && !!this.more?.sections.every((s) => s.kind === 'rules');
   protected readonly moreOpen = signal(false);
   protected readonly kwFilter = signal('');
   protected readonly matches = computed(() => this.data.count(this.pending(), this.pendingPrice()));

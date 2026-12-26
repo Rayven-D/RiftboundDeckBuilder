@@ -1622,12 +1622,13 @@ html.vt-sidebar::view-transition-new(*) {
 
 /* Brief H-733 S7: notices (at the top, H-671) come down 8 px to their place and fade in on --dur-med, and leave
  * on --dur-fast, 4 px up. Material's own zoom keyframes are replaced; it then ends both states on its 200 ms
- * fallback timers, which outlast these. Reduced motion: the global block makes both instant. */
-.mat-mdc-snack-bar-container.mat-snack-bar-container-enter {
+ * fallback timers: longer than the closing, and the opening keeps its class, so it isn't cut short. Reduced motion: the global block makes both instant. Three classes: Material's
+ * own rule has two and is added later, so with two here its zoom played instead (H-1902). */
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
   animation: notice-in var(--dur-med) var(--ease-enter) both;
 }
 
-.mat-mdc-snack-bar-container.mat-snack-bar-container-exit {
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
   animation: notice-out var(--dur-fast) var(--ease-out) both;
 }
 

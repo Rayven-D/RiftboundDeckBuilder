@@ -990,3 +990,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
 | 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
 | 2026-12-25 | H-1221 | builder | sonnet, by opus | PASS | try 5 | — | L-037 |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1902 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1833 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1832 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1831 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1830 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1907 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1908 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
