@@ -171,6 +171,7 @@ export class CollectionImport implements ImportCommitter {
       if (!step || !hooks?.askFill) {
         const out = await this.write(pin, prepared, mode, staged, planned.write, null);
         if (out !== 'changed') return out;
+        confirmed = null;
         if (++stages >= MAX_STAGES) return { status: 'error', message: COMMIT_TEXT.failed };
         continue;
       }
