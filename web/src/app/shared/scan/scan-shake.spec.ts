@@ -1,5 +1,5 @@
 /**
- * SPEC-020 0.12.0 (H-1919, H-1914, H-1918), AC 245 to AC 253, AC 255, AC 256: a phone that shakes while a card is being read, a late read one character off a
+ * SPEC-020 0.12.0 (H-1919, H-1914, H-1918), AC 245 to AC 253, AC 255 to AC 257: a phone that shakes while a card is being read, a late read one character off a
  * card of the pile, and a card laid on one that was added while something moved. The loop's part: `scan-loop-drop.spec.ts`; the browser's
  * (AC 254): `e2e/camera-scan-shake-h1919.e2e.ts`.
  */
@@ -420,4 +420,57 @@ describe('SPEC-020 SCAN-186 a card added while something moves (H-1918)', () => 
       expect([own.movingSince, own.addedMoving], what).toEqual([null, null]);
     }
   });
+});
+
+describe('SPEC-020 SCAN-150 a hand that shakes 5 % of the box (H-2032)', () => {
+  /** Each place is drawn once. */
+  const drawn = new Map<string, Picture>();
+  const at = (dx: number, dy: number): Picture => {
+    const key = `${dx},${dy}`;
+    if (!drawn.has(key)) drawn.set(key, cardPicture(1, dx, dy));
+    return drawn.get(key)!;
+  };
+  const TABLE = flat(120);
+
+  /** What is read, in turn, 1.4 s each; never sure. */
+  const ORDER = ['adapt', 'otsu', 'name'] as const;
+
+  /**
+   * One card laid `lays` times for 14 s, taken away in between, as in the browser's test: how often it is added, or known as the same card again (the 'same card' message, which adds a copy). The same places (up to
+   * 5 % of the box off, a new one every 120 ms) every time.
+   */
+  const knownOf = (lays: number): number => {
+    let seed = 42;
+    const off = (most: number) => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return Math.round(((seed >>> 8) / 0xffffff) * 2 * most - most);
+    };
+    const d = decider();
+    let count = 0;
+    let t = 0;
+    for (let i = 0; i < lays; i++) {
+      let from = t;
+      let turn = 0;
+      let done = false;
+      for (const end = t + 14_000; t < end && !done; t += 120) {
+        if (d.picture(at(off(W * 0.05), off(H * 0.05)), t)) [from, turn] = [t, 0]; // the read that runs is dropped
+        d.endPauseIfDue(t);
+        if (t - from < 1400) continue;
+        const what = ORDER[turn++ % ORDER.length];
+        const r = d.handle(what === 'name' ? { code: null, names: [nameRead('Master Yi TEMPERED')] } : { code: codeRead(ALT, 20, 'up', what) }, t);
+        done = says(r) === ALT || (r.kind === 'idle' && r.status === 'same-card');
+        from = t;
+      }
+      if (done) count++;
+      for (const end = t + 4000; t < end; t += 120) {
+        d.picture(TABLE, t);
+        d.endPauseIfDue(t);
+      }
+    }
+    return count;
+  };
+
+  it('AC 257 / SCAN-150 (H-2032) 40 lays: 17 are known, 1 before 0.12.0; more than half are still missed', () => {
+    expect(knownOf(40)).toBeGreaterThanOrEqual(12);
+  }, 20_000);
 });

@@ -27,20 +27,45 @@ Riot's pictures of 111 cards, 6105 pairs, on the PC, in memory only. Each pair i
 
 So only a signed card and its unsigned print look like a shake; they hardly showed as movement before either (AC 164).
 
-## Piles, simulated
-The real `ScanDecider` and `JobPlanner` with made-up reads and drawn cards, no camera and no reader. 25 piles of 8 cards laid straight on each other, 3 % shake, 1.4 s a read; 80 % of the reads find something, 6 % of those have one digit wrong.
+## Strong shakes, in the browser
+GitHub, the same test, three runs each: the scan code of dev 2d81c06a before (run 51908023074), be52b10c after (run 51907997271; the rerun of its first job is not counted).
 
-| Reads, order | Cards | Added before, after | Wrong before, after |
+| Shake | Added before | Added after | Other cards |
 |---|---|---|---|
-| Unsure (20), by number | 200 | 36, 180 | 0, 1 |
-| Unsure, random | 197 | 40, 181 | 0, 0 |
-| Unsure, by number, a hand between | 200 | 40, 165 | 0, 1 |
-| Unsure, random, a hand between | 197 | 29, 178 | 0, 0 |
-| Sure (90), by number | 200 | 190, 189 | 25, 9 |
-| Sure, random | 197 | 181, 186 | 55, 41 |
-| Sure, by number, a hand between | 200 | 186, 186 | 19, 12 |
-| Sure, random, a hand between | 197 | 187, 183 | 49, 38 |
+| 3 % | 6 of 36 | 36 of 36 | none, none |
+| 5 % | 2 of 18 (0, 1, 1) | 8 of 18 (1, 3, 4) | none, none |
 
-- Without a shake (four kinds of pile with a hand between): the same number added or one more, the same number wrong or fewer.
-- The wrong cards come mostly from the made-up rate of wrong digits read surely, which is far higher than measured with real pictures; they compare before and after, they don't predict a rate.
-- One alt art alone, 32 lays: 6 not added before, 0 after.
+**What stops the others at 5 %:** not the reader; the right code was read almost every time. About every 1.3 s the picture jumps past the shake limit, which counts as a card being laid and drops what was read. From the second lay on the card also needs its name, about 5 s in all. Open: H-2034.
+
+## Piles, simulated
+The real `ScanDecider` and `JobPlanner` with made-up reads and drawn cards, no camera and no reader; before is dev, after is be52b10c. Piles of 8 with a hand between, 9 s a card, 1.4 s a read; 80 % of the reads find something; the same piles before and after. The adaptive filter always misses the `a`, which is an extreme case.
+
+**One alt art, laid first, unsure (20), 100 lays, added before and after:** 1 % 100, 100; 3 % 78, 100; 4 % 68, 99; 5 % 54, 94; 7 % 33, 80. A first lay needs no name, so this is kinder than the browser.
+
+**Unsure (20), 25 piles, one digit wrong in 6 % of the reads:**
+
+| Shake, order | Cards | Added before, after | Wrong before, after |
+|---|---|---|---|
+| 1 %, number | 200 | 181, 181 | 1, 1 |
+| 1 %, random | 197 | 190, 190 | 2, 2 |
+| 3 %, number | 200 | 39, 166 | 0, 1 |
+| 3 %, random | 197 | 31, 182 | 0, 2 |
+| 5 %, number | 200 | 37, 90 | 0, 0 |
+| 5 %, random | 197 | 38, 109 | 0, 0 |
+| 7 %, number | 200 | 10, 48 | 0, 0 |
+| 7 %, random | 197 | 19, 53 | 0, 0 |
+
+**Sure (90), 100 piles, one digit wrong in 1 % of the reads** (measured with Riot's pictures: about 0.3 %, 2 wrong adds in 168 lays of about 4.7 reads, [[Scan Measurements Board Run 2026-12-25-6]]). In brackets the difference per pile in standard errors; set beforehand: over 2 is real.
+
+| Shake, order | Cards | Added before, after | Wrong before, after |
+|---|---|---|---|
+| 3 %, number | 800 | 755, 752 (-0.4) | 28, 22 (-1.3) |
+| 3 %, random | 785 | 746, 742 (-0.6) | 78, 69 (-1.4) |
+| 5 %, number | 800 | 755, 730 (**-3.0**) | 22, 28 (1.3) |
+| 5 %, random | 785 | 747, 740 (-1.0) | 77, 72 (-0.7) |
+| 7 %, number | 800 | 754, 751 (-0.5) | 32, 25 (-1.6) |
+| 7 %, random | 785 | 734, 736 (0.3) | 95, 77 (-2.8) |
+
+- **Wrong cards: no row rises beyond chance, the total falls from 332 to 293.** A first set of 25 piles at 6 % wrong digits rose in random order (39 to 47 at 5 %, 41 to 48 at 7 %); 75 new piles did not (110 to 99, 135 to 113).
+- **Kinds of wrong card** (5 %, random, 6 %, 149 and 146): a digit of the card on top misread, a missed `a`, a late misread of the card before. The same kinds before and after.
+- **Fewer cards at 5 % by number is real.** With the `a` missed at random in 10 % of the reads it stays: 795 and 771 of 800 (-4.9), wrong 12 and 11. Mostly plain cards one number after the card before (5 and 22 missed). Such a number needs a second look (SCAN-152); late reads skip that, and before nearly every read was late. Switching the rule of H-1914 off changed nothing (730).
