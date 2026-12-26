@@ -135,7 +135,7 @@
         <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
       </button>
       <!-- H-833 FRND-042: Hide from friends / Show to friends (Card Inbox has no ⋮, so it can't be hidden). -->
-      <button mat-menu-item type="button" [attr.title]="folderHidden() ? null : sharingText.folderHelp" appOnePress (click)="toggleFolderHidden()">
+      <button mat-menu-item type="button" [attr.title]="folderHidden() ? null : sharingText.folderHelp" (click)="toggleFolderHidden()">
         <span class="menu-row"><app-icon [name]="folderHidden() ? 'visibility' : 'visibility_off'" class="menu-icon" />{{ folderHidden() ? sharingText.showAction : sharingText.hideAction }}</span>
       </button>
       <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>
@@ -412,7 +412,7 @@
       } @else {
         <app-empty-state [heading]="noCopiesHere" />
       }
-    } @else if (results().length === 0 && place().kind !== 'master' && (noMatchFiltered() || excludedOnly())) {
+    } @else if (results().length === 0 && place().kind !== 'master' && (filtering() || excludedOnly() || query().trim())) {
       <!-- COPY-017: no match inside a place, with a filter; with only text it's the last case below (H-2130). -->
       <app-empty-state [heading]="'No cards in ' + placeName() + ' match these filters.'">
         <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>

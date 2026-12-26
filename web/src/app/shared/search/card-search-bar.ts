@@ -41,7 +41,7 @@ import {
   shownOptions,
   toggleValue,
 } from './card-search';
-import { OnePress } from '../second-press';
+
 import { SearchButton, buttonCount, searchButtons } from './search-sections';
 import { CardFiltersSheetData, CardFiltersSheetResult, FILTER_AND_SORT, openFiltersSheet } from './card-filters-sheet';
 
@@ -90,7 +90,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
-    OnePress,
+
     MatSelect,
     MatOption,
     CdkConnectedOverlay,
