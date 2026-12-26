@@ -776,7 +776,7 @@ Specs: DECK SPEC-006 0.45 (guide DECK-151..173); SEARCH SPEC-014 0.12.0 (SEARCH-
 ## Wishlist
 key: wishlist
 status: inventory: built 2026-12-09 @ 758debd; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/wishlist`, Add to wishlist (from Decks and the card dialog)
 Specs: [[Wishlist]] (SPEC-016), [[Card Search and Filters]] (SPEC-014)
 Briefs: [[Brief H-708 Wishlist]], [[Direction H-708 Wishlist]], [[Review H-728 Wishlist]]
@@ -925,6 +925,16 @@ Specs: SPEC-016 Wishlist 0.3.7, SPEC-014 0.12.0 (SEARCH-083), SPEC-021 TCGplayer
 6. Remove from the sheet: focus and scroll, notice with Undo over the toolbar.
 7. Gone or renamed printing in the Printing select (code path new, needs a crafted entry).
 8. Filters sheet Back behaviour on top of the Add cards sheet.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Card details · all printings of a card with stand-ins, one after another | price, picture, sentence, total | sweep 2026-12-26 |
+| Card details | Printing changed to one the list already has: entries are combined, "Combined with your other OGN-007b/298 Promo entry." with OK | sweep 2026-12-26 |
+| Add cards · at 99 | overlay shown and hidden, "Max 99." visible or not | sweep 2026-12-26 |
+| Add cards | names at 150 % and 200 % text | sweep 2026-12-26 |
+| Page and Add cards | Sort menu open, phone Back | sweep 2026-12-26 |
+| Tile | "PROMO" and "SGN" ribbons with "Stand-in" and `×N` | sweep 2026-12-26 |
 
 ## Friends and trades
 key: friends
