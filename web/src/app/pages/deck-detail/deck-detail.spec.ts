@@ -19,6 +19,7 @@ import type { CollectionCatalogView, NameLock, TournamentDeckSource, UserDeck } 
 import type { LegalityData } from '../../core/legality/types';
 import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, deckOf, formatInput } from '../../shared/deck-detail/format-fixtures';
 import { CollectionImport } from '../../core/import/collection-import';
+import type { OwnDeckOutcome } from '../../shared/import/own-deck';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
@@ -2179,6 +2180,24 @@ describe('I own this deck (H-1104)', () => {
     expect(snack()).toBe("Couldn't save. Try again.");
     expect(document.activeElement).toBe(button(h));
   });
+
+  const ends: OwnDeckOutcome[] = [{ status: 'changed', list: { cards: [], leftOut: [] } }, { status: 'refused', reason: 'locked' }];
+  for (const out of ends) {
+    it(`OWN-176 (b): closed while saving, and the save ends as ${out.status}: "Decks changed. Try again." shows as a notice`, async () => {
+      const h = await open();
+      let end!: (o: OwnDeckOutcome) => void;
+      vi.spyOn(TestBed.inject(CollectionImport), 'commitOwnDeck').mockReturnValue(new Promise((r) => (end = r)));
+      await press(h);
+      dlg('.own-deck-confirm')!.click();
+      await settle(h);
+      TestBed.inject(MatDialog).closeAll();
+      await settle(h);
+      expect(snack()).toBeNull();
+      end(out);
+      await settle(h);
+      expect(snack()).toBe('Decks changed. Try again.');
+    });
+  }
 
   it('OWN-176 (d) AC 104: a free copy that arrived meanwhile writes nothing and gives the tile 1', async () => {
     const h = await open();

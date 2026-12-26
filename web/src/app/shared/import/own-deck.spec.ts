@@ -78,6 +78,13 @@ describe('H-1104 "I own this deck": SPEC-003 IMP-085 list', () => {
     expect(amounts(list(i))).toEqual([['Ion Arc', 3, 3]]);
   });
 
+  it('OWN-175 (c), OWN-051: a card comes at its first entry that is short, not at one its copies cover', () => {
+    const deck = kennen({ champion: ionEntry(1), main: [gustEntry(2), ionEntry(2)] });
+    const withCopies = (n: number) => list(input({ collection: owned(n, 0), folders: ionFolders({}), decks: [n ? { ...deck, copies: { [ION]: { 'OGN-012': n } } } : deck] }));
+    expect(amounts(withCopies(1))).toEqual([['Gust', 2, 2], ['Ion Arc', 2, 2]]);
+    expect(amounts(withCopies(0))).toEqual([['Ion Arc', 3, 3], ['Gust', 2, 2]]);
+  });
+
   it('IMP-085 (b) AC 88: a card not in the card data is left out and named', () => {
     const l = list(input({ decks: [kennen({ main: [ionEntry(3), { cardKey: 'lost card', name: 'Lost Card', qty: 1 }] })] }));
     expect(amounts(l)).toEqual([['Ion Arc', 2, 2]]);

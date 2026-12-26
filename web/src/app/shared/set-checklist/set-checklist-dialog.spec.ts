@@ -453,7 +453,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     });
   }
 
-  it('SEARCH-078 (d): closed while saving, before the fill step could show: the write goes on without filling a deck', async () => {
+  it('SEARCH-078 (d), IMP-086: closed while saving, before the fill step could show: the write goes on without filling a deck', async () => {
     let ask!: () => Promise<FillAnswer>;
     await open({
       set: 'OGN',
@@ -467,6 +467,25 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     await escape();
     expect(root()).toBeNull();
     expect(await ask()).toBe('skip');
+  });
+
+  it('SEARCH-078 (d), IMP-086: closed after "Add and fill decks", then the plan changes: nothing asks again and no deck is filled', async () => {
+    let again!: () => Promise<FillAnswer>;
+    const o = await open({
+      set: 'OGN',
+      commit: async (_, h) => {
+        await h.askFill!(step, {});
+        again = () => h.askFill!(step, { changed: true });
+        return new Promise<CommitOutcome>(() => undefined);
+      },
+    });
+    await press(hit(ION));
+    await press(button('Add 1 copy'));
+    await press(button('Add and fill decks'));
+    await escape();
+    expect(root()).toBeNull();
+    expect(await again()).toBe('skip');
+    expect(o.failed).not.toHaveBeenCalled();
   });
 
   it('SEARCH-078 (d), (e): closed after "Add and fill decks": a write that then fails is told by the page and is not tried again', async () => {

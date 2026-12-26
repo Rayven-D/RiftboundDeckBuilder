@@ -2064,8 +2064,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `rift.` prefix so sign-out keeps it. **Sounds (SCAN-042, RJ 2026-12-11):** `Chime.play('confirmed')` on a confident
   lock = C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 70, 140 ms; `Chime.play('choose')` when the picker opens = 880 Hz then
   1320 Hz at 90 ms. Sine, 10 ms attack, exponential decay, gain 0.1. A pick from the picker plays nothing more.
-- **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
-  `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
+- **Add menu:** `AddAction` adds `'scan'` and `'checklist'` (H-1101); `addMenuItems(camera = cameraAvailable())` returns
+  five pills when `navigator.mediaDevices.getUserMedia` exists, else four (COLL-131 (a)).
 - **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
   `ScannedRow { printingId, name, label, count, foil?, promo?, word? }`. Opens on the review (Add only), lists "Scanned cards", and closes with
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).

@@ -32,7 +32,7 @@ export interface OwnDeckLeftOut {
   readonly reason: OwnDeckLeftOutReason;
 }
 
-/** The review list (IMP-085 (d)): the cards with a(k) ≥ 1 and the cards left out, each in the deck's own order. */
+/** The review list (IMP-085 (d)): the cards with a(k) ≥ 1 and the cards left out, each in the missing list's order (OWN-051). */
 export interface OwnDeckList {
   readonly cards: readonly OwnDeckCard[];
   readonly leftOut: readonly OwnDeckLeftOut[];
@@ -72,12 +72,21 @@ export function ownDeckList(input: PlacesInput, places: PlacesView, deckId: stri
   const catalog = input.catalog;
   if (!deck || !held || !catalog) return { cards, leftOut };
   const seen = new Set<CardKey>();
+  /** Copies the deck has of each card, not yet given to an entry (OWN-022: in zone order). */
+  const left = new Map<CardKey, number>();
   for (const { entry } of countedEntries(deck)) {
     const k = entry.cardKey;
     if (seen.has(k)) continue;
+    const holding = held.cards[k];
+    const missing = holding?.missing ?? 0;
+    if (!holding || missing < 1) continue;
+    // The missing list names a card at its first entry that is short, not at one its copies cover.
+    const has = left.get(k) ?? holding.need - missing;
+    if (has >= entry.qty) {
+      left.set(k, has - entry.qty);
+      continue;
+    }
     seen.add(k);
-    const missing = held.cards[k]?.missing ?? 0;
-    if (missing < 1) continue;
     const card = catalog.cards[k];
     if (!card) {
       // Its free copies, if any, can't go into the deck either (OWN-061), so it is always named.
