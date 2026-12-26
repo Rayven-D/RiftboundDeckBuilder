@@ -215,8 +215,8 @@ describe("PageFab as the guided deck builder's Next (SPEC-006 DECK-173, H-2060)"
       constructor(run: () => void) {
         resized = run;
       }
-      observe(): void {}
-      disconnect(): void {}
+      observe = vi.fn();
+      disconnect = vi.fn();
     });
     const { scrollTo, folded } = await render();
     await scrollTo(300);
