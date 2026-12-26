@@ -99,6 +99,8 @@ async function prepare(page: Page, size: Size): Promise<void> {
   await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // H-2160: the background load of two pages would count as something the list asked for.
+  await page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 }));
 }
 
 async function start(page: Page, size: Size, place: (typeof PLACES)[number]): Promise<List> {

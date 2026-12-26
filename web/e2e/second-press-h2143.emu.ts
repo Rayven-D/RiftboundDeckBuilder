@@ -250,6 +250,8 @@ test('TRADE-019 / H-2143 (390): Counter pressed twice, the second time just afte
   const url = `/friends/trades/${waitsForMe}`;
   const counter = page.locator('.bar-actions .counter');
   const box = page.locator('.nothing-box').last();
+  // H-2160: a page loaded in the background could take the delay meant for the page that opens.
+  await page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 }));
   // Where the box is on the page that opens, by keyboard. Where Counter is depends on the trade's cards; here it is moved there.
   await open(url, PHONE, counter);
   const before = await middleOf(counter);
