@@ -1,5 +1,5 @@
 /**
- * H-2060 (SPEC-014 SEARCH-083, ACs 36 to 38; RJ 2026-12-25: "so the user doesn't have to keep pressing "show more cards"
+ * H-2060 (SPEC-014 SEARCH-083, ACs 37 to 39; RJ 2026-12-25: "so the user doesn't have to keep pressing "show more cards"
  * every time"): card searches add cards before the user reaches the end, in a real browser at 390 and 1440. Wishlist's
  * Add cards (a sheet or dialog that scrolls inside itself) and the deck editor (the page at 1440, its sheet at 390) use
  * the generated Large set, about 1,700 cards. Generated cards have no domain, so the guide has nothing to offer from
@@ -144,7 +144,7 @@ async function cardInView(list: List, button: string): Promise<number> {
 for (const size of SIZES) {
   for (const place of PLACES) {
     test.describe(`${place.name} (${size.label})`, () => {
-      test('SEARCH-083 (b), (d), (f) / AC 36: scrolling alone reaches every card; nothing in view moves, a jump to the end doesn\'t load everything, the count line stays', async ({ page }) => {
+      test('SEARCH-083 (b), (d), (f) / AC 37: scrolling alone reaches every card; nothing in view moves, a jump to the end doesn\'t load everything, the count line stays', async ({ page }) => {
         const list = await start(page, size, place);
         const said = await list.count.textContent();
         const total = Number(/[\d,]+/.exec(said ?? '')![0].replace(/,/g, ''));
@@ -170,7 +170,7 @@ for (const size of SIZES) {
         await expect(list.count).toHaveText(said!);
       });
 
-      test('SEARCH-083 (c) / AC 37: a new search starts at the first 60, from the list\'s top, with focus still in the search box', async ({ page }) => {
+      test('SEARCH-083 (c) / AC 38: a new search starts at the first 60, from the list\'s top, with focus still in the search box', async ({ page }) => {
         const list = await start(page, size, place);
         await toEnd(list);
         await expect.poll(() => list.items.count()).toBeGreaterThan(60);
@@ -189,7 +189,7 @@ for (const size of SIZES) {
         await expect(field).toBeFocused();
       });
 
-      test('SEARCH-083 (e) / AC 38: Tab gets past the list; the button adds 60 for the keyboard, the wheel starts the adding again', async ({ page }) => {
+      test('SEARCH-083 (e) / AC 39: Tab gets past the list; the button adds 60 for the keyboard, the wheel starts the adding again', async ({ page }) => {
         const list = await start(page, size, place);
         await focusLastCard(page, list);
         await expect(list.more).toHaveCSS('opacity', '1');
@@ -224,7 +224,7 @@ for (const size of SIZES) {
         await expect.poll(() => list.items.count()).toBeGreaterThan(120);
       });
 
-      test('SEARCH-083 (e) / AC 38: a mouse press on the button adds cards, focus stays on it and adding goes on by itself', async ({ page }) => {
+      test('SEARCH-083 (e) / AC 39: a mouse press on the button adds cards, focus stays on it and adding goes on by itself', async ({ page }) => {
         const list = await start(page, size, place);
         await focusLastCard(page, list);
         await page.keyboard.press('Tab');
@@ -237,7 +237,7 @@ for (const size of SIZES) {
         await expect.poll(() => list.items.count()).toBeGreaterThan(shown);
       });
 
-      test('SEARCH-083 (c), (d) / AC 37: adding a card, and opening and closing its details, keep the place and the cards listed', async ({ page }) => {
+      test('SEARCH-083 (c), (d) / AC 38: adding a card, and opening and closing its details, keep the place and the cards listed', async ({ page }) => {
         const list = await start(page, size, place);
         await toEnd(list);
         await expect.poll(() => list.items.count()).toBeGreaterThan(60);
@@ -262,7 +262,7 @@ for (const size of SIZES) {
   }
 }
 
-test('SEARCH-083 (c) / AC 37 (390): My cards on or off in the guide starts at the first cards, from the list\'s top', async ({ page }) => {
+test('SEARCH-083 (c) / AC 38 (390): My cards on or off in the guide starts at the first cards, from the list\'s top', async ({ page }) => {
   const list = await start(page, SIZES[0], PLACES[2]);
   const mine = page.locator('button.mine');
   await toEnd(list);

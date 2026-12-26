@@ -84,21 +84,29 @@ For flows that need real accounts and the server (friends, trades), there is a s
   the Claude desktop app, Windows keeps the app's `%LOCALAPPDATA%` writes in a private folder, and the full Chromium
   can't be started through the normal path. For that run, set `PLAYWRIGHT_BROWSERS_PATH` to the real folder:
   `%LOCALAPPDATA%\Packages\<the Claude package>\LocalCache\Local\ms-playwright`.
-- **Little memory: a finished build instead of `ng serve` (2026-12-25, board run 11).** On the laptop, `new-deck-draft-h1829` with
-  `ng serve` took free memory from 4.78 GB down to 0.39 GB and was stopped. Against a finished build it passed: 5.06 GB down to 2.83 GB;
-  the build itself 5.43 GB down to 3.24 GB, in 91 s (one run each). With `E2E_BASE_URL` set, the config starts no server. In Git Bash,
-  from `web/`; run 11 started these commands from a Node script, so they are not tried typed by hand. `<out>` is an empty folder outside the repo:
-  ```
-  export JAVA_HOME="<JDK 21>" PATH="<JDK 21>/bin:$PATH"     # in PATH write it as /c/...
-  export PLAYWRIGHT_BROWSERS_PATH="<real browser folder>"   # see "spawn UNKNOWN" above
-  export FUNCTIONS_DISCOVERY_TIMEOUT=60 CI=1 E2E_BASE_URL=http://localhost:4320
-  npm --prefix ../functions run build
-  npx ng build --configuration emulators --source-map=false --output-path "<out>/dist-emu"
-  node ../brain/Agents/scripts/static-server.mjs "<out>/dist-emu/browser" 4320     # second terminal, after the build has ended
-  npx firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts --trace off <file name>"
-  ```
-  Then stop the server and delete `<out>/dist-emu`. Run 11 started the build and the test each only from 4.5 GB free, and stopped a run after 20 s under 1 GB.
-  For the plain `*.e2e.ts` files add `--named-chunks` to the build: they block Firebase by the word in its file name.
+- **Little memory: a finished build instead of `ng serve` (H-1845).** From `web/`, with one or more file names (with or without `.emu.ts`):
+  `npm run e2e:emulators:low-memory -- new-deck-draft-h1829`.
+  - **It needs** Java 21 or newer (`JAVA_HOME` first, then PATH), ports 4320 (`E2E_PORT`), 9099, 8080 and 5001 free, and 4.5 GB free
+    memory, checked before the build and again before the test. If not, it says so and starts nothing further. Set
+    `PLAYWRIGHT_BROWSERS_PATH` yourself where needed (see "spawn UNKNOWN" above).
+  - **From another worktree:** merge `dev` first so the script is there, run `npm ci` once in `web/` and once in `functions/`, then the same
+    command from that worktree's `web/`. It tests that worktree's code. All worktrees share the ports, so one run at a time.
+  - **It runs** the functions build, the app build into a temp folder, `brain/Agents/scripts/static-server.mjs`, then the emulators with
+    the tests (no trace), with one line per step: seconds and free memory. After 20 s in a row under 1 GB it stops. However it ends
+    (Ctrl+C too), it stops what it started, deletes the build and checks the ports. Only a forced end of the script itself skips that.
+  - **Exit code:** the test's; 1 = not started or a step failed; 2 = too little memory. `E2E_START_GB`, `E2E_STOP_GB` and
+    `E2E_STOP_SECONDS` change the limits.
+  - **Measured on the laptop** (2026-12-25, board run 11, started from a Node script, one run each): with `ng serve` this test took free memory
+    from 4.78 GB down to 0.39 GB and was stopped. Against a finished build it passed: 5.06 GB down to 2.83 GB; the build itself
+    5.43 GB down to 3.24 GB, in 91 s.
+  - **Full run of this command** (2026-12-25, board run 14, laptop, one run, started with `E2E_START_GB=4.2` and 4.5 GB free): passed in
+    187 s. Lowest free memory 2.41 GB in the app build (91 s) and 2.42 GB in the test (81 s). All ports free afterwards.
+  - **Stopping for low memory, in real runs** (2026-12-26, laptop, exit code 2 each time, nothing left running, build folder gone):
+    refused at the start ("build not started: 4.05 GB memory free, 9999.00 GB needed"); refused after both builds ("test not started:
+    3.68 GB memory free, 3.90 GB needed", a real shortage: the app build started from 3.57 GB and got down to 1.39 GB); and stopped by
+    the memory watch during the app build ("stopped: free memory was under 9999.00 GB for 25 s"). A stop by the watch with the emulators
+    running has not been tried.
+  - For the plain `*.e2e.ts` files (not this command) add `--named-chunks` to the build: they block Firebase by the word in its file name.
 - **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
   was the app: the Set a password dialog opened inside the link clean-up's route view transition (`vt-instant`), and
   Chromium's renderer died (`Target.targetCrashed` errorCode -2147483645, 0x80000003), in Playwright's Chromium and in

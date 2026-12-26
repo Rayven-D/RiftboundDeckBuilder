@@ -1,5 +1,5 @@
 /**
- * SPEC-014 SEARCH-083, ACs 36 to 38 (H-2060): lists that add cards before the user reaches the end. jsdom has no layout
+ * SPEC-014 SEARCH-083, ACs 37 to 39 (H-2060): lists that add cards before the user reaches the end. jsdom has no layout
  * and no IntersectionObserver: a fake one says when the end is near. The real scrolling is in e2e/endless-lists-h2060.e2e.ts.
  */
 import { Component, signal } from '@angular/core';
@@ -123,7 +123,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     Object.defineProperties(el, { scrollHeight: { value: scrollHeight, configurable: true }, clientHeight: { value: clientHeight, configurable: true } });
   }
 
-  it('SEARCH-083 (b) / AC 36: 60 first, 60 more each time the end is near, until every card is there; then no button and no observer', () => {
+  it('SEARCH-083 (b) / AC 37: 60 first, 60 more each time the end is near, until every card is there; then no button and no observer', () => {
     render();
     expect(ENDLESS_PAGE).toBe(60);
     expect(count()).toBe(60);
@@ -137,7 +137,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(FakeObserver.live).toEqual([]);
   });
 
-  it('SEARCH-083 (b), (d) / AC 36: looks again after each batch, and stops as soon as the room is filled', () => {
+  it('SEARCH-083 (b), (d) / AC 37: looks again after each batch, and stops as soon as the room is filled', () => {
     render(600);
     // The end stays near for two batches; a browser reports that only to a new observer.
     for (let i = 0; i < 6; i++) near(count() < 180);
@@ -173,7 +173,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(scrollerOf(end)).toBeNull();
   });
 
-  it('SEARCH-083 (c) / AC 37: a new text or My cards starts again at 60; a changed count, or the same query, does not', () => {
+  it('SEARCH-083 (c) / AC 38: a new text or My cards starts again at 60; a changed count, or the same query, does not', () => {
     render();
     near();
     expect(count()).toBe(120);
@@ -190,7 +190,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(count()).toBe(60);
   });
 
-  it('SEARCH-083 (c) / AC 37: a new query scrolls the sheet back to the list\'s top and leaves focus in the search; nothing else scrolls it', () => {
+  it('SEARCH-083 (c) / AC 38: a new query scrolls the sheet back to the list\'s top and leaves focus in the search; nothing else scrolls it', () => {
     render();
     const sheet = $('.sheet')!;
     scrolls(sheet);
@@ -214,7 +214,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(sheet.scrollTop).toBe(40); // never down
   });
 
-  it('SEARCH-083 (d) / AC 36: while cards remain nothing after the list can hold the scroll position', () => {
+  it('SEARCH-083 (d) / AC 37: while cards remain nothing after the list can hold the scroll position', () => {
     render();
     const anchor = () => $('.after')!.style.getPropertyValue('overflow-anchor');
     expect(anchor()).toBe('none');
@@ -224,7 +224,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(anchor()).toBe('');
   });
 
-  it('SEARCH-083 (e) / AC 38: at rest the button is there for a screen reader but can\'t be seen; keyboard focus in the list shows it and stops the adding', () => {
+  it('SEARCH-083 (e) / AC 39: at rest the button is there for a screen reader but can\'t be seen; keyboard focus in the list shows it and stops the adding', () => {
     render();
     expect([more()!.textContent, quiet()]).toEqual(['Show more cards', true]);
     focus(card(3));
@@ -232,7 +232,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(FakeObserver.live).toEqual([]);
   });
 
-  it('SEARCH-083 (e) / AC 38: the search box, or a mouse press on a card, doesn\'t stop it', () => {
+  it('SEARCH-083 (e) / AC 39: the search box, or a mouse press on a card, doesn\'t stop it', () => {
     render();
     focus($('input')!);
     expect([quiet(), FakeObserver.live.length]).toEqual([true, 1]);
@@ -241,7 +241,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect([quiet(), FakeObserver.live.length]).toEqual([true, 1]);
   });
 
-  it('SEARCH-083 (e) / AC 38: focus that moves on past the button doesn\'t end the pause, so nothing pushes it down', () => {
+  it('SEARCH-083 (e) / AC 39: focus that moves on past the button doesn\'t end the pause, so nothing pushes it down', () => {
     render();
     focus(card(59));
     focus(more()!);
@@ -252,7 +252,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(count()).toBe(60);
   });
 
-  it('SEARCH-083 (e) / AC 38: the wheel, a touch, a pointer press or a new query ends the pause', () => {
+  it('SEARCH-083 (e) / AC 39: the wheel, a touch, a pointer press or a new query ends the pause', () => {
     render();
     for (const type of ['wheel', 'touchstart', 'pointerdown']) {
       focus(card(3));
@@ -267,7 +267,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect([quiet(), FakeObserver.live.length]).toEqual([true, 1]);
   });
 
-  it('SEARCH-083 (e) / AC 38: Enter on the button (or a screen reader) adds 60 and moves focus to the first new card; the pause goes on', () => {
+  it('SEARCH-083 (e) / AC 39: Enter on the button (or a screen reader) adds 60 and moves focus to the first new card; the pause goes on', () => {
     render();
     focus(more()!);
     press(0);
@@ -281,7 +281,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(more()).toBeNull();
   });
 
-  it('SEARCH-083 (e) / AC 38: a mouse press on the button ends the pause only with its click; it adds 60 and focus stays', () => {
+  it('SEARCH-083 (e) / AC 39: a mouse press on the button ends the pause only with its click; it adds 60 and focus stays', () => {
     render();
     focus(card(59));
     keyboard = false;
@@ -294,7 +294,7 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect([quiet(), FakeObserver.live.length]).toEqual([true, 1]);
   });
 
-  it('SEARCH-083 (e) / AC 38: with no IntersectionObserver the button can always be seen and each press adds 60', () => {
+  it('SEARCH-083 (e) / AC 39: with no IntersectionObserver the button can always be seen and each press adds 60', () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     render();
     expect(quiet()).toBe(false);

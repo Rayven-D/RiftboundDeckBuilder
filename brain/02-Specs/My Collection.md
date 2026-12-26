@@ -5,7 +5,7 @@ version: 0.60
 updated: 2026-12-25
 status: review
 depends_on: ["SPEC-001", "SPEC-002", "SPEC-003", "SPEC-011", "SPEC-014", "SPEC-015", "SPEC-021"]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-003 0.45, SPEC-011 0.6.0, SPEC-014 0.11.1, SPEC-015 0.15, SPEC-021 0.4.2"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-003 0.46, SPEC-011 0.6.0, SPEC-014 0.11.2, SPEC-015 0.15, SPEC-021 0.4.3"
 research: ["[[Sets]]", "[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]", "[[Ban List]]", "[[Collection Import Formats]]"]
 decisions: ["[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]", "[[ADR-0017 Stand-in Printings and Scan Matching]]"]
 ui: ["[[Collection]]", "[[Collection Components]]", "[[H-1640 Foil Marking Brief]]"]

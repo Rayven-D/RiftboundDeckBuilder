@@ -17,7 +17,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, of } from 'rxjs';
 import { generateLargeSample, sampleDeck } from '../../shared/collection/sample-data';
 import type { SampleData } from '../../shared/collection/sample-data';
-import { makeCatalog } from '../../core/decks/engine-fixtures';
+import { makeCatalog, makeCollection } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
@@ -141,6 +141,24 @@ async function settle(harness: RouterTestingHarness, ms = 0) {
     await new Promise((r) => setTimeout(r, 0));
   }
 }
+
+/** H-1956: the import's collection write waits for `finish()`; it then runs, or fails. Reads go on meanwhile. */
+function holdSave(fails = false) {
+  const save = stores.collection.save.bind(stores.collection);
+  let finish!: () => void;
+  const held = new Promise<void>((r) => (finish = r));
+  const spy = vi.spyOn(stores.collection, 'save').mockImplementation(async (rec, opts) => {
+    await held;
+    if (fails) throw new Error('write failed');
+    await save(rec, opts);
+  });
+  return { spy, finish };
+}
+
+const pressEscape = (target: HTMLElement) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+const noticeButtons = () =>
+  Array.from(document.querySelectorAll('mat-snack-bar-container button')).map((b) => b.textContent?.trim());
 
 const el = (h: RouterTestingHarness) => h.routeNativeElement as HTMLElement;
 const text = (h: RouterTestingHarness, sel: string) =>
@@ -1994,6 +2012,91 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(document.querySelector('mat-snack-bar-container')).toBeNull();
     expect(await stores.collection.load()).toBeNull();
   });
+
+  /** The search adds 2 Ion Arc to the 1 owned (or to an empty collection) and is closed with Escape while the write is held open. */
+  async function closeWhileSaving(o: { fails?: boolean; empty?: boolean } = {}) {
+    const collection = makeCollection({ byPrinting: { 'Ion Arc': { [ionPrinting]: 1 } } });
+    const h = await setup('/collection', { sample: o.empty ? { catalog } : { catalog, collection } });
+    expect(text(h, '#count-line')).toBe(o.empty ? null : '1 copy of 1 card');
+    const before = backend.get(STORAGE_KEYS.collection);
+    await openSearch(h, [[ionPrinting, 2]]);
+    const { spy, finish } = holdSave(o.fails);
+    button(search(), 'Add 2 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(clean(search()?.querySelector('.commit')?.textContent)).toBe('Saving…');
+    });
+    pressEscape(search()!);
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).toBeNull();
+      expect(document.activeElement?.closest(o.empty ? 'app-empty-state' : 'app-page-fab')).toBeTruthy();
+    });
+    expect(document.querySelector('app-confirm-dialog')).toBeNull();
+    expect(snackText()).toBeNull();
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before); // still being written
+    return { h, spy, before, finish };
+  }
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the 2 new copies', async () => {
+    const { h, spy, finish } = await closeWhileSaving();
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(snackText()).toBe('Added 2 copies of 1 card.');
+      expect(text(h, '#count-line')).toBe('3 copies of 1 card');
+    });
+    expect(noticeButtons()).toEqual(['Undo']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await stores.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 3, byPrinting: { [ionPrinting]: 3 } } });
+  });
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
+    const { h, spy, before, finish } = await closeWhileSaving({ fails: true });
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(snackText()).toBe("Couldn't save your collection. It wasn't changed. Try again.");
+    });
+    expect(noticeButtons()).toEqual(['OK']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before);
+    expect(text(h, '#count-line')).toBe('1 copy of 1 card');
+  });
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
+    const { h, finish } = await closeWhileSaving({ empty: true });
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+      expect(document.activeElement?.closest('app-page-fab')).toBeTruthy();
+    });
+  });
+
+  for (const where of ['a field', '<body>'] as const) {
+    it(`SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): focus moved to ${where} before the cards show on an empty collection stays there`, async () => {
+      const { h, finish } = await closeWhileSaving({ empty: true });
+      const field = document.body.appendChild(document.createElement('input'));
+      try {
+        if (where === 'a field') field.focus();
+        else (document.activeElement as HTMLElement).blur();
+        const target = where === 'a field' ? field : document.body;
+        expect(document.activeElement).toBe(target);
+        finish();
+        await vi.waitFor(async () => {
+          await settle(h);
+          expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+          expect(snackText()).toBe('Added 2 copies of 1 card.');
+        });
+        await settle(h, 50); // past any later reload
+        expect(document.activeElement).toBe(target);
+      } finally {
+        field.remove();
+      }
+    });
+  }
 });
 
 describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 116; SPEC-003 IMP-086, AC 90)', () => {
@@ -2136,6 +2239,59 @@ describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 116;
     await until(h, () => expect(list()!.querySelector('.commit-error')?.textContent).toContain(COMMIT_TEXT.failed));
     expect(list()!.querySelector(`li[data-printing="${ion}"] .badge`)?.textContent?.trim()).toBe('×2');
     expect(await stores.collection.load()).toBeNull();
+  });
+
+  /** An empty collection; 2 Ion Arc on the list, and the checklist is closed with Escape while the write is held open. */
+  async function closeWhileSaving(fails = false) {
+    const h = await setup('/collection', { sample: { catalog } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    await tap(h, ion, 2);
+    const { spy, finish } = holdSave(fails);
+    press('Add 2 copies');
+    await until(h, () => {
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(list()?.querySelector('.commit')?.textContent?.trim()).toBe('Saving…');
+    });
+    pressEscape(list()!);
+    await until(h, () => {
+      expect(list()).toBeNull();
+      expect(document.activeElement?.closest('app-empty-state')).toBeTruthy();
+    });
+    expect(document.querySelector('app-confirm-dialog')).toBeNull();
+    expect(snack()).toBeNull();
+    return { h, spy, finish };
+  }
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the copies', async () => {
+    const { h, spy, finish } = await closeWhileSaving();
+    finish();
+    await until(h, () => {
+      expect(snack()).toBe('Added 2 copies of 1 card.');
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+    });
+    expect(noticeButtons()).toEqual(['Undo']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await stores.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 2, byPrinting: { [ion]: 2 } } });
+  });
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
+    const { h, finish } = await closeWhileSaving();
+    finish();
+    await until(h, () => {
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+      expect(document.activeElement?.closest('app-page-fab')).toBeTruthy();
+    });
+  });
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
+    const { h, spy, finish } = await closeWhileSaving(true);
+    finish();
+    await until(h, () => expect(snack()).toBe(COMMIT_TEXT.failed));
+    expect(noticeButtons()).toEqual(['OK']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await stores.collection.load()).toBeNull();
+    expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
   });
 });
 

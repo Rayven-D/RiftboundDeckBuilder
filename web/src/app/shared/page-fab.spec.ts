@@ -179,7 +179,7 @@ describe("PageFab as the guided deck builder's Next (SPEC-006 DECK-173, H-2060)"
     return { fixture, host: fixture.componentInstance, button, scrollTo, folded: () => button.classList.contains('collapsed') };
   }
 
-  it('DECK-173 (c), (d) / AC 90: it opens no dialog, is outlined or filled, and stays the same button when its words change', async () => {
+  it('DECK-173 (c), (d) / AC 91: it opens no dialog, is outlined or filled, and stays the same button when its words change', async () => {
     const { fixture, host, button } = await render();
     expect([button.hasAttribute('aria-haspopup'), button.hasAttribute('aria-expanded')]).toEqual([false, false]);
     expect([button.classList.contains('step'), button.classList.contains('outlined')]).toEqual([true, true]);
@@ -191,7 +191,7 @@ describe("PageFab as the guided deck builder's Next (SPEC-006 DECK-173, H-2060)"
     expect(button.textContent?.trim()).toBe('Next: Battlefields');
   });
 
-  it('DECK-173 (e) / AC 90: on phones it folds on scrolling down and unfolds on scrolling up, at the top and when the step becomes complete; its name stays', async () => {
+  it('DECK-173 (e) / AC 91: on phones it folds on scrolling down and unfolds on scrolling up, at the top and when the step becomes complete; its name stays', async () => {
     const { fixture, host, button, scrollTo, folded } = await render();
     expect(folded()).toBe(false);
     await scrollTo(300);

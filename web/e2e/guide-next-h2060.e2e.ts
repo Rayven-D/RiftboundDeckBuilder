@@ -1,5 +1,5 @@
 /**
- * H-2060 (SPEC-006 DECK-173, DECK-168, DECK-169, ACs 90 to 92; RJ 2026-12-25: "have it float on the bottom right, like
+ * H-2060 (SPEC-006 DECK-173, DECK-168, DECK-169, ACs 91 to 93; RJ 2026-12-25: "have it float on the bottom right, like
  * the add to collections button so it's quickly reachable"): the floating Next of the guided New deck in a real browser,
  * at 390 and 1440 and where it matters at 320, 768 and 1024. The shipped card data with a plain picture in place of every
  * card's; the price document is invented, so the page has its price line. Colours, folding and focus rules without a
@@ -143,7 +143,7 @@ const wheel = async (page: Page, y: number) => {
 
 for (const size of SIZES)
   for (const colorScheme of ['dark', 'light'] as const)
-    test(`DECK-173 (a) to (d) AC 84, 90 (${size.label}, ${colorScheme}): no Next without a Legend; then one at the bottom right on every step with its words, outlined or filled on its own colour, the same size; none on Review`, async ({ page }) => {
+    test(`DECK-173 (a) to (d) AC 84, 91 (${size.label}, ${colorScheme}): no Next without a Legend; then one at the bottom right on every step with its words, outlined or filled on its own colour, the same size; none on Review`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
       await open(page, size);
       await expect(next(page)).toHaveCount(0);
@@ -202,7 +202,7 @@ for (const size of SIZES)
     });
 
 for (const size of [{ label: '1024', width: 1024, height: 768 }, DESKTOP])
-  test(`DECK-173 (a), (d) AC 91 (${size.label}): Next ends where the cards do and touches nothing of the deck list, sidebar open and closed; it stays in place while the page scrolls and never folds`, async ({ page }) => {
+  test(`DECK-173 (a), (d) AC 92 (${size.label}): Next ends where the cards do and touches nothing of the deck list, sidebar open and closed; it stays in place while the page scrolls and never folds`, async ({ page }) => {
     await open(page, size);
     await chooseLegend(page);
     await go(page, 'main');
@@ -226,7 +226,7 @@ for (const size of [{ label: '1024', width: 1024, height: 768 }, DESKTOP])
   });
 
 for (const size of SIZES)
-  test(`DECK-173 (d) DECK-168 (e) AC 91 (${size.label}): Next stays where it is while a step slides in, and doesn't arrive again`, async ({ page }) => {
+  test(`DECK-173 (d) DECK-168 (e) AC 92 (${size.label}): Next stays where it is while a step slides in, and doesn't arrive again`, async ({ page }) => {
     await open(page, size);
     await chooseLegend(page);
     await go(page, 'main');
@@ -256,7 +256,7 @@ for (const size of SIZES)
   });
 
 for (const size of [{ label: '320', width: 320, height: 640 }, PHONE, { label: '768', width: 768, height: 1024 }, DESKTOP])
-  test(`DECK-173 (g) AC 90 (${size.label}): at the end of every step the last card's buttons, the price line and the footer are clear of Next`, async ({ page }) => {
+  test(`DECK-173 (g) AC 91 (${size.label}): at the end of every step the last card's buttons, the price line and the footer are clear of Next`, async ({ page }) => {
     test.setTimeout(180_000);
     await open(page, size);
     await chooseLegend(page);
@@ -280,7 +280,7 @@ for (const size of [{ label: '320', width: 320, height: 640 }, PHONE, { label: '
   });
 
 for (const size of SIZES)
-  test(`DECK-169 (c) DECK-173 (g) AC 90 (${size.label}): a panel opened in the lowest row, in the middle of the list and at its end, ends above Next with its card still in view`, async ({ page }) => {
+  test(`DECK-169 (c) DECK-173 (g) AC 91 (${size.label}): a panel opened in the lowest row, in the middle of the list and at its end, ends above Next with its card still in view`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, size);
     await chooseLegend(page);
@@ -322,7 +322,7 @@ for (const size of SIZES)
     await check(last, 'the last card');
   });
 
-test('DECK-173 (b), (e) AC 90 (390): a Legend low in the list brings Next with its words and no scroll; it folds on scrolling down, unfolds on scrolling up and when the step becomes complete, and is folded while the search field has focus', async ({ page }) => {
+test('DECK-173 (b), (e) AC 91 (390): a Legend low in the list brings Next with its words and no scroll; it folds on scrolling down, unfolds on scrolling up and when the step becomes complete, and is folded while the search field has focus', async ({ page }) => {
   await open(page, PHONE);
   await toEnd(page);
   const last = items(page).last();
@@ -383,7 +383,7 @@ function withLegend(): Seed {
   return { ...seed, entries: { ...seed.entries, [COLLECTION_KEY]: JSON.stringify(collection) } };
 }
 
-test('DECK-173 (b), (e) AC 90 (390): with a Legend owned, the "Runes added" line that comes in above doesn\'t fold Next as it arrives; a real scroll down does', async ({ page }) => {
+test('DECK-173 (b), (e) AC 91 (390): with a Legend owned, the "Runes added" line that comes in above doesn\'t fold Next as it arrives; a real scroll down does', async ({ page }) => {
   await open(page, PHONE, withLegend());
   await allCards(page);
   await toEnd(page);
@@ -407,7 +407,7 @@ test('DECK-173 (b), (e) AC 90 (390): with a Legend owned, the "Runes added" line
   await expect(next(page)).toHaveClass(/collapsed/);
 });
 
-test('DECK-173 (e) AC 90 (390): when the browser itself scrolls to hold the cards in place, Next stays unfolded, before and after the step is complete; the user scrolling on folds it', async ({ page }) => {
+test('DECK-173 (e) AC 91 (390): when the browser itself scrolls to hold the cards in place, Next stays unfolded, before and after the step is complete; the user scrolling on folds it', async ({ page }) => {
   await open(page, PHONE);
   await chooseLegend(page);
   await go(page, 'battlefields');
@@ -438,7 +438,7 @@ test('DECK-173 (e) AC 90 (390): when the browser itself scrolls to hold the card
 });
 
 for (const size of SIZES)
-  test(`DECK-173 (f) DECK-168 (a), (f) AC 92 (${size.label}): Tab goes name line, Next, chain, tools, cards; Skip to Next before the cards moves back to Next, and Enter opens the next step`, async ({ page }) => {
+  test(`DECK-173 (f) DECK-168 (a), (f) AC 93 (${size.label}): Tab goes name line, Next, chain, tools, cards; Skip to Next before the cards moves back to Next, and Enter opens the next step`, async ({ page }) => {
     await open(page, size);
     await chooseLegend(page);
     await page.getByRole('button', { name: 'Deck options' }).focus();
@@ -493,7 +493,7 @@ const unreadable = (button: Locator) =>
   });
 
 for (const width of [320, 390])
-  test(`DECK-173 (h) AC 92 (${width}, 200 % text): the words are whole on at most two lines, the button is inside the page and folds to 56 x 56, and nothing scrolls sideways`, async ({ page }) => {
+  test(`DECK-173 (h) AC 93 (${width}, 200 % text): the words are whole on at most two lines, the button is inside the page and folds to 56 x 56, and nothing scrolls sideways`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));
     await open(page, { width, height: 844 });
@@ -524,7 +524,7 @@ for (const width of [320, 390])
 
 for (const width of [320, 390])
   for (const text of ['100%', '200%'])
-    test(`DECK-173 (g) ${text === '100%' ? 'AC 90' : 'AC 92'} (${width}, ${text} text): with Tab through the cards what has focus always stops clear of Next, folded or with its words, and above the tab bar`, async ({ page }) => {
+    test(`DECK-173 (g) ${text === '100%' ? 'AC 91' : 'AC 93'} (${width}, ${text} text): with Tab through the cards what has focus always stops clear of Next, folded or with its words, and above the tab bar`, async ({ page }) => {
       test.setTimeout(150_000);
       if (text !== '100%') await page.addInitScript((t) => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = t)), text);
       await open(page, { width, height: 844 });

@@ -1,5 +1,5 @@
 /**
- * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-173 (ACs 71 to 92) and SPEC-014 SEARCH-074
+ * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-173 (ACs 71 to 93) and SPEC-014 SEARCH-074
  * (AC 28), end to end over real tracked stores with the shipped card, ban and format data. The rules themselves are in
  * `shared/deck-editor/guided-deck.spec.ts`; browser Back, real reloads, widths and layout in `e2e/guided-deck-h1829.e2e.ts`.
  */
@@ -32,6 +32,7 @@ import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../sh
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { keptDraftKey, serializeKeptDraft } from '../../shared/deck-editor/kept-draft';
+import { startRefusedBack } from '../../shared/testing/refused-back';
 import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
@@ -85,6 +86,8 @@ interface Setup {
   width?: Width;
   legality?: () => LegalityData | null;
   catalog?: () => boolean;
+  /** H-1970: a refused browser Back keeps the history, as in the app. */
+  refusedBack?: boolean;
   unreadable?: boolean;
 }
 let stores: BrowserStores;
@@ -116,6 +119,7 @@ async function setup(url: string, s: Setup = {}) {
       { provide: NEW_DECK_ID, useValue: () => `0b7c0000-0000-4000-8000-0000000000d${++n}` },
     ],
   });
+  if (s.refusedBack) startRefusedBack();
   const harness = await RouterTestingHarness.create(url);
   TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
   await settle(harness);
@@ -293,6 +297,33 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks');
   });
 
+  it('DECK-165 (c) / SPEC-006 AC 90 (H-1970): "Keep editing" after a browser Back out of the guide, from its first step or over several, then Save: Back still shows the page before the guide', async () => {
+    const h = await setup('/decks', { refusedBack: true });
+    const location = TestBed.inject(Location);
+    await h.navigateByUrl('/decks/new');
+    await settle(h);
+    await click(h, art(h, AHRI)); // names the step in the address, on the same entry
+    const leaveAndStay = async (go: () => void) => {
+      const at = url();
+      go();
+      await tick(h);
+      dialogButton('Keep editing').click();
+      await tick(h);
+      await settle(h);
+      expect([url(), location.path()]).toEqual([at, at]);
+    };
+    await leaveAndStay(() => location.back());
+    for (const s of ['champion', 'main', 'review']) await click(h, step(h, s));
+    await leaveAndStay(() => location.historyGo(-4)); // a long press on Back
+    await leaveAndStay(() => void TestBed.inject(Router).navigateByUrl('/collection')); // the count of steps survives this too
+    q(h, 'app-guide-review .save')!.click();
+    await settle(h, 16);
+    expect(snack()).toBe('Deck saved.');
+    location.back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
   it('DECK-165 (c) AC 81 / H-1834 Save pressed twice with nothing changed goes back over the steps only once', async () => {
     const h = await setup('/decks', { decks: [saved((d) => d)] });
     await h.navigateByUrl(`${EDIT}?step=main`);
@@ -310,7 +341,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks');
   });
 
-  it('DECK-157 DECK-162 DECK-168 (g) AC 78 AC 90 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows, the polite line names Next', async () => {
+  it('DECK-157 DECK-162 DECK-168 (g) AC 78 AC 91 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows, the polite line names Next', async () => {
     const h = await setup('/decks/new');
     await click(h, art(h, AHRI));
     expect(url()).toBe('/decks/new?step=legend');
@@ -332,7 +363,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(text(dialog())).toContain('Ahri, Nine-Tailed Fox');
   });
 
-  it('DECK-173 (b), (c), (f) AC 90 Next comes with the Legend, before the chain, takes no focus, is one button for every step with its own words and look, and is gone on Review', async () => {
+  it('DECK-173 (b), (c), (f) AC 91 Next comes with the Legend, before the chain, takes no focus, is one button for every step with its own words and look, and is gone on Review', async () => {
     const h = await setup('/decks/new');
     art(h, AHRI).focus();
     await click(h, art(h, AHRI));
@@ -357,7 +388,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(text(forward(h))).toBe('Next: Battlefields');
   });
 
-  it('DECK-173 (c) AC 84 AC 91 outlined with one card missing, filled at 40', async () => {
+  it('DECK-173 (c) AC 84 AC 92 outlined with one card missing, filled at 40', async () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => fill(champion(d), 'main', 1))] });
     expect([text(forward(h)), outlined(h), step(h, 'battlefields').className.includes('tag--next')]).toEqual(['Next: Battlefields', true, false]);
     await click(h, qa(h, '.card').find((b) => !b.getAttribute('aria-disabled')));
@@ -365,7 +396,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([outlined(h), step(h, 'battlefields').className.includes('tag--next')]).toEqual([false, true]);
   });
 
-  it('DECK-168 (f) DECK-173 (f) AC 92 Skip to Next stands before the cards and moves focus to Next', async () => {
+  it('DECK-168 (f) DECK-173 (f) AC 93 Skip to Next stands before the cards and moves focus to Next', async () => {
     const h = await setup(`${EDIT}?step=main`, { decks: [saved(champion)] });
     const skip = q(h, 'button.skip')!;
     expect(text(skip)).toBe('Skip to Next');

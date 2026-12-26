@@ -35,6 +35,9 @@ export interface MovePick {
 
 const pickId = (ck: CopyKey, mark: PlaceMark): string => (mark === 'n' ? ck : `${ck}~${mark}`);
 
+/** One row per card, printing and mark kind: a plain and a foil tile of one printing are two rows (COPY-108 (c)). */
+const itemKey = (it: MoveItem): string => `${it.cardKey} ${pickId(it.copyKey, it.mark ?? 'n')}`;
+
 /** COPY-108 (c): the (copy key, mark kind) pairs a From place holds, each printing's kinds in the order n, f, p, fp. */
 export function movePicks(source: MoveSource | null): MovePick[] {
   const out: MovePick[] = [];
@@ -133,7 +136,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
           </div>
         } @else {
           <ul class="items">
-            @for (it of data.items; track it.copyKey + it.cardKey; let i = $index) {
+            @for (it of data.items; track itemKey(it); let i = $index) {
               <li>
                 @if (it.name) {
                   <!-- H-1212 (B3, second line because the row has a stepper): the name over its printing code. -->
@@ -362,6 +365,7 @@ export class MoveDialog {
   protected readonly data = inject<MoveDialogData>(MAT_DIALOG_DATA);
   protected readonly ref = inject<MatDialogRef<MoveDialog, CopyMove[]>>(MatDialogRef);
   protected readonly multi = !!this.data.items?.length;
+  protected readonly itemKey = itemKey;
   protected readonly copies = copiesText;
 
   protected readonly sourceIndex = signal(this.initialSource());
