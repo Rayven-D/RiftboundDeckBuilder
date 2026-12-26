@@ -94,6 +94,11 @@ h2 {
     color: var(--color-text-muted);
     cursor: default;
   }
+
+  // The step chain ends 2 px above: a ring further out would lie under it.
+  &:focus-visible {
+    outline-offset: 0;
+  }
 }
 
 .pill {
