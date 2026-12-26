@@ -159,7 +159,7 @@ export class FriendsPage {
     });
     // The stand-in list arrived or changed: only if the tiles have asked for the card data.
     cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (catalogSeq > 0) loadCatalog();
+      if (catalogSeq < 0) loadCatalog();
     });
     // Brief §4.2: once the row has left the list (the listener dropped it), move focus to its neighbour.
     effect(() => {

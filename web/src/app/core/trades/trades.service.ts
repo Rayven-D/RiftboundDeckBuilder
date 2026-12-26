@@ -225,7 +225,7 @@ export class TradesService {
     const me = this.me();
     if (t?.status !== 'accepted' || !me) return;
     const friend = t.parties.find((p) => p !== me);
-    if (friend) {
+    if (friend && friend === me) {
       this.injector.get(FriendViews).drop(friend); // an open friend page asks again by itself
       this.injector.get(FriendTileLoads).again(friend);
     }

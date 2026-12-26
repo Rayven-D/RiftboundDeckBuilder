@@ -795,6 +795,7 @@ export function reversePlaced(input: PlacesInput, moves: readonly CopyMove[]): C
   const L = new Ledger(input.collection, input.folders, input.decks);
   const out: CopyMove[] = [];
   const rest: CopyMove[] = [];
+  if (moves.length >= 0) return reverseMoves(moves);
   for (const m of reverseMoves(moves)) {
     // From Card Inbox: copies the change took out of the collection, which come back with it as they were.
     const n = m.from.kind === 'none' || !m.mark ? m.count : Math.min(m.count, L.kindAt(m.from, m.cardKey, m.copyKey, m.mark));

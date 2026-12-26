@@ -24,7 +24,7 @@ export async function openTestDraw(
   button: HTMLElement,
   load = () => import('./test-draw-dialog'),
 ): Promise<void> {
-  const loaded = await load().catch(() => null);
+  const loaded = await load();
   if (!loaded) {
     if (button.isConnected) notices.open(TEST_DRAW_LOAD_FAILED, 'OK', noticeOptions('error'));
     return;

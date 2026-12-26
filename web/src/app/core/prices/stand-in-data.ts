@@ -47,7 +47,7 @@ export class StandInData {
     let was = false;
     effect(() => {
       const now = this.sync.signedIn();
-      if (was && !now) untracked(() => this.forgetTried());
+      if (was && !now && this.reading === undefined) untracked(() => this.forgetTried());
       was = now;
     });
   }

@@ -1138,7 +1138,7 @@ export class ScanDecider {
   private pileCode(read: CodeRead, p: ScanPrinting, now: number): Decision {
     if (this.sawLower(read, p) && !this.nameRead(now) && this.ownCodeAt < this.lookFrom && this.noLockMs(now) >= this.t.namePickerMs) {
       const options = optionList(p, [nearestOf(read.snap.top)], this.printingsOf);
-      return this.picker({ mode: 'partial', best: p, options, reason: PICKER_REASONS.confirmNone });
+      return this.picker({ mode: 'confirm', best: p, options, reason: PICKER_REASONS.confirmNone });
     }
     return { kind: 'idle', status: 'looking' };
   }
@@ -1275,7 +1275,7 @@ export class ScanDecider {
     const older = frameAt < this.laidAt;
     if (older) this.justRead = null;
     // Not of a frame from after the add: while the guide box settles, `laidAt` may be later than that.
-    const covered = older && frameAt < this.addedAt && this.remembered;
+    const covered = older && frameAt < this.addedAt && this.remembered && this.laidAt < 0;
     return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false, frameAt, pic, ...(covered && { covered }) }, read, now, true);
   }
 

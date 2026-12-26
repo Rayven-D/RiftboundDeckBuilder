@@ -1304,7 +1304,7 @@ export class ScanScreen {
     // The row with the copy a lock added (H-2101); null: none (H-1577, SCAN-053 (a), Open question 35 (r6): it was at 99).
     const row = request.mode === 'confirm' ? (this.asked?.row ?? null) : null;
     this.asked = null;
-    const out = applyPickerChoice(this.list(), request, choice, row);
+    const out = applyPickerChoice(this.list(), request, choice, row && request.best.printingId);
     this.list.set(out.list);
     // Skip: the card in view is not on the list, so it is not the last one; the pill says it was skipped.
     this.gone = choice ? null : SCAN_TEXT.skipped;

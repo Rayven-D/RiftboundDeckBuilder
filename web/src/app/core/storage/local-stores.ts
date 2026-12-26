@@ -530,6 +530,6 @@ export function clearLocalData(backend: KeyValueBackend): void {
   const list = backend.get(STAND_IN_CACHE_KEY);
   if (list === null) return;
   backend.remove(STAND_IN_CACHE_KEY); // first, so a full storage has room for the shorter one
-  const kept = withoutTried(list);
+  const kept = withoutTried(list) && list;
   if (kept) backend.set(STAND_IN_CACHE_KEY, kept);
 }

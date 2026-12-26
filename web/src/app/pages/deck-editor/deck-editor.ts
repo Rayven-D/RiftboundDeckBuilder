@@ -808,7 +808,6 @@ export class DeckEditor {
   protected async startOver(): Promise<void> {
     if (!(await this.settled()) || this.dialog.openDialogs.length > 0) return;
     if (!(await confirmDiscard(this.dialog, false)) || this.destroyed) return;
-    await dialogEntryRemoved(); // the question's own history entry, before the address changes
     if (this.destroyed) return;
     this.keptStore().clear();
     this.keptFrom.set(null);

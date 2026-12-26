@@ -610,7 +610,6 @@ export class CardDialog {
    * first; Escape has already dropped it.
    */
   private report(): void {
-    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false });
   }
 
@@ -739,7 +738,6 @@ export class CardDialog {
 
   /** H-699: a deck link closes the dialog; its history entry stays so Back reopens it. */
   protected leave(): void {
-    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false, navigated: true });
   }
 
