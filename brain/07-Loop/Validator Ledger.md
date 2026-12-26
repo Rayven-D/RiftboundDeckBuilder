@@ -1056,3 +1056,5 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-26 | H-2000 | builder | opus, by opus | PASS | try 3 | — | — |
 | 2026-12-26 | H-1943 (parts 2, 3, 5) | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-26 | H-1981 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-26 | H-2060 | builder | sonnet, by opus | FAIL | try 1 | traceability, spec-drift | L-003, L-043, L-036 |
+| 2026-12-26 | H-2060 | builder | opus, by opus | PASS | try 2 | — | L-041, L-035 |
