@@ -85,3 +85,72 @@ app fault. `d4d2b169` waits for the font size and reads the height at every step
 
 Proposed ledger line: 2026-12-26, H-2000 FAIL (traceability, over-claim, spec-drift, docs), H-1943 PASS pending the
 `d4d2b169` round, H-1981 PASS.
+
+## Retry 1
+Code at `fbf8541f` (merged with dev `2d81c06a`, run 13). The validator ran no build, server, browser, emulator or unit
+test: every test result is **read from GitHub**. The merged `ci/*` commits differ from the branch only in workflow files,
+helper scripts and, for the comparison, its own temporary test.
+
+| Item | Verdict |
+|---|---|
+| H-2000 | **FAIL**: a new build warning, and two IDs missing from a changelog. The comparison of three shared parts is **PENDING**. No wrong app behaviour found. |
+| H-1943 (2, 3, 5) | **PASS** |
+| H-1981 | **PASS** (carried over) |
+
+### The five points
+| Point | Result |
+|---|---|
+| 1. HOME-040, AC 6 | **Settled.** The test looks for any script or data file with over 50 card pictures named in it, signed out and in, to the end of the page. Its control on Collection saw `/chunk-AHCK2WFX.js` (run 51908776054). |
+| 2. Comparison, brief 4 and 6.9 | Size **settled**, Tournaments **settled but for 3 pixels**, scan strip, New deck steps and friend tile **PENDING**. See below. |
+| 3. SPEC-010 0.50.1, SPEC-005 0.55.1 | **Settled.** No "example" Top 8 and no Home deck tile left in either; pins follow. |
+| 4. SPEC-017 0.3.0 changelog | HOME-061 and AC 9 are in. **Still missing: HOME-004 (`/friends` gated) and HOME-051 (new button labels)**, both changed against dev. The first pass missed these two. |
+| 5. Design Direction | **Settled**: wrapper name, "Real results" chip, always open. |
+
+### The comparison (run 51908462231, dev `2d81c06a` against `3111fc3e`)
+- **Scan strip, New deck steps, friend tile: PENDING.** All 20 tests stopped on the old build's first load, before any
+  picture. The builder's cause: the dev servers started with CI on, so the test's block missed the renamed Firebase files.
+  The workflow fits that (only the test step clears `CI`). A corrected run, `4289600c`, was not judged here.
+- **Tournaments without the panel:** 0 differing pixels at 390 light, 390 dark and 1440 light. 1440 dark: 3 pixels at
+  x 271, y 93 to 95, at most 6 of 255, on the sidebar's edge; not visible, cause not known. The old build twice gave 0
+  and the changed style gave 1,559 to 2,077, so these zeros can be trusted. The panel itself is 85 px shorter.
+- **Size:** Home's file 7.04 to 9.80 kB gzip (+2.76; 23.21 to 35.22 kB plain). All scripts together +8.77 kB gzip, so
+  also with the new shared files the brief's 15 kB limit holds. Start files +0.07 kB.
+- For the next run: the test asks for the control in only one state of a part. Read the control number of every state; a
+  zero beside a control of 0 proves nothing.
+
+### Checks
+| Check | Result | Source |
+|---|---|---|
+| Unit tests (`npm test`) | 5348 passed, 1 todo; 2 passed in the second configuration | run 51908185157 (`3111fc3e`) |
+| Types, types:e2e, lint, build | green, build with a new warning (below) | runs 51908185157, 51908776054 (`fbf8541f`) |
+| `home-real-cards-h2000` | 31 passed | run 51908185157 |
+| H-1943 at 320, ten times each with and without pictures | 20 passed | run 51907393655 (`d4d2b169`) |
+| Buttons and phone text; motion and cold load; wishlist and tags; what's new, prices, commas | 32, 28, 20, 45 passed | run 51908185157 |
+| Home and footer | 34 passed, 1 failed: the HOME-040 control, fixed in `fbf8541f` | run 51908185157 |
+| `home-h787` | 15 passed | run 51908776054 |
+| Emulators, `friends-two-user` | 10 passed | run 51908185157 |
+| The cause of the old H-1943 failure | confirmed: 5 of 20 failed; page height first read as about 6,800 px, really 13,954 | run 51907187021 |
+| Merge kept both sides | yes: run 13's app files are as on dev except one comment in `styles.scss`; `button-wrap` is dev's file plus the picture answers; in the six specs both sides changed, only versions, pins and the intended lines differ | validator |
+| Pre-check | 1 FAIL (H-640, already outdated on dev), 3 WARN | validator |
+
+`3111fc3e` to `fbf8541f` changes only `home-h787.e2e.ts`, which has its own green run, so all of these results hold.
+
+**Not run on the merged code:** the camera, deck editor and guided deck files, `redesign-h788` and `h789` (last green at
+`a8fa95f7`), `lift-still-h1898` and the other emulator files (`66d667e6`). Run 13 changed the search row, the floating
+button, `deck-tile`, `app.scss` and `styles.scss` since. Of the app files the two sides share only `styles.scss`, so a
+clash is unlikely, but that is a reading, not a run.
+
+### Failures
+| Category | Check | Expected | Actual |
+|---|---|---|---|
+| build | Build against dev, as for H-1679 | no new warning | `home-page.scss exceeded maximum budget`: 10.05 kB, 50 bytes over 10 kB. The source is 12,576 bytes, on dev 8,985. Already in run 51906171466; the first pass missed it. |
+| docs | SPEC-017 0.3.0 changelog | names every changed requirement | leaves out HOME-004 and HOME-051 |
+
+### Rows
+Settled: H-2001, H-2004, H-2006 (`phone-text-h1943` reads every word of the Decks tiles at 320, 360 and 390). Stay: H-2002
+(only the three pending parts and a second look at Tournaments 1440 dark), H-2003 (only HOME-004 and HOME-051 in the
+changelog), H-2005, H-2007. New:
+
+| ID | P | Owner | Item | Accept |
+|---|---|---|---|---|
+| H-2010 | P1 | builder | H-2000: `home-page.scss` is 50 bytes over the style budget | `npm run build` gives no budget warning for it; the budget is not raised |
