@@ -7,7 +7,7 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 10, "I own this deck" and the set checklist (laptop, `claude/board-run-10-own-deck-checklist-9a00b9`)
+## 2026-12-25: Board run 10, "I own this deck" and the set checklist (laptop, PR 299, merged as 8707147b)
 - PASS, closed: H-1104 and H-1101 on try 3, with H-1951, H-1952, H-1953 and H-1955 from the first two tries ([[Validation H-1104 H-1101]]).
 - "I own this deck" on a deck adds only the missing copies and fills that deck; Set checklist in the Add menu shows a set in number order and only adds. Both end in the existing import, its fill and its Undo.
 - RJ, relayed: "your picks on both", "A", "1) a / 2) a / 3)a". The rest is *default, proposed*.
