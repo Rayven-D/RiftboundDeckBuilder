@@ -76,3 +76,21 @@ Taken on the PC; the pictures with real cards stay out of the repo.
 - **Move dialog, 390 px:** "Generated Binder" is whole, 113 of 113 px, where From is plain text. The From list is measured by `move-names-h1942.e2e.ts`.
 - **Collection place name (H-1842), folder with four tools (196 px, gap 12 px), normal text:** row 278 px at 320, so 70 px is left and 22 px of it for the words; 110 px left at 360, 140 px at 390. The tools go under the name only at 320. At 200 % they go under it at all three widths, for Master collection too, and the name is whole.
 - **Still cut or broken:** H-1943 (200 % text), H-1944 (normal text). On the Wishlist "Search" is cut in its field at 320 and 360 px with 200 % text.
+
+## Retry 2
+
+H-1221 (evidence row H-1942), H-1842's later CSS and the open condition, at commit 4f8f514ed356103f13fc8b41d068c14e9bbd9afe (base 98eb5dc4). Read only: code, specs, GitHub logs and one picture. No build, test or browser on the PC.
+
+| Item | Verdict |
+| --- | --- |
+| H-1221 | PASS |
+| H-1942 | PASS |
+| H-1842 (later CSS) | PASS stands |
+
+- **H-1221 point 5:** run 51885819589 on 4f8f514e, `move-names-h1942.e2e.ts` 6 of 6 (1440 and 390, three times each): at 390 the From trigger's name is 130.8 px in a 131.8 px box, so it is not cut. Chrome's names of the From list, its options and the To radios are checked at both widths. Unit run on the same commit: 5130 of 5130 and 2 of 2.
+- **Picture:** it is of the 390 px dialog where From is plain text, not of the trigger or the open list. The measurement of the trigger is taken as the evidence in its place.
+- **Points 1 to 4:** no app file behind them changed since the first pass.
+- **H-1842 CSS:** the filter sheet's `flex-wrap`, the place switcher's 110 px basis, its comment (90 px at normal text, 290 px at 200 %; 110 px left at 360, 70 px at 320), SPEC-007 COLL-121 and the two new tests agree. Run 51885423296 on 57d3ffc3: button-wrap-h1842 7 of 7, units 5129 and 2. No test asserts COLL-121's "at 200 % for every place"; the builder measured it (above).
+- **Condition of the earlier passes:** met for H-1492, H-1799, H-1441, H-1842 and H-1898. Full round 51883497700 on 8ea13cbd: 47 of 48 jobs green, 5107 units; the red job held only the two old Move dialog name tests (80 others passed), since fixed. H-1779's known test failed in its own job. One departure from the letter: dev was merged once more after that round (57d3ffc3, board run 8). That brought only `.ts` app changes, none in a file this run also changed, and run 51885423296 (8 jobs, all green) covers the merged commit; no full round ran on it.
+
+Notes (not failures): the unit output also has NG0956 (50 lines, all from `guided-deck-page.spec.ts`, which came with dev).
