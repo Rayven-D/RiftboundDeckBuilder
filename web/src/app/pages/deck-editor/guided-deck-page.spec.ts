@@ -117,6 +117,7 @@ async function setup(url: string, s: Setup = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create(url);
+  TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
   await settle(harness);
   return harness;
 }
@@ -238,13 +239,48 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-165 (c) AC 81 Back finds the step the guide opened on, also when nothing was changed on it', async () => {
     const h = await setup(EDIT, { decks: [saved(champion)] });
     expect(current(h)).toEqual(['main']);
-    TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
     await next(h);
     expect(url()).toBe(`${EDIT}?step=battlefields`);
     expect(document.title).toContain('Edit Fox'); // a step change keeps the title
     TestBed.inject(Location).back();
     await settle(h);
     expect([url(), current(h)]).toEqual([`${EDIT}?step=main`, ['main']]);
+  });
+
+  it('DECK-165 (c) AC 81 / H-1834 after Save the deck takes the place of all the steps: Back shows the page before the guide', async () => {
+    const h = await setup('/decks');
+    await h.navigateByUrl('/decks/new');
+    await settle(h);
+    await click(h, art(h, AHRI));
+    for (const s of ['champion', 'main', 'review']) await click(h, step(h, s));
+    expect(url()).toBe('/decks/new?step=review');
+    q(h, 'app-guide-review .save')!.click();
+    await settle(h, 16);
+    expect([url(), snack()]).toEqual([`/decks/${(await stores.raw.decks.list())[0].id}`, 'Deck saved.']);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
+  it('DECK-165 (c) AC 81 / H-1834 after Full editor, Back to steps and "Keep editing" Save still leaves all of it', async () => {
+    const h = await setup('/decks', { decks: [saved((d) => d)] });
+    await h.navigateByUrl(`${EDIT}?step=main`);
+    await settle(h);
+    await click(h, art(h, tiles(h)[0]));
+    await menu(h, 'Full editor');
+    await click(h, q(h, 'button.switch-editor'));
+    void TestBed.inject(Router).navigateByUrl('/collection');
+    await tick(h);
+    dialogButton('Keep editing').click();
+    await tick(h);
+    await settle(h);
+    expect(url()).toBe(`${EDIT}?step=main`);
+    await menu(h, 'Save');
+    await settle(h, 16);
+    expect([url(), snack()]).toEqual([`/decks/${ID}`, 'Deck saved.']);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
   });
 
   it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows', async () => {
@@ -468,6 +504,35 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await click(h, step(h, 'battlefields'));
     await click(h, mine(h));
     expect(tiles(h)).toEqual([FIELDS[0]]);
+  });
+
+  it('SEARCH-074 (g) AC 28 / H-1832 Legend and Battlefields show "Include rules text" without More; the Main Deck keeps More', async () => {
+    const h = await setup(`${EDIT}?step=legend`, { decks: [saved((d) => d)] });
+    const sheet = async (id: string) => {
+      await click(h, step(h, id));
+      await click(h, q(h, 'button[aria-label="Filter and sort"]'));
+      const rules = [...dialog()!.querySelectorAll<HTMLElement>('.opt')].find((o) => text(o) === 'Include rules text') ?? null;
+      return { more: dialog()!.querySelector('.more-toggle') !== null, rules };
+    };
+    const close = async () => {
+      dialog()!.querySelector<HTMLElement>('.close-button')!.click();
+      await settle(h);
+      expect(dialog()).toBeNull();
+    };
+    const main = await sheet('main');
+    expect([main.more, main.rules]).toEqual([true, null]);
+    await close();
+    const fields = await sheet('battlefields');
+    expect([fields.more, fields.rules !== null]).toEqual([false, true]);
+    await close();
+    const legend = await sheet('legend');
+    expect([legend.more, legend.rules?.getAttribute('aria-checked')]).toEqual([false, 'false']);
+    legend.rules!.click();
+    await settle(h);
+    expect(legend.rules!.getAttribute('aria-checked')).toBe('true');
+    dialog()!.querySelector<HTMLElement>('.footer .show')!.click();
+    await settle(h);
+    expect(qa(h, '.chip').map(text)).toEqual(['Rules text']);
   });
 
   it('SEARCH-074 (e) AC 28 no match on My cards offers Show all cards only when all cards have one', async () => {

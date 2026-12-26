@@ -518,6 +518,15 @@ test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async 
     await expect.poll(order).not.toBe(before); // the sort is applied
     await expect(button).toBeFocused();
     await noSidewaysScroll(page);
+    // H-1832: on Battlefields the one thing More held shows by itself.
+    await go(page, 'battlefields');
+    await button.click();
+    await still(page);
+    await expect(sheet.getByRole('checkbox', { name: 'Include rules text' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+    await shot(page, `guide-filter-battlefields-${size.label}`);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
   }
 });
 

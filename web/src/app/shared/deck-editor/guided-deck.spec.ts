@@ -403,7 +403,7 @@ describe('Guided deck: missing copies (DECK-161)', () => {
 });
 
 describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
-  it('DECK-156 AC 80 cards added at random only through these functions give no legality error except for missing cards', () => {
+  it('DECK-156 DECK-164 AC 80 / H-1833 cards added at random only through these functions give no legality error except for missing cards, and no problem that names a card', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const rnd = random(seed);
       const pick = <T>(xs: readonly T[]): T | undefined => xs[Math.floor(rnd() * xs.length)];
@@ -432,7 +432,10 @@ describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
           if (e && to) d = guideMove(d, zone, e.cardKey, to, 'all');
           else if (e && zone !== 'champion') d = guideRemove(G, d, zone, e.cardKey);
         }
-        if (i % 8 === 0) expect(errors(d), `seed ${seed}, step ${i}`).toEqual([]);
+        if (i % 8 === 0) {
+          expect(errors(d), `seed ${seed}, step ${i}`).toEqual([]);
+          expect(editorLegality(DATA, REAL, d, 'standard', TODAY).problems.filter((p) => p.cardKey !== null), `seed ${seed}, step ${i}`).toEqual([]);
+        }
         expect(guideAllows(G, d), `seed ${seed}, step ${i}`).toBe(true);
       }
       expect(errors(d), `seed ${seed}`).toEqual([]);
