@@ -85,7 +85,7 @@ Title "I own this deck", one line of text, the pictures, two buttons.
 
 | State | What shows |
 |---|---|
-| Saving | "Saving…" on the primary; both buttons disabled but still focusable; − and the cards do nothing; Escape and swipe do nothing |
+| Saving | "Saving…" on the primary; both buttons disabled but still focusable; − and the cards do nothing; Escape, Back, swipe and scrim still close it and the save finishes (OWN-176 (b)) |
 | Failed write | The dialog stays with every count; the existing save error above the buttons, `role="alert"`, icon `error`, `--color-danger` |
 | All lowered to 0 | Primary disabled, "Add 0 copies" |
 | Deck or collection changed meanwhile (sync, other tab) | Nothing is written; the grid shows the new counts with "Decks changed. Try again." and the `warning` icon |
