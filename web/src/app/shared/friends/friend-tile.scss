@@ -11,6 +11,7 @@
   // As the Decks grid (OWN-084): off-screen tiles are skipped and keep a reserved height.
   content-visibility: auto;
   contain-intrinsic-size: auto 6rem;
+  overflow-clip-margin: 3px; // H-1898: the rows kept while raised, below the edge, outside the clip of the line above
 
   @media (max-width: 40rem) {
     column-gap: var(--space-3);

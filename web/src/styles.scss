@@ -940,6 +940,25 @@ h1 {
   }
 }
 
+/* H-1842: Material's text buttons have a fixed height, so at large text sizes a label that wraps ran over the edge.
+ * The height Material (or a page, through the token) gives is the least now, and the button grows with its text. */
+.mdc-button.mat-mdc-button-base {
+  height: auto;
+  padding-block: var(--space-1);
+}
+
+.mdc-button.mat-mdc-button {
+  min-height: var(--mat-button-text-container-height, 40px);
+}
+
+.mdc-button.mat-mdc-outlined-button {
+  min-height: var(--mat-button-outlined-container-height, 40px);
+}
+
+.mdc-button.mat-mdc-unelevated-button {
+  min-height: var(--mat-button-filled-container-height, 40px);
+}
+
 /* ---- Motion layer (RJ, 2026-11-24) ----
  * Buttons step up 1px on hover and press in on click; linked cards (.lift) rise 2px with a deeper
  * shadow; art in a .zoom-art frame scales 1.03 inside it. Focus rings are never transitioned.
@@ -1007,6 +1026,14 @@ h1 {
 
     :where(.button--outlined:hover:not(:active), .mat-mdc-outlined-button:hover:not(:active, [disabled]))::after {
       inset: 100% -1px -2px;
+    }
+
+    /* H-1898: the same for a raised card, two rows, under whatever it holds. --lift-edge: the card's own border. */
+    :where(.lift:hover:not(:active))::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 100% 0 calc(-2px - var(--lift-edge, 0px));
     }
   }
 

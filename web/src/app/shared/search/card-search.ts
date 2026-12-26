@@ -562,7 +562,7 @@ const textKeys = new WeakMap<PlayableCard, string>();
 function textKey(card: PlayableCard): string {
   let k = textKeys.get(card);
   if (k === undefined) {
-    k = nameKey(card.text ?? '');
+    k = nameKey(`${card.text ?? ''} ${card.effect ?? ''}`);
     textKeys.set(card, k);
   }
   return k;

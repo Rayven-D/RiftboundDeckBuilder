@@ -113,6 +113,8 @@ export interface PlayableCard {
   keywords: string[];
   tags: string[];
   text: string;
+  /** CARD-015 (H-1799): Riot's second text on 34 gear cards, verbatim. Absent in older test catalogs. */
+  effect?: string | null;
   flavorText: string | null;
   /** printingSortKey order (CARD-070). */
   printingIds: PrintingId[];

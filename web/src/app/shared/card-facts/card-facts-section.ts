@@ -29,6 +29,10 @@ import { type CardFactsInput, cardFacts } from './card-facts';
     @if (facts().text) {
       <p class="rules"><app-card-text [text]="facts().text" [domains]="card().domains" /></p>
     }
+    <!-- OWN-014b (H-1799): what the unit has while this gear is attached. -->
+    @if (facts().effect) {
+      <p class="rules"><app-card-text [text]="facts().effect" [domains]="card().domains" /></p>
+    }
   `,
   styles: `
     :host {

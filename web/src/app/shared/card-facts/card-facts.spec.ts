@@ -36,6 +36,15 @@ describe('SPEC-005 OWN-014a Card facts (H-980)', () => {
     expect(cardFacts(factsCard({ domains: [], stats: { power: 2 } })).lines).toEqual(['Card Type: Spell', 'Domain: None', 'Power: 2']);
   });
 
+  it('OWN-014b / AC 90a (H-1799): a gear\'s second text is kept apart from its rules text, whose blank lines at the end are dropped', () => {
+    const hammer = (snapshot.cards as unknown as PlayableCard[]).find((c) => c.name === 'Hand Hammer')!;
+    expect(hammer.text).toMatch(/\n\n$/);
+    const f = cardFacts(hammer);
+    expect(f.text).toBe('[Equip] [C] ([C]: Attach this to a unit you control.)');
+    expect(f.effect).toBe("I have +2 [S] while I'm at a battlefield with exactly one other unit you control.");
+    expect(cardFacts(BODY_SPELL).effect).toBe('');
+  });
+
   it('OWN-014a / AC 90: a Legend reads "Card Type: Legend"', () => {
     expect(cardFacts(factsCard({ category: 'legend' })).lines[0]).toBe('Card Type: Legend');
   });
