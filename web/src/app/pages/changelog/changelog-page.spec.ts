@@ -1,7 +1,10 @@
-/** SPEC-012 "What's new" page (LOG-020…LOG-025, LOG-070; ACs 4, 5, 6). */
+/** SPEC-012 "What's new" page (LOG-020…LOG-029, LOG-070; ACs 4, 5, 6, 25 to 29, 33, 36). Real layout: e2e/whats-new-h1980.e2e.ts. */
 import { TestBed } from '@angular/core/testing';
 import { CHANGELOG_DATA } from '../../core/changelog/changelog-data';
 import CHANGELOG_JSON from '../../core/changelog/changelog.json';
+import { formatReleaseDate } from '../../shared/changelog/changelog';
+import { FEATURE_DATA, FEATURE_ENTRY } from '../../shared/changelog/testing/whats-new-data';
+import { WHATS_NEW_HEADING } from '../../shared/changelog/whats-new';
 import { ChangelogPage } from './changelog-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -90,10 +93,10 @@ describe('SPEC-012 ChangelogPage', () => {
     expect(text(el.querySelector('h2'))).toBe('<b>Bold</b>');
   });
 
-  it('LOG-055 / LOG-059 / LOG-050 / LOG-020 / AC 6 / AC 11 / AC 13 with the shipped file the entries are 0.0.9 TCGplayer prices (December 23, 2026), 0.0.8 Faster stack scanning (December 18, 2026), 0.0.7 Better scanning and card details (December 15, 2026), 0.0.6 Sign in with a password (December 13, 2026), 0.0.5 Scan your cards (December 13, 2026), 0.0.4 (December 10, 2026), 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026)', async () => {
+  it('LOG-055 / LOG-059 / LOG-050 / LOG-020 / AC 6 / AC 11 / AC 13 with the shipped file the entries below 0.0.10 are 0.0.9 TCGplayer prices (December 23, 2026), 0.0.8 Faster stack scanning (December 18, 2026), 0.0.7 Better scanning and card details (December 15, 2026), 0.0.6 Sign in with a password (December 13, 2026), 0.0.5 Scan your cards (December 13, 2026), 0.0.4 (December 10, 2026), 0.0.3 (December 1, 2026), then 0.0.2 Decks are here (November 26, 2026) then 0.0.1 Accounts are here (November 25, 2026)', async () => {
     const el = await render();
-    const all = el.querySelectorAll('ol.entries > li');
-    expect(all).toHaveLength(9);
+    const all = Array.from(el.querySelectorAll('ol.entries > li')).slice(-9);
+    expect(el.querySelectorAll('ol.entries > li')).toHaveLength(CHANGELOG_JSON.length);
     expect(text(all[0].querySelector('h2'))).toBe('TCGplayer prices');
     expect(text(all[0].querySelector('.meta'))).not.toContain('Coming soon');
     expect(all[0].querySelector('time')!.getAttribute('datetime')).toBe('2026-12-23');
@@ -136,12 +139,118 @@ describe('SPEC-012 ChangelogPage', () => {
   });
 
   it('LOG-052 / AC 6 before release (the shipped 0.0.1 with a null date) the same entry shows "Coming soon" and no <time>', async () => {
-    const el = await render([{ ...CHANGELOG_JSON[8], date: null }]);
+    const el = await render([{ ...CHANGELOG_JSON.at(-1)!, date: null }]);
     const items = el.querySelectorAll('ol.entries > li');
     expect(items).toHaveLength(1);
     expect(text(items[0].querySelector('h2'))).toBe('Accounts are here');
     expect(text(items[0].querySelector('.meta'))).toContain('Coming soon');
     expect(items[0].querySelector('time')).toBeNull();
+  });
+
+  it('LOG-061 / LOG-020 / AC 33 the shipped 0.0.10 is first of the pinned entries: 7 closed features, 2 bullets, its date as in the file', async () => {
+    const el = await render();
+    const entry = Array.from(el.querySelectorAll('ol.entries > li')).at(-10)!;
+    const file = CHANGELOG_JSON.at(-10)!;
+    expect(text(entry.querySelector('h2'))).toBe('Guided decks, a smarter scanner and more');
+    expect(entry.querySelectorAll('details')).toHaveLength(7);
+    expect(entry.querySelectorAll('details[open]')).toHaveLength(0);
+    expect(entry.querySelectorAll('ul.bullets > li')).toHaveLength(2);
+    expect(text(entry.querySelector('.meta'))).toBe(file.date === null ? 'Coming soon' : formatReleaseDate(file.date));
+  });
+
+  it('LOG-052 / LOG-021 / AC 33 an undated entry with features shows "Coming soon" and no <time>', async () => {
+    const el = await render([{ ...CHANGELOG_JSON.at(-10)!, date: null }]);
+    expect(text(el.querySelector('.meta'))).toBe('Coming soon');
+    expect(el.querySelector('time')).toBeNull();
+    expect(el.querySelectorAll('details')).toHaveLength(7);
+  });
+
+  it('LOG-026 / LOG-027 / AC 26 closed: title, date, the features in file order, then the bullets; a headline, a short line where there is one, one hidden chevron per row', async () => {
+    const el = await render(FEATURE_DATA);
+    const entry = el.querySelector('ol.entries > li')!;
+    expect(Array.from(entry.children).map((c) => c.className.split(' ')[0])).toEqual(['entry-title', 'meta', 'features', 'visually-hidden', 'bullets']);
+    expect(text(entry.querySelector('h2'))).toBe('Test release');
+    expect(text(entry.querySelector('time'))).toBe('December 20, 2026');
+    const details = Array.from(entry.querySelectorAll('ul.features > li > details'));
+    expect(details).toHaveLength(2);
+    expect(details.some((d) => d.hasAttribute('open'))).toBe(false);
+    expect(details.map((d) => d.firstElementChild!.tagName)).toEqual(['SUMMARY', 'SUMMARY']);
+    expect(details.map((d) => text(d.querySelector('summary .feature-title')))).toEqual(['Add cards faster', 'Test your opening hand']);
+    expect(details.map((d) => d.querySelectorAll('summary .feature-short').length)).toEqual([1, 0]);
+    expect(text(details[0].querySelector('.feature-short'))).toBe('By deck or by set');
+    for (const d of details) {
+      const icons = d.querySelectorAll('summary app-icon');
+      expect(icons).toHaveLength(1);
+      expect(icons[0].getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(Array.from(entry.querySelectorAll('ul.bullets > li')).map(text)).toEqual(['General app improvements and bug fixes']);
+  });
+
+  it('LOG-026 / AC 27 a row opens and closes on its own: all its lines, and the short line only while closed', async () => {
+    const el = await render(FEATURE_DATA);
+    const [f1, f2] = Array.from(el.querySelectorAll<HTMLDetailsElement>('details'));
+    const short = () => getComputedStyle(f1.querySelector('.feature-short')!).display;
+    expect(short()).not.toBe('none');
+    f1.querySelector('summary')!.click();
+    expect([f1.open, f2.open]).toEqual([true, false]);
+    expect(short()).toBe('none');
+    expect(Array.from(f1.querySelectorAll('ul.feature-lines > li')).map(text)).toEqual(['First line.', 'Second line.']);
+    f2.querySelector('summary')!.click();
+    expect([f1.open, f2.open]).toEqual([true, true]);
+    expect(Array.from(f2.querySelectorAll('ul.feature-lines > li')).map(text)).toEqual(['Only line.']);
+    f1.querySelector('summary')!.click();
+    expect([f1.open, f2.open]).toEqual([false, true]);
+    expect(short()).not.toBe('none');
+  });
+
+  it('LOG-026 / LOG-032 / AC 28 an entry without features has the DOM it had before: title, meta and bullets only, no new class or attribute', async () => {
+    const el = await render(CHANGELOG_JSON.slice(-9));
+    const entries = Array.from(el.querySelectorAll('ol.entries > li'));
+    expect(entries).toHaveLength(9);
+    for (const entry of entries) {
+      expect(Array.from(entry.children).map((c) => `${c.tagName} ${c.className}`)).toEqual(['H2 entry-title', 'P meta', 'UL bullets']);
+      expect(entry.className).toBe('entry');
+      expect(entry.querySelector('h2')!.hasAttribute('id')).toBe(false);
+      expect(entry.querySelector('ul')!.hasAttribute('role')).toBe(false);
+    }
+    expect(el.querySelector('details, app-icon, h3, h4')).toBeNull();
+    expect(text(el)).not.toContain('Also in this release');
+  });
+
+  it('LOG-028 / LOG-070 / AC 29 on the page: h1, h2, h3 headlines and the hidden h3; the marker-less lists keep role="list"', async () => {
+    const el = await render([FEATURE_ENTRY]);
+    expect(Array.from(el.querySelectorAll('h1, h2, h3, h4')).map((h) => `${h.tagName} ${text(h)}`)).toEqual([
+      "H1 What's new",
+      'H2 Test release',
+      'H3 Add cards faster',
+      'H3 Test your opening hand',
+      'H3 Also in this release',
+    ]);
+    expect(el.querySelector('h3.visually-hidden')!.nextElementSibling!.className).toBe('bullets');
+    expect(el.querySelector('ul.features')!.getAttribute('role')).toBe('list');
+    expect(Array.from(el.querySelectorAll('ul.feature-lines')).map((l) => l.getAttribute('role'))).toEqual(['list', 'list']);
+  });
+
+  it('LOG-024 / AC 25 one bad feature skips the whole entry on the page, and the other entry shows', async () => {
+    const el = await render([{ ...FEATURE_ENTRY, features: [...FEATURE_ENTRY.features, { title: 'No lines', lines: [] }] }, FEATURE_DATA[1]]);
+    expect(Array.from(el.querySelectorAll('h2')).map(text)).toEqual(['Accounts are here']);
+    expect(el.querySelector('details')).toBeNull();
+  });
+
+  it('LOG-022 feature text is plain text, never HTML', async () => {
+    const el = await render([{ ...FEATURE_ENTRY, features: [{ title: '<b>Bold</b>', short: '<i>x</i>', lines: ['<img src=x>'] }] }]);
+    expect(el.querySelector('b, i, img')).toBeNull();
+    expect(text(el.querySelector('.feature-title'))).toBe('<b>Bold</b>');
+  });
+
+  it("LOG-086 (a) / LOG-095 / LOG-002 / AC 36 the page never shows the dialog's heading and its titles keep their normal look, with one entry too", async () => {
+    for (const data of [undefined, [FEATURE_ENTRY]]) {
+      TestBed.resetTestingModule();
+      const el = await render(data);
+      expect(text(el.querySelector('h1'))).toBe("What's new");
+      expect(text(el)).not.toContain(WHATS_NEW_HEADING);
+      expect(el.querySelector('.entry-title.quiet')).toBeNull();
+    }
   });
 
   it('LOG-025 shows no appVersion, build id or statistic', async () => {

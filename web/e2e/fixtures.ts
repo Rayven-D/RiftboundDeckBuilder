@@ -22,6 +22,7 @@ import { generateLargeSample, sampleDeckId } from '../src/app/shared/collection/
 import { TEST_DECK_IDS } from '../src/app/shared/collection/test-data';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { newestDatedRelease } from '../src/app/shared/changelog/whats-new';
+export { WHATS_NEW_HEADING } from '../src/app/shared/changelog/whats-new';
 import type { StoredCollection, UserDeck, WishlistEntry } from '../src/app/shared/storage/records';
 
 /** The bundled release entries (SPEC-012 LOG-030), read as the app bundles them. */

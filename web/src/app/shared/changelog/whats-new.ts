@@ -5,6 +5,12 @@
 import { showableEntries, versionNumber, type ChangelogEntry } from './changelog';
 
 /**
+ * LOG-086 (a) (H-1980): the What's new dialog's heading, the same in every release. RJ 2026-12-25: "So much has changed.
+ * More information below." To change it, edit this text and the unit test that quotes it. The page keeps "What's new".
+ */
+export const WHATS_NEW_HEADING = 'So much has changed. More information below.';
+
+/**
  * Definitions "newest dated release" / LOG-081: the first entry in file order (newest first) that has a date and
  * passes the LOG-024 check. Undated entries never count; null when there is none.
  */

@@ -6,9 +6,9 @@
  * offline, the cached value is used"); a dismissal is recorded in the sync log and stays pending (LOG-089). The cloud
  * side (the create, the one `update()`) is in the unit tests and `e2e/whats-new-h1507.emu.ts`.
  *
- * Data: the bundled `changelog.json`, whose newest dated release is 0.0.6 (`Sign in with a password`), so these tests
- * use 0.0.5 where the spec's test data has 0.0.6, and 0.0.3 where it has 0.0.4 (three missed releases). The spec's
- * exact data (0.0.7 `Price lists`) is in the unit tests (`whats-new-prompt.spec.ts`).
+ * Data: the bundled `changelog.json`; the accounts are one or more releases behind its newest dated one, whichever that
+ * is, with features or without (their own tests: `whats-new-h1980.e2e.ts`). The spec's exact data (0.0.7
+ * `Price lists`) is in the unit tests (`whats-new-prompt.spec.ts`).
  *
  * Screenshots for the brain (both themes, 1440 and 390): set WHATS_NEW_SHOTS=1.
  */
@@ -19,7 +19,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures';
+import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, WHATS_NEW_HEADING, blockFirebase } from './fixtures';
 
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
@@ -53,7 +53,7 @@ async function seed(page: Page, lastSeen: string | null | undefined, theme: 'lig
   );
 }
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: "What's new" });
+const dialog = (page: Page) => page.getByRole('dialog', { name: WHATS_NEW_HEADING });
 const ok = (page: Page) => dialog(page).getByRole('button', { name: 'Oh, cool!' });
 
 async function storedSeen(page: Page): Promise<{ value: string | null; pending: boolean }> {
@@ -125,13 +125,13 @@ test.beforeEach(async ({ context }) => {
 test.describe('1440 wide', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("AC 14 / LOG-080 older release: one role=dialog named What's new, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
+  test("AC 14 / LOG-080 older release: one role=dialog named by its heading, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     const d = dialog(page);
     await expect(d).toHaveAttribute('role', 'dialog');
     await expect(d).toHaveAttribute('aria-modal', 'true');
-    await expect(d.getByRole('heading', { level: 2 })).toHaveText("What's new");
+    await expect(d.getByRole('heading', { level: 2 })).toHaveText(WHATS_NEW_HEADING);
     await expect(d.getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
     await expect(d.locator('time')).toHaveAttribute('datetime', NEWEST.date!);
     await expect(d.locator('ul > li').first()).toBeVisible();
@@ -270,13 +270,20 @@ test.describe('1440 x 800', () => {
     const region = d.getByRole('region', { name: "What's new entries" });
     await expect(region).toHaveAttribute('tabindex', '0');
     expect(await region.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    // LOG-092 (d): Tab moves between the region and the button only.
+    // LOG-092 (d): Tab moves between the region, the feature rows (if any entry has them) and the button only.
+    const rows = await d.locator('summary').all();
     await page.keyboard.press('Tab');
     await expect(region).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(ok(page)).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(region).toBeFocused();
+    for (const row of [...rows, ok(page)]) {
+      await page.keyboard.press('Tab');
+      await expect(row).toBeFocused();
+    }
+    for (const row of [...rows.reverse(), region]) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(row).toBeFocused();
+    }
+    // Moving over the rows may have scrolled the region: start the scroll keys from its top.
+    await region.evaluate((el) => el.scrollTo({ top: 0 }));
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);

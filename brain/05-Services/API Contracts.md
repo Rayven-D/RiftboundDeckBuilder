@@ -1766,11 +1766,13 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 
 ## Release changelog, "What's new" (SPEC-012, H-202)
 - **Data:** `web/src/app/core/changelog/changelog.json`, a JSON array of `ChangelogEntry` (`version` `0.0.X`,
-  `date` `YYYY-MM-DD` or `null`, `title`, `bullets`), newest first. Imported at build time (no fetch); the page reads
+  `date` `YYYY-MM-DD` or `null`, `title`, optional `features`, `bullets`), newest first. `features` (LOG-032, H-1980):
+  1–8 `ChangelogFeature` (`title` 1–60 characters, optional `short` 1–30 with no full stop, `lines` 1–3 of 1–140), left
+  out when there are none; one bad feature makes the whole entry skipped. Imported at build time (no fetch); the page reads
   it through the `CHANGELOG_DATA` token (`core/changelog/changelog-data.ts`) so tests can provide other data.
-- **Pure logic:** `web/src/app/shared/changelog/changelog.ts`: `entryErrors` (LOG-031 fields + LOG-022 limits and
+- **Pure logic:** `web/src/app/shared/changelog/changelog.ts`: `entryErrors` (LOG-031 fields + LOG-022 and LOG-032 limits and
   the hash guard), `showableEntries` (LOG-024: the page shows only entries with no `entryErrors`, in file order),
-  `validateChangelog` (LOG-041 whole-file rules, used by the data unit test), `formatReleaseDate` (LOG-021).
+  `validateChangelog` (LOG-041 whole-file rules and the full stop rule for `short`, used by the data unit test), `formatReleaseDate` (LOG-021).
 - **Page:** `/changelog` (`pages/changelog/changelog-page.ts`), public, injects nothing from sync (no Firebase, no
   storage). Linked from the footer row and the account menu (after Privacy notice, before the last divider; no Theme group since H-246).
 - **Release check (LOG-053):** `npm --prefix web run check:changelog-release` (`web/scripts/check-changelog-release.mjs`,
@@ -1778,7 +1780,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   releasing.` while any `date` is `null`, and on a file that is not a JSON array; 0 otherwise. Not part of test, lint
   or either build. The GitHub Actions deploy of `main` runs it right after `npm ci`, before the deploy step.
 - **Release step (LOG-042), in the `dev` → `main` release PR:** add the new entry on top with version = previous + 1
-  (or, for `0.0.1`, set its `date`); fill every `null` date with the release day; read the bullets once for plain
+  (or, for `0.0.1`, set its `date`); fill every `null` date with the release day; read the features and bullets once for plain
   words (title 1–60 characters, 1–5 bullets of 1–140); then run `npm --prefix web run check:changelog-release` and
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
@@ -1802,7 +1804,8 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
     `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
   - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
-    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
+    dialog; `quietTitleId` only for a lone entry in the dialog, LOG-095) is the one entry renderer; the dialog's heading is
+    `WHATS_NEW_HEADING` in `shared/changelog/whats-new.ts` (LOG-086 (a)); `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
     panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
     the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
     calls `markReleaseSeen` on `beforeClosed`.
