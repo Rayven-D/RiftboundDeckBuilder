@@ -25,6 +25,7 @@ import {
   lockCheckMessage,
 } from '../../core/decks';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import { noticeOptions } from '../sync/notice';
 import { LOCK_TEXT, cantLockDeckNotice, cantLockReasonNotice, deckLockCheck, lockedInNotice, unlockedNotice } from './deck-locks';
 import { DeckLocks } from './deck-locks.service';
@@ -61,7 +62,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-lock-actions',
-  imports: [MatButton, MatTooltip, Icon],
+  imports: [MatButton, MatTooltip, Icon, OnePress],
   host: { '[class.variant-icon]': "variant() === 'icon'" },
   template: `
     @if (variant() === 'icon') {
@@ -79,6 +80,7 @@ let nextId = 0;
         [matTooltip]="iconLabel()"
         matTooltipPosition="below"
         [matTooltipShowDelay]="300"
+        appOnePress
         (click)="locked() ? unlock() : reason() ? cantLock() : lockIn()"
       >
         @switch (locked()) {

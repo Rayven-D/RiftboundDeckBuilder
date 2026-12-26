@@ -465,6 +465,7 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
   await expect(snack(page)).toContainText(/^Added \d+ cards?\./) // W7 (H-1423);
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
   await expect(button).toBeFocused();
+  await pressPauseOver(page); // H-2137: sooner it is the second half of a double press
   await button.click();
   await expect(snack(page)).toContainText('Already on your wishlist.');
   await page.goto('/wishlist');
