@@ -13,18 +13,22 @@ import { type BrowserStores, createBrowserStores } from '../storage/browser-stor
 import { MemoryBackend } from '../storage/kv-backend';
 import { STORAGE_KEYS } from '../storage/local-stores';
 import { provideTestStores } from '../storage/testing/test-stores';
+import { preparedFromList } from '../../shared/import/add-list';
 import { parseCardText } from '../../shared/import/parse-card-list';
 import { fixtureF1 } from '../../shared/import/testing/fixture-f1';
 import type { StoredCollection } from '../../shared/storage/records';
+import { computePlaces } from '../copies';
+import { Copies } from '../copies/copies.service';
+import { makeCatalog } from '../decks/engine-fixtures';
 import { CollectionImport } from './collection-import';
 
 let backend: MemoryBackend;
 let stores: BrowserStores;
 
-function setup(): CollectionImport {
+function setup(catalog = fixtureF1): CollectionImport {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.parse('2026-12-10T12:00:00.000Z'), changed: () => undefined, readOnly: () => false });
-  const result = (): CatalogResult => ({ status: 'ok', catalog: fixtureF1() });
+  const result = (): CatalogResult => ({ status: 'ok', catalog: catalog() });
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
     loadCatalog: async () => result(),
@@ -94,6 +98,24 @@ describe('SPEC-003 0.28.1 AC 74: Add adds marks, Replace sets them, Undo restore
     await flush();
     await flush();
     expect((await stores.collection.load())!.cards).toStrictEqual(AC73_CARDS);
+  });
+});
+
+describe('SPEC-003 AC 82 / IMP-084 (c): a scan with promo copies commits marked (H-1971)', () => {
+  it('SPEC-003 AC 82: OGN-055/298 x3 (1 unmarked, 1 promo, 1 promo foil) is written as byPrinting 3, marks p 1 and fp 1, all three in Card Inbox, with "Added 3 copies of 1 card."', async () => {
+    const catalog = makeCatalog([{ name: 'Wielder of Water', extraPrintings: ['OGN-055/298'] }]);
+    const { printingId, cardKey } = catalog.printings['OGN-055/298'];
+    const importer = setup(() => catalog);
+    const line = { printingId, cardKey, count: 1 };
+    const prepared = preparedFromList([line, { ...line, promo: true }, { ...line, foil: true, promo: true }], catalog);
+    expect(await importer.commit(prepared, 'add')).toEqual({ status: 'written' });
+    await flush();
+    expect((await stores.collection.load())!.cards).toStrictEqual({ [cardKey]: { quantity: 3, byPrinting: { 'OGN-055/298': 3 }, marks: { 'OGN-055/298': { p: 1, fp: 1 } } } });
+    const places = computePlaces((await TestBed.inject(Copies).input(stores))!);
+    expect(places.byCard[cardKey].rows.map((r) => [r.place.kind, r.copyKey, r.count, r.marks])).toEqual([['none', 'OGN-055/298', 3, { p: 1, fp: 1 }]]);
+    expect(document.querySelector('mat-snack-bar-container')!.textContent).toContain('Added 3 copies of 1 card.');
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
   });
 });
 

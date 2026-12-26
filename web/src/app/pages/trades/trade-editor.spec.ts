@@ -2,10 +2,12 @@
  * H-834 SPEC-019 the trade screen (`/friends/trades/new`, `/friends/trades/:id/counter`): TRADE-004, 010…019, 061, 085,
  * 101, 113, 115, 140, 150 and ACs 1, 2, 3, 4, 5, 24 on the screen. Ari = uA, Bea = uB (the spec's example data).
  */
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
+import { startRefusedBack } from '../../shared/testing/refused-back';
 import type { TradeLine } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
 import { tradeCatalog, ariView, beaMine, clearOverlay, click, openTrade, overlay, root, settle, txt, type TradeTest } from './testing/trade-harness';
@@ -376,6 +378,27 @@ describe('SPEC-019 the trade screen (H-834)', () => {
     (dlg.querySelector('.cancel') as HTMLElement).click();
     expect(await left).toBe(false);
     expect(TestBed.inject(Router).url).toBe(WISH_URL);
+  });
+
+  it('TRADE-017 / SPEC-006 AC 90 (H-1970): "Keep editing" after a browser Back keeps the history; Back asks again, and Discard lands on the page before', async () => {
+    const t = await openTrade('/friends');
+    const navigation = startRefusedBack();
+    const router = TestBed.inject(Router);
+    router.setUpLocationChangeListener(); // the testing harness doesn't listen for Back
+    await router.navigateByUrl(WISH_URL);
+    await settle(t.h);
+    await click(t, '.line .more');
+    const entries = () => navigation.entries().map((e) => e.url);
+    const before = entries();
+    for (const press of ['.cancel', '.confirm']) {
+      TestBed.inject(Location).back();
+      await pause(t);
+      (overlay()!.querySelector(`app-confirm-dialog ${press}`) as HTMLElement).click();
+      await pause(t);
+      expect(entries()).toEqual(before);
+      expect(TestBed.inject(Location).path()).toBe(press === '.cancel' ? WISH_URL : '/friends');
+    }
+    expect(router.url).toBe('/friends');
   });
 
   it('TRADE-017 Discard leaves the screen', async () => {

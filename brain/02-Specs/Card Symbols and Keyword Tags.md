@@ -4,7 +4,7 @@ id: SPEC-022
 version: 0.2.1
 status: draft
 depends_on: ["[[Card Data Model]]", "[[Your Decks Ownership View]]", "[[Keyword Explanations]]", "[[Card Search and Filters]]"]
-pins: "SPEC-001 0.12.2, SPEC-005 0.55, SPEC-011 0.6.0, SPEC-014 0.11.1"
+pins: "SPEC-001 0.12.2, SPEC-005 0.55, SPEC-011 0.6.0, SPEC-014 0.11.2"
 research: ["[[Riot Card Design Elements 2026-12-24]]"]
 decisions: ["[[ADR-0018 Riot Icons and Keyword Colors]]"]
 ui: ["[[Brief H-1790 Keyword Tags]]", "[[Brief H-1791 Card Symbols]]"]

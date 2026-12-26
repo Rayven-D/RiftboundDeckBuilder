@@ -1180,11 +1180,11 @@ describe('ImportDialog scan review with four kinds of rows (SPEC-003 IMP-084 (c)
   const kinds = [{}, { foil: true as const }, { promo: true as const }, { foil: true as const, promo: true as const }];
   const list = kinds.map((k) => ({ printingId: w.printingId, cardKey: w.cardKey, count: 1, ...k }));
   const base = { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1 };
-  function open(rows: object[], commit: ImportCommitter['commit'] = vi.fn()) {
+  function open(rows: object[], commit: ImportCommitter['commit'] = vi.fn(), lines = list) {
     TestBed.configureTestingModule({
       imports: [ImportDialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(list, catalog), rows } } },
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(lines, catalog), rows } } },
         { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
       ],
     });
@@ -1209,6 +1209,22 @@ describe('ImportDialog scan review with four kinds of rows (SPEC-003 IMP-084 (c)
     await settle(f);
     expect(items(f).map(words)).toEqual(['Foil', 'Promo', 'Promo foil'].map((x) => `OGN-030a/298 Alt Art ${x}`));
     expect(el(f).querySelector('.scanned-row .foil-chip')).toBeNull();
+  });
+
+  it('SPEC-003 AC 82 / IMP-084 (c), (d): a scan of 3 copies, 1 unmarked, 1 promo and 1 promo foil, reviews as three rows, the last two with the PROMO chip; Add cards hands over their marks', async () => {
+    const three = list.filter((l) => !('foil' in l) || 'promo' in l);
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const f = open([base, { ...base, promo: true }, { ...base, foil: true, promo: true, word: 'Foil' }], commit, three);
+    await settle(f);
+    expect(el(f).querySelector('.cards-review-content .totals')!.textContent!.trim()).toBe('3 cards ready.');
+    expect(items(f).map((r) => r.getAttribute('aria-label'))).toEqual(['', ', promo', ', promo foil'].map((end) => `Wielder of Water, OGN-055/298, 1 copy${end}`));
+    expect(items(f).map((r) => r.querySelector('.foil-chip')?.textContent?.trim() ?? null)).toEqual([null, 'PROMO', 'PROMO']);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const [prepared, mode] = commit.mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.status === 'ok' && prepared.resolved.cards).toEqual({ [w.cardKey]: { quantity: 3, byPrinting: { [w.printingId]: 3 }, marks: { [w.printingId]: { p: 1, fp: 1 } } } });
   });
 
   it('AC 209 / IMP-084 (c): Add cards writes byPrinting x4 and marks f 1, p 1, fp 1', async () => {

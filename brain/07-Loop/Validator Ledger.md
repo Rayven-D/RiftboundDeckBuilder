@@ -1037,3 +1037,11 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1944 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1954 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1846 (part 3) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1970 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1931 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1971 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1846 (part 2) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1956 | builder | sonnet, by opus | FAIL | try 1 | traceability | L-003, L-041 |
+| 2026-12-26 | H-1956 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-26 | H-1845 | builder | opus, by opus | FAIL | try 1 | traceability | L-037 |
+| 2026-12-26 | H-1845 | builder | opus, by opus | PASS | try 2 | — | — |

@@ -576,13 +576,14 @@ export class CollectionPage {
     const catalog = loaded.ownership.catalog;
     const def = (k: string) => catalog.cards[k]?.defaultPrintingId;
     const idOf = (k: string, id: string) => catalogId(catalog, k, id);
+    const known = (k: string) => !!catalog.cards[k];
     const places = this.places();
     const memo = new Map<string, Total>();
     return (sel) => {
       if (!places && sel.kind !== 'master') return null;
       const key = placeParam(sel) ?? 'master';
       let t = memo.get(key);
-      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def, idOf) : collectionTotal(doc, loaded.ownership.collection.cards, def, idOf)));
+      if (!t) memo.set(key, (t = places ? placeTotal(doc, places, sel, def, idOf, known) : collectionTotal(doc, loaded.ownership.collection.cards, def, idOf, known)));
       return t;
     };
   });
@@ -1102,7 +1103,12 @@ export class CollectionPage {
       catalog: result.catalog,
     });
     this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
+    // H-1956 (SPEC-014 SEARCH-065 (e)): a write that lands after its dialog was closed fills the empty page, and the empty
+    // state goes away with the button that has the focus: the floating button takes it. Focus anywhere else stays.
+    const focusLeaves = !!this.emptyAdd()?.nativeElement.closest('app-empty-state')?.contains(document.activeElement);
     this.phase.set('ready');
+    if (focusLeaves)
+      afterNextRender(() => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element() })), { injector: this.injector });
     // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
     // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
     const pos = this.restoreScroll;
@@ -2235,7 +2241,8 @@ export class CollectionPage {
   /**
    * COLL-134 (c) / SPEC-014 SEARCH-065: the add search over the card snapshot (the catalog the import commit resolves
    * against). Its list commits through the import commit as an Add (SPEC-003 IMP-082 (c)); a commit lands as every
-   * import does (IMP-072): the list refreshes here and focus returns to the floating button.
+   * import does (IMP-072): the list refreshes here and focus returns to the floating button. A write that ends after it is
+   * closed lands by `importer.written`; a failed one is told here.
    */
   private async openAddSearch(): Promise<void> {
     if (this.guest() || this.destroyed) return;
@@ -2262,6 +2269,7 @@ export class CollectionPage {
         return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
       },
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
+      failedAfterClose: (message) => void this.snackBar.open(message, 'OK', noticeOptions('error')),
     };
     const ref = this.dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, {
       // SEARCH-067 (a), (d): the shared Add cards shell's size and focus on open (the sheet, not the box, on phones).

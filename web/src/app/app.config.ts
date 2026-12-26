@@ -1,4 +1,4 @@
-import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
@@ -10,6 +10,7 @@ import {
 } from '@angular/router';
 import { routes } from './app.routes';
 import { dialogReopenPending } from './shared/dialog-history';
+import { watchRefusedBack } from './shared/refused-back';
 import { trackRouteTransition } from './shared/route-transition';
 import { skipIfStalled } from './shared/stalled-transition';
 import { MatDialog } from '@angular/material/dialog';
@@ -74,5 +75,7 @@ export const appConfig: ApplicationConfig = {
         onViewTransitionCreated: routeViewTransition,
       }),
     ),
+    // H-1970: "Keep editing" after a browser Back keeps the history as it was.
+    provideAppInitializer(() => watchRefusedBack()),
   ],
 };
