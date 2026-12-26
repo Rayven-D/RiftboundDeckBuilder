@@ -8,7 +8,7 @@
  * sheet keeps the same box with or without it; a touch swipe dismisses it there only (Brief H-972).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
 import { dragsFromButton, expectFollows, lookOf, placeOf, slowEntrance, touchHold, watchNotice } from './notice-swipe';
 
 interface Box { x: number; y: number; width: number; height: number }
@@ -210,7 +210,6 @@ test.describe('phones (touch)', () => {
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     await notice.getByRole('button', { name: 'OK' }).click();
     await expect(notice).toHaveCount(0);
-    await pressPauseOver(page);
     await page.locator('app-collection-tile button').first().click();
     const dialog = await opened(page);
     await dialog.getByRole('button', { name: 'Hide from friends' }).focus();
@@ -309,7 +308,6 @@ test.describe('phones (touch)', () => {
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     await notice.getByRole('button', { name: 'OK' }).tap();
     await expect(notice).toHaveCount(0);
-    await pressPauseOver(page);
     await page.locator('app-collection-tile button').first().click();
     const dialog = await opened(page);
     await slowEntrance(page); // so the drag surely starts while it opens
@@ -361,7 +359,6 @@ test.describe('phones (touch)', () => {
     await expect(notice).toContainText("Couldn't sync");
     await notice.getByRole('button', { name: 'OK' }).tap();
     await expect(notice).toHaveCount(0);
-    await pressPauseOver(page);
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Duplicate' }).click();
     await expect(notice).toContainText('Deck duplicated.');
