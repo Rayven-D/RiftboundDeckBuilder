@@ -22,6 +22,7 @@ import { verdictLabel } from '../../core/decks/deck-ownership-view';
 import { evaluateLegality, legalityCatalog, resolverFor, toDeckInput } from '../../core/legality/evaluate';
 import type { LegalityData, LegalityResult, NotEvaluatedItem } from '../../core/legality/types';
 import { BAN_LINE_TEXT, RULE_CHECK_TEXT, ZONE_LABEL } from '../deck-detail/detail-view';
+import { deckRulesOf } from '../deck-detail/format-legality';
 import type { CardCategory, CollectionCatalogView, PlayableCard } from '../../core/decks/types';
 import { LIMITS, type CardKey, type DeckCard, type DeckSourceFormat, type UserDeck } from '../storage/records';
 import { type ImportCommitter, isPromo, lookupHint, printingLookup } from './collection-commit';
@@ -515,7 +516,7 @@ interface Placed {
   mismatch: ReviewLine['mismatch'];
   /** Unsectioned legend (DECK-033) or Champion Unit (DECK-034) waiting for the slot rules. */
   pending: 'legend' | null;
-  /** Copies moved to `champion` from this `main` line (DECK-034, unsectioned or under `Champion:`). */
+  /** Copies moved to `champion` from this `main` line (DECK-034). */
   movedToChampion: number;
   /** Dropped by the slot rules (an unpicked Legend; DECK-033), saved in `importRemovedLines`. */
   dropped: boolean;
@@ -713,8 +714,18 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
       const picked = answerChampion(candidates, fromMain.map((x) => x.line.id), true);
       champion = picked === 'open' ? null : picked;
     }
-    // One copy of a listed champion moves out of `main`; the rest stays there (DECK-034).
-    const from = champion ? fromMain.find((x) => x.card.cardKey === champion!.cardKey) : undefined;
+    // One copy of a listed champion moves out of `main`; the rest stays there (DECK-034). A copy under a section label
+    // moves only when one more would pass the Main Deck size or the copy limit, counted as LEGAL-003 and LEGAL-005 do.
+    const copies = (xs: readonly Placed[], ...zones: DeckZone[]) =>
+      xs.reduce((n, x) => n + (x.zone !== null && zones.includes(x.zone) ? x.line.qty : 0), 0);
+    const same = placed.filter((x) => x.card.cardKey === champion?.cardKey);
+    const rules = deckRulesOf(p.legalityData, 'standard');
+    const full =
+      copies(placed, 'main') >= (rules?.mainDeckSize ?? MAIN_DECK_SIZE + 1) ||
+      copies(same, 'main', 'sideboard') >= (rules?.copyLimit ?? Infinity);
+    const from =
+      same.find((x) => fromMain.includes(x)) ??
+      (full ? same.find((x) => x.zone === 'main' && x.line.section !== null) : undefined);
     if (from) from.movedToChampion = 1;
   }
 

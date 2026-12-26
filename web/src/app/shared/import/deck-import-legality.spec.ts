@@ -11,7 +11,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { KENNEN_1, fixtureCards } from '../../core/legality/legality-fixtures';
 import type { BanListFile, DeckInput, FormatsFile, LegalityData } from '../../core/legality/types';
 import { RULE_CHECK_TEXT } from '../deck-detail/detail-view';
-import { DECK_REVIEW_TEXT, type DeckReviewState, EMPTY_REVIEW_STATE, type PreparedDeck, prepareDeckImport, reviewDeck } from './deck-import';
+import { DECK_REVIEW_TEXT, type DeckReviewState, EMPTY_REVIEW_STATE, type PreparedDeck, carryReviewAnswers, prepareDeckImport, reviewDeck } from './deck-import';
 import { DeckReview } from './deck-review';
 import { parseCardText, sourceLines } from './parse-card-list';
 
@@ -149,6 +149,65 @@ describe('SPEC-006 Deck Import: legality in the review (DECK-050…056, H-344)',
 
   it('DECK-050: nothing resolved yet → no legality block (SPEC-006 `legality: null`)', () => {
     expect(review(prep('3 Not A Card')).legality).toBeNull();
+  });
+
+  describe('DECK-034: the Chosen Champion picked for a list with sections and no Champion section', () => {
+    const NOV_8 = new Date(2026, 10, 8); // no ban in force yet
+    const CHAMPION = 'kennen storm of shuriken';
+    /** KENNEN_1 (39 in main) without its Champion section and Last Rites (2), with other lines of the champion. */
+    const list = (main: string[], sideboard: string[] = []) =>
+      ['Legend:', `1 ${KENNEN_1.legend}`, 'Main Deck:']
+        .concat(KENNEN_1.main.filter((x) => x.name !== 'Last Rites').map((x) => `${x.qty} ${x.name}`), main)
+        .concat('Battlefields:', KENNEN_1.battlefields.map((x) => `${x.qty} ${x.name}`))
+        .concat('Rune Pool:', KENNEN_1.runes.map((x) => `${x.qty} ${x.name}`), 'Sideboard:', sideboard)
+        .join('\n');
+    const state = (p: PreparedDeck, champion: string | null) => {
+      const r = review(p, NOV_8, { champion });
+      const own = r.draft.main.find((c) => c.cardKey === CHAMPION)?.qty ?? 0;
+      return { main: r.byZone.main, champion: r.byZone.champion, own, failed: r.legality!.failed };
+    };
+    const NONE = 'Chosen Champion: 0 of 1';
+
+    it('DECK-034 / DECK-030 / DECK-051: at 40 cards one copy moves from the Main Deck; another pick or "Leave empty" gives it back', () => {
+      const p = prep(list(['3 Kennen, Storm of Shuriken']));
+      expect(state(p, null)).toEqual({ main: 40, champion: 0, own: 3, failed: [NONE] });
+      expect(state(p, CHAMPION)).toEqual({ main: 39, champion: 1, own: 2, failed: [] });
+      expect(state(p, 'empty')).toEqual({ main: 40, champion: 0, own: 3, failed: [NONE] });
+      // A champion that is not in the list has no copy to move: it is added.
+      expect(state(p, 'riven broken blade')).toMatchObject({ main: 40, champion: 1, own: 3 });
+      const line = review(p, NOV_8, { champion: CHAMPION }).lines.find((l) => l.name === 'Kennen, Storm of Shuriken')!;
+      expect([line.zone, line.qty, line.movedToMain]).toEqual(['main', 3, 0]);
+    });
+
+    it('DECK-034: at 40 cards the only copy moves too, and no entry stays in the Main Deck', () => {
+      const full = prep(list(['1 Kennen, Storm of Shuriken', '2 Last Rites']));
+      expect(state(full, CHAMPION)).toEqual({ main: 39, champion: 1, own: 0, failed: [] });
+      expect(review(full, NOV_8, { champion: CHAMPION }).draft.champion).toMatchObject({ cardKey: CHAMPION, qty: 1 });
+    });
+
+    it('DECK-034: at the copy limit, Sideboard copies counted, one copy moves from the Main Deck below 40 cards', () => {
+      const p = prep(list(['1 Kennen, Storm of Shuriken'], ['2 Kennen, Storm of Shuriken']));
+      expect(state(p, null)).toMatchObject({ main: 38, own: 1 });
+      const picked = state(p, CHAMPION);
+      expect(picked).toMatchObject({ main: 37, champion: 1, own: 0 });
+      expect(picked.failed).toEqual(['Main Deck: 38 of 40']);
+      expect(review(p, NOV_8, { champion: CHAMPION }).byZone.sideboard).toBe(2);
+    });
+
+    it('DECK-034: below 40 cards and the copy limit the pick adds a copy', () => {
+      const p = prep(list(['2 Kennen, Storm of Shuriken']));
+      expect(state(p, null)).toMatchObject({ main: 39, own: 2 });
+      expect(state(p, CHAMPION)).toEqual({ main: 39, champion: 1, own: 2, failed: [] });
+    });
+
+    it('DECK-100 (b) / DECK-034: Back and Continue keep the pick, and the copy moves once', () => {
+      const p = prep(list(['3 Kennen, Storm of Shuriken']));
+      const back = { ...EMPTY_REVIEW_STATE, champion: CHAMPION };
+      const again = prep(list(['3 Kennen, Storm of Shuriken'], ['1 Abandon']));
+      const kept = carryReviewAnswers(p, back, again, NOV_8);
+      expect(kept.champion).toBe(CHAMPION);
+      expect(state(again, kept.champion)).toEqual({ main: 39, champion: 1, own: 2, failed: [] });
+    });
   });
 
   describe('DECK-051 review step display', () => {
