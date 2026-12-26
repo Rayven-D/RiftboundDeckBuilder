@@ -49,8 +49,8 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-014 [[Card Search and Filters]] | 0.16.0 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.17 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
 | SPEC-016 [[Wishlist]] | 0.3.12 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
-| SPEC-017 [[Home Page]] | 0.3.0 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
-| SPEC-018 [[Friends and Visibility]] | 0.13.0 draft | Friends as tiles with card pictures, Your Displayed Cards (up to 3), hiding and friend view with search and filters; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
+| SPEC-017 [[Home Page]] | 0.3.1 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
+| SPEC-018 [[Friends and Visibility]] | 0.13.1 draft | Friends as tiles with card pictures, Your Displayed Cards (up to 3), hiding and friend view with search and filters; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
 | SPEC-019 [[Trades]] | 0.1.34 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
 | SPEC-020 [[Camera Card Scan]] | 0.12.2 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
 | SPEC-021 [[TCGplayer Prices]] | 0.4.4 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
