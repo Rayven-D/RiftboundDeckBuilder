@@ -65,7 +65,7 @@ export const EXAMPLE_GUIDE_CARDS: readonly GuideCardView[] = [
 export const EXAMPLE_SCAN: ScanStripPrinting = {
   printingId: HEXTECH_RAY.printingId,
   name: HEXTECH_RAY.name,
-  code: HEXTECH_RAY.code,
+  code: HEXTECH_RAY.printingId,
   variantLabel: null,
   imageUrl: HEXTECH_RAY.imageUrl,
   landscape: false,

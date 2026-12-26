@@ -245,7 +245,7 @@ describe('HomePage (SPEC-017)', () => {
     expect(b.caption).toBe('Rift Builder / Scan cards, Example');
     expect(b.alt).toBe('. Example: Hextech Ray scanned twice, and two other ways to add cards: I own this deck and Set checklist.');
     const strip = b.panel.querySelector('.ex-stage > [app-scan-strip-card]')!;
-    expect([text(strip.querySelector('.strip-name')), text(strip.querySelector('.strip-code'))]).toEqual(['Hextech Ray', 'OGN-009']);
+    expect([text(strip.querySelector('.strip-name')), text(strip.querySelector('.strip-code'))]).toEqual(['Hextech Ray', 'OGN-009/298']);
     expect(text(strip.querySelector('app-count-badge'))).toContain('×2');
     expect(Array.from(b.panel.querySelectorAll('.ex-buttons .button')).map(text)).toEqual([OWN_DECK_TITLE, ADD_MENU_ITEMS.find((i) => i.action === 'checklist')!.label]);
     expect(text(b.panel)).not.toMatch(/[$€]|Not right|Foil/i);

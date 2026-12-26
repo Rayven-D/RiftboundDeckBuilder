@@ -248,7 +248,7 @@ for (const size of SIZES) {
     const band = page.locator('#add-cards');
     await expect(band.locator('.feature-actions a')).toHaveAttribute('href', '/collection?add=1');
     await expect(band.locator('.strip-name')).toHaveText('Hextech Ray');
-    await expect(band.locator('.strip-code')).toHaveText('OGN-009');
+    await expect(band.locator('.strip-code')).toHaveText('OGN-009/298');
     await expect(band.locator('.ex-buttons .button')).toHaveText(['I own this deck', 'Set checklist']);
     const m = await band.evaluate((b) => {
       const r = (q: string) => b.querySelector(q)!.getBoundingClientRect();
