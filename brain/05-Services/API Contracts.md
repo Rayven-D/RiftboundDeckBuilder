@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.117
+version: 1.118
 ---
 # API Contracts
 
@@ -1802,7 +1802,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
-- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+- **What's new dialog (SPEC-012 0.4.0 section H LOG-080…095, SPEC-010 0.39 SYNC-188; H-1507):**
   - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
     (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
     = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
@@ -2163,3 +2163,4 @@ Oldest first; the 3 newest entries stay here.
 History: [[API Contracts changelog]]
 - v1.116 (2026-12-25, H-1104, H-1101): no endpoint, document or rules change. New section ""I own this deck" and Set checklist": `CollectionImport.commitOwnDeck`, `own-deck.ts`, the two dialogs, `app-card-count-tile`, `plus` on the count tag, and `checklistSet` in the stored view state. The Add menu has five pills, four without a camera.
 - v1.117 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
+- v1.118 (2026-12-25, H-1980): no endpoint, document or rules change. Release entries may have `features` (`ChangelogFeature`); the bullets of such an entry show as the last row, `OTHER_SMALL_THINGS`; the What's new dialog has `WHATS_NEW_LEAD` under its title. SPEC-012 0.4.0.
