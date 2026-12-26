@@ -53,7 +53,7 @@ export const NO_RANGE_NOTE = 'Cards with no price info show until you set a rang
       {{ toggleText }}
     </button>
     <!-- H-2133: hidden, not gone, so the slider stays under the finger that moves it. -->
-    <p class="note" [style.visibility]="active() ? 'hidden' : null">{{ note }}</p>
+    @if (!active()) { <p class="note">{{ note }}</p> }
   `,
   styles: `
     :host {

@@ -563,7 +563,7 @@ export function hasFiles(event: DragEvent): boolean {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" (click)="cancel()">Cancel</button>
-      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive appOnePress (click)="submit()">
+      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
         {{ copy.action }}
       </button>
     </mat-dialog-actions>

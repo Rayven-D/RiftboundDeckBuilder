@@ -625,7 +625,6 @@ export class CardDialog {
     this.removing.update((v) => !v);
     if (!this.removing()) return;
     // H-2134: it opens under the buttons, which may be the last thing in view.
-    afterNextRender(() => this.host.querySelector('.remove-panel')?.scrollIntoView?.({ block: 'nearest' }), { injector: this.injector });
   }
 
   protected remove(n: number): void {

@@ -11,7 +11,7 @@ import {
 } from './card-sheet/card-sheet';
 import { hasDialogBack, trackDialogBack } from './dialog-history';
 import { cssMs } from './motion';
-import { armSecondPress, dialogClosing, watchPresses } from './second-press';
+import { watchPresses } from './second-press';
 
 /** The phone sheet look for a plain dialog (styles.scss); the backdrop fades like the card sheet's. */
 export const DIALOG_SHEET_PANEL = 'dialog-sheet-panel';
@@ -83,9 +83,9 @@ export class AppDialog extends MatDialog {
         SHEET_BACKDROP,
       ];
     }
-    armSecondPress();
+    // proof: out
     const ref = super.open<T, D, R>(component, cfg);
-    ref.beforeClosed().subscribe(dialogClosing);
+
     // The dialog took Back itself in its constructor (closeOnBack, CardSheet).
     if (!back || hasDialogBack(ref as MatDialogRef<unknown, unknown>)) return ref;
     const pane = paneOf(ref);
@@ -193,7 +193,7 @@ export class DialogSheet {
   }
 
   private slideOut(done: () => void, fast = false): void {
-    dialogClosing();
+
     const style = getComputedStyle(this.pane);
     const dur = style.getPropertyValue(fast ? '--dur-fast' : '--dur-med').trim();
     const time = cssMs(dur);
