@@ -381,6 +381,9 @@ export class ScanDecider {
    * guide box: another card may have been laid there unseen (`unmoved` does not say so).
    */
   private watched = false;
+  /** H-1911: when something last moved or another picture was there; and what that was when the last card was added: it lies there since. */
+  private stirredAt = -Infinity;
+  private laidAt = -Infinity;
   /** SCAN-186 (b): the plain print a read just added, as long as its row is as that read left it. */
   private justRead: ScanPrinting | null = null;
   /** SCAN-152: the cards scanned lately, newest last: their codes may peek out of the pile, so they count only with their name. */
@@ -632,6 +635,7 @@ export class ScanDecider {
       else this.stillSince ??= beforeAt;
       if ((this.stillSince === null || now - this.stillSince < h.stillMs) && now - this.movingSince < h.settleMs) return null;
       this.movingSince = null;
+      this.stirredAt = this.stillSince ?? now;
       if (!this.pending) this.look(now);
     } else if (step >= jitter + o.otherTiles || this.moveDue) {
       if (this.mayMove(now)) return this.moved(now);
@@ -650,7 +654,7 @@ export class ScanDecider {
     this.fired = this.endLook(now) ?? this.fired;
     this.pending = null;
     this.pendingRef = null;
-    this.still = false;
+    this.stir(now);
     this.look(now);
     return 'another';
   }
@@ -675,11 +679,16 @@ export class ScanDecider {
     if (this.phase === 'scanning') this.fired = this.endLook(now) ?? this.fired; // SCAN-183 (g)
     this.moves.push(now);
     this.moveDue = false;
-    this.still = false;
+    this.stir(now);
     this.movingSince = now;
     this.stillSince = null;
     if (!this.pending) this.look(now);
     return 'another';
+  }
+
+  private stir(now: number): void {
+    this.still = false;
+    this.stirredAt = now;
   }
 
   /** SCAN-112 (d): the read just decided was of the frame `pic` shows. */
@@ -1099,14 +1108,14 @@ export class ScanDecider {
     this.softFrames++;
     this.another.reset();
     if (this.held && this.softFrames >= this.t.picture.checks) {
-      if (this.extraFrom === null) this.still = false;
+      if (this.extraFrom === null) this.stir(now);
       this.lookBeside(now);
     }
     const none = !pic || this.empty.see(detailOf(pic) < this.t.emptyBelow);
     if (none && now - this.softSince >= this.t.softGapMs) {
       const added = this.endLook(now); // SCAN-183 (g)
       this.remembered = false;
-      this.still = false;
+      this.stir(now);
       this.pending = null;
       this.pendingRef = null;
       this.lastPic = null;
@@ -1163,14 +1172,17 @@ export class ScanDecider {
    * SCAN-112 (h) (0.4.2, RJ Q56 "Suggested is good"): a read of a frame from before the picture changed (the card was covered
    * while a slow read ran). If it is sure (SCAN-021) its card is added, unless it is the last card added or in this pile (the
    * loop also asks the list); the frame is gone, so no name check. Else, and while a decision waits, it counts for nothing.
+   * `frameAt`: when its frame was taken.
    */
-  lateRead(late: CodeRead, now: number): Decision | null {
+  lateRead(late: CodeRead, now: number, frameAt = now): Decision | null {
     if (!this.readsCount() || this.pending || this.starLook) return null;
     const read = this.weigh(late, now);
     const p = read.snap.printing;
     if (!p || !this.sure(read) || this.isLast(p) || this.inPile(p)) return null;
     // SCAN-183, SCAN-186 (a): nor the plain number of a signed card or an alt art just added: the reader missed its `*` or `a`.
     if (isPlain(p.code) && [this.otherPrint(p), ...this.starPrints(p, read)].some((x) => x && (this.isLast(x) || this.inPile(x)))) return null;
+    // H-1911: a frame from before the last card was laid there shows another card: that row is not put right by it (SCAN-186 (b)).
+    if (frameAt < this.laidAt) this.justRead = null;
     return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false }, read, now, true);
   }
 
@@ -1578,6 +1590,7 @@ export class ScanDecider {
   private startPause(now: number): void {
     this.stopExtra();
     this.remembered = true;
+    this.laidAt = this.stirredAt;
     this.still = true;
     this.phase = 'paused';
     this.pauseUntil = now + this.t.pauseMs;

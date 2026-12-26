@@ -125,6 +125,32 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
     expect(r.kind === 'lock' && d.checkName(r.lock, nameRead('Herald of the Arcane'))).toBeNull();
   });
 
+  it('AC 244 / SCAN-186 (b) (H-1911) a slow read of an alt art, ending after its plain print was laid on it and added: both cards are on the list; a slow read of a frame from after that still puts the row right', () => {
+    const late = (frameAt: number) => {
+      const d = decider();
+      for (const t of [0, 66, 132]) d.picture(cardPicture(1), t);
+      laid(d, 1000); // the alt art, being read since 500, is covered now
+      expect(says(d.handle({ code: codeRead(PLAIN, 90) }, 2000))).toBe(PLAIN);
+      const at = says(d.lateRead(codeRead(ALT, 90, 'up', 'otsu'), 2300, frameAt));
+      d.endPauseIfDue(2000 + ZERO);
+      return at ?? says(d.takeFired());
+    };
+    expect(late(500)).toBe(ALT);
+    expect(late(1900)).toBe(`${PLAIN} > ${ALT}`);
+  });
+
+  // Known and accepted (Open question 54 (f)): the scan can't tell this from the case above, and an extra row shows, a lost card doesn't.
+  it('AC 244 / SCAN-186 (b) (H-1911) the phone shakes over one alt art, its next read misses the `a`, then a slow read of a frame from before the shake ends: one extra row', () => {
+    const d = decider();
+    for (const t of [0, 66, 132]) d.picture(cardPicture(1), t);
+    expect(d.picture(cardPicture(1, 5, 4), 1000)).toBe('another'); // the shake: the same card, moved
+    for (let i = 1; i < 4; i++) d.picture(cardPicture(1), 1000 + i * 66);
+    expect(says(d.handle({ code: codeRead(PLAIN, 90) }, 2000))).toBe(PLAIN);
+    const at = says(d.lateRead(codeRead(ALT, 90, 'up', 'otsu'), 2300, 500));
+    d.endPauseIfDue(2000 + ZERO);
+    expect(at ?? says(d.takeFired())).toBe(ALT);
+  });
+
   it('AC 235 / SCAN-186 (b) not when another card may have been laid there, nor after the user changed its row: the alt art is one more card', () => {
     const cases: [string, (d: ScanDecider) => void][] = [
       ['the picture moved', (d) => laid(d, 3100)],

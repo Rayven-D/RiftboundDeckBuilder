@@ -71,7 +71,7 @@ interface Slot {
   since: number;
 }
 
-type Attempt = { readonly kind: 'code'; readonly read: CodeRead } | { readonly kind: 'name'; readonly read: NameRead };
+type Attempt = { readonly kind: 'code'; readonly read: CodeRead; readonly frameAt: number } | { readonly kind: 'name'; readonly read: NameRead };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -496,7 +496,7 @@ export class ScanLoop {
       if (!this.counts(epoch)) {
         // SCAN-112 (h) (0.4.2, RJ Q56): a sure read of a frame from before the picture changed still adds its card.
         if (a.kind === 'code' && epoch >= this.lateFrom && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
-          const late = this.decider.lateRead(a.read, this.now());
+          const late = this.decider.lateRead(a.read, this.now(), a.frameAt);
           if (late) this.emit(late, g);
         }
         return;
@@ -638,7 +638,7 @@ export class ScanLoop {
     const look = this.lookIn(gray, words);
     const read: CodeRead = { orient: o, snap, confidence, raw: code.text, bin, ...(look && { look }) };
     this.decider.noteCode(read, this.now(), frameAt);
-    return { kind: 'code', read };
+    return { kind: 'code', read, frameAt };
   }
 
   private async readName(slot: Slot, g: Rect, o: Orientation, bin: Binarisation, pic: Picture | null): Promise<Attempt> {
