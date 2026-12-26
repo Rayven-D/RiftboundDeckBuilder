@@ -12,7 +12,11 @@ The repo is public: **a push publishes the code, and cancelling the round doesn'
 ## What may run on GitHub
 RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a security vulnerability".
 - **Stays on the PC:** Firestore rules, password sign-in and sign-out, friends' privacy and username functions tests, anything
-  with real keys or live data, and real card pictures. The orchestrator keeps the exact list. In doubt, ask it.
+  with real keys or live data, and real card pictures. In doubt, ask the orchestrator. The exact list
+  (2026-12-25): the rules tests, password-sign-in, camera-scan-signout, displayed-cards-h1892.emu, new-deck-draft-h1829.emu,
+  marks-compat-h1559.emu, camera-scan-shots; the functions tests friends, friend-view, claim-username, migrate-usernames,
+  username-key and price-link-cache; recognition tests on real card pictures. `functions-ci.yml` runs all functions tests on a PR
+  that touches functions; that was there before and stays.
 - Everything else may run here, `friends-two-user` and `trades-two-user` among it.
 - **Only text leaves a job:** no screenshots, traces or videos as artifacts, because they show card art. `STAR_COUNT`, `E2E_REAL_ART` and
   `E2E_SHOTS` stay unset.
