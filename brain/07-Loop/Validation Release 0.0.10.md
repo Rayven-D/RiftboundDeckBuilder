@@ -7,7 +7,9 @@ updated: 2026-12-26
 The whole of `dev` at `6c0b7461` as the release candidate, compared with `main` (0.0.9). Every item was validated alone before;
 this note covers only what the whole can show. Opus validator, 2026-12-26.
 
-## Verdict: FAIL for now, nothing that blocks for good
+**Try 2 on the fixes: see "Retry 2" at the end.**
+
+## Verdict (try 1): FAIL for now, nothing that blocks for good
 Three faults to fix before the release (H-2100, H-2101, H-2102) and the known ban list gap. Test rounds: see "Test rounds".
 
 | Point | Verdict |
@@ -139,3 +141,69 @@ prices compared with the day before, switches unchanged, signed Jarvan IV as `17
 ## Not covered
 Nothing was tried in a browser or on a phone here. iPhone, real cards, the on-screen keyboard over Next, scroll after "Keep editing", two
 devices during a trade, and the live server were not checked. The fixes made after `6c0b7461` need their own check.
+
+## Retry 2
+Try 2 of 3, 2026-12-26: `a2915d2c`, 34 commits on top of `6c0b7461`, 94 files.
+
+**Verdict: PASS on reading, on the quick checks and on the proof runs. Not final yet:** the full browser round, the AC 61 batches and the
+PC round on this commit are still to come (see "Counts").
+
+| Fix | Fault gone, by reading | Its test fails without the fix |
+|---|---|---|
+| H-2100 pile card without its name | yes: the picker opens as "nothing added yet"; a choice adds one, Skip changes nothing | yes, proof a |
+| H-2101 name check after a Foil or Promo tick | yes: the screen remembers which row has the lock's copy, also through a tick, a removal and its Undo | yes, proof a (5 tests) |
+| H-2102 My cards switch behind the step chain | yes: the switch keeps clear of the chain, its ring too | the ring: yes, seen red at 390 and 1440 before the last commit (51946091343). The scroll distance: **no run shows it** |
+| H-2103 missing tests | all five are there | own deck and checklist: yes, proof e. Trade with a foil stand-in and "Keep editing" deep in a list: tests of behaviour that was already right, no proof run |
+| H-2104 Tab stop in Your Displayed Cards | yes; the list also goes on by a full 60 | yes, proofs b and e |
+| Fight or Flight banned in 2v2 | yes: 15 cards from 2026-12-26, never a date shown | yes, 9 tests with the additions below (51943410968) |
+| What's new: three additions | word for word as approved, same in spec and app; within the limits | yes, same run |
+| An import or its Undo overwrites changes | yes: compared and written as one step, planned again up to 3 times | yes, proofs c (4 tests) and d (7) |
+| Back on "Start over" | yes | yes, proof a |
+| Undo with copies marked since | yes | yes, proofs a and e |
+| Test draw without a message | yes | yes, proof a |
+| A late scan read counts the top card twice | yes: the covered card is added, the one on top stays the last card | yes, proof a (3) |
+| Trade A to B shows A | yes | yes, proof b (4) |
+| "Show N cards" counts the whole Collection | yes: the same filter as the list | yes, proof b |
+| Closing the card details loses a typed count | yes, also through a link | Close, Back and backdrop: yes, proof a. **Deck link: no, see H-2108** |
+| Late stand-ins on friend tiles | yes | yes, proof a |
+| A friend's cached cards after they accept my trade | yes | yes, proof a (2) |
+| Older trades lose one | yes | yes, proof b (2) |
+| Stand-in retry list after sign-out | yes, stored and held | yes, proof a (2) |
+| Web tests on data-only changes | yes: `data/**` is in the trigger | not testable here |
+
+**H-2108, a test fault, not an app fault (later).** The two tests "a typed foil/promo count ..., then a deck link" in `collection-marks.spec.ts`
+stay green when the save in `leave()` is taken out (proof a, both passed). They send `blur` in the same moment as the click, and that saves
+the count too. Accept: the save is checked before `blur` is sent, and both tests fail without the save in `leave()`.
+
+**Nothing else changed.** Every changed app file belongs to a fix above. The server code, `shared/`, rules and indexes are the same as at
+the deploy (0d668820); in `functions/` only a test was added, so no new deploy is needed.
+
+**Specs, tests and texts agree.** Spec, API Contracts (1.120) and code say the same, and the new ACs have tests. What the fixes decided
+is marked *default, proposed*, without RJ's words. The short line "Real cards and what's new" and the place of the Home feature are
+defaults too. The optional Friends line was not added.
+
+**Checks run again on this commit:** 8 tournament decks legal on 2026-11-08, illegal now for exactly the noted bans, deck import 8 of 8; Collection export and import 0
+differences. Pre-check: **4 fail, all the pins row H-640** on the board (SPEC-003 0.47, SPEC-005 0.55.2, SPEC-006 0.45.1, SPEC-007 0.60.3).
+The board isn't part of this branch, so run `--fix-pins` with the bookkeeping. The 1 warning is a relabelled changelog line.
+[[Ban List]] is fresh again; [[Tournament Results]] is still too old (H-2106).
+
+### Counts
+Each test copy differs from `a2915d2c` only in its test setup; the proof copies also in the fix they take out.
+
+| Round | Result |
+|---|---|
+| GitHub 51946785215: lint, types, build | passed |
+| same: unit and speed tests | 5,590 passed, 1 todo (347 files: 343 and the 4 new ones); speed 3 of 3 |
+| same: functions (8 files) | 163 passed (162 and the new one) |
+| GitHub 51947040872: services | 148 passed (11 files) |
+| Proofs a to e: 51946847300, 51946879632, 51946908264, 51946938567, 51946968650 | 21, 10, 4, 7 and 19 tests failed, as they should; the rest passed |
+| GitHub 51946814562: `endless-lists-h2060`, with the H-2102 test at 390 and 1440 | 33 passed |
+| GitHub: full round (51947553160), AC 61 twice (51947584256) | not finished |
+| PC: whole list, real card pictures, `camera-scan-shots-h1777` | not reported yet |
+
+### Not covered in try 2
+- The server hardening on its own local branch isn't part of this.
+- Known and on the board for 0.0.11: H-2073 to H-2077 and H-2107.
+- Two limits of the import fix, written in COPY-105: other open tabs don't share the one save step, and a newer version of the filled deck from another device wins.
+- Whether a second press on Test draw can load the code without a reload depends on the browser; not tried.
+- Price linking on live data, and everything under "Not covered" above that needs a phone, a browser or real cards.
