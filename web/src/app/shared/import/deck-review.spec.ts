@@ -20,6 +20,7 @@ const CATALOG = makeCatalog([
   { name: 'Quiet Harbor', category: 'battlefield' },
   { name: 'Gallows Market', category: 'battlefield' },
   { name: 'Gust', category: 'spell' },
+  { name: 'Calm Rune', category: 'rune' },
 ]);
 
 const VARIANT_A = [
@@ -460,6 +461,14 @@ describe('DeckReview layout labels (H-453, critique H-341 finding 16)', () => {
     el(f).querySelector<HTMLElement>('mat-select.pick-zone .mat-mdc-select-trigger')!.click();
     await settle(f);
     const options = Array.from(document.querySelectorAll('mat-option')).map((o) => o.textContent!.trim());
-    expect(options).toEqual(['Legend', 'Chosen Champion', 'Main Deck', 'Battlefields', 'Rune Pool', 'Sideboard']);
+    expect(options).toEqual(['Legend', 'Chosen Champion', 'Main Deck', 'Battlefields', 'Runes', 'Sideboard']);
+  });
+
+  it('DECK-099: a "Rune Pool:" section is read and shown as "Runes", in the counts and in "Move to"', async () => {
+    const f = await setup('Legend:\n1 Varrow, Ember Warden\nChampion:\n1 Varrow, Ashen Blade\nMain Deck:\n3 Calm Rune\nRune Pool:\n9 Calm Rune');
+    const counts = Array.from(el(f).querySelectorAll('.zone-counts span')).map((s) => s.textContent!.trim());
+    expect(counts).toEqual(['Legend 1', 'Chosen Champion 1', 'Main Deck 3', 'Runes 9']);
+    expect(el(f).querySelector('button.move')!.textContent!.trim()).toBe('Move to Runes');
+    expect(el(f).textContent).not.toContain('Rune Pool');
   });
 });

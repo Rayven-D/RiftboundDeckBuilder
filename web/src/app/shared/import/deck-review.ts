@@ -36,8 +36,7 @@ import {
   questionKey,
   reviewDeck,
 } from './deck-import';
-import { SECTION_LABELS } from './parse-card-list';
-import { RULE_CHECK_WORDS } from '../deck-detail/detail-view';
+import { RULE_CHECK_WORDS, ZONE_LABEL } from '../deck-detail/detail-view';
 import { NotCheckedList } from '../deck-detail/not-checked-list';
 
 /** H-451: the review's one status region; the dialog's Save button is described by it. */
@@ -604,10 +603,10 @@ export class DeckReview {
     this.focusFirst(targets);
   }
 
-  /** H-453 (critique finding 16): the review calls the `champion` zone "Chosen Champion" (display only; the parser's
-   * section label stays "Champion"). */
+  /** The zone names of the rest of the app, "Chosen Champion" (H-453) and "Runes" (display only; the parser's section
+   * labels stay "Champion" and "Rune Pool"). */
   protected label(z: DeckZone): string {
-    return z === 'champion' ? this.words.champion : SECTION_LABELS[z];
+    return ZONE_LABEL[z];
   }
 
   protected lineNo(id: number): number {

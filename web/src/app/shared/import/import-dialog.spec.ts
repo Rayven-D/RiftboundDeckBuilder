@@ -672,6 +672,12 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(textarea(f).getAttribute('aria-describedby')).toBe('import-format-hint');
   });
 
+  it('DECK-001 / DECK-099: Import deck counts a "Rune Pool:" section as "Runes", as its review does', () => {
+    const f = setup('deck');
+    type(f, 'Main Deck:\n3 Gust\nRune Pool:\n9 Calm Rune');
+    expect([...el(f).querySelectorAll('.sections span')].map((s) => s.textContent!.trim())).toEqual(['Main Deck 3', 'Runes 9']);
+  });
+
   it('Import deck keeps Upload file', () => {
     const f = setup('deck');
     expect(el(f).querySelector('input[type="file"]')).not.toBeNull();

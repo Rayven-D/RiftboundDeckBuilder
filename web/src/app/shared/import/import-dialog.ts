@@ -36,6 +36,7 @@ import {
   pickAllPreselected,
 } from './collection-commit';
 import type { CardKey } from '../storage/records';
+import { ZONE_LABEL } from '../deck-detail/detail-view';
 import {
   type DeckImportCommitter,
   type DeckReviewState,
@@ -701,7 +702,8 @@ export class ImportDialog {
   protected readonly sections = computed(() => {
     const counts = new Map<string, number>();
     for (const e of this.result().entries) {
-      const label = e.section ? SECTION_LABELS[e.section] : 'No section';
+      // "Runes", as the review's counts say; "Rune Pool" is only the label a list is read by.
+      const label = e.section === 'runes' ? ZONE_LABEL.runes : e.section ? SECTION_LABELS[e.section] : 'No section';
       counts.set(label, (counts.get(label) ?? 0) + e.quantity);
     }
     return [...counts].map(([label, count]) => ({ label, count }));
