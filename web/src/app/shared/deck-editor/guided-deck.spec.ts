@@ -374,6 +374,33 @@ describe('Guided deck: which one opens (DECK-152, DECK-153, DECK-154)', () => {
     expect(opensInGuide(G, put(d, 'main', [[banned, 1]]))).toBe(false);
   });
 
+  it('DECK-152 (a) DECK-164 AC 72 / H-1833 a deck with a card that breaks a rule never opens in the guide', () => {
+    const l = LEGENDS.find((k) => fitting('main', k).filter((x) => card(x).isSignature).length >= 2)!;
+    const base = setChampion(G, withLegend(l), card(championOf(l)));
+    const plain = fitting('main', l).filter((k) => !card(k).isSignature && !card(k).isChampionUnit);
+    const [s1, s2] = fitting('main', l).filter((k) => card(k).isSignature);
+    const otherDomain = KEYS.find((k) => card(k).category === 'unit' && G.playable(k) && !card(k).isSignature && !card(k).isChampionUnit && card(k).domains?.length && !card(k).domains!.some((x) => card(l).domains!.includes(x)))!;
+    const otherLegend = LEGENDS.find((k) => card(k).championTag !== card(l).championTag && pairOf(k) === pairOf(l)) ?? LEGENDS.find((k) => card(k).championTag !== card(l).championTag)!;
+    const otherChampion = card(championOf(otherLegend));
+    const bans = structuredClone(DATA.bans);
+    const list = bans.lists.find((x) => x.format === 'standard')!;
+    list.waves.push({ ...structuredClone(list.waves[0]), id: 'later', announced: '2026-12-01', effective: '2026-12-02', datesArePlaceholder: false, remove: [], add: [{ ...list.waves[0].add[0], name: card(plain[0]).name }] });
+    const banned: LegalityData = { ...DATA, bans };
+    const faults: [string, UserDeck, LegalityData][] = [
+      ['banned', put(base, 'main', [[plain[0], 1]]), banned],
+      ['wrong domain', put(base, 'main', [[otherDomain, 1]]), DATA],
+      ['wrong champion', { ...base, champion: { cardKey: otherChampion.cardKey, name: otherChampion.name, qty: 1 } }, DATA],
+      ['too many copies', put(base, 'main', [[plain[0], R.copyLimit! + 1]]), DATA],
+      ['one Signature too many', put(base, 'main', [[s1, R.signatureLimit], [s2, 1]]), DATA],
+    ];
+    expect([opensInGuide(G, base), editorLegality(DATA, REAL, base, 'standard', TODAY).problems.filter((p) => p.cardKey)]).toEqual([true, []]);
+    expect(opensInGuide(G, faults[0][1]), 'before its ban').toBe(true);
+    for (const [what, d, data] of faults) {
+      expect(opensInGuide(guideRules(data, REAL, TODAY)!, d), what).toBe(false);
+      expect(editorLegality(data, REAL, d, 'standard', TODAY).problems.some((p) => p.cardKey !== null || what === 'one Signature too many'), what).toBe(true); // LEGAL-006 names no card
+    }
+  });
+
   it('DECK-153 (d) the draft the guide allows: an empty one; not cards without a Legend, 2v2, too many battlefields, runes or Sideboard cards', () => {
     expect(guideAllows(G, empty())).toBe(true);
     const [a] = fitting('main', LEGEND);
@@ -403,7 +430,7 @@ describe('Guided deck: missing copies (DECK-161)', () => {
 });
 
 describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
-  it('DECK-156 AC 80 cards added at random only through these functions give no legality error except for missing cards', () => {
+  it('DECK-156 DECK-164 AC 80 / H-1833 cards added at random only through these functions give no legality error except for missing cards, and no problem that names a card', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const rnd = random(seed);
       const pick = <T>(xs: readonly T[]): T | undefined => xs[Math.floor(rnd() * xs.length)];
@@ -432,7 +459,10 @@ describe('Guided deck agrees with SPEC-002 (DECK-156, AC 80)', () => {
           if (e && to) d = guideMove(d, zone, e.cardKey, to, 'all');
           else if (e && zone !== 'champion') d = guideRemove(G, d, zone, e.cardKey);
         }
-        if (i % 8 === 0) expect(errors(d), `seed ${seed}, step ${i}`).toEqual([]);
+        if (i % 8 === 0) {
+          expect(errors(d), `seed ${seed}, step ${i}`).toEqual([]);
+          expect(editorLegality(DATA, REAL, d, 'standard', TODAY).problems.filter((p) => p.cardKey !== null), `seed ${seed}, step ${i}`).toEqual([]);
+        }
         expect(guideAllows(G, d), `seed ${seed}, step ${i}`).toBe(true);
       }
       expect(errors(d), `seed ${seed}`).toEqual([]);

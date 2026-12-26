@@ -24,6 +24,43 @@ beside this file). Update it at every milestone, not only at the end: if this se
 5. Write `Handover.md`, then give RJ a short table: session, done, still to do, who tests next.
 
 ## 2. Who does what, when
+
+### Three standing top-level sessions (RJ 2026-12-25)
+RJ's words: "i do like this setup, multiple top level sessions, one as the bookkeeper, one monitoring the github actions, and
+the orchestrator. maybe we can put this on the orcehstrator skill to make these top level sessions?"
+
+| Session | Name | Does | Never |
+|---|---|---|---|
+| **Orchestrator** (you) | `orchestrator` | Plans, briefs, reads app changes, hands out the PC slot, decides the merge order, asks RJ, updates the status page | Big work of its own |
+| **Bookkeeper** | `bookkeeper` | Role: `.claude/agents/bookkeeper.md`. The only writer of the Handoff Board, Current State, Session Log, Ledger and Lessons. Reserves board IDs. Adds each run's notes to its branch just before the PR | Tests, app code |
+| **GitHub tests** | `github-tests` | Role: `.claude/agents/github-tester.md`. Leak check, then pushes a `ci/*` branch and starts the round. Watches it and reports the first failure at once | Start a round without your order; anything that must stay on the PC (sign-in, rules, real keys, real card pictures) |
+
+- At `start` and `takeover`, look for these two with `list_sessions` (also by what they do: titles differ) and **reuse them**. If one
+  is missing, start it with `start_session` in a turn RJ began, then `detach_session` it at once, so it is top level.
+- A detached session sends you no automatic notes. Its brief must say: report to the orchestrator by message, with your id.
+- They outlive single runs and orchestrators: never archive them with a run, and pass their ids on in `Handover.md`.
+- **Each board run gets its own session**, started by you and left nested under you, so its notes reach you. Archive it when its PR is merged
+  and nothing exists only in its folder.
+- `start_session` can't start a session as an agent. So the brief's first line tells a standing session to read its role file and work by it.
+
+### Every session uses the right agents (RJ 2026-12-25)
+RJ's words: "assign each session the right subagents too. should we create a bookkeeper and github-tester agent?"
+Name them in each brief. A session leads its run and sends the parts to these agents, instead of doing them all itself:
+
+| Part of the work | Agent |
+|---|---|
+| Game facts, sets, bans, card data sources | `riftbound-researcher` |
+| Spec text | `spec-writer` |
+| Design choices, briefs, critique | `ui-engineer`, only when there is a real design question |
+| Code and its tests | `builder` |
+| The final check | `validator`, always through `/validate` |
+| Hands-on UI testing | `ui-tester`, only through `/ui-sweep` |
+| Shrinking old notes | `brain-curator`, when RJ asks |
+
+- One agent at a time writes in a branch. Small fixes (a few lines the session already understands) it does itself: a fresh agent costs more.
+- An agent knows only its brief: give it the rows, the spec IDs, the PC rule (no heavy job without your `GO`) and what done means.
+
+### Rules
 - **Side by side:** research, specs, writing code, reviews, on separate branches and files.
 - **One at a time (the slot):** unit runs, builds, type checks, lint, `npm ci`, dev servers, emulators, Playwright.
   Only you hand out the slot, with a clear `GO`. The session answers `DONE` with numbers and says what it stopped.
@@ -34,7 +71,7 @@ beside this file). Update it at every milestone, not only at the end: if this se
 - **Queue:** what unblocks the most goes first, then the shortest. Always know the next two.
 - **Files:** one writer per file. Before you allow a file, check it with `git diff --name-only <base>...<branch>` on
   every active branch, and look for uncommitted changes. When two need the same file, set the merge order.
-- **Board IDs:** give each session its own range. One session owns the Handoff Board, Current State, Session Log, Ledger
+- **Board IDs:** give each session its own range. The bookkeeper owns the Handoff Board, Current State, Session Log, Ledger
   and Lessons; the others send it their text.
 - **New work from RJ:** give it to the session that knows the area, else start a new one. One branch and one PR per
   topic, into `dev`. Validation goes through `/validate`.
@@ -66,7 +103,14 @@ RJ's words: "every orchestrator run will do this so i can see what's going on wh
 - The page draws one document, `board/now`. Update it with `db_write`: `set`, with `ifVersion` from `db_get` or your last
   write. Fields:
   - `updatedAt`: the time now in ms. The page shows its age, so never fake it.
-  - `needsYou`: short texts, empty when nothing waits on RJ.
+  - `needsYou`: what waits on RJ, empty when nothing does. **Every question you ask RJ goes here too, in full (RJ 2026-12-25):**
+    "when youre asking me questions - can you put it in the status page with a copy button so i can quickly just copy and paste it here and snwer it".
+    "actually - let's make questions have a zone, like the PRs to open. Each question has it's own card and clicking will copy that
+    question so i can answer it". A plain text entry becomes a card under "Open Questions"; a click copies it with an "Answer:" line.
+    One entry per question, with all RJ needs to answer it: the choices with your pick, and any exact text to approve. Never just
+    "the text is in the chat". Line breaks (`\n`) show. Put it there in the same turn you ask, and take it off as soon as RJ answers.
+    A PR to merge is `{text, url}`, and always also `pr` and `prUrl` on its branch: that puts it under "Open PRs". The top line only
+    counts, as RJ asked: "You have 2 open questions and 1 open pr".
   - `branches`: for each, `name`, `what`, `passed`, `running`, `failed`, `total` (test groups), `validation` (`waiting`,
     `running`, `passed`, `failed`), `note`, `left`. **As soon as a PR is open**, also `prUrl` (the page then shows
     a link button) and `pr`, its number and status, like "PR #280: ready to merge", "checks running", "merged". Keep

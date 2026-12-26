@@ -121,6 +121,8 @@ describe('Brief H-733 checks (motion)', () => {
     expect(s).toContain('--move-enter: 8px');
     expect(s).toMatch(/\.mat-snack-bar-container-enter \{ animation: notice-in var\(--dur-med\) var\(--ease-enter\) both/);
     expect(s).toMatch(/\.mat-snack-bar-container-exit \{ animation: notice-out var\(--dur-fast\) var\(--ease-out\) both/);
+    // H-1902: one class more than Material's own rules, which are added later (e2e/notice-dialog.e2e.ts sees them play).
+    for (const state of ['enter', 'exit']) expect(s).toContain(`.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-${state} {`);
     expect(s).toMatch(/@keyframes notice-in \{ from \{ opacity: 0; transform: translateY\(calc\(-1 \* var\(--move-enter\)\)\)/);
     expect(s).toContain('--dur-fast: 120ms');
     expect(s).toContain('--dur-med: 220ms');

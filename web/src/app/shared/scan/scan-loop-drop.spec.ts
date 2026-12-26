@@ -2,7 +2,7 @@
  * H-1690 (SPEC-020 SCAN-121 (a), SCAN-126, AC 90; SCAN-027, AC 113): a read whose crop is still being cut out of the video
  * (`createImageBitmap`, off the main thread) when scanning pauses or a card locks is not handed to the reader. On a loaded
  * machine the cut took long enough for such a read to start after the pause, or beside the lock's name check.
- * H-1757 (SCAN-132 (b), SCAN-112 (h)): what a read already with the reader still counts for when it ends.
+ * H-1757, H-1758 (SCAN-132 (b), SCAN-126 (a), SCAN-112 (h)): what a read already with the reader still counts for when it ends.
  */
 import { ScanDecider } from './scan-decider';
 import type { Job } from './scan-jobs';
@@ -186,6 +186,12 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
     expect(d.picture(cardPicture(3), (now += 66))).toBe('another');
     loop.dropReads();
   };
+  /** The pause button and then play, as the screen does it (`setPaused`). */
+  const pauseAndResume = () => {
+    d.halt((now += 100));
+    loop.halt();
+    d.resume((now += 100));
+  };
   const countdownOver = () => {
     now += SCAN_TUNING.pauseMs;
     d.endPauseIfDue(now);
@@ -237,6 +243,24 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
     cover();
     await answer();
     expect(added).toEqual([A]);
+  });
+
+  it('H-1758 / SCAN-126 (a) a new card with the reader at a pause, its sure read ending after the resume: nothing is added', async () => {
+    await removed();
+    const answer = read(B);
+    pauseAndResume();
+    await answer();
+    expect(added).toEqual([]);
+    expect(d.phase).toBe('scanning');
+  });
+
+  it('H-1758 / SCAN-126 (a), SCAN-112 (h) a read started after the resume counts, also when its card is covered meanwhile', async () => {
+    await removed();
+    pauseAndResume();
+    const answer = read(B);
+    cover();
+    await answer();
+    expect(added).toEqual([B]);
   });
 
   for (const [what, code] of [

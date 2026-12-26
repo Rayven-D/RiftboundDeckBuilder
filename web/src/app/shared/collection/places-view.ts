@@ -180,26 +180,30 @@ const railLabel = (name: string, count: number, notForDecks: boolean, hidden = f
 
 /**
  * Master collection · Card Inbox · In decks · each folder in folder order (COPY-009 (c), COPY-014). While the folders
- * can't be read (`places` null), only Master (COLL-119).
+ * can't be read (`places` null), only Master (COLL-119). `unresolved` (H-1465) = the cards the card data doesn't have:
+ * they have no tile and Master's count leaves them out (COLL-010), so every place leaves them out too.
  */
 export function railRows(
   masterCopies: number,
   places: PlacesView | null,
   folders: readonly Folder[] | null,
   hiddenFolders: ReadonlySet<string> = new Set(),
+  unresolved: CollectionView['unresolved'] = [],
 ): RailRow[] {
   const rows: RailRow[] = [
     { sel: MASTER, icon: 'stacks', name: MASTER_NAME, count: masterCopies, notForDecks: false, folder: false, label: railLabel(MASTER_NAME, masterCopies, false) },
   ];
   if (!places || !folders) return rows;
-  const inbox = places.noneCounts.copies;
-  const decks = places.inDecksCounts.copies;
+  const left = unresolved.flatMap((u) => places.byCard[u.cardKey]?.rows ?? []);
+  const less = (n: number, sel: PlaceSel) => n - left.reduce((s, r) => s + (rowIn(r, sel) ? r.count : 0), 0);
+  const inbox = less(places.noneCounts.copies, { kind: 'none' });
+  const decks = less(places.inDecksCounts.copies, { kind: 'decks' });
   rows.push(
     { sel: { kind: 'none' }, icon: 'inbox', name: CARD_INBOX, count: inbox, notForDecks: false, folder: false, label: railLabel(CARD_INBOX, inbox, false) },
     { sel: { kind: 'decks' }, icon: 'playing_cards', name: IN_DECKS, count: decks, notForDecks: false, folder: false, label: railLabel(IN_DECKS, decks, false) },
   );
   for (const f of folderOrder(folders)) {
-    const n = places.folderCounts[f.id]?.copies ?? 0;
+    const n = less(places.folderCounts[f.id]?.copies ?? 0, { kind: 'folder', folderId: f.id });
     rows.push({
       sel: { kind: 'folder', folderId: f.id },
       icon: FOLDER_ICONS[f.icon],

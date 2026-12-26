@@ -96,6 +96,8 @@ export const SCAN_TUNING = {
   nameEvidence: 0.7,
   nameStrong: 0.8,
   nameOption: 0.6,
+  /** SCAN-186 (c): a name that also fits the last card counts for another one only when it fits that one better by this. */
+  nameLead: 0.1,
   /** SCAN-156: soft frames that show no card, for this long: it was taken away. */
   softGapMs: 800,
   /** SCAN-028 (H-1272): how long after the guide box moved nothing counts as the card gone. */
@@ -150,6 +152,11 @@ export const SCAN_TUNING = {
     star: { wider: 1.15, widest: 1.6, above: 0.5, below: 0.1 },
     none: { narrowest: 0.85, wider: 1.1 },
   },
+  /**
+   * SCAN-187 (H-1768): the scan ticks Promo by itself when it read the promo mark. Off until RJ accepts the rate of false ticks
+   * measured on real cards with a real phone; the measurement so far is simulated.
+   */
+  promoTick: false as boolean,
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */

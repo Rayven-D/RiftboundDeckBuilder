@@ -86,6 +86,18 @@ export function parseCodes(raw: string | null | undefined): ParsedCode[] {
   return out.sort((a, b) => rank(b) - rank(a)).slice(0, 12);
 }
 
+/** What may follow a number on its line: its size, or nothing after a rune's or token's; then, by itself, the P, before or after the language. */
+const PROMO_P = /(?:[/\\] ?[A-Za-z0-9|!]{2,3}|\b[RT][0-9O]{2}[abc]?) (?:EN )?P(?![A-Za-z0-9])/;
+
+/**
+ * SPEC-020 SCAN-187 (a) (H-1768): the promo mark is a `P` by itself after the number of `code`, on its line ("UNL • 016/219 • P",
+ * "VEN • R06b • EN • P"). Another card's line in the same read says nothing.
+ */
+export function showsPromo(raw: string, code: string): boolean {
+  const num = parseCodes(code)[0]?.num;
+  return raw.split(/[\r\n]+/).some((line) => PROMO_P.test(line.replace(/[•·∙●◦°*.,:;_\-'"`~\s]+/g, ' ')) && parseCodes(line).some((c) => c.num === num));
+}
+
 function normaliseNumber(n: string): string {
   let s = n.replace(/[|!]/g, '1');
   // Runes, tokens and specials: R01, T01, SP1 (letters lead, then one or two digits).

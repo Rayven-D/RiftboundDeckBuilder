@@ -19,6 +19,8 @@ The project's subagents, commands and project skills, tracked here because `.cla
 | Validator | [[validator]] |
 | UI tester (hands-on UI testing, run by `/ui-sweep`) | [[ui-tester]] |
 | Brain curator (debloats and restructures the brain, writes no specs or code) | [[brain-curator]] |
+| Bookkeeper (shared notes of all runs; role of a standing session) | [[bookkeeper]] |
+| GitHub tester (test rounds on GitHub; role of a standing session) | [[github-tester]] |
 
 Models and effort are in each file's frontmatter. Trial since 2026-12-24: `spec-writer` high, `brain-curator` low, the rest medium. `/board` picks the model per item.
 

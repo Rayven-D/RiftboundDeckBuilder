@@ -974,3 +974,50 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 2 | a11y, traceability, docs, spec-drift | L-001, L-003, L-011, L-037 |
 | 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 3 | docs | L-001, L-003, L-011, L-014, L-035 |
 | 2026-12-25 | H-1829 | builder | opus, by opus | PASS | try 4 | — | L-001, L-002, L-003, L-014, L-037 |
+| 2026-12-25 | H-1770 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1850 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1899 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1851 | builder | opus, by opus | FAIL | try 1 | spec-drift | L-001 |
+| 2026-12-25 | H-1851 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1465 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-25 | H-1465 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1492 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1842 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1898 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | FAIL | try 4 | traceability | L-037 |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | PASS | try 5 | — | L-037 |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1902 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1833 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1832 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1831 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1830 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1907 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1908 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1104 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | L-036 |
+| 2026-12-25 | H-1101 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | L-014, L-036 |
+| 2026-12-25 | H-1104 | builder | opus, by opus | FAIL | try 2 | docs | L-001, L-011, L-014 |
+| 2026-12-25 | H-1101 | builder | opus, by opus | FAIL | try 2 | docs | L-014 |
+| 2026-12-25 | H-1104 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1101 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1758 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1768 (steps 2, 3) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1920 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1844 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1853 | builder | sonnet, by opus | FAIL | try 1 | runtime, spec-drift | L-001, L-011, L-027 |
+| 2026-12-25 | H-1844 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1912 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1913 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1853 | builder | opus, by opus | FAIL | try 2 | runtime | L-027 |
+| 2026-12-25 | H-1911 | builder | opus, by opus | FAIL | try 1 | runtime, docs | L-027 |
+| 2026-12-25 | H-1853 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1911 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1915 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1916 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1917 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1768 (step 1, measurement; Accept not fully met) | builder | opus, by opus | PASS | try 1 | — | — |

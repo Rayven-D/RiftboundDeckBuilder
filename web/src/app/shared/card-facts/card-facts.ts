@@ -8,7 +8,7 @@ import type { PlayableCard } from '../../core/decks/types';
 import type { SymbolName } from '../card-text/symbol-art.types';
 import { runeSymbol, typeSymbol } from '../card-text/symbol-names';
 
-export type CardFactsInput = Pick<PlayableCard, 'category' | 'type' | 'isChampionUnit' | 'domains' | 'stats' | 'text'>;
+export type CardFactsInput = Pick<PlayableCard, 'category' | 'type' | 'isChampionUnit' | 'domains' | 'stats' | 'text' | 'effect'>;
 
 /** A piece of a line: plain text, or a value with its symbol (SPEC-022 SYM-021, SYM-022). */
 export interface FactPart {
@@ -18,12 +18,14 @@ export interface FactPart {
 }
 
 export interface CardFacts {
-  /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3`, in that order (OWN-014a). */
+  /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3` (a gear: `Might: +3`), in that order (OWN-014a, OWN-014b). */
   lines: string[];
   /** The same lines in pieces: the texts of a line's parts join to that line. */
   parts: FactPart[][];
-  /** The rules text, verbatim (OWN-014). */
+  /** The rules text, verbatim (OWN-014), without blank lines at its end (Hand Hammer has two). */
   text: string;
+  /** A gear's second text, verbatim (OWN-014b); '' when it has none. */
+  effect: string;
 }
 
 /** OWN-014a (2): `Domain: Fury, Calm`; null domains -> `Unknown`, `[]` -> `None` (OWN-060). */
@@ -62,6 +64,9 @@ export function cardFacts(c: CardFactsInput): CardFacts {
   const parts: FactPart[][] = [[{ text: 'Card Type: ' }, { text: cardTypeLabel(c), symbol: cardTypeSymbol(c) }], domainLine(c.domains)];
   const ep = energyPowerLine(c);
   if (ep.length) parts.push(ep);
-  if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
-  return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: c.text };
+  // OWN-014b: what a gear adds to its unit. Riot sends the same number in both fields.
+  const bonus = c.stats.mightBonus ?? null;
+  if (bonus !== null) parts.push([{ text: 'Might: ' }, { text: `+${bonus}`, symbol: 'might' }]);
+  else if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
+  return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: (c.text ?? '').trimEnd(), effect: c.effect ?? '' };
 }

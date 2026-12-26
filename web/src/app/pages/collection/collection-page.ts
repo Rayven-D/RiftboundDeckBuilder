@@ -56,6 +56,13 @@ import {
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
+import {
+  SET_CHECKLIST_TITLE_ID,
+  SetChecklistDialog,
+  SetChecklistDialogData,
+  SetChecklistResult,
+  setChecklistDialogConfig,
+} from '../../shared/set-checklist/set-checklist-dialog';
 import { FULL_SCREEN_DIALOG_PANEL, TALL_SHEET_PANEL } from '../../shared/app-dialog';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { preparedFromList } from '../../shared/import/add-list';
@@ -507,7 +514,7 @@ export class CollectionPage {
   protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
   protected readonly railRows = computed(() => {
     const v = this.view();
-    const rows = v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders) : [];
+    const rows = v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders, v.unresolved) : [];
     const total = this.placeTotalOf();
     if (!this.isDesktop()) return rows; // COLL-138 (b): below 64rem only the place header shows a total
     if (!total) return this.prices.pending() ? rows.map((r) => ({ ...r, total: '' })) : rows;
@@ -1254,6 +1261,31 @@ export class CollectionPage {
         updatedAt: new Date().toISOString(),
         query: { ...base, text, sort: storedSort(sort), filters },
         ...(stored?.savedViews ? { savedViews: stored.savedViews } : {}),
+        ...(stored?.checklistSet ? { checklistSet: stored.checklistSet } : {}),
+      });
+    } catch {
+      // memory is best effort; never overwrite an unreadable record
+    }
+  }
+
+  /** SEARCH-075: the Set checklist's set, kept with the view state, so signing out clears it (SYNC-091). */
+  private async loadChecklistSet(): Promise<string | null> {
+    try {
+      await this.saveChain;
+      const code: unknown = (await this.stores.viewState.load())?.checklistSet;
+      return typeof code === 'string' ? code : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async saveChecklistSet(code: string): Promise<void> {
+    try {
+      const stored = await this.stores.viewState.load();
+      await this.stores.viewState.save({
+        ...(stored ?? { schemaVersion: 2 as const, query: { tags: { ids: [], mode: 'any' as const } } }),
+        updatedAt: new Date().toISOString(),
+        checklistSet: code,
       });
     } catch {
       // memory is best effort; never overwrite an unreadable record
@@ -2180,6 +2212,7 @@ export class CollectionPage {
       // is already open (from the press); the ×, Escape, the scrim and Back return focus to the button.
       if (action === 'paste') return this.openImport();
       if (action === 'search') return void this.openAddSearch();
+      if (action === 'checklist') return void this.openSetChecklist();
       if (action === 'scan') return this.openScan();
       afterNextRender(() => refocusAfterDialog(this.addAnchor(variant) ?? this.fab()?.element()), { injector: this.injector });
     });
@@ -2235,6 +2268,53 @@ export class CollectionPage {
       ...addCardsDialogConfig(phone),
       data,
       ariaLabelledBy: COLLECTION_ADD_TITLE_ID,
+      restoreFocus: false,
+    });
+    ref.afterClosed().subscribe(async (result) => {
+      if (this.destroyed) return;
+      if (result === 'committed') await this.load(false);
+      if (this.destroyed) return;
+      refocus();
+    });
+  }
+
+  /**
+   * COLL-134 (h) / SPEC-014 SEARCH-082 (H-1101): the Set checklist, with the add search's gates, commit (SPEC-003 IMP-086)
+   * and focus return. A write that ends after it is closed lands by `importer.written`; a failed one is told here.
+   */
+  private async openSetChecklist(): Promise<void> {
+    if (this.guest() || this.destroyed) return;
+    if (this.testData()) return this.blockedImport(() => void this.openSetChecklist());
+    const [c, lastSet] = await Promise.all([this.cardData.loadSnapshotCatalog(), this.loadChecklistSet()]);
+    if (this.destroyed) return;
+    const refocus = (): void =>
+      void afterNextRender(
+        () => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element(), emptyButton: this.emptyAdd()?.nativeElement })),
+        { injector: this.injector },
+      );
+    if (c.status === 'error') {
+      this.snackBar.open(COMMIT_TEXT.catalogError, 'OK', noticeOptions('error'));
+      return refocus();
+    }
+    const catalog = c.catalog;
+    const phone = this.breakpoints.isMatched(SHEET_PHONE);
+    const data: SetChecklistDialogData = {
+      catalog,
+      phone,
+      lastSet,
+      rememberSet: (code) => void (this.saveChain = this.saveChain.then(() => this.saveChecklistSet(code))),
+      ownedCopies: (printingId) => {
+        const p = catalog.printings[printingId];
+        const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
+        return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
+      },
+      commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
+      failedAfterClose: (message) => void this.snackBar.open(message, 'OK', noticeOptions('error')),
+    };
+    const ref = this.dialog.open<SetChecklistDialog, SetChecklistDialogData, SetChecklistResult>(SetChecklistDialog, {
+      ...setChecklistDialogConfig(phone),
+      data,
+      ariaLabelledBy: SET_CHECKLIST_TITLE_ID,
       restoreFocus: false,
     });
     ref.afterClosed().subscribe(async (result) => {
