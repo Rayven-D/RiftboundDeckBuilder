@@ -21,6 +21,9 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
 - Playwright starts its own `ng serve --port 4310` (dev build) and stops it at the end (`reuseExistingServer: false`;
   sessions use 4200). If 4310 is busy (another worktree's run) Playwright refuses to start: wait, or run on
   another port with `E2E_PORT=4311 npm run e2e` (PowerShell: `$env:E2E_PORT=4311; npm run e2e`).
+- **Sharing one server (H-1742):** with `E2E_BASE_URL=http://localhost:4310` the tests use a server that already runs. Two runs may
+  then go side by side, each with its own `--output`, but only for the 13 files without timing (group A in
+  [[Proposal Splitting Browser Test Runs 2026-12-24]]) and on a PC with about 6 GB free. It saved 15 %; on GitHub nothing changes.
 - First build takes about 20 to 40 s; the five tests about 40 s. One worker, Chromium only, no retries.
 - Output: `web/test-results/` (trace of a failed test, open with `npx playwright show-trace <zip>`); git-ignored, as is `web/playwright-report/`.
 - Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`) and
