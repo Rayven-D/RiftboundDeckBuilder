@@ -389,7 +389,8 @@ test('FRND-093 (b), PRICE-145 (1440 and 390): the stand-in list arrives while a 
     .sort((x, y) => x.defaultPrintingId.localeCompare(y.defaultPrintingId))
     .slice(0, 23);
   const owner = await account('Fo', [...first.map((c) => ({ cardKey: c.cardKey, printingId: c.defaultPrintingId })), { cardKey: FURY, printingId: R01 }]);
-  const viewer = await account('Fv', []);
+  // One card, so the viewer's own Collection loads the card data: only then does the app ask for the list.
+  const viewer = await account('Fv', [{ cardKey: first[0].cardKey, printingId: first[0].defaultPrintingId }]);
   const since = new Date();
   await write(`users/${owner.uid}/friends/${viewer.uid}`, { username: viewer.username, since });
   await write(`users/${viewer.uid}/friends/${owner.uid}`, { username: owner.username, since });
@@ -408,6 +409,7 @@ test('FRND-093 (b), PRICE-145 (1440 and 390): the stand-in list arrives while a 
   // The app reads the list once and finds none. It asks again when that is over an hour ago (PRICE-145).
   const cached = () => page.evaluate((k) => localStorage.getItem(k), LIST_CACHE);
   await page.getByRole('link', { name: 'Collection' }).first().click();
+  await expect(page.locator('app-collection-tile')).toHaveCount(1);
   await expect.poll(cached, { message: 'the app read prices/standins' }).not.toBeNull();
   const none = JSON.parse((await cached())!) as { readAt: number; doc: unknown };
   expect(none.doc).toBeNull();
@@ -440,9 +442,13 @@ test('FRND-093 (b), PRICE-145 (1440 and 390): the stand-in list arrives while a 
       [held, holding] = [[], true];
       await page.setViewportSize(size);
       await page.evaluate(([k, v]) => localStorage.setItem(k, v), [LIST_CACHE, old]);
+      const started = await page.evaluate(() => Date.now());
       await page.goto('/privacy'); // starts the app with the old answer, on a page without cards
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.querySelector('.account-trigger')?.textContent ?? '')).toContain(viewer.username);
+      // Signed in again and synced since then, so Firestore's connection is up before a read on it is held. (The username
+      // alone says nothing: it shows from this browser's own log at the first frame.)
+      const syncedAt = () => page.evaluate(() => (JSON.parse(localStorage.getItem('rift.syncLog') ?? '{}') as { lastSyncAt?: number | null }).lastSyncAt ?? 0);
+      await expect.poll(syncedAt, { message: 'this start of the app has synced' }).toBeGreaterThanOrEqual(started);
       await spa(page, `/friends/${owner.uid}/collection`);
       await expect(all).toHaveCount(24);
       await expect.poll(() => held.length, { message: 'the read of the list is on its way' }).toBeGreaterThan(0);
