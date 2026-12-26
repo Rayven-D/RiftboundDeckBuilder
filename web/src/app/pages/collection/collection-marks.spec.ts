@@ -467,6 +467,26 @@ describe('CollectionPage: changing marks (H-1765, COLL-144)', () => {
     expect(price()).toContain('$1.10');
   });
 
+  it.each<[string, (t: Awaited<ReturnType<typeof markPage>>) => unknown, number]>([
+    ['Close', (t) => t.q('button[aria-label="Close"]')!.click(), 1],
+    ['the backdrop', () => document.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click(), 1],
+    ['Back', () => new Promise<void>((r) => (addEventListener('popstate', () => setTimeout(r, 0), { once: true }), history.back())), 1],
+    ['Escape', (t) => t.q('.foil-box')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), 0],
+  ])('COLL-139 (d): a typed Foil count whose box never lost focus, then %s: one save, or none for Escape', async (_, leave, saves) => {
+    const t = await markPage({ card: { quantity: 3, byPrinting: { [P]: 3 } }, providers: listed(P) });
+    await t.open(BASE);
+    const setMark = vi.spyOn(TestBed.inject(Copies), 'setMark');
+    const box = t.q<HTMLInputElement>('.foil-box')!;
+    box.value = '2';
+    box.dispatchEvent(new Event('input'));
+    await leave(t);
+    box.dispatchEvent(new FocusEvent('blur')); // the box leaves with the dialog: nothing is saved twice
+    await t.settle();
+    expect(t.q('.foil-box')).toBeNull();
+    expect(setMark).toHaveBeenCalledTimes(saves);
+    expect(await t.marks()).toEqual(saves ? { [P]: { f: 2 } } : undefined);
+  });
+
   it('COLL-139 (d), COLL-143 (d) / AC 106: a save that fails changes nothing: both rows show the stored numbers and a notice shows', async () => {
     const t = await markPage({ card: { quantity: 2, byPrinting: { [P]: 2 } }, providers: listed(P) });
     await t.open(BASE);

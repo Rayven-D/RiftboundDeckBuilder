@@ -605,7 +605,9 @@ export class CardDialog {
     if (!this.sheet.swallowClick()) this.close();
   }
 
+  /** Every way out ends here. A typed number is saved first; Escape has already dropped it. */
   private report(): void {
+    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false });
   }
 
@@ -642,7 +644,7 @@ export class CardDialog {
     this.setMark(mark, n);
   }
 
-  /** COLL-144 (e): typed numbers are committed before a press applies (a browser may not blur the box on a press). */
+  /** COLL-144 (e): typed numbers are committed before a press applies or the dialog closes (a browser may not blur the box). */
   private commitMarks(): void {
     for (const m of MARKS) this.commitMark(m);
   }
@@ -771,6 +773,7 @@ export class CardDialog {
   protected onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       e.preventDefault();
+      this.drafts.set({}); // COLL-139 (d): Escape discards
       this.close();
     } else if (this.data.stepping && (e.key === '[' || e.key === ']') && !isTyping(e.target)) {
       // COLL-136 (e): never while a text field of the dialog (the Tags field, COLL-128) has focus.
