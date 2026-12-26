@@ -1,6 +1,6 @@
 /**
  * H-1101 the Set checklist in a real browser at 390 and 1440 (SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082, ACs 29 to 34; SPEC-007
- * COLL-131, COLL-134 (h), AC 115; SPEC-003 IMP-086): the entry, a tap and −, the No. box, the list over two sets, the
+ * COLL-131, COLL-134 (h), AC 116; SPEC-003 IMP-086): the entry, a tap and −, the No. box, the list over two sets, the
  * write with its notice and Undo, the discard question, how many pictures load, sideways scroll and speed. Real card
  * data (`real-cards.ts`); the picture host is blocked (the requests are only counted) and no screenshot is saved.
  * Saving, failing and the stand-ins are unit tests (set-checklist-dialog.spec.ts).

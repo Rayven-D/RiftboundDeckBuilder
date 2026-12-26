@@ -28,6 +28,7 @@ import {
   marksDelta,
   takeMarks,
 } from './marks';
+import type { PrintingIds } from './printing-ids';
 import { hiddenSets, type SharingMaps } from './sharing';
 import type { PlaceRef, TradeDeltas, TradeLine, TradeReceiptSummary, TradeShortLine } from './trades';
 
@@ -270,6 +271,8 @@ export interface AcceptPlanInput {
   users: Record<string, TradeUserData>;
   /** Server time in ms. */
   now: number;
+  /** TRADE-094 (H-1770, H-1851): which ids are one printing, for the arrivals; absent or null = each id for itself. */
+  printingIds?: PrintingIds | null;
 }
 
 /** What the accept writes for one user (TRADE-095). Every value carries S already. */
@@ -657,13 +660,15 @@ export function capFromDecks(e: PlanWishLive, order: readonly string[], existing
  * this trade's removals, `after` = after the additions. Per card k: N = max(0, q after − q before) copies arrived,
  * attributed to the copy keys whose count rose (`u` first, then printing ids); specific entries take their own printing
  * (oldest first), then the Any entry takes the rest (a deck-linked Any entry skips excluded copy keys, WISH-072). An
- * entry at 0 becomes a tombstone. `stamp` is filled in later (S).
+ * entry at 0 becomes a tombstone. `stamp` is filled in later (S). With `ids` (H-1770, H-1851), copies and exclude tags
+ * under any id of a printing count for that printing (SPEC-001 CARD-088).
  */
 function arrivals(
   u: TradeUserData,
   w: Work,
   before: ReadonlyMap<string, PlanCard>,
   received: ReadonlySet<string>,
+  ids: PrintingIds | null,
 ): void {
   if (!u.wishlist) return;
   const byCard = new Map<string, [string, PlanWishLive][]>();
@@ -674,6 +679,15 @@ function arrivals(
     byCard.set(e.cardKey, list);
   }
   const excluded = new Set(u.excludedTargets);
+  const same = (k: string, c: string): string => (ids && c !== 'u' ? ids.sameAs(k, c) : c);
+  /** Another card has copies under this id after the trade, so a tag on it is that card's (COLL-020). */
+  const ownedByAnother = (k: string, id: string): boolean =>
+    [...new Set([...Object.keys(u.collection ?? {}), ...w.cards.keys()])].some((o) => o !== k && ownedCopies(cardNow(u, w, o)).has(id));
+  const isExcluded = (k: string, c: string): boolean => {
+    if (!excluded.size) return false;
+    if (c === 'u') return excluded.has(`u:${k}`);
+    return (ids?.tagIds(k, c, (id) => ownedByAnother(k, id)) ?? [c]).some((id) => excluded.has(`p:${id}`));
+  };
   const order = deckListOrder(u.decks);
   const existing = new Set(u.decks.filter((d) => d.live).map((d) => d.id));
   for (const [k, list] of byCard) {
@@ -706,9 +720,15 @@ function arrivals(
       }
     };
     for (const [id, e] of list.filter(([, x]) => !x.anyPrinting).sort(olderFirst)) {
-      const avail = arrived.get(e.printingId) ?? 0;
-      const t = Math.min(e.want, avail);
-      if (t > 0) arrived.set(e.printingId, avail - t);
+      let t = 0;
+      // Its own id first, then the printing's other ids.
+      const others = takeOrderNoCatalog(arrived.keys()).filter((c) => c !== e.printingId && same(k, c) === same(k, e.printingId));
+      for (const ck of [e.printingId, ...others]) {
+        const x = Math.min(arrived.get(ck) ?? 0, e.want - t);
+        if (x < 1) continue;
+        arrived.set(ck, arrived.get(ck)! - x);
+        t += x;
+      }
       settle(id, e, t);
     }
     const any = list.filter(([, x]) => x.anyPrinting).sort(olderFirst)[0];
@@ -719,7 +739,7 @@ function arrivals(
     for (const ck of takeOrderNoCatalog(arrived.keys())) {
       if (t >= anyEntry.want) break;
       const avail = arrived.get(ck) ?? 0;
-      if (avail < 1 || (linked && excluded.has(ck === 'u' ? `u:${k}` : `p:${ck}`))) continue;
+      if (avail < 1 || (linked && isExcluded(k, ck))) continue;
       const x = Math.min(avail, anyEntry.want - t);
       arrived.set(ck, avail - x);
       t += x;
@@ -804,7 +824,7 @@ export function planTradeAccept(input: AcceptPlanInput): AcceptPlan {
     for (const l of lines) give(users[receiver], works[receiver], l.cardKey, l.copyKey, l.count, takenMarks.get(lineKey(giver, l)));
   }
   for (const [, receiver, lines] of gives) {
-    if (lines.length) arrivals(users[receiver], works[receiver], before[receiver], new Set(lines.map((l) => l.cardKey)));
+    if (lines.length) arrivals(users[receiver], works[receiver], before[receiver], new Set(lines.map((l) => l.cardKey)), input.printingIds ?? null);
   }
 
   // TRADE-098: caps.

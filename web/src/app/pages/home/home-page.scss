@@ -142,6 +142,8 @@
 }
 
 .step {
+  --lift-edge: 1px; // H-1898
+
   display: grid;
   align-content: start;
   gap: var(--space-1);

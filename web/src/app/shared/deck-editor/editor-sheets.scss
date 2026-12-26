@@ -106,6 +106,32 @@
   padding: 10px;
 }
 
+.guide-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.stepper .guide-step[aria-disabled='true'] {
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: default;
+}
+
+.add-to[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 .qty {
   min-width: 2ch;
   font-variant-numeric: tabular-nums;

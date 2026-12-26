@@ -32,6 +32,8 @@ export interface CardFiltersSheetData {
   readonly count: (f: CardFilters, price?: PriceRange | null) => number;
   /** COLL-142 (H-1733): the applied price range; absent / null = no Price section. */
   readonly price?: PriceRange | null;
+  /** SEARCH-074 (g): a Sort section on top, and the title "Filter and sort"; absent = filters only. */
+  readonly sort?: { readonly options: readonly { readonly value: string; readonly label: string }[]; readonly value: string };
 }
 
 export interface CardFiltersSheetResult {
@@ -39,17 +41,21 @@ export interface CardFiltersSheetResult {
   readonly price: PriceRange | null;
   /** Clear all was pressed before Show: the host clears its own filters too. */
   readonly cleared: boolean;
+  /** The chosen sort; undefined = the sheet had none. */
+  readonly sort?: string;
 }
 
+export const FILTER_AND_SORT = 'Filter and sort';
 export const FILTERS_SHEET_TITLE_ID = 'filters-sheet-title';
 
-/** Opens the phone Filters sheet (H-698 shell). Resolves with the filters on Show, undefined on Close / Back / swipe. */
+/** Opens the phone Filters sheet (H-698 shell), or with `phone` false the same as a dialog (SEARCH-074 (g)). Resolves with the filters on Show, undefined on Close / Back / swipe. */
 export function openFiltersSheet(
   dialog: MatDialog,
   data: CardFiltersSheetData,
+  phone = true,
 ): MatDialogRef<CardFiltersSheet, CardFiltersSheetResult> {
   return dialog.open<CardFiltersSheet, CardFiltersSheetData, CardFiltersSheetResult>(CardFiltersSheet, {
-    ...cardDialogConfig(true, { width: '100vw', maxHeight: '100dvh' }),
+    ...cardDialogConfig(phone, phone ? { width: '100vw', maxHeight: '100dvh' } : { width: 'min(32rem, calc(100vw - 2 * var(--content-gutter)))', maxHeight: 'min(90svh, 48rem)' }),
     data,
     ariaLabelledBy: FILTERS_SHEET_TITLE_ID,
     autoFocus: `#${FILTERS_SHEET_TITLE_ID}`,
@@ -76,6 +82,8 @@ export class CardFiltersSheet {
   protected readonly sheet = new CardSheet(this.ref, () => this.ref.close(this.result ?? undefined));
   private result: CardFiltersSheetResult | null = null;
   protected readonly pendingPrice = signal<PriceRange | null>(this.data.price ?? null);
+  protected readonly pendingSort = signal(this.data.sort?.value);
+  protected readonly title = this.data.sort ? FILTER_AND_SORT : 'Filters';
   private cleared = false;
 
   protected readonly titleId = FILTERS_SHEET_TITLE_ID;
@@ -86,6 +94,8 @@ export class CardFiltersSheet {
   protected readonly buttons = searchButtons(this.data.groups);
   protected readonly main = this.buttons.filter((b) => b.id !== 'more');
   protected readonly more = this.buttons.find((b) => b.id === 'more') ?? null;
+  /** SEARCH-074 (g): the guide's sheet shows "Include rules text" itself when More would hold nothing else (H-1832). */
+  protected readonly rulesOnly = !!this.data.sort && !!this.more?.sections.every((s) => s.kind === 'rules');
   protected readonly moreOpen = signal(false);
   protected readonly kwFilter = signal('');
   protected readonly matches = computed(() => this.data.count(this.pending(), this.pendingPrice()));
@@ -165,7 +175,7 @@ export class CardFiltersSheet {
 
   protected show(): void {
     if (this.matches() === 0) return; // aria-disabled: focusable, does nothing
-    this.result = { filters: this.pending(), price: this.pendingPrice(), cleared: this.cleared };
+    this.result = { filters: this.pending(), price: this.pendingPrice(), cleared: this.cleared, sort: this.pendingSort() };
     this.sheet.dismiss();
   }
 

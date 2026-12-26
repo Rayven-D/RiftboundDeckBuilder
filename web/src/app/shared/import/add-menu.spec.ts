@@ -189,7 +189,7 @@ describe('H-1106 Add menu (SPEC-007 COLL-131 to COLL-134)', () => {
     expect(pickFile).not.toHaveBeenCalled();
   });
 
-  it('COLL-134 (a), (c), (h) / AC 78, AC 80, AC 115: Paste, Search for a card and Set checklist close the menu with their action', async () => {
+  it('COLL-134 (a), (c), (h) / AC 78, AC 80, AC 116: Paste, Search for a card and Set checklist close the menu with their action', async () => {
     let o = await open('fab');
     items()[0].click();
     TestBed.tick();

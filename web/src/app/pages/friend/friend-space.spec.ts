@@ -273,6 +273,25 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(found[0]).toContain(nameOf(kA));
   });
 
+  it('SPEC-007 AC 115 / COLL-112 (H-1465): copies of a card your card data doesn’t have are in no place’s count, so the places add up to Master', async () => {
+    const fresh = 'not in the catalog';
+    const reply = () => ({
+      ok: true as const,
+      view: zoe((input) => {
+        input.collection.cards[fresh] = { quantity: 6, byPrinting: { 'NEW-001': 6 } };
+        input.folders = {
+          folders: [{ id: 'f_main01', name: 'Main binder', icon: 'binder', createdAt: ASOF }],
+          placements: { f_main01: { [fresh]: { 'NEW-001': 3 }, [kC]: { [pC]: 1 } } },
+        };
+        input.decks[0].main.push({ cardKey: fresh, name: 'New Card', qty: 2 });
+        input.decks[0].copies![fresh] = { 'NEW-001': 2 };
+      }),
+    });
+    const h = await setup('/friends/uB/collection', { reply });
+    const rows = Array.from(el(h).querySelectorAll('app-place-row')).map((r) => [txt(r.querySelector('.row-name')), txt(r.querySelector('.row-count'))]);
+    expect(rows).toEqual([['Master collection', '6'], ['Card Inbox', '1'], ['In decks', '4'], ['Main binder', '1']]);
+  });
+
   it('H-902 the place rail links stay in the friend space; a click changes the address (a history entry), Master collection returns', async () => {
     const h = await setup('/friends/uB/collection');
     const links = Array.from(el(h).querySelectorAll('a.place-link')) as HTMLAnchorElement[];

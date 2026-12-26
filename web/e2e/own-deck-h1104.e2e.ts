@@ -225,6 +225,22 @@ for (const width of [390, 320]) {
   });
 }
 
+for (const width of [390, 1440]) {
+  test(`OWN-174 (b) (${width}): the icons in the Missing area's buttons are level with their text`, async ({ page }) => {
+    await open(page, { width, height: 844 });
+    for (const button of [own(page), page.locator('app-deck-missing .copy-main')]) {
+      await button.scrollIntoViewIfNeeded();
+      const [icon, label] = await button.evaluate((b) =>
+        ['app-icon', '.mdc-button__label'].map((sel) => {
+          const r = b.querySelector(sel)!.getBoundingClientRect();
+          return r.top + r.height / 2;
+        }),
+      );
+      expect(Math.abs(icon - label)).toBeLessThanOrEqual(1.5);
+    }
+  });
+}
+
 test('OWN-176 (e) AC 103 (390): a swipe down on the handle closes, writes nothing and returns focus to the button', async ({ page }) => {
   await open(page, { width: 390, height: 844 });
   const before = await stored(page);

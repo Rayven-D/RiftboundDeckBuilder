@@ -14,6 +14,7 @@ import { CARD_SYMBOLS, RIOT_SYMBOLS } from '../card-text/card-symbols';
 import { TEST_ART, TEST_SYMBOLS } from '../card-text/card-text-fixtures';
 import { CardDialog, type CardDialogData } from '../collection/card-dialog';
 import type { CardDetail } from '../collection/collection-view';
+import { KEYWORD_INDEX } from '../collection/keyword-list';
 import { DeckCardContent } from '../deck-detail/deck-card-content';
 import { detailDeck, detailView } from '../deck-detail/detail-fixtures';
 import { EditorCardDialog, type EditorCardData } from '../deck-editor/editor-sheets';
@@ -272,6 +273,16 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     for (const r of results) expect(r).toEqual(BODY_LINES);
   });
 
+  it('OWN-014b / AC 90a (H-1799): every card dialog shows a gear\'s Might as "+3" and its second text as its own line under the rules text, keywords as tags', () => {
+    const gear = factsCard({ category: 'gear', stats: { might: 3, mightBonus: 3 }, text: 'Attach this.', effect: '[Tank] (I must be assigned combat damage first.)' });
+    for (const render of renderers) {
+      const el = render(gear);
+      expect(factLines(el).slice(-3), render.name).toEqual(['Might: +3', 'Attach this.', 'Tank (I must be assigned combat damage first.)']);
+      expect(el.querySelectorAll('app-card-facts .rules')[1].querySelector('app-keyword-tag'), render.name).not.toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('SPEC-007 COLL-143 (a) / AC 105 (H-1765): the deck view, deck editor and Wishlist details have no Foil copies or Promo copies row, for a printing on the promo list', () => {
     const doc = { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: ['OGN-001', 'OGN-012'] };
     localStorage.setItem('riftPrices.standins', JSON.stringify({ readAt: Date.now(), doc }));
@@ -288,14 +299,15 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     }
   });
 
-  it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (Deck detail, deck editor) shows no Keywords section', () => {
+  it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (the deck editor) shows no Keywords section', async () => {
     const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
-    for (const render of [renderDeckView, renderEditor]) {
-      const el = render(tank);
-      expect(factLines(el)).toContain('Tank (I must be assigned combat damage first.)'); // SYM-040: a tag, no brackets
-      expect(el.querySelector('app-keyword-list')).toBeNull();
-      expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
-      TestBed.resetTestingModule();
-    }
+    const el = renderEditor(tank);
+    expect(factLines(el)).toContain('Tank (I must be assigned combat damage first.)'); // SYM-040: a tag, no brackets
+    // Checked with the keyword index loaded: before that no host shows the section (H-1492).
+    const index = TestBed.inject(KEYWORD_INDEX);
+    await vi.waitFor(() => expect(index().entries.length).toBeGreaterThan(0));
+    TestBed.tick();
+    expect(el.querySelector('app-keyword-list')).toBeNull();
+    expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
   });
 });

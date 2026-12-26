@@ -1,6 +1,7 @@
 // SPEC-001 CARD-081 to CARD-083, CARD-088, CARD-090 and SPEC-021 PRICE-140, PRICE-141, PRICE-144, PRICE-146 (H-1763, ADR-0017),
 // with the special sets, corrections and promo flag of CARD-084, CARD-093 and CARD-094 (H-1769): the next stand-in list
 // from the fetched TCGplayer products, the card snapshot and the stored list. Pure: no Firebase, no I/O. Riot adding a printing never changes an entry here; the app works that out (CARD-087).
+import { parseCollector } from '../../shared/printing-ids';
 import { STAND_IN_SCHEMA_VERSION, type StandInDoc, type StandInEntry } from '../../shared/stand-ins';
 import {
   marketPrices,
@@ -59,27 +60,6 @@ export interface StandInStats {
   leftOut: { pair: number; noSet: number; name: number; serial: number };
   /** Riot printings in `promo`. */
   promo: number;
-}
-
-export interface CollectorCode {
-  key: string;
-  suffix: string | null;
-  /** The number after the slash of form b (`n/TOTAL`), else null. */
-  total: number | null;
-}
-
-/** CARD-037 forms a, b, c and e; null for anything else (form d). Must agree with services/src/domain/collector.ts. */
-export function parseCollector(raw: string): CollectorCode | null {
-  const s = raw.normalize('NFKC').trim().replace(/^#/, '').toUpperCase();
-  let m = /^([A-Z]+[0-9]*)\/([0-9]+)([A-Z*]*)$/.exec(s);
-  if (m) return { key: `${m[1]}/${Number(m[2])}`, suffix: m[3] || null, total: null };
-  m = /^([0-9]+)([A-Z*]*)\/([0-9]+)$/.exec(s);
-  if (m) return { key: `${Number(m[1])}`, suffix: m[2] || null, total: Number(m[3]) };
-  m = /^([0-9]+)([A-Z*]*)$/.exec(s);
-  if (m) return { key: `${Number(m[1])}`, suffix: m[2] || null, total: null };
-  m = /^([A-Z]+)([0-9]+)([A-Z*]*)$/.exec(s);
-  if (m) return { key: `${m[1]}${Number(m[2])}`, suffix: m[3] || null, total: null };
-  return null;
 }
 
 /** CARD-082 "written as Riot writes ids": leading block letters in upper case, a suffix in lower case (`R01a`, `276a/298`). */

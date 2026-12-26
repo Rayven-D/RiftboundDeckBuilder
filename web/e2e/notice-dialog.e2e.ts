@@ -286,7 +286,7 @@ test.describe('phones (touch)', () => {
     const seen = await watchNotice(notice);
     await notice.getByRole('button', { name: 'OK' }).tap();
     await expect(notice).toHaveCount(0);
-    expect((await seen()).animations).toEqual([expect.stringMatching(/^(notice-out|_mat-snack-bar-exit)$/)]);
+    expect((await seen()).animations).toEqual(['notice-out']);
   });
 
   test('SYNC-162 (c) / AC 146, AC 148 / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {

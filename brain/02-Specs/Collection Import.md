@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-003
-version: 0.44
+version: 0.45
 status: review
 depends_on: [SPEC-001, SPEC-010, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.12.0, SPEC-010 0.48.0, SPEC-015 0.13, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.2, SPEC-010 0.49.1, SPEC-015 0.15, SPEC-021 0.4.2"
 related: ["[[Deck Import]]", "[[My Collection]]", "[[Card Search and Filters]]", "[[Wishlist]]", "[[Your Decks Ownership View]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]"]
 research: ["[[Collection Import Formats]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]"]
 as_of: 2026-12-11
@@ -939,10 +939,9 @@ Card names below come from the 2026-11 RC Europe decklists in `01-Research/Deckl
 - **Open (H-1101), for RJ, *default, proposed*: the set checklist's save (IMP-086).** RJ's words give only that it adds and never lowers. That it saves as Search for a card does (no review step, the fill step, one Undo, copies unmarked) is not his words.
 
 ## Changelog
-- (H-1101, 2026-12-25; behaviour change; RJ, relayed, "your picks on both" for only adding; the rest *default, proposed*): the set checklist's list commits as Search for a card's, new IMP-086 and AC 90.
-- (H-1104, 2026-12-25; behaviour change; RJ 2026-12-25 for only the missing copies, "your picks on both", for this deck getting them, "A", and for "Printing not specified", "3)a"; everything else *default, proposed*): "I own this deck", new IMP-085 (the added copies have no printing) and ACs 86 to 89; Open question H-1104. The fill exception is SPEC-015 COPY-067 (l).
+- 0.45 (H-1101, 2026-12-25; behaviour change; RJ, relayed, "your picks on both" for only adding; the rest *default, proposed*): the set checklist's list commits as Search for a card's, new IMP-086 and AC 90.
+- 0.45 (H-1104, 2026-12-25; behaviour change; RJ 2026-12-25 for only the missing copies, "your picks on both", for this deck getting them, "A", and for "Printing not specified", "3)a"; everything else *default, proposed*): "I own this deck", new IMP-085 (the added copies have no printing) and ACs 86 to 89; Open question H-1104. The fill exception is SPEC-015 COPY-067 (l).
 - 0.44 (H-1759, 2026-12-25; RJ, relayed, verbatim: "pick the first of each besides the folliwng"): IMP-073's wishlist sentence reads `<e> cards removed from your wishlist: you have them now.` (the option RJ picked, not his own words; the singular "1 card removed from your wishlist: you have it now." is *default, proposed*); Open question v0.43 (H-1464) closed. Also *default, proposed*: IMP-084 (d) writes after the code the mark a review row's chip doesn't say, as SCAN-175 (c). Text catch-up: IMP-083 (m) and IMP-084 (c) no longer say the scan's promo control is still to come. Builder: H-1759; (d)'s word after the code.
 - 0.43 (H-1464, 2026-12-25; text only; RJ, chat, 2026-12-13, "Bugs + all copy as proposed", [[Copy Review]] W7): IMP-073's wishlist sentence reads `<e> cards removed: you have them now.`; the singular "1 card removed: you have it now." is *default, proposed*; Open question v0.43 (H-1464). Builder: H-1464.
-- 0.42 (H-1764, 2026-12-24; describes the build after code review; *default, proposed*): IMP-049 Replace keeps the ids the user already holds for the same printing; the IMP-055 round-trip guarantee is stated for Replace over the exported collection; AC 85.
 
 History: [[Collection Import changelog]]

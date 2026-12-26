@@ -370,7 +370,7 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(await stores.decks.list()).toEqual([]);
   });
 
-  it('SPEC-007 COLL-134 (h) / AC 115 (H-1101) Set checklist with test data asks to remove it first; Cancel opens nothing; Remove test data goes on to the checklist, which says that this test has no card data', async () => {
+  it('SPEC-007 COLL-134 (h) / AC 116 (H-1101) Set checklist with test data asks to remove it first; Cancel opens nothing; Remove test data goes on to the checklist, which says that this test has no card data', async () => {
     const h = await setup({ preload: 'small' });
     const choose = async () => {
       page(h).querySelector<HTMLButtonElement>('app-page-fab button')!.click();
