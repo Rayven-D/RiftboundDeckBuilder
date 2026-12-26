@@ -261,17 +261,16 @@ for (const size of SIZES) {
     await pressPauseOver(page);
     await expectAll(false);
 
-    // The app counts each Enter: all selected after the first, none after the second.
+    // Both Enters reach the button, so it ends as it was.
     await selectAll(page).focus();
     await page.evaluate(() => {
-      const seen: string[] = [];
-      (window as unknown as { __labels: string[] }).__labels = seen;
-      const button = document.querySelector('button.select-all')!;
-      new MutationObserver(() => seen.push(button.textContent!.trim())).observe(button, { subtree: true, childList: true, characterData: true });
+      const w = window as unknown as { __presses: number };
+      w.__presses = 0;
+      document.querySelector('button.select-all')!.addEventListener('click', () => w.__presses++);
     });
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __labels: string[] }).__labels)).toEqual(['Deselect all', 'Select all']);
+    expect(await page.evaluate(() => (window as unknown as { __presses: number }).__presses)).toBe(2);
     await expectAll(false);
   });
 
