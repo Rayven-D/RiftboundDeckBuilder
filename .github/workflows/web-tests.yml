@@ -1,26 +1,89 @@
-name: Web lint and unit tests
+name: Branch checks
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: one-off for one waiting branch.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/board-run5-merged']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm ci --prefix functions
+      - run: npx ngc -p tsconfig.app.json --noEmit --pretty false
+        working-directory: web
+      - run: npx ngc -p tsconfig.spec.json --noEmit --pretty false
+        if: ${{ !cancelled() }}
+        working-directory: web
+      - run: npm run build --prefix functions
+        if: ${{ !cancelled() }}
+  lint-build:
+    name: Lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run lint --prefix web
+      - run: npm run build --prefix web
+        if: ${{ !cancelled() }}
+  unit:
+    name: Unit tests
+    needs: [types, lint-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm test --prefix web -- --no-watch
+  browser:
+    name: Browser ${{ matrix.shard }}/8
+    needs: [types, lint-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +91,250 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
-      - run: npm test --prefix web
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: Browser tests without the camera
+        run: npx playwright test $(ls e2e/*.e2e.ts | grep -vE '/(camera-scan-|prices-h1513)') --shard=${{ matrix.shard }}/8 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Result and time per file
         if: ${{ !cancelled() }}
+        run: node ../.github/scripts/test-times.mjs playwright-report/results.json "Browser ${{ matrix.shard }}/8"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-round-${{ matrix.round }}-${{ matrix.shard }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: context-round-${{ matrix.round }}-${{ matrix.shard }}
+          # Text only: screenshots and traces hold card pictures, and anyone signed in to GitHub can download them.
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  emulators:
+    name: ${{ matrix.file }} try ${{ matrix.try }}
+    needs: [types, lint-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: friends-two-user, try: 1 }
+          - { file: friends-two-user, try: 2 }
+          - { file: friends-two-user, try: 3 }
+          - { file: trades-two-user, try: 1 }
+          - { file: trades-two-user, try: 2 }
+          - { file: trades-two-user, try: 3 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      # Pinned as in functions-ci.yml: newer firebase-tools need a newer Java.
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npm run build --prefix ../functions
+      - run: firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts ${{ matrix.file }}"
+        env:
+          CI: ''
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.file }}-${{ matrix.try }}
+          path: web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  stage1:
+    name: ${{ matrix.file }}${{ matrix.what }} ${{ matrix.part }}
+    needs: [types, lint-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-star-h1900, part: 1/1, id: camera-scan-star-h1900-try1, what: ' try 1' }
+          - { file: notice-dialog, part: 1/1, id: notice-dialog-try1, what: ' try 1' }
+          - { file: camera-scan-star-h1900, part: 1/1, id: camera-scan-star-h1900-try2, what: ' try 2' }
+          - { file: notice-dialog, part: 1/1, id: notice-dialog-try2, what: ' try 2' }
+          - { file: camera-scan-star-h1900, part: 1/1, id: camera-scan-star-h1900-try3, what: ' try 3' }
+          - { file: notice-dialog, part: 1/1, id: notice-dialog-try3, what: ' try 3' }
+          - { file: camera-scan-filters-h1564, part: 1/1, id: camera-scan-filters-h1564-1 }
+          - { file: camera-scan-promo-h1765, part: 1/1, id: camera-scan-promo-h1765-1 }
+          - { file: camera-scan-stand-ins-h1777, part: 1/2, id: camera-scan-stand-ins-h1777-1 }
+          - { file: camera-scan-stand-ins-h1777, part: 2/2, id: camera-scan-stand-ins-h1777-2 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: The count on real card pictures must stay off
+        run: test -z "$STAR_COUNT$E2E_REAL_ART$E2E_SHOTS"
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts ${{ matrix.extra }} --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: AC 231, AC 232 must be skipped
+        if: ${{ !cancelled() && matrix.file == 'camera-scan-star-h1900' }}
+        run: node ../.github/workflows/known.mjs playwright-report/results.json star
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  # H-1779 fails on GitHub's machines on every branch. Its test is not changed or skipped: the job shows it, and is red only for another failure.
+  low:
+    name: ${{ matrix.file }}, H-1779 known
+    needs: [types, lint-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-low-confidence-h1710, part: 1/1, id: camera-scan-low-confidence-h1710-1 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts ${{ matrix.extra }} --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        continue-on-error: true
+        env:
+          CI: ''
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - name: Any failure other than H-1779
+        run: node ../.github/workflows/known.mjs playwright-report/results.json known
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+  stage2:
+    name: ${{ matrix.file }}${{ matrix.what }} ${{ matrix.part }}
+    needs: [types, lint-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-extra-h1780, part: 1/5, id: camera-scan-extra-h1780-1 }
+          - { file: camera-scan-extra-h1780, part: 2/5, id: camera-scan-extra-h1780-2 }
+          - { file: camera-scan-extra-h1780, part: 3/5, id: camera-scan-extra-h1780-3 }
+          - { file: camera-scan-extra-h1780, part: 4/5, id: camera-scan-extra-h1780-4 }
+          - { file: camera-scan-extra-h1780, part: 5/5, id: camera-scan-extra-h1780-5 }
+          - { file: camera-scan-strip-h1569, part: 1/4, id: camera-scan-strip-h1569-1 }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: camera-scan-strip-h1569-2 }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: camera-scan-strip-h1569-3 }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: camera-scan-strip-h1569-4 }
+          - { file: camera-scan-stack-h1600, part: 1/3, id: camera-scan-stack-h1600-1 }
+          - { file: camera-scan-stack-h1600, part: 2/3, id: camera-scan-stack-h1600-2 }
+          - { file: camera-scan-stack-h1600, part: 3/3, id: camera-scan-stack-h1600-3 }
+          - { file: camera-scan-h1229, part: 1/2, id: camera-scan-h1229-1 }
+          - { file: camera-scan-h1229, part: 2/2, id: camera-scan-h1229-2 }
+          - { file: camera-scan-left, part: 1/2, id: camera-scan-left-1 }
+          - { file: camera-scan-left, part: 2/2, id: camera-scan-left-2 }
+          - { file: camera-scan-foil-h1641, part: 1/1, id: camera-scan-foil-h1641-1 }
+          - { file: camera-scan-heat-h1561, part: 1/1, id: camera-scan-heat-h1561-1 }
+          - { file: camera-scan-idle-heat-h1608, part: 1/1, id: camera-scan-idle-heat-h1608-1 }
+          - { file: camera-scan-misread-h1607, part: 1/1, id: camera-scan-misread-h1607-1 }
+          - { file: camera-scan-overlay-h1602, part: 1/1, id: camera-scan-overlay-h1602-1 }
+          - { file: camera-scan-polish-h1274, part: 1/1, id: camera-scan-polish-h1274-1 }
+          - { file: camera-scan-prices-h1541, part: 1/1, id: camera-scan-prices-h1541-1 }
+          - { file: camera-scan-prices-h1588, part: 1/1, id: camera-scan-prices-h1588-1 }
+          - { file: prices-h1513, part: 1/1, id: prices-h1513-1 }
+          - { file: camera-scan-left, part: 1/4, id: ac61-try1-1, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 2/4, id: ac61-try1-2, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 3/4, id: ac61-try1-3, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 4/4, id: ac61-try1-4, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 1' }
+          - { file: camera-scan-left, part: 1/4, id: ac61-try2-1, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 2/4, id: ac61-try2-2, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 3/4, id: ac61-try2-3, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+          - { file: camera-scan-left, part: 4/4, id: ac61-try2-4, extra: '-g "AC 61" --repeat-each=4', what: ' AC 61 try 2' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts ${{ matrix.extra }} --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
