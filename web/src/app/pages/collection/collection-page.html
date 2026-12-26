@@ -412,8 +412,8 @@
       } @else {
         <app-empty-state [heading]="noCopiesHere" />
       }
-    } @else if (results().length === 0 && place().kind !== 'master' && (filtering() || excludedOnly() || query().trim())) {
-      <!-- COPY-017: no match inside a place. -->
+    } @else if (results().length === 0 && place().kind !== 'master' && (noMatchFiltered() || excludedOnly())) {
+      <!-- COPY-017: no match inside a place, with a filter; with only text it's the last case below (H-2130). -->
       <app-empty-state [heading]="'No cards in ' + placeName() + ' match these filters.'">
         <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
         <button type="button" class="button button--text" (click)="selectPlace(master)">Search Master collection</button>
@@ -423,9 +423,12 @@
       <app-empty-state [heading]="noMatchFilters">
         <button type="button" class="button button--outlined" (click)="clearFilters()">Clear all</button>
       </app-empty-state>
-    } @else if (results().length === 0 && unresolved().length === 0 && query().trim()) {
+    } @else if (results().length === 0 && (place().kind !== 'master' || unresolved().length === 0) && query().trim()) {
       <app-empty-state [heading]="'No cards match “' + query().trim() + '”.'">
         <button type="button" class="button" (click)="clearSearch()">Clear search</button>
+        @if (place().kind !== 'master') {
+          <button type="button" class="button button--text" (click)="selectPlace(master)">Search Master collection</button>
+        }
       </app-empty-state>
     }
     <app-tile-rows

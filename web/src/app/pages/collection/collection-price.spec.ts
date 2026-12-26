@@ -24,6 +24,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { SyncService } from '../../core/sync/sync.service';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { ION_CATALOG, JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { noMatchState, pressNoMatch } from '../../shared/search/testing/no-match';
 import type { StoredCollection } from '../../shared/storage/records';
 
 const RUSH = 'lightning rush';
@@ -368,6 +369,37 @@ describe('CollectionPage price sorts (H-1733, COLL-141)', () => {
     q('mat-dialog-container [aria-label="Next card"]').click();
     await settle(h);
     expect(q('mat-dialog-container').textContent).toContain('OGN-012a');
+  });
+});
+
+describe('CollectionPage: a search that matches nothing in a place (SEARCH-052, COPY-017, H-2130)', () => {
+  it.each([
+    ['Card Inbox', 'none'],
+    ['a folder', MAIN_BINDER],
+    ['In decks', 'decks'],
+  ])('H-2130 SEARCH-052 (b): in %s only text reads "No cards match …" with Clear search, which brings the cards back; a filter as well keeps Clear all', async (_, place) => {
+    const h = await setup(`/collection?in=${place}&q=zzzz&rules=1`, { places: true });
+    expect(noMatchState(el(h))).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search', 'Search Master collection'] });
+    pressNoMatch(el(h), 'Clear search');
+    await settle(h);
+    expect(order(h).length).toBeGreaterThan(0);
+    expect(el(h).querySelector('app-empty-state')).toBeNull();
+    expect(url()).toContain(`in=${place}`);
+    expect(url()).not.toContain('q=');
+
+    TestBed.resetTestingModule();
+    const filtered = await setup(`/collection?in=${place}&q=zzzz&priceMin=1`, { places: true });
+    const state = noMatchState(el(filtered));
+    expect(state.heading).toMatch(/^No cards in .+ match these filters\.$/);
+    expect(state.buttons).toEqual(['Clear all', 'Search Master collection']);
+  });
+
+  it('H-2130 SEARCH-052: Search Master collection beside Clear search looks for the same text in every place', async () => {
+    const h = await setup('/collection?in=none&q=lightning', { places: true, stored: { ...collection(), cards: { [RUSH]: { quantity: 1, byPrinting: { 'OGN-030': 1 } }, [TOKEN]: { quantity: 4, byPrinting: { 'UNL-T01': 4 } } } } });
+    expect(noMatchState(el(h)).heading).toBe('No cards match “lightning”.');
+    pressNoMatch(el(h), 'Search Master collection');
+    await settle(h);
+    expect(order(h)).toEqual([RUSH_T]);
   });
 });
 

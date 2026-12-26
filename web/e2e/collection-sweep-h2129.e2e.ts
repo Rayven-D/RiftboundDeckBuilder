@@ -40,3 +40,20 @@ for (const size of [DESKTOP, PHONE])
     await expect(page).toHaveURL(/\/collection\?q=wielder$/);
     await expect(tile(page)).toBeVisible();
   });
+
+for (const [name, place] of [
+  ['a folder', BINDER],
+  ['Card Inbox', 'none'],
+] as const)
+  test(`SEARCH-052 (b), COPY-017 / H-2130 (390): in ${name} a text that matches nothing says so, and Clear search brings the cards back`, async ({ page }) => {
+    await openBinder(page, seed, PHONE, `/collection?in=${place}`);
+    const shown = await page.locator('#count-line').innerText();
+    await page.getByRole('searchbox').first().fill('zzzz');
+    const empty = page.locator('app-empty-state');
+    await expect(empty.locator('h2')).toHaveText('No cards match “zzzz”.');
+    await expect(empty.getByRole('button')).toHaveText(['Clear search', 'Search Master collection']);
+    await empty.getByRole('button', { name: 'Clear search' }).click();
+    await expect(empty).toHaveCount(0);
+    await expect(page.locator('app-collection-tile').first()).toBeVisible();
+    await expect(page.locator('#count-line')).toHaveText(shown, { useInnerText: true });
+  });
