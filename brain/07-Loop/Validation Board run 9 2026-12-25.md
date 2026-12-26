@@ -67,3 +67,12 @@ Notes (not failures):
 
 - KW-056 still says a card whose `text` is `null` has no keywords. With an `effect` that would not hold; no card in the data has a `null` text. The first pass named KW-053 and missed KW-056.
 - Spec versions, pins, changelog lines and the Spec Index are not yet bumped; that is planned for the last merge of dev.
+
+## Pictures and measurements (builder, 2026-12-25)
+
+Taken on the PC; the pictures with real cards stay out of the repo.
+
+- **Gear (H-1799), 1440 and 390 px:** Doran's Shield `Might: +1` and Tank right under Equip, Tank also in Keywords; B.F. Sword `Might: +3`, no second text and no empty line; Hand Hammer `Might: +1` and its second text. No extra label.
+- **Move dialog, 390 px:** "Generated Binder" is whole, 113 of 113 px, where From is plain text. The From list is measured by `move-names-h1942.e2e.ts`.
+- **Collection place name (H-1842), folder with four tools (196 px, gap 12 px), normal text:** row 278 px at 320, so 70 px is left and 22 px of it for the words; 110 px left at 360, 140 px at 390. The tools go under the name only at 320. At 200 % they go under it at all three widths, for Master collection too, and the name is whole.
+- **Still cut or broken:** H-1943 (200 % text), H-1944 (normal text). On the Wishlist "Search" is cut in its field at 320 and 360 px with 200 % text.
