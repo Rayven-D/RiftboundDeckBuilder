@@ -135,6 +135,7 @@ export const noticeSettled = (page: Page): Promise<void> => page.waitForTimeout(
  * H-1241: a forced click on the notice's button while it was still coming in (or being replaced) failed with "Element
  * is not visible". A plain click waits until the button is visible and stable; if the notice is swapped or closes in
  * between, the whole step is tried again until no notice is left.
+ * SYNC-162 (i): then it waits until a press where the button was (the theme button on phones) is a new press.
  */
 export async function dismissNotice(page: Page): Promise<boolean> {
   const notice = page.locator('mat-snack-bar-container');
@@ -146,6 +147,7 @@ export async function dismissNotice(page: Page): Promise<boolean> {
     }
     await expect(notice).toHaveCount(0, { timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
+  if (shown) await pressPauseOver(page);
   return shown;
 }
 
