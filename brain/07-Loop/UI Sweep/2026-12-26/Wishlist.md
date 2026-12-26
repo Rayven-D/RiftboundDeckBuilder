@@ -80,8 +80,10 @@ What was sent to the orchestrator. Which ones are fixed before 0.0.10 and which 
 | H-2157 | W6 | 6, with 7 and 8: three texts where the spec is behind |
 | H-2158 | W7 | 9, long deck name in Needed for |
 
-Row for the board (the bookkeeper files it):
+Rows for the board (the bookkeeper files them; H-2157 only after the Home area):
 
 | ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
 |---|---|---|---|---|---|---|---|---|---|
 | H-2157 | P3 | spec-writer | todo |  | ui-sweep 2026-12-26 | Three Wishlist texts and one page layout are right in the app and old in the spec. Default, proposed: correct the specs, no code. WISH-027: the spoken status is "<name>: <n>." WISH-033 (a): "Banned" without a date, "Banned from <month day>" without a year, as Deck Legality says since C33. WISH-061: "needs <m>". LOG-071: What's new is left-aligned (only after the Home area has looked at it) | The four lines say what the app shows; no test changes | 0 | [[07-Loop/UI Sweep/2026-12-26/Wishlist]] |
+| H-2153 | P3 | builder | todo |  | ui-sweep 2026-12-26 | Wishlist, Add cards, at 390 with 200 % text: three columns stay and 41 of the first 60 card names are cut in the middle of a letter (12 of 60 at 150 %). Default, proposed: two columns at large text, and long words break. Build it together with H-2136 (large text on Collection's tiles) | At 390 with 150 % and 200 % text no name in Add cards is cut in the middle of a letter, and the page does not scroll sideways; at 100 % nothing changes | 0 | [[07-Loop/UI Sweep/2026-12-26/Wishlist]] |
+| H-2156 | P3 | spec-writer | todo |  | ui-sweep 2026-12-26 | Wishlist, Add cards, a card at 99 copies: pressing the grey "Add 1" gives nothing to read, because "Max 99." is hidden while Add 1 and Remove 1 show; it is only spoken. WISH-026 wants the text shown, SEARCH-069 (c) wants it hidden. Default, proposed: "Max 99." stands in the Add 1 half. Then a builder row | WISH-026 and SEARCH-069 (c) say the same; at 390 and 1440 a card at 99 copies shows "Max 99." while its Add 1 half shows | 0 | [[07-Loop/UI Sweep/2026-12-26/Wishlist]] |
