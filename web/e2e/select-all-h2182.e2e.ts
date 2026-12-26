@@ -358,6 +358,18 @@ for (const size of SIZES) {
     await expect(count(page)).toHaveText(countText(page, TILES, total));
   });
 
+  test(`FRND-047 / H-2182 (${size.width}): Hide from friends pressed twice with every card selected hides them; the second press doesn't show them again`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page, size);
+    await selectEverything(page);
+    await pressBoth(page, await middleOf(bar(page).getByRole('button', { name: 'Hide from friends', exact: true })));
+    await expect(bar(page).getByRole('button', { name: 'Show to friends', exact: true })).toBeVisible();
+    await page.waitForTimeout(1500);
+    const hidden = (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))!.hiddenCards;
+    expect(Object.values(hidden).filter((e) => e.h === true)).toHaveLength(Object.keys(seed.collection.cards).length);
+    expect(await writes(page)).toEqual({ ...NO_WRITES, sharing: 1 });
+  });
+
   test(`COPY-024 / H-2182 (${size.width}): Move to… a folder with every card selected takes every copy there but the locked decks'`, async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, size);
