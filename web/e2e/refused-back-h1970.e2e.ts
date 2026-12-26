@@ -71,12 +71,8 @@ const placeIn = (page: Page) =>
     return { y: scrollY, count: all.length, card: card?.dataset['result'] ?? null, top: card?.getBoundingClientRect().top ?? 0 };
   });
 
-/** Scrolls to the end twice, so more than the first 60 cards are listed (SEARCH-083), and answers where that is once it holds still. */
-async function goDeep(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> {
-  for (const more of [60, 120]) {
-    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-    await expect.poll(async () => (await placeIn(page)).count).toBeGreaterThan(more);
-  }
+/** The place once it holds still. */
+async function stillPlace(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> {
   let last = '';
   await expect
     .poll(async () => {
@@ -86,19 +82,27 @@ async function goDeep(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> 
       return same;
     }, { intervals: [300] })
     .toBe(true);
-  const place = await placeIn(page);
+  return placeIn(page);
+}
+
+/** Scrolls to the end twice, so more than the first 60 cards are listed (SEARCH-083), and answers where that is once it holds still. */
+async function goDeep(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> {
+  for (const more of [60, 120]) {
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect.poll(async () => (await placeIn(page)).count).toBeGreaterThan(more);
+  }
+  const place = await stillPlace(page);
   expect(place.y).toBeGreaterThan(2000);
   expect(place.card).not.toBeNull();
   return place;
 }
 
-/** The same card stands at the same spot, with as many cards listed. */
+/** The same card stands at the same spot (within 1 px), with as many cards listed; a failure shows all of it. */
 async function samePlace(page: Page, before: Awaited<ReturnType<typeof placeIn>>): Promise<void> {
   await page.waitForTimeout(500); // whatever would still scroll or add cards has done so
   const now = await placeIn(page);
-  expect({ card: now.card, count: now.count }).toEqual({ card: before.card, count: before.count });
-  expect(Math.abs(now.top - before.top)).toBeLessThanOrEqual(1);
-  expect(Math.abs(now.y - before.y)).toBeLessThanOrEqual(1);
+  const near = (is: number, was: number) => (Math.abs(is - was) <= 1 ? was : is);
+  expect({ ...now, y: near(now.y, before.y), top: near(now.top, before.top) }).toEqual(before);
 }
 
 for (const size of SIZES) {
@@ -128,6 +132,18 @@ test('DECK-120, SEARCH-083 (c) / SPEC-006 AC 90 (1440): Back out of the full edi
   await open(page, SIZES[1], '/decks');
   await toEditor(page);
   const before = await goDeep(page);
+  await move(page, -1);
+  await keepEditing(page, EDIT);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await samePlace(page, before);
+});
+
+test('DECK-120 / SPEC-006 AC 90 (390): Back out of the full editor from the end of the deck, then Keep editing: the same place', async ({ page }) => {
+  await open(page, SIZES[0], '/decks');
+  await toEditor(page);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  const before = await stillPlace(page); // its card search is in a sheet, so no cards are listed: `y` is the place
+  expect(before.y).toBeGreaterThan(100);
   await move(page, -1);
   await keepEditing(page, EDIT);
   await expect(unsaved(page)).toHaveText('Unsaved');
