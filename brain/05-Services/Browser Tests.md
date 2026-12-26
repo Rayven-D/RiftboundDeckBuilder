@@ -84,6 +84,21 @@ For flows that need real accounts and the server (friends, trades), there is a s
   the Claude desktop app, Windows keeps the app's `%LOCALAPPDATA%` writes in a private folder, and the full Chromium
   can't be started through the normal path. For that run, set `PLAYWRIGHT_BROWSERS_PATH` to the real folder:
   `%LOCALAPPDATA%\Packages\<the Claude package>\LocalCache\Local\ms-playwright`.
+- **Little memory: a finished build instead of `ng serve` (2026-12-25, board run 11).** On the laptop, `new-deck-draft-h1829` with
+  `ng serve` took free memory from 4.78 GB down to 0.39 GB and was stopped. Against a finished build it passed: 5.06 GB down to 2.83 GB;
+  the build itself 5.43 GB down to 3.24 GB, in 91 s (one run each). With `E2E_BASE_URL` set, the config starts no server. In Git Bash,
+  from `web/`; run 11 started these commands from a Node script, so they are not tried typed by hand. `<out>` is an empty folder outside the repo:
+  ```
+  export JAVA_HOME="<JDK 21>" PATH="<JDK 21>/bin:$PATH"     # in PATH write it as /c/...
+  export PLAYWRIGHT_BROWSERS_PATH="<real browser folder>"   # see "spawn UNKNOWN" above
+  export FUNCTIONS_DISCOVERY_TIMEOUT=60 CI=1 E2E_BASE_URL=http://localhost:4320
+  npm --prefix ../functions run build
+  npx ng build --configuration emulators --source-map=false --output-path "<out>/dist-emu"
+  node ../brain/Agents/scripts/static-server.mjs "<out>/dist-emu/browser" 4320     # second terminal, after the build has ended
+  npx firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts --trace off <file name>"
+  ```
+  Then stop the server and delete `<out>/dist-emu`. Run 11 started the build and the test each only from 4.5 GB free, and stopped a run after 20 s under 1 GB.
+  For the plain `*.e2e.ts` files add `--named-chunks` to the build: they block Firebase by the word in its file name.
 - **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
   was the app: the Set a password dialog opened inside the link clean-up's route view transition (`vt-instant`), and
   Chromium's renderer died (`Target.targetCrashed` errorCode -2147483645, 0x80000003), in Playwright's Chromium and in

@@ -81,6 +81,9 @@ Name them in each brief. A session leads its run and sends the parts to these ag
   Under 3.5 GB of free commit, don't start one. Unit runs use 2 workers.
 - During heavy jobs, run one Monitor for low memory (under 0.5 GB, or under 1 GB for 2 minutes) and one for the test log
   (new failures, a stall, the end). Re-arm both when they expire.
+- The tools for it are in the repo: `node brain/Agents/scripts/mem.js` watches the memory, `logs.js` in the same folder a test log. Both are
+  explained at the top of the file. Sign-in tests with the emulators run against a finished build, as in [[Browser Tests]]: with
+  `ng serve` this PC ran out of memory (2026-12-25).
 - Low memory: first pause the light work, then ask the owner to stop its server. **Stop only programs you started.** For
   anything else, ask its session, or RJ.
 
@@ -92,6 +95,8 @@ Name them in each brief. A session leads its run and sends the parts to these ag
   the question and its choices.
 - Ping RJ's phone only when you need them: a decision, a PR to merge, a failure that changes the plan, or something
   you promised to send.
+- Only you send RJ notifications, on the phone and in Windows (RJ 2026-12-25: "can you stop that and only you can send me windows
+  notifs"). The other sessions send none.
 - Check before you say "done": look at the commit, the log or the page. Say what isn't tested.
 - Show RJ visual work as a page or picture, and look at it yourself at 390 px first.
 
