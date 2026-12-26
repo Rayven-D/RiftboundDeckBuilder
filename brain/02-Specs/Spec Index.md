@@ -15,8 +15,8 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-002 | [[Deck Legality]] | 0.8.13 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
 | SPEC-003 | [[Collection Import]] | 0.49 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.3 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
-| SPEC-005 | [[Your Decks Ownership View]] | 0.56 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
-| SPEC-006 | [[Deck Import]] | 0.45.2 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
+| SPEC-005 | [[Your Decks Ownership View]] | 0.57 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
+| SPEC-006 | [[Deck Import]] | 0.46 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
 | SPEC-007 | [[My Collection]] | 0.61 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
@@ -26,14 +26,14 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.14.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.17 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
-| SPEC-016 | [[Wishlist]] | 0.3.7 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
+| SPEC-016 | [[Wishlist]] | 0.3.8 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.3.0 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
-| SPEC-018 | [[Friends and Visibility]] | 0.7.0 | draft | [[Firestore Data Shape]] |
+| SPEC-018 | [[Friends and Visibility]] | 0.8.0 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.32 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.12.2 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
 | SPEC-021 | [[TCGplayer Prices]] | 0.4.4 | draft | [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-022 | [[Card Symbols and Keyword Tags]] | 0.2.1 | draft | [[Riot Card Design Elements 2026-12-24]], [[ADR-0018 Riot Icons and Keyword Colors]], [[Brief H-1790 Keyword Tags]], [[Brief H-1791 Card Symbols]] |
-| SPEC-023 | [[Test Draw]] | 0.1.2 | draft | [[Rules Overview]], [[Deck Construction Rules]] |
+| SPEC-023 | [[Test Draw]] | 0.1.3 | draft | [[Rules Overview]], [[Deck Construction Rules]] |
 
 ## Cross-cutting constraints (apply to every spec)
 - **Stack:** an Angular front end and a TypeScript (Node) API ([[ADR-0001 Tech Stack]]).

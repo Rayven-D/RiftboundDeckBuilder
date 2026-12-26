@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-023
-version: 0.1.2
+version: 0.1.3
 status: draft
 depends_on: [SPEC-001, SPEC-005, SPEC-006]
-pins: "SPEC-001 0.12.2, SPEC-005 0.56, SPEC-006 0.45.2"
+pins: "SPEC-001 0.12.2, SPEC-005 0.57, SPEC-006 0.46"
 research: ["[[Rules Overview]]", "[[Deck Construction Rules]]"]
 decisions: []
 ui: ["[[Dialog Conventions]]", "[[Design Direction]]"]
@@ -46,7 +46,7 @@ Everything else here is *default, proposed*, or comes from the rules note named 
 | DRAW-012 | MUST | Each card shows its official image (default printing) and **Energy N** under it. A card that isn't in the card data shows its stored name and `Energy unknown`. | *default, proposed*; SPEC-001 CARD-055 |
 | DRAW-013 | MUST | **Text.** Title `Test draw`. Line above the cards: `Choose up to 2 cards to mulligan.`, `Choose 1 card to mulligan.`, `No cards left in the deck to mulligan.`, `2 chosen. Unselect one to choose another.` (with a limit of 1: `1 chosen. Unselect it to choose another.`) or `Mulligan used. One per hand.` Too few cards: `Add at least 4 Main Deck cards to test a draw. The Chosen Champion doesn't count.` Actions in this order: `Close`, `New draw`, `Mulligan` (the filled one). | *default, proposed*; [[Dialog Conventions]] |
 | DRAW-014 | MUST | **Choosing.** A card is a toggle button named `<name>, Energy N`. A chosen card has an accent ring and a check mark, never color alone. With 2 chosen, the others can't be chosen until one is let go; after the mulligan none can. The line above the cards says why, and it describes each card that can't be chosen. Mulligan is off until a card is chosen and after it is used, and keeps focus. A polite status names the new hand after New draw and the drawn cards after Mulligan. | *default, proposed* |
-| DRAW-015 | MUST | **Layout.** Four cards in a row; two by two on phones (40rem and below), where all four energies show without scrolling at 390 x 844. The shared dialog frame at the `large` size: a centered dialog on desktop, a sheet on phones. Close, Escape, Back and the backdrop close it; focus returns to the button. No motion of its own. | *default, proposed*; [[Your Decks Ownership View]] OWN-153, OWN-154 |
+| DRAW-015 | MUST | **Layout.** Four cards in a row; two by two on phones (40rem and below), where all four energies show without scrolling at 390 x 844. **v0.1.3 (H-2142, *default, proposed*):** on phones the pictures get smaller in a low window, so all four energies also show without scrolling at 390 x 664; at 390 x 844 nothing changes. The shared dialog frame at the `large` size: a centered dialog on desktop, a sheet on phones. Close, Escape, Back and the backdrop close it; focus returns to the button. No motion of its own. | *default, proposed*; [[Your Decks Ownership View]] OWN-153, OWN-154 |
 | DRAW-016 | MUST | The dialog's code loads on the first press, not with the page. If the page was left or any dialog is open once it has loaded (a second press included), nothing more opens. If the code can't load (offline, or a page left open across a release), the error notice "Couldn't load." with **OK** shows, and nothing opens; there is no notice when the page was left meanwhile. Each press asks for the code again; whether that succeeds without a reload depends on the browser, not checked (release 0.0.10 review). | *default, proposed*; the failed load: *default, proposed* (release 0.0.10 review) |
 
 ## Acceptance criteria
@@ -57,7 +57,7 @@ Everything else here is *default, proposed*, or comes from the rules note named 
 5. (DRAW-014) With 2 cards chosen, the line says to unselect one, and a press on a third does nothing. A press on a chosen card lets it go.
 6. (DRAW-003, DRAW-014) After Mulligan no card can be chosen and Mulligan is off; New draw allows both again.
 7. (DRAW-005, DRAW-010, DRAW-011) Test draw on Deck detail and in the editor opens the dialog, the editor's from the unsaved draft; the stored deck is unchanged.
-8. (DRAW-010 to DRAW-016) In a real browser at 1440 and 390 wide: draw, choose 2, no third, one mulligan, New draw, by pointer and by keyboard; no sideways scroll; all four energies visible without scrolling; focus back on the button after closing.
+8. (DRAW-010 to DRAW-016) In a real browser at 1440 and 390 wide: draw, choose 2, no third, one mulligan, New draw, by pointer and by keyboard; no sideways scroll; all four energies visible without scrolling; focus back on the button after closing. **v0.1.3 (H-2142, *default, proposed*):** also at 390 x 664, with smaller pictures. Test: `DRAW-015 / H-2142 (390x<height>): all four energies show without scrolling; the pictures are <smaller or as wide as the sheet allows>`.
 9. (DRAW-016; *default, proposed*, release 0.0.10 review) **Given** the dialog's code can't load **When** Test draw is pressed **Then** "Couldn't load." with **OK** shows and no dialog opens; **When** it is pressed again **Then** the code is asked for again, and the dialog opens if it loads (whether it can without a reload depends on the browser, not checked). **Given** the page was left while it loaded **Then** there is no notice.
 
 ## Out of scope
@@ -69,6 +69,7 @@ Energy statistics over many hands, playing turns, the first turn's draw, going f
 2. **For RJ, *default, proposed*.** RJ's words give the 4 random Main Deck cards, the mulligan by the rules, the whole new draw and the "Test draw" dialog. **Not RJ's words:** (a) replacements take the old cards' places (DRAW-004); (b) nothing is saved (DRAW-005); (c) the small-deck rules (DRAW-006); (d) the button after Rule check, on every format and on locked and read-only decks (DRAW-010); (e) the button in the editor, drawing from the unsaved draft (DRAW-011); (f) the energy under each card and `Energy unknown` (DRAW-012); (g) all other texts and the action order (DRAW-013); (h) how choosing looks, works and is announced (DRAW-014); (i) the layout and dialog size (DRAW-015); (j) loading on the first press (DRAW-016); (k) what shows when that load fails (DRAW-016, AC 9; release 0.0.10 review).
 
 ## Changelog
+- 0.1.3 (H-2142, 2026-12-26; behaviour change; *default, proposed*, no RJ words; describes the build): DRAW-015, smaller pictures in a low phone window; AC 8 amended.
 - 0.1.2 (2026-12-26, release 0.0.10 review; text only, describes the build; *default, proposed*): DRAW-016, the notice when the dialog's code can't load; new AC 9.
 - 0.1.1 (2026-12-24, H-1802, text only): Open question 2 names the defaults; DRAW-016 says any open dialog stops it, as built.
 - 0.1.0 (2026-12-24, H-1800): first version.
