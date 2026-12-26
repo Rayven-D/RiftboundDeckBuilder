@@ -291,6 +291,23 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks');
   });
 
+  it('DECK-165 (c) AC 81 / H-1834 Save pressed twice with nothing changed goes back over the steps only once', async () => {
+    const h = await setup('/decks', { decks: [saved((d) => d)] });
+    await h.navigateByUrl(`${EDIT}?step=main`);
+    await settle(h);
+    for (const s of ['battlefields', 'review']) await click(h, step(h, s));
+    const goes = vi.spyOn(TestBed.inject(Location), 'historyGo');
+    const save = q(h, 'app-guide-review .save')!;
+    save.click();
+    save.click(); // the first press still goes back
+    await settle(h, 16);
+    expect(goes.mock.calls).toEqual([[-2], [-1]]); // over the two steps, then off the entry that drops them
+    expect(url()).toBe(`/decks/${ID}`);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
   it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows', async () => {
     const h = await setup('/decks/new');
     await click(h, art(h, AHRI));
