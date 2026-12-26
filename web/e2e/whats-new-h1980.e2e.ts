@@ -258,12 +258,14 @@ for (const size of [
         const d = await openDialog(page, DATED_10, '0.0.9', theme);
         await shot(page, `dialog-${size.width}-closed-${theme}`);
         if (shots) {
-          const other = d.locator('summary').last();
-          for (const name of ['other-open', null]) {
-            await other.click();
+          const rows = d.locator('summary');
+          for (const [name, row] of [['first', rows.first()], ['other', rows.last()]] as const) {
+            await row.click();
             await page.mouse.move(0, 0);
             await rest(page);
-            if (name) await shot(page, `dialog-${size.width}-${name}-${theme}`);
+            await shot(page, `dialog-${size.width}-${name}-open-${theme}`);
+            await row.click();
+            await rest(page);
           }
         }
         await check(d);
