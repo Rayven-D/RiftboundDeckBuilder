@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -129,7 +130,7 @@ export class FriendsPage {
   /** FRND-074 (b): the offline banner goes with something to show. */
   protected readonly offlineBanner = computed(() => !this.sync.online() && (!this.offlineUnknown() || this.hasRequests()));
 
-  /** FRND-076: names and pictures for the tiles; read once, when there are friends to show. */
+  /** FRND-076: names and pictures for the tiles; read when there are friends to show, and again when the card data changes. */
   protected readonly catalog = signal<CollectionCatalogView | null>(null);
 
   /** The row whose action is running (`list:uid`); its buttons show the busy state, the others wait. */
@@ -147,10 +148,18 @@ export class FriendsPage {
     headingAfterBanner('.load-failed', this.failedBanner);
     const cardData = inject(CardData);
     const tilesShow = computed(() => this.tab() === 'friends' && this.friends().length > 0);
-    effect(() => {
-      if (!tilesShow() || untracked(this.catalog)) return;
+    let catalogSeq = 0;
+    const loadCatalog = () => {
+      const seq = ++catalogSeq;
       // Without the card data the tiles keep their initials (FRND-076 (c)).
-      void cardData.loadCatalog().then((r) => r.status === 'ok' && this.catalog.set(r.catalog), () => undefined);
+      void cardData.loadCatalog().then((r) => seq === catalogSeq && r.status === 'ok' && this.catalog.set(r.catalog), () => undefined);
+    };
+    effect(() => {
+      if (tilesShow() && !untracked(this.catalog)) loadCatalog();
+    });
+    // The stand-in list arrived or changed: only if the tiles have asked for the card data.
+    cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (catalogSeq > 0) loadCatalog();
     });
     // Brief §4.2: once the row has left the list (the listener dropped it), move focus to its neighbour.
     effect(() => {
