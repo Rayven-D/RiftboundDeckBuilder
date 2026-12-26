@@ -18,6 +18,9 @@ RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a secu
   `E2E_SHOTS` stay unset.
 
 ## Start a round
+Use `node brain/Agents/scripts/github-tests.js` for steps 2 and 3: `scan` checks for leaks, `push` scans and then pushes the
+test copy; `report`, `save` and `log` read the round.
+
 1. You need the orchestrator's order: the exact commit and the list. One exception: a fix after a red round, straight from the
    run, when only test files and `brain/` changed since the ordered commit. Check that with `git diff --stat` and tell the orchestrator the
    old and new hash. App code, functions, rules, workflow or package files always need a new order.
