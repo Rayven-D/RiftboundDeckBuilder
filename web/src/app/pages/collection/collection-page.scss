@@ -494,11 +494,11 @@ cdk-virtual-scroll-viewport {
   flex: 1 1 calc(10em - 100px);
   max-width: max-content;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px; // px here and below: the room is for the name, however large the text
   min-width: 0;
   min-height: 44px;
-  margin-inline-start: calc(-1 * var(--space-1));
-  padding: 0 var(--space-1);
+  margin-inline-start: -4px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -523,7 +523,7 @@ cdk-virtual-scroll-viewport {
 
 .place-switcher-chevron {
   flex: none;
-  margin-inline-start: calc(-1 * var(--space-1));
+  margin-inline-start: -4px;
   font-size: 20px;
   color: var(--color-text-muted);
 }
@@ -545,6 +545,17 @@ cdk-virtual-scroll-viewport {
 
 .head--switcher {
   margin-bottom: var(--space-3);
+
+  // H-1842: 320px at 200 % text (18rem wide at normal text): without its icon "collection" fits on one line.
+  .page-title-row {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 10rem) {
+    .place-switcher-icon {
+      display: none;
+    }
+  }
 
   .count-line {
     margin-top: 2px;
