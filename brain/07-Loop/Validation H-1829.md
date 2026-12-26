@@ -184,3 +184,53 @@ Read at `bd0cae5d`, compared with `56698e5e` (the end of pass 3) and with dev at
 - The main browser set with friends, trades and prices, `sheet-height` and `decks-copy-h1422`: last run at `30f9d024` or earlier, before the second look and the merge with dev.
 - The emulator tests `new-deck-draft-h1829`, `camera-scan-signout` and `whats-new-h1507`: last run at `30f9d024`. `deck-editor.ts` and the draft test changed since.
 - By hand: forced colors, a screen reader, the on-screen keyboard on a real phone.
+
+## Pass 5, reading only
+**Verdict: FAIL** (2 small failures, both one line in a document). No failure found in the code or the tests. Nothing is lost or doubled by the merge.
+
+Read at `5d85f35e`, the merge of `14525b06` and board run 5 (`693a428d`). Nothing was run in this pass. `14525b06` and `5d85f35e` are **not tested yet**: the last full green run is on `bd0cae5d`.
+
+### Failures
+| # | Category | Where | Expected | Actual |
+|---|---|---|---|---|
+| 1 | docs | `Card Search and Filters.md` line 375, the 0.9.3 entry | "Builder: with [[Deck Import]] 0.42" | Says 0.41. That number now belongs to H-1843 (the count tag) |
+| 2 | docs | `Accounts and Sync.md`, Summary, **Notices** | On wide screens a notice on New deck can't be swiped (SYNC-162 (c)) and an open dialog makes room for it (SYNC-161 (c)) | The sentence starts with "on phones, and on the guided New deck at every width" and goes on "never moves a dialog and can be swiped away". Read as written, both also hold for New deck on wide screens. The line of `14525b06` brought this in |
+
+### The five failures of pass 4 (`14525b06`)
+| # | Result |
+|---|---|
+| 1 focus in forced colors | Fixed. The current step has a 3 px border, and the outline is only the focus ring. The new test, at 390 and 1440, would fail with the old outline |
+| 2 four points without a test | Fixed. All four have a test: the panel from four to three columns, the panel once more after a reload with no new session storage key, `aria-busy` on Save, forced colors. Each checks the behaviour itself |
+| 3 API Contracts | Fixed. It names `EditorCardData.block`, `tools` and `sort` |
+| 4 the joined line | Fixed |
+| 5 SYNC-161 (j) as an Open question | Fixed. The Summary change led to failure 2 above |
+
+The old `.step-body` rule is gone from `styles.scss`; nothing used it.
+
+### The merge (`5d85f35e`)
+- **Lost text:** each side's added lines were compared with the result by script, with the version numbers folded. All are there. The few that differ are joined lines (the `board:` list, the Notices line) or carry new pins.
+- **Code:** no web or functions file was changed on both sides. Outside the guide's own files the result is run 5's.
+- **Numbers:** SPEC-001 0.12.0, 005 0.52, 006 0.42, 010 0.49.0, 014 0.9.3, 020 0.10.0, Privacy Notice Draft 0.14 and API Contracts 1.115 agree in the frontmatter, every pins line and the Spec Index. Failure 1 is the only old number left for this item.
+- **Acceptance criteria:** no clash. SPEC-006 has 71 to 89 for the guide; SPEC-010 has 146 to 149 for the swipe.
+- No conflict marks are left.
+
+### A notice on New deck: place and swipe
+- SYNC-161 (j), SYNC-162 (c), `styles.scss` and `notice-snack-bar.ts` agree. The place is set by the page (`app-guide`), the swipe by the width (40rem) and a touch or pen. Failure 2 is only the Summary.
+- **The new test is sound.** At 390 the notice follows the finger and closes. At 1440 the same drag moves nothing and OK closes it. The place check at 1440 would fail without (j). At 390 the phone rule gives the same place, so there it does not prove (j).
+- "Choose a Legend first." stays until OK, so it can't close by itself during the test.
+
+### Run 5 against the guide
+Nothing disturbs it. The notice change acts only after a touch drag on a phone; a normal press on OK works as before. The rest is the camera scan and one corrected printed number in the stand-in list.
+
+### Notes
+- SYNC-161 (j) has no acceptance criterion of its own, and SPEC-006 and the brief don't mention it. Two browser tests and one unit test name it.
+- SYNC-161 (i) (3) still says "Above 40rem nothing changes"; (j) right after it states the exception.
+- Pre-check: the warning that AC 147 has no test title is wrong; two tests in `notice-dialog.e2e.ts` name "AC 146, AC 147". The Card Data Model warning is run 5's.
+
+### Still to run
+- The full run on `5d85f35e` (ordered, not in): types, lint, build, `npm test`, the guide browser test with its new cases, `notice-top-bar-h1460`, `notice-dialog`, the main browser set with friends, trades and prices, `sheet-height`, `decks-copy-h1422`.
+- The emulator tests `new-deck-draft-h1829`, `camera-scan-signout` and `whats-new-h1507`, on the PC.
+- By hand: forced colors, a screen reader, the on-screen keyboard on a real phone.
+
+### After pass 5
+The author fixed both document lines as proposed. No code or test changed after `5d85f35e`.
