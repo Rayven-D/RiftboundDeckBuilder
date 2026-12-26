@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
 import { dialogConfig } from '../dialog/dialog-sizes';
@@ -254,7 +254,8 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     expect(closed).toEqual([{ cardKey: 'fury rune', copyKey: 'OGN-007a/298', count: 1, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } }]);
   });
 
-  it('SPEC-015 COPY-108 (c) / COPY-024 (a) (H-1514): Select mode\'s Move to… moves each selected tile\'s kind', async () => {
+  it('SPEC-015 COPY-108 (c) / COPY-024 (a) (H-1514): Select mode\'s Move to… moves each selected tile\'s kind, and a plain and a foil tile of one printing are two rows (H-1846)', async () => {
+    const warn = vi.spyOn(console, 'warn');
     const ref = dialog.open(MoveDialog, dialogConfig('medium', {
       data: { ...AC34, sources: [], copyKey: null, items: [
         { cardKey: 'fury rune', copyKey: 'OGN-007a/298', label: 'Fury Rune (OGN-007a Alt art Foil)', max: 1, mark: 'f' },
@@ -272,5 +273,8 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
       { cardKey: 'fury rune', copyKey: 'OGN-007a/298', mark: 'f', count: 1, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } },
       { cardKey: 'fury rune', copyKey: 'OGN-007a/298', count: 2, from: { kind: 'none' }, to: { kind: 'folder', folderId: 'f_main01' } },
     ]);
+    // No track key twice. Angular looks for it only when it draws the list again, so after the presses.
+    expect(warn.mock.calls.flat().filter((m) => String(m).includes('NG0955'))).toEqual([]);
+    warn.mockRestore();
   });
 });

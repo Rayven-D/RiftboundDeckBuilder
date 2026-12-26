@@ -32,6 +32,7 @@ import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../sh
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { keptDraftKey, serializeKeptDraft } from '../../shared/deck-editor/kept-draft';
+import { startRefusedBack } from '../../shared/testing/refused-back';
 import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
@@ -85,6 +86,8 @@ interface Setup {
   width?: Width;
   legality?: () => LegalityData | null;
   catalog?: () => boolean;
+  /** H-1970: a refused browser Back keeps the history, as in the app. */
+  refusedBack?: boolean;
   unreadable?: boolean;
 }
 let stores: BrowserStores;
@@ -116,6 +119,7 @@ async function setup(url: string, s: Setup = {}) {
       { provide: NEW_DECK_ID, useValue: () => `0b7c0000-0000-4000-8000-0000000000d${++n}` },
     ],
   });
+  if (s.refusedBack) startRefusedBack();
   const harness = await RouterTestingHarness.create(url);
   TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
   await settle(harness);
@@ -287,6 +291,33 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h, 16);
     expect([url(), snack()]).toEqual([`/decks/${ID}`, 'Deck saved.']);
     TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
+  it('DECK-165 (c) / SPEC-006 AC 90 (H-1970): "Keep editing" after a browser Back out of the guide, from its first step or over several, then Save: Back still shows the page before the guide', async () => {
+    const h = await setup('/decks', { refusedBack: true });
+    const location = TestBed.inject(Location);
+    await h.navigateByUrl('/decks/new');
+    await settle(h);
+    await click(h, art(h, AHRI)); // names the step in the address, on the same entry
+    const leaveAndStay = async (go: () => void) => {
+      const at = url();
+      go();
+      await tick(h);
+      dialogButton('Keep editing').click();
+      await tick(h);
+      await settle(h);
+      expect([url(), location.path()]).toEqual([at, at]);
+    };
+    await leaveAndStay(() => location.back());
+    for (const s of ['champion', 'main', 'review']) await click(h, step(h, s));
+    await leaveAndStay(() => location.historyGo(-4)); // a long press on Back
+    await leaveAndStay(() => void TestBed.inject(Router).navigateByUrl('/collection')); // the count of steps survives this too
+    q(h, 'app-guide-review .save')!.click();
+    await settle(h, 16);
+    expect(snack()).toBe('Deck saved.');
+    location.back();
     await settle(h);
     expect(url()).toBe('/decks');
   });

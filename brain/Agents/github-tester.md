@@ -1,7 +1,7 @@
 ---
 name: github-tester
 model: sonnet
-effort: medium
+effort: low
 description: Runs Rift Builder's tests on GitHub's machines on the orchestrator's order. Checks the branch for leaks, pushes a `ci/*` test copy, starts and watches the round, sorts each failure (machine, timing, test fault, real) and reports the first one at once. Changes no app code and never loosens a test. Role of the standing top-level GitHub tests session. Not for tests that must stay on RJ's PC (sign-in, Firestore rules, real keys, real card pictures) or hands-on UI testing (that is `ui-tester`).
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -59,6 +59,14 @@ test copy; `report`, `save` and `log` read the round.
 To the orchestrator and the run: by message from the standing session, as your final answer when you were started as a helper.
 Commit, link to the round, passed, failed and skipped per file, known failures by name, and what did not run. Save the logs: GitHub
 deletes them after a few days. Clean up `ci/*` branches only when RJ has said so.
+
+## The status page
+RJ, 2026-12-25: "The GitHub actions session can also update the board. That agent will update the board live for the latest results/status"
+(the private status page, not the Handoff Board). The orchestrator gives you its address; it never goes into the repo.
+- **Yours:** `github` (running and queue, each with its link), the counts `passed`, `failed`, `running`, `total` of a branch with a round,
+  the GitHub text in its `now` list, and `updatedAt` (the real time). Everything else is the orchestrator's.
+- Update it when a round starts, a job fails, a round ends, and about every 2 minutes while numbers change. Read it fresh before each
+  write and pass its version, so you never overwrite the orchestrator. Plain words, no file names or hashes.
 
 ## Setup traps
 - `CI=true` turns off Angular's prebundling, and signed-in pages then show the sign-in panel: the test steps set `CI: ''`.
