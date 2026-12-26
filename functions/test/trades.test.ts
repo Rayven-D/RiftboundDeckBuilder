@@ -426,6 +426,54 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     for (const ariPlace of ['f_trade1', 'f_mainbd', JINX, 'Jinx Aggro']) expect(JSON.stringify(bReceipt)).not.toContain(ariPlace);
   });
 
+  describe('TRADE-094 old and new ids of one printing (CARD-088, H-1770, H-1851)', () => {
+    // A card of the bundled snapshot: the server knows the card from there and the ids from `prices/standins`.
+    const FURY = 'fury rune';
+    const [OLD, NEW] = ['SFD-R01', 'SFD-R09'];
+    const standIns = (over: DocumentData = {}): DocumentData => ({
+      schemaVersion: 1,
+      enabled: true,
+      s: { [NEW]: { set: 'SFD', number: 'R09', name: 'Fury Rune (R09)', cardKey: FURY, id: 900033, f: 1 } },
+      was: { [OLD]: NEW },
+      promo: [],
+      ...over,
+    });
+    /** Ari gives Bea 1 Fury Rune under the new id. Bea has a tagged printing under the old id and a wish. */
+    async function give(list: DocumentData | null, wish: DocumentData): Promise<DocumentData | undefined> {
+      const { a, b } = await example();
+      if (list) await db().doc('prices/standins').set(list);
+      await state(a.uid, 'collection').update(new FieldPath('cards', FURY), { q: 1, t: T0, p: { [NEW]: 1 } });
+      await state(b.uid, 'tags').set({
+        ...meta(),
+        tags: { t_coll01: { label: 'Collector', key: 'collector', colour: null, excludeFromDecks: true, createdAt: ts(T0), updatedAt: ts(T0) } },
+        assignments: { [`p:${OLD}`]: { a: ['t_coll01'], updatedAt: ts(T0) } },
+      });
+      await deckRef(b.uid, JINX).set({ ...deckDoc('Fury', 0, 0), main: [{ cardKey: FURY, name: FURY, qty: 2 }], copies: {} });
+      await state(b.uid, 'wishlist').set({ ...meta(), entries: { w_fury01: { cardKey: FURY, want: 2, createdAt: ts(T0), updatedAt: ts(T0), ...wish } } });
+      const tradeId = tid();
+      const p = await propose(a, { tradeId, friendUid: b.uid, sending: [line(FURY, NEW, 1)], receiving: [], emptySide: 'receiving' });
+      expect(p.status).toBe(200);
+      expect((await accept(b, tradeId, 1)).status).toBe(200);
+      expect((await state(b.uid, 'collection').get()).data()!['cards'][FURY]).toMatchObject({ q: 1, p: { [NEW]: 1 } });
+      return (await state(b.uid, 'wishlist').get()).data()!['entries']['w_fury01'];
+    }
+    const SPECIFIC = { printingId: OLD, anyPrinting: false, fromDecks: {} };
+    const LINKED = { printingId: 'OGN-007/298', anyPrinting: true, fromDecks: { [JINX]: 2 } };
+
+    it('TRADE-094 WISH-071: a copy under the new id counts for a wish on the old id', async () => {
+      expect(await give(standIns(), SPECIFIC)).toMatchObject({ want: 1 });
+    });
+    it('TRADE-094 COLL-020: an exclude tag on the old id counts for a copy under the new id', async () => {
+      expect(await give(standIns(), LINKED)).toMatchObject({ want: 2 });
+    });
+    it('TRADE-094: with no list the trade goes through and each id stands for itself', async () => {
+      expect(await give(null, SPECIFIC)).toMatchObject({ want: 2 });
+    });
+    it('TRADE-094: the same with a list this version can’t use', async () => {
+      expect(await give(standIns({ schemaVersion: 99 }), LINKED)).toMatchObject({ want: 1 });
+    });
+  });
+
   it('AC 17 / TRADE-063 an accept retried after success returns the same result and writes nothing again', async () => {
     const { a, b } = await example();
     const id = await ac5(a, b);

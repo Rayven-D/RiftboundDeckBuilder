@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { printingRefs, setSizes, type CardSnapshotLike, type GroupData, type PrintingRef } from '../src/price-link';
 import { runPriceSync } from '../src/price-sync';
 import { SPECIAL_SETS } from '../../shared/stand-ins';
-import { buildStandIns, parseCollector, PROMO_GROUPS, readStandInList, type StandInList } from '../src/stand-ins';
+import { parseCollector } from '../../shared/printing-ids';
+import { buildStandIns, PROMO_GROUPS, readStandInList, type StandInList } from '../src/stand-ins';
 import {
   BUILD_1,
   BUILD_2,
