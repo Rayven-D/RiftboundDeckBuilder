@@ -288,6 +288,44 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(root(h).querySelector('p[role="status"]'))).toBe('Ahri, Nine-Tailed Fox is now the Legend.');
   });
 
+  it('DECK-116: the last copy goes: focus is on the same button of the next row, else the row before, else the zone heading', async () => {
+    const main: [string, number][] = [['Lightning Rush', 1], ['Gust', 1], ['Kennen, Storm of Shuriken', 1], ['Mystery Card', 2]];
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Focus', { legend: [['Kennen, Heart of the Tempest', 1]], main })] });
+    const button = (key: string, sel: string) => row(h, 'main', key).querySelector<HTMLButtonElement>(sel)!;
+    const bin = async (key: string) => {
+      button(key, '.step').focus();
+      button(key, '.step').click();
+      await settle(h);
+    };
+    const removeInMenu = async (of: HTMLButtonElement) => {
+      of.focus();
+      of.click();
+      await settle(h);
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find((b) => text(b) === 'Remove from deck')!.click();
+      await settle(h);
+    };
+    await bin('gust');
+    expect(rowNames(h, 'main')).toEqual(['Lightning Rush', 'Kennen, Storm of Shuriken', 'Mystery Card']);
+    expect(document.activeElement).toBe(button('kennen storm of shuriken', '.step'));
+    await removeInMenu(button('kennen storm of shuriken', '.more'));
+    expect(document.activeElement).toBe(button('mystery card', '.more'));
+    await removeInMenu(button('mystery card', '.more')); // the last row
+    expect(document.activeElement).toBe(button('lightning rush', '.more'));
+    await bin('lightning rush'); // the only row
+    expect([rowNames(h, 'main'), document.activeElement]).toEqual([[], q(h, '#zone-main')]);
+    await removeInMenu(row(h, 'legend', 'kennen heart of the tempest').querySelector<HTMLButtonElement>('.more')!);
+    expect(document.activeElement).toBe(q(h, '#zone-legend'));
+  });
+
+  it('DECK-116: − with copies left keeps the row and the focus', async () => {
+    const h = await setup(EDIT);
+    const minus = row(h, 'main', 'lightning rush').querySelector<HTMLButtonElement>('.step')!;
+    minus.focus();
+    minus.click();
+    await settle(h);
+    expect([text(row(h, 'main', 'lightning rush').querySelector('.qty')), document.activeElement]).toEqual(['2', minus]);
+  });
+
   it('SPEC-006 AC 46 (DECK-120): the leave warning on a tab tap; Keep editing stays; Discard changes leaves, nothing written', async () => {
     const h = await setup(EDIT);
     const before = backend.get(`${STORAGE_KEYS.deckPrefix}${ID}`);
