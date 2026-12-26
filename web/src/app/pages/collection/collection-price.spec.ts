@@ -413,6 +413,7 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.textContent).toContain('Any price');
     expect(panel.textContent).toContain('Cards with no price info show until you set a range.');
+    expect(panel.querySelector<HTMLElement>('.note')!.style.visibility).toBe('');
     expect(panel.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('false');
     expect(order(h)).toEqual(SET_ORDER);
   });
@@ -426,7 +427,7 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     expect(filterChips(h)).toEqual(['Remove filter: Price: $1.00 to $5.00']);
     expect(url()).toBe('/collection?priceMin=1&priceMax=5');
     expect(el(h).querySelector('app-collection-tile app-price-chip')).toBeNull();
-    expect(q('.price-panel').textContent).not.toContain('Cards with no price info show until');
+    expect(q('.price-panel .note').style.visibility).toBe('hidden'); // its space stays (H-2133)
     q('.price-panel [role="checkbox"]').click();
     await settle(h);
     expect(order(h)).toEqual([FOIL, ALT, TOKEN_T]);

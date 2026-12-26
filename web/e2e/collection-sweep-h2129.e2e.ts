@@ -57,3 +57,27 @@ for (const [name, place] of [
     await expect(page.locator('app-collection-tile').first()).toBeVisible();
     await expect(page.locator('#count-line')).toHaveText(shown, { useInnerText: true });
   });
+
+for (const size of [DESKTOP, PHONE])
+  test(`COLL-142 (b) / H-2133 (${size.width}): the price slider doesn't move while a handle is dragged, nor when it is let go`, async ({ page }) => {
+    await openBinder(page, seed, size, '/collection');
+    await page.locator(size === PHONE ? '.filters-button' : '.price-button').click();
+    const filter = page.locator('app-price-filter');
+    const strip = filter.locator('.strip');
+    await strip.scrollIntoViewIfNeeded();
+    const note = filter.getByText('Cards with no price info show until you set a range.');
+    await note.scrollIntoViewIfNeeded(); // the end of the phone sheet, where a lost line pulls everything down
+    await expect(note).toBeVisible();
+    await page.waitForTimeout(400);
+    const at = async () => (await strip.boundingBox())!;
+    const before = await at();
+    const [x, y] = [before.x + 35, before.y + before.height / 2]; // the lowest price's handle
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + before.width / 3, y, { steps: 6 });
+    await expect(note).toBeHidden();
+    expect(await at()).toEqual(before);
+    await page.mouse.up();
+    await expect(page).toHaveURL(size === PHONE ? /\/collection$/ : /priceMin=/);
+    expect(await at()).toEqual(before);
+  });
