@@ -196,11 +196,14 @@ for (const size of SIZES) {
     await cards(page).first().click();
     await next(page).click();
     await expect(heading(page)).toContainText('Main Deck');
-    // Browser Back and Forward walk the steps with no question.
+    // Browser Back and Forward walk the steps with no question. Each page change ends first: Angular logs a cut-off one.
+    await still(page);
     await page.goBack();
     await expect(heading(page)).toContainText('Chosen Champion');
+    await still(page);
     await page.goForward();
     await expect(heading(page)).toContainText('Main Deck');
+    await still(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
     await page.reload();
