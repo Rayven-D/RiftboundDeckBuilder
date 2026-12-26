@@ -151,9 +151,9 @@ Everything below is *default, proposed*.
 - `sets[].setOrder` is by set code, not by date. For "newest", use the latest `newUntil` among a set's printings.
 
 ## 9. Open questions
-1. **Direction A or B?** **My pick: A.**
-2. **Does Enter in the No. box add a card, or only jump to it?** **My pick: it adds 1.** It is the quickest way through a pile of boosters, and the card is on screen with its new count.
-3. **Keep the list if the phone closes the tab halfway?** Search for a card loses it. **My pick: yes, keep it on the device** until it is added or discarded, because a binder is a lot of taps. It costs one more saved item and a line in the privacy notice, so it can also come later.
+1. **Direction A or B?** **Answered, RJ 2026-12-25, after seeing the mockup pictures (relayed by the Session Orchestrator): "1) a"**, asked: "How do you add a card? A (my pick): tap the card. It shows ×1, and a − appears to take it back. More cards fit on the screen. B: a − 1 + bar under every card, always there."
+2. **Does Enter in the No. box add a card, or only jump to it?** **Answered, RJ 2026-12-25, after seeing the mockup pictures (relayed by the Session Orchestrator): "2) a"**, asked: "Type 131 in the "No." box and the list jumps to card 131. Should Enter also add one copy? A (my pick): yes, that's fastest for a pile of boosters. B: no, it only jumps." It is the quickest way through a pile of boosters, and the card is on screen with its new count.
+3. **Keep the list if the phone closes the tab halfway?** (Not now: its own row, H-1950.) Search for a card loses it. **My pick: yes, keep it on the device** until it is added or discarded, because a binder is a lot of taps. It costs one more saved item and a line in the privacy notice, so it can also come later.
 
 ## 10. Checks for the reviewer
 1. 390 and 1440, both themes, against the mockup: bar, grid and footer as in §3; no sideways scroll.

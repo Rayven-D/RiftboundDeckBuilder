@@ -122,7 +122,7 @@ Title "I own this deck", one line of text, the pictures, two buttons.
 - After a sync the review must plan again on confirm, as the fill step does (IMP-081 (e)).
 
 ## 7. Open questions
-1. **Which printing do the added cards get?** A deck only knows the card's name. **My pick: "Printing not specified"**, the same as a deck list pasted into Paste. The other way is the base printing: neater in Collection, but it claims something the app doesn't know, and it is wrong for alternate art.
+1. **Which printing do the added cards get?** **Answered, RJ 2026-12-25, after seeing the mockup pictures (relayed by the Session Orchestrator): "3)a"**, asked: ""I own this deck": a deck doesn't know which version of a card you own. How should the added cards be saved? A (my pick): as "Printing not specified", like a pasted deck list. B: as the normal printing, which is wrong if yours is an alternate art." A deck only knows the card's name. **My pick: "Printing not specified"**, the same as a deck list pasted into Paste. The other way is the base printing: neater in Collection, but it claims something the app doesn't know, and it is wrong for alternate art.
 2. **Also put it in the ⋮ menu?** **My pick: no.**
 
 ## 8. Checks for the reviewer
