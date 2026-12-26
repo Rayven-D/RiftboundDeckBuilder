@@ -56,11 +56,13 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
   });
 
-  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12 word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copy of the public price list', async () => {
+  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12 word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copies of the public lists of extra cards and of prices', async () => {
     const all = text(await render());
     expect(all).toContain('your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;');
     expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
-    expect(all).toContain('When prices are shown, your browser also keeps a copy of the public price list (no personal data) in its local storage on this device; it stays when you sign out.');
+    expect(all).toContain('Your browser also keeps a copy of a public list of extra cards and, when prices are shown, of the public price list (no personal data in either) in its local storage on this device; both stay when you sign out.');
+    expect(all).not.toContain('When prices are shown, your browser also keeps');
+    expect(all).not.toContain('it stays when you sign out');
   });
 
   it('SPEC-020 AC 28 / SCAN-084 (H-1229) the page carries Privacy Notice 0.9 word for word: the "no pictures" bullet, "Your camera" after "What we do not collect", the session-storage, chime and chosen-camera (SCAN-107, H-1266) sentences, and the "Who receives it" sentence', async () => {
