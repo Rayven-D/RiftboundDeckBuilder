@@ -5,19 +5,13 @@
  * location button opens the "Show" sheet. No console errors.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { watchErrors } from './console-errors';
 import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
   seed = await buildSeed();
 });
-
-function watchErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Collection places' });
 const snack = (page: Page) => page.locator('mat-snack-bar-container').last();

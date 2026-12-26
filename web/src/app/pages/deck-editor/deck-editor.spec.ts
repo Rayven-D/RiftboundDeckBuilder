@@ -120,6 +120,7 @@ async function setup(url: string, s: Setup = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create(url);
+  TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back (H-1834)
   await settle(harness);
   return harness;
 }
@@ -441,7 +442,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(q(h, 'h1'))).toBe('Storm test');
     expect(q(h, 'button.save')!.getAttribute('aria-disabled')).toBeNull();
     q(h, 'button.save')!.click();
-    await settle(h);
+    await settle(h, 16);
     const id = '0b7c0000-0000-4000-8000-0000000000d1';
     expect(url()).toBe(`/decks/${id}`);
     expect(snack()).toBe('Deck saved.');

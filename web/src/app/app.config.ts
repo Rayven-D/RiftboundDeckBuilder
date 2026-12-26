@@ -37,6 +37,9 @@ function currentRouter(): Router | null {
  * Route changes cross-fade with a slight rise of <main> (styles.scss), except on the first load.
  * A normal transition is never skipped: skipping makes Angular log an AbortError in dev builds (H-095 fix 1). Only one
  * that keeps the page frozen is (H-799, shared/stalled-transition.ts).
+ * H-1830: a second navigation during the fade (a quick Back or Forward) makes the browser skip the first transition, and
+ * Angular's router logs that as "AbortError: Transition was skipped" in dev builds only. Nothing is wrong then: the page
+ * is already the new one. The browser tests leave out exactly that line (e2e/console-errors.ts).
  * Under reduced motion the global CSS sets every view-transition animation to none, so the change
  * is instant. A navigation that stays on the same route (only the query changes) gets the
  * `vt-instant` class on <html> for the length of the transition, which does the same.

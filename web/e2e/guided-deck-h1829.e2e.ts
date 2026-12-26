@@ -5,6 +5,7 @@
  * draft, the chain's widths, the panel under a card, 200 % text and no sideways scroll at 320. Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { REFUSED, watchErrors } from './console-errors';
 import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { expectFollows, placeOf, touchHold } from './notice-swipe';
@@ -15,12 +16,6 @@ const SIZES = [
   { label: '1440', width: 1440, height: 900 },
 ];
 
-function watchErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 const shot = async (page: Page, name: string) => {
   const dir = process.env['E2E_SHOTS'];
   if (!dir) return;
@@ -120,7 +115,7 @@ async function fillStep(page: Page, id: 'main' | 'battlefields'): Promise<void> 
 
 for (const size of SIZES) {
   test(`DECK-151 to DECK-165 AC 71, 73, 75, 80 (${size.label}): from the Legend to a saved legal deck, with the limits on the way`, async ({ page }) => {
-    const errors = watchErrors(page);
+    const errors = watchErrors(page, REFUSED);
     await open(page, size);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New deck');
     await expect(page.locator('app-back-link, button.save, button.discard')).toHaveCount(0);
@@ -207,7 +202,7 @@ for (const size of SIZES) {
   });
 
   test(`DECK-152 DECK-153 DECK-165 DECK-166 DECK-169 AC 72, 81, 82, 86 (${size.label}): browser Back, a reload, the full editor, Save half way and Edit cards`, async ({ page }) => {
-    const errors = watchErrors(page);
+    const errors = watchErrors(page, REFUSED);
     await open(page, size);
     await chooseLegend(page);
     await next(page).click();
@@ -523,6 +518,15 @@ test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async 
     await expect.poll(order).not.toBe(before); // the sort is applied
     await expect(button).toBeFocused();
     await noSidewaysScroll(page);
+    // H-1832: on Battlefields the one thing More held shows by itself.
+    await go(page, 'battlefields');
+    await button.click();
+    await still(page);
+    await expect(sheet.getByRole('checkbox', { name: 'Include rules text' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+    await shot(page, `guide-filter-battlefields-${size.label}`);
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
   }
 });
 

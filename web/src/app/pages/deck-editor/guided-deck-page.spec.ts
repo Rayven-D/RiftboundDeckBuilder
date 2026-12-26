@@ -31,7 +31,7 @@ import { GuideQueries } from '../../shared/deck-editor/guide-host';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { trackRouteTransition } from '../../shared/route-transition';
-import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
+import { keptDraftKey, serializeKeptDraft } from '../../shared/deck-editor/kept-draft';
 import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
@@ -117,6 +117,7 @@ async function setup(url: string, s: Setup = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create(url);
+  TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
   await settle(harness);
   return harness;
 }
@@ -238,13 +239,73 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   it('DECK-165 (c) AC 81 Back finds the step the guide opened on, also when nothing was changed on it', async () => {
     const h = await setup(EDIT, { decks: [saved(champion)] });
     expect(current(h)).toEqual(['main']);
-    TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
     await next(h);
     expect(url()).toBe(`${EDIT}?step=battlefields`);
     expect(document.title).toContain('Edit Fox'); // a step change keeps the title
     TestBed.inject(Location).back();
     await settle(h);
     expect([url(), current(h)]).toEqual([`${EDIT}?step=main`, ['main']]);
+  });
+
+  it('DECK-165 (c) AC 81 / H-1834 after Save the deck takes the place of all the steps: Back shows the page before the guide', async () => {
+    const h = await setup('/decks');
+    await h.navigateByUrl('/decks/new');
+    await settle(h);
+    await click(h, art(h, AHRI));
+    for (const s of ['champion', 'main', 'review']) await click(h, step(h, s));
+    expect(url()).toBe('/decks/new?step=review');
+    q(h, 'app-guide-review .save')!.click();
+    await settle(h, 16);
+    const deck = `/decks/${(await stores.raw.decks.list())[0].id}`;
+    expect([url(), snack()]).toEqual([deck, 'Deck saved.']);
+    const location = TestBed.inject(Location);
+    for (let i = 0; i < 2; i++) {
+      location.forward(); // the deck again, never a step
+      await settle(h);
+      expect([url(), q(h, 'app-guide')]).toEqual([deck, null]);
+    }
+    location.back();
+    location.back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
+  it('DECK-165 (c) AC 81 / H-1834 after Full editor, Back to steps and "Keep editing" Save still leaves all of it', async () => {
+    const h = await setup('/decks', { decks: [saved((d) => d)] });
+    await h.navigateByUrl(`${EDIT}?step=main`);
+    await settle(h);
+    await click(h, art(h, tiles(h)[0]));
+    await menu(h, 'Full editor');
+    await click(h, q(h, 'button.switch-editor'));
+    void TestBed.inject(Router).navigateByUrl('/collection');
+    await tick(h);
+    dialogButton('Keep editing').click();
+    await tick(h);
+    await settle(h);
+    expect(url()).toBe(`${EDIT}?step=main`);
+    await menu(h, 'Save');
+    await settle(h, 16);
+    expect([url(), snack()]).toEqual([`/decks/${ID}`, 'Deck saved.']);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
+  });
+
+  it('DECK-165 (c) AC 81 / H-1834 Save pressed twice with nothing changed goes back over the steps only once', async () => {
+    const h = await setup('/decks', { decks: [saved((d) => d)] });
+    await h.navigateByUrl(`${EDIT}?step=main`);
+    await settle(h);
+    for (const s of ['battlefields', 'review']) await click(h, step(h, s));
+    const goes = vi.spyOn(TestBed.inject(Location), 'historyGo');
+    const save = q(h, 'app-guide-review .save')!;
+    save.click();
+    save.click(); // the first press still goes back
+    await settle(h, 16);
+    expect(goes.mock.calls).toEqual([[-2], [-1]]); // over the two steps, then off the entry that drops them
+    expect(url()).toBe(`/decks/${ID}`);
+    TestBed.inject(Location).back();
+    await settle(h);
+    expect(url()).toBe('/decks');
   });
 
   it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows', async () => {
@@ -470,6 +531,35 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(tiles(h)).toEqual([FIELDS[0]]);
   });
 
+  it('SEARCH-074 (g) AC 28 / H-1832 Legend and Battlefields show "Include rules text" without More; the Main Deck keeps More', async () => {
+    const h = await setup(`${EDIT}?step=legend`, { decks: [saved((d) => d)] });
+    const sheet = async (id: string) => {
+      await click(h, step(h, id));
+      await click(h, q(h, 'button[aria-label="Filter and sort"]'));
+      const rules = [...dialog()!.querySelectorAll<HTMLElement>('.opt')].find((o) => text(o) === 'Include rules text') ?? null;
+      return { more: dialog()!.querySelector('.more-toggle') !== null, rules };
+    };
+    const close = async () => {
+      dialog()!.querySelector<HTMLElement>('.close-button')!.click();
+      await settle(h);
+      expect(dialog()).toBeNull();
+    };
+    const main = await sheet('main');
+    expect([main.more, main.rules]).toEqual([true, null]);
+    await close();
+    const fields = await sheet('battlefields');
+    expect([fields.more, fields.rules !== null]).toEqual([false, true]);
+    await close();
+    const legend = await sheet('legend');
+    expect([legend.more, legend.rules?.getAttribute('aria-checked')]).toEqual([false, 'false']);
+    legend.rules!.click();
+    await settle(h);
+    expect(legend.rules!.getAttribute('aria-checked')).toBe('true');
+    dialog()!.querySelector<HTMLElement>('.footer .show')!.click();
+    await settle(h);
+    expect(qa(h, '.chip').map(text)).toEqual(['Rules text']);
+  });
+
   it('SEARCH-074 (e) AC 28 no match on My cards offers Show all cards only when all cards have one', async () => {
     const [a, b] = PLAIN;
     const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => d)], owned: { [a]: 1 } });
@@ -608,6 +698,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(menuItems().map(text)).toEqual(['Full editor', 'Discard']);
     await key(h, 'Escape', menuItems()[0]);
     await click(h, q(h, 'app-guide-review .save'));
+    await settle(h);
     expect(url()).toBe(`/decks/${ID}`);
     expect(snack()).toBe('Deck saved.');
     const now = (await stores.raw.decks.get(ID))!;
@@ -939,6 +1030,18 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
       expect(row(h, 'main', PLAIN[uid ? 0 : 1])).not.toBeNull();
       expect(Object.keys(sessionStorage)).toEqual([]);
     }
+  });
+
+  it('DECK-153 (d) DECK-164 AC 81 / H-1833 a kept draft with a card banned since then opens in the full editor, where its problem links to the card', async () => {
+    const [k] = PLAIN;
+    sessionStorage.setItem(KEY, serializeKeptDraft(saved((d) => guideAdd(G, d, card(k), 'main')!), null));
+    const bans = structuredClone(DATA.bans);
+    const list = bans.lists.find((l) => l.format === 'standard')!;
+    list.waves.push({ ...structuredClone(list.waves[0]), id: 'later', announced: '2026-12-01', effective: '2026-12-02', datesArePlaceholder: false, remove: [], add: [{ ...list.waves[0].add[0], name: card(k).name }] });
+    const h = await setup('/decks/new', { legality: () => ({ ...DATA, bans }) });
+    expect([url(), q(h, 'app-guide')]).toEqual(['/decks/new?editor=full', null]);
+    await click(h, q(h, '[aria-controls="editor-problems"]')); // the list starts closed
+    expect(qa(h, '.problem-link').some((b) => text(b).includes(shown(k)) || text(b).includes(card(k).name))).toBe(true);
   });
 
   it('DECK-166 a broken kept value is ignored: an empty new deck, no line', async () => {
