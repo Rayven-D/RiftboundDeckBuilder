@@ -6,9 +6,8 @@
  * H-1754: the cards print white on dark (`light`), as real cards do, so both filters read them. With the default dark print
  * GitHub's machines read some codes in one filter only and a name now and then: at 1.4 s a read a card could take longer than the 15 s
  * waited here, and the alt art was often asked about instead of added, which left nothing to check.
- * The adaptive filter often loses the fake card's small `a` (`UNL 113/219`): then the scanner adds the plain print, as RJ chose (Q61;
- * whether to look twice is H-1852). That is not this test's subject, so the reader here gives the `a` back, and "read wrong" is
- * always UNL 132/21, in both filters.
+ * With these cards the reader sometimes loses the small `a` (`UNL 113/219`) in the adaptive filter. The plain print must not end up on
+ * the list for that either (SCAN-025, H-1853, H-1920).
  * `H1607_TRIES` sets the tries per speed (6 by default; the board's measurement used 40).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -21,7 +20,7 @@ const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 const TRIES = Number(process.env['H1607_TRIES'] ?? 6);
 const YI_ROW = 'UNL-113a/219';
 const YI: FakeCard = { code: 'UNL • 113a/219', name: ['Master Yi', 'TEMPERED'], light: true };
-const MISREAD = { from: '113a/219', to: '132/21', missed: '113/219' };
+const MISREAD = { from: '113a/219', to: '132/21' };
 /** Different cards laid on it, in turn. */
 const OTHERS: readonly FakeCard[] = [
   { code: 'OGN • 247/298', name: ['Daughter of the Void'], light: true },
