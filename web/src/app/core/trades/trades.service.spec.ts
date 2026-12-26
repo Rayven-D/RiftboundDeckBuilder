@@ -8,6 +8,7 @@ import type {
   TradesRemote,
   Unsubscribe,
 } from '../../shared/trades/trades';
+import { FriendViews } from '../friends/friend-view.service';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
 import { SignInGate } from '../sync/sign-in-gate';
@@ -244,6 +245,21 @@ describe('TradesService (SPEC-019, H-880)', () => {
     remote.emit([]);
     await settle();
     expect(syncs).toBe(1);
+  });
+
+  it('FRND-069 / TRADE-103 the friend accepts my trade: their cached view is dropped, also offline; a declined trade drops nothing', async () => {
+    const { sync } = setup();
+    TestBed.tick();
+    await settle();
+    const drop = vi.spyOn(TestBed.inject(FriendViews), 'drop');
+    remote.emit([row('t1', 'uB'), row('t2', 'uC', 'uC')]);
+    remote.stored.set('t1', row('t1', 'uB', 'uB', 'accepted'));
+    remote.stored.set('t2', row('t2', 'uC', 'uC', 'declined'));
+    sync.online.set(false);
+    remote.emit([]);
+    await settle();
+    expect(drop.mock.calls).toEqual([['uB']]);
+    expect(syncs).toBe(0);
   });
 
   it('TRADE-103 a trade this device accepted is not synced twice', async () => {

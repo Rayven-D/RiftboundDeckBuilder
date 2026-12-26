@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, effect, inject, signal } from '@angular/core';
 import type {
   AcceptTradeResult,
   EmptySide,
@@ -13,6 +13,8 @@ import type {
   Unsubscribe,
 } from '../../shared/trades/trades';
 import { awaitingCount, newTradeId } from '../../shared/trades/trades';
+import { FriendTileLoads } from '../friends/friend-tile-loads';
+import { FriendViews } from '../friends/friend-view.service';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
 import { ListenerState } from '../friends/listener-state';
@@ -59,7 +61,7 @@ export function openTradesPerFriend(rows: readonly TradeRow[], me: string): Map<
  *   `FriendsService.openTrades` (per friend). It stops on sign-out, on losing the username and when the gate closes.
  * - H-1882: an empty answer from the local cache never counts as "no trades"; only the server's does (`ListenerState`).
  * - TRADE-103: when one of my trades leaves the open list as `accepted` (accepted by the friend, or on another device),
- *   one `syncNow()` runs if online with the gate open.
+ *   the friend's cached view is dropped (FRND-069) and one `syncNow()` runs if online with the gate open.
  * - TRADE-101 / TRADE-102: propose, counter and accept flush first and send nothing when that fails (`OFFLINE`,
  *   `NOT_SYNCED`); a successful accept runs `syncNow()` before it returns.
  * Calls never throw; failures come back as `TradeCallFailure` (TRADE-150 text: `tradeErrorText`).
@@ -70,6 +72,7 @@ export class TradesService {
   private readonly gate = inject(SignInGate);
   private readonly badge = inject(FriendsBadge);
   private readonly friends = inject(FriendsService);
+  private readonly injector = inject(Injector);
 
   /** TRADE-110: my open trades, newest `updatedAt` first. */
   readonly open = signal<TradeRow[]>([]);
@@ -215,12 +218,18 @@ export class TradesService {
     return run(remote);
   }
 
-  /** TRADE-103: a trade left the open list; if it was accepted (not by this device), sync once. */
+  /** TRADE-103, FRND-069: a trade left the open list; if it was accepted (not by this device), drop the friend's view and sync once. */
   private async leftOpen(remote: TradesRemote, tradeId: string): Promise<void> {
     if (this.acceptedHere.has(tradeId)) return;
     const t = await remote.getTrade(tradeId);
-    if (t?.status !== 'accepted') return;
-    if (!this.sync.online() || !this.gate.open() || !this.me()) return;
+    const me = this.me();
+    if (t?.status !== 'accepted' || !me) return;
+    const friend = t.parties.find((p) => p !== me);
+    if (friend) {
+      this.injector.get(FriendViews).drop(friend); // an open friend page asks again by itself
+      this.injector.get(FriendTileLoads).again(friend);
+    }
+    if (!this.sync.online()) return;
     await this.sync.syncNow().catch(() => undefined);
   }
 

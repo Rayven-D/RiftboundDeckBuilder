@@ -488,6 +488,25 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
       expect(notices).toEqual([]);
     });
 
+    it('FRND-069 / FRND-077 the friend accepts my trade while their tile is on screen: the tile loads their cards once more and is not left empty', async () => {
+      const { fixture, el } = await render();
+      let copies = 306;
+      remote.viewReply = (uid) => ({ ok: true, view: viewOf(uid, { collection: { l1: { x: copies } } }) });
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }, { uid: 'uC', username: 'Cy' }]);
+      tradesRemote.emitOpen([tradeRow({ id: 't1' })]);
+      await update(fixture);
+      FakeObserver.show(tile(el, 'uB'));
+      await update(fixture);
+      expect(counts(tile(el, 'uB'))).toContain('306 copies');
+      copies = 304;
+      tradesRemote.stored.set('t1', tradeRow({ id: 't1', status: 'accepted', awaiting: null, closedAt: 3_000 }));
+      tradesRemote.emitOpen([]);
+      await update(fixture);
+      await update(fixture);
+      expect(counts(tile(el, 'uB'))).toContain('304 copies');
+      expect(calls()).toEqual(['uB', 'uB']); // Cy's tile is not on screen
+    });
+
     it('FRND-075 (f) offline the tiles still open; only Remove friend waits', async () => {
       const { fixture, el } = await render();
       remote.emitFriends([{ uid: 'uB', username: 'Bo' }]);
