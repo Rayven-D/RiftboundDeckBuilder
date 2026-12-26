@@ -11,7 +11,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { SEEN_RELEASE, COLLECTION_KEY, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, COLLECTION_KEY, blockFirebase, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
 const P = 'OGN-007/298';
@@ -136,6 +136,7 @@ for (const [label, size] of [['1440', { width: 1440, height: 900 }], ['390', { w
     await expect(snack(page)).toContainText('Deleted 1 copy of Fury Rune.');
     expect((await stored(page, COLLECTION_KEY)).cards[FURY]).toEqual({ quantity: 2, byPrinting: { [P]: 2 } });
     expect((await stored(page, STORAGE_KEYS.folders)).placementMarks).toBeUndefined();
+    await noticeSettled(page);
     await snack(page).getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await stored(page, COLLECTION_KEY)).cards[FURY]).toEqual({ quantity: 3, byPrinting: { [P]: 3 }, marks: { [P]: { f: 1 } } });
     expect((await stored(page, STORAGE_KEYS.folders)).placementMarks).toEqual({ [BINDER]: { [FURY]: { [P]: { f: 1 } } } });

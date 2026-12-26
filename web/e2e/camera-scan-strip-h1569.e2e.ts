@@ -6,7 +6,7 @@
  * unless a test says otherwise. The same rules as pure tests: `src/app/shared/scan/scan-strip.spec.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
+import { blockFirebase, noticeSettled, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 import {
   attachScanLog,
   camState,
@@ -971,12 +971,14 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     expect(await list(page)).toBe(`${JINX_ROW} x98`);
     await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030a/298 Alt Art');
     await expect(badge(page)).toHaveText('×98');
+    await noticeSettled(page);
     await undo.click();
     await expect.poll(() => list(page)).toBe(`${JINX_ROW} x99`);
     await expect(notice(page)).toHaveCount(0);
     // At the limit by then: it stays 99.
     await none();
     await row(page, JINX_ROW).locator('.more').click();
+    await noticeSettled(page);
     await undo.click();
     await page.waitForTimeout(300);
     expect(await list(page)).toBe(`${JINX_ROW} x99`);

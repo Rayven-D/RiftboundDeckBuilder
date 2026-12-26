@@ -10,7 +10,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
-import { STATIC_PAGE, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { attachScanLog, camState, installFakeCamera, installHeldReader, installScanLog, NEVER, pageNow, passHand, SAME_CARD, tune, type FakeCamState, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
@@ -622,6 +622,7 @@ test.describe('SPEC-020 0.8.0 a pile of the same card, and what stops the 2 s (S
       };
       await message(page, await lock(page, WIELDER, `${W} x1`));
       await takeOff();
+      await noticeSettled(page);
       const u = await pageNow(page);
       await page.getByRole('button', { name: 'Undo' }).click();
       await message(page, u);
@@ -980,6 +981,7 @@ test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)'
       await tipClear(page, size);
       await stillPaused(page, opened, cam);
       expect(await times(page, 'Added 12 copies of Wielder of Water.', opened)).toBe(1);
+      await noticeSettled(page);
       const u = await pageNow(page);
       await notice(page).getByRole('button', { name: 'Undo' }).click();
       await expect.poll(() => kept(page)).toBe(`${W} x1`);
@@ -1156,6 +1158,7 @@ test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)'
     await expect(question(page)).toHaveCount(0);
     await expect.poll(() => shown(page)).toBe(`${W} x4, ${V} x5`);
     await expect.poll(() => kept(page)).toBe(`${W} x4, ${V} x5`);
+    await noticeSettled(page);
     await notice(page).getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => shown(page)).toBe(`${W} x1, ${V} x5`);
   });
@@ -1244,6 +1247,7 @@ test.describe('SPEC-020 0.8.0 the dialog when scanning pauses itself (SCAN-172)'
         await screen(page).locator('.step.fewer').click();
         await expect.poll(() => shown(page)).toBe(`${W} x2`);
       }
+      await noticeSettled(page);
       await notice(page).getByRole('button', { name: 'Undo' }).click();
       await expect(notice(page)).toHaveCount(0);
       expect((await shown(page)).split(', ')).toContain(`${W} x1`);

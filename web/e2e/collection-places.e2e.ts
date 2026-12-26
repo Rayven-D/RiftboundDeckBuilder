@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { watchErrors } from './console-errors';
-import { blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -96,6 +96,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(page).toHaveURL(/in=none/);
   await expect(snack(page)).toContainText('Folder deleted.');
   await expect(rail(page).getByRole('link', { name: /^Main binder/ })).toHaveCount(0);
+  await noticeSettled(page);
   await snack(page).getByRole('button', { name: 'Undo' }).click();
   await expect(rail(page).getByRole('link', { name: /^Main binder/ })).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('desktop-places.png') });

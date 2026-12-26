@@ -125,7 +125,7 @@ export async function pressInPlace(page: Page, button: Locator): Promise<void> {
 /** H-2122: a press this long after another one in the same place is a new press, not the second half of a double press (400 ms). */
 export const pressPauseOver = (page: Page): Promise<void> => page.waitForTimeout(500);
 
-/** H-2124: an add's or import's notice takes no pointer press for its first 600 ms, so its Undo is pressed after them. */
+/** H-2124, H-2128: an add's notice, and one that follows a closed dialog, takes no pointer press for its first 600 ms. */
 export const noticeSettled = (page: Page): Promise<void> => page.waitForTimeout(700);
 
 /**

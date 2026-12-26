@@ -9,6 +9,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
 import { NOTICE_OK, NOTICE_SETTLE_MS, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
+import { dialogClosing } from '../second-press';
 import { SWIPE_SLOP_PX, swipeAxis, swipeRelease } from './swipe';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -414,9 +415,14 @@ describe('H-680 notice buttons and swipe', () => {
 });
 
 describe("H-2124 an add's notice with Undo takes no pointer press for its first 600 ms (SPEC-003 IMP-073, SPEC-010 SYNC-162)", () => {
-  /** A press on Undo `ms` after the notice was made; `detail` 0 is Enter, Space or a screen reader. Returns whether it undid. */
-  const undoes = async (marked: boolean, ms: number, detail = 1): Promise<boolean> => {
-    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  /**
+   * A press on Undo `ms` after the notice was made; `detail` 0 is Enter, Space or a screen reader. Returns whether it undid.
+   * `closing`: when a dialog last began to close, from the moment the notice was made; the default is long before.
+   */
+  const undoes = async (marked: boolean, ms: number, detail = 1, closing = -5000): Promise<boolean> => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000 + closing);
+    dialogClosing();
+    now.mockReturnValue(1000);
     const ref = await opened(snackBar.open('Added 1 copy of 1 card.', 'Undo'));
     now.mockRestore();
     if (marked) markCommitNotice(ref);
@@ -439,6 +445,17 @@ describe("H-2124 an add's notice with Undo takes no pointer press for its first 
     ['a press at once on any other notice with Undo', false, 0, 1, true],
   ])('H-2124 / IMP-073 %s: Undo runs %s', async (_what, marked, ms, detail, runs) => {
     expect(await undoes(marked, ms, detail)).toBe(runs);
+  });
+
+  it.each([
+    ['opened while a dialog closes, pressed at once', -10, 0, 1, false],
+    ['opened 600 ms after a dialog began to close, pressed at the end of its own 600 ms', -NOTICE_SETTLE_MS, NOTICE_SETTLE_MS, 1, false],
+    ['opened just before a dialog closed, pressed after that', 100, 200, 1, false],
+    ['opened while a dialog closes, Enter at once', -10, 0, 0, true],
+    ['opened while a dialog closes, pressed after 600 ms', -10, NOTICE_SETTLE_MS + 1, 1, true],
+    ['opened with no dialog closing in the last 600 ms, pressed at once', -NOTICE_SETTLE_MS - 1, 0, 1, true],
+  ])('H-2128 / SYNC-162 any other notice with Undo, %s', async (_what, closing, ms, detail, runs) => {
+    expect(await undoes(false, ms, detail, closing)).toBe(runs);
   });
 });
 

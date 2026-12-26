@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredTags, Tag } from '../src/app/shared/storage/records';
-import { blockFirebase, buildSeed, pressPauseOver, seedStorage } from './fixtures';
+import { blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage } from './fixtures';
 
 const SHOTS = process.env['H1144_SHOTS'];
 
@@ -128,6 +128,7 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   // (j): no tile shows a tag.
   await expect(page.locator('app-collection-tile', { hasText: 'trade bait' })).toHaveCount(0);
 
+  await noticeSettled(page);
   await page.locator('mat-snack-bar-container', { hasText: 'trade bait' }).getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await storedTags(page)).tags.length).toBe(0);
   expect((await storedTags(page)).assignments).toEqual({});

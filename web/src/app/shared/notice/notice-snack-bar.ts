@@ -12,6 +12,7 @@ import {
   TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { tokenTransition } from '../motion';
+import { sinceDialogClosing } from '../second-press';
 import { NOTICE_POSITION } from '../sync/notice';
 import { SwipeAxis, swipeAxis, swipeRelease } from './swipe';
 
@@ -41,7 +42,8 @@ export interface NoticeData {
  * - The notice follows the finger (H-1901): the entrance animation keeps its end values (fill `forwards` or `both`), which
  *   win over inline styles, so a swipe cancels it first. A swiped-out notice doesn't play the exit animation.
  * - A swipe that starts or ends on a button presses nothing.
- * - An add's or import's notice (`markCommitNotice`) takes no pointer press for its first `NOTICE_SETTLE_MS` (H-2124).
+ * - A notice that opens while a dialog closes, or just after, takes no pointer press for its first `NOTICE_SETTLE_MS` (H-2124,
+ *   H-2128), and an add's or import's notice (`markCommitNotice`) never does. Any other notice takes a press at once.
  * - OK or a swipe that closes it gives focus back to where it was before (a dialog keeps its focus, H-198).
  * Durations, politeness (`aria-live`) and the top placement stay with the caller's options (`noticeOptions`).
  */
@@ -142,11 +144,14 @@ export class NoticeSnackBar implements TextOnlySnackBar {
   }
 
   /**
-   * H-2124: an add closes its sheet and opens its notice at once, with Undo where the sheet's X was, so a press meant for
-   * the X undid the add. Enter, Space and assistive technology (`detail` 0) work at once.
+   * H-2124, H-2128: an add, a delete or a move closes its sheet and opens its notice at once, with Undo where the sheet's X
+   * was, so a press meant for the X undid it. Enter, Space and assistive technology (`detail` 0) work at once.
    */
   private swallowEarlyClick(e: MouseEvent): void {
-    if (e.detail === 0 || !commitNotices.has(this.snackBarRef) || e.timeStamp - this.openedAt > NOTICE_SETTLE_MS) return;
+    if (e.detail === 0 || e.timeStamp - this.openedAt > NOTICE_SETTLE_MS) return;
+    // A dialog began to close at most 600 ms before the notice opened, or since, and before this press.
+    const afterDialog = sinceDialogClosing(e.timeStamp) >= 0 && sinceDialogClosing(this.openedAt) <= NOTICE_SETTLE_MS;
+    if (!afterDialog && !commitNotices.has(this.snackBarRef)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }
@@ -258,7 +263,7 @@ export class NoticeSnackBar implements TextOnlySnackBar {
 /** How long after a swipe's release a click still belongs to that touch. */
 const SWIPE_CLICK_MS = 300;
 
-/** H-2124: how long after opening an add's or import's notice takes no pointer press. */
+/** H-2124, H-2128: how long after opening an add's notice, or one that follows a closed dialog, takes no pointer press. */
 export const NOTICE_SETTLE_MS = 600;
 
 /** Phones (40rem and below, SYNC-150): the swipe's width gate (Brief H-972 section 1). */

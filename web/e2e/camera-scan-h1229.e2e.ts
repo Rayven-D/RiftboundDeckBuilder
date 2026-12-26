@@ -454,6 +454,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
     // H-1255 #16 (*default, proposed*): Remove offers Undo in the app's notice; Undo puts the row back.
     const notice = page.locator('mat-snack-bar-container').filter({ hasText: 'Removed Jinx, Demolitionist.' });
+    await noticeSettled(page);
     await notice.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
     await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
