@@ -243,7 +243,10 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     const stops = () => tiles().filter((t) => t.tabIndex === 0);
     expect(tiles()).toHaveLength(60);
     const last = tiles()[59];
+    expect(FakeObserver.live).toHaveLength(1);
     last.focus();
+    await flush();
+    expect(FakeObserver.live).toEqual([]); // the pause: nothing watches the end
     FakeObserver.report(true);
     await flush();
     expect(tiles()).toHaveLength(60);
