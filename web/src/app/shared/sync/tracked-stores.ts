@@ -80,6 +80,24 @@ export class ReadOnlyAreaError extends Error {
   }
 }
 
+/** The record isn't the one the caller read any more (a sync, another tab, a second action); this save wrote nothing. */
+export class ChangedMeanwhileError extends Error {
+  constructor() {
+    super('The stored data changed meanwhile');
+    this.name = 'ChangedMeanwhileError';
+  }
+}
+
+/**
+ * Throws when `stored` isn't what the caller read (`read`; undefined = the caller doesn't ask). Call inside the queue job
+ * that writes. The whole records are compared: a sync's write can share a millisecond with another one, and a deck's copies
+ * or a record's marks change without a new `updatedAt`. A missing record equals an empty one never saved (`updatedAt` '').
+ */
+function assertUnchanged<T extends { updatedAt: string }>(stored: T | null, read: T | null | undefined): void {
+  if (read === undefined) return;
+  if (stored ? JSON.stringify(stored) !== JSON.stringify(read) : !!read?.updatedAt) throw new ChangedMeanwhileError();
+}
+
 export interface TrackingContext {
   log: SyncLogStore;
   queue: SerialQueue;
@@ -119,16 +137,6 @@ async function loadSettled<T>(
 
 const newRelabels = (before: StoredSyncLog, after: StoredSyncLog): boolean =>
   after !== before && hasRelabels(after) && JSON.stringify(after.relabels) !== JSON.stringify(before.relabels);
-
-/** The log a user save is stamped against, with the stored record's marks in line first (SYNC-189 (a)). */
-async function settledLog<T>(
-  log: StoredSyncLog,
-  load: () => Promise<T | null>,
-  settle: (log: StoredSyncLog, raw: T) => { log: StoredSyncLog },
-): Promise<StoredSyncLog> {
-  const raw = await load();
-  return raw ? settle(log, raw).log : log;
-}
 
 /** The raw stores whose records carry foil and promo marks. */
 export interface MarkedStores {
@@ -213,13 +221,21 @@ export class TrackedCollectionStore implements CollectionStore {
     return this.ctx.queue.run(() => this.inner.clearPrevious());
   }
 
-  /** `replace` marks an Owned Cards Import in Replace mode: one `set()` of the whole document (SYNC-014). */
-  async save(rec: StoredCollection, opts: { snapshotPrevious?: boolean; replace?: boolean } = {}): Promise<void> {
+  /**
+   * `replace` marks an Owned Cards Import in Replace mode: one `set()` of the whole document (SYNC-014). `expected`: the
+   * record `rec` was made from; `ChangedMeanwhileError` when another one is stored now.
+   */
+  async save(
+    rec: StoredCollection,
+    opts: { snapshotPrevious?: boolean; replace?: boolean; expected?: StoredCollection | null } = {},
+  ): Promise<void> {
     if (this.ctx.readOnly('collection')) throw new ReadOnlyAreaError('collection');
     const c = cleanCollection(rec);
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (stored) => {
-        const log = await settledLog(stored, () => this.inner.load(), settleCollection);
+        const raw = await this.inner.load();
+        assertUnchanged(raw && cleanCollection(raw), opts.expected);
+        const log = raw ? settleCollection(stored, raw).log : stored;
         const next = stampCollection(log, c, this.ctx.now());
         if (opts.replace) next.pending.collectionReplace = true;
         await this.inner.save(c, { snapshotPrevious: opts.snapshotPrevious });
@@ -279,10 +295,11 @@ export class TrackedDeckLockStore implements DeckLockStore {
   }
 
   /** COPY-102: always writes v3 (the migration's write of the converted locks goes through here and syncs). */
-  async save(l: StoredDeckLocks): Promise<void> {
+  async save(l: StoredDeckLocks, expected?: StoredDeckLocks | null): Promise<void> {
     if (this.ctx.readOnly('locks')) throw new ReadOnlyAreaError('locks');
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (log) => {
+        assertUnchanged(await this.inner.load(), expected);
         // Stamp what is actually stored: the store drops locks whose deck is gone (COPY-057), one per deck.
         const names = await this.deckCards();
         const seen = new Set<string>();
@@ -317,12 +334,14 @@ export class TrackedFolderStore implements FolderStore {
     return r.record;
   }
 
-  async save(rec: StoredFolders): Promise<void> {
+  async save(rec: StoredFolders, expected?: StoredFolders): Promise<void> {
     if (this.ctx.readOnly('folders')) throw new ReadOnlyAreaError('folders');
     const f = cleanFolders(rec);
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (stored) => {
-        const log = await settledLog(stored, () => this.inner.load(), settleFolders);
+        const raw = await this.inner.load();
+        assertUnchanged(raw && cleanFolders(raw), expected);
+        const log = raw ? settleFolders(stored, raw).log : stored;
         const next = stampFolders(log, f, this.ctx.now());
         await this.inner.save(f);
         return next;
@@ -448,13 +467,14 @@ export class TrackedDeckStore implements DeckStore {
     this.ctx.changed();
   }
 
-  async update(rec: UserDeck, basedOnUpdatedAt: IsoDateTime): Promise<'ok' | 'conflict'> {
+  async update(rec: UserDeck, basedOnUpdatedAt: IsoDateTime, expected?: UserDeck): Promise<'ok' | 'conflict'> {
     const deck = cleanDeck(rec);
     if (this.ctx.readOnly(`deck:${deck.id}`)) throw new ReadOnlyAreaError(`deck:${deck.id}`);
     let result: 'ok' | 'conflict' = 'ok';
     await this.ctx.queue.run(() =>
       withLog(this.ctx, async (log) => {
         const previous = await this.get(deck.id);
+        assertUnchanged(previous, expected);
         const s = stampDeckSave(log, deck, previous, this.ctx.now());
         result = await this.inner.update(s.deck, basedOnUpdatedAt);
         return result === 'ok' ? s.log : null;

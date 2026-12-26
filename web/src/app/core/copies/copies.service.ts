@@ -17,6 +17,8 @@ import { migrateToCopies } from './migrate';
 import { repairStored } from './removal';
 import type { AutoFillResult, CopyMove, PlaceRef, PlacesInput } from './types';
 import type { RepairInput, RepairOutput } from '../../shared/sync/sync-engine';
+import { ChangedMeanwhileError } from '../../shared/sync/tracked-stores';
+import { isTestDeck } from '../../shared/collection/test-data';
 
 /** COPY-094 (*Direction* §8 wording, proposal). */
 export const MIGRATION_NOTICE = 'Decks now hold their own copies.';
@@ -169,6 +171,12 @@ export interface FillOutcome {
   places(): string;
 }
 
+/** The stored records of `i` as one text; the test decks don't count (a Replace import leaves them out of its input). */
+function storedKey(i: Omit<PlacesInput, 'catalog'>): string {
+  const decks = i.decks.filter((d) => !isTestDeck(d)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  return JSON.stringify([i.collection, i.tags, i.folders, i.locks, decks]);
+}
+
 /** Names places for notices: Card Inbox, a folder's name, a deck's name (COPY-023). */
 function placeNamer(input: PlacesInput): (p: PlaceRef) => string {
   const folders = new Map(input.folders.folders.map((f) => [f.id, f.name] as const));
@@ -252,29 +260,32 @@ export class Copies {
    * unavailable). A missing record is an empty one.
    */
   async input(stores: BrowserStores = this.app.stores): Promise<PlacesInput | null> {
-    const s = stores;
     try {
       // The card data first: it can take a while, and what is read here is saved again.
       const result = await this.cardData.loadCatalog().catch(() => null);
-      const [collection, tags, decks, folders, locks] = await Promise.all([
-        s.collection.load(),
-        s.tags.load(),
-        s.decks.list(),
-        s.folders.load(),
-        s.locks.load(),
-      ]);
-      return {
-        collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },
-        tags: tags ?? EMPTY_TAGS,
-        folders: folders ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null },
-        decks: [...decks, ...[...this.deletedHolds.values()].filter((h) => !decks.some((d) => d.id === h.id))],
-        locks: locks ?? { schemaVersion: 3, updatedAt: '', locks: [] },
-        catalog: result?.status === 'ok' ? result.catalog : null,
-        readOnlyDeckIds: this.deletedHolds.size ? new Set(this.deletedHolds.keys()) : undefined,
-      };
+      return { ...(await this.stored(stores)), catalog: result?.status === 'ok' ? result.catalog : null };
     } catch {
       return null;
     }
+  }
+
+  /** The records of `input` as stored now, without waiting for the card data. Throws when one can't be read. */
+  private async stored(s: BrowserStores): Promise<Omit<PlacesInput, 'catalog'>> {
+    const [collection, tags, decks, folders, locks] = await Promise.all([
+      s.collection.load(),
+      s.tags.load(),
+      s.decks.list(),
+      s.folders.load(),
+      s.locks.load(),
+    ]);
+    return {
+      collection: collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} },
+      tags: tags ?? EMPTY_TAGS,
+      folders: folders ?? { schemaVersion: 1, updatedAt: '', folders: [], placements: {}, copiesMigratedAt: null },
+      decks: [...decks, ...[...this.deletedHolds.values()].filter((h) => !decks.some((d) => d.id === h.id))],
+      locks: locks ?? { schemaVersion: 3, updatedAt: '', locks: [] },
+      readOnlyDeckIds: this.deletedHolds.size ? new Set(this.deletedHolds.keys()) : undefined,
+    };
   }
 
   /**
@@ -734,6 +745,9 @@ export class Copies {
    * `saveCollection`; when any write fails, what was already written is put back and the error is rethrown. The
    * migration and the repair (COPY-065) are held back meanwhile, so they never see the change half written.
    * `unlock`: decks that lose their lock (COPY-056); `relock`: locks an Undo puts back (COPY-064).
+   * Nothing is written, and it throws `ChangedMeanwhileError`, when what is stored is no longer `input`: checked for all
+   * of it after the wait of `whileHeld`, and by each save for its own record in the step that writes it
+   * (`saveCollection` passes its own `expected`).
    */
   async writeWithCollection(
     stores: BrowserStores,
@@ -742,6 +756,7 @@ export class Copies {
     saveCollection: () => Promise<void>,
   ): Promise<void> {
     await this.whileHeld(async () => {
+      if (storedKey(await this.stored(stores)) !== storedKey(input)) throw new ChangedMeanwhileError();
       const now = this.now();
       const applied = applyMoves({ folders: input.folders, decks: input.decks, collection: input.collection }, change.moves, now);
       const before = new Map(input.decks.map((d) => [d.id, d] as const));
@@ -751,15 +766,15 @@ export class Copies {
       const locks = nextLocks(input, change.unlock ?? [], change.relock ?? [], now);
       try {
         for (const d of applied.decks) {
-          if ((await stores.decks.update(d, d.updatedAt)) === 'conflict') throw new Error('conflict');
+          if ((await stores.decks.update(d, d.updatedAt, before.get(d.id))) === 'conflict') throw new Error('conflict');
           done.push(d);
         }
         if (applied.folders) {
-          await stores.folders.save(applied.folders);
+          await stores.folders.save(applied.folders, input.folders);
           foldersSaved = true;
         }
         if (locks) {
-          await stores.locks.save(locks);
+          await stores.locks.save(locks, input.locks);
           locksSaved = true;
         }
         await saveCollection();
