@@ -59,7 +59,7 @@ Names: Legend, Champion, Main Deck, Battlefields, Sideboard, Review. The chain s
 
 - **Sticky:** only the chain, under the app header (`top: calc(var(--header-height) + env(safe-area-inset-top))`), on `--color-bg`, with a 1 px `--color-border` bottom edge once stuck (`stuckUnderHeader`). The tools scroll away. A focused card must never sit behind it: `scroll-margin-top` on the cards.
 - **Focus ring:** the normal 2 px ring as a rectangle around the button, above its neighbors.
-- **Forced colors:** no shapes; each tag a 1 px `CanvasText` border, the current one also a 2 px `Highlight` outline.
+- **Forced colors:** no shapes; each tag a 1 px `CanvasText` border, the current one a 3 px `Highlight` border instead (no outline: that is the focus ring).
 - **Motion:** as today, the step slides in by `--move-shift`; nothing under reduced motion. The chain itself doesn't move.
 - **200 % text:** the chain falls to marks only by itself (widths in rem), the name is in the tools row, which wraps.
 - **Screen reader and keyboard:** as today (`nav` "Steps", ordered list, `aria-current="step"`, today's names, each tag a Tab stop). A tag that isn't possible yet is `aria-disabled` with "Choose a Legend first." as its description; a press shows the same notice.

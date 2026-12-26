@@ -2,7 +2,7 @@
 tags: [loop, validation]
 item: H-1829
 date: 2026-12-25
-verdict: PASS PENDING
+verdict: PASS
 ---
 # Validation H-1829 (guided New deck)
 
@@ -235,3 +235,57 @@ Nothing disturbs it. The notice change acts only after a touch drag on a phone; 
 ### After pass 5
 The author fixed both document lines as proposed. No code or test changed after `5d85f35e`.
 The author also found one line that passes 4 and 5 missed: DECK-168 (d) still asked for a 2 px `Highlight` outline on the current tag in forced colors. The spec now says the 3 px border that the code and its test have.
+
+## Pass 6, final verdict
+**Verdict: PASS once two things are done:** (1) `new-deck-draft-h1829.emu.ts`, `camera-scan-signout.emu.ts` and `whats-new-h1507.emu.ts` are green on this app code, output kept; (2) the brief's line on forced colors is corrected (below). No failure found in the code or the tests.
+
+Read at `41099f67`. Nothing was run in this pass.
+
+### Failure
+| # | Category | Where | Expected | Actual |
+|---|---|---|---|---|
+| 1 | docs | `Brief H-1829 Guided Deck Builder.md` line 62 (A2, which DECK-168 names for the looks) | The current tag has a 3 px `Highlight` border instead, no outline, as in DECK-168 (d), the code and the test | Still "each tag a 1 px `CanvasText` border, the current one also a 2 px `Highlight` outline". `14525b06` changed the code; passes 4 and 5 and the author's own fix missed this line |
+
+### Checks
+| Check | Result |
+|---|---|
+| `5d85f35e` to `41099f67` | Only `brain/` changed. The run on `5d85f35e` counts for this commit |
+| The two lines of pass 5 | Fixed: SPEC-014's 0.9.3 entry says 0.42; the Notices line of SPEC-010 keeps "never moves a dialog" and the swipe to phones |
+| DECK-168 (d) | Matches `guide-view.scss` (1 px, current 3 px, no outline) and the forced colors test at 390 and 1440, which also checks the focus ring |
+| Other text left behind by `14525b06` | None besides failure 1: the old names in API Contracts and `.step-body` are gone everywhere |
+| Pre-check | PASS, 0 fail, 0 warn |
+
+### GitHub run 51877742535 (logs opened)
+Commit `1114659a` is `5d85f35e` plus five `.github` files. All 45 jobs are green.
+
+- Unit 5100 and speed 2, no unhandled errors. Types, lint and build pass. The build has one budget warning: `app.scss` is 1 byte over.
+- Main browser set, 8 parts: 516 passed, 1 skipped (`redesign-h788`, screenshots only). `sheet-height` 4, `decks-copy-h1422` 10, `notice-dialog` 17, `notice-top-bar-h1460` 27 and `deck-editor` 4 are in it, all passed.
+- Guide test 35 of 35 in each of 3 tries. `prices-h1513` 15.
+- Camera files: one failure, `camera-scan-low-confidence-h1710`, "not before 2.5 s of sharp frames". The workflow lets only that test with that message through (H-1779). Eight measurements skip themselves unless asked for: all of `camera-scan-idle-heat-h1608` (1), 6 in `camera-scan-extra-h1780`, 1 in `camera-scan-star-h1900`.
+- `NG0` codes: the known `NG0956`, `NG0955` and `NG0912`.
+
+### Friends and trades (not in this run)
+Last green at `1c52a25f` (pass 2). A new run is not needed for this item. Since then it changed two things those pages use:
+
+- **The search bar and the Filters sheet.** The new layout and the Sort section are options that only the guide sets. Without them the search field has the same markup, now from a template, and the sheet keeps its title "Filters". The main set tests both on Collection and Wishlist, on this code.
+- **`styles.scss`.** The new notice rule works only on a page with `app-guide`; the other rule is gone again.
+
+Functions, Firestore rules and the sync code are the same as dev's. Other changes to friends and trades since `1c52a25f` came from dev with their own items; this pass did not open their results.
+
+### The Accept
+| Point | Evidence |
+|---|---|
+| From a Legend to a legal, saved deck, phone and desktop | Guide test at 390 and 1440 |
+| The rule check agrees | The same test, and AC 80 (each domain pair), read in pass 3 |
+| Tests named by requirement ID | Passes 1 and 4 |
+| Validated | This pass, with the two conditions |
+
+Every "Still to run" point of passes 2 to 5 is covered, except the three emulator files and the hand checks. Forced colors has a browser test, not a look by a person.
+
+### Notes
+- Not done by anyone: a screen reader, and the on-screen keyboard on a real phone.
+
+### Both conditions met (added by the author)
+**Verdict: PASS.**
+- Emulator files on `41099f67`, whose app code is that of `5d85f35e`: new-deck-draft-h1829 1 of 1, camera-scan-signout 4 of 4, whats-new-h1507 7 of 7. None failed or was skipped. The author ran them on the PC and kept the output.
+- Brief line 62 now says the 3 px border.
