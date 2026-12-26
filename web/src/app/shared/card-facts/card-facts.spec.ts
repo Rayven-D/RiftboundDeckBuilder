@@ -43,6 +43,7 @@ describe('SPEC-005 OWN-014a Card facts (H-980)', () => {
     expect(f.text).toBe('[Equip] [C] ([C]: Attach this to a unit you control.)');
     expect(f.effect).toBe("I have +2 [S] while I'm at a battlefield with exactly one other unit you control.");
     expect(cardFacts(BODY_SPELL).effect).toBe('');
+    expect(cardFacts({ ...BODY_SPELL, text: null as unknown as string }).text).toBe(''); // KW-053: null text still opens
   });
 
   it('OWN-014a / AC 90: a Legend reads "Card Type: Legend"', () => {

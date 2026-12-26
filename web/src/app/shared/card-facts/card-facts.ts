@@ -68,5 +68,5 @@ export function cardFacts(c: CardFactsInput): CardFacts {
   const bonus = c.stats.mightBonus ?? null;
   if (bonus !== null) parts.push([{ text: 'Might: ' }, { text: `+${bonus}`, symbol: 'might' }]);
   else if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
-  return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: c.text.trimEnd(), effect: c.effect ?? '' };
+  return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: (c.text ?? '').trimEnd(), effect: c.effect ?? '' };
 }
