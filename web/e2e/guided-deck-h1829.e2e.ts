@@ -104,6 +104,9 @@ for (const size of SIZES) {
     await dismissNotice(page);
     await shot(page, `guide-legend-${size.label}`);
     await chooseLegend(page);
+    // A long Legend name leaves the tools on one row.
+    const tool = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!.y;
+    expect(Math.abs((await tool('Filter and sort')) - (await tool('My cards')))).toBeLessThan(8);
     // The account owns no Legend: that line comes first here (DECK-154), the runes on the next step.
     await expect(page.locator('app-guide .line')).toHaveText("You don't own any legends yet. Showing all.");
     await next(page).click();
@@ -384,6 +387,21 @@ for (const width of [320, 390])
       await noSidewaysScroll(page);
       await expect(page.locator('.step-name:visible')).toHaveCount(0);
     }
+    // DECK-172 (a): the deck list keeps every name whole and inside its row.
+    await page.locator('.open-deck').click();
+    const rows = page.getByRole('dialog').locator('.row');
+    await expect(rows.first()).toBeVisible();
+    await still(page);
+    expect(
+      await rows.evaluateAll((all) =>
+        all.flatMap((row) => {
+          const name = row.querySelector<HTMLElement>('.name')!;
+          const [box, right] = [name.getBoundingClientRect(), row.getBoundingClientRect().right];
+          const out = [...row.children].some((e) => e.getBoundingClientRect().right > right + 1);
+          return box.width < 40 || name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight + 1 || out ? [`${name.textContent} ${Math.round(box.width)}`] : [];
+        }),
+      ),
+    ).toEqual([]);
   });
 
 test('DECK-171 AC 87: Deck options opens again after Escape, with the entries for a deck with a Legend', async ({ page }) => {

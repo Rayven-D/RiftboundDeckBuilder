@@ -92,6 +92,7 @@ import { GUIDE_TEXT, addBlock, guideMoves, mainCount, missingOf } from './guided
     }
     .row {
       display: flex;
+      flex-wrap: wrap; /* large text: the numbers go under the name */
       align-items: center;
       gap: var(--space-2);
       width: 100%;
@@ -128,16 +129,17 @@ import { GUIDE_TEXT, addBlock, guideMoves, mainCount, missingOf } from './guided
       object-fit: cover;
       object-position: top;
     }
-    /* Two lines, so names that start the same can be told apart. */
+    /* The whole name, on more lines if needed: names that start the same can be told apart. */
     .name {
-      display: -webkit-box;
-      flex: 1;
+      flex: 1 1 5rem;
       min-width: 0;
-      overflow: hidden;
+      overflow-wrap: anywhere;
       font-weight: 500;
       line-height: 1.3;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+    }
+    .missing,
+    .name + .qty {
+      margin-left: auto;
     }
     .missing {
       flex: none;
