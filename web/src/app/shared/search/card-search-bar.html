@@ -55,6 +55,7 @@
             aria-haspopup="menu"
             [disabled]="disabled()"
             [matMenuTriggerFor]="sortMenu"
+            appMenuBack
           >
             <app-icon name="sort" />
           </button>
@@ -65,7 +66,7 @@
                 type="button"
                 role="menuitemradio"
                 [attr.aria-checked]="sort() === s.value"
-                (click)="setSort(s.value)"
+                (click)="chooseSort(s.value)"
               >
                 <span class="check" aria-hidden="true">{{ sort() === s.value ? '✓' : '' }}</span>{{ s.label }}
               </button>

@@ -19,8 +19,10 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition } from '@
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
+import { Router } from '@angular/router';
 import { dialogEntryRemoved } from '../dialog-history';
 import { Icon } from '../icon';
+import { MenuBack } from '../menu-back';
 import { MetaChip } from '../meta-chip';
 import { CardSymbolIcon } from '../card-text/card-symbol';
 import { CARD_SYMBOLS } from '../card-text/card-symbols';
@@ -90,6 +92,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    MenuBack,
     OnePress,
     MatSelect,
     MatOption,
@@ -104,6 +107,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
 })
 export class CardSearchBar {
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -406,7 +410,7 @@ export class CardSearchBar {
       this.sheetOpen = false;
       if (this.destroyed) return;
       // H-1825: the host puts the filters in the address, so the sheet's history entry has to be gone first.
-      if (result) void dialogEntryRemoved().then(() => this.destroyed || this.apply(result));
+      if (result) this.afterEntry(() => this.apply(result));
       afterNextRender(() => opener?.focus(), { injector: this.injector });
     });
   }
@@ -416,6 +420,15 @@ export class CardSearchBar {
     if (result.sort !== undefined) this.sort.set(result.sort);
     if (result.cleared) this.cleared.emit();
     if (result.price) this.priceChange.emit(result.price);
+  }
+
+  /** H-2155: the Sort menu's entry, too, has to be gone before the host writes the sort to the address. */
+  protected chooseSort(value: string): void {
+    this.afterEntry(() => this.setSort(value));
+  }
+
+  private afterEntry(change: () => void): void {
+    void dialogEntryRemoved(this.router).then(() => this.destroyed || change());
   }
 
   protected setSort(value: string): void {
