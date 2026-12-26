@@ -4,7 +4,7 @@ id: SPEC-017
 version: 0.3.0
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016, SPEC-018, SPEC-019, SPEC-020, SPEC-021, SPEC-023]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-004 0.9.3, SPEC-005 0.55.1, SPEC-006 0.43, SPEC-007 0.60, SPEC-010 0.50.1, SPEC-015 0.15, SPEC-016 0.3.7, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-020 0.11.0, SPEC-021 0.4.2, SPEC-023 0.1.1"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-004 0.9.3, SPEC-005 0.55.1, SPEC-006 0.44, SPEC-007 0.60, SPEC-010 0.50.1, SPEC-015 0.15, SPEC-016 0.3.7, SPEC-018 0.5.1, SPEC-019 0.1.30, SPEC-020 0.11.0, SPEC-021 0.4.3, SPEC-023 0.1.1"
 research: ["[[Tournament Results]]", "[[Ban List]]", "[[Card Data & Images]]", "[[Riot Developer Rules]]"]
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]
 ui: ["[[UI Redesign Review 2026-12-01]]", "[[Design Direction]]", "[[Brief H-2000 Home Real Cards]]"]
