@@ -2,6 +2,7 @@ import { DestroyRef, Signal, inject, signal } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { NavigationStart, Router } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { forgetPress } from './second-press';
 
 /**
  * H-699 (Brief H-698 S7, RJ decision B1): the browser / system Back closes an open dialog and stays on the page.
@@ -139,6 +140,7 @@ function handlePopState(): void {
     // Back to this page (same URL) or a move to another page (Forward from a reopened dialog: the router follows).
     const leaving = globalThis.location?.href !== top.href;
     if (!leaving) dropEnded(); // first, so a dialog opened by `onBack` waits for it
+    forgetPress(); // only here: after our own `history.back()` a press's second half still does nothing
     top.onBack(leaving);
   }
 }

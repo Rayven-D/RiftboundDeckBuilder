@@ -225,6 +225,59 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     });
   }
 
+  /** The page with `Plain` opened by a press on a button at `t`; the button returned stands in the same place. */
+  function openedByPress(phone: boolean, t: number): HTMLButtonElement {
+    useWidth(phone);
+    const opener = document.createElement('button');
+    opener.addEventListener('click', () => dialog.open(Plain));
+    const under = document.createElement('button');
+    document.body.append(opener, under);
+    expect(press(opener, t, 0)).toBe(true);
+    opener.remove();
+    TestBed.tick();
+    expect(dialog.openDialogs.length).toBe(1);
+    return under;
+  }
+
+  for (const phone of [false, true]) {
+    const size = phone ? 'phone' : 'desktop';
+    it(`H-2128: a press opens, Escape closes: a press in the same place after 300 ms counts (${size})`, () => {
+      const t = phone ? 7e7 : 6e7;
+      const under = openedByPress(phone, t);
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      Object.defineProperty(escape, 'keyCode', { value: 27 }); // what Material reads
+      document.body.dispatchEvent(escape);
+      expect(dialog.openDialogs.length).toBe(0);
+      expect(press(under, t, 300)).toBe(true);
+      under.remove();
+    });
+
+    it(`H-2128: a press opens, Back closes: a press in the same place after 300 ms counts (${size})`, async () => {
+      const t = phone ? 9e7 : 8e7;
+      const under = openedByPress(phone, t);
+      const back = popped();
+      history.back();
+      await back;
+      await tick(20);
+      expect(dialog.openDialogs.length).toBe(0);
+      expect(press(under, t, 300)).toBe(true);
+      under.remove();
+    });
+
+    it(`H-2128: a press opens, a press closes and the dialog's history entry goes: a press in the same place 250 ms later still does nothing (${size})`, async () => {
+      const t = phone ? 11e7 : 10e7;
+      const under = openedByPress(phone, t);
+      expect(marked()).toBe(true);
+      const cleaned = popped();
+      expect(press(document.querySelector<HTMLButtonElement>('mat-dialog-container button')!, t, 1000)).toBe(true);
+      await cleaned;
+      expect(marked()).toBe(false);
+      expect(press(under, t, 1250)).toBe(false);
+      expect(press(under, t, 1500)).toBe(true);
+      under.remove();
+    });
+  }
+
   it('phones: a plain dialog opens as the bottom sheet with a handle', () => {
     useWidth(true);
     dialog.open(Plain);

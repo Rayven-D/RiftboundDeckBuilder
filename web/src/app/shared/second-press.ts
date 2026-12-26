@@ -26,6 +26,7 @@ function onPress(e: MouseEvent): void {
 export function watchPresses(): void {
   window.addEventListener('mousedown', onPress, true);
   window.addEventListener('click', onPress, true);
+  window.addEventListener('keydown', forgetPress, true);
 }
 
 /**
@@ -37,6 +38,14 @@ export function watchPresses(): void {
  */
 export function armSecondPress(): void {
   armed = last;
+}
+
+/**
+ * H-2128: a key, or a Back by the user (dialog-history.ts), ends the double press: the next press answers what it did. The last
+ * press goes too, or the close that follows would take it as its own.
+ */
+export function forgetPress(): void {
+  last = armed = null;
 }
 
 /** A dialog begins to close: before a sheet slides out, and when Material closes one. */

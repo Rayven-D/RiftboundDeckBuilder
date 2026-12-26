@@ -86,6 +86,19 @@ describe('the second press of a double press', () => {
     for (let i = 0; i < 4; i++) expect(arrives(click(i * 60))).toBe(true);
   });
 
+  it('H-2128: a key ends the double press, also for a close that follows; presses beside it all count', () => {
+    const key = () => button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    arrives(click(0));
+    armSecondPress();
+    key();
+    dialogClosing();
+    expect(arrives(click(300))).toBe(true);
+    for (let i = 1; i < 5; i++) {
+      key();
+      expect(arrives(click(300 + i * 60))).toBe(true);
+    }
+  });
+
   it('H-2132: appOnePress: the button gets its first press, what comes in its place not the second', () => {
     @Component({ imports: [OnePress], template: `<button type="button" appOnePress (click)="add()">Add</button>` })
     class Host {
