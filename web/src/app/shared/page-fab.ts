@@ -39,7 +39,7 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       (animationend)="arriving.set(false)"
     >
       <app-icon [name]="icon()" />
-      <span class="label">{{ label() }}</span>
+      <span class="label"><span class="label-text">{{ label() }}</span></span>
     </button>
   `,
   styles: `
@@ -56,11 +56,13 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       bottom: var(--space-5);
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2);
-      height: var(--fab-size);
+      /* COLL-094 (l), H-1943: px gap and padding (24, 8 and 16 at normal text), so large text gets the room; a label on
+         more lines makes the button taller, upwards from its place. */
+      gap: 8px;
+      min-height: var(--fab-size);
       max-width: calc(100% - 2 * var(--content-gutter));
       translate: 0 calc(-1 * var(--fab-dock, 0px)); /* H-245 D1: no transition, it tracks the footer */
-      padding: 0 var(--space-5) 0 var(--space-4);
+      padding: 2px 24px 2px 16px;
       border: 0;
       /* Redesign B round 6 (RP-10, default, proposed): the 10px control corner, like every other control. */
       border-radius: var(--radius-control);
@@ -69,7 +71,8 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       font: inherit;
       font-size: var(--font-size-md);
       font-weight: 600;
-      white-space: nowrap;
+      line-height: 1.25;
+      text-align: start;
       box-shadow: var(--shadow-lift);
       cursor: pointer;
       /* Brief H-733 S11: its own group in a route change (styles.scss): it morphs between pages that both have one,
@@ -90,10 +93,21 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .label {
       display: inline-block;
       max-width: 16rem;
+      max-height: 8rem;
+      padding-block: 2px; /* room for descenders inside the clip */
       overflow: hidden;
       transition:
         max-width var(--dur-med) var(--ease-out),
+        max-height var(--dur-med) var(--ease-out),
         opacity var(--dur-med) var(--ease-out);
+    }
+    /* H-1943: the text keeps its own width, so the narrowing label only clips it and its lines never change. The most it
+       may take: the page between its gutters, less 72px (padding, icon, gap) and 16px for a classic scrollbar. */
+    .label-text {
+      display: block;
+      width: max-content;
+      max-width: calc(100vw - 2 * var(--content-gutter) - 88px);
+      overflow-wrap: break-word;
     }
     .page-fab:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
     /* H-1898: raised, it keeps the pixel row it left, or a pointer there would drop and raise it on every frame (as
@@ -115,9 +129,10 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
         bottom: calc(var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom) + var(--space-4));
       }
       /* Icon only: 56 x 56. The label is hidden visually but stays in the accessibility tree. */
-      .page-fab.collapsed { gap: 0; padding: 0 16px; }
+      .page-fab.collapsed { gap: 0; padding: 2px 16px; }
       .page-fab.collapsed .label {
         max-width: 0;
+        max-height: min(1.25em + 4px, 52px); /* one line, or the hidden lines would keep the button tall */
         opacity: 0;
       }
     }

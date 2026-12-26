@@ -510,7 +510,7 @@
               [attr.title]="hideReason()"
               (click)="bulkHide()"
             >
-              <app-icon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />{{
+              <app-icon matButtonIcon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />{{
                 bulkHideAction() === 'hide' ? sharingText.hideAction : sharingText.showAction
               }}
             </button>
@@ -546,7 +546,7 @@
                 [attr.title]="bulkTagsReason()"
                 (click)="openBulkTags()"
               >
-                <app-icon name="sell" />{{ bulkTagText.action }}
+                <app-icon matButtonIcon name="sell" />{{ bulkTagText.action }}
               </button>
             }
           }
@@ -587,7 +587,7 @@
               [attr.title]="removeReason()"
               (click)="removeMany()"
             >
-              <app-icon name="delete" />{{ selectText.remove }}
+              <app-icon matButtonIcon name="delete" />{{ selectText.remove }}
             </button>
           }
         </span>

@@ -153,6 +153,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
     :host {
       display: block;
       height: 100%;
+      container-type: inline-size;
     }
     .deck-tile {
       --lift-edge: 1px; /* H-1898 */
@@ -358,6 +359,27 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
        * and unlocked tiles share one rhythm and "66 of 66 copies locked in" never competes with the badge for width. */
       .copies {
         flex-basis: 100%;
+      }
+    }
+    /* OWN-002, H-1943: narrow compared with its text (rem follows the text size, so no tile at normal text from 320px
+       up): the words go under the art, and nothing in them is cut. After the phone rule, or that would win. */
+    @container (max-width: 13rem) {
+      .deck-tile {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+      }
+      .art-col {
+        width: 4.5rem;
+      }
+      .name-text {
+        -webkit-line-clamp: none;
+      }
+      .source {
+        flex-wrap: wrap;
+      }
+      .source-text {
+        overflow-wrap: anywhere;
+        white-space: normal;
       }
     }
     @media (forced-colors: active) {
