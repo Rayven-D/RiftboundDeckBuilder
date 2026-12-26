@@ -92,6 +92,19 @@ const cutTags = (page: Page) =>
     }),
   );
 
+/** Cards with a count tag whose middle is not the card's own: a press there would open the panel instead of adding a copy. */
+const coveredCards = async (page: Page) => {
+  await page.locator('app-guide-card app-count-badge .badge').first().evaluate((e) => e.closest('app-guide-card')!.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await still(page);
+  return page.locator('app-guide-card:has(app-count-badge) button.card').first().evaluate((card) => {
+    return [card, card.querySelector('.art')!].flatMap((e) => {
+      const r = e.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit && card.contains(hit) ? [] : [`${e.className}: ${hit?.className}`];
+    });
+  });
+};
+
 /** Presses cards that still fit until the step is complete. */
 async function fillStep(page: Page, id: 'main' | 'battlefields'): Promise<void> {
   const free = page.locator('app-guide-card button.card[aria-label^="Add "]:not([aria-disabled="true"])');
@@ -412,6 +425,7 @@ for (const width of [320, 390])
         await expect(page.locator('app-guide-card app-count-badge').first()).toContainText('×3');
         await still(page);
         expect(await cutTags(page)).toEqual([]);
+        expect(await coveredCards(page)).toEqual([]);
       }
       await noSidewaysScroll(page);
       await expect(page.locator('.step-name:visible')).toHaveCount(0);

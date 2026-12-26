@@ -68,7 +68,7 @@ Names: Legend, Champion, Main Deck, Battlefields, Sideboard, Review. The chain s
 **Going on:** the chain, and after the last card a button **Next: Battlefields**: filled when the step is complete (always on Sideboard), else outlined. Without a Legend it is `aria-disabled` with the same notice. There is no Back; the chain does it. "Skip to Next" before the cards stays and moves focus to that button.
 
 ## A3. The card tile
-`app-editor-result` with today's `guide` input. Phones: three across, or two on Legend, Champion and Battlefields. In the 64rem left column: four across, three on Battlefields.
+`app-editor-result` with today's `guide` input. Phones: three across, or two on Legend, Champion and Battlefields, and everywhere when the column is 9.75rem or narrower (large text on a small phone), so the count tag leaves the middle of the card free. In the 64rem left column: four across, three on Battlefields.
 
 **Two targets, side by side in the code, never one inside the other:**
 1. **The card:** a button over the whole art and the name. On Main Deck and Sideboard a press adds one copy.
