@@ -419,6 +419,16 @@ describe('FRND-061 / FRND-064 / AC 16 / AC 17 refusals and fail closed', () => {
     expect(v.decks.map((d) => d.id)).toEqual([JINX]);
   });
 
+  it('FRND-050 / FRND-064 a hidden deck with schemaVersion 2 and a hidden folder with an unknown icon: left out, partial, and their copies don’t show in the collection', async () => {
+    const { a, b } = await pair();
+    await seedB(b.uid, { decks: [KENNEN], folders: [BINDER] }, { badDeck: true });
+    await db().doc(`users/${b.uid}/state/folders`).update({ [`folders.${BINDER}.icon`]: 'newIcon' });
+    const v = (await view(a, b.uid)).body.result!;
+    expect(v.partial).toBe(true);
+    expect(v.collection).toEqual({ 'ion arc': { 'OGN-012': 3 }, gust: { 'OGN-020': 1 }, 'hextech ray': { 'OGN-030': 1, 'OGN-030a': 1 } });
+    expect(searchable(v, b.uid)).not.toMatch(/kennen|Trade binder/i);
+  });
+
   it('FRND-041 a friend with no documents at all: an empty view, not partial', async () => {
     const { a, b } = await pair();
     const v = (await view(a, b.uid)).body.result!;

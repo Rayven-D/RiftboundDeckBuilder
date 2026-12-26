@@ -12,6 +12,11 @@ import {
 } from '../../shared/username';
 import { REGION } from './config';
 import { fail, requireAuth } from './guards';
+import { takeToken } from './rate-limit';
+
+/** At most 30 valid names tried per user per hour, as FRND-016 for requests: the answer tells whether a name is taken. */
+const CLAIM_RATE_LIMIT = 30;
+const CLAIM_RATE_WINDOW_MS = 60 * 60 * 1000;
 
 /** A raw value longer than this is refused before normalizing (it can never be 20 code points after trimming). */
 const RAW_MAX = 1000;
@@ -96,6 +101,9 @@ export async function refreshFriendEdges(uid: string, display: string): Promise<
 export const claimUsername = onCall({ region: REGION }, async (request): Promise<ClaimUsernameReply> => {
   const uid = requireAuth(request);
   const display = displayNameOf(request.data);
+  if (!(await takeToken(uid, 'claimUsername', CLAIM_RATE_LIMIT, CLAIM_RATE_WINDOW_MS))) {
+    fail('resource-exhausted', 'Too many tries. Try again later.');
+  }
   await claimInTransaction(uid, display);
   await refreshFriendEdges(uid, display);
   return { username: display };

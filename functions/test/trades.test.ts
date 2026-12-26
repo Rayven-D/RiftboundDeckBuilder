@@ -2,12 +2,13 @@
 // Example data of the spec's ACs: Ari (a) and Bea (b) are friends with usernames. Ari owns 5 Ion Arc OGN-012: 1 in
 // Card Inbox, 1 in Main binder (used for decks), 1 in Trade binder (not used for decks), 1 in Jinx Aggro (unlocked,
 // needs 2) and 1 in Kennen Tempo (locked). Bea owns 2 Lightning Rush OGN-030 in Card Inbox and wants 2 Ion Arc (Any).
-import { FieldPath, FieldValue, Timestamp, type DocumentData } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, Query, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { readdirSync, readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
 import type { AcceptTradeResult, TradeErrorDetails, TradeLine, TradeResult } from '../../shared/trades';
 import type { ClaimUsernameReply } from '../../shared/username';
+import { cancelOpenTradesOf } from '../src/trade-hooks';
 import { adminDb, call, clearEmulators, seedAccount, signUp } from './emulator';
 
 interface User {
@@ -1037,12 +1038,64 @@ describe('TRADE-060 concurrent actions (AC 18)', () => {
 });
 
 describe('TRADE-131 account deletion (AC 21)', () => {
+  it('TRADE-060 (8) / TRADE-131 the friend’s account document is gone, the edges still there: propose, counter and accept are NOT_FRIENDS and write nothing', async () => {
+    const { a, b } = await example();
+    const id = await ac2(a, b);
+    // The deletion so far (SYNC-096 step 2): Ari's documents are gone, step 2b hasn't run.
+    for (const d of await db().collection('users').doc(a.uid).collection('decks').listDocuments()) await d.delete();
+    for (const d of await db().collection('users').doc(a.uid).collection('state').listDocuments()) await d.delete();
+    await db().collection('users').doc(a.uid).delete();
+    const gift = { friendUid: a.uid, sending: [line(RUSH, 'OGN-030', 1)], receiving: [], emptySide: 'receiving' };
+    refused(await propose(b, { tradeId: tid(), ...gift }), 'FAILED_PRECONDITION', { reason: 'NOT_FRIENDS' });
+    refused(await counter(b, { tradeId: id, expectedRevision: 1, sending: gift.sending, receiving: [], emptySide: 'receiving' }), 'FAILED_PRECONDITION', { reason: 'NOT_FRIENDS' });
+    // A trade in which Ari only receives would need none of Ari's documents.
+    await db().collection('trades').doc(id).update({ sending: [], receiving: [line(RUSH, 'OGN-030', 1)], emptySide: 'sending' });
+    refused(await accept(b, id, 1), 'FAILED_PRECONDITION', { reason: 'NOT_FRIENDS' });
+    expect((await trade(id))?.['status']).toBe('pending');
+    expect((await state(a.uid, 'collection').get()).exists).toBe(false);
+    expect((await db().collection('users').doc(a.uid).collection('tradeReceipts').get()).size).toBe(0);
+  });
+
+  it('TRADE-131 a trade accepted after the clean-up read the list stays accepted', async () => {
+    const { a, b } = await example();
+    const id = await ac5(a, b);
+    const get = Query.prototype.get;
+    // Ari accepts between the clean-up's read of the list and its writes.
+    const spy = vi.spyOn(Query.prototype, 'get').mockImplementationOnce(async function (this: Query) {
+      const list = await get.call(this);
+      expect((await accept(a, id, 2)).status).toBe(200);
+      return list;
+    });
+    try {
+      await cancelOpenTradesOf(a.uid);
+    } finally {
+      spy.mockRestore();
+    }
+    const t = await trade(id);
+    expect(t).toMatchObject({ status: 'accepted', cancelReason: null, parties: [b.uid], awaiting: null });
+    expect(t?.['history'].map((h: { action: string }) => h.action)).toEqual(['proposed', 'countered', 'accepted']);
+    expect((await db().collection('users').doc(a.uid).collection('tradeReceipts').get()).size).toBe(0);
+  });
+
+  it('TRADE-081 / FRND-064 a hidden folder or deck that can’t be read whole: its copies are not offered, as the friend view shows', async () => {
+    const { a, b } = await example();
+    await state(a.uid, 'folders').update({ 'folders.f_trade1.icon': 'newIcon', 'folders.f_trade1.useForDecks': 'later' });
+    await deckRef(a.uid, KENNEN).update({ schemaVersion: 2 });
+    await state(a.uid, 'sharing').set({ ...meta(), hiddenDecks: { [KENNEN]: { h: true, t: T0 } }, hiddenFolders: { f_trade1: { h: true, t: T0 } }, hiddenCards: {} });
+    const ask = (count: number) => propose(b, { tradeId: tid(), friendUid: a.uid, sending: [], receiving: [line(ION, 'OGN-012', count)], emptySide: 'sending' });
+    refused(await ask(4), 'FAILED_PRECONDITION', { reason: 'RECEIVING_UNAVAILABLE', lines: [{ side: 'friend', cardKey: ION, copyKey: 'OGN-012', available: 3 }] });
+    // A number that can't be read: none of that card.
+    await state(a.uid, 'folders').update(new FieldPath('placements', `f_trade1|${ION}`), { c: { 'OGN-012': 'one' }, t: T0 });
+    refused(await ask(1), 'FAILED_PRECONDITION', { reason: 'RECEIVING_UNAVAILABLE', lines: [{ side: 'friend', cardKey: ION, copyKey: 'OGN-012', available: 0 }] });
+  });
+
   it('AC 21 Ari deletes his account: the open trade is cancelled (accountDeleted), both list only b, partyNames.a null, receipts gone', async () => {
     const { a, b } = await example();
     const done = await ac5(a, b);
     expect((await accept(a, done, 2)).status).toBe(200);
     await seedAri(a.uid); // fresh copies for a second, open trade
     const open = await ac2(a, b);
+    await db().collection('users').doc(a.uid).delete(); // SYNC-096 step 2
     const r = await call<FriendCallReply>('deleteSocialData', {}, a.idToken);
     expect(r.status).toBe(200);
     const o = await trade(open);
