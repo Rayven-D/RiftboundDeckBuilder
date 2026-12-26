@@ -472,6 +472,29 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     it('TRADE-094: the same with a list this version can’t use', async () => {
       expect(await give(standIns({ schemaVersion: 99 }), LINKED)).toMatchObject({ want: 1 });
     });
+
+    it('TRADE-091 TRADE-092 TRADE-104: a foil copy under a stand-in id in an unlocked deck moves with its mark and its id; the giver\'s copy under the old id stays', async () => {
+      const { a, b } = await example();
+      await db().doc('prices/standins').set(standIns());
+      const foil = { [NEW]: { f: 1 } };
+      // The old id's copy is in Card Inbox, the foil stand-in in the deck.
+      await state(a.uid, 'collection').update(new FieldPath('cards', FURY), { q: 2, t: T0, p: { [OLD]: 1, [NEW]: 1 }, m: foil });
+      await deckRef(a.uid, JINX).set({ ...deckDoc('Fury', 0, 0), main: [{ cardKey: FURY, name: FURY, qty: 1 }], copies: { [FURY]: { [NEW]: 1 } }, copyMarks: { [FURY]: foil } });
+      const id = tid();
+      expect((await propose(a, { tradeId: id, friendUid: b.uid, sending: [line(FURY, NEW, 1)], receiving: [], emptySide: 'receiving' })).status).toBe(200);
+      expect((await accept(b, id, 1)).status).toBe(200);
+
+      const ari = (await state(a.uid, 'collection').get()).get('cards')[FURY];
+      expect({ q: ari.q, p: ari.p, m: ari.m }).toEqual({ q: 1, p: { [OLD]: 1 }, m: undefined });
+      const jinx = (await deckRef(a.uid, JINX).get()).data()!;
+      expect(jinx['copies']).toEqual({});
+      expect('copyMarks' in jinx).toBe(false);
+      const bea = (await state(b.uid, 'collection').get()).get('cards')[FURY];
+      expect({ q: bea.q, p: bea.p, m: bea.m }).toEqual({ q: 1, p: { [NEW]: 1 }, m: foil });
+      const receipt = (await db().collection('users').doc(a.uid).collection('tradeReceipts').doc(id).get()).data()!;
+      expect(receipt['taken']).toEqual([{ place: { kind: 'deck', deckId: JINX }, cardKey: FURY, copyKey: NEW, count: 1 }]);
+      expect(receipt['deltas'].deckMarks).toEqual({ [JINX]: { [FURY]: { [NEW]: { f: -1 } } } });
+    });
   });
 
   it('AC 17 / TRADE-063 an accept retried after success returns the same result and writes nothing again', async () => {

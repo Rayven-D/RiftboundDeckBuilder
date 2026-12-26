@@ -61,10 +61,10 @@ const WISH: StoredWishlist = {
 };
 
 /** AC 86's data by default: 1 Ion Arc in Main binder, 2 Gust in Card Inbox, a "Want 2" Ion Arc wishlist entry. */
-async function setup(opts: { collection?: StoredCollection; decks?: UserDeck[]; folders?: Record<string, CopyCounts> } = {}): Promise<CollectionImport> {
+async function setup(opts: { collection?: StoredCollection; decks?: UserDeck[]; folders?: Record<string, CopyCounts>; catalog?: CollectionCatalogView } = {}): Promise<CollectionImport> {
   const clock = Date.parse('2026-12-09T12:00:00.000Z');
   stores = createBrowserStores(new MemoryBackend(), { now: () => clock, changed: () => undefined, readOnly: () => false });
-  const ok = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: CATALOG }) as unknown as CatalogResult;
+  const ok = async (): Promise<CatalogResult> => ({ status: 'ok', catalog: opts.catalog ?? CATALOG }) as unknown as CatalogResult;
   const cardData: Partial<CardData> = { sourceChanged: new Subject<void>(), loadCatalog: ok, loadSnapshotCatalog: ok, reload: ok };
   TestBed.configureTestingModule({
     providers: [
@@ -147,6 +147,51 @@ describe('H-1104 "I own this deck": SPEC-003 IMP-085 / SPEC-015 COPY-067 (l) thr
     expect(await state()).toEqual(before);
     await flush();
     expect(snackText()).toContain('Import undone.');
+  });
+
+  it('IMP-085 (e), (g), COPY-108 (d), COPY-064: a free foil copy and a free stand-in go into the deck with their mark and id; Undo puts both back', async () => {
+    const STAND_IN = 'OGN-012b';
+    const ionCard = CATALOG.cards[ION];
+    const catalog: CollectionCatalogView = {
+      ...CATALOG,
+      cards: { ...CATALOG.cards, [ION]: { ...ionCard, printingIds: [...ionCard.printingIds, STAND_IN] } },
+      printings: {
+        ...CATALOG.printings,
+        [STAND_IN]: {
+          ...CATALOG.printings['OGN-012'],
+          printingId: STAND_IN,
+          collectorNumber: '012b',
+          publicCode: STAND_IN,
+          variant: { kind: 'promo', label: 'Promo', evidence: 'stand-in' },
+          standIn: true,
+          imagePrintingId: 'OGN-012',
+        },
+      },
+    };
+    const foil = { 'OGN-012': { f: 1 } };
+    const start = owned(0, 2);
+    const importer = await setup({
+      catalog,
+      collection: { ...start, cards: { ...start.cards, [ION]: { quantity: 2, byPrinting: { 'OGN-012': 1, [STAND_IN]: 1 }, marks: foil } } },
+    });
+    // The foil copy is in Main binder, the stand-in in Card Inbox.
+    await stores.folders.save({ ...ionFolders(BINDER), placementMarks: { [MAIN_BINDER]: { [ION]: foil } } });
+    const all = async () => ({ ...(await state()), deckMarks: (await deck(KENNEN)).copyMarks, folderMarks: (await stores.folders.load())?.placementMarks });
+    const before = await all();
+    expect(before.folderMarks).toEqual({ [MAIN_BINDER]: { [ION]: foil } });
+
+    const shown = await shownList();
+    expect(shown.cards.map((c) => [c.name, c.count])).toEqual([['Ion Arc', 1]]);
+    expect(await importer.commitOwnDeck(KENNEN, shown)).toEqual({ status: 'written' });
+    const after = await all();
+    expect(after.cards?.[ION]).toEqual({ quantity: 3, byPrinting: { 'OGN-012': 1, [STAND_IN]: 1 }, marks: foil });
+    expect(after.kennen).toEqual({ [ION]: { 'OGN-012': 1, [STAND_IN]: 1, u: 1 }, [GUST]: { 'OGN-169': 2 } });
+    expect(after.deckMarks).toEqual({ [ION]: foil });
+    expect(after.placements).toEqual({});
+    expect(after.folderMarks).toBeUndefined();
+
+    await importer.undo();
+    expect(await all()).toEqual(before);
   });
 
   it('COPY-067 (l) AC 44: Kennen Tempo takes the 2 added Ion Arc and the free Gust; the older Jinx Aggro is unchanged', async () => {
