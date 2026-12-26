@@ -256,12 +256,14 @@ Nothing found so far that blocks the release. All changed app code was read; the
 | Round | Result |
 |---|---|
 | GitHub 52001394727 on `b10ba97f`: units, speed, functions, services | 5,718 passed and 1 todo (351 files); 3 of 3; 166 (8 files); 148 (11 files). Every file ran; the other 6 functions files run on the PC |
+| GitHub 52001433314 on `b10ba97f`: full round | 1,483 passed, 0 failed, 9 skipped as before, no retries; 123 files (117 browser, 6 emulator). The 3 known limits fail as expected |
+| GitHub 52001500530 on `b10ba97f`: AC 61 twice | 168 of 168 |
+| PC, as reported: `camera-scan-shots-h1777` on `a0e3ed74`; real card pictures on `79f80b1e` | green; 6 stars missed in 85 signed lays, 0 false stars. One block stalled and passed when run again. No scanner code changed after either commit, so both count for `b10ba97f` |
 | GitHub 51991682848 on `79f80b1e`: full round | 1 failed, a hasty test, repaired in c7d8ccba |
 | GitHub 51991719627 on `79f80b1e`: AC 61 twice | 168 of 168 |
 | GitHub 51999199943 on `d009729e`: Select all and Hide pressed twice, 10 each | 260 of 260 |
 
 ### Still open
-- GitHub on `b10ba97f`: full round 52001433314 and AC 61 52001500530.
-- PC on `b10ba97f`: the emulator files that never run on GitHub, the server tests of Select all, rules, the 6 functions files, real card pictures and `camera-scan-shots-h1777`.
+- PC on `b10ba97f`: the emulator files that never run on GitHub, the server tests of Select all, rules and the 6 functions files.
 - The sweep's retest by hand on the final commit.
 - Price linking on live data.
