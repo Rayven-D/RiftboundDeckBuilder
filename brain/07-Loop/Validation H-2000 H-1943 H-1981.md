@@ -154,3 +154,65 @@ changelog), H-2005, H-2007. New:
 | ID | P | Owner | Item | Accept |
 |---|---|---|---|---|
 | H-2010 | P1 | builder | H-2000: `home-page.scss` is 50 bytes over the style budget | `npm run build` gives no budget warning for it; the budget is not raised |
+
+## Retry 2
+H-2000 only, at `6280c985` (runs 14 and 12 merged in). Again no test or build was run by the validator: results are
+**read from GitHub**, the rest is reading.
+
+**Verdict: PASS.** H-1943 and H-1981 stay PASS.
+
+| Point | Result |
+|---|---|
+| 1. Style budget | **Settled.** No budget warning in runs 51911921275 and 51912175273; `angular.json` is as on dev. Both removed paddings were repeats: from 40.01rem up `.hero` already has space-6 top and bottom, below that space-5 and space-6, and no other rule sets them. |
+| 2. SPEC-017 changelog | **Settled.** Every changed HOME ID and AC is named, checked against the diff with dev. |
+| 3. Comparison, brief 4 and 6.9 | **Settled**, with one accepted difference. Below. |
+| 4. `6c603135` | **Right cause, right fix.** Below. |
+| 5. Home's own steps bar | Breaks no requirement. Below. |
+| 6. Merges | **Nothing lost.** Every added line of either side is in the result, apart from version and pin lines; files changed on one side only are as on that side, except Home Page's SPEC-020 pin (0.11.0 to 0.12.0, right). All Spec Index versions match the specs. |
+
+### The comparison (run 51911115763, dev `2d81c06a` against `7022398a`): 21 passed, 3 failed
+- All 68 states are drawn, each with its own control seen (631 pixels or more), so every zero counts.
+- Scan strip, friend tile, New deck steps: 0 differing pixels in every state.
+- **New deck, Champion, 390, both themes, red:** the old build differs from itself by 42 and 43 pixels. The new build was
+  taken twice: once the same as the old one, once off by exactly those 42 and 43. So the picture has two forms in both
+  builds; the author's explanation holds.
+- **Tournaments 1440 dark, red:** 3 pixels, at most 6 of 255, on the sidebar's edge. The same 3 in both takes and in the
+  first run, so it is a real, repeatable difference and not noise. It can't be seen; accepted by the orchestrator, cause
+  unknown.
+- Size: Home 9.79 kB gzip, was 7.04 (+2.75; the brief allows 15).
+- `7022398a` has the same templates and styles for the four parts as `6280c985`. Since then only scan reading, prices,
+  import, collection and the refused Back changed.
+
+### The cause of the New deck difference
+On dev `.chain li` (`flex: 1 1 auto`) was stronger than `.at` (`flex-grow: 3`, then `1`), so those two lines never
+worked. In `guide-chain.scss` the rule is a plain `li`, weaker than `.at`, so the open tag grew three times as fast.
+Without the two lines every tag grows by 1 at every width, as on dev. The new `shares` check would fail on the old
+fault; it passed at 320, 390, 768, 1024 and 1440.
+
+Other rules that moved, read one by one against dev, hover, focus, forced colors and all widths included:
+- `guide-chain.scss`: only `ol` and `li` lost strength. Nothing else sets their other values, no app-wide rule names them.
+- `scan-strip-card.scss`: the frame moved to `:host`. The scan screen sets only the entrance on `.strip`, and
+  `.strip .strip-price` still reaches the price.
+- `friend-tile-face.scss`, `_tile.scss`: same selectors, same order.
+
+No second case found. New deck at 320, 768 and 1024 was not compared by picture.
+
+### Home's steps bar (run 51911483465)
+After the fix the open tag at 1440 is 180.5 px and the others 96.5; at 1024 156.1 and 72.1; at 430 138.7 and 54.7. The
+name is whole, nothing sticks out, at all seven widths; 320 shows marks only. HOME-020, 041, 063 and 064 and the brief
+give no share or width for the tags. HOME-020's test passed after the fix. The two failures at 320 are the control: it
+changes the names, which are not shown there. The "before" numbers were not used. The look is a design choice.
+
+### Checks
+| Check | Result | Source |
+|---|---|---|
+| Unit tests, types, types:e2e, lint, build | 5422 + 2 passed, 1 todo; green | run 51912175273 (`6280c985`) |
+| Unit tests, types, lint, build | 5391 + 2 passed, 1 todo; green | run 51911921275 (`57bf17ea`) |
+| `home-real-cards-h2000`; `home-h787` with `home-hero-spacing`; `guided-deck-h1829` | 31; 19; 35 passed | run 51911921275 |
+| Run 12 adds only scanner code Home does not load | **true**: `57bf17ea` to `6280c985` changes four scan files and tests. By their imports Home, Tournaments, New deck's guide and the friend tile load none of the four | validator |
+| Pre-check | 1 FAIL (H-640, bookkeeper), 3 WARN, as before | validator |
+
+**Not run on the merged code:** the camera, `deck-editor`, `redesign-h788` and `h789`, `lift-still-h1898` and emulator
+files other than `friends-two-user` (that one at `3111fc3e`).
+
+Rows settled: H-2002, H-2003, H-2010. H-2005 and H-2007 stay. No new row.
