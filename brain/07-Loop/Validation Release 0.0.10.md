@@ -266,4 +266,11 @@ Nothing found so far that blocks the release. All changed app code was read; the
 ### Still open
 - PC on `b10ba97f`: the emulator files that never run on GitHub, the server tests of Select all, rules and the 6 functions files.
 - The sweep's retest by hand on the final commit.
-- Price linking on live data.
+- One reading of the stand-in list's switch, see below.
+
+### Price run of 2026-12-26, 21:00 UTC (H-1840)
+The public price document was read here after the run; the log figures are as reported by the orchestrator.
+- **Price linking works on live data.** No error; 13 groups, 28 requests, 1,394 printings linked, the same as the day before. The document holds 1,401 prices: the 1,394 and the 7 whose name check failed, which keep their link by PRICE-022. The 14 without a match are tokens only (UNL, VEN).
+- **Signed Jarvan IV: yes, by the log and the code.** The run moved the old id `RAD-179*/167!exemplar of demacia` to a new one. The list still has 117 entries, now with 117 different codes instead of 116, so the card no longer shares its number with another. The list itself was not read, because it needs a sign-in.
+- **Switches: half shown.** `prices/tcgplayer` is on after the run. The switch of `prices/standins` was not read, and neither was read just before the run. That a switch set to off survives a run is shown by the tests of H-1766 only.
+- H-1840 stays open until the stand-in list's switch has been read once. It doesn't block the release: this function is live already and is the same in this release.
