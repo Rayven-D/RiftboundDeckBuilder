@@ -132,3 +132,55 @@ Seen: 390 light and dark, 320 light, 1440 light. In none does the bar lie on the
 
 ### Still to run
 After the merge with dev: types, lint, build, `npm test`, the main browser set with friends, trades and prices, the guide test, and the three emulator tests if the merge touches sign-in, storage or `deck-editor.ts`.
+
+## Pass 4, reading only
+**Verdict: FAIL** (5 small failures: one in high contrast mode, one of missing tests, three in documents). The rules, limits, steps, saving and kept draft read as correct, and nothing the earlier passes checked was lost in the second look.
+
+Read at `bd0cae5d`, compared with `56698e5e` (the end of pass 3) and with dev at `528490c8`. Nothing was run in this pass.
+
+### Failures
+| # | Category | Where | Expected | Actual |
+|---|---|---|---|---|
+| 1 | a11y (from the code, confirm in a browser) | `guide-view.scss`, the `forced-colors` block, `.tag[aria-current]` | DECK-168 (d), WCAG 2.4.7: focus on a tag can be seen | In high contrast the current tag always has the 2 px Highlight outline. That rule is more specific than the app's `:focus-visible` ring, so the current tag looks the same with and without focus |
+| 2 | traceability | AC 83, 86, 89 | Each point of the AC is tested or has saved evidence | Four points have neither: the panel stays under its card's row when the window goes from four to three columns; after a reload the panel opens once more and nothing new is in session storage; Review's **Save** has `aria-busy` while saving; the chain in forced colors |
+| 3 | docs | `API Contracts.md` line 1577, and its 1.115 changelog line | Describes the build | Names `EditorResultView.guide`, `EditorSearchContext.guide` and `app-editor-row [guide]`. The second look removed them; only `EditorCardData.block` is left. The `tools` option of `app-card-search` and the sort of the filter sheet are not named |
+| 4 | docs | `Your Decks Ownership View.md`, last line | The link to the older changelog on its own line | The merge joined it to the 0.49.1 entry: "(SPEC-023 Open question 2).History: …" |
+| 5 | spec-drift | `Accounts and Sync.md` line 1836 | Every *default, proposed* clause is in an Open question (L-011) | SYNC-161 (j), a notice over the top bar on wide screens too, is in no Open question. The Summary (line 37) also still says only phones do this |
+
+### Results reused (logs opened)
+| Run | Commit | Result |
+|---|---|---|
+| 51874700471 | `bd0cae5d` plus 4 workflow files | Finished during this pass, all green. Guide browser test 31 of 31 in each of 3 runs; unit 5057 and speed 2, no unhandled errors; types, lint, build; deck-editor 4 |
+| 51873214446 | `078f0797` plus the same files | notice-top-bar 20, notice-dialog 10, count-badge 7, wishlist 13, wishlist-overlay 7. Only guide files changed after it, none of which these tests check |
+
+`NG0` codes: the known `NG0956` and `NG0955`, and `NG0912` from two test-only components in `account-header.spec.ts`, not this item.
+
+### The changes after `078f0797`
+- **Two across at 200 % text:** the fix works. At 320 the column is 8rem. With three across the card was about 104 px high and the 64 px corner covered its middle; with two it is about 168 px high and the middle is free by about 20 px. Just above the 9.75rem limit, three across still leaves the middle free by about 1 px. The new test would fail without the fix, and the old one did in 3 of 3 runs.
+- **Empty Sideboard:** "Optional" on Review and in the deck list, and a check only once the four steps before it are complete, "Next" right after Battlefields. Code, DECK-154, DECK-164, DECK-172, AC 89 and the brief agree; the unit and browser tests check it.
+- **List dots:** 1.25rem of padding keeps them inside.
+
+### Checks
+| Check | Result |
+|---|---|
+| DECK-151 to DECK-172, SEARCH-074, SYNC-091, 103, 141, 161 (j) against the code, clause by clause | match, except failure 1 |
+| Brief A1 to A10: every function has its new place | yes. Around the cards at 390 there are 11 controls by reading; no test counts them |
+| Every one of these IDs and AC 71 to 89 is named in a test | yes; the points in failure 2 are missing inside the tests |
+| Points left open by passes 1 to 3 | closed: a leave that waits looks again at `leaving` and the changes; Save on a page that was left has a test; 200 % text, contrast, reduced motion, dark at 320, 768 and 1440, the place after the Deck sheet closes, whole names in the deck list |
+| Pre-check WARN 1 (changelog lines) | every entry is still there, word for word: 0.48 and 0.49 moved to the archive. Only the line break of failure 4 was lost |
+| Specs that cite SYNC-161 or SEARCH-074 | none contradicts them |
+| RJ's words and *default, proposed* (L-011) | no wrong claim; failure 5 |
+
+### Notes
+- `styles.scss` line 624: the rule for the guide's old bottom bar (`.step-body`) matches nothing any more, and its comment describes a bar that is gone. It can go.
+- `guideRemove` still handles runes; no screen reaches that part since rune rows have no Remove.
+- DECK-170 (a) says "every step" shows two across in a narrow column. From 64rem the Battlefields rule (three) would win. That needs a very narrow column in a wide window, so it is hardly reachable.
+- The brief (A3) says "Max" stands in the tag; DECK-159 leaves it out on a card narrower than 5.2rem. The brief doesn't say so.
+- The 200 % text test covers a point of AC 85 but names only AC 84.
+- The 0.51 entry of SPEC-005 names pins SPEC-010 0.46 and SPEC-014 0.9.2; the live pins are 0.48 and 0.9.3. For the last merge, with the version numbers.
+
+### Still to run
+- After the fixes: types, lint, build, `npm test`, the guide browser test.
+- The main browser set with friends, trades and prices, `sheet-height` and `decks-copy-h1422`: last run at `30f9d024` or earlier, before the second look and the merge with dev.
+- The emulator tests `new-deck-draft-h1829`, `camera-scan-signout` and `whats-new-h1507`: last run at `30f9d024`. `deck-editor.ts` and the draft test changed since.
+- By hand: forced colors, a screen reader, the on-screen keyboard on a real phone.

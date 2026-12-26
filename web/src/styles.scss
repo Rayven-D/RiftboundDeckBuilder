@@ -621,14 +621,6 @@ html.has-fab {
   }
 }
 
-/* H-1829 (SPEC-006 DECK-168): the guided New deck's bottom bar sticks to
- * the window's bottom, on phones to the tab bar. A focused button of the step scrolls clear of it. A margin on those
- * buttons, not scroll padding on the page: with padding the bar's own buttons count as hidden, and focus on one (closing
- * the Deck sheet) moves the list. */
-app-guide .step-body :is(a, button, input, select, [tabindex]) {
-  scroll-margin-bottom: calc(4rem + 3 * var(--space-2) + 1px); // 4rem: at 320 px Deck and its count take two lines
-}
-
 html.has-fab .site-main {
   padding-bottom: calc(var(--fab-size) + 2 * var(--space-4));
 }

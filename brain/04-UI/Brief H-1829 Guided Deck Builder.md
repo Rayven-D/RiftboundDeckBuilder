@@ -77,7 +77,7 @@ Names: Legend, Champion, Main Deck, Battlefields, Sideboard, Review. The chain s
 A press in that box is always the corner's, elsewhere always the card's. On the smallest tile (90 px wide) that leaves more than two thirds of the art for adding.
 
 - **(i):** a 28 px circle, `--color-surface`, 1 px `--color-border-strong`, `info` icon 20 px, 5 px in from both edges.
-- **Count tag:** `app-count-badge` exactly as in the rest of the app, from 1 copy, with its bump. No extra sign. Hover makes the fill darker (`#086b57`, white 6.46:1); pressed goes down 1 px; the ring is on the 44 px box. At the copy or Signature limit the word stands in the tag, as in the picture: "×3 Max".
+- **Count tag:** `app-count-badge` exactly as in the rest of the app, from 1 copy, with its bump. No extra sign. Hover makes the fill darker (`#086b57`, white 6.46:1); pressed goes down 1 px; the ring is on the 44 px box. At the copy or Signature limit the word stands in the tag, as in the picture: "×3 Max" (the number only on a card narrower than 5.2rem).
 - **The tag counts this step's zone only.** Copies in the other zone are in the line below, else a "Max" there looks wrong.
 - **Line under the art** (`--font-size-xs`): phones show one thing, the first that applies: "1 missing", "1 in Main Deck" or "1 in Sideboard", "Champion", "Own 3" / "Not owned". Desktop shows the name, then the ownership and any of the others. "Missing" is in `--color-text`, weight 600; no warning color.
 - The "In deck" pill goes on Main Deck and Sideboard; the tag says it. Art is always in full color.

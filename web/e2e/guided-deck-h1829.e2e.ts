@@ -205,7 +205,7 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 
-  test(`DECK-152 DECK-153 DECK-165 DECK-166 AC 72, 81, 82 (${size.label}): browser Back, a reload, the full editor, Save half way and Edit cards`, async ({ page }) => {
+  test(`DECK-152 DECK-153 DECK-165 DECK-166 DECK-169 AC 72, 81, 82, 86 (${size.label}): browser Back, a reload, the full editor, Save half way and Edit cards`, async ({ page }) => {
     const errors = watchErrors(page);
     await open(page, size);
     await chooseLegend(page);
@@ -223,14 +223,23 @@ for (const size of SIZES) {
     await still(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
+    // DECK-169: the panel opens by itself once per visit, which leaves nothing in session storage.
+    const stored = () => page.evaluate(() => Object.keys(sessionStorage).sort());
+    const before = await stored();
+    await showAll(page);
+    await cards(page).first().click();
+    await expect(page.locator('#guide-panel')).toBeVisible();
+    expect(await stored()).toEqual(before);
     await page.reload();
     await expect(page.locator('app-guide .line', { hasText: 'Earlier deck kept.' })).toBeVisible();
     await expect(heading(page)).toContainText('Main Deck');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ahri, Nine-Tailed Fox');
     await expect(step(page, 'champion')).toHaveAttribute('aria-label', 'Step 2, Chosen Champion, complete');
 
+    await expect(page.locator('#guide-panel')).toHaveCount(0);
     await showAll(page);
     await cards(page).first().click();
+    await expect(page.locator('#guide-panel')).toBeVisible(); // once more after a reload
     await expect(page.locator('app-guide .line', { hasText: 'Earlier deck kept.' })).toHaveCount(0);
     const added = (await page.locator('[data-result]').first().getAttribute('data-result'))!;
     await deckOption(page, 'Full editor');
@@ -408,11 +417,27 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await expect(corner(page, later)).toBeFocused();
+    if (size.width < 1024) return;
+    // From four to three columns with the panel open: it stays under its card's row.
+    await corner(page, later).press('Enter');
+    for (const [width, columns] of [[1440, 4], [640, 3]]) {
+      await page.setViewportSize({ width, height: size.height });
+      await expect(panel).toBeVisible();
+      await expect.poll(() => page.locator('ul.cards, .cards').first().evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(columns);
+      await still(page);
+      const gap = await panel.evaluate((p, k) => {
+        const card = document.querySelector(`[data-result="${k}"]`)!.getBoundingClientRect();
+        const row = [...document.querySelectorAll('[data-result]')].map((e) => e.getBoundingClientRect()).filter((x) => Math.abs(x.top - card.top) < 2);
+        return p.getBoundingClientRect().top - Math.max(...row.map((x) => x.bottom));
+      }, later);
+      expect(gap, `${width}`).toBeGreaterThanOrEqual(0);
+      expect(gap, `${width}`).toBeLessThan(40);
+    }
   });
 }
 
 for (const width of [320, 390])
-  test(`DECK-168 AC 84 (${width}, 200 % text): marks only, the tools row names the step, nothing is cut or wider than the page`, async ({ page }) => {
+  test(`DECK-168 DECK-170 AC 84, 85 (${width}, 200 % text): marks only, the tools row names the step, nothing is cut or wider than the page`, async ({ page }) => {
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')));
     await open(page, { width, height: 844 });
     await chooseLegend(page);
@@ -548,6 +573,30 @@ for (const width of [320, 768, 1440])
         await expect.poll(() => lowContrast(page), { message: id }).toEqual([]); // a hover colour may still be fading
       }
     });
+
+for (const width of [390, 1440])
+  test(`DECK-168 (d) AC 83 (${width}, forced colors): every step has an edge, the current one a thicker one, and focus shows on it too`, async ({ page }) => {
+    await open(page, { width, height: 844 });
+    await chooseLegend(page);
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await still(page);
+    const looks = () =>
+      page.locator('button[data-step]').evaluateAll((all) =>
+        all.map((b) => {
+          const s = getComputedStyle(b);
+          return { edge: `${s.borderTopStyle} ${s.borderTopWidth}`, ring: s.outlineStyle, shape: getComputedStyle(b.querySelector('.shape')!).display, readable: s.color !== s.backgroundColor };
+        }),
+      );
+    const plain = { edge: 'solid 1px', ring: 'none', shape: 'none', readable: true };
+    const now = { ...plain, edge: 'solid 3px' };
+    expect(await looks()).toEqual([now, plain, plain, plain, plain, plain]);
+    await step(page, 'champion').focus();
+    await page.keyboard.press('Shift+Tab'); // the keyboard, so the ring shows
+    await expect(step(page, 'legend')).toBeFocused();
+    expect((await looks())[0]).toEqual({ ...now, ring: 'solid' });
+    await page.keyboard.press('Tab');
+    expect((await looks()).map((x) => x.ring)).toEqual(['none', 'solid', 'none', 'none', 'none', 'none']);
+  });
 
 for (const width of [320, 390])
   test(`DECK-155 (g) (${width}): the Deck sheet shows every Ahri by name, and closing it keeps the place in the list`, async ({ page }) => {

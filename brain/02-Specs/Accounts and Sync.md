@@ -34,7 +34,7 @@ updated: 2026-12-25
 - **Navigation:** Tournaments is not in the navigation or linked from content, though its page stays reachable by URL; the footer has an Assets link to the style guide. Riot's legal text is in full on Home and the privacy notice, one linking line elsewhere (SYNC-104, SYNC-150).
 - **Usernames and friends:** at most 20 characters, unique ignoring case, claimed through a Cloud Function, and required for friends. Friends see only what is not hidden (SYNC-102, SYNC-153, SYNC-167 to SYNC-174). The cards a user picks to show are one owner-only document, deleted with the account (SYNC-192).
 - **Trades and settings:** accepting a trade writes both users' data server-side (SYNC-175). The account keeps the price switch, on by default, and the last seen release; signed-out visitors may read public prices (SYNC-125, SYNC-187, SYNC-188).
-- **Notices:** every notice opens at the top of the page; on phones it opens over the app's top bar when no dialog is open, never moves a dialog and can be swiped away (SYNC-161, SYNC-162).
+- **Notices:** every notice opens at the top of the page; on phones, and on the guided New deck at every width (*default, proposed*), it opens over the app's top bar when no dialog is open, never moves a dialog and can be swiped away (SYNC-161, SYNC-162).
 - **Privacy and release:** a public `/privacy` notice with required contents, updated with approval; data is never used across users. A production release rule applies (SYNC-007, SYNC-101 to SYNC-104, SYNC-174, SYNC-183).
 - **Depends on:** the specs and versions in the frontmatter `pins:` line.
 - **Sources:** each requirement's Source column says what is RJ's decision and what is *default, proposed*; open points are in Open questions.
@@ -1833,7 +1833,7 @@ Superseded decisions stay listed and are marked.
     and the privacy wording.
 
 ## Open questions
-- **Open for RJ (H-1829), *default, proposed*:** Clearing a new deck's kept draft at sign-out and on an account switch (SYNC-091, SYNC-141 (d)). RJ's words give only New deck as the guide, its order, own cards first and carrying on where left off; the full list is in [[Deck Import]] Open questions (v0.41).
+- **Open for RJ (H-1829), *default, proposed*:** Clearing a new deck's kept draft at sign-out and on an account switch (SYNC-091, SYNC-141 (d)). Also: on the guided New deck a notice opens over the top bar on wide screens too, so it covers no step (SYNC-161 (j)); else it opens just below the header, over the steps. RJ's words give only New deck as the guide, its order, own cards first and carrying on where left off; the full list is in [[Deck Import]] Open questions (v0.41).
 *Note for board H-152 (privacy notice): the question it meant is **RJ decision 10, "Privacy notice"** (RJ's approval of the notice), not Open question 10 below, which is "Holding production back". **Closed in v0.13:** the legal content is specified (SYNC-101, 103, 104) and no longer blocked; what remains is RJ's approval and the blanks in [[Privacy Notice Draft]] (open question 12). Open questions are not renumbered.*
 
 **v0.12 (H-171): both ANSWERED by RJ 2026-11-24 (board H-179), closed in v0.14 (decision 18).** 10 → default

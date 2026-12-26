@@ -615,7 +615,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(now.sourceFormat).toBe('manual');
   });
 
-  it('DECK-164 DECK-165 AC 81 a new deck: the typed name, nothing missing hides Missing, problems show only on Review, an unfinished deck saves with no question', async () => {
+  it('DECK-164 DECK-165 AC 81 AC 89 a new deck: the typed name, nothing missing hides Missing, problems show only on Review, an unfinished deck saves with no question', async () => {
     const h = await setup('/decks/new', { owned: { [AHRI]: 1, 'calm rune': 6, 'mind rune': 6 } });
     await click(h, art(h, AHRI));
     await click(h, step(h, 'review'));
@@ -637,7 +637,12 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     name.value = 'Fox fire';
     name.dispatchEvent(new Event('change'));
     await settle(h);
-    await click(h, q(h, 'app-guide-review .save'));
+    const save = q(h, 'app-guide-review .save')!;
+    expect([save.getAttribute('aria-busy'), save.getAttribute('aria-disabled')]).toEqual([null, null]);
+    save.click();
+    h.fixture.detectChanges(); // before the write is done
+    expect([save.getAttribute('aria-busy'), save.getAttribute('aria-disabled')]).toEqual(['true', 'true']);
+    await settle(h);
     expect(dialog()).toBeNull();
     const [deck] = await stores.raw.decks.list();
     expect(deck).toMatchObject({ name: 'Fox fire', sourceFormat: 'manual', format: 'standard' });
