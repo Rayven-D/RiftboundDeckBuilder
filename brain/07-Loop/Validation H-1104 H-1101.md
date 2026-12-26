@@ -133,3 +133,8 @@ camera-scan-h1229 and the other files still running.
 ### Note, not a failure
 SPEC-005 quotes "3)a" in section W, but its own "RJ's words" list has only the other two answers; the quote with its question is
 in SPEC-003.
+
+### Open conditions met
+The round on 43f10817 (GitHub run 51888940462) is green, 7 of 7 jobs: types, lint, build, 5246 unit tests, 241 browser tests in 12 files,
+1 skipped on purpose (screenshots). button-wrap-h1842, redesign-h788, add-menu-h1106 and camera-scan-h1229 (103 of 103) included. The unit
+log has no NG0 error from the files of this run (L-002). Added by board run 10, not by the validator.
