@@ -4,6 +4,7 @@
  * console errors on the public pages and a gated page signed out, at 1440 and 390. Signed out, Firebase blocked.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { STATIC_PAGE, blockFirebase } from './fixtures';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -11,6 +12,7 @@ const PHONE = { width: 390, height: 844 };
 
 async function openSignedOut(page: Page, path: string, size = DESKTOP): Promise<void> {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(STATIC_PAGE);
@@ -44,13 +46,13 @@ test('SYNC-164 / SPEC-010 AC 128 / H-1420 S3: the sidebar has no "Workspace" eye
 });
 
 for (const path of ['/', '/tournaments']) {
-  test(`H-1420 Home finding 2 (${path} at 390): all eight placings of the open event show, no scrolling inside the panel`, async ({ page }) => {
+  test(`H-1420 Home finding 2 (${path} at 390): all eight placings of the event show, no scrolling inside the panel`, async ({ page }) => {
     await openSignedOut(page, path, PHONE);
     const panel = page.locator('figure.panel', { has: page.locator('app-top-eight-panel') });
     await panel.scrollIntoViewIfNeeded();
     const m = await panel.evaluate((f) => {
       const box = f.getBoundingClientRect();
-      const row = f.querySelector<HTMLElement>('details.event[open] .top8')!;
+      const row = f.querySelector<HTMLElement>('.top8')!;
       const entries = [...row.querySelectorAll('.entry')].map((e) => e.getBoundingClientRect());
       return {
         count: entries.length,
@@ -60,9 +62,9 @@ for (const path of ['/', '/tournaments']) {
       };
     });
     expect(m).toEqual({ count: 8, inside: true, rowScrolls: false, pageScrolls: false });
-    // HOME-C4: no "Example " prefix and no per-row "Top 8" chip.
-    await expect(panel.locator('.event-name').first()).toHaveText('Regional Championship');
-    await expect(panel.locator('.event-summary app-meta-chip')).toHaveCount(0);
+    // HOME-C4: no "Example " prefix and no "Top 8" chip in the panel. H-2000: one real event.
+    await expect(panel.locator('.event-name')).toHaveText('Riftbound Regional Championship: Europe');
+    await expect(panel.locator('.panel-body app-meta-chip')).toHaveCount(0);
   });
 }
 
@@ -77,7 +79,7 @@ test('H-1420 Home finding 4 (1440): the Collection and Wishlist panels are compo
       const right = b.right - Math.max(...kids.map((k) => k.right));
       return { left: Math.round(left), right: Math.round(right), width: Math.round(b.width) };
     };
-    return { collection: slack('.panel-body--collection'), wishlist: slack('.panel-body--wishlist') };
+    return { collection: slack('.panel-body--collection'), wishlist: slack('.panel-body--wishlist .ex-wishes') };
   });
   console.log('H-1420 Home finding 4', JSON.stringify(gaps));
   for (const g of [gaps.collection, gaps.wishlist]) {

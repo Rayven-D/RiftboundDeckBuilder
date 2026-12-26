@@ -5,6 +5,7 @@
  * details order (AC 15), Remove with Undo (AC 12). No console errors.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 
@@ -31,6 +32,7 @@ const tiles = (page: Page) => page.locator('app-wishlist-tile button.tile');
 
 test('AC 1 (WISH-001, 002; SYNC-191 c, d): five equal phone tabs (Decks, Collection, Wishlist, Friends, Account), none truncated; no Events tab, /tournaments opens by URL; desktop tabs without Tournaments; footer Assets link', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await seedStorage(page, three);
   for (const width of [320, 360, 390]) {
@@ -71,6 +73,7 @@ test('AC 1 (WISH-001, 002; SYNC-191 c, d): five equal phone tabs (Decks, Collect
 
 test('AC 1 (WISH-001; SYNC-150 g, SYNC-156, SYNC-191 d; H-818): a 20-character username is ellipsized on the Account tab at 360, its name keeps it, the other four labels are not cut', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const username = 'A'.repeat(20);
   await seedStorage(page, three);
   await setUsername(page, username);
@@ -105,6 +108,7 @@ const inView = (page: Page, path: string) =>
 
 test('SYNC-191 (b, d, e, f) / AC 141, AC 142: at 320 with text at 200 % only the four tabs scroll, the account tab stays put, and the open page and keyboard focus bring their tab into view', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await seedStorage(page, three);
   await page.setViewportSize({ width: 320, height: 780 });
   const bar = page.locator('nav.tab-bar');
@@ -152,6 +156,7 @@ test('SYNC-191 (b, d, e, f) / AC 141, AC 142: at 320 with text at 200 % only the
 
 test('SYNC-191 (d, f) / AC 141 (H-1893): Friends and Trades never scroll sideways with text at 200 %, signed in and out, at 390, 360 and 320', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   for (const signedIn of [false, true]) {
     if (signedIn) await seedStorage(page, three);
     for (const path of ['/friends', '/friends/trades'])
@@ -169,6 +174,7 @@ test('SYNC-191 (d, f) / AC 141 (H-1893): Friends and Trades never scroll sideway
 
 test('SYNC-191 (d) / AC 141 (H-1893): the account tab shows its whole label, with the tail of the "g", at 100 % and 200 % text; the label sits where the others do', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/');
   const label = page.locator('.tab-account .tab-label');
@@ -212,6 +218,7 @@ test('SYNC-191 (d) / AC 141 (H-1893): the account tab shows its whole label, wit
 
 test('SYNC-191 (d) / AC 143: at 320 a long username is cut and leaves every tab as wide as a short one, also with text at 200 %', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 320, height: 780 });
   const measured: Record<string, number[]> = {};
   for (const username of ['Al', 'W'.repeat(20)]) {
@@ -234,6 +241,7 @@ test('SYNC-191 (d) / AC 143: at 320 a long username is cut and leaves every tab 
 
 test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty state, then Add cards "Add 1" adds 1 (×1, split overlay), then 2, to an Any entry', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedStorage(page, empty);
@@ -281,6 +289,7 @@ test('AC 19 / AC 3 (WISH-080, 021, 023, 028, 004, 005, 013; v0.2, H-978): empty 
 
 test('WISH-005 / COLL-125 (H-1843): the wanted count is the ×N tag at the bottom right of the card, from 2; no tile says "Want"; the name keeps "want n"; 1440 and 390', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await seedStorage(page, three);
   for (const [width, height] of [[1440, 24], [390, 26]] as const) {
     await page.setViewportSize({ width, height: 844 });
@@ -306,6 +315,7 @@ test('WISH-005 / COLL-125 (H-1843): the wanted count is the ×N tag at the botto
 
 test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first selected, ✕ hint, Enter focuses the sidebar, [ ] step, details order, Remove + Undo', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedStorage(page, three);
@@ -368,6 +378,7 @@ test('AC 14 / AC 15 / AC 12 / WISH-005 AC 20 desktop 1440: 6 columns; first sele
 
 test('AC 14 tablet 768: a tile opens the centred dialog with Previous / Next; Escape returns focus', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 768, height: 1024 });
   await seedStorage(page, three);
@@ -390,6 +401,7 @@ test('AC 14 tablet 768: a tile opens the centred dialog with Previous / Next; Es
 
 test('AC 14 phone 375: a tile opens the H-698 sheet (handle, step bar); Back closes it and the URL stays', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 375, height: 780 });
   await seedStorage(page, three);
@@ -412,6 +424,7 @@ test('AC 14 phone 375: a tile opens the H-698 sheet (handle, step bar); Back clo
 
 test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to wishlist sits by Copy missing list at every width, inside the opened disclosure below 64rem, 44px; a press fills the Wishlist', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   await seedStorage(page, empty);
   const button = page.getByRole('button', { name: 'Add missing cards to wishlist' });
@@ -489,6 +502,7 @@ test('SPEC-005 ACs 68, 69 / OWN-152 (H-729) / OWN-161 (a), (e) (H-800): Add to w
 
 test('WISH-080 / WISH-042 / H-1050 (e), H-1066: removing the last entry (1440 sidebar, 390 sheet) puts focus on the empty-state Add cards, not <body>', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const emptyAdd = page.locator('app-empty-state button.empty-add');
   const activeTag = () => page.evaluate(() => document.activeElement?.tagName);

@@ -3,6 +3,7 @@
  * still while the pointer rests on their lowest rows. The friend and trade tiles: lift-still-h1898.emu.ts.
  */
 import { devices, expect, test } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 import { expectStill } from './lift-still';
 
@@ -13,6 +14,7 @@ test.beforeAll(async () => {
 
 test.beforeEach(async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedStorage(page, seed);
 });
@@ -49,6 +51,7 @@ test('H-1898: a deck tile and a card tile in a deck stay still under a pointer o
 test('H-1898: on a touch screen nothing rises or reaches past its edge, so a tap never lands on a neighbour', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
   await blockFirebase(context);
+  await standInPictures(context);
   const page = await context.newPage();
   await seedStorage(page, seed);
   for (const [path, target] of [['/', 'a.step'], ['/collection', 'app-collection-tile .box'], ['/collection', 'button.page-fab'], ['/decks', 'a.deck-tile']] as const) {

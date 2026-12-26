@@ -3,10 +3,12 @@
  * when nothing animates (reduced motion).
  */
 import { expect, test } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { blockFirebase } from './fixtures';
 
 test.beforeEach(async ({ context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
 });
 
 const routed = (page: import('@playwright/test').Page) => page.locator('main.site-main > router-outlet + *');

@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { TEST_FOLDER_IDS } from '../src/app/shared/collection/test-ids';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
@@ -94,6 +95,7 @@ for (const width of [390, 360, 320]) {
   test(`H-1842: at ${width} px and 200 % text no button's text runs over its edge, on every page`, async ({ page }) => {
     test.setTimeout(240_000);
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 844 });
     await seedStorage(page, seed);
     for (const [name, path] of PAGES) {
@@ -127,6 +129,7 @@ for (const width of [1440, 390]) {
   test(`H-1842: at ${width} px and 100 % text every one-line button keeps its height and text place`, async ({ page }) => {
     test.setTimeout(180_000);
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 900 });
     await seedStorage(page, seed);
     let seen = 0;
@@ -169,6 +172,7 @@ for (const width of [1440, 390]) {
 
 test('H-1842: at 320 px and 200 % text the filter sheet\'s "Clear all" and "Show" buttons stay inside it', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize({ width: 320, height: 844 });
   await seedStorage(page, seed);
   await open(page, '/collection');
@@ -190,6 +194,7 @@ test('H-1842: at 320 px and 200 % text the filter sheet\'s "Clear all" and "Show
 
 test('H-1842 / COLL-121: at normal text the tools stay beside the place name; a folder\'s four tools go under it at 320 px, where the name reads in full', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await seedStorage(page, seed);
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });

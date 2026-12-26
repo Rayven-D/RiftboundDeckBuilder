@@ -5,6 +5,7 @@
  * Measured values are logged. Set H787_SHOTS=<dir> to also save screenshots (prefix h787-).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { STATIC_PAGE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 
 const SHOTS = process.env['H787_SHOTS'];
@@ -18,6 +19,7 @@ test.beforeAll(async () => {
 
 async function openSignedOut(page: Page, size = DESKTOP, scheme: 'light' | 'dark' = 'dark'): Promise<void> {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   await page.goto(STATIC_PAGE);
@@ -66,7 +68,7 @@ test('HOME-061 / AC 9: at 375 x 812 both hero buttons are visible without scroll
   }
 });
 
-test('HOME-062 / HOME-025 / AC 10: at 1440 the content is at most the app canvas (88rem), copy columns <= 36rem, panels alternate R/L/R/L/R, no tall empty blocks', async ({ page }) => {
+test('HOME-062 / HOME-025 / AC 10: at 1440 the content is at most the app canvas (88rem), copy columns <= 36rem, panels alternate R/L/R/L/R/L/R, no tall empty blocks', async ({ page }) => {
   await openSignedOut(page);
   const m = await page.evaluate(() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -86,7 +88,7 @@ test('HOME-062 / HOME-025 / AC 10: at 1440 the content is at most the app canvas
   });
   console.log('HOME-062 1440', JSON.stringify(m));
   expect(m.width).toBeLessThanOrEqual(m.canvas);
-  expect(m.bands.map((b) => b.side)).toEqual(['right', 'left', 'right', 'left', 'right']);
+  expect(m.bands.map((b) => b.side)).toEqual(['right', 'left', 'right', 'left', 'right', 'left', 'right']);
   for (const b of m.bands) {
     expect(b.copyW).toBeLessThanOrEqual(36 * m.rem);
     // Content-driven height: the band is as tall as its taller column, no empty block above or below it.
@@ -120,8 +122,7 @@ test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its
       hScroll: document.documentElement.scrollWidth > innerWidth,
       bands,
       gutterW: Math.round(document.querySelector('app-home-page')!.getBoundingClientRect().width),
-      deckTile: Math.round(document.querySelector('app-home-page app-deck-tile')!.getBoundingClientRect().width),
-      cardTile: Math.round(document.querySelector('app-home-page app-collection-tile')!.getBoundingClientRect().width),
+      cardTiles: [...document.querySelectorAll('app-home-page :is(app-collection-tile, app-guide-card, app-wishlist-tile)')].map((t) => Math.round(t.getBoundingClientRect().width)),
       heroButtons: [...document.querySelectorAll('.hero-actions a')].map((a) => Math.round(a.getBoundingClientRect().height)),
       lastWords,
     };
@@ -134,8 +135,8 @@ test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its
     expect(b.panelW).toBe(m.gutterW);
   }
   for (const h of m.heroButtons) expect(h).toBeGreaterThanOrEqual(44);
-  expect(m.deckTile).toBeGreaterThanOrEqual(280);
-  expect(m.cardTile).toBeGreaterThanOrEqual(96);
+  expect(m.cardTiles.length).toBe(7);
+  for (const w of m.cardTiles) expect(w).toBeGreaterThanOrEqual(96);
   for (const n of m.lastWords) expect(n).toBeGreaterThan(1);
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
@@ -143,6 +144,7 @@ test('HOME-063 / HOME-012 / HOME-025 / AC 10: at 375 one column, panel after its
 
 test('H-1748: Home at 320 px fits with a wide system font (DejaVu Sans, or Verdana where it is missing)', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/');
   await expect(page.locator('app-ownership-fan .fan-chip')).toHaveCount(3);
@@ -210,13 +212,14 @@ test('H-1841: at normal text size Home is as it was at 390 and 360: fan cards 11
 
 test('HOME-072 / AC 12: with slow scripts the panels keep their size from the first frame and nothing below them moves (CLS 0 on Home)', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(DESKTOP);
   await page.goto(STATIC_PAGE);
   await page.evaluate(() => localStorage.clear());
   // A slow connection for every script and image after the document (the app shell and lazy chunks).
   await page.route(/\.(js|svg|png|webp|woff2)(\?|$)/, async (route) => {
     await new Promise((r) => setTimeout(r, 150));
-    await route.continue();
+    await route.fallback(); // the card pictures stay the stand-in
   });
   await page.addInitScript(() => {
     (window as unknown as { __shifts: number[] }).__shifts = [];
@@ -243,6 +246,7 @@ test('HOME-072 / AC 12: with slow scripts the panels keep their size from the fi
 
 test('HOME-071 / AC 11: scrolling the page changes nothing on Home (no animation, opacity or transform change)', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(DESKTOP);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(STATIC_PAGE);
@@ -280,6 +284,7 @@ test('HOME-004 / AC 4: signed out, Open Wishlist lands on /wishlist with its hea
 
 test('HOME-004 / AC 4: signed in (gate open), Open Collection opens Collection at once with no sign-in panel', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(DESKTOP);
   await seedStorage(page, seed);
   await page.goto('/');
@@ -291,6 +296,7 @@ test('HOME-004 / AC 4: signed in (gate open), Open Collection opens Collection a
 
 test('HOME-040 / AC 6: signed in with a large collection, Home adds no Firestore request and no collection, deck or wishlist read to what the app shell does on a public page; offline it still renders', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(DESKTOP);
   await seedStorage(page, seed);
   await page.addInitScript(() => {
@@ -330,12 +336,13 @@ test('HOME-040 / AC 6: signed in with a large collection, Home adds no Firestore
   await page.context().setOffline(true);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('app-home-page > section')).toHaveCount(7);
+  await expect(page.locator('app-home-page > section')).toHaveCount(9);
   await page.context().setOffline(false);
 });
 
 test('HOME-070 / AC 11: with reduced motion, a signed-out first visit shows the final state at once (no running animation, everything opaque)', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(DESKTOP);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(STATIC_PAGE);
@@ -354,6 +361,7 @@ test('HOME-070 / AC 11: with reduced motion, a signed-out first visit shows the 
 // SYNC-150 (i) / AC 117 (v0.35, H-1193): no `a[href]` anywhere goes to /tournaments (the route itself still opens by URL).
 test('SYNC-150 (i) / AC 117: no href to /tournaments on Home, the empty Decks page, the sidebar, the phone bar, the account menu or the footer, at 1440 and 390, signed out and in', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const noDecks: Seed = { ...seed, entries: Object.fromEntries(Object.entries(seed.entries).filter(([k]) => !k.startsWith('rift.deck.'))) };
   const hrefs = () => page.evaluate(() => [...document.querySelectorAll('a[href], area[href]')].map((e) => e.getAttribute('href') ?? ''));
   for (const size of [DESKTOP, { width: 390, height: 844 }]) {
