@@ -165,6 +165,10 @@ export class TradeDetailPage {
   protected readonly hasBar = computed(() => this.awaitingMe() || this.proposerMe());
   /** The user confirmed Accept, Decline or Cancel trade here: when the bar leaves, focus goes to the h1 (H-1889). */
   private acted = false;
+  /** Counts the trades this page has shown: View in a notice goes from one trade to another on the same page. */
+  private visit = 0;
+  /** The open confirm of Accept, Decline or Cancel trade. */
+  private confirm: MatDialogRef<unknown, unknown> | null = null;
   protected readonly failedBanner = computed(() => this.sync.online() && !this.shown() && this.load.failed());
   protected readonly notFound = computed(() => this.gate.open() && this.hasUsername() && this.shown() === null);
   protected readonly heading = computed(() => {
@@ -222,24 +226,35 @@ export class TradeDetailPage {
     headingAfterBanner('.load-failed', this.failedBanner);
     // TRADE-115: watch the trade. The same trade again is Try again (H-1882).
     let watched = '';
+    let trade = untracked(this.tradeId);
     effect((onCleanup) => {
-      const id = this.gate.open() && this.me() ? this.tradeId() : '';
+      const tradeId = this.tradeId();
+      if (tradeId !== trade) {
+        trade = tradeId;
+        untracked(() => this.leaveTrade());
+      }
+      const id = this.gate.open() && this.me() ? tradeId : '';
       this.retries();
       const again = id === watched;
       watched = id;
       if (!id) return this.load.stop();
       if (again) this.load.restart();
       else this.load.start();
-      onCleanup(
-        this.trades.watch(
-          id,
-          (row, fromServer) =>
-            untracked(() => {
-              if (this.load.accept(row ? 1 : 0, fromServer)) this.arrived(row);
-            }),
-          () => this.load.fail(),
-        ),
+      let current = true;
+      const stop = this.trades.watch(
+        id,
+        (row, fromServer) =>
+          untracked(() => {
+            if (current && this.load.accept(row ? 1 : 0, fromServer)) this.arrived(row);
+          }),
+        () => {
+          if (current) this.load.fail();
+        },
       );
+      onCleanup(() => {
+        current = false;
+        stop();
+      });
     });
     // TRADE-114: my receipt once the trade is accepted.
     const acceptedId = computed(() => {
@@ -248,7 +263,7 @@ export class TradeDetailPage {
     });
     effect(() => {
       const id = acceptedId();
-      if (id) void this.trades.receipt(id).then((r) => this.receipt.set(r));
+      if (id) void this.trades.receipt(id).then((r) => acceptedId() === id && this.receipt.set(r));
     });
     // PRICE-145 (H-1776): an unknown printing in the trade or its rounds may cause the early re-read of the stand-in list.
     effect(() => {
@@ -259,6 +274,20 @@ export class TradeDetailPage {
       const h = this.heading();
       this.title.setTitle(pageTitle(h));
     });
+  }
+
+  /** Another trade in the same page: nothing of the one before stays, its running action included. */
+  private leaveTrade(): void {
+    this.visit++;
+    this.confirm?.close();
+    this.latest.set(undefined);
+    this.shown.set(undefined);
+    this.change.set(null);
+    this.busy.set(null);
+    this.alert.set(null);
+    this.shortKeys.set(new Set());
+    this.receipt.set(null);
+    this.acted = false;
   }
 
   private arrived(row: TradeRow | null): void {
@@ -311,7 +340,11 @@ export class TradeDetailPage {
 
   /** A confirm's answer. The trade may have closed under the dialog, taking the button that opened it (H-1890). */
   private async confirmed(ref: MatDialogRef<unknown, unknown>): Promise<boolean> {
+    const visit = this.visit;
+    this.confirm = ref;
     const yes = (await firstValueFrom(ref.afterClosed())) === true;
+    this.confirm = null;
+    if (visit !== this.visit) return false;
     if (!this.hasBar()) {
       this.keepFocus();
       return false;
@@ -388,17 +421,17 @@ export class TradeDetailPage {
     if (this.busy()) return;
     this.busy.set('accept');
     this.alert.set(null);
+    const visit = this.visit;
     const r = await this.trades.accept({ tradeId: t.id, expectedRevision: t.revision });
-    this.busy.set(null);
+    const here = visit === this.visit;
+    if (here) this.busy.set(null);
     if (r.ok) {
       // FRND-069 / H-834: the friend's view is stale after an accepted trade.
-      this.views.drop(this.friendUid());
+      this.views.drop(friendOf(t, this.me()));
       this.snackBar.open(acceptDoneText(r.value.receipt), 'OK', noticeOptions('success'));
       void this.cards.readMine();
-      this.keepFocus();
-      return;
-    }
-    this.failed(r, 'accept');
+      if (here) this.keepFocus();
+    } else if (here) this.failed(r, 'accept');
   }
 
   protected async decline(): Promise<void> {
@@ -447,12 +480,14 @@ export class TradeDetailPage {
     if (this.busy()) return;
     this.busy.set(kind);
     this.alert.set(null);
+    const visit = this.visit;
     const r = await call();
-    this.busy.set(null);
+    const here = visit === this.visit;
+    if (here) this.busy.set(null);
     if (r.ok) {
       this.snackBar.open(done, 'OK', noticeOptions('success'));
-      this.keepFocus(); // the trade may have closed on screen already; otherwise `show` moves focus when it does
-    } else this.failed(r, kind);
+      if (here) this.keepFocus(); // the trade may have closed on screen already; otherwise `show` moves focus when it does
+    } else if (here) this.failed(r, kind);
   }
 
   /** TRADE-099 / TRADE-150: the inline alert (focus moves to it), with the short lines marked. */

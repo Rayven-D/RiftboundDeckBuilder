@@ -396,6 +396,63 @@ describe('SPEC-019 the trade page (H-834)', () => {
     expect(root(t.h).querySelector('.trade-bar')).toBeNull();
   });
 
+  describe('from one trade to another on the same page (View in the notice)', () => {
+    /** Another trade from Bea to Ari, already at round 2: she sends Storm Caller ×1 and asks nothing back. */
+    const other = (over: Partial<TradeRow> = {}): TradeRow => ({ ...ac5(), id: 'tradeB', sending: [line('Storm Caller', 'SGP-007', 1)], receiving: [], emptySide: 'receiving', history: [], ...over });
+    const names = (t: TradeTest) => Array.from(root(t.h).querySelectorAll('.column .name')).map(txt);
+    const visit = async (t: TradeTest, row: TradeRow) => {
+      t.trades.stored.set(row.id, row);
+      await t.h.navigateByUrl(`/friends/trades/${row.id}`);
+      await settle(t.h);
+    };
+
+    it('TRADE-005 / TRADE-115 the second trade, at round 2, shows its own cards and actions, not the first trade’s under "sent a counter-offer"', async () => {
+      const t = await open(ac2(), 'uA');
+      expect(names(t)).toEqual([ION, RUSH]);
+      await visit(t, other());
+      expect(names(t)).toEqual(['Storm Caller']);
+      expect(root(t.h).querySelector('.live-alert')).toBeNull();
+      expect(actionLabels(t)).toEqual(['Decline', 'Counter', 'Accept trade']);
+      expect(root(t.h).querySelector('.accept')!.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it('TRADE-063 / TRADE-099 an accept still running for the first trade neither blocks the second nor shows its failure there', async () => {
+      const t = await open(ac5(), 'uA');
+      t.trades.reply = () => ({ ok: false, code: 'failed-precondition', details: { reason: 'ACCEPT_UNAVAILABLE', lines: [{ side: 'self', cardKey: ION, copyKey: 'OGN-012', available: 3 }] } });
+      let release!: () => void;
+      t.trades.hold = new Promise<void>((r) => (release = r));
+      await click(t, '.accept');
+      await click(t, 'app-confirm-dialog .confirm', true);
+      expect(txt(root(t.h).querySelector('.accept'))).toBe('Accepting…');
+      await visit(t, other());
+      expect(txt(root(t.h).querySelector('.accept'))).toBe('Accept trade');
+      release();
+      await settle(t.h);
+      expect(root(t.h).querySelector('.alert')).toBeNull();
+      expect(names(t)).toEqual(['Storm Caller']);
+    });
+
+    it('TRADE-064 an open confirm for the first trade closes and sends nothing', async () => {
+      const t = await open(ac5(), 'uA');
+      await click(t, '.decline');
+      expect(confirmDlg()).not.toBeNull();
+      await visit(t, other());
+      expect(confirmDlg()).toBeNull();
+      expect(t.trades.calls).toEqual([]);
+    });
+
+    it('TRADE-114 the first trade’s receipt does not show on the second', async () => {
+      const done = { ...ac2(), status: 'accepted', awaiting: null, closedAt: 3_000 } as const;
+      const t = await open(done, 'uA', {
+        prepare: (x) => x.trades.receipts.set('tradeAC2', { received: [line(RUSH, 'OGN-030', 1)], sent: [], taken: [], wishlistRemoved: 0, decksShort: [] }),
+      });
+      expect(root(t.h).querySelector('.receipt-inbox')).not.toBeNull();
+      await visit(t, other());
+      expect(names(t)).toEqual(['Storm Caller']);
+      expect(root(t.h).querySelector('.receipt-inbox')).toBeNull();
+    });
+  });
+
   it('TRADE-018 / AC 34 (H-1889) after Accept trade succeeds, focus is on the h1', async () => {
     const t = await open(ac2(), 'uB');
     t.trades.reply = () => ({ ok: true, value: { tradeId: 'tradeAC2', revision: 1, status: 'accepted', receipt: { received: [], sent: [], taken: [], wishlistRemoved: 0, decksShort: [] } } });
