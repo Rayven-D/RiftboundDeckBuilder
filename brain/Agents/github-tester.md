@@ -50,7 +50,7 @@ test copy; `report`, `save` and `log` read the round.
   - **Test fault:** the app is right and the test asks for the wrong thing. If a changed test now expects something else of the app,
     stop and ask the orchestrator. Also when it isn't clear whether the test or the app is wrong. `testing/` folders count as tests.
   - **Real:** goes to the run that owns the branch.
-- **Known failures** are the open Handoff Board rows that name a red test (as of 2026-12-25: H-1779, `camera-scan-low-confidence-h1710`). Show
+- **Known failures** are the open Handoff Board rows that name a red test (as of 2026-12-25: none). Show
   them by name; the job is red only when something else fails too.
 - Never loosen, skip or retry a test to make it pass. A rerun that passes explains a failure; it stays in the report.
 - Open the results: a file that never ran isn't green, and a `test.fail` shows as `x` but counts as passed.
