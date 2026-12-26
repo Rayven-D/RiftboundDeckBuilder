@@ -99,6 +99,10 @@ export class TradesList {
   protected readonly historyLoaded = signal<boolean | undefined>(undefined);
   protected readonly hasOlder = signal(false);
   protected readonly loadingOlder = signal(false);
+  /** Counts the reads of the newest page: an answer from before the last one no longer belongs to the list. */
+  private historySeq = 0;
+  /** The last read of the newest page. */
+  private newest: Promise<void> = Promise.resolve();
   protected readonly busy = signal<string | null>(null);
   protected readonly rowError = signal<{ id: string; text: string } | null>(null);
 
@@ -170,7 +174,9 @@ export class TradesList {
         this.cursor = null;
         this.hasOlder.set(false);
         this.historyLoaded.set(undefined);
-        if (me) void this.loadHistory(true);
+        this.historySeq++;
+        this.loadingOlder.set(false);
+        if (me) this.loadHistory();
       });
     });
     // H-1882: a History read that failed while offline runs again once the device is back online.
@@ -180,7 +186,7 @@ export class TradesList {
       untracked(() => {
         if (online && wasOffline && this.trades.me() && this.historyLoaded() === false) {
           this.historyLoaded.set(undefined);
-          void this.loadHistory(true);
+          this.loadHistory();
         }
         wasOffline = !online;
       });
@@ -241,20 +247,40 @@ export class TradesList {
     return { label, pictures, more, spoken: words.length ? `: ${words.join(', ')}` : '' };
   }
 
-  /** TRADE-111: History, 20 at a time (Show older trades for the next 20). */
-  protected async loadHistory(first = false): Promise<void> {
-    if (!first && (this.loadingOlder() || !this.cursor)) return;
-    this.loadingOlder.set(!first);
-    const page = await this.trades.history(first ? null : this.cursor);
+  /** TRADE-111: History from its newest 20. An answer still on its way, also for Show older trades, no longer counts. */
+  private loadHistory(): void {
+    this.newest = this.readNewest();
+  }
+
+  private async readNewest(): Promise<void> {
+    const seq = ++this.historySeq;
     this.loadingOlder.set(false);
+    const page = await this.trades.history(null);
+    if (seq !== this.historySeq) return;
     if (!page) {
-      if (first) this.historyLoaded.set(false);
+      this.historyLoaded.set(false);
       return;
     }
     this.cursor = page.cursor;
     this.hasOlder.set(page.cursor !== null);
-    this.historyRows.update((rows) => (first ? page.rows : [...rows, ...page.rows]));
+    this.historyRows.set(page.rows);
     this.historyLoaded.set(true);
+  }
+
+  /** TRADE-111: Show older trades, the next 20. While the newest page is read again it waits, to go on from that page's end. */
+  protected async loadOlder(): Promise<void> {
+    if (this.loadingOlder() || !this.cursor) return;
+    this.loadingOlder.set(true);
+    const seq = this.historySeq;
+    await this.newest;
+    if (seq !== this.historySeq) return; // the button is free again
+    const page = this.cursor && (await this.trades.history(this.cursor));
+    if (seq !== this.historySeq) return;
+    this.loadingOlder.set(false);
+    if (!page) return;
+    this.cursor = page.cursor;
+    this.hasOlder.set(page.cursor !== null);
+    this.historyRows.update((rows) => [...rows, ...page.rows]);
   }
 
   /** TRADE-111: Cancel trade on a "Waiting for friends" tile, with TRADE-018's confirm. */
@@ -276,7 +302,7 @@ export class TradesList {
     if (res.ok) {
       this.cancelledId.set(r.id);
       this.snackBar.open(TRADE_TEXT.cancelled, 'OK', noticeOptions('success'));
-      void this.loadHistory(true);
+      this.loadHistory();
     } else {
       this.rowError.set({ id: r.id, text: tradeErrorText(res, { friend: r.name }) });
     }
@@ -285,6 +311,6 @@ export class TradesList {
   /** Try again: the banner stays until the answer is there (FRND-074 (c)). */
   protected retry(): void {
     if (this.trades.loadFailed()) this.trades.retry();
-    if (this.historyLoaded() === false) void this.loadHistory(true);
+    if (this.historyLoaded() === false) this.loadHistory();
   }
 }

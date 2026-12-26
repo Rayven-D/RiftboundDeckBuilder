@@ -18,7 +18,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { FURY, R01, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 import { withStandIns } from '../../shared/cards/stand-ins';
 import { fixtureCard } from '../../shared/search/search-fixtures';
-import type { TradeLine, TradeRow } from '../../shared/trades/trades';
+import type { TradeHistoryCursor, TradeLine, TradeRow } from '../../shared/trades/trades';
 import { TradesList } from './trades-list';
 import { clearOverlay, overlay, txt } from './testing/trade-harness';
 
@@ -153,6 +153,69 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(trades.historyCalls[1]).not.toBeNull(); // the cursor of page 1
     expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined', 'You cancelled']);
     expect(el.querySelector('.show-older')).toBeNull();
+  });
+
+  describe('TRADE-111 "Show older trades" while History is read again', () => {
+    interface Page {
+      rows: TradeRow[];
+      cursor: TradeHistoryCursor | null;
+    }
+    const at = (n: number) => closed(`h${n}`, 'accepted', NOW - (10 - n) * 60_000);
+    const cursor = () => ({ __tradeHistoryCursor: true }) as TradeHistoryCursor;
+
+    /** h2 is listed with older ones to come; from here on the test answers each read itself. */
+    async function start() {
+      const t = await render({ open: [giftToCy()], history: [{ rows: [at(2)], more: true }] });
+      const reads: { cursor: TradeHistoryCursor | null; answer: (p: Page | null) => void }[] = [];
+      t.trades.history = (_uid, c) => new Promise((answer) => reads.push({ cursor: c, answer }));
+      const older = async () => {
+        (t.el.querySelector('.show-older') as HTMLElement).click();
+        await t.settle();
+      };
+      /** Cancelling a trade reads History again. */
+      const cancel = async () => {
+        (rows(t.el, 'trades-friends')[0].querySelector('.cancel-trade') as HTMLElement).click();
+        await t.settle();
+        (overlay()!.querySelector('app-confirm-dialog .confirm') as HTMLElement).click();
+        await t.settle();
+      };
+      const answer = async (i: number, page: Page | null) => {
+        reads[i].answer(page);
+        await t.settle();
+      };
+      const listed = () => rows(t.el, 'trades-history').map((r) => r.querySelector('a')!.getAttribute('href')!.split('/').pop());
+      const isBusy = () => t.el.querySelector('.show-older')!.getAttribute('aria-busy');
+      return { ...t, reads, older, cancel, answer, listed, isBusy };
+    }
+
+    it('older trades asked for before it are dropped and the button is free again: no trade goes missing', async () => {
+      const t = await start();
+      await t.older();
+      expect(t.isBusy()).toBe('true');
+      await t.cancel();
+      expect(t.isBusy()).toBeNull();
+      const end = cursor();
+      await t.answer(1, { rows: [at(3)], cursor: end }); // the newest page now ends before h2
+      await t.answer(0, { rows: [at(1)], cursor: null }); // what came after h2
+      expect(t.listed()).toEqual(['h3']);
+      await t.older();
+      expect(t.reads[2].cursor).toBe(end);
+      await t.answer(2, { rows: [at(2), at(1)], cursor: null });
+      expect(t.listed()).toEqual(['h3', 'h2', 'h1']);
+    });
+
+    it('pressed during it, the button waits and goes on from the new page', async () => {
+      const t = await start();
+      await t.cancel();
+      await t.older();
+      expect(t.isBusy()).toBe('true');
+      expect(t.reads).toHaveLength(1);
+      const end = cursor();
+      await t.answer(0, { rows: [at(3)], cursor: end });
+      expect(t.reads[1].cursor).toBe(end);
+      await t.answer(1, { rows: [at(2), at(1)], cursor: null });
+      expect(t.listed()).toEqual(['h3', 'h2', 'h1']);
+    });
   });
 
   it('TRADE-111 History is read only once the account is known (a cold load restores the session first), and again after a switch', async () => {
