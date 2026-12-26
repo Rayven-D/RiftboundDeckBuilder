@@ -838,7 +838,7 @@ export class DeckDetail {
   /** SPEC-023 DRAW-010: Test draw, from the stored deck. */
   protected testDraw(e: Event): void {
     const d = this.loaded();
-    if (d) void openTestDraw(this.dialog, { main: d.deck.main, catalog: d.catalog }, e.currentTarget as HTMLElement);
+    if (d) void openTestDraw(this.dialog, this.snackBar, { main: d.deck.main, catalog: d.catalog }, e.currentTarget as HTMLElement);
   }
 
   /** RJ 2026-12-01: the compact header card's Expand opens the full Deck stats in a dialog. */

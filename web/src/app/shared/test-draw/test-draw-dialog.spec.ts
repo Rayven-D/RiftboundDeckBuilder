@@ -2,9 +2,11 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 import type { DeckCard } from '../../core/decks/types';
-import { openTestDraw, type TestDrawData } from './open-test-draw';
+import { TEST_DRAW_LOAD_FAILED, openTestDraw, type TestDrawData } from './open-test-draw';
+import { noticeOptions } from '../sync/notice';
 import { TEST_DRAW_RANDOM } from './test-draw-dialog';
 
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -29,7 +31,7 @@ async function open(data: Partial<TestDrawData> = {}, random = () => 0.999999) {
       { provide: TEST_DRAW_RANDOM, useValue: random },
     ],
   });
-  await openTestDraw(TestBed.inject(MatDialog), { main: statsFixtureDeck().main, catalog: statsFixtureCatalog(), ...data }, button);
+  await openTestDraw(TestBed.inject(MatDialog), TestBed.inject(MatSnackBar), { main: statsFixtureDeck().main, catalog: statsFixtureCatalog(), ...data }, button);
   await new Promise((r) => setTimeout(r));
   TestBed.tick();
 }
@@ -140,14 +142,30 @@ describe('SPEC-023 TestDrawDialog', () => {
   });
 
   it('DRAW-016 opens once for two quick presses, and not at all when the button is gone', async () => {
-    const dialog = TestBed.inject(MatDialog);
+    const [dialog, notices] = [TestBed.inject(MatDialog), TestBed.inject(MatSnackBar)];
     const data: TestDrawData = { main: main(10), catalog: null };
-    await Promise.all([openTestDraw(dialog, data, button), openTestDraw(dialog, data, button)]);
+    await Promise.all([openTestDraw(dialog, notices, data, button), openTestDraw(dialog, notices, data, button)]);
     expect(dialog.openDialogs).toHaveLength(1);
     dialog.closeAll();
     await new Promise((r) => setTimeout(r, 300));
     button.remove();
-    await openTestDraw(dialog, data, button);
+    await openTestDraw(dialog, notices, data, button);
     expect(dialog.openDialogs).toHaveLength(0);
+  });
+
+  it('DRAW-016 its code can not load: an error notice says so, nothing opens, and the next press opens it; no notice once the page is left', async () => {
+    const [dialog, notices] = [TestBed.inject(MatDialog), TestBed.inject(MatSnackBar)];
+    const shown = vi.spyOn(notices, 'open');
+    const data: TestDrawData = { main: main(10), catalog: null };
+    const offline = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
+    await openTestDraw(dialog, notices, data, button, offline);
+    expect(shown.mock.calls).toEqual([[TEST_DRAW_LOAD_FAILED, 'OK', noticeOptions('error')]]);
+    expect(dialog.openDialogs).toHaveLength(0);
+    await openTestDraw(dialog, notices, data, button);
+    expect(dialog.openDialogs).toHaveLength(1);
+    button.remove();
+    await openTestDraw(dialog, notices, data, button, offline);
+    expect(shown).toHaveBeenCalledTimes(1);
+    notices.dismiss();
   });
 });

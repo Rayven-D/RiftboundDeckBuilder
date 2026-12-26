@@ -292,7 +292,7 @@ export class DeckEditor {
   /** SPEC-023 DRAW-011: Test draw, from the draft as it is now (unsaved changes included). */
   protected testDraw(e: Event): void {
     const from = e.currentTarget as HTMLElement;
-    this.whenSettled(() => void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
+    this.whenSettled(() => void openTestDraw(this.dialog, this.snackBar, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
   }
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
