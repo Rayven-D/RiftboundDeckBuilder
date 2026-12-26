@@ -1,28 +1,12 @@
-/* SPEC-017 Home (H-787; Brief H-786 §1.2). Content-driven heights: nothing is tied to the viewport (HOME-060). */
+@use '../../shared/friends/tile' as tile;
+@use './panel';
+
+/* SPEC-017 Home (H-787; Brief H-786 §1.2; H-2000). Content-driven heights: nothing is tied to the viewport (HOME-060). */
 :host {
   display: block;
 
   /* Vertical rhythm between bands (Brief H-786 §1.2): 60px at 900px tall, 56px at 812. */
   --band-space: clamp(2.5rem, 1.5rem + 4vh, 5rem);
-}
-
-/* H-1219: the panel text alternative follows the caption in flow (.sr-zero), outside it, so the caption reads
- * exactly "<place>, Example" (CAT-080). The caption is inline (not the block .chip-row) so Chrome reads no space before
- * the alternative's ".". The alternative is in sentence case. */
-.panel-bar > .panel-caption {
-  display: inline;
-}
-.panel-bar > .sr-zero {
-  text-transform: none;
-  letter-spacing: normal;
-}
-.visually-hidden:not(.sr-zero) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* ---- Hero (HOME-010, HOME-061) ---- */
@@ -196,7 +180,7 @@
   font-weight: 600;
 }
 
-/* ---- Showcase bands (HOME-020…HOME-025) ---- */
+/* ---- Showcase bands (HOME-020 to HOME-027) ---- */
 .feature {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -264,35 +248,45 @@
 
 /* Panels are pictures (HOME-041): no hover effect; everything inside is inert. */
 .panel {
-  container-type: inline-size;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
+  @include panel.frame;
+
   border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lift);
 }
 
 .panel-bar {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  /* Redesign B round 6 (RB-12): the .eyebrow type (sans 11px / 700, 0.08em), not the old mono label. */
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-accent-text);
+  @include panel.bar;
 }
 
 .panel-body {
-  padding: var(--space-4);
-  pointer-events: none;
-  user-select: none;
+  @include panel.body;
 }
 
-/* Band 3: deck tile and compact stats, side by side when the panel has room (deck tile >= 280px, HOME-063). */
+/* The placeholders' names fit the small cards. */
+:is(.ex-guide, .ex-tiles, .ex-wishes) ::ng-deep .art .placeholder {
+  padding: var(--space-1);
+  font-size: min(0.75rem, 3.75vw);
+}
+
+.ex-stage ::ng-deep .art .placeholder {
+  padding: 2px;
+  font-size: 9px;
+}
+
+/* Look-alikes of the app's buttons (HOME-041). */
+.ex-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+/* Band 3: the step chain over the cards and the stats. The chain's names follow the panel's width. */
+#deck-building .panel {
+  container-name: guide;
+}
+
 .panel-body--deck {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -300,13 +294,51 @@
   align-items: start;
 }
 
+/* Narrower than in the guide: at 390 px the open step's name still fits, at 320 px all six marks do. */
+.ex-chain {
+  --tag-min: 46px;
+}
+
+.ex-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* H-1943: the energy levels keep to their bars with large text. */
+.ex-stats ::ng-deep .col .level {
+  font-size: min(0.6875rem, 3.5vw);
+}
+
 @container (min-width: 36rem) {
   .panel-body--deck {
-    grid-template-columns: minmax(17.5rem, 1fr) 15rem;
+    grid-template-columns: minmax(0, 1fr) 15rem;
+  }
+
+  .ex-chain {
+    grid-column: 1 / -1;
+  }
+
+  .ex-guide {
+    gap: var(--space-3);
   }
 }
 
-/* Band 4: rail left, one card tile right; the tile stays at least 96px wide (HOME-063). */
+/* Band 4: one card of the scan strip on the scan screen's black, the other ways under it. */
+.panel-body--scan {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ex-stage {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: #000;
+}
+
+/* Band 5: rail left, the two card tiles in a column right of it, each at least 96px wide (HOME-063). */
 .panel-body--collection {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 6rem;
@@ -314,25 +346,114 @@
   align-items: start;
 }
 
-/* H-1420 Home finding 4: from 28rem the rail and the tile sit together as one group, centred in the panel (no tile
- * pinned to the far edge with an empty middle). */
+.ex-tiles {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* H-1943: with large text (or at 320 px) the tiles go under the rail, so no place name is covered or cut. */
+@container (max-width: 20rem) {
+  .panel-body--collection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ex-tiles {
+    grid-template-columns: repeat(2, minmax(0, 8rem));
+    justify-content: center;
+  }
+}
+
+/* H-1420 Home finding 4: from 28rem the rail and the tiles sit together as one group, centered in the panel. */
 @container (min-width: 28rem) {
   .panel-body--collection {
-    grid-template-columns: minmax(0, 16rem) 9rem;
+    grid-template-columns: minmax(0, 16rem) 8rem;
     justify-content: center;
     gap: var(--space-6);
   }
 }
 
-/* Band 5: two wishlist tiles in a row, centred as a pair (H-1420 Home finding 4: no empty right half). */
+@container (min-width: 37rem) {
+  .panel-body--collection {
+    grid-template-columns: minmax(0, 16rem) auto;
+  }
+
+  .ex-tiles {
+    grid-template-columns: repeat(2, 8rem);
+  }
+}
+
+/* Band 6: the missing copies, then two wishlist tiles centered as a pair (H-1420 Home finding 4: no empty right half). */
 .panel-body--wishlist {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ex-wishes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 11rem));
   justify-content: center;
   gap: var(--space-5);
 }
 
-/* Band 6: the lock badge on top, then the two version rows. */
+/* H-1943: "Thousand-Tailed Watcher" takes three lines with large text on a phone. */
+.ex-wishes ::ng-deep .tile .name {
+  -webkit-line-clamp: 3;
+}
+
+/* Band 7: two friends, side by side when the panel has room. */
+.panel-body--friends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.ex-friend {
+  @include tile.friend-tile-frame;
+
+  .name {
+    @include tile.friend-name;
+    @include tile.friend-name-text;
+  }
+
+  .trade-chip {
+    @include tile.trade-chip;
+  }
+
+  .actions {
+    @include tile.friend-actions;
+  }
+
+  .trade {
+    @include tile.trade-button;
+  }
+
+  /* In the app the pictures and counts fade in as they load; here they are there from the start. */
+  ::ng-deep .pictures app-card-thumb,
+  ::ng-deep .counts > span {
+    animation: none;
+  }
+}
+
+@container (min-width: 36rem) {
+  .panel-body--friends {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Room for "Trade waiting for you" on one line. */
+  .ex-friend {
+    column-gap: var(--space-3);
+    padding: var(--space-3);
+  }
+}
+
+/* H-1943: large text on a phone: "Trade" keeps inside its tile. */
+@container (max-width: 14rem) {
+  .ex-friend .trade {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Band 8: the lock badge on top, then the two version rows. */
 .panel-body--history {
   display: grid;
   gap: var(--space-3);
@@ -385,9 +506,5 @@
 
   .step-arrow {
     display: none;
-  }
-
-  .panel-body {
-    padding: var(--space-3);
   }
 }

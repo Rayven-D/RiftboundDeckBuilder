@@ -997,7 +997,7 @@ h1 {
 }
 
 .zoom-art {
-  /* The card-art frame clips the zoom; other frames set their own overflow (top-eight-panel). */
+  /* The card-art frame clips the zoom; other frames set their own overflow. */
   .art {
     overflow: hidden;
     border-radius: var(--radius-md);

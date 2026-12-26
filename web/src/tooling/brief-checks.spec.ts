@@ -140,10 +140,9 @@ describe('Brief H-733 checks (motion)', () => {
     expect(flat(read('app/pages/collection/collection-page.scss'))).not.toMatch(/animation:/);
   });
 
-  it('H-733 check 15: disclosures animate their height over --dur-med / --ease-out (Top 8 details, notes, phone name)', () => {
+  it('H-733 check 15: disclosures animate their height over --dur-med / --ease-out (notes, phone name); the Top 8 panel is always open and still (H-1981)', () => {
     const top8 = flat(read('app/pages/home/top-eight-panel.scss'));
-    expect(top8).toContain('interpolate-size: allow-keywords');
-    expect(top8).toContain('block-size var(--dur-med) var(--ease-out)');
+    expect(top8).not.toMatch(/details|interpolate-size|transition|animation/);
     const motion = read('app/shared/motion.ts');
     expect(motion).toContain('export function playHeight');
     expect(motion).toMatch(/--dur-med/);

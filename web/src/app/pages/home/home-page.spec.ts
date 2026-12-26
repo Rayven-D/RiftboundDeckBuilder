@@ -7,8 +7,14 @@ import { SignInGate } from '../../core/sync/sign-in-gate';
 import type { GateState } from '../../shared/sync/gate';
 import { environment } from '../../../environments/environment';
 import { environment as devEnvironment } from '../../../environments/environment.development';
-import { EXAMPLE_DECK_STATS, EXAMPLE_RAIL } from './home-examples';
+import { OWN_DECK_TITLE } from '../../shared/deck-detail/own-deck-title';
+import { GUIDE_TEXT } from '../../shared/deck-editor/guided-deck';
+import { FRIENDS_TEXT } from '../../shared/friends/friends';
+import { ADD_MENU_ITEMS } from '../../shared/import/add-menu';
+import { EXAMPLE_DECK_LIST, EXAMPLE_DECK_STATS, HERO_PICTURES, LEGEND_PICTURES } from './home-cards';
+import { EXAMPLE_FRIENDS, EXAMPLE_GUIDE_CARDS, EXAMPLE_RAIL } from './home-examples';
 import { HomePage, resetHeroEntranceForTests } from './home-page';
+import { ENTRANCE_MS } from './ownership-fan';
 
 /** Text with a space between elements (Angular drops the whitespace between tags). */
 function text(e: Element | null | undefined): string {
@@ -34,7 +40,60 @@ function visibleText(el: HTMLElement): string {
   return text(copy);
 }
 
+/** A band's copy, its one action and its panel. */
+function bandOf(el: HTMLElement, id: string) {
+  const band = el.querySelector<HTMLElement>(`#${id}`)!;
+  return {
+    copy: [text(band.querySelector('.eyebrow')), text(band.querySelector('h2')), text(band.querySelector('.feature-text'))],
+    icon: band.querySelector('.eyebrow app-icon')!.getAttribute('name') ?? '',
+    actions: Array.from(band.querySelectorAll('.feature-copy a')).map((a) => [text(a), a.getAttribute('href')]),
+    caption: flat(band.querySelector('.panel-caption')),
+    alt: text(band.querySelector('figcaption > .sr-zero')),
+    panel: band.querySelector<HTMLElement>('.panel-body')!,
+  };
+}
+
+/** Pictures and panels in the test's hands: a picture arrives, a panel comes near, when the test says so. */
+function stubPictures() {
+  const asked: string[] = [];
+  const arrive = new Map<string, () => void>();
+  const near: ((el: Element) => void)[] = [];
+  vi.stubGlobal(
+    'Image',
+    class {
+      fetchPriority = 'auto';
+      private url = '';
+      get src() {
+        return this.url;
+      }
+      set src(url: string) {
+        this.url = url;
+        if (url) asked.push(url);
+      }
+      decode = () => new Promise<void>((ok) => arrive.set(this.url, ok));
+    },
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: (e: { isIntersecting: boolean; target: Element }[]) => void) {
+        near.push((target) => cb([{ isIntersecting: true, target }]));
+      }
+      observe = () => undefined;
+      unobserve = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
+  return { asked, arrive: (urls: readonly string[]) => urls.forEach((u) => arrive.get(u)!()), near: (el: Element) => near.forEach((n) => n(el)) };
+}
+
 describe('HomePage (SPEC-017)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'connection');
+  });
+
   beforeEach(() => {
     // H-1313: `ng test` runs files without isolation (one shared jsdom per worker). A sync log with `sessionExpected`
     // left in localStorage by an earlier file made the gate read as not signed out, so the "first visit" got no
@@ -43,6 +102,7 @@ describe('HomePage (SPEC-017)', () => {
     resetHeroEntranceForTests();
   });
 
+  let settle: () => Promise<void>;
   async function render(gate: GateState = 'signed-out') {
     TestBed.configureTestingModule({
       imports: [HomePage],
@@ -51,6 +111,10 @@ describe('HomePage (SPEC-017)', () => {
     if (gate !== 'signed-out') TestBed.inject(SignInGate).set(gate);
     const fixture = TestBed.createComponent(HomePage);
     await fixture.whenStable();
+    settle = async () => {
+      await Promise.resolve();
+      await fixture.whenStable();
+    };
     return fixture.nativeElement as HTMLElement;
   }
 
@@ -59,7 +123,7 @@ describe('HomePage (SPEC-017)', () => {
   /** A band's own heading (not the headings of the components inside its panel). */
   const bandHeading = (s: HTMLElement) => s.querySelector(`#${s.getAttribute('aria-labelledby')}`);
 
-  it('HOME-001 / HOME-002 / AC 1: one h1, then How it works, the four showcase bands and Winning decks last, each labelled by its own h2', async () => {
+  it('HOME-001 / HOME-002 / AC 1: one h1, then How it works, the six showcase bands and Winning decks last, each labelled by its own h2', async () => {
     const el = await render();
     expect(el.querySelectorAll('h1').length).toBe(1);
     expect(text(el.querySelector('h1'))).toBe('Know what you own. Own what you need.');
@@ -69,19 +133,21 @@ describe('HomePage (SPEC-017)', () => {
       'Know what you own. Own what you need.',
       'How it works',
       'Build a deck and see how it plays out.',
+      'Scan your cards with your camera.',
       'Keep your cards where they belong.',
       'Keep track of the cards you still need.',
+      'See what your friends own.',
       'Lock a deck. Go back any time.',
       'Pick a winning deck to work towards.',
     ]);
-    expect(s.slice(2).map((x) => bandHeading(x)!.tagName)).toEqual(['H2', 'H2', 'H2', 'H2', 'H2']);
-    expect(s.at(-1)!.id).toBe('winning-decks');
+    expect(s.slice(2).map((x) => bandHeading(x)!.tagName)).toEqual(Array(7).fill('H2'));
+    expect(s.slice(2).map((x) => x.id)).toEqual(['deck-building', 'add-cards', 'collection-folders', 'wishlist', 'friends', 'locks-history', 'winning-decks']);
   });
 
-  it('HOME-025: panels alternate right, left, right, left, right (flip class only, no CSS order), copy before panel in the DOM', async () => {
+  it('HOME-025: panels alternate from the right (bands 3, 5, 7, 9) to the left (4, 6, 8) (flip class only, no CSS order), copy before panel in the DOM', async () => {
     const el = await render();
     const bands = sections(el).slice(2);
-    expect(bands.map((b) => b.classList.contains('feature--flip'))).toEqual([false, true, false, true, false]);
+    expect(bands.map((b) => b.classList.contains('feature--flip'))).toEqual([false, true, false, true, false, true, false]);
     for (const b of bands) {
       const kids = Array.from(b.children).map((c) => c.className.split(' ')[0]);
       expect(kids).toEqual(['feature-copy', 'panel']);
@@ -119,8 +185,10 @@ describe('HomePage (SPEC-017)', () => {
     expect(links('.steps a').map(([, h]) => h)).toEqual(['/collection?add=1', '/decks?import=1', '/decks']);
     expect(links('.feature-actions a')).toEqual([
       ['Build a deck', '/decks/new'],
+      ['Add cards', '/collection?add=1'],
       ['Open Collection', '/collection'],
       ['Open Wishlist', '/wishlist'],
+      ['Open Friends', '/friends'],
       ['Open Decks', '/decks'],
     ]);
     for (const b of sections(el).slice(2, -1)) expect(b.querySelectorAll('.feature-actions a').length).toBe(1);
@@ -128,113 +196,173 @@ describe('HomePage (SPEC-017)', () => {
     expect(el.querySelectorAll('#winning-decks a[href]').length).toBe(0);
     expect(el.querySelectorAll('#winning-decks .feature-actions').length).toBe(0);
     expect(Array.from(el.querySelectorAll('a')).filter((a) => (a.getAttribute('href') ?? '').startsWith('/tournaments'))).toEqual([]);
-    expect(text(el.querySelector('#winning-decks .feature-text'))).toBe(
-      'Top 8 decks from recent events.',
-    );
+    expect(text(el.querySelector('#winning-decks .feature-text'))).toBe('The Top 8 of a Regional Championship.');
     const hrefs = Array.from(el.querySelectorAll('a')).map((a) => a.getAttribute('href') ?? '');
     expect(hrefs.filter((h) => h.startsWith('/import') || h.startsWith('/styleguide'))).toEqual([]);
   });
 
-  it('HOME-020 / HOME-040 / AC 5: band 3 (Deck building + stats) has its eyebrow, h2, copy and one action Build a deck → /decks/new, and holds the real deck tile and compact Deck stats card (no Expand)', async () => {
-    const el = await render();
-    const band = el.querySelector('#deck-building')!;
-    expect(text(band.querySelector('.eyebrow'))).toBe('Deck building');
-    expect(text(band.querySelector('h2'))).toBe('Build a deck and see how it plays out.');
-    expect(text(band.querySelector('.feature-text'))).toBe(
-      'Your own copies show in full color.',
-    );
-    const actions = Array.from(band.querySelectorAll('a[href]')).filter((a) => !a.closest('[inert]'));
-    expect(actions.map((a) => [text(a), a.getAttribute('href')])).toEqual([['Build a deck', '/decks/new']]);
-    expect(flat(band.querySelector('.panel-caption'))).toBe('Rift Builder / Decks, Example'); // OWN-170 / Brief No Middle Dot §4: the Example chip
-    const panel = el.querySelector('#deck-building .panel')!;
-    const tile = panel.querySelector('app-deck-tile')!;
-    expect(text(tile.querySelector('.name'))).toBe('Storm Control (example)');
-    expect(text(tile.querySelector('.copies'))).toBe('55 of 66 available');
-    expect(text(tile.querySelector('.percent'))).toBe('83%');
-    // H-1420 HOME-C1 / HOME-C2 / HOME-C3: no "Example deck" source line, no legality or "Updated" line, no ownership chip.
-    expect(tile.querySelector('.source')).toBeNull();
-    expect(tile.querySelector('.legality')).toBeNull();
-    expect(tile.querySelector('.updated')).toBeNull();
-    expect(text(tile.querySelector('app-deck-status-chip'))).toBe('');
-    expect(text(tile)).not.toMatch(/Example deck|Legal in Standard|Updated|Partly available/);
-    const stats = panel.querySelector('app-deck-stats-compact')!;
-    expect(flat(stats.querySelector('.line'))).toBe('31 cards, Average might 2.4');
-    expect(stats.querySelectorAll('.bars .col').length).toBe(8);
+  it("HOME-020 / HOME-040 / AC 5: band 3 (Deck building) has its copy and one action, and its panel the New deck steps with Main Deck open, three guide cards at 3 copies and the compact stats card; no deck tile", async () => {
+    const b = bandOf(await render(), 'deck-building');
+    expect(b.copy).toEqual(['Deck building', 'Build a deck and see how it plays out.', 'Go step by step from Legend to finished deck, then test your opening hand.']);
+    expect(b.actions).toEqual([['Build a deck', '/decks/new']]);
+    expect(b.caption).toBe('Rift Builder / New deck, Example');
+    expect(b.alt).toBe(". Example: the steps of a new deck with Main Deck open, three cards with 3 copies each, and the deck's stats: 40 cards, average might 1.8.");
+    const steps = Array.from(b.panel.querySelectorAll('nav[app-guide-chain] .tag'));
+    expect(steps.map((t) => [text(t.querySelector('.step-name')), t.className.replace('tag ', ''), t.querySelector('app-icon') !== null])).toEqual([
+      ['Legend', 'tag--done', true],
+      ['Champion', 'tag--done', true],
+      ['Main Deck', 'tag--current', true],
+      ['Battlefields', 'tag--done', true],
+      ['Sideboard', 'tag--done', true],
+      ['Review', 'tag--next', true],
+    ]);
+    const cards = Array.from(b.panel.querySelectorAll('app-guide-card'));
+    expect(cards.map((c) => [text(c.querySelector('.name')), flat(c.querySelector('app-count-badge')), Array.from(c.querySelectorAll('.fact')).map(text)])).toEqual([
+      ['Hextech Ray', expect.stringMatching(/^×3\s*Max$/), ['Own 3']],
+      ['Falling Star', expect.stringMatching(/^×3\s*Max$/), ['3 missing', 'Not owned']],
+      ['Thousand-Tailed Watcher', expect.stringMatching(/^×3\s*Max$/), ['2 missing', 'Own 1']],
+    ]);
+    const stats = b.panel.querySelector('app-deck-stats-compact')!;
+    expect(flat(stats.querySelector('.line'))).toBe('40 cards, Average might 1.8');
     expect(Array.from(stats.querySelectorAll('.bars .level')).map(text)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8+']);
     expect(stats.querySelectorAll('.stack .seg').length).toBe(2);
     expect(stats.querySelector('.expand')).toBeNull();
+    expect(b.panel.querySelector('app-deck-tile')).toBeNull();
   });
 
-  it('HOME-021 / AC 5: band 4 holds the place rail rows and one card tile x3 with "2 in Storm Control"', async () => {
-    const el = await render();
-    const panel = el.querySelector('#collection-folders .panel')!;
-    const rows = Array.from(panel.querySelectorAll('app-place-rail .place-link')).map((a) => [
-      text(a.querySelector('.row-name')),
-      text(a.querySelector('.row-count')),
-    ]);
+  it('HOME-020: the guide cards say what the guide itself says (missing copies, the copy limit)', () => {
+    for (const c of EXAMPLE_GUIDE_CARDS) {
+      expect(c.block).toEqual({ word: 'Max', text: GUIDE_TEXT.copies(3) });
+      const owned = Number(/\d+/.exec(c.ownership!)?.[0] ?? 0);
+      expect(c.facts.filter((f) => f.kind === 'missing').map((f) => f.text)).toEqual(owned < 3 ? [GUIDE_TEXT.missing(3 - owned)] : []);
+    }
+  });
+
+  it('HOME-026 / SPEC-017 AC 15: band 4 (Add cards) shows Hextech Ray on the scan strip, twice, and the two other ways as look-alikes; no price, no "Not right?", no Foil tab, nothing to focus', async () => {
+    const b = bandOf(await render(), 'add-cards');
+    expect(b.copy).toEqual(['Add cards', 'Scan your cards with your camera.', 'Or add them by deck or by set.']);
+    expect(b.actions).toEqual([['Add cards', '/collection?add=1']]);
+    expect(b.caption).toBe('Rift Builder / Scan cards, Example');
+    expect(b.alt).toBe('. Example: Hextech Ray scanned twice, and two other ways to add cards: I own this deck and Set checklist.');
+    const strip = b.panel.querySelector('.ex-stage > [app-scan-strip-card]')!;
+    expect([text(strip.querySelector('.strip-name')), text(strip.querySelector('.strip-code'))]).toEqual(['Hextech Ray', 'OGN-009']);
+    expect(text(strip.querySelector('app-count-badge'))).toContain('×2');
+    expect(Array.from(b.panel.querySelectorAll('.ex-buttons .button')).map(text)).toEqual([OWN_DECK_TITLE, ADD_MENU_ITEMS.find((i) => i.action === 'checklist')!.label]);
+    expect(text(b.panel)).not.toMatch(/[$€]|Not right|Foil/i);
+    expect(b.panel.hasAttribute('inert')).toBe(true);
+    expect(b.panel.querySelector('a, button, input')).toBeNull();
+  });
+
+  it('HOME-021 / AC 5: band 5 (Collection) holds the place rail, its four lower rows adding up to Master collection, and two tiles: Hextech Ray ×3 FOIL and one Thousand-Tailed Watcher; no price, no deck band', async () => {
+    const b = bandOf(await render(), 'collection-folders');
+    expect(b.copy).toEqual(['Collection', 'Keep your cards where they belong.', 'Sort them into folders, see prices, and mark foils and promos.']);
+    expect(b.caption).toBe('Rift Builder / Collection, Example');
+    expect(b.alt).toBe('. Example: Master collection, Card Inbox, In decks and two folders, and two cards: 3 foil copies of Hextech Ray and 1 Thousand-Tailed Watcher.');
+    const rows = Array.from(b.panel.querySelectorAll('app-place-rail .place-link')).map((a) => [text(a.querySelector('.row-name')), text(a.querySelector('.row-count'))]);
     expect(rows).toEqual([
-      ['Master collection', '120'],
+      ['Master collection', '115'],
       ['Card Inbox', '4'],
-      ['In decks', '66'],
+      ['In decks', '61'],
       ['Main binder', '40'],
       ['Showcase', '10'],
     ]);
-    expect(text(panel.querySelector('app-place-rail .new'))).toBe('New folder');
-    const tile = panel.querySelector('app-collection-tile')!;
-    expect(text(tile.querySelector('app-count-badge'))).toBe('×3');
-    // COLL-125 (b), H-1200: the badge is projected into the band (stacked above it), so read the band's own text.
-    expect(text(tile.querySelector('app-lock-band .text'))).toBe('2 in Storm Control');
-    expect(tile.querySelector('app-lock-band app-count-badge')).not.toBeNull();
+    expect(text(b.panel.querySelector('app-place-rail .new'))).toBe('New folder');
+    expect(b.panel.querySelector('app-price-chip')).toBeNull();
+    const tiles = Array.from(b.panel.querySelectorAll('app-collection-tile'));
+    expect(tiles.map((t) => [text(t.querySelector('.placeholder')), text(t.querySelector('app-count-badge')), text(t.querySelector('.ribbon'))])).toEqual([
+      ['Hextech Ray', '×3', 'FOIL'],
+      ['Thousand-Tailed Watcher', '', ''],
+    ]);
+    expect(b.panel.querySelector('app-lock-band')).toBeNull();
   });
 
-  it('HOME-022 / AC 5: band 5 holds two wishlist tiles: ×2 on the card, needed for 2 decks, and one that wants 1 with no tag and no chip', async () => {
-    const el = await render();
-    const tiles = Array.from(el.querySelectorAll('#wishlist .panel app-wishlist-tile'));
-    expect(tiles.map((t) => [text(t.querySelector('.name')), text(t.querySelector('app-count-badge')), text(t.querySelector('app-needed-for-chip'))])).toEqual([
-      ['Hextech Ray', '×2', 'Needed for 2 decks'],
-      ['Storm Caller', '', ''],
+  it('HOME-022 / AC 5: band 6 (Missing cards and wishlist) shows "Missing", "5 copies", the "I own this deck" look-alike and two wishlist tiles, ×3 and ×2, with no deck chip', async () => {
+    const b = bandOf(await render(), 'wishlist');
+    expect(b.copy).toEqual(['Missing cards and wishlist', 'Keep track of the cards you still need.', "Add a deck's missing cards in one step."]);
+    expect(b.caption).toBe('Rift Builder / Wishlist, Example');
+    expect(b.alt).toBe(". Example: a deck's 5 missing copies on the wishlist: Falling Star and Thousand-Tailed Watcher.");
+    expect(flat(b.panel.querySelector('.ex-buttons .chip-row'))).toBe('Missing, 5 copies');
+    expect(Array.from(b.panel.querySelectorAll('.ex-buttons .button')).map((x) => [x.tagName, text(x)])).toEqual([['SPAN', OWN_DECK_TITLE]]);
+    const tiles = Array.from(b.panel.querySelectorAll('app-wishlist-tile'));
+    expect(tiles.map((t) => [text(t.querySelector('.name')), text(t.querySelector('app-count-badge')), t.querySelector('app-needed-for-chip')])).toEqual([
+      ['Falling Star', '×3', null],
+      ['Thousand-Tailed Watcher', '×2', null],
     ]);
   });
 
-  it('HOME-023: band 6 holds the lock badge and two version rows in Version history\'s own format', async () => {
+  it("HOME-027 / SPEC-017 AC 16: band 7 (Friends) shows PoroPal with two Legend pictures, 2 decks and a waiting trade, and RuneRider with one picture and 1 deck, each with a Trade look-alike and no ⋮", async () => {
+    const b = bandOf(await render(), 'friends');
+    expect(b.copy).toEqual(['Friends', 'See what your friends own.', 'Browse their cards and decks, then offer a trade.']);
+    expect(b.actions).toEqual([['Open Friends', '/friends']]);
+    expect(b.caption).toBe('Rift Builder / Friends, Example');
+    expect(b.alt).toBe('. Example: two friends with the Legends of their decks and what they share. One sent a trade.');
+    const tiles = Array.from(b.panel.querySelectorAll('.ex-friend'));
+    expect(
+      tiles.map((t) => [text(t.querySelector('.name')), t.querySelectorAll('app-card-thumb').length, Array.from(t.querySelectorAll('.counts > span')).map((c) => text(c).replace(/,.*$/, '').trim()), text(t.querySelector('.trade-chip')), text(t.querySelector('.trade'))]),
+    ).toEqual([
+      ['PoroPal', 2, ['2 decks', '412 copies', '7 wanted'], FRIENDS_TEXT.tradeWaiting(1), FRIENDS_TEXT.trade],
+      ['RuneRider', 1, ['1 deck', '268 copies', '12 wanted'], '', FRIENDS_TEXT.trade],
+    ]);
+    // HOME-027: never fewer decks than pictures; HOME-041: look-alikes only.
+    for (const f of EXAMPLE_FRIENDS) expect(parseInt(f.counts[0], 10)).toBeGreaterThanOrEqual(f.pictures.length);
+    expect(b.panel.querySelector('a, button')).toBeNull();
+  });
+
+  it('HOME-023 / AC 5: band 8 holds "Kai\'Sa Spells", the lock badge and two version rows in Version history\'s own format', async () => {
     const el = await render();
     const panel = el.querySelector('#locks-history .panel')!;
+    expect(text(panel.querySelector('.ex-deck-name'))).toBe("Kai'Sa Spells");
+    expect(text(el.querySelector('#locks-history figcaption > .sr-zero'))).toBe('. Example: a locked deck with its last two saved versions.');
     expect(text(panel.querySelector('app-lock-badge'))).toBe('Locked');
     const rows = Array.from(panel.querySelectorAll('app-version-row'));
     expect(rows.map((r) => text(r.querySelector('.version-head')))).toEqual(['Version 3 Current', 'Version 2']);
     expect(rows.map((r) => Array.from(r.querySelectorAll('.lines li')).map(text))).toEqual([
-      ['Added 2 Storm Caller to Main Deck', 'Rally Banner: 3 → 1 in Main Deck'],
-      ['Hextech Ray: 1 → 2 in Main Deck'],
+      ['Added 3 Void Seeker to Main Deck', 'Falling Star: 2 → 3 in Main Deck'],
+      ['Hextech Ray: 1 → 3 in Main Deck'],
     ]);
+    // Cards of the example deck, ending at its own counts.
+    const main = EXAMPLE_DECK_LIST.main.map(([n, name]) => `${n} ${name}`);
+    for (const c of ['3 Void Seeker', '3 Falling Star', '3 Hextech Ray']) expect(main).toContain(c);
     expect(visibleText(el).toLowerCase()).not.toContain('unlimited');
   });
 
-  it('HOME-024 / AC 5: Winning decks is last and lists example events, the first open with its Top 8', async () => {
-    const el = await render();
-    const events = Array.from(el.querySelectorAll<HTMLDetailsElement>('#winning-decks details.event'));
-    expect(events.length).toBe(3);
-    expect(events.map((e) => e.open)).toEqual([true, false, false]);
-    const entries = events[0].querySelectorAll('.entry');
-    expect(entries.length).toBe(8);
-    expect(text(entries[0].querySelector('.placing'))).toBe('1st');
-    expect(text(entries[0].querySelector('.player'))).toBe('Player 1');
+  it('HOME-024 / AC 5: Winning decks is last and shows the real Top 8 of one event, always open: Legends and placings, no player names, with its source and no action', async () => {
+    const b = bandOf(await render(), 'winning-decks');
+    expect(b.copy).toEqual(['Winning decks', 'Pick a winning deck to work towards.', 'The Top 8 of a Regional Championship.']);
+    expect(b.actions).toEqual([]);
+    expect(b.caption).toBe('Rift Builder / Tournaments, Real results');
+    expect(text(b.panel.querySelector('.event-name'))).toBe('Riftbound Regional Championship: Europe');
+    expect(text(b.panel.querySelector('.event-when'))).toBe('Nov 6, 2026 to Nov 8, 2026');
+    expect(Array.from(b.panel.querySelectorAll('.entry')).map((e) => `${text(e.querySelector('.placing'))} ${text(e.querySelector('.legend'))}`)).toEqual([
+      '1st Kennen',
+      '2nd Riven',
+      '3rd Riven',
+      '4th Riven',
+      "5th Kai'Sa",
+      '6th Riven',
+      '7th Kennen',
+      '8th Kennen',
+    ]);
+    expect(b.panel.querySelector('details, summary, a, button')).toBeNull();
   });
 
-  it('HOME-040 / HOME-041 / AC 5: every panel is a figure whose caption ends with "example" and has a text alternative; its body is inert', async () => {
+  it('HOME-040 / HOME-041 / AC 5: every panel is a figure whose caption ends with its chip (Example, the last one Real results) and has a text alternative; its body is inert', async () => {
     const el = await render();
     const panels = Array.from(el.querySelectorAll('figure.panel'));
-    expect(panels.length).toBe(5);
+    expect(panels.length).toBe(7);
     expect(panels.map((p) => flat(p.querySelector('.panel-caption')))).toEqual([
-      'Rift Builder / Decks, Example',
+      'Rift Builder / New deck, Example',
+      'Rift Builder / Scan cards, Example',
       'Rift Builder / Collection, Example',
       'Rift Builder / Wishlist, Example',
+      'Rift Builder / Friends, Example',
       'Rift Builder / Deck history, Example',
-      'Rift Builder / Tournaments, Example',
+      'Rift Builder / Tournaments, Real results',
     ]);
     for (const p of panels) {
       const caption = p.querySelector('figcaption')!;
       expect(caption.closest('[inert]')).toBeNull();
-      expect(text(caption.querySelector(':scope > .visually-hidden.sr-zero'))).toMatch(/^\. Example: .+\.$/); // in flow, after the caption (H-1219)
+      expect(text(caption.querySelector(':scope > .visually-hidden.sr-zero'))).toMatch(p.closest('#winning-decks') ? /^\. Results of .+\.$/ : /^\. Example: .+\.$/); // in flow, after the caption (H-1219)
       expect(caption.querySelector('.panel-caption .sr-zero')).toBeNull(); // CAT-080: the caption itself reads only "<place>, Example"
       const body = p.querySelector('.panel-body')!;
       expect(body.hasAttribute('inert')).toBe(true);
@@ -243,7 +371,7 @@ describe('HomePage (SPEC-017)', () => {
     }
   });
 
-  it('HOME-041 / AC 5: the only focusable controls are the hero buttons, the step links and the four band actions', async () => {
+  it('HOME-041 / AC 5: the only focusable controls are the hero buttons, the step links and the six band actions', async () => {
     const el = await render();
     const focusable = Array.from(
       el.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]'),
@@ -255,39 +383,47 @@ describe('HomePage (SPEC-017)', () => {
       'Add a deck',
       "See what's missing",
       'Build a deck',
+      'Add cards',
       'Open Collection',
       'Open Wishlist',
+      'Open Friends',
       'Open Decks',
     ]);
   });
 
-  it('HOME-042: example numbers are consistent (31 = energy bars = domains; 120 = rail places; 55/66 rounds down to 83%)', () => {
+  it('HOME-042: example numbers are consistent (40 = energy bars = domains; 115 = rail places)', () => {
     const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-    expect(EXAMPLE_DECK_STATS.bars.map((b) => b.copies)).toEqual([3, 6, 8, 5, 4, 2, 2, 1]);
+    expect(EXAMPLE_DECK_STATS.bars.map((b) => b.copies)).toEqual([7, 12, 8, 4, 0, 2, 3, 4]);
     expect(sum(EXAMPLE_DECK_STATS.bars.map((b) => b.copies))).toBe(EXAMPLE_DECK_STATS.counted);
-    expect(sum(EXAMPLE_DECK_STATS.distribution.map((d) => d.copies))).toBe(31);
+    expect(sum(EXAMPLE_DECK_STATS.distribution.map((d) => d.copies))).toBe(40);
     for (const b of EXAMPLE_DECK_STATS.bars) expect(sum(b.segments.map((s) => s.copies))).toBe(b.copies);
     const [master, ...places] = EXAMPLE_RAIL;
     expect(sum(places.map((r) => r.count))).toBe(master.count);
-    expect(Math.floor((55 / 66) * 100)).toBe(83);
   });
 
-  it('HOME-044 / AC 7: no meta wording, and no visible percentage but the example deck\'s own 83%', async () => {
+  it('HOME-044 / HOME-042 / AC 7: no meta wording, no percentage, no price, no middle dot and no player name, in the visible or the hidden text', async () => {
     const el = await render();
-    const all = text(el).toLowerCase();
-    for (const word of ['win rate', 'play rate', 'tier', 'meta', 'trending', 'popular', 'best deck']) {
-      expect(all).not.toContain(word);
-    }
-    expect(visibleText(el).match(/\d+\s?%/g)).toEqual(['83%']);
+    const all = text(el);
+    for (const word of ['win rate', 'play rate', 'trending', 'popular', 'best deck', 'coming soon']) expect(all.toLowerCase()).not.toContain(word);
+    expect(all).not.toMatch(/\b(tier|meta)\b/i);
+    expect(all).not.toMatch(/·|[$€]/);
+    // The stats card's own text for screen readers has the deck's domain split in percent. It is in an inert
+    // panel, so nobody gets it; everything seen or spoken has none.
+    const reached = el.cloneNode(true) as HTMLElement;
+    reached.querySelectorAll('[inert] .visually-hidden').forEach((n) => n.remove());
+    expect(text(reached)).not.toMatch(/\d\s?%/);
+    for (const player of ['ASC Evansrhim', 'Sonecon', 'DiamondHat', 'BQO Caravaggio', 'CTCG DZiden', 'lets see lol', 'HXN Gonkra', 'On Curve Willy']) expect(all).not.toContain(player);
   });
 
-  it('HOME-050 / AC 8: no "coming soon", no stale Ownership actions, no /styleguide link', async () => {
+  it('HOME-050 / AC 8: no "coming soon", no stale Ownership actions, none of the invented examples, no /styleguide link', async () => {
     const el = await render();
     const all = text(el).toLowerCase();
     expect(all).not.toContain('coming soon');
     expect(all).not.toContain('deck view is coming soon');
     expect(all).not.toContain('import your cards');
     expect(all).not.toContain('see an example deck');
+    for (const old of ['storm control', 'missing card,', 'rally banner', 'storm caller', 'regional qualifier', 'store championship', 'player 1']) expect(all).not.toContain(old);
+    expect(Array.from(el.querySelectorAll('.placeholder')).map(text)).not.toContain('Missing card');
     expect(el.querySelector('a[href^="/styleguide"]')).toBeNull();
   });
 
@@ -307,10 +443,11 @@ describe('HomePage (SPEC-017)', () => {
     expect(el.querySelector('app-ownership-fan')!.classList.contains('fan--deal')).toBe(false);
   });
 
-  it('HOME-010: the fan shows the three ownership states, each with a text label', async () => {
+  it('HOME-010: the fan shows three real cards, back to front, in the three ownership states, each with a text label', async () => {
     const el = await render();
     const chips = Array.from(el.querySelectorAll('.fan app-ownership-chip')).map(text);
-    expect(chips).toEqual(['0 of 2 available', '1 of 3 available', '3 of 3 available']);
+    expect(Array.from(el.querySelectorAll('.fan-art')).map((a) => text(a.querySelector('.placeholder')))).toEqual(['Falling Star', 'Thousand-Tailed Watcher', 'Hextech Ray']);
+    expect(chips).toEqual(['0 of 3 available', '1 of 3 available', '3 of 3 available']);
   });
 
   it('HOME-040 / AC 6: Home reads no collection, deck or wishlist store and makes no network request; only the sync log is read (the gate)', async () => {
@@ -319,7 +456,7 @@ describe('HomePage (SPEC-017)', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     try {
       const el = await render();
-      expect(el.querySelectorAll('figure.panel').length).toBe(5);
+      expect(el.querySelectorAll('figure.panel').length).toBe(7);
       const read = new Set(getItem.mock.calls.map(([k]) => k));
       for (const k of read) expect(k).not.toMatch(/collection|deck|wishlist|folder|lock|tag|catalog|cards/i);
       expect(setItem.mock.calls.map(([k]) => k).filter((k) => /collection|deck|wishlist|folder/i.test(k))).toEqual([]);
@@ -391,22 +528,66 @@ describe('HomePage (SPEC-017)', () => {
     expect(steps.map((a) => (a.textContent ?? '').replace(/\s+/g, ' ').trim())).toEqual(['Add your cards', 'Add a deck', "See what's missing"]);
   });
 
-  it('H-1420 H4-H8 / HOME-024 (Home finding 1): the showcase band texts', async () => {
+  it('SPEC-017 AC 14 / H-1420 H4-H8: the showcase band texts', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('section.feature .feature-text')).map(text)).toEqual([
-      'Your own copies show in full color.',
-      'Sort your cards into folders.',
+      'Go step by step from Legend to finished deck, then test your opening hand.',
+      'Or add them by deck or by set.',
+      'Sort them into folders, see prices, and mark foils and promos.',
       "Add a deck's missing cards in one step.",
+      'Browse their cards and decks, then offer a trade.',
       "Lock a deck's copies. Restore any saved version.",
-      'Top 8 decks from recent events.',
+      'The Top 8 of a Regional Championship.',
     ]);
-    expect(text(el)).not.toContain('Add one to your decks');
   });
 
-  it('H-1420 HOME-C4: the Top 8 rows drop the "Example " prefix and the per-row "Top 8" chip', async () => {
+  /** Every picture Home shows now, by address. */
+  const shown = (el: HTMLElement, sel = '') => Array.from(el.querySelectorAll(`${sel} img.card-image:not(.dimmed)`)).map((i) => i.getAttribute('src'));
+
+  it('HOME-080 / SPEC-017 AC 17: the hero\'s three pictures are asked for first, Hextech Ray before the others; the Legends once a panel that shows them is near, once for both panels; each place keeps its named placeholder until then', async () => {
+    const p = stubPictures();
+    const el = await render('open');
+    expect(p.asked).toEqual([...HERO_PICTURES]);
+    expect(shown(el)).toEqual([]);
+    p.arrive(HERO_PICTURES);
+    await settle();
+    expect(new Set(shown(el))).toEqual(new Set(HERO_PICTURES));
+    // The fan, the guide cards, the strip, the tiles and the wishes; the Legends still wait.
+    expect(shown(el).length).toBe(3 + 3 + 1 + 2 + 2);
+    p.near(el.querySelector('#friends .panel')!);
+    p.near(el.querySelector('#winning-decks .panel')!);
+    expect(p.asked).toEqual([...HERO_PICTURES, ...LEGEND_PICTURES]);
+    p.arrive(LEGEND_PICTURES);
+    await settle();
+    expect(shown(el, '#friends').length).toBe(3);
+    expect(shown(el, '#winning-decks').length).toBe(8);
+    expect(Array.from(el.querySelectorAll('.placeholder:not(.dimmed)')).map(text)).toEqual([]);
+  });
+
+  it('HOME-081 / SPEC-017 AC 18: with data saver on, no picture is asked for and every place keeps its placeholder; the texts and actions are as usual', async () => {
+    const p = stubPictures();
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
+    const el = await render('open');
+    p.near(el.querySelector('#friends .panel')!);
+    p.near(el.querySelector('#winning-decks .panel')!);
+    expect(p.asked).toEqual([]);
+    expect(shown(el)).toEqual([]);
+    expect(el.querySelectorAll('.feature-actions a').length).toBe(6);
+  });
+
+  it('HOME-070 / SPEC-017 AC 20: the fan fills once: pictures that come during the entrance wait for its end, and then show with the fill at rest', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const p = stubPictures();
     const el = await render();
-    const rows = Array.from(el.querySelectorAll('#winning-decks .event-summary'));
-    expect(rows.map((r) => text(r.querySelector('.event-name')))).toEqual(['Regional Championship', 'Regional Qualifier', 'Store Championship']);
-    for (const r of rows) expect(r.querySelector('app-meta-chip')).toBeNull();
+    const fan = el.querySelector<HTMLElement>('app-ownership-fan')!;
+    expect(fan.querySelectorAll('.art--fill-in').length).toBe(3);
+    p.arrive(HERO_PICTURES);
+    await settle();
+    expect(shown(fan)).toEqual([]);
+    vi.advanceTimersByTime(ENTRANCE_MS);
+    await settle();
+    expect(shown(fan).length).toBe(3);
+    expect(fan.querySelectorAll('.art--fill-in').length).toBe(0);
+    expect(fan.classList.contains('fan--deal')).toBe(true);
   });
 });

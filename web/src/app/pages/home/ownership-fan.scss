@@ -193,6 +193,7 @@
      with a text alternative). At normal text size the rem values win from 340 px up. */
   .fan {
     --card-w: min(7rem, 33vw);
+    --font-size-sm: min(0.875rem, 4.375vw); // the placeholders' names
   }
 
   .fan-chip {

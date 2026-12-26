@@ -9,7 +9,7 @@ ol {
 
 li {
   flex: 1 1 auto;
-  min-width: 54px;
+  min-width: var(--tag-min, 54px);
 
   // Each point lies in the next tag's notch, 3 px apart.
   & + li {
