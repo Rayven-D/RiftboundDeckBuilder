@@ -489,8 +489,9 @@ cdk-virtual-scroll-viewport {
 // place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
 .place-switcher {
   display: inline-flex;
-  // H-1842: the room it asks for beside the tools is 90px at normal text (it takes what is free; 98px is left beside a
-  // folder's four tools at 320) and grows faster than the text (290px at 200 %), so with large text the tools go under it and the name isn't broken into letters.
+  // H-1842: it asks for 90px at normal text and 290px at 200 %, takes what is free, and the tools go under it when that
+  // isn't there (COLL-121). Measured at normal text, a folder's four tools being 196px and the gap 12px: at 360 the row
+  // is 318px, so 110px is left and they stay beside it; at 320 it is 278px, 70px is left (22px for the words: "G / e…"), so they go under it.
   flex: 1 1 calc(10em - 110px);
   max-width: max-content;
   align-items: center;

@@ -188,7 +188,7 @@ test('H-1842: at 320 px and 200 % text the filter sheet\'s "Clear all" and "Show
   expect(await overruns(page)).toEqual([]);
 });
 
-test('H-1842: at normal text the place name and its tools stay on one row, with a folder\'s four tools at 320 px too', async ({ page }) => {
+test('H-1842 / COLL-121: at normal text the tools stay beside the place name; a folder\'s four tools go under it at 320 px, where the name reads in full', async ({ page }) => {
   await blockFirebase(page.context());
   await seedStorage(page, seed);
   for (const width of [390, 360, 320]) {
@@ -196,6 +196,13 @@ test('H-1842: at normal text the place name and its tools stay on one row, with 
     for (const path of ['/collection', `/collection?in=${TEST_FOLDER_IDS[0]}`]) {
       await open(page, path);
       const [name, tools] = [(await page.locator('.place-switcher').boundingBox())!, (await page.locator('.phone-tools').boundingBox())!];
+      if (width === 320 && path !== '/collection') {
+        // Beside four tools only 22 px would be left for the words.
+        expect.soft(tools.y, `${path} at ${width}: under the name`).toBeGreaterThanOrEqual(name.y + name.height);
+        const cut = await page.locator('.place-switcher-name').evaluate((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth);
+        expect.soft(cut, `${path} at ${width}: the name is cut`).toBe(false);
+        continue;
+      }
       expect.soft(tools.x, `${path} at ${width}: beside the name`).toBeGreaterThanOrEqual(name.x + name.width);
       expect.soft(tools.y, `${path} at ${width}: on its row`).toBeLessThan(name.y + name.height);
     }
