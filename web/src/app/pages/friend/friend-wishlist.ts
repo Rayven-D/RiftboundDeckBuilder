@@ -80,7 +80,7 @@ export interface FriendWishRow extends FriendCardRow {
 
 /**
  * SPEC-018 FRND-055, FRND-056, FRND-058 (H-860; Brief H-830 §5.5): a friend's wishlist, read-only. `app-wishlist-tile`
- * in full colour with "Want N" (no "Needed for" chip: FRND-055 leaves it out, the spec wins over the brief, Open
+ * in full colour with the wanted count on the card (no "Needed for" chip: FRND-055 leaves it out, the spec wins over the brief, Open
  * question 15 (d)), then "{X} Owned by you" from the viewer's own collection (never sent, FRND-056) and Trade when the
  * viewer has a sendable copy (SPEC-019), or "All in locked decks".
  * FRND-058 (b), (e), (f) (H-1880): the search bar, filters, sorts and no-match block of your own Wishlist, without the

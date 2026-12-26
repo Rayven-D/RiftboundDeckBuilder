@@ -126,9 +126,9 @@ describe('Variant ribbon (COLL-135)', () => {
 
   it('COLL-135 (c)(f)(h) / AC 81: small chip (18 px), right edge 4 px in, bottom 28 px (32 px above a badge; 30 / 34 px at 40rem and below), lifted with the badge, token pairs, forced-colours text kept', () => {
     const css = stylesOf(CardArt);
-    expect(css).toMatch(/\.ribbon \{[^}]*right: var\(--space-1\);[^}]*bottom: calc\(var\(--count-badge-lift, 0px\) \+ 28px\);[^}]*height: 18px;[^}]*font-weight: 700/);
-    expect(css).toMatch(/\.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 32px\); \}/);
-    expect(css).toMatch(/max-width: 40rem\) \{ \.ribbon \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 30px\); \} \.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 34px\)/);
+    expect(css).toMatch(/\.ribbon \{[^}]*right: 4px;[^}]*bottom: calc\(var\(--count-badge-lift, 0px\) \+ 4px \+ 1\.5rem\);[^}]*height: 18px;[^}]*font-weight: 700/);
+    expect(css).toMatch(/\.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 8px \+ 1\.5rem\); \}/);
+    expect(css).toMatch(/max-width: 40rem\) \{ \.ribbon \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 4px \+ 1\.625rem\); \} \.ribbon--badge \{ bottom: calc\(var\(--count-badge-lift, 0px\) \+ 8px \+ 1\.625rem\)/);
     expect(css).not.toContain('--ribbon-shift');
     expect(css).toContain('var(--color-variant-aa)');
     expect(css).toContain('var(--color-variant-on)');
@@ -176,17 +176,19 @@ describe('Variant ribbon (COLL-135)', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(chips(el).map((c) => c.textContent!.trim())).toEqual(['AA']);
-    expect(el.querySelector('.want')!.firstChild!.textContent!.trim()).toBe('Want 2'); // the printing sits on its own line (B3)
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-010');
+    expect(el.querySelector('.art app-count-badge .badge')!.textContent!.trim()).toBe('×2'); // the count is on the card (H-1843)
+    expect(el.querySelector('.ribbon')!.classList).toContain('ribbon--badge');
+    expect(el.textContent).not.toContain('Want');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-010');
     expect(el.querySelector('button')!.getAttribute('aria-label')).toBe('Ion Arc, OGN-010 Alt art, want 2');
     f.componentInstance.view.set(wishView('overnumbered', 'OGN-031 Overnumbered'));
     f.detectChanges();
     expect(chips(el).map((c) => c.textContent!.trim())).toEqual(['ON']);
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-031');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-031');
     f.componentInstance.view.set(wishView('showcase', 'OGN-012a Showcase'));
     f.detectChanges();
     expect(chips(el)).toHaveLength(0);
-    expect(el.querySelector('.want-printing')!.textContent!.trim()).toBe('OGN-012a Showcase');
+    expect(el.querySelector('.printing')!.textContent!.trim()).toBe('OGN-012a Showcase');
   });
 
   it('OWN-164 / AC 93: Deck detail tiles and list rows carry the chip for alt-art and overnumbered; none for base or unknown; names unchanged', () => {
