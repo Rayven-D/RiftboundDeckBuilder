@@ -171,7 +171,7 @@ Text, layout and buttons never wait. "Near" is per figure, not per picture, so b
 - [[Tournament Deck Catalog]]: CAT-080 (real event, no players, chip, source line).
 
 ## 8. Open questions for RJ
-1. **Three of your approved lines change** (bands 3, 5, 9). "Your own copies show in full color." no longer fits the guided steps; the other two are too narrow or say "events". Default: the new lines.
+1. **Answered by RJ, 2026-12-25: "Answer: use new ones for all".** **Three of your approved lines change** (bands 3, 5, 9). "Your own copies show in full color." no longer fits the guided steps; the other two are too narrow or say "events". Default: the new lines.
 2. **Winning decks that are no longer legal.** The heading says "work towards", but every list needs changes since the Nov 23 bans. Default: keep the heading and say "Played before the Nov 23 bans."
 3. **Chip "Real results".** Default: yes. Other choice: no chip.
 4. **Hextech Ray in front instead of Kai'Sa.** A champion looks stronger, but costs 640 KB more before the first scroll and a seventh picture. Default: Hextech Ray.
