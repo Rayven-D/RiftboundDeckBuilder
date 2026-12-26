@@ -92,6 +92,9 @@ export class TradesService {
   /** TRADE-111 "Waiting for friends". */
   readonly awaitingFriends = computed(() => this.open().filter((t) => t.awaiting !== this.me()));
 
+  /** H-2145: History as the Trades tab last showed it, for a Back to it; it goes with the account. */
+  keptHistory: TradeRow[] = [];
+
   private readonly retries = signal(0);
   /** Trades this device accepted: their own `syncNow()` already ran (TRADE-102), so TRADE-103 skips them. */
   private readonly acceptedHere = new Set<string>();
@@ -255,6 +258,7 @@ export class TradesService {
 
   private clear(): void {
     this.open.set([]);
+    this.keptHistory = [];
     this.state.stop();
     this.badge.trades.set(0);
     this.friends.openTrades.set(new Map());

@@ -3,7 +3,8 @@
  * tiles themselves (TRADE-111a, AC 36, H-1883).
  * Ari = uA is signed in; Bea = uB, Cy = uC.
  */
-import { TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, provideRouter } from '@angular/router';
@@ -57,7 +58,7 @@ async function render(opts: { open?: TradeRow[] | 'fail' | 'none'; history?: { r
   const loadCatalog: CardData['loadCatalog'] = () => (catalog === 'loading' ? new Promise(() => undefined) : Promise.resolve({ status: 'ok', catalog }));
   TestBed.configureTestingModule({
     imports: [TradesList],
-    providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, ...provideFakeFriends(sync),
+    providers: [provideRouter([{ path: '**', children: [] }]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, ...provideFakeFriends(sync),
       provideTestStores(createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false })),
       { provide: CardData, useValue: { loadCatalog, sourceChanged: new Subject<void>() } satisfies Partial<CardData> },
     ],
@@ -207,6 +208,94 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     b.el.querySelector<HTMLElement>('.show-older')!.click();
     await b.settle();
     expect(document.activeElement?.id).toBe('trades-history-heading');
+  });
+
+  describe('TRADE-111 / H-2145 leaving the tab and coming back', () => {
+    const at = (n: number) => closed(`h${n}`, 'accepted', NOW - n * 60_000);
+    afterEach(() => void vi.restoreAllMocks());
+
+    /** h1 to h21: a page of 20, and one more. */
+    const ALL = Array.from({ length: 21 }, (_, i) => at(i + 1));
+    const IDS = ALL.map((t) => t.id);
+
+    /** All 21 are listed, the page is scrolled to 900, and h21 is open. History is then read by hand. */
+    async function leave() {
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(900);
+      vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const t = await render({ url: '/friends/trades', history: [{ rows: ALL.slice(0, 20), more: true }, { rows: ALL.slice(20), more: false }] });
+      const router = TestBed.inject(Router);
+      router.setUpLocationChangeListener();
+      t.el.querySelector<HTMLElement>('.show-older')!.click();
+      await t.settle();
+      const reads: { limit: number | undefined; answer: (rows: TradeRow[]) => Promise<void> }[] = [];
+      t.trades.history = (_uid, _cursor, limit) =>
+        new Promise((done) =>
+          reads.push({
+            limit,
+            answer: async (r) => {
+              done({ rows: r, cursor: null });
+              await settle();
+            },
+          }),
+        );
+      let shown: ComponentFixture<TradesList> = t.fixture;
+      const settle = async () => {
+        for (let i = 0; i < 5; i++) {
+          TestBed.tick();
+          shown.detectChanges();
+          await new Promise((r) => setTimeout(r));
+        }
+      };
+      await router.navigateByUrl('/friends/trades/h21');
+      t.fixture.destroy();
+      /** The tab again, as the router makes it; what it lists. */
+      const show = async () => {
+        shown = TestBed.createComponent(TradesList);
+        await settle();
+      };
+      const listed = () => rows(shown.nativeElement as HTMLElement, 'trades-history').map((r) => r.querySelector('a')!.getAttribute('href')!.split('/').pop());
+      const back = async () => {
+        TestBed.inject(Location).back();
+        await vi.waitFor(() => expect(router.url).toBe('/friends/trades'));
+        await show();
+      };
+      return { ...t, router, reads, scrollTo, show, listed, back, close: () => shown.destroy() };
+    }
+
+    it('Back shows every loaded trade at once, in the same place; as many are read again, with what changed meanwhile', async () => {
+      const t = await leave();
+      await t.back();
+      expect(t.listed()).toEqual(IDS);
+      expect(t.scrollTo).toHaveBeenCalledWith({ top: 900, behavior: 'instant' });
+      expect(t.reads.map((r) => r.limit)).toEqual([40]);
+      await t.reads[0].answer([at(0), ...ALL]); // h0 was answered meanwhile
+      expect(t.listed()).toEqual(['h0', ...IDS]);
+    });
+
+    it('a new visit starts with the newest 20 at the top, also after a Back', async () => {
+      const t = await leave();
+      await t.back();
+      t.scrollTo.mockClear();
+      await t.router.navigateByUrl('/decks');
+      t.close();
+      await t.router.navigateByUrl('/friends/trades');
+      await t.show();
+      expect(t.listed()).toEqual([]);
+      expect(t.reads.at(-1)!.limit).toBe(20);
+      expect(t.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('signing out in between forgets them', async () => {
+      const t = await leave();
+      t.sync.uid.set(null);
+      TestBed.tick();
+      t.sync.uid.set('uA');
+      TestBed.tick();
+      await t.back();
+      expect(t.listed()).toEqual([]);
+      expect(t.reads.at(-1)!.limit).toBe(20);
+    });
   });
 
   describe('TRADE-111 "Show older trades" while History is read again', () => {

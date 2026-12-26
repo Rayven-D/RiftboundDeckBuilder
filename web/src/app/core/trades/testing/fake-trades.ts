@@ -55,7 +55,7 @@ export class FakeTradesRemote implements TradesRemote {
   async getTrade(id: string): Promise<TradeRow | null> {
     return this.stored.get(id) ?? null;
   }
-  async history(_uid: string, cursor: TradeHistoryCursor | null) {
+  async history(_uid: string, cursor: TradeHistoryCursor | null, _limit?: number) {
     this.historyCalls.push(cursor);
     if (this.historyFails) return null;
     const page = this.historyPages[this.historyCalls.length - 1] ?? { rows: [], more: false };

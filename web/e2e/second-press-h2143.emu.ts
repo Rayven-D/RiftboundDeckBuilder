@@ -265,3 +265,27 @@ test('TRADE-019 / H-2143 (390): Counter pressed twice, the second time just afte
   await page.mouse.click(at.x, at.y); // nothing left to discard
   await expect(ticked).not.toBeChecked();
 });
+
+test('TRADE-111 / H-2145 (390): Back from an older trade: the 40 loaded trades are there and the trade is where it was; through the tab the list starts again', async () => {
+  await open('/friends/trades', PHONE, rows('trades-history'));
+  await page.locator('.show-older').click();
+  await expect(rows('trades-history')).toHaveCount(40);
+  const link = rows('trades-history').nth(32).locator('a.open');
+  await link.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await scrollSettled(page);
+  const at = await middleOf(link);
+  await page.mouse.click(at.x, at.y);
+  await expect(page).toHaveURL(new RegExp(`/friends/trades/${closedId(32)}$`));
+  await expect(page.locator('.trade-meta')).toBeVisible();
+  await page.goBack();
+  await expect(rows('trades-history')).toHaveCount(40, { timeout: 3_000 });
+  await expect.poll(async () => Math.abs((await middleOf(link)).y - at.y)).toBeLessThanOrEqual(2);
+  await scrollSettled(page);
+  expect(Math.abs((await middleOf(link)).y - at.y)).toBeLessThanOrEqual(2);
+  // A new visit: the newest 20, from the top.
+  await page.locator('.tab-bar').getByRole('link', { name: 'Collection' }).click();
+  await expect(page).toHaveURL(/\/collection$/);
+  await page.locator('.tab-bar').getByRole('link', { name: 'Friends' }).click();
+  await page.locator('#trades-tab').click();
+  await expect(rows('trades-history')).toHaveCount(20);
+});

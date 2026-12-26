@@ -2,8 +2,8 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed,
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SyncService } from '../../core/sync/sync.service';
@@ -15,6 +15,7 @@ import { Banner } from '../../shared/banner';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { type ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { MetaChip } from '../../shared/meta-chip';
 import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
@@ -33,6 +34,9 @@ import { TradeCards } from './trade-cards';
 
 /** TRADE-111a (c): at most this many card pictures on each side of a tile. */
 const MAX_PICTURES = 3;
+
+/** H-2145: the tiles, for the place in the list. */
+const TILES: ListItems = { selector: 'app-trades-list li.tile', key: (el) => el.querySelector('a.open')?.getAttribute('href') ?? null };
 
 /** One side of a tile: "You give 5" with its pictures. */
 interface TradeListSide {
@@ -167,17 +171,28 @@ export class TradesList {
     inject(DestroyRef).onDestroy(this.friends.watchList());
     const tick = setInterval(() => this.now.set(Date.now()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    // H-2145: Back to the tab shows the loaded History at once, where it was; as many pages are then read again.
+    const place = keepListScroll('/friends/trades', () => this.groups().length > 0, TILES);
+    let kept = place ? this.trades.keptHistory : [];
+    this.trades.keptHistory = [];
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        if (e instanceof NavigationStart) this.trades.keptHistory = this.historyRows();
+      });
+    if (place) afterNextRender(() => void restoreListScroll(place, TILES));
     // History is read once the account is known (a cold load restores the session first), and again for another account.
     effect(() => {
       const me = this.trades.me();
       untracked(() => {
-        this.historyRows.set([]);
+        this.historyRows.set(kept);
         this.cursor = null;
         this.hasOlder.set(false);
-        this.historyLoaded.set(undefined);
+        this.historyLoaded.set(kept.length ? true : undefined);
         this.historySeq++;
         this.loadingOlder.set(false);
-        if (me) this.loadHistory();
+        if (me) this.loadHistory(Math.ceil(kept.length / 20) * 20 || undefined);
+        kept = [];
       });
     });
     // H-1882: a History read that failed while offline runs again once the device is back online.
@@ -249,14 +264,14 @@ export class TradesList {
   }
 
   /** TRADE-111: History from its newest 20. An answer still on its way, also for Show older trades, no longer counts. */
-  private loadHistory(): void {
-    this.newest = this.readNewest();
+  private loadHistory(limit?: number): void {
+    this.newest = this.readNewest(limit);
   }
 
-  private async readNewest(): Promise<void> {
+  private async readNewest(limit?: number): Promise<void> {
     const seq = ++this.historySeq;
     this.loadingOlder.set(false);
-    const page = await this.trades.history(null);
+    const page = await this.trades.history(null, limit);
     if (seq !== this.historySeq) return;
     if (!page) {
       this.historyLoaded.set(false);
