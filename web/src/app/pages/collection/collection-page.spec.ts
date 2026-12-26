@@ -25,6 +25,8 @@ import { JINX, MAIN_BINDER, SHOWCASE, ionDeck, ionFolders } from '../../shared/d
 import { spokenText } from '../../shared/spoken-text';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { CARD_DIALOG_KIND } from '../../shared/collection/card-dialog';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, R01, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -2223,6 +2225,29 @@ describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 116;
     expect(saved.cards['gust']).toEqual({ quantity: 1, byPrinting: { [gust]: 1 } });
     document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
     await until(h, () => expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty'));
+  });
+
+  it('SEARCH-076 (c), CARD-088, IMP-086: "Own" on a stand-in counts the copies under its old id too; an added one is saved under the stand-in\'s id', async () => {
+    const OLD = 'SFD-R99';
+    const view = withStandIns(REAL, listDoc({ was: { [OLD]: R01 } })).view;
+    const ids = [...view.cards[FURY].printingIds, OLD];
+    const one = {
+      ...view,
+      sets: view.sets.filter((s) => s.code === 'SFD'),
+      cards: { [FURY]: view.cards[FURY] },
+      printings: Object.fromEntries(ids.map((id) => [id, view.printings[id]])),
+    };
+    const collection = { ...makeCollection({}), cards: { [FURY]: { quantity: 3, byPrinting: { [OLD]: 2, [R01]: 1 } } } };
+    const h = await setup('/collection', { sample: { catalog: one, collection } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    const tile = () => list()!.querySelector(`.set-grid li[data-printing="${R01}"]`)!;
+    expect(tile().querySelector('.own')?.textContent).toContain('Own 3');
+    expect(list()!.querySelector(`li[data-printing="${OLD}"]`)).toBeNull();
+    await tap(h, R01, 1);
+    press('Add 1 copy');
+    await until(h, () => expect(list()).toBeNull());
+    expect((await stores.collection.load())!.cards[FURY]).toEqual({ quantity: 4, byPrinting: { [OLD]: 2, [R01]: 2 } });
   });
 
   it('SEARCH-078 (e): a failed write says so in the checklist and keeps the list; nothing is written', async () => {
