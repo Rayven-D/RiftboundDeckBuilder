@@ -1,9 +1,10 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addCardsDialogConfig } from '../add-cards/add-cards-shell';
 import { AppDialog } from '../app-dialog';
 import { withStandIns } from '../cards/stand-ins';
 import { FURY, R01, REAL, RUNE, listDoc } from '../cards/testing/stand-in-fixtures';
@@ -90,8 +91,8 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     return { data, calls, failed };
   }
 
-  async function open(data: CollectionAddDialogData) {
-    const ref = dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, { data });
+  async function open(data: CollectionAddDialogData, config: MatDialogConfig = {}) {
+    const ref = dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, { ...config, data });
     const closed = vi.fn();
     ref.afterClosed().subscribe(closed);
     await settle();
@@ -389,6 +390,23 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     container().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     await settle(50);
   };
+  /** The phone sheet's head dragged 130 px down in 1.3 s: past the 120 px that close an 800 px sheet, too slow for a flick. */
+  const SWIPE = 'a swipe down';
+  const swipeDown = async () => {
+    Object.defineProperty(container().closest('.cdk-overlay-pane')!, 'offsetHeight', { value: 800 });
+    const head = container().querySelector<HTMLElement>('.head')!;
+    const send = (type: string, y: number, t: number) =>
+      head.dispatchEvent(
+        Object.defineProperties(new MouseEvent(type, { bubbles: true, clientY: y, button: 0 }), {
+          pointerId: { value: 1 },
+          isPrimary: { value: true },
+          timeStamp: { value: t },
+        }),
+      );
+    send('pointerdown', 10, 0);
+    for (let i = 1; i <= 13; i++) send('pointermove', 10 + i * 10, i * 100);
+    send('pointerup', 140, 1300);
+  };
   const never = () => new Promise<CommitOutcome>(() => undefined);
 
   for (const [how, close] of [
@@ -396,13 +414,14 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     ['Back', async () => history.back()],
     ['Close', () => tap(footButton('Close'))],
     ['✕', () => tap(container().querySelector<HTMLElement>('.close-button'))],
+    [SWIPE, swipeDown],
     ['the backdrop', () => tap(Array.from(document.querySelectorAll<HTMLElement>('.cdk-overlay-backdrop')).at(-1)!)],
   ] as const) {
     for (const out of [{ status: 'written' }, { status: 'error', message: FAILED }] as const) {
       it(`SEARCH-065 (e) / SPEC-014 AC 35: ${how} closes at once while it saves, with no question; the write ends once${out.status === 'error' ? ', and the page is told that it failed' : ''}`, async () => {
         let done!: (o: CommitOutcome) => void;
         const o = fake(() => new Promise<CommitOutcome>((r) => (done = r)));
-        const { closed } = await open(o.data);
+        const { closed } = await open(o.data, how === SWIPE ? addCardsDialogConfig(true) : {});
         await tap(addOf(ion), 2);
         await tap(commitButton());
         expect(text(commitButton())).toBe('Saving…');

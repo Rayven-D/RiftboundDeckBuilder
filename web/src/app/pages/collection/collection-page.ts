@@ -1103,7 +1103,12 @@ export class CollectionPage {
       catalog: result.catalog,
     });
     this.loaded.set({ ownership, view, places, folders: folderRead.ok ? (folders?.folders ?? []) : null, decks: decks ?? [] });
+    // H-1956 (SPEC-014 SEARCH-065 (e)): a write that lands after its dialog was closed fills the empty page, and the empty
+    // state goes away with the button that has the focus: the floating button takes it. Focus anywhere else stays.
+    const focusLeaves = !!this.emptyAdd()?.nativeElement.closest('app-empty-state')?.contains(document.activeElement);
     this.phase.set('ready');
+    if (focusLeaves)
+      afterNextRender(() => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element() })), { injector: this.injector });
     // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
     // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
     const pos = this.restoreScroll;
