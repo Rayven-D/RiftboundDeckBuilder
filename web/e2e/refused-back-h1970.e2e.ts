@@ -250,3 +250,61 @@ test('DECK-120 / SPEC-006 AC 90 (1440): Forward out of the editor asks, Keep edi
   await expect(page).toHaveURL(/\/collection$/);
   await expect(page.locator('[data-entry]').first()).toBeVisible();
 });
+
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { scrollLog: string[] };
+    w.scrollLog = [];
+    const t0 = performance.now();
+    const note = (what: string) =>
+      w.scrollLog.push(`${Math.round(performance.now() - t0)} ${what} y=${Math.round(scrollY)} tall=${document.documentElement.scrollHeight} pinned=${document.documentElement.style.top || '-'} entry=${navigation.currentEntry?.index} of ${navigation.entries().length} ${location.pathname}${location.search} ${history.scrollRestoration} ${JSON.stringify(history.state)}`);
+    note('start');
+    addEventListener('scroll', () => note('scroll'));
+    addEventListener('popstate', () => (note('popstate'), setTimeout(() => note('after popstate'), 0)));
+    navigation.addEventListener('currententrychange', (e) => note(`entrychange ${e.navigationType}`));
+  });
+async function report(page: Page, name: string, before: Awaited<ReturnType<typeof placeIn>>): Promise<void> {
+  await page.waitForTimeout(500);
+  const now = await placeIn(page);
+  const log = await page.evaluate(() => (window as unknown as { scrollLog: string[] }).scrollLog);
+  console.log(`SCROLLLOG ${name} before ${JSON.stringify(before)} now ${JSON.stringify(now)}\n${log.join('\n')}`);
+  expect(Math.abs(now.y - before.y)).toBeLessThanOrEqual(1);
+}
+
+for (const [from, at] of [[SIZES[0], SIZES[0]], [SIZES[0], SIZES[1]], [SIZES[1], SIZES[0]], [SIZES[1], SIZES[1]]]) {
+  test(`variant: New deck opened at ${from.width}, used at ${at.width}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
+    await open(page, from, '/decks', await buildRealSeed());
+    await page.getByRole('button', { name: 'Add deck' }).filter({ visible: true }).first().click();
+    if (from.width < 640) await page.getByRole('dialog').locator('button.option[data-choice="new"]').click();
+    else await page.getByRole('menuitem', { name: 'New deck' }).click();
+    await expect(page.locator('#guide-heading')).toContainText('Legend');
+    await page.setViewportSize(at);
+    await page.locator('[data-result="ninetailed fox"] button.card').click();
+    await page.locator('button[data-step="main"]').click();
+    await expect(page).toHaveURL(/step=main$/);
+    const mine = page.locator('button.mine');
+    if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    const before = await goDeep(page);
+    await watch(page);
+    await move(page, -2);
+    await keepEditing(page, /step=main$/);
+    await report(page, `${from.width} to ${at.width}`, before);
+  });
+}
+
+test('variant: full editor at 390, its page scrolled to the end', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, SIZES[0], '/decks');
+  await toEditor(page);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(500);
+  const before = await placeIn(page);
+  expect(before.y).toBeGreaterThan(100);
+  await watch(page);
+  await move(page, -1);
+  await keepEditing(page, EDIT);
+  await report(page, 'full editor 390', before);
+});
