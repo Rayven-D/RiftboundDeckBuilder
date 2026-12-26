@@ -316,8 +316,13 @@
   gap: 6px; // each card 96px or more at 375px (HOME-063)
 }
 
-/* HOME-020: the guide drops the open step's name here, as its tools row says it; Home has no such row. */
-@container (min-width: 19.5rem) and (max-width: 21.74rem) {
+/* HOME-020: the guide drops the open step's name here, as its tools row says it; Home has no such row. From
+ * 19rem (304 px) it fits; the panel at a 768 px window (311 px) gets the phones' margin, for the same room. */
+@container (min-width: 19rem) and (max-width: 21.74rem) {
+  .panel-body--deck {
+    padding: var(--space-3);
+  }
+
   .panel-body--deck .ex-chain ::ng-deep .at {
     flex-grow: 3;
 

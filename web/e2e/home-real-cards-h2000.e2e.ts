@@ -299,8 +299,8 @@ test('HOME-064 / HOME-063 / SPEC-017 AC 10 (390 x 844): the footer starts within
   for (const w of m.tiles) expect(w).toBeGreaterThanOrEqual(96);
 });
 
-test('HOME-020 (390, 375, 360, 356): the step chain names the open step, and the whole name fits its tag', async ({ page }) => {
-  for (const width of [390, 375, 360, 356]) { // 356: the panel at the rule's limit, 312 px beside the scroll bar's 10 px
+test('HOME-020 (768, 390, 375, 360): the step chain names the open step, and the whole name fits its tag', async ({ page }) => {
+  for (const width of [768, 390, 375, 360]) {
     await open(page, { width, height: 844 });
     const names = page.locator('#deck-building .step-name:visible');
     await expect(names).toHaveText(['Main Deck']);
