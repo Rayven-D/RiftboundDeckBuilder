@@ -69,7 +69,7 @@ export async function watchNotice(notice: Locator): Promise<() => Promise<{ fram
     const seen = { frames: [] as Look[], animations: [] as string[] };
     (window as unknown as { h1901: typeof seen }).h1901 = seen;
     e.addEventListener('animationstart', (a) => {
-      if (a.target === e) seen.animations.push(a.animationName);
+      if (a.target === e) seen.animations.push((a as AnimationEvent).animationName);
     });
     const frame = () => {
       if (!e.isConnected) return;

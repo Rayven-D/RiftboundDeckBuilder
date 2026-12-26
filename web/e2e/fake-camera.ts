@@ -159,7 +159,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; pale?: boolean; art?: string; under?: object } | null };
+    } as FakeCamState;
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
