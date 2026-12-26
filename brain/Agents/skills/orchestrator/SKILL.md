@@ -81,6 +81,9 @@ Name them in each brief. A session leads its run and sends the parts to these ag
   Under 3.5 GB of free commit, don't start one. Unit runs use 2 workers.
 - During heavy jobs, run one Monitor for low memory (under 0.5 GB, or under 1 GB for 2 minutes) and one for the test log
   (new failures, a stall, the end). Re-arm both when they expire.
+- The tools for it are in the repo: `node brain/Agents/scripts/mem.js` watches the memory, `logs.js` in the same folder a test log. Both are
+  explained at the top of the file. Sign-in tests with the emulators run against a finished build, as in [[Browser Tests]]: with
+  `ng serve` this PC ran out of memory (2026-12-25).
 - Low memory: first pause the light work, then ask the owner to stop its server. **Stop only programs you started.** For
   anything else, ask its session, or RJ.
 
