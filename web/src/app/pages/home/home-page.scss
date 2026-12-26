@@ -317,7 +317,7 @@
 }
 
 /* HOME-020: the guide drops the open step's name here, as its tools row says it; Home has no such row. */
-@container (min-width: 20rem) and (max-width: 21.74rem) {
+@container (min-width: 19.5rem) and (max-width: 21.74rem) {
   .panel-body--deck .ex-chain ::ng-deep .at {
     flex-grow: 3;
 

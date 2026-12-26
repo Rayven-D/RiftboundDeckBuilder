@@ -299,16 +299,27 @@ test('HOME-064 / HOME-063 / SPEC-017 AC 10 (390 x 844): the footer starts within
   for (const w of m.tiles) expect(w).toBeGreaterThanOrEqual(96);
 });
 
-test('HOME-020 (390, 375, 360): the step chain names the open step, inside its tag', async ({ page }) => {
-  for (const width of [390, 375, 360]) {
+test('HOME-020 (390, 375, 360, 356): the step chain names the open step, and the whole name fits its tag', async ({ page }) => {
+  for (const width of [390, 375, 360, 356]) { // 356: the panel at the rule's limit, 312 px beside the scroll bar's 10 px
     await open(page, { width, height: 844 });
     const names = page.locator('#deck-building .step-name:visible');
     await expect(names).toHaveText(['Main Deck']);
     const m = await names.evaluate((n) => {
       const tag = n.closest('.tag')!;
-      return { inside: n.getBoundingClientRect().right <= tag.getBoundingClientRect().right && n.getBoundingClientRect().left >= tag.getBoundingClientRect().left, cut: tag.scrollWidth - tag.clientWidth, chain: n.closest('ol')!.scrollWidth - n.closest('ol')!.clientWidth };
+      const [box, name, mark] = [tag, n, tag.querySelector('app-icon')!].map((e) => e.getBoundingClientRect());
+      const list = n.closest('ol')!;
+      return {
+        panel: n.closest('.panel')!.clientWidth,
+        left: mark.left - box.left,
+        right: box.right - name.right,
+        cut: Math.max(n.scrollWidth - n.clientWidth, tag.scrollWidth - tag.clientWidth, list.scrollWidth - list.clientWidth),
+      };
     });
-    expect(m).toEqual({ inside: true, cut: 0, chain: 0 });
+    console.log(`HOME-020 ${width}`, JSON.stringify(m));
+    // The tag's slanted ends take up to 6 px at the height of the text.
+    expect(m.left).toBeGreaterThanOrEqual(8);
+    expect(m.right).toBeGreaterThanOrEqual(8);
+    expect(m.cut).toBe(0);
   }
 });
 
