@@ -428,55 +428,32 @@
         <button type="button" class="button" (click)="clearSearch()">Clear search</button>
       </app-empty-state>
     }
-    <!-- R-06 (H-798): the list's full height from the first layout. The viewport's own spacer has no height until it has
-         measured itself, and that short page clamped the scroll position a user had while the skeleton showed. -->
-    <div
-      #gridHost
-      class="grid-host skeleton-replaced"
-      [style.--cols]="cols()"
-      [style.--gap.px]="gap()"
-      [style.min-height.px]="rows().length * rowHeight()"
+    <app-tile-rows
+      class="skeleton-replaced"
+      [tiles]="results()"
+      label="Your cards"
+      describedBy="count-line"
+      [size]="isPhone() ? 'phone' : isDesktop() ? 'desktop' : 'tablet'"
     >
-      @if (results().length > 0) {
-        <cdk-virtual-scroll-viewport
-          scrollWindow
-          role="list"
-          aria-label="Your cards"
-          aria-describedby="count-line"
-          [itemSize]="rowHeight()"
-          [minBufferPx]="rowHeight() * 2"
-          [maxBufferPx]="rowHeight() * 4"
-          (keydown)="onGridKey($event)"
-          (focusin)="onGridFocus($event)"
-        >
-          <div
-            *cdkVirtualFor="let row of rows(); let r = index; templateCacheSize: 0"
-            class="grid-row"
-            [style.height.px]="rowHeight()"
-            [style.top.px]="r * rowHeight()"
-          >
-            @for (tile of row; track tile.entryId; let c = $index) {
-              <app-collection-tile
-                [tile]="tile"
-                [card]="v.cards.get(tile.cardKey)"
-                [setSize]="results().length"
-                [posInSet]="r * cols() + c + 1"
-                [focusable]="r * cols() + c === activeIndex()"
-                [eager]="r < eagerRows()"
-                [band]="bandOf(tile.entryId)"
-                [showBand]="false"
-                [ribbon]="true"
-                [selecting]="selecting()"
-                [selected]="selected().has(tile.entryId)"
-                [hiddenFromFriends]="hidden().cards.has(tile.cardKey)"
-                [price]="chipPrice(tile.entryId)"
-                (open)="onTile(tile.entryId)"
-              />
-            }
-          </div>
-        </cdk-virtual-scroll-viewport>
-      }
-    </div>
+      <ng-template appTileRowsTile let-tile let-i="index" let-focusable="focusable" let-eager="eager">
+        <app-collection-tile
+          [tile]="tile"
+          [card]="v.cards.get(tile.cardKey)"
+          [setSize]="results().length"
+          [posInSet]="i + 1"
+          [focusable]="focusable"
+          [eager]="eager"
+          [band]="bandOf(tile.entryId)"
+          [showBand]="false"
+          [ribbon]="true"
+          [selecting]="selecting()"
+          [selected]="selected().has(tile.entryId)"
+          [hiddenFromFriends]="hidden().cards.has(tile.cardKey)"
+          [price]="chipPrice(tile.entryId)"
+          (open)="onTile(tile.entryId)"
+        />
+      </ng-template>
+    </app-tile-rows>
 
     @if (selecting()) {
       <!-- COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): sticky at the bottom (above the tab bar on phones). Disabled

@@ -70,6 +70,8 @@ Commit 5e5cdc11 (app code as be52b10c), 2026-12-26. Same limits. On the PC only 
 
 **Not final until the camera set with both AC 61 batches is green on this code** (run 51910106532 on be52b10c, not ended). Also PENDING: units, types, lint and build after be52b10c, which adds one unit test and test titles.
 
+**Condition met 2026-12-26:** both AC 61 wrong-card batches passed on f447e1de, 84 of 84 each, 168 of 168 in all (AC61_ALL=1, --repeat-each=4, no retries, no wrong card), run 51924381452. Camera set run 51910106532 on be52b10c was 35 of 35, but ran the 21 AC 61 tests only once each, so it did not meet the condition alone.
+
 ### Checks
 - **Reused from the builder (be52b10c), logs read.** Run 51907997271: types, lint, build green; 5352 unit and 2 speed tests. Shake file, first attempt: 3 % 36 of 36; 5 % 4, 1 and 3 of 6. One job was red on the old limit of 3; the run looks green on GitHub because that job was run again (3 of 6). Run 51908023074, old scan code: 3 % 6 of 36; 5 % 0, 1, 1. No other card in any.
 - **Camera set on 3cefa136** (run 51904110830): 35 of 35 green, but that is the code before the corrections.

@@ -108,7 +108,6 @@ export const SCAN_TEXT = {
   searchPlaceholder: 'jinx or ogn 30a',
   searchBefore: 'Type a card name or a printing code.',
   noMatch: (q: string) => `No cards match “${q}”.`,
-  showMore: 'Show more cards',
   /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is; `standIn` (SCAN-181 (c)): ", stand-in picture". */
   optionName: (name: string, code: string, first: 'best guess' | 'added' | null, standIn = '') => `${name}, ${code}${standIn}${first ? `, ${first}` : ''}`,
   /** SCAN-060. */

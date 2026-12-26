@@ -14,7 +14,7 @@ RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a secu
 - **Stays on the PC:** Firestore rules, password sign-in and sign-out, friends' privacy and username functions tests, anything
   with real keys or live data, and real card pictures. In doubt, ask the orchestrator. The exact list
   (2026-12-25): the rules tests, password-sign-in, camera-scan-signout, displayed-cards-h1892.emu, new-deck-draft-h1829.emu,
-  marks-compat-h1559.emu, camera-scan-shots; the functions tests friends, friend-view, claim-username, migrate-usernames,
+  marks-compat-h1559.emu, friend-collection-h2060.emu (tests who may see a hidden card), camera-scan-shots; the functions tests friends, friend-view, claim-username, migrate-usernames,
   username-key and price-link-cache; recognition tests on real card pictures. `functions-ci.yml` runs all functions tests on a PR
   that touches functions; that was there before and stays.
 - Everything else may run here. That includes `friends-two-user`, `trades-two-user`, `whats-new-h1507.emu`, `lift-still-h1898.emu` and

@@ -7,9 +7,6 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { emptyFilters, matchItems, printingItems, type CardSearchInput } from '../search/card-search';
 import type { ScanCatalog, ScanPrinting } from './scan-catalog';
 
-/** SEARCH-065: results are shown 60 at a time, then "Show more cards". */
-export const SCAN_SEARCH_PAGE = 60;
-
 export type ScanSearch = (query: string) => ScanPrinting[];
 
 export function makeScanSearch(catalog: CollectionCatalogView, scan: ScanCatalog): ScanSearch {

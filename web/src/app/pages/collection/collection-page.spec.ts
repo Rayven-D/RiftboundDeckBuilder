@@ -2390,6 +2390,27 @@ describe('UI sweep 2026-12-13 Collection fixes (H-1421)', () => {
     expect(await total()).toBe(before);
   });
 
+  it('H-2060: deleting the last copy of a printing from its details puts the focus on exactly the tile that took its position', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const h = await setup('/collection?in=none', { sample: { ...generateLargeSample(30), decks: [], locks: [] } });
+    const tiles = () => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile'));
+    const entries = () => tiles().map((b) => b.dataset['entry']);
+    const at = tiles().findIndex((b, i) => i > 3 && /, 1 copy$/.test(b.getAttribute('aria-label') ?? ''));
+    expect(at).toBeGreaterThan(3); // neither the first tile nor its neighbours, so no other way leads to it
+    const [gone, next] = entries().slice(at, at + 2);
+    tiles()[at].focus(); // as a press does
+    tiles()[at].click();
+    await settle(h);
+    dialogButton('Delete from collection…').click();
+    await settle(h, 10);
+    dialogButton('Delete').click();
+    await settle(h, 30);
+    expect(document.querySelector('app-card-dialog')).toBeNull();
+    expect(entries()).not.toContain(gone);
+    expect(entries()[at]).toBe(next);
+    expect((document.activeElement as HTMLElement).dataset['entry']).toBe(next);
+  });
+
   it('finding 3: the filtered count line counts distinct cards like the plain one ("Showing x of 10 cards" next to "… copies of 10 cards")', async () => {
     const h = await setup('/collection');
     expect(text(h, '#count-line')).toMatch(/ copies of 10 cards$/);

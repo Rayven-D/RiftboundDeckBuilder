@@ -1,7 +1,8 @@
-import { Component, Signal, WritableSignal, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, Signal, WritableSignal, computed, input, output, viewChild } from '@angular/core';
 import { CardSearchBar, SearchSort } from '../search/card-search-bar';
 import { CardFilters, FilterGroup, NO_MATCH_FILTERS, emptyFilters, hasNoMatchFilters } from '../search/card-search';
 import { EmptyState } from '../empty-state';
+import { EndlessEnd, EndlessList } from '../endless-list/endless-list';
 import { EditorResult, EditorResultView } from './editor-result';
 import { EDITOR_TEXT } from './editor-draft';
 
@@ -10,9 +11,6 @@ export const EDITOR_SORTS: readonly SearchSort[] = [
   { value: 'name', label: 'Name' },
   { value: 'set', label: 'Set & number' },
 ];
-
-/** How many result tiles render before "Show more cards" (the whole catalog is about 1,200 cards). */
-export const RESULT_PAGE = 60;
 
 /**
  * The editor's search state and results, owned by the editor page so the query survives the phone sheet closing and
@@ -41,7 +39,7 @@ export interface EditorSearchContext {
  */
 @Component({
   selector: 'app-editor-search',
-  imports: [CardSearchBar, EditorResult, EmptyState],
+  imports: [CardSearchBar, EditorResult, EmptyState, EndlessEnd],
   template: `
     @let c = ctx();
     @if (c.catalogMissing()) {
@@ -79,16 +77,14 @@ export interface EditorSearchContext {
         @if (showSkip()) {
           <button type="button" class="skip" (click)="skip.emit()">Skip to deck</button>
         }
-        <ul class="results" role="list" aria-label="Cards to add" aria-describedby="editor-search-count">
-          @for (r of shown(); track r.cardKey) {
+        <ul #grid class="results" role="list" aria-label="Cards to add" aria-describedby="editor-search-count">
+          @for (r of endless.shown(); track r.cardKey) {
             <li [attr.data-result]="r.cardKey">
               <app-editor-result [result]="r" (add)="c.add(r.cardKey)" (details)="c.details(r.cardKey)" />
             </li>
           }
         </ul>
-        @if (c.results().length > limit()) {
-          <button type="button" class="button button--outlined more" (click)="more()">Show more cards</button>
-        }
+        <app-endless-end [state]="endless" [list]="grid" />
       }
     }
   `,
@@ -146,10 +142,6 @@ export interface EditorSearchContext {
       display: block;
       margin-top: var(--space-2);
     }
-    .more {
-      display: block;
-      margin: var(--space-4) auto 0;
-    }
     .banner {
       display: flex;
       flex-wrap: wrap;
@@ -174,25 +166,13 @@ export class EditorSearch {
   protected readonly text = EDITOR_TEXT;
   protected readonly sorts = EDITOR_SORTS;
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
-  protected readonly limit = signal(RESULT_PAGE);
-  protected readonly shown = computed(() => this.ctx().results().slice(0, this.limit()));
+  protected readonly endless = new EndlessList(
+    () => this.ctx().results(),
+    () => [this.ctx().text(), this.ctx().filters(), this.ctx().sort()],
+  );
   /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
   protected readonly filtering = computed(() => hasNoMatchFilters(this.ctx().filters()));
   private readonly bar = viewChild<CardSearchBar>('bar');
-
-  constructor() {
-    // A new query starts again at the first page.
-    effect(() => {
-      this.ctx().text();
-      this.ctx().filters();
-      this.ctx().sort();
-      untracked(() => this.limit.set(RESULT_PAGE));
-    });
-  }
-
-  protected more(): void {
-    this.limit.update((n) => n + RESULT_PAGE);
-  }
 
   protected clear(): CardFilters {
     return emptyFilters();

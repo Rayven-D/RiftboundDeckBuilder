@@ -8,7 +8,7 @@
  * because a notice over a dialog caps its height (SYNC-161 (c)). Set E2E_SHOTS to a folder to keep screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
+import { blockFirebase, buildSeed, seedStorage, dismissNotice, pressInPlace, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 let seed: Seed;
@@ -137,6 +137,7 @@ test.describe('H-1191 one Add cards element (SPEC-014 SEARCH-066 to SEARCH-069, 
 
   for (const host of ['wishlist', 'collection'] as const) {
     test(`AC 25b (390): ${host}: the OWN-163 tall sheet, handle, title row, Close 44 x 44; 3 columns 8 px apart, 16 px sides; the bar flush under the head; the sheet has focus`, async ({ page }) => {
+      test.setTimeout(150_000); // the whole list is scrolled through
       const sel = await openHost(page, host, PHONE);
       const m = await measure(page, sel);
       expect(m.handle!.w).toBe(36);
@@ -165,11 +166,48 @@ test.describe('H-1191 one Add cards element (SPEC-014 SEARCH-066 to SEARCH-069, 
       await page.waitForTimeout(200);
       const barTop = await page.locator(`${sel} app-card-search`).evaluate((b) => b.getBoundingClientRect().top);
       expect(Math.abs(barTop - headBottom)).toBeLessThanOrEqual(1);
-      await page.locator(`${sel} .sheet-body`).evaluate((b) => b.scrollTo(0, b.scrollHeight));
+      // SEARCH-083: cards are added below while the end is near, so on to the end until all of them are listed.
+      const body = page.locator(`${sel} .sheet-body`);
+      const results = page.locator(`${sel} ul.results > li`);
+      const more = page.locator(`${sel} app-endless-end`).getByRole('button', { name: 'Show more cards' });
+      const toEnd = () => body.evaluate((b) => b.scrollTo(0, b.scrollHeight));
+      await expect
+        .poll(
+          async () => {
+            await toEnd();
+            return more.count();
+          },
+          { timeout: 90_000, intervals: [100] },
+        )
+        .toBe(0);
+      const said = (await page.locator(`${sel} app-card-search .count-line`).textContent())!.trim();
+      expect(said).toMatch(/^[\d,]+ cards$/);
+      const total = Number(said.replace(/\D/g, ''));
+      expect(total).toBeGreaterThan(60);
+      await expect(results).toHaveCount(total);
+      await toEnd();
       await page.waitForTimeout(200);
-      const lastBottom = await page.locator(`${sel} ul.results > li`).last().evaluate((l) => l.getBoundingClientRect().bottom);
-      const bodyBottom = await page.locator(`${sel} .sheet-body`).evaluate((b) => b.getBoundingClientRect().bottom);
+      const last = results.last();
+      const lastBottom = await last.evaluate((l) => l.getBoundingClientRect().bottom);
+      const bodyBottom = await body.evaluate((b) => b.getBoundingClientRect().bottom);
       expect(lastBottom).toBeLessThanOrEqual(bodyBottom);
+      if (host === 'collection') expect(lastBottom).toBeLessThanOrEqual(await page.locator(`${sel} .foot`).evaluate((f) => f.getBoundingClientRect().top));
+      const barBottom = await page.locator(`${sel} app-card-search`).evaluate((b) => b.getBoundingClientRect().bottom);
+      expect(await last.evaluate((l) => l.getBoundingClientRect().top)).toBeGreaterThanOrEqual(barBottom);
+      // Its buttons can be pressed: nothing lies over their middle, before and after the first copy (Add 1, then Remove 1 too).
+      const covered = () =>
+        last.locator('button').evaluateAll((all) =>
+          all.flatMap((b) => {
+            const r = b.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return b.contains(hit) ? [] : [`${b.className}: ${hit?.className}`];
+          }),
+        );
+      await expect(last.locator('.half--remove')).toHaveCount(0);
+      expect(await covered()).toEqual([]);
+      await pressInPlace(page, last.locator('.half--add'));
+      await expect(last.locator('.half--remove')).toBeVisible();
+      expect(await covered()).toEqual([]);
     });
   }
 

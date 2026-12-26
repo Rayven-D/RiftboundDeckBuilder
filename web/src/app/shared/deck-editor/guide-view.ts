@@ -7,6 +7,7 @@ import { KEYWORD_FILLS } from '../card-text/keyword-colors';
 import { PriceAttribution } from '../prices/card-price';
 import { type CardFilters, type CardSearchInput, type SearchItem, buildGroups, cardCountLine, catalogItems, hasFilters, matchItems } from '../search/card-search';
 import { stuckUnderHeader } from '../search/sticky-bar';
+import { PageFab } from '../page-fab';
 import { EDITOR_TEXT, copiesInDeck, entryOf } from './editor-draft';
 import { EDITOR_LEGALITY_TEXT } from './editor-legality';
 import { sortEditorItems } from './editor-sort';
@@ -63,10 +64,10 @@ const nameOf = (step: GuideStep) => (step === 'review' ? STEP_NAME.review : ZONE
  */
 @Component({
   selector: 'app-guide',
-  imports: [GuideCards, GuideChain, GuideDeckList, GuideReview, PriceAttribution],
+  imports: [GuideCards, GuideChain, GuideDeckList, GuideReview, PageFab, PriceAttribution],
   templateUrl: './guide-view.html',
   styleUrl: './guide-view.scss',
-  host: { '[style.--tag-green]': 'tagGreen' },
+  host: { '[style.--tag-green]': 'tagGreen', '(focusin)': 'typing.set(isSearch($event.target))', '(focusout)': 'typing.set(false)' },
 })
 export class GuideView implements OnInit {
   readonly host = input.required<GuideHost>();
@@ -306,9 +307,13 @@ export class GuideView implements OnInit {
     else this.actions.inc(step, cardKey);
   }
 
-  // ---------------------------------------------------------------- Next, and the deck on phones and tablets (DECK-155)
+  // ---------------------------------------------------------------- Next, and the deck on phones and tablets (DECK-155, DECK-173)
 
-  protected readonly canNext = computed(() => this.ready() && this.host().draft().legend !== null);
+  private readonly fab = viewChild(PageFab);
+  /** The search field has focus: Next stays folded on phones. */
+  protected readonly typing = signal(false);
+  /** The floating Next is there. */
+  protected readonly canNext = computed(() => this.ready() && this.host().catalog() !== null && this.cardStep() !== null && this.host().draft().legend !== null);
   protected readonly complete = computed(() => {
     const g = this.host().rules();
     const step = this.cardStep();
@@ -319,6 +324,15 @@ export class GuideView implements OnInit {
 
   protected next(): void {
     this.open(this.following());
+  }
+
+  /** Skip to Next (DECK-168 (f)). It is in view already; the page would scroll to clear it of itself (H-1831). */
+  protected focusNext(): void {
+    this.fab()?.element().focus({ preventScroll: true });
+  }
+
+  protected isSearch(target: EventTarget | null): boolean {
+    return (target as Element).matches('app-card-search input');
   }
 
   protected open(step: GuideStep): void {

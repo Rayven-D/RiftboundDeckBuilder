@@ -29,7 +29,7 @@ const heading = (page: Page) => page.locator('#guide-heading');
 const art = (page: Page, key: string) => page.locator(`[data-result="${key}"] button.card`);
 const corner = (page: Page, key: string) => page.locator(`[data-result="${key}"] button.corner`);
 const cards = (page: Page) => page.locator('app-guide-card button.card');
-const next = (page: Page) => page.locator('.forward');
+const next = (page: Page) => page.locator('button.page-fab');
 const mine = (page: Page) => page.locator('button.mine');
 const showAll = async (page: Page) => {
   if ((await mine(page).getAttribute('aria-pressed')) === 'true') await mine(page).click();
@@ -119,7 +119,8 @@ for (const size of SIZES) {
     await open(page, size);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New deck');
     await expect(page.locator('app-back-link, button.save, button.discard')).toHaveCount(0);
-    await next(page).click({ force: true }); // aria-disabled, still pressable
+    await expect(next(page)).toHaveCount(0); // DECK-173 (b)
+    await step(page, 'champion').click({ force: true }); // aria-disabled, still pressable
     await expect(page.locator('mat-snack-bar-container', { hasText: 'Choose a Legend first.' })).toBeVisible();
     await dismissNotice(page);
     await shot(page, `guide-legend-${size.label}`);
@@ -303,7 +304,7 @@ test('DECK-153 (c) DECK-155 (f): a dialog asked for in the same moment as a step
       [a, b],
     );
   const dialog = page.locator('mat-dialog-container');
-  await pressBoth('.forward', 'app-guide-card button.corner');
+  await pressBoth('button.page-fab', 'app-guide-card button.corner');
   await expect(dialog).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -365,9 +366,16 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
     const [below, header] = await page.evaluate(() => [document.querySelector('.chain')!.getBoundingClientRect().top, document.querySelector('.site-header')!.getBoundingClientRect().bottom]);
     expect(Math.abs(below - header)).toBeLessThanOrEqual(1);
     await expect(page.locator('.chain--stuck')).toHaveCount(1);
-    // What gets focus is never under the chain or the tab bar.
-    for (const b of [cards(page).last(), next(page)]) {
+    // What gets focus is never under the chain, the tab bar or the floating Next. The card by its key: more may be added after it.
+    const last = (await page.locator('[data-result]').last().getAttribute('data-result'))!;
+    for (const b of [art(page, last), next(page)]) {
       await b.focus();
+      await expect
+        .poll(() => b.evaluate((e) => {
+          const [r, n] = [e, document.querySelector('.page-fab') ?? e].map((x) => x.getBoundingClientRect());
+          return document.activeElement === e && (!document.querySelector('.page-fab:not(:focus)') || r.right <= n.left || n.right <= r.left || r.bottom <= n.top || n.bottom <= r.top);
+        }))
+        .toBe(true);
       await expect
         .poll(() => b.evaluate((e) => {
           const r = e.getBoundingClientRect();
@@ -400,7 +408,7 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
     // Another card's tag: the pressed one stays where it is.
     await art(page, later).click();
     await expect(corner(page, later)).toHaveAttribute('aria-expanded', 'false');
-    await corner(page, later).scrollIntoViewIfNeeded();
+    await corner(page, later).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); // clear of the floating Next
     await still(page);
     await pressInPlace(page, corner(page, later));
     await expect(corner(page, later)).toHaveAttribute('aria-expanded', 'true');
@@ -545,7 +553,7 @@ const lowContrast = (page: Page) =>
       const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    return Array.from(document.querySelectorAll<HTMLElement>('#guide-heading .value, #guide-heading .note, app-guide .line, .end button, .name-line h1, .open-deck, app-guide-card .name, app-guide-card .fact, app-guide-card .tag, app-guide-panel p, app-guide-panel button, app-guide-deck-list .row span, button[data-step] .number, button[data-step] .step-name')).flatMap((e) => {
+    return Array.from(document.querySelectorAll<HTMLElement>('#guide-heading .value, #guide-heading .note, app-guide .line, .end button, .page-fab, .name-line h1, .open-deck, app-guide-card .name, app-guide-card .fact, app-guide-card .tag, app-guide-panel p, app-guide-panel button, app-guide-deck-list .row span, button[data-step] .number, button[data-step] .step-name')).flatMap((e) => {
       if (!e.offsetWidth || !e.textContent?.trim() || e.closest('[aria-disabled="true"], :disabled')) return [];
       const back: string[] = [];
       for (let p: HTMLElement | null = e; p; p = p.parentElement) back.unshift(getComputedStyle(p).backgroundColor);
@@ -588,7 +596,7 @@ test.describe('notices under a finger', () => {
     test(`SYNC-161 (j) SYNC-162 (c) (${size.label}): a notice over the top bar follows the finger and a swipe closes it on a phone; on a wide screen it stays`, async ({ page }) => {
       await open(page, size);
       await still(page);
-      await next(page).click({ force: true }); // off without a Legend: it answers with a notice
+      await step(page, 'champion').click({ force: true }); // off without a Legend: it answers with a notice
       const notice = page.locator('.mat-mdc-snack-bar-container', { hasText: 'Choose a Legend first.' });
       await expect(notice).toBeVisible();
       await still(page);

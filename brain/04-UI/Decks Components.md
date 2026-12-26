@@ -526,8 +526,8 @@ summary on phones; outlined **Edited** chip after the source line on the tile an
 3. **Card details in the editor** is its own small dialog (full-colour art, type, domains, energy / power / might,
    rules text, then the B6 "In this deck" block with steppers and "Add to <zone>"), not the OWN-112 content: that
    content's "ownership unavailable" wording would be wrong in a full-colour editor. Phones get the H-698 sheet shell.
-4. **Results render 60 at a time** with a "Show more cards" button (the whole catalog is about 1,200 cards; the
-   brief does not say how to page). The count line still counts every match.
+4. **Results render 60 at a time** and load more by themselves while scrolling; a "Show more cards" button stays for
+   the keyboard and screen readers ([[Card Search and Filters]] SEARCH-083). The count line still counts every match.
 5. **Tablet tabs** are plain ARIA tabs (buttons, Left / Right / Home / End), not `mat-tab-group`.
 6. **Verdict line:** only the label ("Not legal in Standard") is the polite live region; the " · n problems"
    count sits next to it outside the region, so a recount is not announced (B4, DECK-117).

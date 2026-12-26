@@ -5,7 +5,7 @@ import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { map } from 'rxjs';
 import type { CollectionCatalogView } from '../../core/decks';
-import { ADD_CARDS_PAGE, AddCardsBody, AddCardsResultDef } from '../../shared/add-cards/add-cards-body';
+import { AddCardsBody, AddCardsResultDef } from '../../shared/add-cards/add-cards-body';
 import { AddCardsShell } from '../../shared/add-cards/add-cards-shell';
 import { AddCardsLine, AddCardsTile } from '../../shared/add-cards/add-cards-tile';
 import { CardSheet, PHONE } from '../../shared/card-sheet/card-sheet';
@@ -48,10 +48,6 @@ export interface TradePickerData {
 }
 
 export const TRADE_PICKER_TITLE_ID = 'trade-pick-title';
-
-/** Results shown at once; "Show more cards" adds as many again (the shared Add cards page, SEARCH-068 (d)). */
-export const PICKER_LIMIT = ADD_CARDS_PAGE;
-
 
 /**
  * SPEC-019 TRADE-011 / TRADE-012 (brief H-830 §7.2): "Add your cards" / "Add `<friend>`'s cards". The SPEC-014 search

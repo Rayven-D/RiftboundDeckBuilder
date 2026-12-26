@@ -577,6 +577,8 @@ test('2d. FRND-058 (b) (H-1880): search, filter and sort on B\'s Collection, and
   test.setTimeout(300_000);
   const cards = a.locator('app-friend-collection app-collection-tile button[data-entry]');
   const cardNames = () => cards.evaluateAll((bs) => bs.map((x) => x.getAttribute('aria-label')));
+  // FRND-093 (H-2060): only the rows near the view are in the page; each tile says how many the whole list has.
+  const firstCard = a.locator('app-friend-collection app-collection-tile').first();
   const decks = a.locator(`app-friend-decks app-deck-tile a[href^="/friends/${uidB}/decks/"]`);
   const deckLinks = () => decks.evaluateAll((as) => [...new Set(as.map((x) => x.getAttribute('href')))]);
   const cardSearch = a.locator('app-friend-collection').getByRole('searchbox', { name: 'Search', exact: true });
@@ -596,11 +598,11 @@ test('2d. FRND-058 (b) (H-1880): search, filter and sort on B\'s Collection, and
     await a.locator('[data-list="friends"]').getByRole('link', { name: `View ${B.name}`, exact: true }).click();
     await expect(cards.first()).toBeVisible();
     await expect(cardSearch).toHaveValue('');
-    expect(await cards.count()).toBeGreaterThan(30);
+    expect(Number(await firstCard.getAttribute('aria-setsize'))).toBeGreaterThan(30);
 
     // Search.
     await cardSearch.fill('Hauler');
-    await expect(cards).toHaveCount(30);
+    await expect(firstCard).toHaveAttribute('aria-setsize', '30');
     const collection = `/friends/${uidB}/collection`;
     await expect.poll(address).toEqual({ path: collection, q: 'Hauler' });
     const filtersButton = a.locator('app-friend-collection .filters-button');

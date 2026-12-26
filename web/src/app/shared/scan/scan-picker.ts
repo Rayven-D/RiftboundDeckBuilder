@@ -5,11 +5,12 @@ import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatD
 import { STAND_IN_LINE_TEXT, standInNameSuffix } from '../cards/stand-in-text';
 import { CardArt } from '../deck/card-art';
 import { EmptyState } from '../empty-state';
+import { EndlessEnd, EndlessList } from '../endless-list/endless-list';
 import { Icon } from '../icon';
 import { ADD_LIST_TEXT } from '../import/add-list';
 import { MetaChip } from '../meta-chip';
 import type { ScanPrinting } from './scan-catalog';
-import { SCAN_SEARCH_PAGE, type ScanSearch } from './scan-search';
+import type { ScanSearch } from './scan-search';
 import { SCAN_TEXT } from './scan-text';
 
 /**
@@ -43,7 +44,7 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
 @Component({
   selector: 'app-scan-picker',
   host: { '(keydown)': 'onArrow($event)' },
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, NgTemplateOutlet, CardArt, Icon, MetaChip, EmptyState],
+  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatButton, NgTemplateOutlet, CardArt, Icon, MetaChip, EmptyState, EndlessEnd],
   template: `
     <h2 mat-dialog-title [id]="titleId">{{ data.title }}</h2>
     <mat-dialog-content class="picker-body">
@@ -103,15 +104,13 @@ export const SCAN_PICKER_REASON_ID = 'scan-picker-reason';
         } @else {
           <p class="visually-hidden" id="scan-picker-search-hint" role="status">{{ words.resultCount(results().length) }}</p>
           <div class="options">
-            <div class="grid">
-              @for (p of shown(); track p.printingId) {
+            <div #grid class="grid">
+              @for (p of endless.shown(); track p.printingId) {
                 <ng-container [ngTemplateOutlet]="tile" [ngTemplateOutletContext]="{ $implicit: p }" />
               }
             </div>
           </div>
-          @if (results().length > shown().length) {
-            <button matButton="outlined" type="button" class="more" (click)="more()">{{ words.showMore }}</button>
-          }
+          <app-endless-end [state]="endless" [list]="grid" />
         }
       }
     </mat-dialog-content>
@@ -162,9 +161,8 @@ export class ScanPicker {
   protected readonly searching = signal(false);
   protected readonly spoken = signal('');
   protected readonly query = signal('');
-  private readonly limit = signal(SCAN_SEARCH_PAGE);
   protected readonly results = computed(() => this.data.search(this.query()));
-  protected readonly shown = computed(() => this.results().slice(0, this.limit()));
+  protected readonly endless = new EndlessList(() => this.results(), () => [this.query()]);
 
   /** SCAN-055: "<name>, <code>" (plus ", stand-in picture" for a stand-in, SCAN-181 (c); ", best guess" for the first, in pick mode; ", added" from the strip, SCAN-119). */
   protected label(p: ScanPrinting, best: boolean): string {
@@ -197,7 +195,6 @@ export class ScanPicker {
 
   protected clearQuery(): void {
     this.query.set('');
-    this.limit.set(SCAN_SEARCH_PAGE);
     this.host.querySelector<HTMLElement>('.search-input')?.focus();
   }
 
@@ -205,17 +202,11 @@ export class ScanPicker {
     this.host.querySelector<HTMLElement>('.picker-body')?.style.removeProperty('min-height');
     this.searching.set(false);
     this.query.set('');
-    this.limit.set(SCAN_SEARCH_PAGE);
     afterNextRender(() => this.host.querySelector<HTMLElement>('.opt-best')?.focus(), { injector: this.injector });
   }
 
   protected onQuery(e: Event): void {
     this.query.set((e.target as HTMLInputElement).value);
-    this.limit.set(SCAN_SEARCH_PAGE);
-  }
-
-  protected more(): void {
-    this.limit.update((n) => n + SCAN_SEARCH_PAGE);
   }
 
   /** SCAN-055 / Brief §4: Arrow keys move across the options in grid order (left, right, up, down); Tab as usual. */
