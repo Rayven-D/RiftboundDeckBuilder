@@ -1,26 +1,73 @@
-name: Web lint and unit tests
+# Template for a test round on GitHub (used by github-tests.js). It starts nothing from here: only a filled-in copy that is
+# pushed to a ci/ branch runs. Fill in a copy outside the repo:
+#   1. NAME: the name of the test copy, the same one you give to `push`.
+#   2. Every FILL-IN: the test files. One row is one machine; put short files together in one row.
+#   3. Delete the jobs the round doesn't need.
+# Then: node github-tests.js push <commit> <NAME> --workflow <copy> --add <this folder>/setup-browser.sh --add <this folder>/trace-text.mjs
+name: Branch checks
 
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/, shared/ or data/ (bundled with the app).
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**', 'data/**']
+  push:
+    branches: ['ci/decks2-files']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  browser:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'deck-history', files: 'e2e/deck-history.e2e.ts', extra: '' }
+          - { name: 'deck-editor', files: 'e2e/deck-editor.e2e.ts', extra: '' }
+          - { name: 'deck-stats', files: 'e2e/deck-stats.e2e.ts', extra: '' }
+          - { name: 'deck-detail-section-bar', files: 'e2e/deck-detail-section-bar.e2e.ts', extra: '' }
+          - { name: 'decks-copy-h1422', files: 'e2e/decks-copy-h1422.e2e.ts', extra: '' }
+          - { name: 'decks-copy-h1450', files: 'e2e/decks-copy-h1450.e2e.ts', extra: '' }
+          - { name: 'own-deck-h1104', files: 'e2e/own-deck-h1104.e2e.ts', extra: '' }
+          - { name: 'test-draw-h1800', files: 'e2e/test-draw-h1800.e2e.ts', extra: '' }
+          - { name: 'guided-deck-h1829', files: 'e2e/guided-deck-h1829.e2e.ts', extra: '' }
+          - { name: 'guide-next-h2060', files: 'e2e/guide-next-h2060.e2e.ts', extra: '' }
+          - { name: 'refused-back-h1970', files: 'e2e/refused-back-h1970.e2e.ts', extra: '' }
+          - { name: 'idea-b-h1217', files: 'e2e/idea-b-h1217.e2e.ts', extra: '' }
+          - { name: 'import-marks-h1168', files: 'e2e/import-marks-h1168.e2e.ts', extra: '' }
+          - { name: 'no-space-comma-h1219', files: 'e2e/no-space-comma-h1219.e2e.ts', extra: '' }
+          - { name: 'dialog-reopen', files: 'e2e/dialog-reopen.e2e.ts', extra: '' }
+          - { name: 'card-sheet', files: 'e2e/card-sheet.e2e.ts', extra: '' }
+          - { name: 'card-details-h1471', files: 'e2e/card-details-h1471.e2e.ts', extra: '' }
+          - { name: 'sheet-height', files: 'e2e/sheet-height.e2e.ts', extra: '' }
+          - { name: 'notice-dialog', files: 'e2e/notice-dialog.e2e.ts', extra: '' }
+          - { name: 'notice-top-bar-h1460', files: 'e2e/notice-top-bar-h1460.e2e.ts', extra: '' }
+          - { name: 'page-bound-notice-h1081', files: 'e2e/page-bound-notice-h1081.e2e.ts', extra: '' }
+          - { name: 'second-press-h2122', files: 'e2e/second-press-h2122.e2e.ts', extra: '' }
+          - { name: 'second-press-h2126', files: 'e2e/second-press-h2126.e2e.ts', extra: '' }
+          - { name: 'collection-sweep-h2129', files: 'e2e/collection-sweep-h2129.e2e.ts', extra: '' }
+          - { name: 'wishlist', files: 'e2e/wishlist.e2e.ts', extra: '' }
+          - { name: 'wishlist-add-gap', files: 'e2e/wishlist-add-gap.e2e.ts', extra: '' }
+          - { name: 'tag-editor', files: 'e2e/tag-editor.e2e.ts', extra: '' }
+          - { name: 'bulk-tags', files: 'e2e/bulk-tags.e2e.ts', extra: '' }
+          - { name: 'button-wrap-h1842', files: 'e2e/button-wrap-h1842.e2e.ts', extra: '' }
+          - { name: 'stand-in-label-h1810', files: 'e2e/stand-in-label-h1810.e2e.ts', extra: '' }
+          - { name: 'redesign-h788', files: 'e2e/redesign-h788.e2e.ts', extra: '' }
+          - { name: 'redesign-h789', files: 'e2e/redesign-h789.e2e.ts', extra: '' }
+          - { name: 'lift-still-h1898', files: 'e2e/lift-still-h1898.e2e.ts', extra: '' }
+          - { name: 'motion', files: 'e2e/motion.e2e.ts', extra: '' }
+          - { name: 'motion-p3', files: 'e2e/motion-p3.e2e.ts', extra: '' }
+          - { name: 'fade-click', files: 'e2e/fade-click.e2e.ts', extra: '' }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +75,58 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
-        if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test ${{ matrix.files }} ${{ matrix.extra }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+
+
+  emulators:
+    name: emu ${{ matrix.file }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: friends-two-user }
+          - { file: trades-two-user }
+          - { file: stand-in-label-h1810 }
+          - { file: lift-still-h1898 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      # Pinned as in functions-ci.yml: newer firebase-tools need a newer Java.
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npm run build --prefix ../functions
+      - name: No card picture is loaded from Riot's server
+        run: |
+          echo "0.0.0.0 map.rgpub.io" | sudo tee -a /etc/hosts
+          ! curl -sS -m 10 -o /dev/null https://map.rgpub.io/
+      - run: firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts ${{ matrix.file }}"
+        env:
+          CI: ''
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
