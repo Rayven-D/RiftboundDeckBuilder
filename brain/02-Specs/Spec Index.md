@@ -14,7 +14,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-001 | [[Card Data Model]] | 0.12.2 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
 | SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
 | SPEC-003 | [[Collection Import]] | 0.45 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
-| SPEC-004 | [[Tournament Deck Catalog]] | 0.9.2 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
+| SPEC-004 | [[Tournament Deck Catalog]] | 0.9.3 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.54 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.43 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
 | SPEC-007 | [[My Collection]] | 0.59 | review | [[Physical Copies Across Decks]], [[Collection]] |
@@ -27,7 +27,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-014 | [[Card Search and Filters]] | 0.11.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.15 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
 | SPEC-016 | [[Wishlist]] | 0.3.7 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
-| SPEC-017 | [[Home Page]] | 0.2.5 | draft | [[UI Redesign Review 2026-12-01]] |
+| SPEC-017 | [[Home Page]] | 0.3.0 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.5.1 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.29 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.11.0 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
