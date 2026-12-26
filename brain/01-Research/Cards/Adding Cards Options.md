@@ -2,7 +2,7 @@
 tags: [research, collection, options]
 area: cards
 status: proposed
-updated: 2026-12-11
+updated: 2026-12-25
 as_of: 2026-12-09
 board: [H-1100, H-1101, H-1102, H-1103, H-1104]
 sources:
@@ -87,11 +87,11 @@ Not recommended: **3b** artwork recognition (cost, gray policy, can't tell print
 ## 5. Open questions for RJ
 1. **Which options to take forward?** The board rows H-1100…H-1104 each ask for a yes, no or later.
 2. ~~Quick add placement (H-1100)~~ **Answered 2026-12-09:** a FAB menu with Paste, Import and Search for a card (box above).
-3. **Set checklist (H-1101):** may the checklist **set** absolute counts ("I own 2"), which can also remove copies like a Replace, or only **add** (proposed: add only, so no removal step)?
+3. **Answered 2026-12-25, RJ (relayed by the Session Orchestrator): "your picks on both"**, so it only adds. The question, word for word: "Which parked features should I start? You approved two for later: (1) "I own this deck": on a deck, one tap adds the cards you're missing to your collection. My pick: only the missing copies, not the whole list. (2) Set checklist: pick a set, see every card in number order, and tap + or - on each. My pick: it only adds cards, it never lowers what you have. My pick is to start both." **Set checklist (H-1101):** may the checklist **set** absolute counts ("I own 2"), which can also remove copies like a Replace, or only **add** (proposed: add only, so no removal step)?
 4. **Answered 2026-12-11, RJ, chat: "ok that plan works for me"** (box under option 3): the spike goes ahead, scanning continuously. Still open: can you photograph or lend ~50 real cards for the test (foils, alt-arts, signed)?
 5. **Answered 2026-12-11, RJ, chat: "ok that plan works for me".** **Camera and Riot (H-1102):** add a line to the H-011 App Note: "May the app read the set code and number from a player's own photo, on the device, and match it to API card data?"
 6. **Export presets (H-1103):** which other apps do you or testers use? Can you export a sample file from each (Rift TCG Scanner, TCG Stacked, Riftbound Companion, TCGplayer)?
-7. **"I own this deck" (H-1104):** should it add only the copies the deck is **missing** (proposed), or the whole list?
+7. **Answered 2026-12-25, RJ (relayed by the Session Orchestrator): "your picks on both"**, so only the missing copies (the question is quoted under 3). **"I own this deck" (H-1104):** should it add only the copies the deck is **missing** (proposed), or the whole list?
 8. **Answered 2026-12-09, RJ, chat: "Per printing".** Search for a card shows one result per printing.
 9. **Answered 2026-12-09, RJ, chat: "Build a list first".** Adds collect into a list that is saved once.
 
