@@ -55,3 +55,38 @@ for (const width of [390, 768])
         }
       }
     });
+
+test('WISH-034 / H-2154 (390): Enter held down on Next card stops at the last card; let go, one Enter on Previous card goes one card back', async ({ page, context }) => {
+  await blockFirebase(context);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await seedStorage(page, seed);
+  await page.goto('/wishlist');
+  await expect(page.locator('app-wishlist-tile')).toHaveCount(3, { timeout: 30_000 });
+  await page.locator('app-wishlist-tile button.tile').first().click();
+  const next = button(page, 'Next card');
+  const previous = button(page, 'Previous card');
+  const title = page.locator('mat-dialog-container h2');
+  await expect(next).toBeVisible();
+  await page.waitForTimeout(500); // the sheet has slid in
+  const first = await title.innerText();
+
+  await next.focus();
+  await page.keyboard.down('Enter');
+  await expect(title).not.toHaveText(first);
+  const second = await title.innerText();
+  await page.keyboard.down('Enter'); // the key is still down: a repeat
+  await expect(next).toBeDisabled();
+  await expect(previous).toBeFocused();
+  const last = await title.innerText();
+  expect(last).not.toBe(second);
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(150); // a step would be drawn by now
+    expect(await title.innerText()).toBe(last);
+    await expect(previous).toBeFocused();
+  }
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Enter');
+  await expect(title).toHaveText(second);
+  await expect(next).toBeEnabled();
+});
