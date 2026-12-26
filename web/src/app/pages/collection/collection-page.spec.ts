@@ -20,7 +20,7 @@ import { makeCatalog } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
-import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { JINX, MAIN_BINDER, SHOWCASE, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { spokenText } from '../../shared/spoken-text';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { CARD_DIALOG_KIND } from '../../shared/collection/card-dialog';
@@ -42,6 +42,8 @@ interface Setup {
   folders?: boolean;
   /** H-970: with `folders`, one copy of the sample's first owned card placed in Main binder. */
   binderCopy?: boolean;
+  /** H-1465: copies placed in Main binder and Showcase (both folders are saved). */
+  placements?: Record<string, CopyCounts>;
   /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
   desktop?: boolean;
   /** COLL-124: the loaded catalog's `catalogVersion` (default: the generated sample's). */
@@ -77,6 +79,7 @@ async function setup(url: string, s: Setup = {}) {
     if (s.binderCopy && first) copy[first[0]] = { [Object.keys(first[1].byPrinting)[0] ?? 'u']: 1 };
     await stores.raw.folders.save(ionFolders(s.binderCopy ? { [MAIN_BINDER]: copy } : {}));
   }
+  if (s.placements) await stores.raw.folders.save(ionFolders(s.placements));
   if (s.tags) backend.set(STORAGE_KEYS.tags, JSON.stringify(s.tags));
   if (s.corruptTags) backend.set(STORAGE_KEYS.tags, JSON.stringify({ schemaVersion: 99, updatedAt: '', tags: [], assignments: {} }));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
@@ -1162,6 +1165,32 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     await settle(h);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     expect(tiles(h)[0].getAttribute('role')).toBeNull();
+  });
+
+  it('SPEC-007 AC 115 / COLL-112 (H-1465): copies of a card the card data doesn’t have are in no place’s count, so the rail adds up to Master', async () => {
+    const { catalog } = generateLargeSample(30);
+    const known = Object.keys(catalog.cards)[0];
+    const id = catalog.cards[known].defaultPrintingId;
+    const h = await setup('/collection', {
+      desktop: true,
+      sample: {
+        catalog,
+        collection: {
+          schemaVersion: 1,
+          updatedAt: '2026-12-25T10:00:00.000Z',
+          catalogVersion: '',
+          cards: { [known]: { quantity: 4, byPrinting: { [id]: 4 } }, 'not in the catalog': { quantity: 9, byPrinting: { 'NEW-001': 9 } } },
+        },
+        decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [known]: { [id]: 1 }, 'not in the catalog': { 'NEW-001': 2 } })],
+      },
+      placements: { [MAIN_BINDER]: { [known]: { [id]: 2 }, 'not in the catalog': { 'NEW-001': 3 } }, [SHOWCASE]: { [known]: { [id]: 1 } } },
+    });
+    const rows = Array.from(el(h).querySelectorAll('app-place-rail app-place-row')).map((r) => [
+      r.querySelector('.row-name')?.textContent?.trim(),
+      r.querySelector('.row-count')?.textContent?.trim(),
+    ]);
+    expect(rows).toEqual([['Master collection', '4'], ['Card Inbox', '0'], ['In decks', '1'], ['Main binder', '2'], ['Showcase', '1']]);
+    expect(el(h).textContent).toContain('Unresolved cards');
   });
 
   it('SPEC-007 AC 54 / COLL-118 (a): a selected tile that a search hides is deselected', async () => {

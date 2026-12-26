@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-014
-version: 0.9.3
+version: 0.10.0
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-007, SPEC-008, SPEC-015, SPEC-022]
-pins: "SPEC-001 0.12.0, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-007 0.56, SPEC-015 0.13, SPEC-022 0.2.0"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-007 0.58, SPEC-015 0.14, SPEC-022 0.2.1"
 consumers: [SPEC-003, SPEC-006, SPEC-007, SPEC-016, SPEC-019]
 research: ["[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Card Keywords]]", "[[Sets]]", "[[Format Catalog]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0018 Riot Icons and Keyword Colors]]"]
@@ -373,6 +373,7 @@ Card names are fixture or research names; **attribute values are invented test v
 21. **For RJ (v0.9.1, H-1810), *default, proposed*: the stand-in label in the Collection add results (SEARCH-073).** RJ's words give the label on every place with a stand-in picture ("Yes show label"). The words "Stand-in picture" as a line under the printing label, no chip on these results and the unchanged button names are not RJ's words. Right?
 
 ## Changelog
+- 0.10.0 (H-1799, 2026-12-25; behaviour change; *default, proposed*, decided by the orchestrator, no RJ words): SEARCH-011 also reads a gear's `effect`; AC 10a.
 - 0.9.3 (H-1829, 2026-12-25; behaviour change; RJ, relayed by the orchestrator, words in "RJ's words"): SEARCH-074, the guided deck builder's search (cards per step, fewer filters, one My cards switch in place of Owned, search behind an icon on phones, one Filter and sort button with the sort inside, chips and count line below the row); SEARCH-060 points to it; AC 28. RJ's words give only fitting cards, own cards first and the look chosen from the mockups; the rest *default, proposed*. Builder: with [[Deck Import]] 0.42.
 - 0.9.2 (H-1775, 2026-12-25; text catching up with the build; *default, proposed*, no RJ words): SEARCH-036 (d), (e) read the tag targets of the printing ([[My Collection]] COLL-020), not an entry's own target only.
 - 0.9.1 (H-1810, 2026-12-25; behaviour change; RJ, relayed, verbatim: "Yes show label"): SEARCH-073 ("Stand-in picture" under a stand-in's result in the Collection add search); AC 27; Open question 21. RJ's words give the label everywhere; the words and their place *default, proposed*. Pins SPEC-001 0.11.0, SPEC-007 0.52. Builder: H-1810.

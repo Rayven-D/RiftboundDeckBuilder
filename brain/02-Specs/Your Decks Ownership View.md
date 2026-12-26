@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-005
-version: 0.52
+version: 0.53
 status: review
 depends_on: [SPEC-001, SPEC-002, SPEC-004, SPEC-006, SPEC-007, SPEC-011, SPEC-014, SPEC-015, SPEC-016, SPEC-021, SPEC-022]
-pins: "SPEC-001 0.12.0, SPEC-002 0.8.12, SPEC-004 0.9.2, SPEC-006 0.42, SPEC-007 0.56, SPEC-010 0.49.0, SPEC-011 0.5.0, SPEC-014 0.9.3, SPEC-015 0.13, SPEC-016 0.3.6, SPEC-021 0.4.1, SPEC-022 0.2.0"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.12, SPEC-004 0.9.2, SPEC-006 0.42, SPEC-007 0.58, SPEC-010 0.49.0, SPEC-011 0.6.0, SPEC-014 0.10.0, SPEC-015 0.14, SPEC-016 0.3.7, SPEC-021 0.4.1, SPEC-022 0.2.1"
 research: ["[[Ban List]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]", "[[Card Data & Images]]", "[[2026-11 RC Europe - 1 - ASC Evansrhim - Kennen]]", "[[2026-11 RC Europe - 5 - CTCG DZiden - Kai'Sa]]"]
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]", "[[ADR-0018 Riot Icons and Keyword Colors]]"]
 ui: ["[[Decks]]", "[[Decks Components]]", "[[Direction H-708 Wishlist]]"]
@@ -984,6 +984,7 @@ deck uses the cards and no deck is locked, so available = `ownedForDecks`.
 
 
 ## Changelog
+- 0.53 (H-1799, 2026-12-25; behaviour change; RJ, relayed by the orchestrator, verbatim: "yes both, no extras"): OWN-014b and ACs 90a, 90b: every card's details show what a gear gives its unit, the second text (`effect`) right under the card's own text and its Might with a plus. `Might: +0` and the dropped blank lines are *default, proposed*, decided by the orchestrator.
 - 0.52 (H-1829, 2026-12-25; behaviour change; RJ, relayed by the orchestrator, words in "RJ's words"): OWN-122, OWN-123 and OWN-157 say that New deck opens the guided deck builder, and that Edit cards opens it for an unfinished deck made with New deck ([[Deck Import]] DECK-151, DECK-152). Labels, links and places are unchanged. RJ's words give New deck as the entry and "where you left off"; the rest *default, proposed*. Pins SPEC-006 0.42, SPEC-010 0.49.0, SPEC-014 0.9.3. Builder: with SPEC-006 0.42.
 - 0.51 (H-1843, 2026-12-25; text only here): AC 91 has the widths of the new count tag ([[My Collection]] COLL-125 (c)).
 - 0.50 (H-1795, 2026-12-24; behaviour change; [[ADR-0018 Riot Icons and Keyword Colors]], accepted by RJ): rules text shows keyword tags and symbols with its words unchanged (OWN-014, OWN-092); Card facts show symbols with art (OWN-014a); OWN-136 (a) keeps domain symbols out of Deck stats, its list and table. Pins SPEC-011 0.5.0, SPEC-014 0.9.0, SPEC-022 0.1.0. Requirements that cite OWN-014a keep their wording.

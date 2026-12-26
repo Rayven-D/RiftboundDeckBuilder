@@ -324,6 +324,37 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(r.result.changes).toEqual([]);
   });
 
+  describe('WISH-071 with an old and a new id of one printing (CARD-088, H-1770)', () => {
+    const [OLD, NEW] = ['OGN-R01', 'OGN-R09'];
+    const catalog = (off = false): CollectionCatalogView => ({
+      ...CATALOG,
+      printings: {
+        ...CATALOG.printings,
+        [NEW]: { ...printing(NEW, ION, 'base'), standIn: true },
+        [OLD]: { ...printing(OLD, ION, 'base'), aliasOf: NEW, ...(off ? { aliasOff: true as const } : {}) },
+      },
+    });
+    const got = (byPrinting: Record<string, number>) => collection({ [ION]: { quantity: Object.values(byPrinting).reduce((s, n) => s + n, 0), byPrinting } });
+    const on = (id: string, printingId: string, want: number, createdAt = T0) => entry({ id, printingId, anyPrinting: false, want, createdAt });
+    const wants = (w: StoredWishlist, byPrinting: Record<string, number>, c: CollectionCatalogView | null = catalog()) =>
+      applyArrivals(w, collection(), got(byPrinting), NO_TAGS, DECKS(), NOW, c).wishlist.entries.map((e) => [e.id, e.want]);
+
+    it('WISH-071: copies added under either id count for an entry on the other', () => {
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 })).toEqual([['w_000001', 1]]);
+      expect(wants(list(on('w_000001', NEW, 3)), { [OLD]: 1, [NEW]: 1 })).toEqual([['w_000001', 1]]);
+      expect(wants(list(on('w_000001', OLD, 3)), { 'OGN-012': 2 })).toEqual([['w_000001', 3]]);
+    });
+
+    it('WISH-071: two entries on the two ids never count one copy twice', () => {
+      expect(wants(list(on('w_000001', OLD, 2), on('w_000002', NEW, 2, T1)), { [NEW]: 3 })).toEqual([['w_000002', 1]]);
+    });
+
+    it('CARD-091: with the list off, or no catalog, each id stands for itself', () => {
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 }, catalog(true))).toEqual([['w_000001', 3]]);
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 }, null)).toEqual([['w_000001', 3]]);
+    });
+  });
+
   it('SPEC-016 AC 10 / WISH-076 Undo of the import restores what the commit counted down', () => {
     const w = ac5End();
     const three = collection({ [ION]: { quantity: 3, byPrinting: { 'OGN-012': 3 } } });
