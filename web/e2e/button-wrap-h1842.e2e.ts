@@ -3,6 +3,7 @@
  * one-line button keeps its height and the place of its text.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { TEST_FOLDER_IDS } from '../src/app/shared/collection/test-ids';
 import { OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
@@ -165,3 +166,38 @@ for (const width of [1440, 390]) {
     expect(seen).toBeGreaterThan(20);
   });
 }
+
+test('H-1842: at 320 px and 200 % text the filter sheet\'s "Clear all" and "Show" buttons stay inside it', async ({ page }) => {
+  await blockFirebase(page.context());
+  await page.setViewportSize({ width: 320, height: 844 });
+  await seedStorage(page, seed);
+  await open(page, '/collection');
+  await page.locator('button.filters-button').click();
+  const footer = page.locator('app-card-filters-sheet .footer');
+  await expect(footer).toBeVisible();
+  const row = () => footer.locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2)));
+  const normal = await row();
+  expect(Math.abs(normal[0] - normal[1]), 'one row at normal text').toBeLessThanOrEqual(1);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.waitForTimeout(300);
+  const out = await footer.evaluate((f) => {
+    const box = f.getBoundingClientRect();
+    return [...f.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().left < box.left || b.getBoundingClientRect().right > box.right).map((b) => b.textContent!.trim());
+  });
+  expect(out).toEqual([]);
+  expect(await overruns(page)).toEqual([]);
+});
+
+test('H-1842: at normal text the place name and its tools stay on one row, with a folder\'s four tools at 320 px too', async ({ page }) => {
+  await blockFirebase(page.context());
+  await seedStorage(page, seed);
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/collection', `/collection?in=${TEST_FOLDER_IDS[0]}`]) {
+      await open(page, path);
+      const [name, tools] = [(await page.locator('.place-switcher').boundingBox())!, (await page.locator('.phone-tools').boundingBox())!];
+      expect.soft(tools.x, `${path} at ${width}: beside the name`).toBeGreaterThanOrEqual(name.x + name.width);
+      expect.soft(tools.y, `${path} at ${width}: on its row`).toBeLessThan(name.y + name.height);
+    }
+  }
+});

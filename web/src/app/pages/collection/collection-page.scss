@@ -489,9 +489,9 @@ cdk-virtual-scroll-viewport {
 // place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
 .place-switcher {
   display: inline-flex;
-  // H-1842: the room it asks for beside the tools is 100px at normal text (it takes what is free) and grows faster than
-  // the text (300px at 200 %), so with large text the tools go under it and the name isn't broken into letters.
-  flex: 1 1 calc(10em - 100px);
+  // H-1842: the room it asks for beside the tools is 90px at normal text (it takes what is free; 98px is left beside a
+  // folder's four tools at 320) and grows faster than the text (290px at 200 %), so with large text the tools go under it and the name isn't broken into letters.
+  flex: 1 1 calc(10em - 110px);
   max-width: max-content;
   align-items: center;
   gap: 8px; // px here and below: the room is for the name, however large the text
