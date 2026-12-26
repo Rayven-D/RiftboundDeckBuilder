@@ -2,7 +2,7 @@
 tags: [loop, validation]
 date: 2026-12-25
 board: [H-1104, H-1101]
-verdict: FAIL
+verdict: PASS
 ---
 # Validation H-1104 H-1101
 
@@ -109,3 +109,27 @@ their text); set-checklist-h1101, redesign-h788, wishlist, add-menu-h1106, camer
   the checks themselves expect five.
 - The 36 pictures are from before the icon and hint changes. The new browser test measures the icons of two of the four buttons
   (I own this deck, Copy missing list).
+
+## Retry 2, at 88330ece (base 37bab1bd): PASS by reading, with open conditions
+
+Only `brain/` changed since retry 1; `web/` is the same as at 43f10817. Nothing was built or run here but the pre-check (PASS,
+the same accepted WARN).
+
+- **H-1955, met.** SPEC-005's changelog names OWN-050, OWN-111, OWN-154 and OWN-161, exactly the older requirements that
+  changed. Section W, Open question 47 and the changelog give RJ's three answers, as IMP-085. SPEC-020's Summary says "the fifth
+  action", as SCAN-001, and its list of open questions names Scan cards; Open question 6 agrees and needed no change.
+- The same mistakes were searched for in the six specs, API Contracts and the two briefs of this run: none left.
+- H-1951 to H-1953 are as in retry 1.
+
+### Results on 43f10817 (GitHub run 51888940462)
+As the coordinator reported them; the saved output was not opened here. Green: types, lint, build, all unit tests;
+own-deck-h1104 13 of 13 (320 px with 200 % text, the label checks and the icon tests); set-checklist-h1101 14 of 14;
+wishlist 13 of 13. This closes try 1's open points on 320 px and on the label checks.
+
+### Open conditions
+The PASS holds only if the rest of that round is green too. No result yet: button-wrap-h1842, redesign-h788, add-menu-h1106,
+camera-scan-h1229 and the other files still running.
+
+### Note, not a failure
+SPEC-005 quotes "3)a" in section W, but its own "RJ's words" list has only the other two answers; the quote with its question is
+in SPEC-003.

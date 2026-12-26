@@ -46,6 +46,8 @@ as_of: 2026-12-04
 - 2026-12-25, H-1104: "your picks on both"
 - 2026-12-25, H-1104 (relayed the same way), asked: "I own this deck: you tap it on a deck, and an older deck is short of the same card. Who gets the new copies? A: this deck, so it ends up full (my pick). B: the older deck first, like when you import cards today. Then this deck can still be short afterwards."
 - 2026-12-25, H-1104: "A"
+- 2026-12-25, H-1104 (relayed the same way), asked: ""I own this deck": a deck doesn't know which version of a card you own. How should the added cards be saved? A (my pick): as "Printing not specified", like a pasted deck list. B: as the normal printing, which is wrong if yours is an alternate art."
+- 2026-12-25, H-1104: "3)a"
 - 2026-12-23, H-1640: "But they'll still count as the named card in decks"
 - 2026-12-14: "On decks card details, still having the keywords descriptions will help too. Revert that back"
 - 2026-12-14: "Revert the card details to what it was previously, where it had different rows for each and energy and power was split with |"
