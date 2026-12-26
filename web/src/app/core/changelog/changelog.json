@@ -14,13 +14,6 @@
         ]
       },
       {
-        "title": "A new Home page",
-        "short": "Real cards and what's new",
-        "lines": [
-          "Home now shows real cards and the newest features."
-        ]
-      },
-      {
         "title": "Add cards faster",
         "short": "By deck or by set",
         "lines": [
@@ -33,8 +26,7 @@
         "short": "Signed, foil and promo cards",
         "lines": [
           "It looks for the * on signed cards, and lets you mark foil and promo copies.",
-          "Same card again? The extra copy is added by itself, unless you tap Pause.",
-          "A small shake of your hand matters much less now. If yours shakes a lot, hold the phone as steady as you can."
+          "Same card again? The extra copy is added by itself, unless you tap Pause."
         ]
       },
       {
@@ -56,8 +48,7 @@
         "short": "Prices, foils and promos",
         "lines": [
           "Sort and filter by price, and mark foil and promo copies in a card's details.",
-          "Some cards that were missing can now be added, with a stand-in picture.",
-          "Card lists load more as you scroll, and a friend's large Collection opens much faster."
+          "Some cards that were missing can now be added, with a stand-in picture."
         ]
       },
       {

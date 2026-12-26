@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "2026-12-26.1",
-  "lastVerified": "2026-12-26",
+  "dataVersion": "2026-11-30.1",
+  "lastVerified": "2026-11-24",
   "lists": [
     {
       "format": "standard",
@@ -124,19 +124,6 @@
           ],
           "remove": [],
           "notes": "The Radiance wave applies to 2v2 as well ([[Ban List]] facts 5 and 8, as of 2026-11-24). Offered and evaluated from SPEC-002 v0.8 (LEGAL-F01, F04): this wave's names carry the real date (banned since 2026-11-23)."
-        },
-        {
-          "id": "2v2-seen-2026-12-26",
-          "name": "2v2 Rules Hub reading of December 26, 2026",
-          "announced": "2026-12-26",
-          "effective": "2026-12-26",
-          "datesArePlaceholder": true,
-          "sourceUrl": "https://playriftbound.com/en-us/rules-hub/",
-          "add": [
-            { "name": "Fight or Flight", "kind": "card" }
-          ],
-          "remove": [],
-          "notes": "A Rules Hub reading, not a Riot wave, and its dates are placeholders (datesArePlaceholder; SPEC-002 LEGAL-B11, LEGAL-F05, Open question 9): 2026-12-26 is the first day we read Fight or Flight in the hub's 2v2 table, it was absent on 2026-11-28, and the hub still says it was last updated November 23, 2026. The real date is unknown, so these dates are never shown or cited."
         }
       ]
     }
