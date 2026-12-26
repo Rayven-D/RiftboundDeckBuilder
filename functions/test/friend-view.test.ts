@@ -31,6 +31,17 @@ async function befriend(a: User, b: User, bName: string): Promise<void> {
 
 const view = (u: User, friendUid: unknown) => call<FriendView>('getFriendView', { friendUid }, u.idToken);
 
+/**
+ * The answer as text, to search for what must not be in it. Its own `uid` and `asOf` are checked and left out: the
+ * emulator's uids are random letters and can spell a searched word ("gust" in FvrGUgUst…).
+ */
+function searchable(v: FriendView, friendUid: string): string {
+  const { uid, asOf, ...rest } = v;
+  expect(uid).toBe(friendUid);
+  expect(asOf).toBe(new Date(asOf).toISOString());
+  return JSON.stringify(rest);
+}
+
 const db = () => adminDb();
 const ts = (iso: string) => Timestamp.fromDate(new Date(iso));
 const T = ts('2026-12-01T10:00:00Z');
@@ -172,7 +183,7 @@ describe('FRND-050…057 / FRND-062 what a friend sees', () => {
   it('FRND-057 / FRND-063 never sent: notes, source, history, tags, useForDecks, fromDecks, timestamps, the sharing document', async () => {
     const { a, b } = await pair();
     await seedB(b.uid, { cards: ['nothing-real'] });
-    const json = JSON.stringify((await view(a, b.uid)).body.result);
+    const json = searchable((await view(a, b.uid)).body.result!, b.uid);
     for (const s of ['secret', 'useForDecks', 'fromDecks', 'history', 'notes', 'source', 'createdAt', 'updatedAt', 'syncedAt', 'lockedAt', 'hiddenCards', 'nothing-real', 'excludeFromDecks', 't_secret']) {
       expect(json).not.toContain(s);
     }
@@ -290,7 +301,7 @@ describe('FRND-084 the displayed cards in the view (H-1892)', () => {
     expect(v.profileCards).toEqual([ARC]);
     expect(v.partial).toBe(false);
     // Hextech Ray itself isn't hidden: B's wishlist still names it, but no longer in the printing that was picked.
-    expect(JSON.stringify(v)).not.toMatch(/gust|OGN-020|OGN-030a/i);
+    expect(searchable(v, b.uid)).not.toMatch(/gust|OGN-020|OGN-030a/i);
     await seedB(b.uid);
     expect((await view(a, b.uid)).body.result!.profileCards).toEqual([GUST, ARC, RAY]);
   });
@@ -303,7 +314,7 @@ describe('FRND-084 the displayed cards in the view (H-1892)', () => {
     });
     const v = (await view(a, b.uid)).body.result!;
     expect(v.profileCards).toEqual([GUST, KEN, ARC]);
-    expect(JSON.stringify(v)).not.toMatch(/teemo|secret/);
+    expect(searchable(v, b.uid)).not.toMatch(/teemo|secret/);
   });
 
   it('FRND-084 (c) / AC 45 schemaVersion 2, or cards that are not a list: no profileCards, the rest is whole and not partial', async () => {
