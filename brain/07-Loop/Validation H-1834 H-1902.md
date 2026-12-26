@@ -2,7 +2,7 @@
 tags: [loop, validation]
 item: H-1834, H-1902, H-1833, H-1832, H-1831, H-1830, H-1907, H-1908
 date: 2026-12-25
-verdict: FAIL
+verdict: PASS
 ---
 # Validation H-1834 H-1902 H-1833 H-1832 H-1831 H-1830 H-1907 H-1908
 
@@ -62,3 +62,30 @@ Fix options: name this case in the accepted limit and narrow AC 81, or keep the 
 - H-1834: DECK-165 (c) names the browser Back case as accepted (*default, proposed*), AC 81 says "Keep editing" on a link. The lost entry itself is older and app-wide: proposed row H-1970.
 - H-1834: `leave` ignores a second press while the first one still goes back.
 - H-1832: named in the Open question of [[Card Search and Filters]]. H-1902: the style comment is corrected. H-1830: the test also logs the one line that is left out.
+
+## Pass 2
+`0b759820` (merge of `87f04b4d` and `a6dae29e`, board run 9 with `dev` `98eb5dc4`). By reading only: git, grep, the pre-check (PASS, 0 fail, 0 warn) and read-only views of GitHub runs. All eight items: **PASS by reading, subject to GitHub.**
+
+| Item | Verdict | Checked |
+|---|---|---|
+| H-1834 | PASS | The pass 1 failure is closed: [[Deck Import]] DECK-165 (c) names the browser Back case as an accepted limit (*default, proposed*) and AC 81 says "Keep editing" on a link. `if (this.held()) return;` is right: `held` is set before the first await, so a second press does nothing, and the new unit test expects the walk back once |
+| H-1902 | PASS | `notice-dialog.e2e.ts` accepts only `notice-out`: the last Accept line is written |
+| H-1833 | PASS | The banned-card test opens the Problems list first; the toggle it presses exists |
+| H-1832 | PASS | Named in the Open question of [[Card Search and Filters]] |
+| H-1831 | PASS | Unchanged; run 9 takes `overflow: hidden` off the floating button and adds a hover strip, neither touches the scroll place by reading |
+| H-1830 | PASS | The filter leaves out only "Transition was skipped", with or without "AbortError: ", a final dot, or ". New ViewTransition started". Other reasons, stack traces and page errors still count |
+| H-1907 | PASS | Unchanged since pass 1 |
+| H-1908 | PASS | Unchanged; now versioned |
+
+- **Merge:** [[My Collection]] ACs 112 to 115 are all there. `git diff a6dae29e 0b759820` holds only run 11's own web changes, so run 9's `styles.scss`, filter sheet and `page-fab.ts` rules stand; none of them undoes run 11's.
+- **Versions and changelogs:** SPEC-006 0.43, SPEC-007 0.58.1, SPEC-010 0.49.1, SPEC-014 0.10.1, SPEC-020 0.10.1 and SPEC-021 0.4.2 match the Spec Index; each line says what the diff does, and nothing is written as RJ's decision.
+- **GitHub, all before the merge:** guide and notice browser files, units (`112467ac`) and the console test are reported green by their jobs; the counter-proof is red as meant. The type jobs of runs 51886717206 and 51887079868 are red: among the browser-test files the one error is in `e2e/notice-swipe.ts` (`animationName` on `Event`), a file run 11 does not change.
+
+### Notes, not failures
+- **Before the PR:** DECK-165 (c) cites H-1970, and the Handoff Board has no such row yet. File it, or drop the number.
+- `held` is never cleared. If the last navigation to the deck fails (for example the page's code can't be loaded), Save does nothing more; links, Back and Discard still leave, so nobody is trapped.
+- The old line "moved again at the H-1422 merge, 2026-12-14" on the Handoff Board was rewritten with today's version numbers.
+
+### Open (never counted as passed)
+- The last round on `0b759820` (run 51887825236 was still running) covers everything above on the merged state.
+- `new-deck-draft-h1829.emu.ts` has not run on the PC.
