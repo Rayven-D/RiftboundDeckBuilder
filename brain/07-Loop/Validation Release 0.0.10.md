@@ -111,7 +111,8 @@ headline too; proposed: title `A new Home`, no short line.
 | GitHub 51942228788: types, lint, build | green |
 | same: unit tests | 5,472 passed, 1 todo, 343 files; speed tests 2 of 2; no unhandled error found; `NG0956` and `NG0912` warnings only, as in earlier runs |
 | same: services, functions | 148 in 11 files; 162 in 8 files |
-| GitHub 51942260431: browser and two-user files | **running** when this was written; first attempt red: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed), 1 of 21; being repeated against an older commit |
+| GitHub 51942260431: browser and two-user files | 1,309 passed, 1 failed, 9 skipped, no reruns, over 109 of the 116 files in `web/e2e` (own count from the log). The other 7 are on the PC list. 3 of the 1,309 are known limits marked `test.fail`: H-2063 (twice) and one in `camera-scan-stack-h1600`. The 9 skipped are measurements and picture scripts that run only on request |
+| the 1 failed: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed) | the card was not held again after the full scan. Repeated: 20 of 20 on `6c0b7461` (51943262967) and 20 of 20 on `f447e1de` (51943285424), both list states. Not reproduced, cause unknown |
 | PC: rules | 153 of 153 (reported by the PC session) |
 | PC: functions tests that stay there | 70 passed, 1 skipped (`price-link-cache`, its local data is missing) (reported) |
 | PC: emulator and camera files | **not run yet** |
