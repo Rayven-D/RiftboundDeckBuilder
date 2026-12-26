@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.119
+version: 1.120
 ---
 # API Contracts
 
@@ -588,6 +588,13 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   spends it, IMP-075 b); not stamped, the snapshot is a cache record only.
   Saves to an area whose cloud document is newer throw `ReadOnlyAreaError` (SYNC-046 message).
   `TagStore.load()` migrates long tag ids to `t_` + 6 base-62 (`schemaVersion: 3`, SYNC-016).
+- **Several writes as one (v1.120, COPY-105):** the loads and saves of these stores, and the sync's writes, wait their turn in
+  `BrowserStores.queue` (`SerialQueue`). `queue.together(job)` runs `job(inner)` as one turn, so a sync comes before or
+  after all of it. Inside the job, pass `inner` to each save: `collection.save(c, { queue })`, `folders.save(f, queue)`,
+  `locks.save(l, queue)`, `decks.update(d, basedOn, queue)`; read with `stores.raw`. A tracked read or a save without
+  `inner` waits for the job to end, so awaiting one inside the job never finishes.
+  `collection.save(c, { expected })` throws `ChangedMeanwhileError`, with nothing written, when the stored collection is
+  no longer the one the caller read (IMP-049).
 - **Browser cache (SPEC-010 SYNC-140…146, H-172):** the stores are the signed-in account's cache. There is no
   browser-only delete (SPEC-007 COLL-074 and SYNC-052 withdrawn; `BrowserStores.clearCollectionData()` and
   `COLLECTION_DATA_KEYS` removed in H-172). `clearLocalData(backend)` (every `rift.*` key) is the only clear, and
@@ -1378,7 +1385,10 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   confirmation (`ImportConfirmData.initialChoice` keeps the removal counts). `fillStep(input, plan, mode)` →
   `{ mode, plan, groups[{ deckId, deckName, rows }], total }` or null; `FILL_TEXT`, `fillRowText`, `fillSentence(plan)`
   (IMP-073 deck sentence, " 3 copies went into 2 decks."), `sameFillPlan`. The accepted fill's moves are written with
-  the import in the one `Copies.writeWithCollection` change (COPY-105). `CommitPlaces` gains `fill` and `fillDecks`
+  the import in the one `Copies.writeWithCollection` change (COPY-105): one job of the stores' queue, which first compares
+  the stored collection, tags, folders, locks and decks with the ones the import was planned on and throws
+  `ChangedMeanwhileError`, with nothing written, when they differ. The commit and its Undo then plan again, 3 times at most,
+  before the usual error (IMP-049, IMP-075). `CommitPlaces` gains `fill` and `fillDecks`
   (`deckCopiesKey` per filled deck): when other places changed since the commit, Undo first takes the fill's copies
   out of each filled deck whose copies are unchanged (`planUndo`), then plans the removal (COPY-064 v0.4).
 - **Service** (`web/src/app/core/import/collection-import.ts`, `CollectionImport`, root): implements
@@ -2176,3 +2186,4 @@ History: [[API Contracts changelog]]
 - v1.117 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
 - v1.118 (2026-12-25, H-1980): no endpoint, document or rules change. Release entries may have `features` (`ChangelogFeature`); the bullets of such an entry show as the last row, `OTHER_SMALL_THINGS`; the What's new dialog has `WHATS_NEW_LEAD` under its title. SPEC-012 0.4.0.
 - v1.119 (2026-12-25, H-1919, H-1914, H-1918): no endpoint, document or rules change. "Camera card scan" now follows SPEC-020 0.12.0 (was 0.11.0): `changedTiles(a, b, dx?, dy?, most?)`, `onlyShifted`, `SCAN_TUNING.shake`, `Lock.frameAt?`, `lateRead`'s `pic?`, and what `ScanDecider.picture` and `lateRead` no longer count.
+- v1.120 (2026-12-26, H-2071, H-2072, H-2100 to H-2104): no endpoint, document or rules change. `SerialQueue.together`, the `queue` argument of the stores' saves, and `Copies.writeWithCollection` as one job that checks first that nothing changed since the import was planned (`ChangedMeanwhileError`; SPEC-003 0.47, SPEC-015 0.16). `data/banlist.json` `2026-12-26.1`: Fight or Flight on the 2v2 list.
