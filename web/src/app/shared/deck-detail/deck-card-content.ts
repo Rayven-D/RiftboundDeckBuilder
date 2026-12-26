@@ -28,6 +28,7 @@ import {
 import { MetaChip } from '../meta-chip';
 import { KEYWORD_INDEX, KeywordList } from '../collection/keyword-list';
 import { cardKeywords } from '../../core/cards/keywords';
+import { tileOwnership } from '../deck/ownership';
 
 /**
  * The card content of SPEC-005 OWN-112, shown in the Card tab of the desktop panel (OWN-111) and in the card dialog
@@ -73,7 +74,7 @@ import { cardKeywords } from '../../core/cards/keywords';
             <!-- FRND-071 (c): a friend's deck shows the zone and the friend's held copies as the tile does, nothing of the
                  viewer's own data and no data-changing control. -->
             <div class="section">
-              <p class="lead chip-row">{{ zoneLabel() }}<app-meta-chip [text]="parts().count" /></p>
+              <p class="lead chip-row">{{ zoneLabel() }}<app-meta-chip [text]="friendCount()" /></p>
               @for (line of splitLines(); track $index) {
                 <p class="muted">{{ line }}</p>
               }
@@ -485,6 +486,7 @@ export class DeckCardContent {
 
   protected readonly text = DETAIL_TEXT;
   private readonly injector = inject(Injector);
+  protected readonly friendCount = computed(() => tileOwnership(this.card().allocated, Math.max(1, this.card().required)).label);
   /**
    * OWN-112 (h) (v0.47.2, RJ 2026-12-14) and FRND-071 (c): Keywords on every deck's card details, own and friend's. The
    * index is read lazily, when a card's details first render, so a deck page that never opens a card never reads it.

@@ -463,11 +463,14 @@ export const CARD_DIALOG_KIND = 'collection-card';
           <h3 id="card-friends-heading">Friends</h3>
           @if (cardHidden()) {
             <p class="muted">Hidden from friends.</p>
+            <button matButton="outlined" type="button" (click)="toggleHidden(false)">
+              <app-icon matButtonIcon name="visibility" />Show to friends
+            </button>
+          } @else {
+            <button matButton="outlined" type="button" (click)="toggleHidden(true)">
+              <app-icon matButtonIcon name="visibility_off" />Hide from friends
+            </button>
           }
-          <!-- H-2149: one button that changes its words, so the focus stays on it. -->
-          <button matButton="outlined" type="button" (click)="toggleHidden(!cardHidden())">
-            <app-icon matButtonIcon [name]="cardHidden() ? 'visibility' : 'visibility_off'" />{{ cardHidden() ? 'Show to friends' : 'Hide from friends' }}
-          </button>
         </section>
       }
     </ng-template>
