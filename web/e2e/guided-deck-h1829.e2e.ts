@@ -502,6 +502,70 @@ test('DECK-171 AC 87: Deck options opens again after Escape, with the entries fo
   await expect(options).toBeFocused();
 });
 
+for (const size of SIZES)
+  test(`DECK-171 DECK-120 (${size.label}) / H-2112: after "Discard changes?" from Start over or Discard is taken back, focus is on Deck options again, with mouse and keyboard`, async ({ page }) => {
+    await open(page, size);
+    await chooseLegend(page);
+    const options = page.getByRole('button', { name: 'Deck options' });
+    const question = page.getByRole('alertdialog', { name: 'Discard changes?' });
+    for (const entry of ['Start over', 'Discard'])
+      for (const way of ['mouse', 'keyboard'])
+        // Back on Discard's question is a step or a new question: the next test.
+        for (const back of entry === 'Discard' ? ['Escape', 'Keep editing'] : ['Escape', 'Keep editing', 'Back']) {
+          if (way === 'mouse') await deckOption(page, entry);
+          else {
+            await options.focus();
+            await page.keyboard.press('Enter');
+            const item = page.getByRole('menuitem', { name: entry, exact: true });
+            await expect(page.getByRole('menuitem').first()).toBeFocused();
+            await page.keyboard.press('End');
+            if (entry === 'Start over') await page.keyboard.press('ArrowUp');
+            await expect(item).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(question).toBeVisible();
+          await still(page);
+          if (back === 'Escape') await page.keyboard.press('Escape');
+          else if (back === 'Back') await page.goBack();
+          else if (way === 'mouse') await question.getByRole('button', { name: back }).click();
+          else {
+            await expect(question.getByRole('button', { name: back })).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(question).toHaveCount(0);
+          await still(page);
+          await expect(options, `${entry}, ${way}, ${back}`).toBeFocused();
+          await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
+        }
+    // Taken up, it goes to the first step's heading as before.
+    await deckOption(page, 'Start over');
+    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(heading(page)).toContainText('Choose a Legend');
+    await expect(heading(page)).toBeFocused();
+  });
+
+test('DECK-171 DECK-120 (1440) / H-2112: browser Back on the question of Discard asks again, and after Escape focus is on Deck options', async ({ page }) => {
+  await open(page, SIZES[1]);
+  await page.goto('/decks');
+  await page.locator('.head button.add-deck').click();
+  await page.getByRole('menuitem', { name: 'New deck' }).click();
+  await expect(heading(page)).toContainText('Legend');
+  await chooseLegend(page);
+  await still(page);
+  await deckOption(page, 'Discard');
+  const question = page.getByRole('alertdialog', { name: 'Discard changes?' });
+  await expect(question).toBeVisible();
+  await still(page);
+  await page.goBack();
+  await page.waitForTimeout(500); // the first question goes, the one of Back comes
+  await expect(question).toHaveCount(1);
+  await still(page);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deck options' })).toBeFocused();
+  await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
   for (const size of SIZES) {
     await (size.width === 390 ? open(page, size) : page.setViewportSize(size));

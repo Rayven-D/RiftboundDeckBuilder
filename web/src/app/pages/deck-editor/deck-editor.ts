@@ -819,10 +819,10 @@ export class DeckEditor {
     afterNextRender(() => this.doc.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
   }
 
-  /** DECK-166 (b): asks, then an empty new deck at Legend. */
-  protected async startOver(): Promise<void> {
+  /** DECK-166 (b): asks, then an empty new deck at Legend. `opener`: the menu's button, when it was asked for there. */
+  protected async startOver(opener?: string): Promise<void> {
     if (!(await this.settled()) || this.dialog.openDialogs.length > 0) return;
-    if (!(await confirmDiscard(this.dialog, false)) || this.destroyed) return;
+    if (!(await confirmDiscard(this.dialog, false, opener)) || this.destroyed) return;
     await dialogEntryRemoved(); // the question's own history entry, before the address changes
     if (this.destroyed) return;
     this.keptStore().clear();
@@ -1086,6 +1086,8 @@ export class DeckEditor {
 
   /** Counts the leaves asked for, so that only the latest one opens the question. */
   private leaves = 0;
+  /** Discard in Deck options: the menu's button gets the focus back, also from the question a Back asks in its place. */
+  private leaveOpener: string | undefined;
 
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
@@ -1094,7 +1096,8 @@ export class DeckEditor {
     await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
     if (leave !== this.leaves) return false; // a newer Back or link took this one's place and asks itself
     if (this.leaving || !this.changed()) return true; // saved or undone meanwhile: nothing left to ask about
-    const ok = await confirmDiscard(this.dialog);
+    const ok = await confirmDiscard(this.dialog, true, this.leaveOpener);
+    if (leave === this.leaves) this.leaveOpener = undefined;
     if (ok) {
       this.leaving = true;
       if (this.isNew()) this.keptStore().clear(); // DECK-166 (c)
@@ -1109,6 +1112,7 @@ export class DeckEditor {
   }
 
   protected discard(): void {
+    if (this.guided()) this.leaveOpener = '.deck-options';
     void this.router.navigate(this.backLink());
   }
 

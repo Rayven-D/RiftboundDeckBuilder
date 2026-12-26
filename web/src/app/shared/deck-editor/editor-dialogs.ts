@@ -9,15 +9,16 @@ import { EDITOR_TEXT } from './editor-draft';
  * focused (Keep editing / Reload / Cancel). Resolves true for the action, false for the safe answer, undefined when
  * closed without a choice.
  */
-async function ask(dialog: MatDialog, data: ConfirmDialogData, closeOnNavigation = true): Promise<boolean | undefined> {
-  return firstValueFrom(openConfirmDialog(dialog, data, { closeOnNavigation }).afterClosed());
+async function ask(dialog: MatDialog, data: ConfirmDialogData, closeOnNavigation = true, restoreFocus: boolean | string = true): Promise<boolean | undefined> {
+  return firstValueFrom(openConfirmDialog(dialog, data, { closeOnNavigation, restoreFocus }).afterClosed());
 }
 
 /**
  * DECK-120: "Discard changes?" (H-1422 I3) Keep editing (focused) / Discard changes (danger). True = discard. The route
  * guard's question closes on navigation; one asked on the page (Start over) passes false, so Back closes only the question.
+ * `restoreFocus`: where focus goes when it closes, for a question asked from a menu, whose pressed entry is gone by then.
  */
-export async function confirmDiscard(dialog: MatDialog, closeOnNavigation = true): Promise<boolean> {
+export async function confirmDiscard(dialog: MatDialog, closeOnNavigation = true, restoreFocus: boolean | string = true): Promise<boolean> {
   const r = await ask(
     dialog,
     {
@@ -27,6 +28,7 @@ export async function confirmDiscard(dialog: MatDialog, closeOnNavigation = true
       danger: true,
     },
     closeOnNavigation,
+    restoreFocus,
   );
   return r === true;
 }
