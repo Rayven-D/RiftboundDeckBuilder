@@ -91,7 +91,7 @@ describe('H-671 notices at the top on every width', () => {
 
   it('H-245 D2 COLL-094 / OWN-094: the room for the floating button is reserved above the footer (inside main), none below it', () => {
     const css = stripComments(styles);
-    expect(css).toMatch(/html\.has-fab \.site-main \{\s*padding-bottom: calc\(var\(--fab-size\) \+ 2 \* var\(--space-4\)\);/);
+    expect(css).toMatch(/html\.has-fab \.site-main \{\s*padding-bottom: calc\(var\(--fab-room\) \+ 2 \* var\(--space-4\)\);/);
     expect(css).not.toMatch(/html\.has-fab app-root/);
     expect(css).toMatch(/html\.has-fab \{[^}]*scroll-padding-bottom: var\(--fab-clearance\);/);
   });

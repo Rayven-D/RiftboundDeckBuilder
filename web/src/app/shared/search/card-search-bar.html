@@ -33,44 +33,46 @@
     <ng-container *ngTemplateOutlet="nameField" />
     @if (phone()) {
       <!-- SEARCH-053: one Filters button at 40rem and below, named "Filters, <n> active" when n > 0. -->
-      <button
-        type="button"
-        class="icon-button filters-button"
-        [attr.aria-label]="filtersLabel()"
-        aria-haspopup="dialog"
-        [disabled]="disabled()"
-        (click)="openSheet()"
-      >
-        <app-icon name="filter_list" />
-        @if (activeFilters() > 0) {
-          <span class="badge" aria-hidden="true">{{ activeFilters() }}</span>
-        }
-      </button>
-      @if (sorts().length > 1) {
+      <div class="field-buttons">
         <button
           type="button"
-          class="icon-button sort-button"
-          aria-label="Sort by"
-          aria-haspopup="menu"
+          class="icon-button filters-button"
+          [attr.aria-label]="filtersLabel()"
+          aria-haspopup="dialog"
           [disabled]="disabled()"
-          [matMenuTriggerFor]="sortMenu"
+          (click)="openSheet()"
         >
-          <app-icon name="sort" />
-        </button>
-        <mat-menu #sortMenu="matMenu" xPosition="before">
-          @for (s of sorts(); track s.value) {
-            <button
-              mat-menu-item
-              type="button"
-              role="menuitemradio"
-              [attr.aria-checked]="sort() === s.value"
-              (click)="setSort(s.value)"
-            >
-              <span class="check" aria-hidden="true">{{ sort() === s.value ? '✓' : '' }}</span>{{ s.label }}
-            </button>
+          <app-icon name="filter_list" />
+          @if (activeFilters() > 0) {
+            <span class="badge" aria-hidden="true">{{ activeFilters() }}</span>
           }
-        </mat-menu>
-      }
+        </button>
+        @if (sorts().length > 1) {
+          <button
+            type="button"
+            class="icon-button sort-button"
+            aria-label="Sort by"
+            aria-haspopup="menu"
+            [disabled]="disabled()"
+            [matMenuTriggerFor]="sortMenu"
+          >
+            <app-icon name="sort" />
+          </button>
+          <mat-menu #sortMenu="matMenu" xPosition="before">
+            @for (s of sorts(); track s.value) {
+              <button
+                mat-menu-item
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="sort() === s.value"
+                (click)="setSort(s.value)"
+              >
+                <span class="check" aria-hidden="true">{{ sort() === s.value ? '✓' : '' }}</span>{{ s.label }}
+              </button>
+            }
+          </mat-menu>
+        }
+      </div>
     } @else if (sorts().length > 1) {
       <div class="sort">
         <span class="sort-label" [id]="sortLabelId">Sort by</span>

@@ -206,6 +206,10 @@ import { Icon } from '../icon';
     .name {
       font-weight: 600;
     }
+    /* SEARCH-078 (b), H-1846: after a number (Your list) only the number is bold. */
+    .number + .name {
+      font-weight: 400;
+    }
     .note {
       color: var(--color-text-muted);
     }

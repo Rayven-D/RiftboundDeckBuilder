@@ -36,6 +36,32 @@
   gap: var(--space-3);
 }
 
+// SEARCH-053, H-1943: when the field can't show "Search" beside its buttons (large text), it takes the line and they go
+// under it together, at the right. 3.25em is the word (3.2em in Arial), 82px the field's padding and edges: 134px at
+// normal text, where 166px or more is free at 320px, so nothing wraps there.
+.row--field {
+  @media (max-width: 39.99rem) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+
+    .search {
+      flex-basis: calc(3.25em + 82px);
+    }
+
+    .field-buttons {
+      margin-inline-start: auto;
+    }
+  }
+}
+
+// The phone's Filters and Sort by: one item of the row, so they never part when it wraps.
+.field-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .row--groups {
   flex-wrap: wrap;
   gap: var(--space-2);
