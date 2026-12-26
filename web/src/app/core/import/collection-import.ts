@@ -484,7 +484,7 @@ export class CollectionImport implements ImportCommitter {
     unlockedDeckIds: readonly string[],
     fillMoves: readonly CopyMove[] = [],
   ): Promise<CommitPlaces | null> {
-    const now = await this.copies.stored(stores).catch(() => null); // no wait for the card data: the notice comes next
+    const now = await this.copies.input(stores).catch(() => null); // no wait for the card data: the notice comes next
     if (!now) return null;
     const gone = new Set(unlockedDeckIds);
     // COPY-064 v0.4: each filled deck's copies as the commit left them, so Undo can tell which changed since.
