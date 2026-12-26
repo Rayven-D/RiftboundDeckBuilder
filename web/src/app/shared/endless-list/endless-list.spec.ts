@@ -6,6 +6,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENDLESS_PAGE, EndlessEnd, EndlessList, scrollerOf } from './endless-list';
+import { FakeObserver, fakeFocusVisible } from './testing/fake-near-end';
 
 interface Item {
   readonly id: number;
@@ -42,47 +43,21 @@ class Host {
   );
 }
 
-class FakeObserver {
-  static all: FakeObserver[] = [];
-  target: Element | null = null;
-  constructor(
-    private readonly cb: (e: { isIntersecting: boolean }[]) => void,
-    readonly options: IntersectionObserverInit = {},
-  ) {
-    FakeObserver.all.push(this);
-  }
-  observe(el: Element): void {
-    this.target = el;
-  }
-  disconnect(): void {
-    this.target = null;
-  }
-  static get live(): FakeObserver[] {
-    return FakeObserver.all.filter((o) => o.target);
-  }
-  /** What the browser does in the next frame: each new observer reports once. */
-  static report(near: boolean): void {
-    for (const o of FakeObserver.live) o.cb([{ isIntersecting: near }]);
-  }
-}
-
 describe('SEARCH-083 the endless list (H-2060)', () => {
   let f: ComponentFixture<Host>;
   let host: Host;
   let keyboard: boolean;
+  let restoreFocus: () => void;
 
   beforeEach(() => {
     keyboard = true;
     FakeObserver.all = [];
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    // jsdom can't know which input came last.
-    const matches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
-      return selector === ':focus-visible' ? keyboard : matches.call(this, selector);
-    });
+    restoreFocus = fakeFocusVisible(() => keyboard);
   });
   afterEach(() => {
     f?.nativeElement.remove();
+    restoreFocus();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -292,6 +267,29 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     expect(count()).toBe(120);
     expect(document.activeElement).toBe(more());
     expect([quiet(), FakeObserver.live.length]).toEqual([true, 1]);
+  });
+
+  it('SEARCH-083 (e) / AC 39: a mouse press on the button for the last batch lists every card; the button is gone and focus is on the first new card, with nothing scrolled', () => {
+    render();
+    near();
+    expect(count()).toBe(120);
+    const scrolled = vi.fn();
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView'); // jsdom has none
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrolled, configurable: true, writable: true });
+    try {
+      keyboard = false;
+      focus(more()!);
+      const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+      press(1);
+      expect(count()).toBe(150);
+      expect(more()).toBeNull();
+      expect(document.activeElement).toBe(card(120));
+      expect(focused.mock.calls).toEqual([[{ preventScroll: true }]]);
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 
   it('SEARCH-083 (e) / AC 39: with no IntersectionObserver the button can always be seen and each press adds 60', () => {

@@ -6,6 +6,7 @@
  * 2. A hides the first; after Refresh B sees only the second, and A's picker says why.
  * 3. A removes both; B sees the Legends of A's decks again.
  * 4. The menu and the picker at 1440 and 390.
+ * 5. The picker with the keyboard past the 60th tile (SPEC-014 SEARCH-083 (e), H-2060).
  *
  * Run with `npm run e2e:emulators` (playwright.emulators.config.ts); see brain/05-Services/Browser Tests.md.
  */
@@ -321,5 +322,37 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
     await expect(a.locator('app-confirm-dialog')).toHaveCount(0);
     await expect(pageMore(a)).toBeFocused();
     expect(await savedPicks(uidA)).toEqual([]);
+  });
+}
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`5. FRND-079, SEARCH-083 (e) / SPEC-014 AC 39 at ${size.width}: the arrows stop at the last tile listed, Tab reaches Show more cards, and Enter there adds 60 with focus on the 61st tile`, async () => {
+    await a.setViewportSize(size);
+    await openFriends(a);
+    await openPicker(a);
+    const tiles = picker(a).locator('app-collection-tile');
+    const box = (n: number) => tiles.nth(n).getByRole('checkbox');
+    const more = picker(a).getByRole('button', { name: 'Show more cards', exact: true });
+    await expect(tiles).toHaveCount(60);
+    await picker(a).locator('app-card-search button').last().focus();
+    await a.keyboard.press('Tab'); // from here on the browser counts focus as the keyboard's
+    await box(59).evaluate((b: HTMLElement) => b.focus());
+    await a.waitForTimeout(600); // time for cards to be added, if they were
+    for (const key of ['ArrowRight', 'ArrowDown']) {
+      await a.keyboard.press(key);
+      await expect(box(59), key).toBeFocused();
+    }
+    await expect(tiles).toHaveCount(60);
+    await a.keyboard.press('Tab');
+    await expect(more).toBeFocused();
+    await expect(more).toHaveCSS('opacity', '1');
+    await a.keyboard.press('Enter');
+    await expect(tiles).toHaveCount(120);
+    await expect(box(60)).toBeFocused();
+    await a.waitForTimeout(600);
+    await expect(tiles).toHaveCount(120);
+
+    await picker(a).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(picker(a)).toHaveCount(0);
   });
 }

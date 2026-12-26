@@ -141,14 +141,41 @@ async function cardInView(list: List, button: string): Promise<number> {
   return at;
 }
 
+/**
+ * From now on: every text that comes up in a live region, and every request that isn't for a picture. Left out: the app's
+ * notices and Firebase's own code, since blocked Firebase brings "Couldn't sync." at a moment of its own.
+ */
+async function watch(page: Page): Promise<{ said: () => Promise<string[]>; asked: string[] }> {
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (r.resourceType() !== 'image' && !/firebase/i.test(r.url())) asked.push(`${r.resourceType()} ${r.url()}`);
+  });
+  await page.evaluate(() => {
+    const live = '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], output';
+    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+    new MutationObserver((changes) => {
+      for (const { target, addedNodes } of changes) {
+        const at = target instanceof Element ? target : target.parentElement;
+        const inside = [...addedNodes].filter((n) => n instanceof Element).flatMap((n) => [n, ...n.querySelectorAll('*')]).filter((n) => n.matches(live));
+        for (const region of [at?.closest(live), ...inside]) {
+          const text = region?.textContent?.trim();
+          if (text && !region?.closest('mat-snack-bar-container')) said.push(text);
+        }
+      }
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+  });
+  return { said: () => page.evaluate(() => (window as unknown as { said: string[] }).said), asked };
+}
+
 for (const size of SIZES) {
   for (const place of PLACES) {
     test.describe(`${place.name} (${size.label})`, () => {
-      test('SEARCH-083 (b), (d), (f) / AC 37: scrolling alone reaches every card; nothing in view moves, a jump to the end doesn\'t load everything, the count line stays', async ({ page }) => {
+      test('SEARCH-083 (b), (d), (f) / AC 37: scrolling alone reaches every card; nothing in view moves, a jump to the end doesn\'t load everything, the count line stays, nothing is announced and only pictures are asked for', async ({ page }) => {
         const list = await start(page, size, place);
         const said = await list.count.textContent();
         const total = Number(/[\d,]+/.exec(said ?? '')![0].replace(/,/g, ''));
         expect(total).toBeGreaterThan(120);
+        const seen = await watch(page);
         for (let shown = 60, round = 0; shown < total; round++) {
           expect(round).toBeLessThan(60);
           await expect(list.more).toHaveCSS('opacity', '0');
@@ -168,6 +195,8 @@ for (const size of SIZES) {
         await expect(list.items).toHaveCount(total);
         await expect(list.more).toHaveCount(0);
         await expect(list.count).toHaveText(said!);
+        expect(await seen.said(), 'announced').toEqual([]);
+        expect(seen.asked, 'asked for, besides pictures').toEqual([]);
       });
 
       test('SEARCH-083 (c) / AC 38: a new search starts at the first 60, from the list\'s top, with focus still in the search box', async ({ page }) => {

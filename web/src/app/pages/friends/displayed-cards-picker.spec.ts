@@ -19,6 +19,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { FakeTradesRemote, withTrades } from '../../core/trades/testing/fake-trades';
 import { AppDialog } from '../../shared/app-dialog';
 import { resetDialogHistory } from '../../shared/dialog-history';
+import { FakeObserver, fakeFocusVisible } from '../../shared/endless-list/testing/fake-near-end';
 import type { ProfileCard } from '../../shared/friends/profile-cards';
 import { catalogOf, fixtureCard, ownAll, type FixtureCard } from '../../shared/search/search-fixtures';
 import { RemoteError } from '../../shared/sync/sync-types';
@@ -79,6 +80,7 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
   let fixture: ComponentFixture<FriendsGate>;
   let notices: string[];
   let catalog: CollectionCatalogView | null;
+  let restoreFocus: () => void;
 
   beforeEach(() => {
     resetDialogHistory();
@@ -87,12 +89,15 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     stores = createBrowserStores(backend, { now: () => 0, changed: () => undefined, readOnly: () => false });
     notices = [];
     catalog = CATALOG;
+    restoreFocus = () => undefined;
   });
   afterEach(async () => {
     TestBed.inject(MatDialog).closeAll();
     await flush();
     resetDialogHistory();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    restoreFocus();
+    vi.unstubAllGlobals();
   });
 
   async function flush() {
@@ -225,6 +230,39 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     box.dispatchEvent(new Event('input'));
     await until(() => tileNames().length === 0);
     expect(text(q('app-empty-state'))).toContain('No cards match “zzz”.');
+  });
+
+  it('FRND-079, SEARCH-083 (e) / AC 39 with focus on the last of the 60 tiles listed nothing is added and the arrows stay on it; Enter on Show more cards goes on to the next tile', async () => {
+    const many = Array.from({ length: 70 }, (_, i) => fixtureCard(`Card ${i + 1}`, {}, [{ set: 'OGN', number: String(101 + i) }]));
+    catalog = catalogOf(many);
+    FakeObserver.all = [];
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    restoreFocus = fakeFocusVisible(() => true);
+    await open({ owned: ownAll(many.map((card) => ({ card, copies: [1] }))) });
+    const tiles = () => all('app-collection-tile button.tile');
+    const stops = () => tiles().filter((t) => t.tabIndex === 0);
+    expect(tiles()).toHaveLength(60);
+    const last = tiles()[59];
+    last.focus();
+    FakeObserver.report(true);
+    await flush();
+    expect(tiles()).toHaveLength(60);
+    const key = async (name: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      await flush();
+    };
+    for (const name of ['ArrowRight', 'ArrowDown']) {
+      await key(name);
+      expect(document.activeElement, name).toBe(last);
+      expect(stops(), name).toEqual([last]);
+    }
+    await key('ArrowLeft'); // the arrows do work here
+    expect(document.activeElement).toBe(tiles()[58]);
+
+    await press(q('.more')!);
+    expect(tiles()).toHaveLength(70);
+    expect(document.activeElement).toBe(tiles()[60]);
+    expect(stops()).toEqual([tiles()[60]]);
   });
 
   it('FRND-080 (a), (c), FRND-081 (b), FRND-083 / AC 44 Gust, then Ion Arc: places 1 and 2; Save writes both in order, closes and says "Cards saved."', async () => {
