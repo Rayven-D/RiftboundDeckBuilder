@@ -43,16 +43,22 @@ async function open(page: Page, size: { width: number; height: number }, o: Opti
   return asked;
 }
 
-/** To the end of the page and back to the top, one screen at a time. */
-async function scrollThrough(page: Page): Promise<void> {
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+/**
+ * To the end of the page and back to the top, one screen at a time. The page's height is read again at every step: right
+ * after a change of the text size it was once read at half its length, and the last panels never came near the screen.
+ * Gives the height at the end.
+ */
+async function scrollThrough(page: Page): Promise<number> {
   const step = page.viewportSize()!.height;
-  for (let y = 0; y <= height; y += step) {
+  let height = 0;
+  for (let y = 0; y === 0 || y < height; y += step) {
     await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
     await page.waitForTimeout(120);
+    height = await page.evaluate(() => document.documentElement.scrollHeight);
   }
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  return height;
 }
 
 /** Places of card pictures: how many show a picture that is there, and how many their placeholder. */
@@ -511,7 +517,9 @@ for (const width of [390, 360, 320]) {
       await open(page, { width, height: 844 }, pictures ? {} : { answer: (route) => route.abort() });
       await expect(page.locator('app-home-page figure.panel')).toHaveCount(7);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-      await scrollThrough(page);
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      const height = await scrollThrough(page);
+      console.log(`H-1943 ${width} ${pictures ? 'pictures' : 'no pictures'}: page ${height} px`);
       if (pictures) await expect.poll(async () => (await places(page)).placeholders).toBe(0);
       await shot(page, `home-${width}-200${pictures ? '' : '-no-pictures'}`);
       expect.soft(await textFaults(page), `${width} px, ${pictures ? 'pictures' : 'no pictures'}`).toEqual([]);
