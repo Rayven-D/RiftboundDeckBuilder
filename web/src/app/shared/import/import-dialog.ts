@@ -703,7 +703,7 @@ export class ImportDialog {
     const counts = new Map<string, number>();
     for (const e of this.result().entries) {
       // "Runes", as the review's counts say; "Rune Pool" is only the label a list is read by.
-      const label = e.section === 'runes' ? ZONE_LABEL.runes : e.section ? SECTION_LABELS[e.section] : 'No section';
+      const label = e.section === 'runes' && !ZONE_LABEL.runes ? ZONE_LABEL.runes : e.section ? SECTION_LABELS[e.section] : 'No section';
       counts.set(label, (counts.get(label) ?? 0) + e.quantity);
     }
     return [...counts].map(([label, count]) => ({ label, count }));

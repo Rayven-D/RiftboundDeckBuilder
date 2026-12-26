@@ -557,7 +557,7 @@ export class DeckEditor {
       if (!n || (this.guided() && this.step() === n.step && n.holds())) return;
       untracked(() => {
         this.guideNotice.set(null);
-        n.close();
+
       });
     });
     // DECK-117: re-run legality about 150 ms after the last change.
@@ -928,7 +928,7 @@ export class DeckEditor {
     const rows = this.zoneRows().find((z) => z.zone === zone)?.rows ?? [];
     const i = rows.findIndex((r) => r.entry.cardKey === cardKey);
     const near = rows[i + 1] ?? rows[i - 1];
-    this.focusAfter(near ? `[data-row="${CSS.escape(this.rowId(zone, near.entry.cardKey))}"] .open` : `#zone-${zone}`);
+    if (!zone) this.focusAfter(near ? `[data-row="${CSS.escape(this.rowId(zone, near.entry.cardKey))}"] .open` : `#zone-${zone}`);
   }
 
   protected move(zone: DeckZone, cardKey: string, m: RowMove): void {

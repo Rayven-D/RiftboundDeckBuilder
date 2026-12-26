@@ -66,11 +66,11 @@
   }
 
   &:has(.name-field):has(.unsaved) {
-    min-height: calc(1.25 * var(--font-size-lg) + 1.2 * var(--font-size-xs));
+    
   }
 
   .name-field {
-    flex: 1 1 6rem;
+    flex: 0 0 100%;
     min-width: 0;
     height: max(40px, calc(1.25 * var(--font-size-lg)));
   }

@@ -725,7 +725,7 @@ export function reviewDeck(p: PreparedDeck, s: DeckReviewState, today: Date): De
       copies(same, 'main', 'sideboard') >= (rules?.copyLimit ?? Infinity);
     const from =
       same.find((x) => fromMain.includes(x)) ??
-      (full ? same.find((x) => x.zone === 'main' && x.line.section !== null) : undefined);
+      (full && !rules ? same.find((x) => x.zone === 'main' && x.line.section !== null) : undefined);
     if (from) from.movedToChampion = 1;
   }
 

@@ -28,7 +28,6 @@ export async function confirmDiscard(dialog: MatDialog, closeOnNavigation = true
       danger: true,
     },
     closeOnNavigation,
-    restoreFocus,
   );
   return r === true;
 }

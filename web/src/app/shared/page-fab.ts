@@ -327,7 +327,7 @@ export class PageFab {
     const phone = win.matchMedia?.(PHONE_QUERY).matches ?? false;
     if (!phone || y <= 0) {
       this.collapsed.set(false);
-    } else if (this.look() !== null && (this.shifted || this.resized())) {
+    } else if (this.look() !== null && this.shifted) {
       // DECK-173 (e): only the user's own scrolling folds Next; the reference point follows the page.
     } else if (y > this.lastY + SCROLL_SLOP) {
       this.collapsed.set(true);

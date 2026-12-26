@@ -606,7 +606,7 @@ export class DeckReview {
   /** The zone names of the rest of the app, "Chosen Champion" (H-453) and "Runes" (display only; the parser's section
    * labels stay "Champion" and "Rune Pool"). */
   protected label(z: DeckZone): string {
-    return ZONE_LABEL[z];
+    return z === 'runes' ? 'Rune Pool' : ZONE_LABEL[z];
   }
 
   protected lineNo(id: number): number {
