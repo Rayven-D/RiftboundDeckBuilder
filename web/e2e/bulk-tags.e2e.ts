@@ -246,6 +246,7 @@ test('COLL-027 AC 84 (H-1144) 390: Tags… is a 44 px icon button in the one row
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeFocused();
   await dialog.getByRole('combobox', { name: 'Tag' }).fill('trade bait');
+  await pressPauseOver(page); // the option may lie where Tags… was pressed; fill() sends no key press
   await dialog.getByRole('option', { name: 'Create “trade bait”' }).click();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   // A bottom sheet: full width, flush with the bottom of the viewport.
