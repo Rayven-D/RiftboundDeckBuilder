@@ -27,8 +27,8 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-014 | [[Card Search and Filters]] | 0.16.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.17 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
 | SPEC-016 | [[Wishlist]] | 0.3.12 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
-| SPEC-017 | [[Home Page]] | 0.3.0 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
-| SPEC-018 | [[Friends and Visibility]] | 0.13.0 | draft | [[Firestore Data Shape]] |
+| SPEC-017 | [[Home Page]] | 0.3.1 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
+| SPEC-018 | [[Friends and Visibility]] | 0.13.1 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.34 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
 | SPEC-020 | [[Camera Card Scan]] | 0.12.2 | draft | [[Adding Cards Options]] (option 3), [[Adding Cards Sources]] (facts 1.6 to 1.8, 2.1, 2.2, 6.1, 6.4); the spike `spikes/card-scan/` (reference behaviour) |
 | SPEC-021 | [[TCGplayer Prices]] | 0.4.4 | draft | [[TCGplayer Card Prices 2026-12-14]] |
