@@ -1,26 +1,46 @@
-name: Web lint and unit tests
+# Template for a test round on GitHub (used by github-tests.js). It starts nothing from here: only a filled-in copy that is
+# pushed to a ci/ branch runs. Fill in a copy outside the repo:
+#   1. NAME: the name of the test copy, the same one you give to `push`.
+#   2. Every FILL-IN: the test files. One row is one machine; put short files together in one row.
+#   3. Delete the jobs the round doesn't need.
+# Then: node github-tests.js push <commit> <NAME> --workflow <copy> --add <this folder>/setup-browser.sh --add <this folder>/trace-text.mjs
+name: Branch checks
 
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/, shared/ or data/ (bundled with the app).
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**', 'data/**']
+  push:
+    branches: ['ci/wish-files']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  browser:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'wishlist-add-dialog-h1049', files: 'e2e/wishlist-add-dialog-h1049.e2e.ts', extra: '' }
+          - { name: 'wishlist', files: 'e2e/wishlist.e2e.ts', extra: '' }
+          - { name: 'wishlist-overlay', files: 'e2e/wishlist-overlay.e2e.ts', extra: '' }
+          - { name: 'card-sheet', files: 'e2e/card-sheet.e2e.ts', extra: '' }
+          - { name: 'card-details-h1471', files: 'e2e/card-details-h1471.e2e.ts', extra: '' }
+          - { name: 'add-cards-h1191', files: 'e2e/add-cards-h1191.e2e.ts', extra: '' }
+          - { name: 'notice-dialog', files: 'e2e/notice-dialog.e2e.ts', extra: '' }
+          - { name: 'filters-sheet-back-h1825', files: 'e2e/filters-sheet-back-h1825.e2e.ts', extra: '' }
+          - { name: 'refused-back-h1970', files: 'e2e/refused-back-h1970.e2e.ts', extra: '' }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +48,55 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
-        if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test ${{ matrix.files }} ${{ matrix.extra }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+
+
+  emulators:
+    name: emu ${{ matrix.file }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: friends-two-user }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      # Pinned as in functions-ci.yml: newer firebase-tools need a newer Java.
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npm run build --prefix ../functions
+      - name: No card picture is loaded from Riot's server
+        run: |
+          echo "0.0.0.0 map.rgpub.io" | sudo tee -a /etc/hosts
+          ! curl -sS -m 10 -o /dev/null https://map.rgpub.io/
+      - run: firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts ${{ matrix.file }}"
+        env:
+          CI: ''
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
