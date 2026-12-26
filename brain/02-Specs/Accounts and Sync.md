@@ -1,10 +1,10 @@
 ---
 tags: [spec, accounts, sync, firestore]
 id: SPEC-010
-version: 0.49.0
+version: 0.49.1
 status: review
 depends_on: [SPEC-003, SPEC-004, SPEC-005, SPEC-006, SPEC-007, SPEC-008, SPEC-009, SPEC-015, SPEC-016, SPEC-017, SPEC-018, SPEC-019, SPEC-021]
-pins: "SPEC-003 0.44, SPEC-004 0.9.2, SPEC-005 0.52, SPEC-006 0.42, SPEC-007 0.56, SPEC-015 0.13, SPEC-016 0.3.6, SPEC-017 0.2.5, SPEC-018 0.5.0, SPEC-019 0.1.28, SPEC-021 0.4.1"
+pins: "SPEC-003 0.44, SPEC-004 0.9.2, SPEC-005 0.53, SPEC-006 0.43, SPEC-007 0.58.1, SPEC-015 0.14, SPEC-016 0.3.7, SPEC-017 0.2.5, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-021 0.4.2"
 research: ["[[Firestore Data Shape]]", "[[Card Data & Images]]", "[[Privacy Notice Requirements]]"]
 decisions: ["[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0001 Tech Stack]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0012 Cloud Functions and Friends]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]
 board: H-061, H-074, H-080, H-134, H-103, H-105, H-107, H-109, H-111, H-112, H-117, H-118, H-119, H-121, H-083, H-146, H-171, H-172, H-152, H-174, H-179, H-183, H-181, H-182, H-200, H-206, H-208, H-209, H-212, H-220, H-244, H-248, H-249, H-664, H-666, H-667, H-671, H-674, H-679, H-680, H-214, H-136, H-137, H-130, H-131, H-128, H-129, H-190, H-211, H-678, H-703, H-714, H-719, H-746, H-769, H-770, H-785, H-829, H-886, H-887, H-845, H-823, H-935, H-971, H-972, H-1141, H-1167, H-1180, H-1176, H-1177, H-1182, H-1186, H-1187, H-1188, H-1192, H-1202, H-1211, H-1281, H-1310, H-1311, H-1314, H-1317, H-1318, H-1319, H-1420, H-1325, H-1326, H-1327, H-1510, H-1519, H-1520, H-1521, H-1506, H-1507, H-1554, H-1555, H-1556, H-1558, H-1559, H-1893, H-1892, H-1901, H-1829
@@ -2026,6 +2026,7 @@ to the deck dialog opened by `/decks?import=1` after sign-in; built default: acc
 46. **For RJ (v0.46, H-1893; SYNC-191; *default, proposed*).** When the tabs don't fit, the Friends tab and its red count can be out of view until the row is scrolled. **Default: accept it**, with the soft edge or cut-off tab as the only hint; the other choice is a dot on that edge while something waits.
 
 ## Changelog
+- 0.49.1 (H-1908, 2026-12-25; text only, no behaviour change): SYNC-162 (b) names **Open**, no longer "View deck", which no notice has.
 - 0.49.0 (H-1829, 2026-12-25; behaviour change; *default, proposed*, no RJ words): SYNC-091 and SYNC-141 (d) clear the kept draft of a new deck in session storage like the scan list ([[Deck Import]] DECK-166); SYNC-103 item 12 names it, with [[Privacy Notice Draft]] 0.14, approved by RJ 2026-12-25 (relayed by the orchestrator, verbatim: "yes that works"). New SYNC-161 (j): notices on the guided New deck open over the top bar on every width. No sync, rules or stored-data change. Pins SPEC-005 0.52, SPEC-006 0.42. Builder: with SPEC-006 0.42.
 - 0.48.0 (H-1901, 2026-12-25; behaviour change, phones only; RJ, relayed, verbatim in RJ's words): SYNC-162 (c) says the visible notice follows the finger, leaves from where it is or springs back, and a drag presses no button; new ACs 146 to 149. [[Brief H-972 Notice Swipe]] already agrees and is unchanged. Builder: H-1901.
 - 0.47 (H-1892, 2026-12-25; behaviour change; *default, proposed*; the privacy lines approved by RJ 2026-12-25; each deploy still needs RJ's OK): new SYNC-192 (the picked cards document `users/{uid}/profile/cards`: path, rules, caps, deletion, deploy order); SYNC-100, SYNC-111, SYNC-113, SYNC-173; SYNC-174 (f) three privacy notice changes, dates and notice version untouched; ACs 144, 145. Pin SPEC-018 0.5.0. Builder: H-1892.

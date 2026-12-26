@@ -9,6 +9,7 @@ export function factsCard(over: Partial<Omit<CardFactsInput, 'stats'>> & { stats
     domains: over.domains === undefined ? ['body'] : over.domains,
     stats: { energy: null, might: null, cost: null, power: null, ...over.stats },
     text: over.text ?? '',
+    effect: over.effect ?? null,
   };
 }
 

@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-020
-version: 0.10.0
+version: 0.10.1
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-021]
-pins: "SPEC-001 0.12.0, SPEC-003 0.44, SPEC-007 0.56, SPEC-010 0.49.0, SPEC-014 0.9.3, SPEC-015 0.13, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.2, SPEC-003 0.44, SPEC-007 0.58.1, SPEC-010 0.49.1, SPEC-014 0.10.1, SPEC-015 0.14, SPEC-021 0.4.2"
 research: ["[[Adding Cards Options]] (option 3, H-1102 box)", "[[Adding Cards Sources]] (facts 1.6, 1.7, 1.8, 2.1, 2.2, 6.1, 6.4)", "[[Scan Heat Investigation 2026-12-14]] (unverified; code facts and desktop measurements, phone figures are estimates)"]
 decisions: ["[[ADR-0014 On-Device Card Scanning]] (accepted, RJ 2026-12-11)", "[[ADR-0017 Stand-in Printings and Scan Matching]] (accepted, RJ 2026-12-24)"]
 board: H-1102, H-1229, H-1421, H-1560, H-1565, H-1568, H-1569, H-1570, H-1552, H-1575, H-1600, H-1601, H-1602, H-1604, H-1605, H-1609, H-1610, H-1623, H-1576, H-1607, H-1577, H-1566, H-1567, H-1715, H-1720, H-1640, H-1780, H-1761, H-1762, H-1765, H-1777, H-1900
@@ -794,6 +794,7 @@ All are for RJ and *default, proposed* unless stated.
 53. **The star (v0.10.0, SCAN-182 to SCAN-185; RJ answered the two main questions, Q78 and Q79; these are *default, proposed*).** (a) The closer look also runs for a number above the set's size with no known signed twin, so such a plain card can wait up to the limit (alternative: only with a known twin). (b) The limit is 1.5 s. (c) A star read only as a bullet counts only when clearly seen. (d) What "clearly seen" means. (e) The reason line's wording. (f) Any movement during a look adds the plain print, also when the card is a signed one. (g) **Measured in part** (section V): AC 231's count over all 45 prints is done; not measured are glare, a dark room, a real phone (also a signed card on RJ's), Safari on an iPhone, and physical or foil cards.
 
 ## Changelog
+- 0.10.1 (H-1908, 2026-12-25; text only, no behaviour change): Open question 52 (b) follows the corrected number of the signed Jarvan IV.
 - 0.10.0 (H-1900, 2026-12-25; behaviour change; RJ Q77 to Q79, relayed, verbatim in RJ's words; Q13 partly replaced): section V, SCAN-182 (every form of the star is kept), SCAN-183 (closer look before the plain print, none found adds it), SCAN-184 (a clearly seen star with no card asks), SCAN-185 (never another number's `*`); SCAN-021, SCAN-025, SCAN-052 (g), SCAN-100, SCAN-101, SCAN-178 and ACs 31, 201 amended; ACs 219 to 232; Open question 19 closed, 53. Built in board run 5. Pins SPEC-001 0.12.0, SPEC-010 0.48.0. Then H-1906 (text follows the build): SCAN-183 (g), AC 229 and Open question 53 (f) say any movement ends a look; section V and 53 (g) say what was measured.
 - 0.9.2 (H-1843, 2026-12-25; behaviour change; RJ, words in [[My Collection]] 0.56): SCAN-123 (b): the count badge is the slanted green tag; narrower sides here are *default, proposed*.
 - 0.9.1 (2026-12-25; text only, no behaviour change; RJ's answers, chat, relayed, verbatim in section U): SCAN-173 (a) (promo box for that exact printing) and SCAN-180 (b) (a kept stand-in row is still added) marked as RJ's; Open question 52 (d) and (f) answered in those parts, (k) stays open with RJ's wish to find the `*` (board run 5). No builder change.

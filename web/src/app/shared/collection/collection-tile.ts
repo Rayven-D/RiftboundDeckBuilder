@@ -185,6 +185,14 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
       font: inherit;
       cursor: pointer;
     }
+    /* H-1898: raised 2 px, the tile keeps the rows it left; on the button, so a press there opens the card. */
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      .box:hover:not(:active) > .tile::after {
+        content: '';
+        position: absolute;
+        inset: 100% 0 -2px;
+      }
+    }
     .tile--stand-in:focus-visible {
       outline-offset: 4px;
     }

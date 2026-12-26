@@ -507,7 +507,7 @@ export class CollectionPage {
   protected readonly places = computed(() => (this.loaded()?.folders ? this.loaded()!.places : null));
   protected readonly railRows = computed(() => {
     const v = this.view();
-    const rows = v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders) : [];
+    const rows = v ? railRows(v.totals.copies, this.places(), this.folders(), this.hidden().folders, v.unresolved) : [];
     const total = this.placeTotalOf();
     if (!this.isDesktop()) return rows; // COLL-138 (b): below 64rem only the place header shows a total
     if (!total) return this.prices.pending() ? rows.map((r) => ({ ...r, total: '' })) : rows;

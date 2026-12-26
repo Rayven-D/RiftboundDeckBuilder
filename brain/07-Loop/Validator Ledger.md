@@ -974,3 +974,19 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 2 | a11y, traceability, docs, spec-drift | L-001, L-003, L-011, L-037 |
 | 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 3 | docs | L-001, L-003, L-011, L-014, L-035 |
 | 2026-12-25 | H-1829 | builder | opus, by opus | PASS | try 4 | — | L-001, L-002, L-003, L-014, L-037 |
+| 2026-12-25 | H-1770 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1850 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1899 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1851 | builder | opus, by opus | FAIL | try 1 | spec-drift | L-001 |
+| 2026-12-25 | H-1851 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1465 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-25 | H-1465 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1492 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1842 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1898 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | FAIL | try 4 | traceability | L-037 |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | PASS | try 5 | — | L-037 |

@@ -244,7 +244,7 @@ export class FriendCollection {
   protected readonly total = computed(() => this.model()?.view.tiles.length ?? 0);
   protected readonly rows = computed(() => {
     const m = this.model();
-    return m ? railRows(m.view.totals.copies, m.places, this.stores().folders.folders) : [];
+    return m ? railRows(m.view.totals.copies, m.places, this.stores().folders.folders, undefined, m.view.unresolved) : [];
   });
   protected readonly placeLabel = computed(() => placeName(this.place(), this.stores().folders.folders));
   protected readonly placeIcon = computed(() => placeIcon(this.place(), this.stores().folders.folders));

@@ -281,6 +281,10 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
       width: 100%;
       min-width: 0;
     }
+    /* H-1221: room for a name like "Generated Binder" at 390 px. */
+    @media (max-width: 40rem) {
+      .opt-row { gap: var(--space-2); }
+    }
     .opt-name {
       min-width: 0;
       overflow: hidden;
