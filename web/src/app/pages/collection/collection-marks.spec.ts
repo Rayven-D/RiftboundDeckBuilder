@@ -503,8 +503,7 @@ describe('CollectionPage: changing marks (H-1765, COLL-144)', () => {
     const box = t.q<HTMLInputElement>(`.${mark}-box`)!;
     box.value = '2';
     box.dispatchEvent(new Event('input'));
-    t.q('a.deck-link')!.click();
-    box.dispatchEvent(new FocusEvent('blur')); // the box leaves with the dialog: nothing is saved twice
+    t.q('a.deck-link')!.click(); // no blur follows: the browser that doesn't blur the box on the press
     await t.settle();
     expect(t.q(`.${mark}-box`)).toBeNull();
     expect(go).toHaveBeenCalledTimes(1);
