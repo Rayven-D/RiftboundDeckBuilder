@@ -457,7 +457,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
         const h = await setup(url, { ...data(), binder, tags });
-        expect(countLine(h)).toBe(before);
+        expect(countLine(h)).toContain(before); // a folder's line goes on with "Used for decks"
         el(h).querySelector<HTMLButtonElement>('app-card-search .filters-button')!.click();
         await settle(h);
         option('domain', 'Fury').click();
@@ -465,7 +465,7 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
         expect(showButton().textContent?.trim()).toBe(show);
         showButton().click();
         await settle(h, 400);
-        expect(countLine(h)).toBe(after);
+        expect(countLine(h)).toContain(after);
       }
     });
 
