@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.4.2
+version: 0.4.3
 status: draft
 depends_on: [SPEC-010]
 pins: "SPEC-010 0.54.0"
@@ -179,7 +179,7 @@ Give players one short, readable list of what changed in each release. It is als
 | ID | Level | Requirement | Source |
 |---|---|---|---|
 | LOG-070 | MUST | **Semantics.** One `<h1>` (`What's new`); each entry title is an `<h2>`; the entries are a list (`<ol>` or `<ul>`, newest first) and each entry's bullets are a nested `<ul>`; features add the `<h3>` headings and lists of LOG-028 (H-1980); dates in `<time datetime="YYYY-MM-DD">`; the version stays in the data file but is not shown on the page (v0.2.0, H-1420: the meta line is the date only). Heading order has no gaps. Normal landmarks (`main`, with the skip link target). | this spec |
-| LOG-071 | MUST | **Responsive.** One column, readable line length (about 65 characters at desktop width, centred in the content width like `/privacy`; as built, a `65ch` centred column, and H-180 builds `/privacy` with the same column so the two text pages line up, per [[Critique H-202 Changelog]] #4), no horizontal scroll at 320 px width; text wraps, nothing is cut off; the footer links wrap onto a second line if needed; each footer and menu link is at least 44 px tall to tap, and so is each feature row (LOG-027). Colours and focus ring follow the app theme (light and dark). | SYNC-158 (44 px), design rules |
+| LOG-071 | MUST | **Responsive.** One column: the text column of What's new and of `/privacy` is left-aligned in the content width, at most 44rem wide, in line with the other pages (0.4.3, H-2157; *default, proposed*). No horizontal scroll at 320 px width; text wraps, nothing is cut off; the footer links wrap onto a second line if needed; each footer and menu link is at least 44 px tall to tap, and so is each feature row (LOG-027). Colours and focus ring follow the app theme (light and dark). | SYNC-158 (44 px), design rules |
 | LOG-072 | SHOULD | Entries are visually separated by space and a thin rule, with the title larger than the meta line; no images, icons or animation beyond the app's route transition, except (H-1980; *default, proposed*, Open question 26) a feature row's chevron and its open and close motion (LOG-027). **v0.2.0 (H-1420; *default, proposed* (operator, H-1420), Open question 7): at 390 wide the thin rule between the page header and the first entry shows too; this applies to the changelog page only.** | this spec; v0.2.0: *default, proposed* (operator, H-1420): the fix of the sweep's Home finding 8, which left app-wide or page-only open ("check before fixing"); RJ's "Bugs + all copy as proposed" (chat, 2026-12-13) approves fixing the bug, not this choice |
 
 ### G. Release rule and confirmation
@@ -414,6 +414,7 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
     - (j) Tests (LOG-094, ACs 25 to 37).
 
 ## Changelog
+- 0.4.3 (H-2157, 2026-12-26; text only, describes the build; *default, proposed*): LOG-071, What's new and `/privacy` have a left-aligned text column 44rem wide, not a centred 65ch one.
 - 0.4.2 (2026-12-26; entry text only): entry `0.0.10`, `A new look for Friends` gets a third line, `On phones, Friends now has its own tab at the bottom.` (RJ, relayed: "yes"). LOG-061, the JSON block, RJ's words. `date` stays `null`.
 - 0.4.1 (H-2071, 2026-12-26; entry text only): entry `0.0.10` has eight features: new `A new Home page` in second place, and a third line each under `A smarter scanner` and `More in your Collection` (RJ, relayed: "Answer: a"; the new short line and the place are *default, proposed*). LOG-061, the JSON block, LOG-062, AC 33, RJ's words, Open question 26. `date` stays `null`. Builder: H-2071.
 - 0.4.0 (H-1980, 2026-12-25; new feature, so a minor bump): entries may have **features** (tap for more), and the What's new dialog shows the lead line `So much has changed.` under its title `What's new`, with a lone entry's title as subtext. New LOG-026 to LOG-029, LOG-032, LOG-061 to LOG-063 (entry `0.0.10`) and LOG-095; changed LOG-020, LOG-022, LOG-024, LOG-031, LOG-041, LOG-042, LOG-070, LOG-071, LOG-072, LOG-086, LOG-087, LOG-092, LOG-094, the data contract, Definitions, ACs 10 and 14; new ACs 25 to 37; new section RJ's words; Open question 14 closed, 26 new. Summary cut to current rules; its note on the unapplied sweep rewrites is now under Out of scope. Builder: H-1980. **Amended in place the same day** (RJ's words section): the bullets of an entry with features are the lines of a last row, `Other small things`, and the hidden heading before them is removed; the dialog keeps its title `What's new`, and the new line is a lead line under it (Definitions, LOG-020, LOG-026 to LOG-029, LOG-061, LOG-086, LOG-091, LOG-092, LOG-095, ACs 14, 26 to 30 and 32 to 37, Open questions 14 and 26).

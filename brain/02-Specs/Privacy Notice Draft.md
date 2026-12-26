@@ -1,7 +1,7 @@
 ---
 tags: [spec, privacy, draft, review]
 id: SPEC-010-NOTICE
-version: 0.15
+version: 0.15.1
 status: approved   # 0.15 (release 0.0.10, the extra cards list beside the price list) approved by RJ 2026-12-26 (relayed, verbatim: "yes use it"); 0.14 (H-1829, new-deck draft paragraph) approved by RJ 2026-12-25 (relayed by the orchestrator, verbatim: "yes that works"); 0.13 (H-1892, the picked cards) approved by RJ 2026-12-25 ("yes", relayed); 0.12 (H-1622, the price lines): RJ decided the notice mentions the setting (2026-12-22, "yes mention it in the privacy notice") and approved the exact lines 2026-12-22 (relayed, verbatim: "As written. I'll approve it soon after the fix is in"); 0.10 (H-1310, password lines) approved by RJ 2026-12-13 (release questions: "Approve"); 0.9 (H-1102, the chosen camera sentence) approved by RJ 2026-12-11 ("yep that works"); 0.8 (H-1102, camera) approved by RJ 2026-12-11 ("Approve (Recommended)"); 0.7 (H-1180, image host and Riot's General Policies line) approved by RJ 2026-12-10 ("Ok I approve all"); 0.6 / 0.6.1 (H-829, H-887, friends and trades) approved by RJ 2026-12-06; RJ approved 0.4 on 2026-11-25 (H-182, in chat: "yes, mark the privacy notice approved"), 0.5 changed one line on his word (H-725)
 spec: "[[Accounts and Sync]] SYNC-101, SYNC-103, SYNC-104 (v0.17.2), SYNC-174 (v0.32.1)"
 research: ["[[Privacy Notice Requirements]]", "[[Card Data & Images]]"]
@@ -16,6 +16,7 @@ as_of: 2026-12-04
 > (H-182):** correct anything untrue, check each **Confirm** line, then record the approval below.
 
 ## Changelog
+- **0.15.1 (2026-12-26, H-2161; spelling only; *default, proposed*):** in "What we store", "labels, colours and settings" reads "labels, colors and settings". Nothing else changes; both dates stay. Builder: the built notice changes to match.
 - **0.15 (2026-12-26, release 0.0.10; approved by RJ 2026-12-26, relayed by the Session Orchestrator, verbatim: "yes use it", asked "Privacy notice: ... New sentence: "Your browser also keeps a copy of a public list of extra cards and, when prices are shown, of the public price list (no personal data in either) in its local storage on this device; both stay when you sign out." A: yes, use it (my pick). B: change it, tell me how." (the gap is as relayed)):** "What your browser keeps" reads "Your browser also keeps a copy of a public list of extra cards and, when prices are shown, of the public price list (no personal data in either) in its local storage on this device; both stay when you sign out." It takes the place of 0.12's sentence about the price list: that is the spec-writer side's reading, because the new sentence covers the price list too, not RJ's words. It is now written into the first paragraph of the page text. Nothing else changes; both dates in the notice stay as they are (`/release prep` sets them).
 - **0.14 (2026-12-25, H-1829; text proposed by us, approved by RJ 2026-12-25 (relayed by the orchestrator, verbatim: "yes that works")):** one new paragraph in "What your browser keeps" (in "Proposed 0.8 changes", its own paragraph after the one with the scan list sentence): the unsaved draft of a new deck in session storage ([[Deck Import]] DECK-166; [[Accounts and Sync]] SYNC-103 item 12). Nothing else changes. "Last updated" becomes the release placeholder when the builder adds it; "Effective" stays.
 - **0.13 (2026-12-25, H-1892; approved by RJ 2026-12-25, relayed by the Session Orchestrator, verbatim: "yes", asked "Your Displayed Cards, yes or no: may these three lines go into the privacy notice?" with the three lines in full; [[Accounts and Sync]] SYNC-174 (f)):** three changes to the page text, nothing else. (1) "What we store" gains, after "what you chose to hide from friends (decks, folders and cards);": "- the cards you pick to show your friends (up to three);" (2) "Who can read it" gains, after "Everything is visible to your friends until you hide it.": "Your friends also see the cards you pick to show, unless you hide them or no longer have them." (3) "Delete everything": "friends, friend requests and username saved in it" becomes "friends, friend requests, the cards you picked to show and username saved in it". In the built notice since H-1892; "Last updated" holds `[set on release: date dev → main ships the next release]` until the release step dates it.
@@ -125,7 +126,7 @@ cards or decks you create an account with your email address. We store:
 - your password, which Google keeps for us only in a scrambled (hashed) form that no one, including us, can read;
 - your username, the display name you choose (it is shown only to you, at the top of the page; you can leave it out);
 - your collection: card identifiers, counts and printing identifiers;
-- your tags: labels, colours and settings;
+- your tags: labels, colors and settings;
 - your decks: names, where each came from, notes and card lists;
 - the times you locked decks, timestamps of changes, the version of the app that last wrote your data, and the latest What's new update you've seen.
 
