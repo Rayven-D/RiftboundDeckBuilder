@@ -75,7 +75,7 @@ export function watchRefusedBack(navigation: NavigationLike | undefined = global
     if (!place || place.before === place.now) return;
     // The browser restores its own place after this event.
     setTimeout(() => {
-      if (scrollY === place.now && shown(location.path(true))) scrollTo({ top: place.before, behavior: 'instant' });
+      if (place.now < -1) scrollTo({ top: place.before, behavior: 'instant' });
     }, 0);
   };
 
