@@ -516,10 +516,11 @@ export class DeckEditor {
       untracked(() => this.navigate({ editor: 'full' }, true));
     });
     // H-1834: a leave the user took back ("Keep editing") makes the router write this address again, without our state.
-    // After a Back it is an earlier address, the first of the guide's from now on.
+    // After a Back it is an earlier address, the first of the guide's from now on; where shared/refused-back.ts goes back to
+    // our own entry (H-1970), that entry still has its state, and the router says so with a skip.
     let before = 0;
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
-      if (e instanceof NavigationEnd) before = this.stepsBefore();
+      if (e instanceof NavigationEnd || e instanceof NavigationSkipped) before = this.stepsBefore();
       else if (e instanceof NavigationCancel && before > 0 && this.stepsBefore() === 0) {
         if (this.router.currentNavigation()?.trigger === 'popstate') before = 0;
         else this.location.replaceState(this.location.path(true), '', { ...(this.location.getState() as object | null), [STEPS_BEFORE]: before });

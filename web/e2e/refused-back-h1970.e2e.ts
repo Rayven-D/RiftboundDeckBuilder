@@ -1,0 +1,175 @@
+/**
+ * H-1970 (SPEC-006 DECK-120, DECK-165 (c), AC 90): "Keep editing" after a browser Back or Forward out of the deck editor
+ * leaves the history as it was. Signed in locally (fixtures); every page is opened inside the app, because a Back to
+ * another document never reaches the app's question. REFUSED_BACK_OFF=1 takes the browser's Navigation API away, which
+ * switches shared/refused-back.ts off: the first test must then fail.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { REFUSED, watchErrors } from './console-errors';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
+
+const DECK = new RegExp(`/decks/${OPEN_DECK_ID}$`);
+const EDIT = new RegExp(`/decks/${OPEN_DECK_ID}/edit(\\?.*)?$`);
+const SIZES = [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+];
+
+const question = (page: Page) => page.getByRole('alertdialog');
+const unsaved = (page: Page) => page.locator('.unsaved').filter({ visible: true });
+/** `by` entries in the history, as the browser's Back and Forward (a long press lists more than one). */
+const move = (page: Page, by: number) => page.evaluate((n) => history.go(n), by);
+/** Also waits out the way back to the editor, which the browser does a moment after the answer. */
+async function keepEditing(page: Page, at: RegExp): Promise<void> {
+  await expect(question(page)).toContainText('Discard changes?');
+  await question(page).getByRole('button', { name: 'Keep editing' }).click();
+  await expect(question(page)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(at);
+}
+async function discard(page: Page): Promise<void> {
+  await expect(question(page)).toContainText('Discard changes?');
+  await question(page).getByRole('button', { name: 'Discard changes' }).click();
+  await expect(question(page)).toHaveCount(0);
+}
+
+async function open(page: Page, size: { width: number; height: number }, path: string, seed?: Seed): Promise<void> {
+  await blockFirebase(page.context());
+  if (process.env['REFUSED_BACK_OFF']) await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined, configurable: true }));
+  await page.setViewportSize(size);
+  await seedStorage(page, seed ?? (await buildSeed()));
+  await page.goto(path);
+}
+
+/** From Decks (already on screen) to the deck's page, its full editor, and one card more. */
+async function toEditor(page: Page): Promise<void> {
+  await page.locator(`a.deck-tile[href="/decks/${OPEN_DECK_ID}"]`).click();
+  await expect(page).toHaveURL(DECK);
+  await page.getByRole('button', { name: 'Edit cards' }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(EDIT);
+  await change(page);
+}
+async function change(page: Page): Promise<void> {
+  const add = page.getByRole('button', { name: 'Add cards' }).filter({ visible: true });
+  const phone = page.viewportSize()!.width < 640;
+  if (phone) await add.click();
+  await page.locator('app-editor-result button.add').first().click();
+  if (phone) await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await page.waitForTimeout(300); // the sheet's own history entry is gone
+}
+
+for (const size of SIZES) {
+  test(`DECK-120 / SPEC-006 AC 90 (${size.width}): Back, Keep editing, Back asks again; Discard changes lands on the deck's page, and Back from there on Decks`, async ({ page }) => {
+    const errors = watchErrors(page, REFUSED);
+    await open(page, size, '/decks');
+    await toEditor(page);
+    const length = await page.evaluate(() => history.length);
+    for (let i = 0; i < 2; i++) {
+      await move(page, -1);
+      await keepEditing(page, EDIT);
+      await expect(unsaved(page)).toHaveText('Unsaved');
+    }
+    expect(await page.evaluate(() => history.length)).toBe(length);
+    await move(page, -1);
+    await discard(page);
+    await expect(page).toHaveURL(DECK);
+    await expect(page.getByRole('button', { name: 'Edit cards' }).filter({ visible: true }).first()).toBeVisible();
+    await move(page, -1);
+    await expect(page).toHaveURL(/\/decks$/);
+    await expect(page.locator('app-deck-tile').first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test(`DECK-165 (c) / SPEC-006 AC 90 (${size.width}): New deck, Back out of its first step, Keep editing, then Save: Back shows Decks, never a step`, async ({ page }) => {
+    await open(page, size, '/decks', await buildRealSeed());
+    await page.getByRole('button', { name: 'Add deck' }).filter({ visible: true }).first().click();
+    if (size.width < 640) await page.getByRole('dialog').locator('button.option[data-choice="new"]').click();
+    else await page.getByRole('menuitem', { name: 'New deck' }).click();
+    await expect(page.locator('#guide-heading')).toContainText('Legend');
+    const mine = page.locator('button.mine');
+    if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
+    await page.locator('[data-result="ninetailed fox"] button.card').click();
+    await expect(page).toHaveURL(/\/decks\/new\?step=legend$/);
+    await move(page, -1);
+    await keepEditing(page, /\/decks\/new\?step=legend$/);
+    for (const id of ['champion', 'main', 'review']) {
+      await page.locator(`button[data-step="${id}"]`).click();
+      await expect(page).toHaveURL(new RegExp(`step=${id}$`));
+    }
+    await move(page, -1); // one step back, with no question
+    await expect(page).toHaveURL(/step=main$/);
+    await expect(question(page)).toHaveCount(0);
+    await page.locator('button[data-step="review"]').click();
+    await expect(page).toHaveURL(/step=review$/);
+    await page.locator('app-guide-review .save').click();
+    await expect(page).toHaveURL(/\/decks\/[0-9a-f-]{36}$/);
+    await expect(page.locator('app-guide')).toHaveCount(0);
+    await move(page, -1);
+    await expect(page).toHaveURL(/\/decks$/);
+    await expect(page.locator('app-deck-tile').first()).toBeVisible();
+    await expect(page.locator('app-guide')).toHaveCount(0);
+  });
+}
+
+test('DECK-120 / SPEC-006 AC 90 (1440): a page that writes its search in the address itself (Collection) is still there after Keep editing', async ({ page }) => {
+  await open(page, SIZES[1], '/collection');
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
+  const search = page.locator('app-card-search input[type="search"]').first();
+  const name = await page.locator('[data-entry]').first().getAttribute('aria-label');
+  const word = name!.split(/[ ,]/)[0];
+  await search.fill(word);
+  await expect(page).toHaveURL(/\/collection\?q=/);
+  const address = page.url();
+  await page.locator('a[href="/decks"]:visible').first().click();
+  await toEditor(page);
+  for (let i = 0; i < 2; i++) {
+    await move(page, -3); // over the deck and Decks
+    await keepEditing(page, EDIT);
+  }
+  await move(page, -3);
+  await discard(page);
+  await expect(page).toHaveURL(address);
+  await expect(search).toHaveValue(word);
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
+});
+
+test('DECK-120 / SPEC-006 AC 90 (1440): two quick Backs ask, and Keep editing goes back to the editor with the whole history', async ({ page }) => {
+  await open(page, SIZES[1], '/decks');
+  await toEditor(page);
+  await page.evaluate(() => {
+    history.back();
+    setTimeout(() => history.back(), 80);
+  });
+  await expect(page).toHaveURL(/\/decks$/);
+  await page.waitForTimeout(600); // the second Back closes the first question and asks again
+  await expect(question(page)).toHaveCount(1);
+  await keepEditing(page, EDIT);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await move(page, -1);
+  await discard(page);
+  await expect(page).toHaveURL(DECK);
+  await move(page, -1);
+  await expect(page).toHaveURL(/\/decks$/);
+});
+
+test('DECK-120 / SPEC-006 AC 90 (1440): Forward out of the editor asks, Keep editing keeps the page after it, and Discard changes reaches it', async ({ page }) => {
+  await open(page, SIZES[1], '/decks');
+  await toEditor(page);
+  await page.locator('a[href="/collection"]:visible').first().click();
+  await discard(page);
+  await expect(page).toHaveURL(/\/collection$/);
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
+  await move(page, -1);
+  await expect(page).toHaveURL(EDIT);
+  await change(page); // its dialog is not used at this width, so the page after the editor stays
+  await move(page, 1);
+  await keepEditing(page, EDIT);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await move(page, 1);
+  await discard(page);
+  await expect(page).toHaveURL(/\/collection$/);
+  await expect(page.locator('[data-entry]').first()).toBeVisible();
+});

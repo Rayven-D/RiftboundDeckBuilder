@@ -19,6 +19,7 @@ import type { CollectionCatalogView, PlayableCard, Printing } from '../../core/d
 import { PRICE_ENV, PRICE_READER } from '../../core/prices/price-notice';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
+import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { SyncService } from '../../core/sync/sync.service';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
@@ -94,6 +95,7 @@ interface Setup {
   /** The account's "Show TCGplayer prices" switch; setting it makes the user signed in. */
   showPrices?: ReturnType<typeof signal<boolean>>;
   phone?: boolean;
+  desktop?: boolean;
   stored?: StoredCollection;
   /** One copy each of OGN-012a and OGN-030 in "Main binder", two OGN-012 in a deck; the rest in Card Inbox. */
   places?: boolean;
@@ -140,13 +142,13 @@ async function setup(url: string, s: Setup = {}): Promise<RouterTestingHarness> 
           storage: { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) },
         },
       },
-      ...(s.phone
+      ...(s.phone || s.desktop
         ? [
             {
               provide: BreakpointObserver,
               useValue: {
-                observe: (q: string) => of({ matches: q.includes('max-width'), breakpoints: {} }),
-                isMatched: (q: string) => q.includes('max-width'),
+                observe: (q: string) => of({ matches: q.includes(s.phone ? 'max-width' : 'min-width'), breakpoints: {} }),
+                isMatched: (q: string) => q.includes(s.phone ? 'max-width' : 'min-width'),
               },
             },
           ]
@@ -608,6 +610,46 @@ describe('CollectionPage price in the URL and with prices off (H-1733)', () => {
   ])('COLL-142 (g) SPEC-007 AC 101: with %s as with the switch off', async (_, doc) => {
     const h = await setup('/collection?sort=price-asc&priceMin=1', { doc });
     nothingShown(h);
+  });
+});
+
+describe('CollectionPage place totals and cards missing from the card data (H-1931)', () => {
+  /** 2 copies of the token (no price) and 4 of a card the catalog lacks in Main binder, 4 more of that card in Card Inbox. */
+  async function store(folders = true): Promise<void> {
+    backend = new MemoryBackend();
+    stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
+    const cards = { [TOKEN]: { quantity: 2, byPrinting: { 'UNL-T01': 2 } }, 'gone card': { quantity: 8, byPrinting: { 'XXX-001': 8 } } };
+    await stores.raw.collection.save({ ...collection(), cards });
+    if (folders) await stores.raw.folders.save(ionFolders({ [MAIN_BINDER]: { [TOKEN]: { 'UNL-T01': 2 }, 'gone card': { 'XXX-001': 4 } } }));
+    else backend.set(STORAGE_KEYS.folders, '{broken');
+  }
+  const TWO = '2 copies with no price info';
+
+  it('PRICE-071 / SPEC-021 AC 46: the rail reads "Card Inbox, 0 copies, total $0.00" with no tooltip; the binder and Master count their 2 known copies', async () => {
+    await store();
+    const h = await setup('/collection', { desktop: true, reload: true });
+    const link = (name: string) => Array.from(el(h).querySelectorAll<HTMLElement>('app-place-rail .place-link')).find((a) => a.getAttribute('aria-label')?.startsWith(name))!;
+    const tip = (name: string) => link(name).querySelector('.row-total [title]')?.getAttribute('title') ?? null;
+    expect(['Card Inbox', 'Main binder', 'Master collection'].map((n) => link(n).getAttribute('aria-label'))).toEqual([
+      'Card Inbox, 0 copies, total $0.00',
+      `Main binder, 2 copies, total $0.00, ${TWO}`,
+      `Master collection, 2 copies, total $0.00, ${TWO}`,
+    ]);
+    expect(['Card Inbox', 'Main binder', 'Master collection'].map(tip)).toEqual([null, TWO, TWO]);
+  });
+
+  it('PRICE-071 / SPEC-021 AC 46: on a phone the header chip of Card Inbox has no no-price part, that of Master names 2 copies, also when the folders can\'t be read', async () => {
+    const read = (h: RouterTestingHarness) => {
+      const c = el(h).querySelector('.header-total')!;
+      return [c.textContent!.trim(), c.nextElementSibling!.textContent!.trim()];
+    };
+    await store();
+    expect(read(await setup('/collection?in=none', { phone: true, reload: true }))).toEqual(['Total: $0.00', '']);
+    TestBed.resetTestingModule();
+    expect(read(await setup('/collection', { phone: true, reload: true }))).toEqual(['Total: $0.00', `, ${TWO}`]);
+    TestBed.resetTestingModule();
+    await store(false);
+    expect(read(await setup('/collection', { phone: true, reload: true }))).toEqual(['Total: $0.00', `, ${TWO}`]);
   });
 });
 

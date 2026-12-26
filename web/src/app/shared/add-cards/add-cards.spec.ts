@@ -65,7 +65,7 @@ function wishlistData(): WishlistAddDialogData {
 }
 
 function collectionData(): CollectionAddDialogData {
-  return { catalog, phone: false, ownedCopies: (id) => (id === ion ? 1 : 0), commit: async () => ({ status: 'written' }) };
+  return { catalog, phone: false, ownedCopies: (id) => (id === ion ? 1 : 0), commit: async () => ({ status: 'written' }), failedAfterClose: () => undefined };
 }
 
 function tradeData(): TradePickerData & { added: string[] } {

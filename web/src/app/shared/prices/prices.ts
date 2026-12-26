@@ -104,6 +104,11 @@ function rowTotal(doc: TcgPriceDoc | null, row: { copyKey: string; count: number
 export type PricedIdOf = (cardKey: string, copyKey: string) => string;
 const ownId: PricedIdOf = (_, copyKey) => copyKey;
 
+/** PRICE-071: whether the catalog has the card. A place's count leaves out the copies of one it lacks, so its no-price part does too. */
+export type KnownCard = (cardKey: string) => boolean;
+const allKnown: KnownCard = () => true;
+const counted = (t: Total, known: boolean): Total => (known ? t : { ...t, noPrice: 0 });
+
 /** The places of PRICE-064: Master collection, Card Inbox, In decks, a folder. */
 export type PriceablePlace = { kind: 'master' } | { kind: 'none' } | { kind: 'decks' } | { kind: 'folder'; folderId: string };
 
@@ -123,11 +128,12 @@ export function placeTotal(
   place: PriceablePlace,
   defaultPrinting: (cardKey: string) => string | null | undefined,
   idOf: PricedIdOf = ownId,
+  known: KnownCard = allKnown,
 ): Total {
   let t = ZERO;
   for (const [cardKey, cp] of Object.entries(places.byCard)) {
     for (const r of cp.rows)
-      if (rowIn(r, place)) t = plus(t, rowTotal(doc, { ...r, copyKey: idOf(cardKey, r.copyKey) }, defaultPrinting(cardKey)));
+      if (rowIn(r, place)) t = plus(t, counted(rowTotal(doc, { ...r, copyKey: idOf(cardKey, r.copyKey) }, defaultPrinting(cardKey)), known(cardKey)));
   }
   return t;
 }
@@ -141,17 +147,19 @@ export function collectionTotal(
   cards: Readonly<Record<string, { quantity: number; byPrinting: Readonly<Record<string, number>>; marks?: Readonly<Record<string, MarkCounts>> }>>,
   defaultPrinting: (cardKey: string) => string | null | undefined,
   idOf: PricedIdOf = ownId,
+  known: KnownCard = allKnown,
 ): Total {
   let t = ZERO;
   for (const [cardKey, c] of Object.entries(cards)) {
+    const has = known(cardKey);
     let assigned = 0;
     for (const [ck, n] of Object.entries(c.byPrinting)) {
       const count = Math.max(0, Math.trunc(n));
       assigned += count;
-      t = plus(t, rowTotal(doc, { copyKey: idOf(cardKey, ck), count, marks: c.marks?.[ck] }, defaultPrinting(cardKey)));
+      t = plus(t, counted(rowTotal(doc, { copyKey: idOf(cardKey, ck), count, marks: c.marks?.[ck] }, defaultPrinting(cardKey)), has));
     }
     const u = Math.max(0, Math.trunc(c.quantity) - assigned);
-    t = plus(t, rowTotal(doc, { copyKey: 'u', count: u, marks: c.marks?.['u'] }, defaultPrinting(cardKey)));
+    t = plus(t, counted(rowTotal(doc, { copyKey: 'u', count: u, marks: c.marks?.['u'] }, defaultPrinting(cardKey)), has));
   }
   return t;
 }
