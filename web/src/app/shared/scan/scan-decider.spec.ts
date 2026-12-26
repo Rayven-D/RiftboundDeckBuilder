@@ -22,6 +22,8 @@ const tick = (code: CodeRead | null, ...names: string[]): Tick => ({ code, names
 /** OGN-247/298's name: a card of the pile counts again only with it (SCAN-152). */
 const DAUGHTER = 'Daughter of the Void';
 const lockOf = (r: Decision) => (r.kind === 'lock' ? r.lock : null);
+/** SCAN-183 (H-1900): `r`, or what follows when the closer look it asks for finds no star. */
+const noStar = (d: ScanDecider, r: Decision, now: number) => (r.kind === 'look' ? d.looked(false, now) : r);
 const pickerOf = (r: Decision) => (r.kind === 'picker' ? r.picker : null);
 /** A read of OGN-030a/298 at distance 0.6 (two confusable swaps that survive the parse), at confidence 75. */
 const farRead = (confidence = 75, bin: Binarisation = 'adapt'): CodeRead => {
@@ -47,10 +49,11 @@ describe('SPEC-020 locking (SCAN-021, SCAN-022)', () => {
     expect(l?.rule).toBe('exact code');
   });
 
-  it('AC 31 / SCAN-021 (RJ: "Just trust the read for now..") a confident read of OGN-299/298 (the * missed, confidence 75) locks OGN-299/298 at once with no picker; Change printing to OGN-299*/298 moves the count', () => {
+  it('AC 31 / SCAN-021, SCAN-183 (d) (RJ Q79) a confident read of OGN-299/298 (the * missed, confidence 75), and a closer look that finds no star, lock OGN-299/298 with no picker; Change printing to OGN-299*/298 moves the count', () => {
     const d = decider();
     const r = codeRead('OGN • 299/298', 75);
-    const decision = d.handle(tick(r), 1000);
+    expect(d.handle(tick(r), 1000).kind).toBe('look');
+    const decision = d.looked(false, 1200);
     expect(pickerOf(decision)).toBeNull();
     const l = lockOf(decision)!;
     expect(l.printing.code).toBe('OGN-299/298');
@@ -60,6 +63,12 @@ describe('SPEC-020 locking (SCAN-021, SCAN-022)', () => {
     let list = addScanned(addScanned([], l.printing), l.printing);
     list = changePrinting(list, 'OGN-299/298', printing('OGN-299*/298'));
     expect(list.map((x) => [x.printingId, x.count])).toEqual([['OGN-299*/298', 2]]);
+  });
+
+  it('AC 31 / SCAN-183 (c) the same read, and a closer look that finds the star: OGN-299*/298 locks', () => {
+    const d = decider();
+    d.handle(tick(codeRead('OGN • 299/298', 75)), 1000);
+    expect(lockOf(d.looked(true, 1200))?.printing.code).toBe('OGN-299*/298');
   });
 
   it('AC 4 / SCAN-021 OGN • 299*/298 at confidence 90 locks OGN-299*/298 (Daughter of the Void, overnumbered)', () => {
@@ -185,14 +194,16 @@ describe('SPEC-020 AC 170 / SCAN-052 (e) (H-1710): a full code in one filter, be
   });
 
   it('AC 170 / SCAN-021 the same reads at confidence 60 or more lock on one read, and no picker opens', () => {
-    const l = lockOf(decider().handle(tick(low(60)), 0));
+    // SCAN-183: above the size, so looked at first; no star here.
+    const d = decider();
+    const l = lockOf(noStar(d, d.handle(tick(low(60)), 0), 100));
     expect([l?.printing.code, l?.rule]).toEqual(['VEN-177/166', 'exact code']);
   });
 
   it('AC 170 / SCAN-022 the two agreeing reads of different filters (adapt and otsu) lock by 2 of 3, and no picker opens', () => {
     const d = decider();
     expect(d.handle(tick(low()), 0).kind).toBe('idle');
-    const l = lockOf(d.handle(tick(low(45, 'otsu')), 2600));
+    const l = lockOf(noStar(d, d.handle(tick(low(45, 'otsu')), 2600), 2700));
     expect([l?.printing.code, l?.rule]).toEqual(['VEN-177/166', '2 of 3']);
   });
 
@@ -200,7 +211,7 @@ describe('SPEC-020 AC 170 / SCAN-052 (e) (H-1710): a full code in one filter, be
     const d = decider();
     expect(d.handle(tick(low()), 0).kind).toBe('idle');
     d.noteName(nameRead('Renekton, Brute'), 1000);
-    const l = lockOf(d.handle(tick(low()), 2600));
+    const l = lockOf(noStar(d, d.handle(tick(low()), 2600), 2700));
     expect([l?.printing.code, l?.rule]).toEqual(['VEN-177/166', 'code + name']);
   });
 

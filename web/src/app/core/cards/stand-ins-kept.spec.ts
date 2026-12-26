@@ -9,14 +9,20 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { StandInDoc } from '@shared/stand-ins';
-import { FURY, JARVAN, JARVAN_ID, R01, RUNE, SNAPSHOT, listDoc, riotPrinting, snapshotWith } from '../../shared/cards/testing/stand-in-fixtures';
+import { APHELIOS, FURY, JARVAN, JARVAN_ID, R01, REAL, RUNE, SNAPSHOT, listDoc, riotPrinting, snapshotWith } from '../../shared/cards/testing/stand-in-fixtures';
 import { buildCollectionView } from '../../shared/collection/collection-view';
 import { exportCollectionCsv } from '../../shared/collection/export-csv';
+import { MASTER, type PlaceSel, placeTiles } from '../../shared/collection/places-view';
 import { JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { deckCardCopies } from '../../shared/deck-detail/copies-view';
 import { replaceCollection, resolveCollectionImport } from '../../shared/import/collection-commit';
 import { parseCardText, readImportFile } from '../../shared/import/parse-card-list';
 import type { UserDeck } from '../../shared/storage/records';
+import { computePlaces } from '../copies/copies';
 import { Copies } from '../copies/copies.service';
+import { computeDeckOwnership } from '../decks/deck-ownership-view';
+import { copiesOfPrinting } from '../decks/printing-of';
+import { tagIdsOn, tagTargets } from '../decks/tag-targets';
 import { CollectionImport } from '../import/collection-import';
 import { PRICE_ENV } from '../prices/price-notice';
 import { STAND_IN_CACHE_KEY, StandInData } from '../prices/stand-in-data';
@@ -26,6 +32,7 @@ import { MemoryBackend } from '../storage/kv-backend';
 import { provideTestStores } from '../storage/testing/test-stores';
 import { SyncService } from '../sync/sync.service';
 import { provideOpenGate } from '../sync/testing/open-gate';
+import { computeWishlistView } from '../wishlist';
 import { CardData } from './card-data';
 import type { CardSnapshotFile } from './card-snapshot';
 import { provideCardSnapshot } from './testing/card-snapshot';
@@ -160,6 +167,13 @@ async function nothingLost(list: Parameters<typeof open>[0], snapshot?: CardSnap
   return again;
 }
 
+const SIGNED = 'RAD-176*/167';
+/** The list once Jarvan IV's signature has its corrected number (CARD-094 (a)): the old id is only in `was`. */
+function renumbered(): StandInDoc {
+  const { [JARVAN_ID]: old, ...rest } = listDoc().s;
+  return listDoc({ s: { ...rest, [SIGNED]: { ...old, number: '176*/167' } }, was: { [JARVAN_ID]: SIGNED } });
+}
+
 describe('SPEC-001: owned stand-ins stay in the saved collection (H-1764)', () => {
   beforeEach(async () => {
     await seed();
@@ -210,9 +224,7 @@ describe('SPEC-001: owned stand-ins stay in the saved collection (H-1764)', () =
   });
 
   it('CARD-088: TCGplayer renumbers it: the saved id reads through `was`', async () => {
-    const s = listDoc().s;
-    const { [JARVAN_ID]: old, ...rest } = s;
-    const o = await nothingLost(listDoc({ s: { ...rest, 'RAD-176*/167': { ...old, number: '176*/167' } }, was: { [JARVAN_ID]: 'RAD-176*/167' } }));
+    const o = await nothingLost(renumbered());
     expect(await shown(o, JARVAN)).toEqual({ owned: 1, tiles: [[JARVAN_ID, 1, 'printing', 'p', true]] });
   });
 
@@ -220,6 +232,77 @@ describe('SPEC-001: owned stand-ins stay in the saved collection (H-1764)', () =
     const s = listDoc().s;
     const o = await nothingLost(listDoc({ s: { ...s, [R01]: { ...s[R01], gone: true } } }));
     expect(await shown(o, FURY)).toEqual(AS_STAND_INS);
+  });
+});
+
+describe('SPEC-001 AC 38: Jarvan IV’s signature, saved under its old id (H-1904)', () => {
+  const APHELIOS_ID = 'RAD-179*/167';
+
+  /** Under the old id: 3 copies, 2 of them foil: one foil in Main binder, one foil in Jinx Aggro, the other in Card Inbox. */
+  beforeEach(async () => {
+    const s = newStores().raw;
+    const one = { [JARVAN]: { [JARVAN_ID]: 1 } };
+    const foil = { [JARVAN]: { [JARVAN_ID]: { f: 1 } } };
+    await s.collection.save({
+      schemaVersion: 1,
+      updatedAt: AT,
+      catalogVersion: SNAPSHOT.catalogVersion,
+      cards: {
+        [JARVAN]: { quantity: 3, byPrinting: { [JARVAN_ID]: 3 }, marks: { [JARVAN_ID]: { f: 2 } } },
+        [APHELIOS]: { quantity: 1, byPrinting: { [APHELIOS_ID]: 1 } },
+        [GUST]: { quantity: 3, byPrinting: { [GUST_ID]: 3 } },
+      },
+    });
+    await s.folders.save({ ...ionFolders({ [MAIN_BINDER]: one }), placementMarks: { [MAIN_BINDER]: foil } });
+    await s.decks.put({ ...ionDeck(JINX, 'Jinx Aggro', 1, one), copyMarks: foil, main: [], legend: { cardKey: JARVAN, name: 'Exemplar of Demacia', qty: 1 } });
+    await s.tags.save({
+      schemaVersion: 3,
+      updatedAt: AT,
+      tags: [{ id: TAG, label: 'Trade', key: 'trade', colour: null, excludeFromDecks: false, createdAt: AT }],
+      assignments: { [`p:${JARVAN_ID}`]: [TAG] },
+    });
+    await s.wishlist.save({ schemaVersion: 1, updatedAt: AT, entries: [{ id: 'w_abcdef', cardKey: JARVAN, printingId: JARVAN_ID, anyPrinting: false, want: 4, fromDecks: {}, createdAt: AT, updatedAt: AT }] });
+    await open(listDoc()); // settled once with the list that still has the old id
+  });
+
+  it('SPEC-001 AC 38 / CARD-094 (a), CARD-082, CARD-088: copies under the old id, foil and tagged, in a folder, in a deck and on the wishlist, each read and count as RAD-176*/167 with the RAD-176/167 picture; no count, mark or tag is lost', async () => {
+    const o = await nothingLost(renumbered()); // nothing saved is rewritten, through other saves and a reload
+    const { ownership, view } = await viewOf(o);
+    const input = (await TestBed.inject(Copies).input())!;
+    const places = computePlaces(input);
+    const art = REAL.printings['RAD-176/167'].art;
+    expect(art.thumbnailUrl).toContain('rad176167');
+    const label = `${SIGNED} Overnumber, Signature`;
+
+    // Every place: the tiles' name, count, foil mark and picture.
+    const tiles = (sel: PlaceSel) =>
+      placeTiles(view, places, sel)
+        .filter((t) => t.cardKey === JARVAN)
+        .map((t) => [t.printingLabel, t.count, t.mark ?? '', t.thumbnailUrl, t.fullUrl, t.standInPicture ?? false]);
+    const tile = (count: number, mark: '' | 'f') => [label, count, mark, art.thumbnailUrl, art.fullUrl, true];
+    expect(tiles(MASTER)).toEqual([tile(1, ''), tile(2, 'f')]);
+    expect(tiles({ kind: 'none' })).toEqual([tile(1, '')]);
+    expect(tiles({ kind: 'folder', folderId: MAIN_BINDER })).toEqual([tile(1, 'f')]);
+    expect(tiles({ kind: 'decks' })).toEqual([tile(1, 'f')]);
+    expect(copiesOfPrinting(o.catalog, JARVAN, ownership.collection.cards[JARVAN].byPrinting, SIGNED)).toBe(3);
+
+    // The deck: its Legend is there, held as this printing.
+    expect(places.byDeck[JINX].cards[JARVAN]).toMatchObject({ need: 1, held: 1, missing: 0 });
+    const deck = computeDeckOwnership(input.decks[0], { status: 'ok', input: ownership, shared: view.pool }, o.catalog, null, '2026-12-25');
+    const card = deck.sections.flatMap((x) => x.cards).find((c) => c.cardKey === JARVAN)!;
+    const held = deckCardCopies({ places, deckId: JINX, card, folders: input.folders.folders, tags: input.tags, canMove: true, foldersUnreadable: false })!;
+    expect(held.keyLines).toEqual([`1 × ${SIGNED}`]);
+
+    // The wishlist entry.
+    const wishlist = (await o.stores.raw.wishlist.load())!;
+    const wishes = computeWishlistView({ wishlist, decks: input.decks, places, catalog: o.catalog, banStatus: () => 'unknown' });
+    expect(wishes.entries).toHaveLength(1);
+    expect(wishes.entries[0]).toMatchObject({ printingLabel: label, imageUrl: art.thumbnailUrl, standInPicture: true, ownedThisPrinting: 3, owned: 3, entry: { want: 4 } });
+
+    // The tag is on the copies under either id, and on none of Aphelios's, whose own signature is as it was.
+    const tagsOf = (cardKey: string, id: string) => tagIdsOn(ownership.tags, tagTargets(ownership, cardKey, id));
+    expect([tagsOf(JARVAN, JARVAN_ID), tagsOf(JARVAN, SIGNED), tagsOf(APHELIOS, APHELIOS_ID)]).toEqual([[TAG], [TAG], []]);
+    expect(await shown(o, APHELIOS)).toEqual({ owned: 1, tiles: [[APHELIOS_ID, 1, 'printing', '', true]] });
   });
 });
 

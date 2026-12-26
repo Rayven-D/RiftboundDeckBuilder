@@ -8,7 +8,8 @@
  * sheet keeps the same box with or without it; a touch swipe dismisses it there only (Brief H-972).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { dragsFromButton, expectFollows, lookOf, placeOf, slowEntrance, touchHold, watchNotice } from './notice-swipe';
 
 type Box = { x: number; y: number; width: number; height: number };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -115,21 +116,11 @@ function expectSameBox(a: Rect, b: Rect, what: string): void {
   for (const k of ['top', 'left', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k]), `${what} ${k}: ${a[k]} vs ${b[k]}`).toBeLessThanOrEqual(1);
 }
 
-/** A real touch drag (CDP touch events, so the browser makes `pointerType: 'touch'` pointer events) on `target`. */
+/** A whole touch drag: down, move, up. */
 async function touchDrag(page: Page, target: Locator, dx: number, dy: number, ms: number, steps = 8): Promise<void> {
-  const box = (await target.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  const cdp = await page.context().newCDPSession(page);
-  const at = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number, py: number) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py, id: 1 }] });
-  await at('touchStart', x, y);
-  for (let i = 1; i <= steps; i++) {
-    await at('touchMove', x + (dx * i) / steps, y + (dy * i) / steps);
-    if (ms) await page.waitForTimeout(ms / steps);
-  }
-  await at('touchEnd', x + dx, y + dy);
-  await cdp.detach();
+  const touch = await touchHold(page, target);
+  await touch.to(dx, dy, ms, steps);
+  await touch.release();
 }
 
 async function collectionWithNotice(page: Page, vp: { width: number; height: number }): Promise<Locator> {
@@ -218,13 +209,13 @@ test.describe('phones (touch)', () => {
     await blockFirebase(context);
     const notice = await collectionWithNotice(page, { width: 390, height: 844 });
     const w = (await notice.boundingBox())!.width;
-    const look = () => notice.evaluate((e) => [getComputedStyle(e).transform, getComputedStyle(e).opacity, e.style.transform]);
+    const look = async () => ({ ...(await lookOf(notice)), drag: await notice.evaluate((e) => e.style.transform) });
     const rest = await look();
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), 0.15 * w, 0, 800);
     await page.waitForTimeout(300); // the spring back (--dur-fast)
     await expect(notice).toBeVisible();
     expect(await look()).toEqual(rest); // back in place, opacity 1, no drag transform left
-    expect(rest[1]).toBe('1');
+    expect(rest.opacity).toBe(1);
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), 10, 60, 300);
     await page.waitForTimeout(300);
     await expect(notice).toBeVisible();
@@ -240,11 +231,162 @@ test.describe('phones (touch)', () => {
     await expect(notice).toHaveCount(0);
   });
 
+  // H-1901 (RJ 2026-12-25: "when the user swipes, the notice should follow the swipe"): what is drawn while the finger is
+  // down and while the notice leaves, with the real CSS animations on. The tests above only look after the release.
+  for (const side of [-1, 1] as const) {
+    test(`SYNC-162 (c) / AC 146, AC 147 / H-1901 (390): a swipe to the ${side < 0 ? 'left' : 'right'} moves the notice with the finger, and it leaves that way without coming back to the centre`, async ({ page, context }) => {
+      await blockFirebase(context);
+      const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+      const w = (await notice.boundingBox())!.width;
+      const rest = await lookOf(notice);
+      const touch = await touchHold(page, notice.locator('app-notice .mat-mdc-snack-bar-label'));
+      await touch.to(side * 40, 0, 200);
+      await expectFollows(notice, rest, w, side * 40);
+      const dx = side * Math.round(0.4 * w);
+      await touch.to(dx, 0, 200);
+      await expectFollows(notice, rest, w, dx);
+      const held = await lookOf(notice);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      await expect(notice).toHaveCount(0);
+      const { frames, animations } = await seen();
+      const travelled = frames.map((f) => side * (f.left - rest.left));
+      for (let i = 0; i < frames.length; i++) {
+        expect(travelled[i], `frame ${i} never goes back`).toBeGreaterThanOrEqual((i ? travelled[i - 1] : Math.abs(dx)) - 2);
+        expect(frames[i].opacity, `frame ${i} never brightens`).toBeLessThanOrEqual((i ? frames[i - 1].opacity : held.opacity) + 0.01);
+      }
+      expect(Math.max(...travelled)).toBeGreaterThan(w);
+      expect(frames[frames.length - 1].opacity).toBeLessThan(0.05);
+      expect(animations).toEqual([]); // no exit animation on top
+    });
+  }
+
+  test('SYNC-162 (c) / AC 146, AC 147 / H-1901 (390): a short drag moves the notice and springs back; the entrance does not replay, and OK still plays the normal exit', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    const w = (await notice.boundingBox())!.width;
+    const rest = await lookOf(notice);
+    const label = notice.locator('app-notice .mat-mdc-snack-bar-label');
+    const dx = Math.round(0.15 * w);
+    for (const side of [1, -1]) {
+      const touch = await touchHold(page, label);
+      await touch.to(side * dx, 0, 600);
+      await expectFollows(notice, rest, w, side * dx);
+      const held = await lookOf(notice);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      await page.waitForTimeout(500); // the spring back (--dur-fast), and longer than an entrance would take
+      const { frames, animations } = await seen();
+      expect(animations).toEqual([]);
+      expect(Math.min(...frames.map((f) => f.opacity))).toBeGreaterThanOrEqual(held.opacity - 0.01);
+      for (const f of frames) expect(Math.abs(f.top - rest.top)).toBeLessThanOrEqual(1);
+      expect(await lookOf(notice)).toEqual(rest);
+      expect(rest.opacity).toBe(1);
+    }
+    const seen = await watchNotice(notice);
+    await notice.getByRole('button', { name: 'OK' }).tap();
+    await expect(notice).toHaveCount(0);
+    expect((await seen()).animations).toEqual([expect.stringMatching(/^(notice-out|_mat-snack-bar-exit)$/)]);
+  });
+
+  test('SYNC-162 (c) / AC 146, AC 148 / H-1901 (390): the Undo notice, dragged during its entrance and by its Undo button, follows the finger and is never undone; a real tap on Undo still works', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    await notice.getByRole('button', { name: 'OK' }).tap();
+    await expect(notice).toHaveCount(0);
+    await page.locator('app-collection-tile button').first().click();
+    const dialog = await opened(page);
+    await slowEntrance(page); // so the drag surely starts while it opens
+    await dialog.getByRole('button', { name: 'Hide from friends' }).click();
+    await expect(notice).toContainText('Hidden from friends.');
+    const { rest, width: w } = await placeOf(notice);
+    expect(rest.top).toBeCloseTo(64, 0); // with a dialog open (SYNC-161 (i) (2))
+    expect((await lookOf(notice)).opacity).toBeLessThan(1); // still opening
+    const undo = notice.getByRole('button', { name: 'Undo' });
+    const hidden = dialog.getByRole('button', { name: 'Show to friends' });
+    const early = await touchHold(page, undo);
+    await early.to(-60, 0, 300);
+    await expectFollows(notice, rest, w, -60);
+    await early.to(0, 0, 300); // slowly back to the start, so the finger lifts over Undo
+    await expectFollows(notice, rest, w, 0);
+    await early.release();
+    await page.waitForTimeout(200);
+    const back = await lookOf(notice);
+    for (const k of ['left', 'top'] as const) expect(back[k], k).toBeCloseTo(rest[k], 0);
+    expect(back.opacity).toBe(1);
+    await expect(hidden).toBeVisible(); // nothing was undone
+
+    // From the text to the button: released over where Undo was.
+    const onto = await touchHold(page, undo, -50);
+    await onto.to(50, 0, 250);
+    await expectFollows(notice, rest, w, 50);
+    await onto.release();
+    await page.waitForTimeout(200);
+    await expect(notice).toContainText('Hidden from friends.');
+    await expect(hidden).toBeVisible();
+
+    await undo.tap();
+    await expect(dialog.getByRole('button', { name: 'Hide from friends' })).toBeVisible();
+  });
+
+  test('SYNC-162 (c) / AC 148 / H-1901 (390): a drag that starts on OK presses nothing: a short one leaves the notice open, one past the threshold closes it by the swipe', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    await dragsFromButton(page, notice, notice.getByRole('button', { name: 'OK', exact: true }));
+  });
+
+  // No notice says "View deck" any more (H-1422); "Deck duplicated." has the same kind of action, named Open.
+  test('SYNC-162 (c) / AC 148 / H-1901 (390): a drag that starts on the notice\'s action to view a deck (Open) opens nothing, short or past the threshold', async ({ page, context }) => {
+    await blockFirebase(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedStorage(page, await buildSeed());
+    await page.goto(`/decks/${OPEN_DECK_ID}`);
+    const notice = page.locator('mat-snack-bar-container');
+    await expect(notice).toContainText("Couldn't sync");
+    await notice.getByRole('button', { name: 'OK' }).tap();
+    await expect(notice).toHaveCount(0);
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await expect(notice).toContainText('Deck duplicated.');
+    await page.waitForTimeout(400); // the notice's enter animation
+    await dragsFromButton(page, notice, notice.getByRole('button', { name: 'Open', exact: true }));
+    await page.waitForTimeout(300);
+    expect(new URL(page.url()).pathname).toBe(`/decks/${OPEN_DECK_ID}`);
+  });
+
+  test('SYNC-162 (c) / AC 149 / H-1901 (390, reduced motion): the notice follows the finger; it returns and leaves at once, with nothing in between', async ({ page, context }) => {
+    await blockFirebase(context);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    const w = (await notice.boundingBox())!.width;
+    const rest = await lookOf(notice);
+    const label = notice.locator('app-notice .mat-mdc-snack-bar-label');
+    for (const share of [0.15, 0.5]) {
+      const dx = -Math.round(share * w);
+      const touch = await touchHold(page, label);
+      await touch.to(dx, 0, 600);
+      await expectFollows(notice, rest, w, dx);
+      const seen = await watchNotice(notice);
+      await touch.release();
+      if (share < 0.3) {
+        await page.waitForTimeout(300);
+        expect(await lookOf(notice)).toEqual(rest);
+      } else {
+        await expect(notice).toHaveCount(0);
+      }
+      // Every visible frame is under the finger or, after the short drag only, back in its place.
+      const places = share < 0.3 ? [dx, 0] : [dx];
+      for (const f of (await seen()).frames) {
+        if (f.opacity > 0) expect(Math.min(...places.map((p) => Math.abs(f.left - rest.left - p)))).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
   for (const vp of [
     { width: 1024, height: 800 },
     { width: 1440, height: 900 },
   ]) {
-    test(`SYNC-162 (c) / AC 112, AC 113 (${vp.width}): a touch drag of 60 % does nothing; OK (44 x 44, named OK) closes it with Enter`, async ({ page, context }) => {
+    test(`SYNC-162 (c) / AC 112, AC 113, AC 149 (${vp.width}): a touch drag of 60 % does nothing; OK (44 x 44, named OK) closes it with Enter`, async ({ page, context }) => {
       await blockFirebase(context);
       const notice = await collectionWithNotice(page, vp);
       const w = (await notice.boundingBox())!.width;

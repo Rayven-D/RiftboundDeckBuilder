@@ -376,6 +376,41 @@ describe('SPEC-001 CARD-094 corrections and left-out products', () => {
     expect(fixed.was).toEqual({ 'KDA-005*/005': 'KDA-005/005' });
   });
 
+  describe('H-1900 the signed Jarvan IV, listed 179*/167 and printed 176*/167', () => {
+    const jarvan = (number: string): Row => ['RAD', number, 'Jarvan IV, Exemplar of Demacia (Signature)', 724641];
+    const aphelios: Row = ['RAD', '179*/167', 'Aphelios, Exalted (Heartsteel Signature)', 900031];
+    const OLD_ID = 'RAD-179*/167!exemplar of demacia';
+
+    it('CARD-094 (a): 724641 is RAD-176*/167; Aphelios keeps RAD-179*/167', () => {
+      const out = run([jarvan('179*/167'), aphelios]);
+      expect(ids(out)).toEqual(['RAD-176*/167', 'RAD-179*/167']);
+      expect(out.s['RAD-176*/167']).toEqual({ set: 'RAD', number: '176*/167', name: jarvan('')[2], cardKey: 'exemplar of demacia', id: 724641 });
+      expect(out.s['RAD-179*/167']).toMatchObject({ number: '179*/167', cardKey: 'aphelios exalted', id: 900031 });
+      expect(out.stats).toMatchObject({ listed: 2, codes: 2 });
+    });
+
+    it('CARD-094 (a) CARD-088: a stored entry moves to the printed number and the old id reads as it; Aphelios does not move', () => {
+      const stored: StandInList = {
+        s: {
+          [OLD_ID]: { set: 'RAD', number: '179*/167', name: jarvan('')[2], cardKey: 'exemplar of demacia', id: 724641 },
+          'RAD-179*/167': { set: 'RAD', number: '179*/167', name: aphelios[2], cardKey: 'aphelios exalted', id: 900031 },
+        },
+        was: {},
+      };
+      const fixed = run([jarvan('179*/167'), aphelios], stored);
+      expect(ids(fixed)).toEqual(['RAD-176*/167', 'RAD-179*/167']);
+      expect(fixed.s['RAD-176*/167'].gone).toBeUndefined();
+      expect(fixed.s['RAD-179*/167']).toEqual(stored.s['RAD-179*/167']);
+      expect(fixed.was).toEqual({ [OLD_ID]: 'RAD-176*/167' });
+      // TCGplayer correcting its own number later changes nothing.
+      expect(run([jarvan('176*/167'), aphelios], fixed)).toMatchObject({ s: fixed.s, was: fixed.was });
+    });
+
+    it('CARD-094 (a): once TCGplayer lists another number, that number counts', () => {
+      expect(ids(run([jarvan('177*/167')]))).toEqual(['RAD-177*/167']);
+    });
+  });
+
   it('CARD-094 (b) CARD-081 (g) AC 34: a serial-numbered product gives nothing and is never linked, whatever its id or price', () => {
     const plain: Row = ['RFTB', 'T1S 003/005', 'Fury Rune (Signature Edition)', 716021, undefined, 4];
     const serial: Row = ['RFTB', 'T1S 003/005', 'Fury Rune (Signature Edition) (Serial Numbered)', 716022, undefined, 99];
