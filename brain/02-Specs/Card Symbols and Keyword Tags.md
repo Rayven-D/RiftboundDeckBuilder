@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-022
-version: 0.2.1
+version: 0.2.0
 status: draft
 depends_on: ["[[Card Data Model]]", "[[Your Decks Ownership View]]", "[[Keyword Explanations]]", "[[Card Search and Filters]]"]
-pins: "SPEC-001 0.12.1, SPEC-005 0.52, SPEC-011 0.6.0, SPEC-014 0.10.0"
+pins: "SPEC-001 0.12.0, SPEC-005 0.51, SPEC-011 0.5.0, SPEC-014 0.9.2"
 research: ["[[Riot Card Design Elements 2026-12-24]]"]
 decisions: ["[[ADR-0018 Riot Icons and Keyword Colors]]"]
 ui: ["[[Brief H-1790 Keyword Tags]]", "[[Brief H-1791 Card Symbols]]"]
@@ -166,6 +166,5 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 3. **Still *default, proposed*** (neither RJ's words nor stated by ADR-0018), and stays unless RJ replaces it: SYM-001 (all but the replacing of tap, keywords and icons), SYM-002, SYM-003 (the hidden words), SYM-004 (the borrowed and no-domain cases), SYM-006 (the fallback), SYM-007, SYM-008 (all but grey for a new keyword), SYM-009 to SYM-013, SYM-020 (the lists), SYM-021, SYM-022 (all but the unit and gear icons), SYM-023, SYM-024, SYM-025 (the single-color exception), SYM-026 (the rule; in its exception, all but Order and Body being smaller), SYM-030 (the form), SYM-031 (the off look's details and testing both positions), SYM-032, SYM-033 (the test and the review), SYM-035, SYM-040 (shape and places), SYM-042 (4.5:1), SYM-043. The token and tag behavior of SYM-003 to SYM-006 rests on [[Riot Card Design Elements 2026-12-24]].
 
 ## Changelog
-- 0.2.1 (2026-12-25, H-1799; text only here): SYM-001 names a gear's `effect`, now shown.
 - 0.2.0 (2026-12-24, H-1792; behaviour change): SYM-026 and A17 get an exception: inside a tag Fury, Body and Order are lower than the energy circle. RJ's words cover Order and Body being smaller; Fury and the values are *default, proposed*.
 - 0.1.0 (2026-12-24, H-1795): first version, moved in from [[Draft Card Symbols and Keyword Tags 2026-12-24]] with the same SYM- and A- IDs.

@@ -49,6 +49,16 @@ describe('SPEC-005 OWN-014a Card facts (H-980)', () => {
     expect(cardFacts(factsCard({ category: 'legend' })).lines[0]).toBe('Card Type: Legend');
   });
 
+  it('OWN-014b / AC 90b (H-1799): the Might a gear gives reads "Might: +3", once; a unit keeps "Might: 3"', () => {
+    const cards = snapshot.cards as unknown as PlayableCard[];
+    const might = (name: string) => cardFacts(cards.find((c) => c.name === name)!).lines.filter((l) => l.startsWith('Might'));
+    expect(might('B.F. Sword')).toEqual(['Might: +3']);
+    expect(might('Cloth Armor')).toEqual(['Might: +0']);
+    expect(might('Baccai Sandspinner')[0]).toMatch(/^Might: \d+$/);
+    // Riot sends a gear's bonus in both fields: if they ever differ, one of them is not shown.
+    expect(cards.filter((c) => c.stats.mightBonus != null && c.stats.mightBonus !== c.stats.might).map((c) => c.name)).toEqual([]);
+  });
+
   it('OWN-060 / AC 10: domains null and category unknown read "Card Type: Unknown", "Domain: Unknown" and no Might line', () => {
     const f = cardFacts(factsCard({ category: 'unknown', domains: null, stats: { might: null } }));
     expect(f.lines).toEqual(['Card Type: Unknown', 'Domain: Unknown']);

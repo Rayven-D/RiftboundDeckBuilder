@@ -273,11 +273,11 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     for (const r of results) expect(r).toEqual(BODY_LINES);
   });
 
-  it('OWN-014b / AC 90a (H-1799): every card dialog shows a gear\'s second text as its own line under the rules text, keywords as tags', () => {
-    const gear = factsCard({ category: 'gear', text: 'Attach this.', effect: '[Tank] (I must be assigned combat damage first.)' });
+  it('OWN-014b / AC 90a (H-1799): every card dialog shows a gear\'s Might as "+3" and its second text as its own line under the rules text, keywords as tags', () => {
+    const gear = factsCard({ category: 'gear', stats: { might: 3, mightBonus: 3 }, text: 'Attach this.', effect: '[Tank] (I must be assigned combat damage first.)' });
     for (const render of renderers) {
       const el = render(gear);
-      expect(factLines(el).slice(-2), render.name).toEqual(['Attach this.', 'Tank (I must be assigned combat damage first.)']);
+      expect(factLines(el).slice(-3), render.name).toEqual(['Might: +3', 'Attach this.', 'Tank (I must be assigned combat damage first.)']);
       expect(el.querySelectorAll('app-card-facts .rules')[1].querySelector('app-keyword-tag'), render.name).not.toBeNull();
       TestBed.resetTestingModule();
     }

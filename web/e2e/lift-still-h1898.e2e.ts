@@ -2,7 +2,7 @@
  * H-1898 (as H-1897 for buttons): the floating Add button (1 px) and the cards that rise 2 px on hover (`.lift`) stay
  * still while the pointer rests on their lowest rows. The friend and trade tiles: lift-still-h1898.emu.ts.
  */
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 import { expectStill } from './lift-still';
 
@@ -44,4 +44,24 @@ test('H-1898: a deck tile and a card tile in a deck stay still under a pointer o
   await expect(card).toBeVisible();
   await dismissNotice(page);
   await expectStill(page, 'card in a deck', card, card, 2);
+});
+
+test('H-1898: on a touch screen nothing rises or reaches past its edge, so a tap never lands on a neighbour', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
+  await blockFirebase(context);
+  const page = await context.newPage();
+  await seedStorage(page, seed);
+  for (const [path, target] of [['/', 'a.step'], ['/collection', 'app-collection-tile .box'], ['/collection', 'button.page-fab'], ['/decks', 'a.deck-tile']] as const) {
+    await page.goto(path);
+    const el = page.locator(target).first();
+    await expect(el).toBeVisible();
+    await dismissNotice(page);
+    await el.scrollIntoViewIfNeeded();
+    const box = (await el.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    expect.soft(await el.evaluate((e) => e.matches(':hover')), target).toBe(true);
+    const own = await el.evaluate((e) => [e, ...e.children].map((c) => getComputedStyle(c, '::after').bottom).filter((b) => parseFloat(b) < 0));
+    expect.soft(own, target).toEqual([]);
+  }
+  await context.close();
 });

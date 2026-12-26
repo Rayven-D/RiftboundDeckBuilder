@@ -1,6 +1,6 @@
 /**
  * H-1842: at 200 % text a button whose text wraps grows with it, on every page at 390, 360 and 320; at 100 % every
- * Material button keeps the height its page gives it.
+ * one-line button keeps its height and the place of its text.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
@@ -84,7 +84,7 @@ for (const width of [390, 360, 320]) {
 }
 
 for (const width of [1440, 390]) {
-  test(`H-1842: at ${width} px and 100 % text every Material button keeps its height`, async ({ page }) => {
+  test(`H-1842: at ${width} px and 100 % text every one-line button keeps its height and text place`, async ({ page }) => {
     test.setTimeout(180_000);
     await blockFirebase(page.context());
     await page.setViewportSize({ width, height: 900 });
@@ -92,16 +92,35 @@ for (const width of [1440, 390]) {
     let seen = 0;
     for (const [name, path] of PAGES) {
       await open(page, path);
-      // With and without the rule: the height Material set before H-1842 is the least height now.
+      // The same page with and without the H-1842 rules: every one-line button, icon buttons too, same box, same text place.
       const r = await page.evaluate(() => {
-        const buttons = [...document.querySelectorAll<HTMLElement>('.mdc-button.mat-mdc-button-base')].filter((b) => b.offsetHeight);
-        const now = buttons.map((b) => b.offsetHeight);
-        for (const b of buttons) b.style.setProperty('height', getComputedStyle(b).minHeight, 'important');
-        for (const b of buttons) b.style.setProperty('padding-block', '0', 'important');
-        return buttons.map((b, i) => ({ text: b.textContent!.trim().slice(0, 40), now: now[i], before: b.offsetHeight }));
+        const buttons = [...document.querySelectorAll<HTMLElement>('button, a.button, a.mdc-button')].filter((b) => b.offsetHeight);
+        const place = (b: HTMLElement) => {
+          const text = b.querySelector('.mdc-button__label, mat-icon, svg') ?? b;
+          return [b.offsetHeight, Math.round((text.getBoundingClientRect().top - b.getBoundingClientRect().top) * 10) / 10];
+        };
+        const lines = (b: HTMLElement) => {
+          const l = b.querySelector<HTMLElement>('.mdc-button__label');
+          return l ? Math.round(l.getBoundingClientRect().height / (parseFloat(getComputedStyle(l).lineHeight) || 20)) : 1;
+        };
+        const oneLine = buttons.filter((b) => lines(b) <= 1);
+        const now = oneLine.map(place);
+        let removed = 0;
+        const drop = (rules: CSSStyleSheet | CSSGroupingRule) => {
+          for (let i = rules.cssRules.length - 1; i >= 0; i--) {
+            const rule = rules.cssRules[i];
+            if (rule instanceof CSSStyleRule && /^\.mdc-button\.mat-mdc-(button-base|button|outlined-button|unelevated-button)$/.test(rule.selectorText)) {
+              rules.deleteRule(i);
+              removed++;
+            } else if (rule instanceof CSSGroupingRule && !(rule instanceof CSSStyleRule)) drop(rule);
+          }
+        };
+        for (const sheet of document.styleSheets) if (!sheet.href || sheet.href.startsWith(location.origin)) drop(sheet);
+        return { removed, buttons: oneLine.map((b, i) => ({ text: (b.textContent!.trim() || b.className).slice(0, 40), now: now[i], before: place(b) })) };
       });
-      seen += r.length;
-      expect.soft(r.filter((b) => b.now !== b.before), `${name} at ${width}`).toEqual([]);
+      expect(r.removed, `${name}: the H-1842 rules found`).toBe(4);
+      seen += r.buttons.length;
+      expect.soft(r.buttons.filter((b) => String(b.now) !== String(b.before)), `${name} at ${width}`).toEqual([]);
     }
     expect(seen).toBeGreaterThan(20);
   });

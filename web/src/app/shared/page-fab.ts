@@ -98,7 +98,7 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
     .page-fab:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
     /* H-1898: raised, it keeps the pixel row it left, or a pointer there would drop and raise it on every frame (as
        H-1897 for the other buttons). The label clips itself, so the button needs no clipping of its own. */
-    @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
       .page-fab:hover:not(:active)::after {
         content: '';
         position: absolute;

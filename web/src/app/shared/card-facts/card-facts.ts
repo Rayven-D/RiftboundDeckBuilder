@@ -18,7 +18,7 @@ export interface FactPart {
 }
 
 export interface CardFacts {
-  /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3`, in that order (OWN-014a). */
+  /** `Card Type: Spell`, `Domain: Body`, `Energy: 1 | Power: 2 Body`, `Might: 3` (a gear: `Might: +3`), in that order (OWN-014a, OWN-014b). */
   lines: string[];
   /** The same lines in pieces: the texts of a line's parts join to that line. */
   parts: FactPart[][];
@@ -64,6 +64,9 @@ export function cardFacts(c: CardFactsInput): CardFacts {
   const parts: FactPart[][] = [[{ text: 'Card Type: ' }, { text: cardTypeLabel(c), symbol: cardTypeSymbol(c) }], domainLine(c.domains)];
   const ep = energyPowerLine(c);
   if (ep.length) parts.push(ep);
-  if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
+  // OWN-014b: what a gear adds to its unit. Riot sends the same number in both fields.
+  const bonus = c.stats.mightBonus ?? null;
+  if (bonus !== null) parts.push([{ text: 'Might: ' }, { text: `+${bonus}`, symbol: 'might' }]);
+  else if (c.stats.might !== null) parts.push([{ text: 'Might: ' }, { text: String(c.stats.might), symbol: 'might' }]);
   return { lines: parts.map((line) => line.map((p) => p.text).join('')), parts, text: c.text.trimEnd(), effect: c.effect ?? '' };
 }

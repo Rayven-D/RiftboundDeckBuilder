@@ -8,7 +8,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 export async function expectStill(page: Page, kind: string, raised: Locator, press: Locator, rise: number, edge = 0): Promise<void> {
   await raised.scrollIntoViewIfNeeded();
+  // The kept rows are drawn with its ::after: it must have none of its own.
   await page.mouse.move(2, 2);
+  expect(await raised.evaluate((el) => getComputedStyle(el, '::after').content), `${kind}: no ::after of its own`).toBe('none');
   // Its bottom edge on a whole pixel: at a fraction an element keeps the pointer by itself (H-1897).
   await raised.evaluate((el) => {
     const { bottom } = el.getBoundingClientRect();
