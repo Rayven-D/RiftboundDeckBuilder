@@ -51,3 +51,53 @@ No tests were run by the validator (the PC's test slot belonged to other session
 |---|---|---|---|---|
 | H-2064 | P1 | builder | Tests for F1 and F2 | Scan picker: more than 60 matches load more, a new query starts at 60, arrows stop at the last card listed and Tab reaches the button. Displayed Cards picker: the same arrow and Tab case. A filter change and a sort change start at 60 in the Add cards body, the deck editor and the guide. Each fails with its behaviour removed |
 | H-2065 | P1 | spec-writer | SEARCH-083 (e): a mouse press that takes the last batch (F3) | (e) says where focus goes then, matching the build |
+
+## Retry 1
+
+HEAD `ae3616d9`. Code last changed in `d11e77c9`; `ae3616d9` only removes two browser tests and changes one comment.
+
+### Verdict: PASS
+
+F1, F2 and F3 are resolved, and the scroll jump the full browser set found is fixed.
+
+### Try 1's failures
+| Failure | Result |
+|---|---|
+| F1, pickers | Resolved. `scan-picker.spec.ts` (5) and `scan-picker-list-h2060.e2e.ts` (4, at 390 and 1440): loads past 60, a new query starts at 60 from the top, arrows stop at the last card, Tab reaches the button, Enter goes to the 61st. The same keyboard case for Your Displayed Cards: one unit test, two emulator tests |
+| F2, filter and sort | Resolved. `endless-list-hosts.spec.ts`: the Add cards body, the deck editor and the guide, each with 120 listed, then a sort or a filter. Without that part in the list's query 120 stay listed, and the test expects 60 |
+| F3, last batch by mouse | Resolved. SEARCH-083 (e) and AC 39 match `press()`; a unit test checks the focus, `preventScroll` and that nothing scrolls. Covered by the row's *default, proposed* |
+| Full browser set | Run on `96665229`, see below |
+
+By reading, each new test fails with its behaviour removed. No mutated build was run.
+
+### The scroll jump (R-06)
+- **Cause proven for your own Collection:** probe run 51920783740, 10 of 10 at position 0 with the real style read, 10 of 10 in place (356 and 352) with only that read faked.
+- **Fix right:** `tile-rows.ts` reads no style until its `ResizeObserver` reports. The first row layout uses 16 px as the font size, as it already guessed the width.
+- **Unit test guards it:** the old field called `getComputedStyle` during creation, which the first test forbids. Three more check 9rem columns at 16, 20 and 24 px. It doesn't watch `offsetHeight`, `clientHeight` or `scrollHeight`; the element uses none of them.
+- **Nothing else found that measures in the gap** (read: both pages, the place rail, the search bar, the tile, the CDK viewport). The viewport measures in a microtask after the render, the rail after the render. The two sticky-bar effects read a style only once their marker exists, after the list has its height. In a browser: skeleton-scroll 100 of 100, tab-switch-top 60 of 60.
+- **A friend's Collection:** no browser test covers the jump there, and why that page keeps its place is unknown. The counter-run's log shows 378 throughout with a changed `tile-rows.ts`. The shared unit test covers the element.
+
+### Checks run
+The validator ran only the pre-check, git and log reading. The CI commits differ from the named commits only in `.github/`.
+
+| Check | Result |
+|---|---|
+| Full browser set, run 51918397068 | Reused (`96665229`), `--retries=0`: 54 of 56 jobs. One failing test each in skeleton-scroll and tab-switch-top, both the jump. `camera-scan-shots-h1777` wasn't in it; 9 tests skipped (measurements and screenshots) |
+| After the fix, run 51921809769 | Reused (`d11e77c9`): 12 of 12 jobs |
+| Units, types, lint, build, run 51921845050 | Reused (`d11e77c9`): 5472 passed, 1 todo, 343 files; speed tests 2 of 2 |
+| PC emulator files | Reused (`96665229`), logs read: friend-collection 8, displayed-cards 7, new-deck-draft 1, camera-scan-signout 4, marks-compat 9, password-sign-in 16 in two parts |
+| displayed-cards on the PC | Reused (`d11e77c9`), log read: 7 of 7 |
+| friend-collection on the PC | `d11e77c9`: only the run's record is left (commit, exit code 0, 164 s); a later counter-run overwrote the test list, so "10 of 10" is as reported |
+| ESLint and types on `ae3616d9` | As reported by the builder, no output seen |
+| V-010, V-011, V-012 | No hit in the added lines |
+| L-002 | No unhandled error. `NG0956` and `NG0912` as in try 1 |
+
+### Claims checked
+- **"Only `tile-rows.ts` changed in the app since `96665229`, and only the two Collection pages use it": true.** The reuse rule still asks for a full set after any app change; leaving it out is the orchestrator's decision. About 30 browser files outside the camera scan mention `/collection` and didn't run again after the fix.
+- **"In the scanner only the picker's list, the page size and one text changed": true for this item** (`a6777ef3`), plus one spacing rule in the picker. The branch also carries run 12's changes to `scan-decider.ts`, `scan-loop.ts` and `scan-watch.ts`, through the Home merge. None of the three changed since `be52b10c`. That run's validation waited for its camera set, run 51910106532: it has ended, 35 of 35 jobs green, with `AC61_ALL=1` in both `camera-scan-left` jobs (one pass each; I found no job there that repeats AC 61 four times, twice). Whether that closes run 12 is for its own validation.
+
+### Notes, not failures
+- The new "nothing is announced, only pictures are asked for" check has no control that shows it would notice (L-041).
+- The brief's line "Press by mouse: focus stays" lacks the last-batch case; the spec has it.
+- No browser test of automatic loading in the trade pickers, as in try 1.
+- H-2064 and H-2065 from try 1 are solved here and don't need board rows. No new rows.
