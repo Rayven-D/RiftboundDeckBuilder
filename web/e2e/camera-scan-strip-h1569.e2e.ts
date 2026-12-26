@@ -358,7 +358,7 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
       await expect(strip(page)).toHaveCount(0);
       const guide = await rect(page, '.guide');
       const slot = await rect(page, '.slot');
-      const start = await pageNow(page);
+      let start = await pageNow(page);
       const t0 = await lock(page, JINX, `${JINX_ROW} x1`);
       // AC 80, AC 84: what it shows.
       await expect(strip(page)).toHaveCount(1);
@@ -431,7 +431,12 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         await page.waitForTimeout(100);
       };
       await apart('Jinx');
+      // The guide box is checked up to here and again after it: 200 % text moves it while the test itself sets it.
+      await guideStill(page, guide, start);
       await large('Jinx');
+      await expect.poll(async () => { const g = await rect(page, '.guide'); return Math.max(...(['x', 'y', 'width', 'height'] as const).map((k) => Math.abs(g[k] - guide[k]))); }).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(100);
+      start = await pageNow(page);
 
       // A landscape Battlefield in the same element.
       await page.evaluate(() => ((window as unknown as { __strip: Element | null }).__strip = document.querySelector('app-scan-screen .strip')));
