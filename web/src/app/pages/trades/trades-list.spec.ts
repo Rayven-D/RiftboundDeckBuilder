@@ -18,6 +18,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { FURY, R01, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 import { withStandIns } from '../../shared/cards/stand-ins';
 import { fixtureCard } from '../../shared/search/search-fixtures';
+import { forgetPress } from '../../shared/second-press';
 import type { TradeHistoryCursor, TradeLine, TradeRow } from '../../shared/trades/trades';
 import { TradesList } from './trades-list';
 import { clearOverlay, overlay, txt } from './testing/trade-harness';
@@ -153,6 +154,29 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     expect(trades.historyCalls[1]).not.toBeNull(); // the cursor of page 1
     expect(rows(el, 'trades-history').map((r) => txt(r.querySelector('.closed-status .t')))).toEqual(['Accepted', 'Declined', 'You cancelled']);
     expect(el.querySelector('.show-older')).toBeNull();
+  });
+
+  it('TRADE-111 / H-2143 "Show older trades" pressed twice: the trade that comes up in its place stays shut; a press elsewhere opens it', async () => {
+    const { el, settle } = await render({ history: [{ rows: [closed('h2', 'accepted', NOW - 60_000)], more: true }, { rows: [closed('h1', 'accepted', NOW - 120_000)], more: false }] });
+    const press = (e: Element, y: number, ms: number) => {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 100, clientY: y });
+      Object.defineProperty(click, 'timeStamp', { value: ms });
+      e.dispatchEvent(click);
+    };
+    forgetPress();
+    try {
+      press(el.querySelector('.show-older')!, 700, 0);
+      await settle();
+      const link = rows(el, 'trades-history')[1].querySelector('a')!;
+      const opened = vi.fn((e: Event) => e.preventDefault());
+      link.addEventListener('click', opened);
+      press(link, 700, 130);
+      expect(opened).not.toHaveBeenCalled();
+      press(link, 400, 130);
+      expect(opened).toHaveBeenCalledTimes(1);
+    } finally {
+      forgetPress();
+    }
   });
 
   describe('TRADE-111 "Show older trades" while History is read again', () => {

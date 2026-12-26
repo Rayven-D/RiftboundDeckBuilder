@@ -16,6 +16,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
+import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
 import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
@@ -73,7 +74,7 @@ interface TradeListRow {
  */
 @Component({
   selector: 'app-trades-list',
-  imports: [Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, RouterLink],
+  imports: [Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, OnePress, RouterLink],
   providers: [TradeCards],
   templateUrl: './trades-list.html',
   styleUrls: ['../friends/friends-page.scss', './trades-list.scss'],

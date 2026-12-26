@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { tradeRow } from '../../core/trades/testing/fake-trades';
+import { SECOND_PRESS_MS, forgetPress, watchPresses } from '../../shared/second-press';
 import { startRefusedBack } from '../../shared/testing/refused-back';
 import type { TradeLine } from '../../shared/trades/trades';
 import { REDUCE_ON_COUNTER } from './trade-editor';
@@ -482,6 +483,36 @@ describe('SPEC-019 the counter screen (H-834)', () => {
       input: { tradeId: 'tradeAC2', expectedRevision: 1, sending: [line(RUSH, 'OGN-030', 1)], receiving: [line(ION, 'OGN-012', 4)], emptySide: 'none' },
     });
     expect(t.notices).toContainEqual({ text: 'Counter-offer sent to Ari.', action: 'View' });
+  });
+
+  it('TRADE-019 / H-2143 Counter pressed twice: the second press, just after the page has drawn, never ticks "sends nothing"; elsewhere or later it does', async () => {
+    watchPresses();
+    /** A pointer's click at a place, `ms` from now. */
+    const press = (e: Element, x: number, ms = 0) => {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 300 });
+      Object.defineProperty(click, 'timeStamp', { value: performance.now() + ms });
+      e.dispatchEvent(click);
+    };
+    try {
+      for (const [x, ms, ticked] of [
+        [200, 0, false],
+        [300, 0, true],
+        [200, SECOND_PRESS_MS + 50, true],
+      ] as const) {
+        forgetPress();
+        const t = await openTrade('/friends/trades/tradeAC2', { me: 'uB', prepare: ({ trades }) => trades.stored.set('tradeAC2', ac2()) });
+        // The press on Counter is longer ago than the rule's own time: the page had to load.
+        press(root(t.h).querySelector('.counter')!, 200, -SECOND_PRESS_MS - 100);
+        await settle(t.h);
+        expect(TestBed.inject(Router).url).toBe('/friends/trades/tradeAC2/counter');
+        press(boxes(t)[1], x, ms);
+        await settle(t.h);
+        expect(boxes(t)[1].checked, `at ${x}, ${ms} ms later`).toBe(ticked);
+        TestBed.resetTestingModule();
+      }
+    } finally {
+      forgetPress();
+    }
   });
 
   it('TRADE-019 a card added to the counter gets the "new" tag', async () => {

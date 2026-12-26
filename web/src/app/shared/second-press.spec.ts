@@ -1,7 +1,7 @@
 /** H-2122 to H-2132: the second press of a double press does nothing; every other press goes through. */
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { OnePress, SECOND_PRESS_MS, SECOND_PRESS_PX, armSecondPress, dialogClosing, sinceDialogClosing, watchPresses } from './second-press';
+import { OnePress, SECOND_PRESS_MS, SECOND_PRESS_PX, armSecondPress, dialogClosing, pageDrawn, sinceDialogClosing, watchPresses } from './second-press';
 
 /** Far past any press of another test: the rule lives as long as the page, and spec files share one. */
 let base = 1e7;
@@ -97,6 +97,30 @@ describe('the second press of a double press', () => {
       key();
       expect(arrives(click(300 + i * 60))).toBe(true);
     }
+  });
+
+  it('H-2143: a page that loads first: the 400 ms count from when it has drawn, for the place of the press that led there; not after 2 s, nor for a key', () => {
+    const now = vi.spyOn(performance, 'now');
+    /** A press at 0, the page drawn at `drawn`: whether a press arrives at `ms`. */
+    const after = (drawn: number, ms: number, x = 100) => {
+      base += 1e4;
+      arrives(click(0));
+      now.mockReturnValue(base + drawn);
+      pageDrawn();
+      return arrives(click(ms, x));
+    };
+    expect(after(500, 510)).toBe(false);
+    expect(after(500, 500 + SECOND_PRESS_MS)).toBe(false);
+    expect(after(500, 501 + SECOND_PRESS_MS)).toBe(true);
+    expect(after(500, 510, 101 + SECOND_PRESS_PX)).toBe(true);
+    expect(after(2000, 2010)).toBe(false);
+    expect(after(2001, 2010)).toBe(true);
+    base += 1e4;
+    arrives(click(0));
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    now.mockReturnValue(base + 500);
+    pageDrawn();
+    expect(arrives(click(510))).toBe(true);
   });
 
   it('H-2132: appOnePress: the button gets its first press, what comes in its place not the second', () => {

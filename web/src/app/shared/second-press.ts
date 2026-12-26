@@ -5,6 +5,9 @@ export const SECOND_PRESS_MS = 400;
 /** How far from the first press the second one may land and still be the same double press. */
 export const SECOND_PRESS_PX = 24;
 
+/** A page that comes later than this after the press doesn't belong to it any more (H-2143). */
+const PAGE_LOAD_MS = 2000;
+
 type Press = Pick<MouseEvent, 'timeStamp' | 'clientX' | 'clientY'>;
 
 /** The last pointer click that got through. */
@@ -38,6 +41,15 @@ export function watchPresses(): void {
  */
 export function armSecondPress(): void {
   armed = last;
+}
+
+/**
+ * H-2143: a page that has to load first has drawn what can be pressed, so the double press that led to it may land there only
+ * now: the `SECOND_PRESS_MS` count from here, for the place of that press only.
+ */
+export function pageDrawn(): void {
+  const now = performance.now();
+  if (last && now - last.timeStamp <= PAGE_LOAD_MS) armed = { ...last, timeStamp: now };
 }
 
 /**
