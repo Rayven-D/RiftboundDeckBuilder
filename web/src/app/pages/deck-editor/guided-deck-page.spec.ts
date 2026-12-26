@@ -1099,6 +1099,8 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
   });
 
   it('DECK-166 (b) Back on the Start over question closes only the question; after "Discard changes" the address changes once its history entry is gone', async () => {
+    // An earlier test may end with its dialog open, whose marker then stays in jsdom's current entry: this one starts on a clean one.
+    history.pushState(null, '', location.href);
     let h = await setup('/decks/new');
     await click(h, art(h, AHRI));
     h = await setup('/decks/new?step=main', { appDialog: true });
