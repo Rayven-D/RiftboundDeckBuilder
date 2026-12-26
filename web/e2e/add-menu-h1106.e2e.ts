@@ -502,6 +502,33 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     }
   }
 
+  test('SEARCH-065 / H-2125 (390): Show list, a short and a long name: the count buttons and Remove line stand under the name, in the same place on both lines', async ({ page }) => {
+    await openSearch(page, PHONE_390);
+    for (const [name, printingId] of [['Adaptatron', 'OGN-056/298'], ['Mask of Foresight', 'OGN-060/298']]) {
+      await dlg(page).getByRole('searchbox', { name: 'Search' }).fill(name);
+      await result(page, printingId).hover();
+      await result(page, printingId).locator('.half--add').click();
+      await expect(result(page, printingId).locator('app-count-badge')).toHaveText('×1');
+    }
+    await dlg(page).getByRole('button', { name: 'Show list' }).click();
+    const lines = dlg(page).locator('.list-row');
+    await expect(lines).toHaveCount(2);
+    const places = await lines.evaluateAll((all) =>
+      all.map((line) => {
+        const top = line.getBoundingClientRect().top;
+        const name = line.querySelector('.row-text')!.getBoundingClientRect();
+        const buttons = [...line.querySelectorAll('.steppers button')].map((b) => b.getBoundingClientRect());
+        return { below: buttons.every((b) => b.top >= name.bottom), at: buttons.map((b) => [Math.round(b.left), Math.round(b.top - top)]), inside: line.scrollWidth <= line.clientWidth };
+      }),
+    );
+    expect(places.map((p) => [p.below, p.inside, p.at.length])).toEqual([[true, true, 3], [true, true, 3]]);
+    // The second line has a border of 1 px above it.
+    places[0].at.forEach(([left, top], i) => {
+      expect(places[1].at[i][0]).toBe(left);
+      expect(Math.abs(places[1].at[i][1] - top)).toBeLessThanOrEqual(1);
+    });
+  });
+
   test.describe('H-1109 on touch at 390 (SEARCH-065 v0.5.1, WISH-025 v0.2.4)', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: PHONE_390 });
 
