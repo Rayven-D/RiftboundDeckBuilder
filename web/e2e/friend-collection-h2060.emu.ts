@@ -109,6 +109,22 @@ async function writeCollection(uid: string): Promise<void> {
   expect(r.ok, await r.clone().text()).toBe(true);
 }
 
+/** Hides one card from friends: the whole `state/sharing` document (FRND-040), as the app stores it, written as the admin. */
+async function hideCard(uid: string, cardKey: string): Promise<void> {
+  const now = { timestampValue: new Date().toISOString() };
+  const map = (fields: Record<string, unknown>) => ({ mapValue: { fields } });
+  const fields = {
+    schemaVersion: { integerValue: '1' },
+    updatedAt: now,
+    syncedAt: now,
+    hiddenDecks: map({}),
+    hiddenFolders: map({}),
+    hiddenCards: map({ [cardKey]: map({ h: { booleanValue: true }, t: { integerValue: String(Date.now()) } }) }),
+  };
+  const r = await fetch(`${FIRESTORE}/users/${uid}/state/sharing`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields }) });
+  expect(r.ok, await r.clone().text()).toBe(true);
+}
+
 let a: Page;
 let uidB = '';
 
@@ -271,3 +287,93 @@ for (const size of SIZES) {
     expect(calls).toEqual([]);
   });
 }
+
+/**
+ * Walks the list from its top to its end, less than a screen at a time. Every tile seen, and at how many stops the page's
+ * HTML held one of `words` (upper and lower case alike).
+ */
+const walk = (words: string[]) =>
+  a.evaluate(async (words) => {
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const seen = new Set<string>();
+    const sizes = new Set<string | null>();
+    const found: { word: string; scrollY: number }[] = [];
+    let last = 0;
+    let stops = 0;
+    const look = () => {
+      for (const host of Array.from(document.querySelectorAll('app-friend-collection app-collection-tile'))) {
+        const pos = Number(host.getAttribute('aria-posinset'));
+        seen.add(`${pos} ${host.querySelector('[data-entry]')?.getAttribute('data-entry')}`);
+        sizes.add(host.getAttribute('aria-setsize'));
+        last = Math.max(last, pos);
+      }
+      const html = document.documentElement.outerHTML.toLowerCase();
+      for (const word of words) if (html.includes(word.toLowerCase())) found.push({ word, scrollY });
+      stops++;
+    };
+    scrollTo({ top: 0, behavior: 'instant' });
+    for (let i = 0; i < 10; i++) await frame();
+    look();
+    for (;;) {
+      const [from, before] = [scrollY, last];
+      scrollBy({ top: Math.round(innerHeight * 0.8), behavior: 'instant' });
+      if (scrollY === from) break; // the end of the page
+      // The rows ahead are drawn within a few frames; near the end there are none left to wait for.
+      for (let i = 0; i < 30 && !document.querySelector(`app-friend-collection app-collection-tile[aria-posinset="${before + 1}"]`); i++) await frame();
+      await frame();
+      await frame();
+      look();
+    }
+    const tiles = Array.from(seen, (t) => ({ pos: Number(t.split(' ')[0]), id: t.slice(t.indexOf(' ') + 1) })).sort((x, y) => x.pos - y.pos);
+    return { tiles, sizes: Array.from(sizes), found, stops };
+  }, words);
+
+// Last in the file: from here on B shows one card less.
+test('FRND-093 (b), FRND-050 (390): a card B hides from friends is nowhere on the page: not counted, not drawn at any stop from top to end, not found by its name', async () => {
+  const hidden = CARDS[Math.floor(TOTAL / 2)];
+  const words = [hidden.name, hidden.defaultPrintingId];
+  const others = CARDS.filter((c) => c !== hidden);
+  // Neither its name nor its id is part of another card's, so finding one of them can only mean this card.
+  for (const word of words) {
+    expect(others.filter((c) => [c.name, c.cardKey, c.defaultPrintingId].some((x) => x.toLowerCase().includes(word.toLowerCase()))).map((c) => c.name)).toEqual([]);
+  }
+  const entry = `p:${hidden.defaultPrintingId}`;
+  const tile = a.locator(`app-friend-collection [data-entry="${entry}"]`);
+  const search = a.locator('app-friend-collection').getByRole('searchbox', { name: 'Search', exact: true });
+  const html = async () => (await a.content()).toLowerCase();
+
+  // Before: it is there, further down than what is drawn at the start, and this test's way of looking finds it.
+  await openCollection(SIZES[1]);
+  await expect(countLine()).toHaveText(`${COUNT} copies of ${COUNT} cards`);
+  await expect(tile).toHaveCount(0);
+  await search.fill(hidden.name);
+  await expect(tiles()).toHaveCount(1);
+  await expect(tile).toHaveCount(1);
+  for (const word of words) expect(await html()).toContain(word.toLowerCase());
+  await search.fill('');
+  await expect(tiles().first()).toHaveAttribute('aria-setsize', String(TOTAL));
+
+  // B hides it; A presses Refresh, on phones in the menu (FRND-069).
+  await hideCard(uidB, hidden.cardKey);
+  await a.locator('.friend-header .more').click();
+  await a.getByRole('menuitem', { name: 'Refresh', exact: true }).click();
+  const left = TOTAL - 1;
+  const count = left.toLocaleString('en-US');
+  await expect(countLine()).toHaveText(`${count} copies of ${count} cards`);
+  await expect(tiles().first()).toHaveAttribute('aria-setsize', String(left));
+
+  // The whole list: every other card once, at every position, and no trace of this one.
+  const seen = await walk(words);
+  expect(seen.stops).toBeGreaterThan(50);
+  expect(seen.sizes).toEqual([String(left)]);
+  expect(seen.tiles.map((t) => t.pos)).toEqual(Array.from({ length: left }, (_, i) => i + 1));
+  expect(new Set(seen.tiles.map((t) => t.id)).size).toBe(left);
+  expect(seen.tiles.map((t) => t.id)).not.toContain(entry);
+  expect(seen.tiles.map((t) => t.id).sort()).toEqual(others.map((c) => `p:${c.defaultPrintingId}`).sort());
+  expect(seen.found).toEqual([]);
+
+  // Its name finds nothing.
+  await search.fill(hidden.name);
+  await expect(a.getByText(`No cards match “${hidden.name}”.`, { exact: true })).toBeVisible();
+  await expect(tiles()).toHaveCount(0);
+});
