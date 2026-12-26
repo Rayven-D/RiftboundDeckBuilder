@@ -43,9 +43,9 @@ const line = (e: Entry) =>
 for (const { shake, again, least } of [
   { shake: 3, again: '1 of 2', least: LAYS - 1 },
   { shake: 3, again: '2 of 2', least: LAYS - 1 },
-  { shake: 5, again: '1 of 1', least: 0 }, // not reliable (H-2034): 2 of 18 before 0.12.0, 8 of 18 with it. The count is only printed; unit test AC 257
+  { shake: 5, again: '1 of 1', least: 0 }, // H-2034; the count is only printed, unit test AC 257 holds the gain
 ])
-  test(`SPEC-020 / AC 254, SCAN-150 (H-1919) (390, a hand that shakes ${shake} % of the box, 1.4 s a read, confidence 20), ${again}: ${LAYS} times one alt art, taken away in between: ${least ? 'added or asked about, and ' : ''}no other card`, async ({ page }) => {
+  test(`SPEC-020 / AC 254, SCAN-150 (H-1919) (390, a hand that shakes ${shake} % of the box, 1.4 s a read, confidence 20), ${again}: ${LAYS} times one alt art, taken away in between: ${least ? 'added or asked about, and no other card' : 'no other card (5 % is not solved: 2 of 18 added before 0.12.0, 8 of 18 with it)'}`, async ({ page }) => {
     test.setTimeout(240_000);
     await blockFirebase(page.context());
     await installHeldReader(page, { hold: 'none', readMs: 1400, confidence: 20 });
