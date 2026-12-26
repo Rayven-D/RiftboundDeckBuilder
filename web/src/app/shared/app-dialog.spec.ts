@@ -241,12 +241,13 @@ describe('AppDialog (RJ 2026-12-01)', () => {
 
   for (const phone of [false, true]) {
     const size = phone ? 'phone' : 'desktop';
-    it(`H-2128: a press opens, Escape closes: a press in the same place after 300 ms counts (${size})`, () => {
+    it(`H-2128: a press opens, Escape closes: a press in the same place after 300 ms counts (${size})`, async () => {
       const t = phone ? 7e7 : 6e7;
       const under = openedByPress(phone, t);
       const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
       Object.defineProperty(escape, 'keyCode', { value: 27 }); // what Material reads
       document.body.dispatchEvent(escape);
+      await tick(20);
       expect(dialog.openDialogs.length).toBe(0);
       expect(press(under, t, 300)).toBe(true);
       under.remove();
