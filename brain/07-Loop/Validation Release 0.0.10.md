@@ -1,0 +1,122 @@
+---
+tags: [loop, validation]
+updated: 2026-12-26
+---
+# Validation Release 0.0.10
+
+The whole of `dev` at `6c0b7461` as the release candidate, compared with `main` (0.0.9). Every item was validated alone before;
+this note covers only what the whole can show. Opus validator, 2026-12-26.
+
+## Verdict: FAIL for now, nothing that blocks for good
+Three faults to fix before the release (H-2100, H-2101, H-2102) and the known ban list gap. Test rounds: see "Test rounds".
+
+| Point | Verdict |
+|---|---|
+| 1. Pre-check | PASS: 0 fail, 15 warnings, all judged below |
+| 2. Reality checks | PASS, except freshness (two research notes and the ban list are too old) |
+| 3. Seams | FAIL: three faults, eight missing tests |
+| 4. What's new 0.0.10 | PASS: every line is true; one optional line proposed |
+| 5. Rows in `verify` | One can close (H-1102), four wait for a named check |
+
+## 1. Pre-check
+`precheck.js --base origin/main`: PASS, 1000 files. The 8 quote warnings are the same sentence as a template and as an example.
+The 3 "changelog line removed" warnings are lines moved to the archive or kept elsewhere in the note. SYM-042 has a test (its title
+is built from a list). SYM-034 and LOG-063 are process rules and can't be tested. The 18 "reread the readers" lines were not redone
+as a whole: each item's own validation did its part.
+
+## 2. Reality checks
+| Check | Result |
+|---|---|
+| V-003 names | 8 decklists, 0 unresolved |
+| V-001 legality, through the app's engine | 8 of 8 legal on 2026-11-08; on 2026-11-23 and 2026-12-26 all 8 illegal, with exactly the banned cards each note lists; 2v2 the same |
+| Ban and format data check | no issue in `banlist.json` or `formats.json` against the live card data |
+| V-002 deck import | 8 of 8: written as a section list, read back with the same counts (39, 12, 3, 10), no question, can be saved, same verdict |
+| V-002 Collection | export and import of one to three copies of all 1,415 printings: 2,829 copies out and in, 0 differences, nothing to pick. Marks and stand-ins were not in this trip |
+| V-004 pictures | 276 addresses (each 6th printing, plus full size and art of each 30th): all 200 `image/png`. All 3,996 addresses are on Riot's host; no printing lacks a picture |
+| V-005, L-007 traceability | 176 MUST requirements are new since `main`. Without a test title: SYM-034, LOG-063 (process), SYM-035 (the footer notice has its own older test), DRAW-015 (checked in `test-draw-h1800.e2e.ts`, named only in a comment) |
+| V-006 freshness | FAIL: [[Ban List]] is of 2026-11-26 and [[Tournament Results]] of 2026-11-24; the limit is 14 days. Everything else is within 60 days |
+| V-010, V-011, V-012 | no statistics in the app, no Firebase import outside the adapters, no Riot key |
+| Server parts | `functions/`, `shared/`, the rules and indexes are the same as at the deploy (dev 0d668820), so no new deploy is needed |
+
+**Ban list (known, being fixed).** Riot's 2v2 list now has Fight or Flight. More than `data/banlist.json` must change: AC 22 (14 cards) and
+AC 30 ("legal in 2v2") in `legality.spec.ts`, the other tests that use the card as the 2v2 difference, [[Deck Legality]],
+[[Ban List]], [[Format Catalog]] and `lastVerified`.
+
+## 3. Seams
+Read in code and tests, not tried in a browser.
+
+| Seam | Verdict |
+|---|---|
+| Guided New deck and the floating Next | FAIL: H-2102 |
+| Endless lists with search, filters, sort | OK in all places; tests missing |
+| Scanner with marks and stand-ins | FAIL: H-2100, H-2101 |
+| Trades with copies, marks, old ids, stand-ins | OK; client and server use the same rule |
+| "I own this deck" and Set checklist | OK; tests missing |
+| Friends, Your Displayed Cards, hidden cards | OK; the server filters the picks again, so a hidden card never reaches a friend |
+| New Home | OK; every claim on it is true |
+| Price sort and filter with marks and stand-ins; Test draw with few cards | OK |
+
+### Failures
+- **H-2100, before the release (older than this release).** Scan A, then B, then another A on top whose name can't be read. After 6 s the
+  question opens with A first. *Choose A:* expected A x2, actual A x1 although "Added A. Now 1." is announced. *Skip:* expected no change,
+  actual the earlier A is removed. *Choose C:* the earlier A is removed too. `scan-decider.ts:1135` opens the question as "already
+  added" (`confirm`), but nothing was added (SCAN-053, SCAN-152).
+- **H-2101, before the release (new).** With A x1 unmarked on the list, scan A again and tick Foil before the name check ends; the
+  check fails and the question opens. *Skip:* expected A x1 unmarked stays, actual A x1 foil stays. Choosing another card does the
+  same. `scan-list.ts:240` takes the unmarked copy first, not the row the strip shows (SCAN-053 (a), SCAN-162 (a)).
+- **H-2102, before the release if cheap.** New deck, choose a Legend, Main Deck with My cards on and more owned cards than fit on the screen,
+  scroll to the end, press **Show all cards**. Expected: the list from its top with the focused My cards switch in view (DECK-160 (d),
+  SEARCH-083 (c)). Actual, from the code: the switch and its focus ring lie under the sticky step chain, because
+  `showListFromTop` allows only for the site header and `.mine` has no `scroll-margin-top`. The exact pixels are not measured.
+
+### Smaller, later
+- **H-2104:** in the Your Displayed Cards picker a sync that puts a card before the focused last listed tile leaves no Tab stop (rare).
+- **H-2105:** a displayed stand-in stored under its old id drops out once only copies under the new id are left. FRND-084 (b) asks for
+  the exact id, CARD-088 treats both as one printing: a question for the spec.
+- A slow double press on Next can open two steps; no requirement covers it.
+
+### Missing tests (H-2103; the tests for H-2100 to H-2102 belong to those rows)
+1. `refused-back-h1970.e2e.ts`: Back from deep in the guide's or the editor's list, then Keep editing: same place, same number of cards.
+2. `collection-import-own-deck.spec.ts`: a free foil copy and a free stand-in go into the deck with mark and id; Undo puts both back.
+3. `collection-page.spec.ts`: the checklist's "Own" counts copies under an old id; an added stand-in is saved under its id.
+4. `trades.test.ts` (functions): a foil copy under a stand-in id in an unlocked deck moves with mark and id.
+5. `displayed-cards-picker.spec.ts`: the Tab stop after a sync (with H-2104).
+
+## 4. What's new, entry 0.0.10
+The entry equals LOG-061 word for word. Each of its 15 lines was followed to the code: **all true**. The three added lines are true:
+- **Home:** six real cards, the Top 8, and the guide, Test draw, scanner, marks and Friends.
+- **Scanner:** a 3 % shake is covered, a strong one is not (H-2034), as the line says.
+- **Lists:** about 1,700 cards open in 0.3 s instead of about 1.0 s, on a slow phone 0.7 s instead of 3.3 s or more.
+
+Two lines depend on switches that are on today: prices, and the stand-in list. Look at both again on release day.
+
+**With the three lines:** 7 features become 8 at most, and the scanner and Collection features are then full (3 lines). A Home feature needs a
+headline too; proposed: title `A new Home`, no short line.
+
+**Missing, optional:** on phones Friends moved from the account menu to the bottom bar. Proposed third line under "A new look for Friends":
+`On phones, Friends now has its own tab at the bottom.` (53 characters). Everything else fits "General app improvements and bug fixes".
+
+## 5. Rows in `verify`
+| Row | Verdict | What is left |
+|---|---|---|
+| H-1840 | open | deployed; the run of 2026-12-26, 21:00 UTC: no errors, both `enabled` switches unchanged, signed Jarvan IV as `176*/167` |
+| H-1930 | open | deployed; one accepted trade on staging, best with a copy under an old id |
+| H-1894 | open | deployed; a saved pick on a friend's tile, then the account deleted and its document gone |
+| H-1607 | open | RJ's try with real cards. Its browser test (`camera-scan-misread-h1607`) passed in the GitHub round. H-2100 is another case of the same sheet, not this one |
+| H-1102 | **done** | nothing: spec validated, RJ accepted the spike ("It looks to be good now. Let's implement it"), built as H-1229, released in 0.0.5. The 50-card log its Accept names was not found; RJ's words replace it |
+
+## Test rounds
+| Round | Result |
+|---|---|
+| GitHub 51942228788: types, lint, build | green |
+| same: unit tests | 5,472 passed, 1 todo, 343 files; speed tests 2 of 2; no unhandled error found; `NG0956` and `NG0912` warnings only, as in earlier runs |
+| same: services, functions | 148 in 11 files; 162 in 8 files |
+| GitHub 51942260431: browser and two-user files | **running** when this was written; first attempt red: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed), 1 of 21; being repeated against an older commit |
+| PC: rules | 153 of 153 (reported by the PC session) |
+| PC: functions tests that stay there | 70 passed, 1 skipped (`price-link-cache`, its local data is missing) (reported) |
+| PC: emulator and camera files | **not run yet** |
+| AC 61 wrong-card batches | not in either round. Last: 168 of 168 at `f447e1de`; the read and lock code is unchanged since. **The fixes for H-2100 and H-2101 touch it, so run both batches again after them** |
+
+## Not covered
+Nothing was tried in a browser or on a phone here. iPhone, real cards, the on-screen keyboard over Next, scroll after "Keep editing", two
+devices during a trade, and the live server were not checked. The fixes made after `6c0b7461` need their own check.
