@@ -1460,6 +1460,12 @@ html.vt-sidebar::view-transition-new(*) {
  * the content's, --space-5), at least 44 px tall; the bar stays pinned under the scrolling entries (the shell's flex
  * surface), above the safe-area inset the sheet's surface already pads. */
 @media (max-width: 40rem) {
+  /* H-1980: the sheet grows with its entries up to its own cap; Material stopped the content at 65vh. */
+  .whats-new-panel .mat-mdc-dialog-container .mat-mdc-dialog-content {
+    max-height: none;
+    min-height: 0;
+  }
+
   .whats-new-panel .mat-mdc-dialog-actions.app-dialog-actions {
     padding-inline: var(--space-5);
   }

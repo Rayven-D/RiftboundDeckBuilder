@@ -490,7 +490,7 @@ test.describe('320 wide', () => {
 test.describe('390 x 844', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('LOG-091 / LOG-092 (d) / AC 32 / AC 37 dialog with 0.0.10, all rows closed: everything fits, so the content does not scroll and is no tab stop; a tap opens and closes a row', async ({ page }) => {
+  test('LOG-091 / LOG-092 (d) / AC 32 / AC 37 dialog with 0.0.10, all rows closed: everything fits, so the content does not scroll and is no tab stop; a tap opens and closes a row, and the sheet grows with it', async ({ page }) => {
     const d = await openDialog(page, DATED_10, '0.0.9');
     await expect(d.locator('summary')).toHaveCount(ENTRY_10.features!.length + 1);
     await expect(d.locator('details[open]')).toHaveCount(0);
@@ -502,6 +502,9 @@ test.describe('390 x 844', () => {
     await last.locator('summary').tap();
     await expect(last).toHaveAttribute('open');
     await rest(page);
+    // The sheet grows with the open row: all of its text is in view, with nothing to scroll.
+    for (const line of await last.locator('.feature-lines > li').all()) await expect(line).toBeInViewport({ ratio: 1 });
+    expect(await region(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     await last.locator('summary').tap();
     await expect(last).not.toHaveAttribute('open');
     await expect(d).toBeVisible();
