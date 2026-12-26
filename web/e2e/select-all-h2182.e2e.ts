@@ -413,7 +413,7 @@ for (const width of [390, 320])
           const all = b.querySelector<HTMLElement>('.select-all')!;
           const parts = [b.querySelector('.selection-count')!, all, ...b.querySelectorAll('.selection-actions button')];
           const range = document.createRange();
-          range.selectNodeContents(all);
+          range.selectNodeContents(all.querySelector('.mdc-button__label')!); // not Material's touch target, 48 px high
           return { bar: box(b), parts: parts.map(box), text: box(range as unknown as Element), all: box(all) };
         });
         for (const p of m.parts) {
