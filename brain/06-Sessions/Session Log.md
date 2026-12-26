@@ -11,7 +11,7 @@ Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-2
 - RJ asked how we could find local Riftbound events ([[Local Riftbound Events 2026-12-25]]). Research only: no spec, no code.
 - Riot's finder at playriftbound.com/events is the official list. It has no public API, and Riot's terms don't allow reading it by program without permission.
 - TopDeck.gg's documented API has almost no local Riftbound events (24 upcoming entries worldwide).
-- Pick (*default, proposed*): a button to the finder, and ask Riot. H-2020 and H-2021 wait for RJ.
+- Pick (*default, proposed*): a button to the finder, and ask Riot. RJ (relayed): "Not now for both but keep events in memory." H-2020 and H-2021 are parked.
 
 ## 2026-12-25: Board run 7, browser tests (laptop, `claude/board-run-7-tests-69e9d0`)
 - Closed: H-1779, H-1754, H-1756, H-1654, H-1657, H-1660 on try 1; H-1781 on try 2 ([[Validation Board Run 7 2026-12-25]]). H-1742 stays on `verify` until its lesson text is in `dev`. No app code changed.
