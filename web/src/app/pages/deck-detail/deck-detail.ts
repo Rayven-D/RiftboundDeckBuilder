@@ -444,6 +444,7 @@ export class DeckDetail {
     addEventListener('storage', onStorage);
     this.deckImport.saved.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     this.collectionImport.written.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
+    this.collectionImport.undoEnded.pipe(takeUntilDestroyed()).subscribe(() => void this.keepFocus());
     // H-679: the catalog source changed (a pull brought test data): read again, so "Card data not loaded" clears.
     this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     inject(GuestTestData).changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
@@ -687,7 +688,8 @@ export class DeckDetail {
   protected fillFree(card?: OwnershipCard): void {
     const d = this.loaded();
     if (!d || d.readOnly || this.locked()) return;
-    void this.fillNotices.fillFree(d.deck.id, d.deck.name, card?.cardKey);
+    const after = card ? undefined : () => void this.keepFocus();
+    void this.fillNotices.fillFree(d.deck.id, d.deck.name, card?.cardKey, after).then(after);
   }
 
   /** COPY-079 Move here. */
@@ -748,16 +750,34 @@ export class DeckDetail {
   }
 
   /** OWN-176 (a), (e): focus on the button (`button`, while it is there), else on the Missing heading. */
-  private focusMissing(button: boolean): void {
+  private focusMissing(button: boolean, ifLost = false): void {
     afterNextRender(
       () => {
+        if (ifLost && !this.focusLost()) return;
         const own = button ? this.doc.querySelector<HTMLElement>('app-deck-missing [data-test="own-deck"]') : null;
-        const target = own ?? this.doc.querySelector<HTMLElement>('app-deck-missing .missing-title');
+        const heading = this.doc.querySelector<HTMLElement>('app-deck-missing .missing-title');
+        const target = own ?? heading ?? (ifLost ? this.doc.querySelector<HTMLElement>('app-deck-body .zone-title') : null);
         if (target) target.focus();
         else refocusAfterDialog(undefined, this.doc);
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * H-2140, WCAG 2.4.3: Fill with free copies and an Undo leave with their button. Focus that would be lost with it goes to
+   * the Missing heading, or to the first section's when another tab is open; focus the user has moved stays.
+   */
+  private async keepFocus(): Promise<void> {
+    if (this.destroyed) return;
+    await this.reloadNow();
+    if (!this.destroyed) this.focusMissing(false, true);
+  }
+
+  /** Nothing has focus, or a notice that is closing; an open dialog keeps its own. */
+  private focusLost(): boolean {
+    const active = this.doc.activeElement;
+    return !this.dialog.openDialogs.length && (!active || active === this.doc.body || !!active.closest('mat-snack-bar-container'));
   }
 
   /** IMP-085 (i) / TEST-050: "Remove test data first."; true once it is removed and the page is read again. */

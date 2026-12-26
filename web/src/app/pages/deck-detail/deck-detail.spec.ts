@@ -2174,6 +2174,71 @@ describe('I own this deck (H-1104)', () => {
     expect(q(h, 'app-deck-missing .missing-title')!.tabIndex).toBe(-1);
   });
 
+  const missingTitle = (h: RouterTestingHarness) => q(h, 'app-deck-missing .missing-title');
+  /** Presses the notice's Undo as a pointer or the keyboard does: it has the focus. */
+  const undo = async (h: RouterTestingHarness) => {
+    expect(text(snackAction())).toBe('Undo');
+    snackAction()!.focus();
+    snackAction()!.click();
+    await settle(h, 12);
+  };
+  const addAll = async (h: RouterTestingHarness) => {
+    await press(h);
+    dlg('.own-deck-confirm')!.click();
+    await vi.waitFor(async () => {
+      await settle(h, 2);
+      expect(document.activeElement).toBe(missingTitle(h));
+    });
+  };
+
+  for (const width of ['desktop', 'phone'] as const) {
+    it(`OWN-176 (e) / H-2140 (${width}): Undo of "I own this deck" puts focus on the Missing heading, not <body>`, async () => {
+      const h = await open({ width });
+      await addAll(h);
+      await undo(h);
+      expect((await cards())[ION].quantity).toBe(4);
+      expect(button(h)).not.toBeNull();
+      expect(document.activeElement).toBe(missingTitle(h));
+    });
+
+    it(`OWN-143 / H-2140 (${width}): Fill with free copies takes its button away and puts focus on the Missing heading; its Undo does too`, async () => {
+      const h = await open({ width, decks: [kennen()], collection: own(3, 2), binder: 3 });
+      const fill = q(h, '[data-test="fill-free"]')!;
+      fill.focus();
+      fill.click();
+      await settle(h, 12);
+      expect(fill.isConnected).toBe(false);
+      expect(document.activeElement).toBe(missingTitle(h));
+      await undo(h);
+      expect(q(h, '[data-test="fill-free"]')).not.toBeNull();
+      expect(document.activeElement).toBe(missingTitle(h));
+    });
+  }
+
+  it('H-2140: with the Missing tab closed, Undo puts focus on the first section heading', async () => {
+    const h = await open();
+    await addAll(h);
+    q(h, '#deck-tab-card')!.click();
+    await settle(h);
+    expect(missingTitle(h)).toBeNull();
+    await undo(h);
+    expect((await cards())[ION].quantity).toBe(4);
+    expect(q(h, 'app-deck-body .zone-title')).not.toBeNull();
+    expect(document.activeElement).toBe(q(h, 'app-deck-body .zone-title'));
+  });
+
+  it('H-2140: focus the user has moved while Undo runs stays there', async () => {
+    const h = await open();
+    await addAll(h);
+    snackAction()!.focus();
+    snackAction()!.click();
+    const more = q(h, 'button.more')!;
+    more.focus();
+    await settle(h, 12);
+    expect((await cards())[ION].quantity).toBe(4);
+    expect(document.activeElement).toBe(more);
+  });
+
   it('OWN-176 (b) AC 104: closed while the write runs, a failure shows as a notice', async () => {
     const h = await open();
     let fail: (e: Error) => void = () => undefined;

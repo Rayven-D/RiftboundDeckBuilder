@@ -107,6 +107,8 @@ export class CollectionImport implements ImportCommitter {
 
   /** Emits after every commit or Undo this app wrote, so an open Collection refreshes in place (COLL-091, COLL-073). */
   readonly written = new Subject<void>();
+  /** The notice's Undo has ended, whichever way; its button is gone (H-2140). */
+  readonly undoEnded = new Subject<void>();
 
   private last: LastCommit | null = null;
 
@@ -354,7 +356,7 @@ export class CollectionImport implements ImportCommitter {
       ref.dismiss();
     });
     ref.afterDismissed().subscribe(() => ended.unsubscribe());
-    ref.onAction().subscribe(() => void this.undoCommit(last));
+    ref.onAction().subscribe(() => void this.undoCommit(last).then(() => this.undoEnded.next()));
   }
 
   /** IMP-075: Undo of the last commit (what the notice's action runs). */
