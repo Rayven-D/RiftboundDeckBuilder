@@ -59,7 +59,7 @@ for (const [name, place] of [
   });
 
 for (const size of [DESKTOP, PHONE])
-  test(`COLL-142 (b) / H-2133 (${size.width}): the price slider doesn't move while a handle is dragged, nor when it is let go`, async ({ page }) => {
+  test(`COLL-142 (b) / H-2133 (${size.width}): the price slider doesn't move while a handle is dragged, nor when it is let go and the note goes`, async ({ page }) => {
     await openBinder(page, seed, size, '/collection');
     await page.locator(size === PHONE ? '.filters-button' : '.price-button').click();
     const filter = page.locator('app-price-filter');
@@ -75,9 +75,11 @@ for (const size of [DESKTOP, PHONE])
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + before.width / 3, y, { steps: 6 });
-    await expect(note).toBeHidden();
+    await expect(filter.locator('.strip--dragging')).toBeVisible();
+    await expect(note).toBeVisible(); // the range counts once the handle is let go
     expect(await at()).toEqual(before);
     await page.mouse.up();
+    await expect(note).toBeHidden();
     await expect(page).toHaveURL(size === PHONE ? /\/collection$/ : /priceMin=/);
     expect(await at()).toEqual(before);
   });

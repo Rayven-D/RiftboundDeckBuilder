@@ -12,7 +12,7 @@ import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection, UserDeck } from '../src/app/shared/storage/records';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { middleOf, pressBoth, under } from './double-press';
+import { middleOf, pressBoth, under, type Spot } from './double-press';
 import { installFakeCamera } from './fake-camera';
 import { SEEN_RELEASE, blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 

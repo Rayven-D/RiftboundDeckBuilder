@@ -419,6 +419,7 @@ describe("H-2124 an add's notice with Undo takes no pointer press for its first 
    * A press on Undo `ms` after the notice was made; `detail` 0 is Enter, Space or a screen reader. Returns whether it undid.
    * `closing`: when a dialog last began to close, from the moment the notice was made; the default is long before.
    */
+  let place = 0; // each press somewhere else, so the double press rule (second-press.ts) never takes it for the last test's second
   const undoes = async (marked: boolean, ms: number, detail = 1, closing = -5000): Promise<boolean> => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000 + closing);
     dialogClosing();
@@ -430,7 +431,7 @@ describe("H-2124 an add's notice with Undo takes no pointer press for its first 
     ref.onAction().subscribe(undo);
     const button = notice()!.querySelector('button')!;
     expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(false);
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: (place += 100) });
     Object.defineProperty(click, 'timeStamp', { value: 1000 + ms });
     button.dispatchEvent(click);
     await tick(20);
