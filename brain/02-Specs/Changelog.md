@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.4.3
+version: 0.5.0
 status: draft
 depends_on: [SPEC-010]
-pins: "SPEC-010 0.54.0"
+pins: "SPEC-010 0.55.0"
 updated: 2026-12-26
 board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507, H-1893, H-1980, H-2071
 research: []
@@ -41,7 +41,7 @@ Give players one short, readable list of what changed in each release. It is als
 ### A. Route, access, title
 | ID | Level | Requirement | Source |
 |---|---|---|---|
-| LOG-001 | MUST | **Route `/changelog`.** One page, public: it is never behind the sign-in gate ([[Accounts and Sync]] SYNC-009), works signed out and signed in, and works offline once the app has loaded (its text is bundled with the app, like `/privacy`, SYNC-104 a). Unknown paths such as `/changelogs` still go to Home. The normal header and footer stay. | RJ 2026-11-25; SYNC-009, SYNC-104 a |
+| LOG-001 | MUST | **Route `/changelog`.** One page, public: it is never behind the sign-in gate ([[Accounts and Sync]] SYNC-009), works signed out and signed in, and works offline once the app has loaded (its text is bundled with the app, like `/privacy`, SYNC-104 a); also when it was never opened, because its code loads in the background as [[Accounts and Sync]] SYNC-104 (a) says (0.5.0, H-2160; *default, proposed*). Unknown paths such as `/changelogs` still go to Home. The normal header and footer stay. | RJ 2026-11-25; SYNC-009, SYNC-104 a |
 | LOG-002 | MUST | **Titles.** Page heading (the one `<h1>`): `What's new`. Browser tab title: `What's new \| Rift Builder` (the same `<name> \| Rift Builder` pattern as the other routes; the pipe is for tab titles only, [[Brief No Middle Dot]] B1). | RJ 2026-11-25 (the title text); the `|` form follows RJ 2026-12-11, chat, "Go with idea B (layout does the separating) i like those chips too", the exact separator character is *default, proposed*; `web/src/app/app.routes.ts` pattern |
 | LOG-003 | MUST | **Nothing new is loaded or kept.** The page loads no Firebase and makes no Firestore read ([[Accounts and Sync]] SYNC-002); no request beyond the app's own static files; no new storage key, cookie or analytics ([[Accounts and Sync]] SYNC-100, SYNC-104 h). The page reads nothing from the browser cache. **v0.3.0:** this rule is the `/changelog` page's and stays as written: the page itself gains no reads, writes or storage and is unchanged. The What's new dialog of section H is a separate surface: it opens only for a signed-in user (never for a signed-out visitor), on any page, `/changelog` included, where it may open over the page (LOG-084, AC 24); it reads the account's `lastSeenRelease` that the sync already holds and writes it on dismissal (LOG-089). The page does none of that, and visiting the page does not record the release as seen (LOG-093). | SYNC-002, SYNC-100; v0.3.0 note: *default, proposed* (Open question 17) |
 
@@ -231,7 +231,7 @@ Example first file content: `[ { "version": "0.0.1", "date": null, "title": "Acc
 
 ## Acceptance criteria
 1. **Public route** (LOG-001, LOG-002, LOG-003)
-   **Given** a signed-out visitor with empty browser storage **When** they open `/changelog` directly **Then** the tab title is `What's new | Rift Builder`, the one `<h1>` reads `What's new`, no intro line shows (v0.2.0, H-1420), no sign-in panel appears, no request goes to Firebase or any host other than the app's own, and no cookie or storage key is added. **Given** instead RJ is signed in, or the browser is offline after the app loaded **When** he opens `/changelog` **Then** the same page shows. **Given** `/changelogs` **Then** the app goes to Home.
+   **Given** a signed-out visitor with empty browser storage **When** they open `/changelog` directly **Then** the tab title is `What's new | Rift Builder`, the one `<h1>` reads `What's new`, no intro line shows (v0.2.0, H-1420), no sign-in panel appears, no request goes to Firebase or any host other than the app's own, and no cookie or storage key is added. **Given** instead RJ is signed in, or the browser is offline after the app loaded **When** he opens `/changelog` **Then** the same page shows. **Given** `/changelogs` **Then** the app goes to Home. **0.5.0 (H-2160, *default, proposed*):** also offline when What's new was never opened before. Test: `LOG-001, SYNC-104 (a), SYNC-081 / H-2160 (<width>): from Home, then offline: Privacy notice and What's new open from the footer, Assets says "You're offline."; their code was asked for only after Home showed`.
 2. **Footer link** (LOG-010, LOG-012)
    **Given** any page, signed in or out, desktop and phone **When** RJ scrolls to the footer **Then** `Privacy notice` and then `What's new` links show in the same footer row as the Riot legal line above 40rem (once H-180 is built; before that, `What's new` alone), with no theme control in the footer (v0.1.2), the Riot legal line is unchanged, and choosing `What's new` opens `/changelog` in the same tab.
 3. **Account menu item** (LOG-011) *(v0.3.1, H-1893: the list and "exactly 3 dividers" below hold at every width; there is no Friends item, [[Accounts and Sync]] AC 72)*
@@ -414,6 +414,7 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
     - (j) Tests (LOG-094, ACs 25 to 37).
 
 ## Changelog
+- 0.5.0 (H-2160, 2026-12-26; behaviour change; *default, proposed*, no RJ words; describes the build): LOG-001, What's new opens offline without having been opened before ([[Accounts and Sync]] SYNC-104 (a)); AC 1 amended.
 - 0.4.3 (H-2157, 2026-12-26; text only, describes the build; *default, proposed*): LOG-071, What's new and `/privacy` have a left-aligned text column 44rem wide, not a centred 65ch one.
 - 0.4.2 (2026-12-26; entry text only): entry `0.0.10`, `A new look for Friends` gets a third line, `On phones, Friends now has its own tab at the bottom.` (RJ, relayed: "yes"). LOG-061, the JSON block, RJ's words. `date` stays `null`.
 - 0.4.1 (H-2071, 2026-12-26; entry text only): entry `0.0.10` has eight features: new `A new Home page` in second place, and a third line each under `A smarter scanner` and `More in your Collection` (RJ, relayed: "Answer: a"; the new short line and the place are *default, proposed*). LOG-061, the JSON block, LOG-062, AC 33, RJ's words, Open question 26. `date` stays `null`. Builder: H-2071.
