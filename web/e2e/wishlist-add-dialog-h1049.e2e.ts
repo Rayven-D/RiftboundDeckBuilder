@@ -150,6 +150,40 @@ test('H-1050 (d): Add cards, search "zzzz", Clear search by keyboard leaves focu
   expect(focus).toEqual({ tag: 'INPUT', type: 'search', inDialog: true, value: '' });
 });
 
+for (const size of [DESKTOP, PHONE])
+  test(`SEARCH-052 (a), SEARCH-068 (e) / H-2152 (${size.width}): Add cards: Clear all under "No cards match these filters.", with a click and with Enter, puts the focus in the search box; the text stays`, async ({ page }) => {
+    await blockFirebase(page.context());
+    await page.setViewportSize(size);
+    const dlg = await openAdd(page);
+    const clear = dlg.locator('app-empty-state').getByRole('button', { name: 'Clear all' });
+    const field = dlg.locator('app-card-search input[type="search"]');
+    for (const how of ['click', 'Enter'] as const) {
+      // The filter first: with a text that matches nothing the phone sheet's Show does nothing.
+      await field.fill('');
+      await expect(dlg.locator('li.result').nth(1)).toBeVisible();
+      if (size === PHONE) {
+        await dlg.getByRole('button', { name: 'Filters', exact: true }).click();
+        const sheet = page.locator('app-card-filters-sheet');
+        await sheet.getByRole('group', { name: 'Type', exact: true }).getByRole('checkbox', { name: 'Unit' }).click();
+        await sheet.locator('.footer .show').click();
+        await expect(sheet).toHaveCount(0);
+      } else {
+        await dlg.locator('.filter-button[data-group="cat"]').click();
+        await page.locator('.search-menu').getByRole('menuitemcheckbox', { name: 'Unit' }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.search-menu')).toHaveCount(0);
+      }
+      await expect(dlg.locator('app-card-search .chip')).toHaveCount(1);
+      await field.fill('zzzz');
+      await expect(clear).toBeVisible();
+      if (how === 'click') await clear.click();
+      else await clear.press('Enter');
+      await expect(clear).toHaveCount(0);
+      await expect(field, how).toBeFocused();
+      await expect(field).toHaveValue('zzzz');
+    }
+  });
+
 test('H-1056 (10), (16): natural Name sort in Add cards; no duplicate ids and the Sort combobox names itself from its own label', async ({ page }) => {
   await blockFirebase(page.context());
   await page.setViewportSize(DESKTOP);

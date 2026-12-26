@@ -232,21 +232,17 @@ export interface PickerOutcome {
  * SCAN-053 / SCAN-054. `choice` null is Skip (or None of these left without a result). In (a) Confirm the guess is
  * already on the list: a different choice removes one copy of the guess and adds the choice (no second chime), the
  * guess itself adds nothing, Skip removes one copy of the guess. In (b) and (c) nothing is on the list yet: a choice
- * adds one copy (buzz and chime), Skip adds nothing.
+ * adds one copy (buzz and chime), Skip adds nothing. `guessRow` (H-2101): in (a), the row that has the lock's copy now: the
+ * unmarked one (SCAN-161 (d)) unless the tab marked it since. Null: no copy of it is on the list (H-1577: it was at 99; or its
+ * row was removed since), so none is taken back.
  */
-export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null, guessAdded = true): PickerOutcome {
-  const guess = request.best;
-  // The lock added the guess unmarked (SCAN-161 (d)); if the tab marked it meanwhile, that copy is the one.
-  const guessKey = KINDS.map(([foil, promo]) => rowKey(guess.printingId, foil, promo)).find((k) => rowCount(list, k)) ?? guess.printingId;
-  if (request.mode === 'confirm') {
-    // H-1577: the lock found the guess at 99 and added nothing, so no copy of it is taken back (Skip or another choice).
-    const without = guessAdded ? removeOneOf(list, guessKey) : list;
-    if (!choice) return { list: without, shown: null, signal: false };
-    if (choice.printingId === guess.printingId) return { list, shown: choice, signal: false };
-    return { list: addScanned(without, choice), shown: choice, signal: false };
-  }
-  if (!choice) return { list, shown: null, signal: false };
-  return { list: addScanned(list, choice), shown: choice, signal: true };
+export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null, guessRow: RowKey | null = request.best.printingId): PickerOutcome {
+  const confirm = request.mode === 'confirm';
+  const onList = confirm ? guessRow : null;
+  if (onList !== null && choice?.printingId === request.best.printingId) return { list, shown: choice, signal: false };
+  const rest = onList === null ? list : removeOneOf(list, onList);
+  if (!choice) return { list: rest, shown: null, signal: false };
+  return { list: addScanned(rest, choice), shown: choice, signal: !confirm };
 }
 
 // ---------------------------------------------------------------- session storage (SCAN-063)

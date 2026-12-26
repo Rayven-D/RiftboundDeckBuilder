@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { REFUSED, watchErrors } from './console-errors';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DECK = new RegExp(`/decks/${OPEN_DECK_ID}$`);
@@ -23,6 +23,7 @@ const move = (page: Page, by: number) => page.evaluate((n) => history.go(n), by)
 /** Also waits out the way back to the editor, which the browser does a moment after the answer. */
 async function keepEditing(page: Page, at: RegExp): Promise<void> {
   await expect(question(page)).toContainText('Discard changes?');
+  await pressPauseOver(page);
   await question(page).getByRole('button', { name: 'Keep editing' }).click();
   await expect(question(page)).toHaveCount(0);
   await page.waitForTimeout(300);
@@ -60,6 +61,95 @@ async function change(page: Page): Promise<void> {
   await expect(unsaved(page)).toHaveText('Unsaved');
   await page.waitForTimeout(300); // the sheet's own history entry is gone
 }
+
+const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 1039"><rect width="744" height="1039" fill="#456"/></svg>';
+
+/** The page's scroll position, the number of cards listed, and the first card fully below the bars with its distance from the top. */
+const placeIn = (page: Page) =>
+  page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>('li[data-result]')];
+    const card = all.find((li) => li.getBoundingClientRect().top >= 150);
+    return { y: scrollY, count: all.length, card: card?.dataset['result'] ?? null, top: card?.getBoundingClientRect().top ?? 0 };
+  });
+
+/** The place once it holds still. */
+async function stillPlace(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await placeIn(page));
+      const same = now === last;
+      last = now;
+      return same;
+    }, { intervals: [300] })
+    .toBe(true);
+  return placeIn(page);
+}
+
+/** Scrolls to the end twice, so more than the first 60 cards are listed (SEARCH-083), and answers where that is once it holds still. */
+async function goDeep(page: Page): Promise<Awaited<ReturnType<typeof placeIn>>> {
+  for (const more of [60, 120]) {
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await expect.poll(async () => (await placeIn(page)).count).toBeGreaterThan(more);
+  }
+  const place = await stillPlace(page);
+  expect(place.y).toBeGreaterThan(2000);
+  expect(place.card).not.toBeNull();
+  return place;
+}
+
+/** The same card stands at the same spot (within 1 px), with as many cards listed; a failure shows all of it. */
+async function samePlace(page: Page, before: Awaited<ReturnType<typeof placeIn>>): Promise<void> {
+  await page.waitForTimeout(500); // whatever would still scroll or add cards has done so
+  const now = await placeIn(page);
+  const near = (is: number, was: number) => (Math.abs(is - was) <= 1 ? was : is);
+  expect({ ...now, y: near(now.y, before.y), top: near(now.top, before.top) }).toEqual(before);
+}
+
+for (const size of SIZES) {
+  test(`DECK-120, SEARCH-083 (c) / SPEC-006 AC 90 (${size.width}): Back out of New deck from deep in the Main Deck's cards, then Keep editing: the same place and the same number of cards`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
+    await open(page, size, '/decks', await buildRealSeed());
+    await page.getByRole('button', { name: 'Add deck' }).filter({ visible: true }).first().click();
+    if (size.width < 640) await page.getByRole('dialog').locator('button.option[data-choice="new"]').click();
+    else await page.getByRole('menuitem', { name: 'New deck' }).click();
+    await expect(page.locator('#guide-heading')).toContainText('Legend');
+    await page.locator('[data-result="ninetailed fox"] button.card').click();
+    await page.locator('button[data-step="main"]').click();
+    await expect(page).toHaveURL(/step=main$/);
+    const mine = page.locator('button.mine');
+    if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    const before = await goDeep(page);
+    await move(page, -2); // over the Legend step, out of the guide
+    await keepEditing(page, /step=main$/);
+    await samePlace(page, before);
+  });
+}
+
+test('DECK-120, SEARCH-083 (c) / SPEC-006 AC 90 (1440): Back out of the full editor from deep in its cards, then Keep editing: the same place and the same number of cards', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, SIZES[1], '/decks');
+  await toEditor(page);
+  const before = await goDeep(page);
+  await move(page, -1);
+  await keepEditing(page, EDIT);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await samePlace(page, before);
+});
+
+test('DECK-120 / SPEC-006 AC 90 (390): Back out of the full editor from the end of the deck, then Keep editing: the same place', async ({ page }) => {
+  await open(page, SIZES[0], '/decks');
+  await toEditor(page);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  const before = await stillPlace(page); // its card search is in a sheet, so no cards are listed: `y` is the place
+  expect(before.y).toBeGreaterThan(100);
+  await move(page, -1);
+  await keepEditing(page, EDIT);
+  await expect(unsaved(page)).toHaveText('Unsaved');
+  await samePlace(page, before);
+});
 
 for (const size of SIZES) {
   test(`DECK-120 / SPEC-006 AC 90 (${size.width}): Back, Keep editing, Back asks again; Discard changes lands on the deck's page, and Back from there on Decks`, async ({ page }) => {

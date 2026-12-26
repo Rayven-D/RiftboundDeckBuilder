@@ -28,6 +28,7 @@ import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { PriceAttribution } from '../../shared/prices/card-price';
+import { pageDrawn } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
 import { focusLandedHeading, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
@@ -242,6 +243,8 @@ export class TradeEditorPage {
             if (first) {
               first = false;
               this.trade.set(row);
+              // H-2143: Counter pressed twice never ticks the "sends nothing" box that comes in its place.
+              afterNextRender(pageDrawn, { injector: this.injector });
               return;
             }
             const shown = untracked(() => this.trade());

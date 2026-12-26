@@ -9,7 +9,7 @@ import { AppDialog } from '../app-dialog';
 import { withStandIns } from '../cards/stand-ins';
 import { FURY, R01, REAL, RUNE, listDoc } from '../cards/testing/stand-in-fixtures';
 import { resetDialogHistory } from '../dialog-history';
-import { HOST_GROUPS } from '../search/card-search';
+import { HOST_GROUPS, emptyFilters } from '../search/card-search';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
 import { catalogOf, fixtureCard } from '../search/search-fixtures';
 import { listToImport } from './add-list';
@@ -507,6 +507,21 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     });
     expect(answer).toBe('cancel');
     expect(o.failed).not.toHaveBeenCalled();
+  });
+
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    await open(fake().data);
+    const bar = searchBarIn(container());
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await settle(400);
+    const clear = container().querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(container(), 'Clear all');
+    await settle(400);
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(container().querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
   });
 
   it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {

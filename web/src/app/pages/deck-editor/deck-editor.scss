@@ -56,8 +56,23 @@
   flex: 1;
   min-width: 0;
 
+  // While the name is typed, "Unsaved" stands beside the field, clear of its ring, and the line keeps the height it had
+  // with both on top of each other. Large text on a small phone puts it under the field.
+  &:has(.name-field) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  &:has(.name-field):has(.unsaved) {
+    min-height: calc(1.25 * var(--font-size-lg) + 1.2 * var(--font-size-xs));
+  }
+
   .name-field {
-    width: 100%;
+    flex: 1 1 6rem;
+    min-width: 0;
+    height: max(40px, calc(1.25 * var(--font-size-lg)));
   }
 }
 

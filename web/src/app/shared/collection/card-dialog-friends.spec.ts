@@ -90,6 +90,20 @@ describe('SPEC-018 card dialog Friends section (FRND-043, H-833)', () => {
     expect(text(el.querySelector('section.friends button'))).toBe('Hide from friends');
   });
 
+  it('FRND-043 / H-2149: the focus stays on the button when its words change, both ways', () => {
+    const { fixture, el } = render(true);
+    document.body.appendChild(el);
+    const button = el.querySelector<HTMLButtonElement>('section.friends button')!;
+    button.focus();
+    for (const words of ['Show to friends', 'Hide from friends']) {
+      (document.activeElement as HTMLElement).click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(button);
+      expect(text(button)).toBe(words);
+      expect(el.querySelectorAll('section.friends button')).toHaveLength(1);
+    }
+  });
+
   it('FRND-043: without the page wiring (e.g. a guest) there is no Friends section', () => {
     const { el } = render(false);
     expect(el.querySelector('section.friends')).toBeNull();

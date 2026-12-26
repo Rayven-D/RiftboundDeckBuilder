@@ -52,8 +52,8 @@ export interface GuideHost {
   settled(): Promise<boolean>;
   /** The same before a dialog the user opens with a press; also false for a second press while the first waits. */
   mayOpen(): Promise<boolean>;
-  /** An info notice for this page (DECK-155 (b), DECK-159). */
-  notice(text: string): void;
+  /** An info notice for this step (DECK-155 (b), DECK-159); it closes with the step, or once `holds` no longer does. */
+  notice(text: string, holds: () => boolean): void;
   /** Card details as the full editor opens them; the guide replaces what its limits change. */
   cardData(cardKey: string): EditorCardData;
 }

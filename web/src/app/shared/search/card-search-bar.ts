@@ -19,7 +19,8 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition } from '@
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
-import { dialogEntryRemoved } from '../dialog-history';
+import { Router } from '@angular/router';
+import { addressSettled } from '../address-settled';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { CardSymbolIcon } from '../card-text/card-symbol';
@@ -41,6 +42,7 @@ import {
   shownOptions,
   toggleValue,
 } from './card-search';
+import { OnePress } from '../second-press';
 import { SearchButton, buttonCount, searchButtons } from './search-sections';
 import { CardFiltersSheetData, CardFiltersSheetResult, FILTER_AND_SORT, openFiltersSheet } from './card-filters-sheet';
 
@@ -89,6 +91,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    OnePress,
     MatSelect,
     MatOption,
     CdkConnectedOverlay,
@@ -103,6 +106,7 @@ const PANEL_POSITIONS: ConnectedPosition[] = [
 export class CardSearchBar {
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** SEARCH-010 (v0.4.15, RJ 2026-12-09 "Just say search"): every card search box reads "Search"; no host passes its own. */
@@ -390,6 +394,15 @@ export class CardSearchBar {
 
   protected openSheet(): void {
     if (this.sheetOpen) return;
+    this.sheetOpen = true;
+    if (this.draft() === this.text()) return this.showSheet();
+    // H-2177 (b): text still waiting for its 150 ms is applied first, and the sheet waits until the host has written it.
+    clearTimeout(this.debounce);
+    this.text.set(this.draft());
+    void addressSettled(this.router).then(() => this.destroyed || afterNextRender(() => this.showSheet(), { injector: this.injector }));
+  }
+
+  private showSheet(): void {
     const data: CardFiltersSheetData = {
       groups: this.groups(),
       filters: this.filters(),
@@ -399,12 +412,11 @@ export class CardSearchBar {
     };
     const opener = this.host.querySelector<HTMLElement>('.filters-button');
     const ref = openFiltersSheet(this.dialog, data, this.phone() || !this.tools());
-    this.sheetOpen = true;
     ref.afterClosed().subscribe((result) => {
       this.sheetOpen = false;
       if (this.destroyed) return;
-      // H-1825: the host puts the filters in the address, so the sheet's history entry has to be gone first.
-      if (result) void dialogEntryRemoved().then(() => this.destroyed || this.apply(result));
+      // H-1825: the host puts the filters in the address, so the sheet's history entry goes first (H-2177: and the router).
+      if (result) void addressSettled(this.router).then(() => this.destroyed || this.apply(result));
       afterNextRender(() => opener?.focus(), { injector: this.injector });
     });
   }

@@ -3,7 +3,7 @@
 <div class="names"><ng-content /></div>
 <!-- DECK-173: one button for all steps, not inside .main-col or the sliding section, so it stays fixed to the window. -->
 @if (canNext()) {
-  <app-page-fab icon="chevron_right" [label]="nextLabel()" [look]="complete() ? 'filled' : 'outlined'" [popup]="null" [fold]="typing()" (pressed)="next()" />
+  <app-page-fab icon="chevron_right" [label]="nextLabel()" [look]="complete() ? 'filled' : 'outlined'" [popup]="null" [fold]="folded()" (pressed)="next()" />
 }
 
 <div class="main-col">

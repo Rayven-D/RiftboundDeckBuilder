@@ -12,13 +12,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { NavigationError, NavigationStart, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FriendsService } from '../friends/friends.service';
 import { TradesService } from '../trades/trades.service'; // H-880
@@ -27,6 +28,7 @@ import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { MESSAGES } from '../../shared/sync/sync-engine';
+import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
 import { AccountInfoDialog, AccountInfoDialogData, UsernameDialog, UsernameDialogData } from './account-dialogs';
 import {
@@ -40,6 +42,10 @@ import { AccountTab } from './account-tab';
 import { AUTH_PROVIDERS } from './auth-providers';
 import { SyncService, refocusAfterDialog } from './sync.service';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+
+/** H-2147: how Chrome, Firefox and Safari say that a page's code couldn't be fetched. */
+const CODE_NOT_LOADED = /dynamically imported module|importing a module script/i;
+const pathOf = (url: string) => url.split(/[?#]/)[0];
 
 /** A gap larger than this is a real layout choice (a push to stay on screen), not the scrollbar-gutter mismatch. */
 const MAX_EDGE_CORRECTION = 32;
@@ -75,7 +81,7 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
+  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, OnePress, RouterLink],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -99,6 +105,7 @@ let accountMenuSeq = 0;
       <button
         type="button"
         class="account-trigger"
+        appOnePress
         [class.rail]="rail()"
         [matTooltip]="accessibleName()"
         matTooltipPosition="right"
@@ -143,6 +150,7 @@ let accountMenuSeq = 0;
         <button
           type="button"
           class="account-tab signed-in"
+          appOnePress
           [matMenuTriggerFor]="menu"
           #tabButton
           #tabTrigger="matMenuTrigger"
@@ -416,6 +424,7 @@ export class AccountMenu {
   protected readonly phone = signal(false);
   /** SYNC-150 (g): the tab shows the active-tab look while the sign-in dialog it opened is open. */
   protected readonly signInOpen = signal(false);
+  private readonly menu = viewChild(MatMenu);
   private readonly tabTemplate = viewChild.required<TemplateRef<unknown>>('accountTab');
   /** SYNC-152: the open Account Information dialog, closed by the delete dialog's Sign out and by a deletion. */
   private infoRef: MatDialogRef<AccountInfoDialog> | null = null;
@@ -448,6 +457,17 @@ export class AccountMenu {
     media?.addEventListener?.('change', onMedia);
     void this.friendsService;
     void this.tradesService; // H-880
+    // H-2147: offline, a page that was never opened can't load its code, so a press on its tab says why nothing opens.
+    const router = inject(Router);
+    router
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        // H-2159: another page opens (Back too), so the menu doesn't stay on top of it. The same page's address read again,
+        // as after a dialog closed, leaves it open.
+        if (e instanceof NavigationStart && pathOf(e.url) !== pathOf(router.url)) this.menu()?.closed.emit();
+        if (!(e instanceof NavigationError) || navigator.onLine || !CODE_NOT_LOADED.test(String(e.error))) return;
+        this.sync.notify(MESSAGES.offline, 'error');
+      });
     const tab = inject(AccountTab);
     afterNextRender(() => tab.template.set(this.tabTemplate()));
     inject(DestroyRef).onDestroy(() => {

@@ -154,6 +154,11 @@ export class TradeNotices {
         this.signIn(me);
       });
     });
+    // H-2144: once no trade waits for me any more, wherever it was answered, the banner goes for good (also on a sign-out).
+    effect(() => {
+      if (!this.banner.current() || (this.trades.me() && (!this.trades.answered() || this.trades.awaitingMe().length))) return;
+      untracked(() => this.banner.dismiss());
+    });
     // TRADE-113: what changed in my open trades.
     let before: Map<string, TradeRow> | null = null;
     let owner: string | null = null;

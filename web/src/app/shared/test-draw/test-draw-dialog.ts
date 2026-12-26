@@ -89,6 +89,10 @@ export const TEST_DRAW_TEXT = {
     @media (max-width: 40rem) {
       .hand {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        /* H-2142: in a low window (a phone browser with its bars showing) both rows' energies still show. 290px is all but
+           the pictures, 20px the gap and padding across; from about 740px high at 390 wide this limits nothing. */
+        max-width: max(240px, calc((100dvh - 290px) * var(--card-aspect-ratio) + 20px));
+        margin-inline: auto;
       }
       /* Material caps a phone dialog's content at 65vh, which cut off the second row's energy; the sheet's own height
          (OWN-163) is the limit here. */

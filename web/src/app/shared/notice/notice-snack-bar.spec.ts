@@ -8,7 +8,8 @@ import { firstValueFrom } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
-import { NOTICE_OK, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
+import { NOTICE_OK, NOTICE_SETTLE_MS, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
+import { dialogClosing } from '../second-press';
 import { SWIPE_SLOP_PX, swipeAxis, swipeRelease } from './swipe';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -18,8 +19,11 @@ const buttons = () => Array.from(container()?.querySelectorAll('button') ?? []).
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 let snackBar: MatSnackBar;
+/** A key ends the double press (second-press.ts), so no test's press is taken for the second one of the test before it. */
+const forgetPress = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
 
 beforeEach(() => {
+  forgetPress();
   TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
   snackBar = TestBed.runInInjectionContext(() => injectNotices());
 });
@@ -102,6 +106,47 @@ describe('H-680 notice buttons and swipe', () => {
     ref.onAction().subscribe(action);
     container()!.querySelector<HTMLButtonElement>('button')!.click();
     await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+  });
+
+  describe('SYNC-162: what lies under a notice, pressed in the same place right after its button', () => {
+    let below: HTMLButtonElement;
+    let pressed = 0;
+    const press = (el: Element) => {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 340, clientY: 30 });
+      // As in a browser; jsdom stamps events with the time of day, and the notice counts from `performance.now()`.
+      Object.defineProperty(click, 'timeStamp', { value: performance.now() });
+      el.dispatchEvent(click);
+    };
+    beforeEach(() => {
+      pressed = 0;
+      below = document.createElement('button');
+      below.addEventListener('click', () => pressed++);
+      document.body.appendChild(below);
+    });
+    afterEach(() => {
+      forgetPress(); // for the spec files after this one in the same window
+      below.remove();
+    });
+
+    it('Undo takes the first press; the second one does nothing there', async () => {
+      const ref = await opened(snackBar.open('Removed Alpha', 'Undo'));
+      let undone = 0;
+      ref.onAction().subscribe(() => undone++);
+      press(notice()!.querySelector('button')!);
+      press(below);
+      await vi.waitFor(() => expect(undone).toBe(1));
+      expect(pressed).toBe(0);
+    });
+
+    it('a press the notice itself swallows (H-2124) counts as none: the next one arrives', async () => {
+      const ref = await opened(snackBar.open('Added Alpha', 'Undo'));
+      markCommitNotice(ref);
+      let undone = 0;
+      ref.onAction().subscribe(() => undone++);
+      press(notice()!.querySelector('button')!);
+      press(below);
+      expect([undone, pressed]).toEqual([0, 1]);
+    });
   });
 
   it('H-680 OK gives focus back to where it was (a dialog keeps its focus)', async () => {
@@ -410,6 +455,52 @@ describe('H-680 notice buttons and swipe', () => {
       touchClick(button);
       await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe("H-2124 an add's notice with Undo takes no pointer press for its first 600 ms (SPEC-003 IMP-073, SPEC-010 SYNC-162)", () => {
+  /**
+   * A press on Undo `ms` after the notice was made; `detail` 0 is Enter, Space or a screen reader. Returns whether it undid.
+   * `closing`: when a dialog last began to close, from the moment the notice was made; the default is long before.
+   */
+  let place = 0; // each press somewhere else, so the double press rule (second-press.ts) never takes it for the last test's second
+  const undoes = async (marked: boolean, ms: number, detail = 1, closing = -5000): Promise<boolean> => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000 + closing);
+    dialogClosing();
+    now.mockReturnValue(1000);
+    const ref = await opened(snackBar.open('Added 1 copy of 1 card.', 'Undo'));
+    now.mockRestore();
+    if (marked) markCommitNotice(ref);
+    const undo = vi.fn();
+    ref.onAction().subscribe(undo);
+    const button = notice()!.querySelector('button')!;
+    expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(false);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: (place += 100) });
+    Object.defineProperty(click, 'timeStamp', { value: 1000 + ms });
+    button.dispatchEvent(click);
+    await tick(20);
+    return undo.mock.calls.length === 1;
+  };
+
+  it.each([
+    ['a press at once', true, 0, 1, false],
+    ['a press at the end of the 600 ms', true, NOTICE_SETTLE_MS, 1, false],
+    ['a press after them', true, NOTICE_SETTLE_MS + 1, 1, true],
+    ['Enter at once', true, 0, 0, true],
+    ['a press at once on any other notice with Undo', false, 0, 1, true],
+  ])('H-2124 / IMP-073 %s: Undo runs %s', async (_what, marked, ms, detail, runs) => {
+    expect(await undoes(marked, ms, detail)).toBe(runs);
+  });
+
+  it.each([
+    ['opened while a dialog closes, pressed at once', -10, 0, 1, false],
+    ['opened 600 ms after a dialog began to close, pressed at the end of its own 600 ms', -NOTICE_SETTLE_MS, NOTICE_SETTLE_MS, 1, false],
+    ['opened just before a dialog closed, pressed after that', 100, 200, 1, false],
+    ['opened while a dialog closes, Enter at once', -10, 0, 0, true],
+    ['opened while a dialog closes, pressed after 600 ms', -10, NOTICE_SETTLE_MS + 1, 1, true],
+    ['opened with no dialog closing in the last 600 ms, pressed at once', -NOTICE_SETTLE_MS - 1, 0, 1, true],
+  ])('H-2128 / SYNC-162 any other notice with Undo, %s', async (_what, closing, ms, detail, runs) => {
+    expect(await undoes(false, ms, detail, closing)).toBe(runs);
   });
 });
 

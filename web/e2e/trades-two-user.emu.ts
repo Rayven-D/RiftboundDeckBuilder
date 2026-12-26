@@ -7,6 +7,7 @@
  */
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
+import { pressPauseOver } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -337,6 +338,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await picker.getByRole('button', { name: 'Close' }).first().click(); // H-1191: the head's Close (the footer has one too)
   await b.getByRole('button', { name: 'Review trade' }).click();
   await expect(b.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(`Send this trade to ${A.name}?`);
+  await pressPauseOver(b);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(notice(b)).toContainText(`Trade sent to ${A.name}.`);
   // H-1125 SPEC-018 FRND-005 (f) / AC 25: on A's Friends list, B's tile shows "Trade waiting for you" linking to the trade,
@@ -589,6 +591,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await aSends.locator('.more').click(); // A offers 2 instead of 1
   await expect(aSends.locator('output')).toHaveText('2');
   await a.getByRole('button', { name: 'Review trade' }).click();
+  await pressPauseOver(a);
   await a.getByRole('dialog').getByRole('button', { name: 'Send counter-offer' }).click();
   await expect(notice(a)).toContainText(`Counter-offer sent to ${B.name}.`);
   // SYNC-161 (i) (H-1460): on phones the notice lies over the 56 px top bar, clear of the page heading and its controls.
@@ -629,6 +632,7 @@ test('SPEC-019 AC 23 / TRADE-163 (d) / H-1461: two friends trade from a wishlist
   await b.locator('.bar-actions').getByRole('button', { name: 'Accept trade' }).click();
   const confirm = b.locator('app-confirm-dialog');
   await expect(confirm.locator('.confirm-body')).toHaveText('1 card leaves your collection and 2 arrive in your Card Inbox.');
+  await pressPauseOver(b);
   await confirm.getByRole('button', { name: 'Accept trade' }).click();
   await expect(notice(b)).toContainText('Done. 2 cards in your Card Inbox.', { timeout: 60_000 });
   // TRADE-113: A is told, with the wishlist sentence from A's receipt.

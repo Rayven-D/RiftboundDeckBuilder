@@ -127,3 +127,36 @@ for (const { name, width, height, columns } of [
     await expect(page.locator('.unsaved')).toHaveCount(0); // DRAW-005: the draft is untouched
   });
 }
+
+for (const { height, limited } of [
+  { height: 844, limited: false },
+  { height: 664, limited: true },
+])
+  test(`DRAW-015 / H-2142 (390x${height}): all four energies show without scrolling; the pictures are ${limited ? 'smaller' : 'as wide as the sheet allows'}`, async ({ page }) => {
+    const button = await open(page, `/decks/${deck().id}`, 390, height);
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Test draw' });
+    await expect(dialog.locator('button.card')).toHaveCount(4);
+    await page.waitForTimeout(400);
+    const content = dialog.locator('mat-dialog-content');
+    const m = await content.evaluate((e) => {
+      const box = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      const hand = e.querySelector('.hand')!.getBoundingClientRect();
+      return {
+        over: e.scrollHeight - e.clientHeight,
+        bottom: box.bottom,
+        room: e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+        hand: hand.width,
+        middle: hand.x + hand.width / 2 - (box.x + e.clientWidth / 2),
+        energies: [...e.querySelectorAll('.energy')].map((x) => x.getBoundingClientRect().bottom),
+      };
+    });
+    expect(m.over).toBeLessThanOrEqual(0);
+    for (const bottom of m.energies) expect(bottom).toBeLessThanOrEqual(m.bottom);
+    expect(Math.abs(m.middle)).toBeLessThanOrEqual(1);
+    if (limited) {
+      expect(m.hand).toBeLessThan(m.room - 10);
+      expect((await dialog.locator('button.card').first().boundingBox())!.width).toBeGreaterThanOrEqual(110);
+    } else expect(Math.abs(m.hand - m.room)).toBeLessThanOrEqual(0.5);
+  });

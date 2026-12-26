@@ -26,6 +26,7 @@ import {
 import { checkUsername, usernameKey } from '../../shared/username';
 import { REGION } from './config';
 import { fail, requireAuth, type ErrorCode } from './guards';
+import { takeToken } from './rate-limit';
 import { cancelOpenTradesOf, cancelTradesInTx, readOpenTradesBetween } from './trade-hooks';
 
 /** FRND-011 / FRND-026: an HttpsError with `details.reason` (and the other user's name where the message has it). */
@@ -98,19 +99,7 @@ function writeEdges(tx: Transaction, db: Firestore, a: string, aName: string, b:
  * because FRND-011 (b) tells whether a name exists.
  */
 export async function takeSendToken(uid: string, now = Date.now()): Promise<void> {
-  const db = getFirestore();
-  const ref = db.collection('rateLimits').doc(uid);
-  const allowed = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const cur = snap.get('sendFriendRequest') as { start?: unknown; count?: unknown } | undefined;
-    const start = typeof cur?.start === 'number' ? cur.start : 0;
-    const count = typeof cur?.count === 'number' ? cur.count : 0;
-    const fresh = now - start >= SEND_RATE_WINDOW_MS || start > now;
-    if (!fresh && count >= SEND_RATE_LIMIT) return false;
-    tx.set(ref, { sendFriendRequest: fresh ? { start: now, count: 1 } : { start, count: count + 1 } }, { merge: true });
-    return true;
-  });
-  if (!allowed) refuse('resource-exhausted', 'Too many requests. Try again later.', 'rate-limited');
+  if (!(await takeToken(uid, 'sendFriendRequest', SEND_RATE_LIMIT, SEND_RATE_WINDOW_MS, now))) refuse('resource-exhausted', 'Too many requests. Try again later.', 'rate-limited');
 }
 
 /**
@@ -168,6 +157,8 @@ export async function acceptRequest(me: string, from: string): Promise<FriendCal
     const myName = await callerName(tx, db, me);
     const [request, account, edge] = await tx.getAll(requestRef(db, from, me), users(db).doc(from), edgeRef(db, me, from));
     if (!request.exists) return refuse('not-found', 'This request is no longer there.', 'no-request');
+    // A sender who deleted the account can't become a friend; the clean-up removes the request (FRND-090).
+    if (!account.exists) return refuse('not-found', 'This request is no longer there.', 'no-request');
     // The sender's current name; the name on the request if their account has none any more (SYNC-170).
     const theirName = nameOf(account.get('username')) ?? nameOf(request.get('fromName')) ?? '';
     if (edge.exists) refuse('already-exists', 'You are already friends.', 'already-friends', theirName);
@@ -234,17 +225,22 @@ async function deleteAll(db: Firestore, refs: DocumentReference[]): Promise<void
  * FRND-090 / SPEC-010 SYNC-173 step 2b: removes both edges of every friendship of `uid`, every request from or to
  * `uid`, the `usernames/` claim held by `uid` (the name is free afterwards), the FRND-016 rate document, the displayed
  * cards `users/{uid}/profile/cards` (SYNC-192: no client may delete them), and cancels open trades and anonymises the
- * rest (SPEC-019 TRADE-131, H-880). Needs no username and no account document (step 2 already deleted it). Idempotent:
+ * rest (SPEC-019 TRADE-131, H-880). Only for an account whose document is gone (step 2 deletes it first; one that never
+ * had one is fine), checked at the start and again with the last deletes. Needs no username. Idempotent:
  * a second call after a partial failure finishes the rest. Returns the counts it removed (for tests; nothing is logged
  * but counts).
  */
 export async function deleteSocial(uid: string): Promise<{ edges: number; requests: number; claims: number }> {
   const db = getFirestore();
-  const [friends, sent, received, claims] = await Promise.all([
+  const account = users(db).doc(uid);
+  const checkGone = (exists: boolean) => {
+    if (exists) fail('failed-precondition', 'The account document has to be deleted first.');
+  };
+  checkGone((await account.get()).exists);
+  const [friends, sent, received] = await Promise.all([
     users(db).doc(uid).collection('friends').get(),
     db.collection('friendRequests').where('from', '==', uid).get(),
     db.collection('friendRequests').where('to', '==', uid).get(),
-    db.collection('usernames').where('uid', '==', uid).get(),
   ]);
   await cancelOpenTradesOf(uid);
   const refs: DocumentReference[] = [];
@@ -253,12 +249,18 @@ export async function deleteSocial(uid: string): Promise<{ edges: number; reques
   for (const f of friends.docs) refs.push(edgeRef(db, f.id, uid));
   for (const f of friends.docs) refs.push(f.ref);
   for (const r of [...sent.docs, ...received.docs]) refs.push(r.ref);
-  for (const c of claims.docs) refs.push(c.ref);
-  refs.push(db.collection('rateLimits').doc(uid));
-  refs.push(users(db).doc(uid).collection('profile').doc('cards')); // SYNC-192 (e), H-1892
   await deleteAll(db, refs);
-  logger.info('deleteSocialData', { uid, edges: friends.size, requests: sent.size + received.size, claims: claims.size });
-  return { edges: friends.size, requests: sent.size + received.size, claims: claims.size };
+  // In one transaction with the check, so an account never keeps a name that is free.
+  const claims = await db.runTransaction(async (tx) => {
+    checkGone((await tx.get(account)).exists);
+    const held = await tx.get(db.collection('usernames').where('uid', '==', uid));
+    for (const c of held.docs) tx.delete(c.ref);
+    tx.delete(db.collection('rateLimits').doc(uid));
+    tx.delete(account.collection('profile').doc('cards')); // SYNC-192 (e), H-1892
+    return held.size;
+  });
+  logger.info('deleteSocialData', { uid, edges: friends.size, requests: sent.size + received.size, claims });
+  return { edges: friends.size, requests: sent.size + received.size, claims };
 }
 
 const call = <T>(handler: (uid: string, data: unknown) => Promise<T>) =>

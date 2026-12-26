@@ -28,6 +28,7 @@ import {
 } from '../../shared/storage/records';
 import { RandomInt, TagsV2orV3, cryptoRandomInt, migrateTagIds } from '../../shared/storage/tag-id';
 import { TEST_MARKER_PREFIX } from '../../shared/collection/test-data';
+import { STAND_IN_CACHE_KEY, withoutTried } from '../../shared/prices/stand-in-cache';
 import { KEY_PREFIX, KeyValueBackend } from './kv-backend';
 
 /**
@@ -523,7 +524,12 @@ export class LocalSharingStore implements SharingStore {
   }
 }
 
-/** Removes every Rift Builder record from this browser (SYNC-091 sign-out, SYNC-096 step 4). */
+/** Removes every Rift Builder record from this browser, and the stand-in list's retry list (SYNC-091 sign-out, SYNC-096 step 4). */
 export function clearLocalData(backend: KeyValueBackend): void {
   for (const k of backend.keys()) if (k.startsWith(KEY_PREFIX)) backend.remove(k);
+  const list = backend.get(STAND_IN_CACHE_KEY);
+  if (list === null) return;
+  backend.remove(STAND_IN_CACHE_KEY); // first, so a full storage has room for the shorter one
+  const kept = withoutTried(list);
+  if (kept) backend.set(STAND_IN_CACHE_KEY, kept);
 }

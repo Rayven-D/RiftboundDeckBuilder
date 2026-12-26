@@ -7,9 +7,10 @@ import { Component, computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { Subject, of } from 'rxjs';
 import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/friend-view';
+import { CardData } from '../../core/cards/card-data';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
@@ -19,6 +20,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { generateLargeSample } from '../../shared/collection/sample-data';
 import { DEVICE_STORAGE } from '../../shared/deck-detail/deck-body';
 import { friendViewToStores } from '../../shared/friends/friend-view';
+import { watchPresses } from '../../shared/second-press';
 import { FriendDeck } from './friend-deck';
 
 const sample = generateLargeSample(30);
@@ -111,6 +113,8 @@ async function setup(view: FriendView | null = zoe(), width: Width = 'desktop'):
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: matches(q), breakpoints: {} }), isMatched: matches } },
     ],
   });
+  // Add to my decks fills the new deck by this catalog, never by the real card data (slow to load, and without these cards).
+  vi.spyOn(TestBed.inject(CardData), 'loadCatalog').mockResolvedValue({ status: 'ok', catalog: sample.catalog });
   vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
     notices.push(m);
     return { onAction: () => of(), afterDismissed: () => of(), dismiss: () => undefined } as never;
@@ -227,6 +231,25 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     expectReadOnly(e);
   });
 
+  for (const width of ['desktop', 'phone'] as const)
+    it(`FRND-071 (c) / H-2150 (${width}): the details of a locked deck's card say "locked in", as its tile does`, async () => {
+      const e = await setup(
+        zoe((i) => {
+          i.decks[0].main = [card(kA, 2)];
+          i.decks[0].sideboard = [];
+          i.locks = { locks: [{ deckId: DECK }] };
+        }),
+        width,
+      );
+      const tile = tiles(e).find((t) => t.getAttribute('aria-label')!.startsWith(nameOf(kA)))!;
+      expect(txt(tile.querySelector('.labels'))).toBe('2 of 2 locked in');
+      tile.click();
+      await settle();
+      const details = width === 'desktop' ? e.querySelector('.tabpanel')! : dialogEl()!;
+      expect(txt(details.querySelector('h2'))).toBe(nameOf(kA));
+      expect(txt(details.querySelector('.lead app-meta-chip .t'))).toBe('2 of 2 locked in');
+    });
+
   it('FRND-073 (d): the Missing tab lists what the friend still needs, with no copy, wishlist or fill action and no hidden card', async () => {
     const e = await setup();
     e.querySelector<HTMLButtonElement>('#deck-tab-missing')!.click();
@@ -263,12 +286,34 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     step('Previous card').click();
     await settle();
     expect(txt(dialogEl()!.querySelector('h2'))).toBe(nameOf(kA));
+    expect(txt(dialogEl()!.querySelector('.lead'))).toContain('2 of 3 available');
     dialogEl()!.querySelector<HTMLButtonElement>('.close-button')!.click();
     await vi.waitFor(async () => {
       await settle();
       expect(dialogEl()).toBeNull();
       expect(document.activeElement).toBe(tiles(e)[1]);
     });
+  });
+
+  it('OWN-113, FRND-071 (f) / H-2154: in the deck card details, a press that reaches the last or the first card moves the focus to the other button', async () => {
+    const e = await setup(zoe(), 'phone');
+    tiles(e)[0].click();
+    await settle();
+    const step = (name: string) => dialogEl()!.querySelector<HTMLButtonElement>(`.step-bar button[aria-label="${name}"]`)!;
+    // The style sheet hides the bar at jsdom's width, and jsdom puts no focus on what is hidden.
+    dialogEl()!.querySelector<HTMLElement>('.step-bar')!.style.display = 'flex';
+    for (const [name, other] of [
+      ['Next card', 'Previous card'],
+      ['Previous card', 'Next card'],
+    ]) {
+      for (let i = 0; i < 2; i++) {
+        step(name).focus();
+        step(name).click();
+        await settle();
+      }
+      expect(step(name).disabled).toBe(true);
+      expect(document.activeElement).toBe(step(other));
+    }
   });
 
   it('FRND-073 (b): Trade with Zoë on the ownership row; offline it has no link and says why', async () => {
@@ -304,14 +349,53 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     expect(notices).toEqual(["Deck list copied. 2 hidden cards aren't in it."]);
   });
 
-  it('FRND-070: Add to my decks makes one deck of the viewer\'s own with the visible cards', async () => {
+  it('FRND-070: Add to my decks makes one deck of the viewer\'s own with the visible cards; with no copies to move the notice offers Open', async () => {
     const e = await setup();
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: {} });
     (await openMenu(e))[1].click();
-    await settle();
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // the notice comes last, after the save and the fill
     const mine = await stores.decks.list();
     expect(mine.map((d) => [d.name, d.main.map((c) => c.cardKey)])).toEqual([['Open Deck (from Zoë)', [kA]]]);
     expect(mine[0]).toMatchObject({ source: { kind: 'user', text: 'Copied from Zoë', url: null }, sourceFormat: 'manual', notes: '' });
-    expect(notices[0]).toContain("Added to your decks. 2 hidden cards weren't copied.");
+    expect(notices).toEqual(["Added to your decks. 2 hidden cards weren't copied."]);
+    expect(vi.mocked(TestBed.inject(MatSnackBar).open).mock.calls[0][1]).toBe('Open');
+  });
+
+  it('FRND-070 / H-2151: Add to my decks pressed twice adds one deck and opens no trade, though "Trade with Zoë" lies under the menu; a press elsewhere works', async () => {
+    const e = await setup();
+    watchPresses(); // the app's dialogs start it (app.config.ts)
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: {} });
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const press = (x: number) => new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 300 });
+    const add = (await openMenu(e))[1];
+    const trade = e.querySelector<HTMLAnchorElement>('.ownership-row > a.trade')!;
+    add.dispatchEvent(press(500));
+    trade.dispatchEvent(press(500));
+    expect(go).not.toHaveBeenCalled();
+    trade.dispatchEvent(press(600));
+    expect(go).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(notices).toHaveLength(1));
+    expect(await stores.decks.list()).toHaveLength(1);
+  });
+
+  it('FRND-070 / COPY-035: the viewer\'s own copies move into the new deck; the notice says so, with Undo and Open', async () => {
+    const e = await setup();
+    const undo = new Subject<void>();
+    const both = vi
+      .spyOn(TestBed.inject(MatSnackBar), 'openFromComponent')
+      .mockReturnValue({ onAction: () => undo, afterDismissed: () => of(), dismiss: () => undefined } as never);
+    (await openMenu(e))[1].click();
+    await vi.waitFor(() => expect(both).toHaveBeenCalledTimes(1));
+    const held = async () => (await stores.decks.list()).map((d) => d.copies?.[kA]?.[printing(kA)] ?? 0);
+    expect(await held()).toEqual([3]);
+    const data = both.mock.calls[0][1]!.data as { message: string; action: string; extra: { label: string; run: () => void } };
+    expect([data.message, data.action, data.extra.label]).toEqual(["Added to your decks. 2 hidden cards weren't copied. 3 copies moved in.", 'Undo', 'Open']);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    data.extra.run();
+    expect(go).toHaveBeenCalledExactlyOnceWith(['/decks', (await stores.decks.list())[0].id]);
+    undo.next();
+    await vi.waitFor(async () => expect(await held()).toEqual([0]));
+    expect(notices).toEqual([]);
   });
 
   it('FRND-069 / FRND-070 (f): offline, Add to my decks and Refresh are aria-disabled with "You\'re offline." and do nothing', async () => {

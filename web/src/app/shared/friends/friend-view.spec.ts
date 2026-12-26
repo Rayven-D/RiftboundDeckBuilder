@@ -228,6 +228,67 @@ describe('SPEC-018 readFriendViewInput (FRND-063, FRND-064, H-860)', () => {
   });
 });
 
+describe('SPEC-018 FRND-050 / FRND-064 hidden decks and folders that can’t be read', () => {
+  const meta = { schemaVersion: 1 };
+  const deckData = (extra: Record<string, unknown> = {}) => ({
+    ...meta, name: 'Secret', format: 'standard', deletedAt: null, legend: null, champion: null, main: [], sideboard: [], runes: [], battlefields: [],
+    copies: { 'ion arc': { 'OGN-012': 2 } }, ...extra,
+  });
+  const foldersData = (folder: unknown, placement: unknown, extra: Record<string, unknown> = {}) => ({
+    ...meta, folders: { [BINDER]: folder }, placements: { [`${BINDER}|gust`]: placement }, ...extra,
+  });
+  const good = { name: 'Trade binder', icon: 'binder', createdAt: 1 };
+  /** 3 Ion Arc (2 in the hidden deck) and 5 Gust (4 in the hidden folder). */
+  const read = (deck: unknown, folders: unknown, hide = true) => {
+    const r = readFriendViewInput({
+      uid: 'uB', username: 'Zoë', locks: null, wishlist: null, folders, decks: [{ id: JINX, data: deck }],
+      collection: { ...meta, cards: { 'ion arc': { q: 3, p: { 'OGN-012': 3 } }, gust: { q: 5, p: { 'OGN-020': 5 } } } },
+      sharing: { ...meta, hiddenDecks: { [JINX]: { h: hide, t: 1 } }, hiddenFolders: { [BINDER]: { h: hide, t: 1 } }, hiddenCards: {} },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const { collection, partial } = buildFriendView(r.input, ASOF, r.partial);
+    return { collection, partial };
+  };
+  const place = { c: { 'OGN-020': 4 }, t: 1 };
+  const rest = { 'ion arc': { 'OGN-012': 1 }, gust: { 'OGN-020': 1 } };
+
+  it('readable: the hidden copies are taken off, not partial', () => {
+    expect(read(deckData(), foldersData(good, place))).toEqual({ collection: rest, partial: false });
+  });
+
+  it('a deck or folder that is unreadable but tells its copies: the same collection, partial', () => {
+    for (const d of [deckData({ schemaVersion: 2 }), deckData({ format: 'new' }), deckData({ main: 'x' })]) expect(read(d, foldersData(good, place))).toEqual({ collection: rest, partial: true });
+    for (const f of [{ ...good, icon: 'new' }, { ...good, name: 7 }, 'x']) expect(read(deckData(), foldersData(f, place))).toEqual({ collection: rest, partial: true });
+    expect(read(deckData(), foldersData(good, place, { schemaVersion: 2 }))).toEqual({ collection: rest, partial: true });
+    expect(read(deckData(), foldersData(good, place, { folders: 'x' }))).toEqual({ collection: rest, partial: true });
+  });
+
+  it('a number that can’t be read: only that card is left out', () => {
+    for (const row of ['x', null, { 'OGN-012': '2' }, { 'OGN-012': 1.5 }]) {
+      expect(read(deckData({ copies: { 'ion arc': row } }), foldersData(good, place))).toEqual({ collection: { gust: rest.gust }, partial: true });
+    }
+    for (const p of ['x', {}, { c: { 'OGN-020': -4 } }]) expect(read(deckData(), foldersData(good, p))).toEqual({ collection: { 'ion arc': rest['ion arc'] }, partial: true });
+  });
+
+  it('nothing can be told: no collection, partial', () => {
+    for (const d of [deckData({ copies: 'x' }), deckData({ schemaVersion: 2, copies: undefined })]) expect(read(d, foldersData(good, place))).toEqual({ collection: {}, partial: true });
+    expect(read(deckData(), foldersData(good, place, { placements: 'x' }))).toEqual({ collection: {}, partial: true });
+  });
+
+  it('the same damage in a deck and folder that aren’t hidden takes nothing out of the collection', () => {
+    const all = { 'ion arc': { 'OGN-012': 3 }, gust: { 'OGN-020': 5 } };
+    expect(read(deckData({ copies: 'x' }), foldersData(good, place, { placements: 'x' }), false)).toEqual({ collection: all, partial: true });
+  });
+
+  it('a deleted hidden folder, a removed placement and an empty hidden deck hold nothing', () => {
+    const { copies: _c, ...none } = deckData();
+    void _c;
+    const all = { 'ion arc': { 'OGN-012': 3 }, gust: { 'OGN-020': 5 } };
+    expect(read(none, foldersData({ deleted: true, updatedAt: 1 }, 'x'))).toEqual({ collection: all, partial: false });
+    expect(read(none, foldersData(good, { c: {}, t: 1 }))).toEqual({ collection: all, partial: false });
+  });
+});
+
 describe('SPEC-018 friend pages, browser helpers (H-860)', () => {
   const view = buildFriendView(input({ cards: ['hextech ray'] }), ASOF);
   const catalog = {

@@ -6,6 +6,9 @@ import type { CopyMove, PlaceRef } from '../../core/copies/types';
 export const COLLECTION_SELECT_TEXT = {
   select: 'Select',
   done: 'Done',
+  /** H-2182 (RJ: "select all"; the wording *default, proposed*). */
+  selectAll: 'Select all',
+  deselectAll: 'Deselect all',
   cancel: 'Cancel',
   moveTo: 'Move to…',
   /** UI sweep 2026-12-13 finding 12: one verb (Delete) for copies leaving the collection; "…" as it asks first. */

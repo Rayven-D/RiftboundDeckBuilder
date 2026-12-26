@@ -180,8 +180,7 @@ export class WishlistStepper {
               <li>
                 <a class="row-link" [routerLink]="['/decks', d.deckId]" [attr.aria-label]="neededText(d.deckName, d.needs)" (click)="navigated.emit()">
                   <span class="row-name">{{ d.deckName }}</span>
-                  <span class="row-end">needs {{ d.needs }}</span>
-                  <app-icon name="chevron_right" class="chev" />
+                  <span class="row-end"><span>needs {{ d.needs }}</span><app-icon name="chevron_right" class="chev" /></span>
                 </a>
               </li>
             }
@@ -304,9 +303,11 @@ export class WishlistStepper {
     .row-link,
     .own-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-2);
+      gap: 0 var(--space-2);
       min-height: 44px;
+      padding-block: var(--space-1);
     }
     .row-link {
       color: var(--color-accent-text);
@@ -315,19 +316,23 @@ export class WishlistStepper {
     .row-link:hover .row-name {
       text-decoration: underline;
     }
+    /* H-2158: a long name shows in full; where it would get narrower than 8em the count goes under it, at the right. */
     .row-name {
-      flex: 1;
+      flex: 1 1 8em;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
     .row-end {
+      display: flex;
       flex: none;
+      align-items: center;
+      gap: var(--space-2);
+      margin-left: auto;
       color: var(--color-text-muted);
       font-variant-numeric: tabular-nums;
     }
     .chev {
+      color: var(--color-accent-text);
       font-size: 20px;
     }
     h3.own-lead {

@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { SCAN_TEXT } from '../src/app/shared/scan/scan-text';
 import { buildRealSeed } from './real-cards';
 import { camState, holdExtraCopy, installFakeCamera, installHeldReader, NEVER, readerState, releaseReader, removeCameraApi, SAME_CARD, setExtraCopy, showCard, type FakeCamState } from './fake-camera';
@@ -454,6 +454,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
     // H-1255 #16 (*default, proposed*): Remove offers Undo in the app's notice; Undo puts the row back.
     const notice = page.locator('mat-snack-bar-container').filter({ hasText: 'Removed Jinx, Demolitionist.' });
+    await noticeSettled(page);
     await notice.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
     await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
@@ -467,6 +468,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await confirm.getByRole('button', { name: 'Keep adding' }).click();
     await expect(screen(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(screen(page)).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
@@ -517,6 +519,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(after!.cards['kaisa survivor'].byPrinting['OGN-039a/298']).toBe((had['OGN-039a/298'] ?? 0) + 1);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
     expect((await camState(page)).live).toBe(0);
+    await noticeSettled(page);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await stored(page))!.cards['kaisa survivor']?.quantity ?? 0).toBe(before!.cards['kaisa survivor']?.quantity ?? 0);
   });
@@ -579,6 +582,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     // The card is taken away first, or it can lock before `ready` sees the idle status.
     await showCard(page, null);
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await openScan(page);
     await expect(screen(page).getByRole('button', { name: 'Chime' })).toHaveAttribute('aria-pressed', 'false');
@@ -1645,6 +1649,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect(await ids(page)).toEqual(['default', 'c0']);
     await page.evaluate(() => sessionStorage.clear());
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     const discard = page.getByRole('button', { name: 'Discard' });
     if (await discard.isVisible({ timeout: 1000 }).catch(() => false)) await discard.click();
     await expect(screen(page)).toHaveCount(0);
@@ -1872,6 +1877,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
   const removed = async (page: Page, size = PHONE) => {
     await scanned(page, size);
     await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
     await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
     await expect(pill(page)).toHaveText(SCAN_TEXT.removedPill);
     await expect(anyway(page)).toBeVisible();
@@ -1935,11 +1941,13 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 40_000 });
     await expect(anyway(page)).toHaveCount(0);
     await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
     await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
     await expect(anyway(page)).toBeVisible();
     expect(await rows(page)).toEqual(one(98));
+    await pressPauseOver(page); // + may lie where 'None of these' was (OWN-153 (i))
     await screen(page).locator('.step.more').click();
-    expect(await rows(page)).toEqual(one(99));
+    await expect.poll(() => rows(page)).toEqual(one(99));
     await expect(anyway(page)).toBeEnabled();
     await anyway(page).click();
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 }); // it locked, as any lock

@@ -7,6 +7,8 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
@@ -25,6 +27,7 @@ import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
+import { AppDialog } from '../../shared/app-dialog';
 import { REAL } from '../../shared/cards/testing/stand-in-fixtures';
 import { newDraft, zoneCount } from '../../shared/deck-editor/editor-draft';
 import { GuideQueries } from '../../shared/deck-editor/guide-host';
@@ -88,6 +91,8 @@ interface Setup {
   catalog?: () => boolean;
   /** H-1970: a refused browser Back keeps the history, as in the app. */
   refusedBack?: boolean;
+  /** The app's dialogs, where Back closes the dialog (on the browser's own history; the router's is a fake here). */
+  appDialog?: boolean;
   unreadable?: boolean;
 }
 let stores: BrowserStores;
@@ -111,6 +116,7 @@ async function setup(url: string, s: Setup = {}) {
       provideTestStores(stores),
       { provide: CardData, useValue: { sourceChanged: new Subject<void>(), loadCatalog: load, reload: load, loadBans: async () => null, loadLegalityData: async () => (s.legality ? s.legality() : DATA) } },
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ...(s.appDialog ? [{ provide: MatDialog, useClass: AppDialog }] : []),
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: matches(q), breakpoints: {} }), isMatched: matches } },
       { provide: EDITOR_DEBOUNCE_MS, useValue: 0 },
       { provide: GUIDE_SAY_MS, useValue: 0 },
@@ -869,6 +875,53 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(qa(h, '[data-row^="champion|"]')).toEqual([]);
   });
 
+  it('DECK-155 (b) SYNC-087 / H-2110 "Choose a Legend first." closes as soon as a Legend is chosen', async () => {
+    const h = await setup('/decks/new');
+    await click(h, step(h, 'main'));
+    expect(snack()).toBe('Choose a Legend first.');
+    await click(h, art(h, AHRI));
+    expect([snack(), current(h)]).toEqual([null, ['legend']]);
+  });
+
+  it('DECK-159 SYNC-087 / H-2110 the limit notice closes when a copy is taken out, on a step change and in the full editor; a newer notice stays', async () => {
+    const [a] = PLAIN;
+    const deck = saved((d) => ({ ...champion(d), main: [{ cardKey: a, name: card(a).name, qty: R.copyLimit! }] }));
+    const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 3 } });
+    const refuse = async () => {
+      await click(h, art(h, a));
+      expect(snack()).toBe('3 copies is the limit.');
+    };
+    await refuse();
+    await click(h, corner(h, a));
+    expect(snack()).toBe('3 copies is the limit.'); // its reason still holds
+    await click(h, inPanel(h, '.minus'));
+    expect(snack()).toBeNull();
+    await click(h, inPanel(h, '.plus'));
+    await refuse();
+    await click(h, step(h, 'sideboard'));
+    expect(snack()).toBeNull();
+    await click(h, step(h, 'main'));
+    await refuse();
+    await menu(h, 'Full editor');
+    expect([q(h, 'app-guide'), snack()]).toEqual([null, null]);
+    await click(h, q(h, 'button.switch-editor'));
+    await refuse();
+    TestBed.inject(MatSnackBar).open('Card removed.', 'Undo');
+    await settle(h);
+    await click(h, step(h, 'sideboard'));
+    expect([current(h), snack()]).toEqual([['sideboard'], 'Card removed.']);
+  });
+
+  it('DECK-163 SYNC-087 / H-2110 "Choose a new Chosen Champion." does not follow to the next step or into the full editor', async () => {
+    for (const leave of [(h: H) => next(h), (h: H) => menu(h, 'Full editor')]) {
+      const h = await setup(`${EDIT}?step=legend`, { decks: [saved(champion)] });
+      await click(h, art(h, BODY_ORDER));
+      expect(snack()).toBe('Choose a new Chosen Champion.');
+      await leave(h);
+      expect(snack()).toBeNull();
+    }
+  });
+
   it('DECK-152 AC 72 which one opens: the guide at the first unfinished step, or the full editor', async () => {
     const at = async (deck: UserDeck) => {
       const h = await setup(EDIT, { decks: [deck] });
@@ -1091,6 +1144,42 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     expect([url(), text(q(h, 'h1')), current(h), kept()]).toEqual(['/decks/new?step=legend', 'New deck', ['legend'], null]);
     expect(qa(h, '[data-row]')).toEqual([]);
+  });
+
+  it('DECK-166 (b) Back on the Start over question closes only the question; after "Discard changes" the address changes once its history entry is gone', async () => {
+    // An earlier test may end with its dialog open, whose marker then stays in jsdom's current entry: this one starts on a clean one.
+    history.pushState(null, '', location.href);
+    let h = await setup('/decks/new');
+    await click(h, art(h, AHRI));
+    h = await setup('/decks/new?step=main', { appDialog: true });
+    const startOver = () => click(h, qa(h, 'app-guide .line button').find((b) => text(b) === 'Start over'));
+    const before = kept();
+    await startOver();
+    expect(dialog()).not.toBeNull();
+    history.back();
+    await vi.waitFor(async () => {
+      await settle(h, 1);
+      expect(dialog()).toBeNull();
+    });
+    await settle(h);
+    expect([url(), current(h), kept()]).toEqual(['/decks/new?step=main', ['main'], before]);
+
+    await startOver();
+    const router = TestBed.inject(Router);
+    const navigate = router.navigate.bind(router);
+    const entries: unknown[] = [];
+    vi.spyOn(router, 'navigate').mockImplementation((...args) => {
+      entries.push((history.state as Record<string, unknown> | null)?.['riftDialog']);
+      return navigate(...args);
+    });
+    dialogButton('Discard changes').click();
+    await vi.waitFor(async () => {
+      await settle(h, 1);
+      expect(url()).toBe('/decks/new?step=legend');
+    });
+    expect(entries).toEqual([undefined]);
+    await settle(h);
+    expect([text(q(h, 'h1')), current(h), kept()]).toEqual(['New deck', ['legend'], null]);
   });
 
   it('DECK-166 (a), (e), (f) the full editor keeps a new deck too; a saved deck’s changes are not kept', async () => {

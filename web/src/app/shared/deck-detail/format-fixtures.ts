@@ -1,8 +1,8 @@
 /**
  * Test data for the deck formats (H-720; used by *.spec.ts only). A catalog with complete (invented) card attributes
  * built from the SPEC-002 engine fixtures, and `FORMAT_DECK`: KENNEN_1 without its Radiance-banned cards plus 3
- * `Fight or Flight` (banned in Standard since Mar 31, 2026, legal in 2v2; SPEC-005 AC 65), so the deck is otherwise
- * legal in both formats as of 2026-11-28.
+ * `Fight or Flight` (banned in Standard since Mar 31, 2026; in 2v2 legal as of 2026-11-28 and banned as of 2026-12-26,
+ * SPEC-002 LEGAL-F04, SPEC-005 AC 65), so the deck is otherwise legal in both formats as of 2026-11-28.
  */
 import banlistJson from '../../../../../data/banlist.json';
 import formatsJson from '../../../../../data/formats.json';
@@ -12,7 +12,10 @@ import { KENNEN_1, card, fixtureCards } from '../../core/legality/legality-fixtu
 import type { BanListFile, DeckInput, FormatsFile, LegalityCardView, LegalityData } from '../../core/legality/types';
 
 export const FORMAT_DATA: LegalityData = { bans: banlistJson as unknown as BanListFile, formats: formatsJson as unknown as FormatsFile };
+/** Fight or Flight is still legal in 2v2 on this day. */
 export const FORMAT_TODAY = '2026-11-28';
+/** The first day Fight or Flight was read on the Rules Hub's 2v2 list (`2v2-seen-2026-12-26`). */
+export const FORMAT_FOF_2V2_BANNED = '2026-12-26';
 export const FORMAT_DECK_ID = '0b7c0000-0000-4000-8000-0000000000f1';
 export const YI = 'Master Yi, Wuju Bladesman';
 
@@ -104,5 +107,5 @@ export function formatInput(extra: { name: string; qty: number }[] = [{ name: 'F
   };
 }
 
-/** SPEC-005 AC 65: a Standard deck with 3 Fight or Flight, otherwise legal in both formats. */
+/** SPEC-005 AC 65: a Standard deck with 3 Fight or Flight, otherwise legal in both formats (as of `FORMAT_TODAY`). */
 export const FORMAT_DECK: UserDeck = deckOf(formatInput());

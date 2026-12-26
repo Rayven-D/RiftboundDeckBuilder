@@ -422,10 +422,12 @@ export class ScanLoop {
     else {
       // The name check reads a snapshot of this frame, taken now (SCAN-027).
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
-      // Reads still running are of the card just added.
-      this.dropReads();
-      this.cancels++;
-      this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
+      // Reads still running are of the card just added; not when that one is covered: they are of the card on top.
+      if (!decision.lock.covered) {
+        this.dropReads();
+        this.cancels++;
+        this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
+      }
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
       else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false, []);

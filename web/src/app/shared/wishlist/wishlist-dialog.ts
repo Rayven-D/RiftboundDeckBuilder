@@ -5,6 +5,7 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { Folder, UserDeck } from '../storage/records';
 import { CardSheet } from '../card-sheet/card-sheet';
+import { keepStepFocus } from '../card-sheet/step-focus';
 import { Icon } from '../icon';
 import { playEnter } from '../motion';
 import { WishlistDetails } from './wishlist-details';
@@ -48,10 +49,10 @@ export const WISHLIST_DIALOG_TITLE_ID = 'wishlist-dialog-title';
         <div class="head-row">
           <h2 #title class="title" [id]="titleId">{{ name() }}</h2>
           <div class="head-actions">
-            <button matIconButton type="button" class="head-step" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+            <button matIconButton type="button" class="head-step" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1, $event)">
               <app-icon name="chevron_left" />
             </button>
-            <button matIconButton type="button" class="head-step" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+            <button matIconButton type="button" class="head-step" aria-label="Next card" [disabled]="!next()" (click)="step(1, $event)">
               <app-icon name="chevron_right" />
             </button>
             <button matIconButton type="button" class="close-button" aria-label="Close" (click)="closeClicked()">
@@ -76,10 +77,10 @@ export const WISHLIST_DIALOG_TITLE_ID = 'wishlist-dialog-title';
       </div>
       <!-- Brief H-698 S5: on phones Previous / Next live in a bar at the bottom of the sheet (last in tab order). -->
       <div class="step-bar">
-        <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+        <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1, $event)">
           <span class="step-label"><app-icon name="chevron_left" />Previous</span>
         </button>
-        <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+        <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1, $event)">
           <span class="step-label">Next<app-icon name="chevron_right" /></span>
         </button>
       </div>
@@ -147,9 +148,10 @@ export class WishlistDialog {
   }
 
   /** WISH-034: Previous / Next in the shown order; the body starts at its top (Brief H-698 S5). */
-  protected step(dir: -1 | 1): void {
+  protected step(dir: -1 | 1, press?: Event): void {
     const id = dir === -1 ? this.prev() : this.next();
     if (!id) return;
+    keepStepFocus(press, this.injector);
     this.entryId.set(id);
     this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
     afterNextRender(

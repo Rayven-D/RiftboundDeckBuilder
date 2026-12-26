@@ -197,12 +197,26 @@ test.describe('phones (touch)', () => {
     await expect(notice).toContainText('Hidden from friends.');
     await expect(notice.getByRole('button', { name: 'Undo' })).toBeVisible();
     await page.waitForTimeout(400);
-    await dialog.getByRole('button', { name: 'Show to friends' }).focus(); // Hide was replaced, so focus a control again
+    await expect(dialog.getByRole('button', { name: 'Show to friends' })).toBeFocused(); // H-2149: the button that was pressed
     await touchDrag(page, notice.locator('app-notice .mat-mdc-snack-bar-label'), 0.4 * w, 0, 300);
     await expect(notice).toHaveCount(0);
     await page.waitForTimeout(300);
     await expect(dialog.getByRole('button', { name: 'Show to friends' })).toBeVisible(); // nothing was undone
     await expect(dialog.getByRole('button', { name: 'Show to friends' })).toBeFocused();
+  });
+
+  test('FRND-043 / H-2149 (390): Hide from friends and Show to friends with Enter: the focus stays on the button, so Enter works again', async ({ page, context }) => {
+    await blockFirebase(context);
+    const notice = await collectionWithNotice(page, { width: 390, height: 844 });
+    await notice.getByRole('button', { name: 'OK' }).click();
+    await expect(notice).toHaveCount(0);
+    await page.locator('app-collection-tile button').first().click();
+    const dialog = await opened(page);
+    await dialog.getByRole('button', { name: 'Hide from friends' }).focus();
+    for (const words of ['Show to friends', 'Hide from friends', 'Show to friends']) {
+      await page.keyboard.press('Enter');
+      await expect(dialog.getByRole('button', { name: words })).toBeFocused();
+    }
   });
 
   test('SYNC-162 (c) / AC 112 (390): a slow 15 % drag snaps back; a mostly vertical drag neither moves nor closes it', async ({ page, context }) => {

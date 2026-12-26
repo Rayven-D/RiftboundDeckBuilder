@@ -351,7 +351,7 @@ let accountInfoSeq = 0;
             class="edit set-password"
             [attr.aria-label]="resetting() ? null : pwText.buttonName"
             [attr.aria-describedby]="data.online() ? null : offlineId"
-            [disabled]="!data.online() || resetting()"
+            [disabled]="!data.online() || resetOff()"
             disabledInteractive
             (click)="resetPassword()"
           >
@@ -429,15 +429,19 @@ export class AccountInfoDialog {
   protected readonly passwordLineId = `account-info-password-line-${this.seq}`;
   protected readonly pwText = PASSWORD_ROW_TEXT;
   protected readonly resetting = signal(false);
+  /** H-2164: the button stays off for a second after the sending, or a double press sends a second email. */
+  protected readonly resetOff = signal(false);
 
   /** SYNC-181: one reset email per press; disabled (but focusable) offline and while it runs. */
   protected async resetPassword(): Promise<void> {
-    if (!this.data.online() || this.resetting() || !this.data.sendPasswordReset) return;
+    if (!this.data.online() || this.resetOff() || !this.data.sendPasswordReset) return;
+    this.resetOff.set(true);
     this.resetting.set(true);
     try {
       await this.data.sendPasswordReset();
     } finally {
       this.resetting.set(false);
+      setTimeout(() => this.resetOff.set(false), 1000);
     }
   }
 

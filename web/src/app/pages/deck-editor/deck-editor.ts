@@ -292,7 +292,7 @@ export class DeckEditor {
   /** SPEC-023 DRAW-011: Test draw, from the draft as it is now (unsaved changes included). */
   protected testDraw(e: Event): void {
     const from = e.currentTarget as HTMLElement;
-    this.whenSettled(() => void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
+    this.whenSettled(() => void openTestDraw(this.dialog, this.snackBar, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
   }
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
@@ -454,6 +454,9 @@ export class DeckEditor {
     };
   });
 
+  /** The guide's last notice, the step it answers a press on, and whether its reason still holds (SYNC-087). */
+  private readonly guideNotice = signal<{ readonly close: () => void; readonly step: GuideStep; readonly holds: () => boolean } | null>(null);
+
   protected readonly guideHost: GuideHost = {
     draft: this.draft,
     catalog: computed(() => this.loaded()?.catalog ?? null),
@@ -487,7 +490,10 @@ export class DeckEditor {
       clearTimeout(this.sayTimer);
       this.sayTimer = setTimeout(() => this.announce(text), this.sayMs);
     },
-    notice: (text) => void this.pageNotices.info(this.snackBar, text),
+    notice: (text, holds) => {
+      const ref = this.pageNotices.info(this.snackBar, text);
+      this.guideNotice.set({ close: () => ref?.dismiss(), step: this.step(), holds });
+    },
     cardData: (k) => this.detailsOf(k),
   };
 
@@ -543,6 +549,15 @@ export class DeckEditor {
         if (this.leaving) return;
         if (totalCopies(draft) > 0) this.keptStore().save(draft, typed);
         else this.keptStore().clear();
+      });
+    });
+    // SYNC-087: a guide notice goes with its step or its reason; `close` never touches a newer notice.
+    effect(() => {
+      const n = this.guideNotice();
+      if (!n || (this.guided() && this.step() === n.step && n.holds())) return;
+      untracked(() => {
+        this.guideNotice.set(null);
+        n.close();
       });
     });
     // DECK-117: re-run legality about 150 ms after the last change.
@@ -804,10 +819,12 @@ export class DeckEditor {
     afterNextRender(() => this.doc.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
   }
 
-  /** DECK-166 (b): asks, then an empty new deck at Legend. */
-  protected async startOver(): Promise<void> {
+  /** DECK-166 (b): asks, then an empty new deck at Legend. `opener`: the menu's button, when it was asked for there. */
+  protected async startOver(opener?: string): Promise<void> {
     if (!(await this.settled()) || this.dialog.openDialogs.length > 0) return;
-    if (!(await confirmDiscard(this.dialog)) || this.destroyed) return;
+    if (!(await confirmDiscard(this.dialog, false, opener)) || this.destroyed) return;
+    await dialogEntryRemoved(); // the question's own history entry, before the address changes
+    if (this.destroyed) return;
     this.keptStore().clear();
     this.keptFrom.set(null);
     this.leftStep = null;
@@ -893,11 +910,25 @@ export class DeckEditor {
 
   protected dec(zone: DeckZone, cardKey: string): void {
     const e = entryOf(this.draft(), zone, cardKey);
-    if (e) this.draft.set(setQty(this.draft(), zone, cardKey, e.qty - 1));
+    if (!e) return;
+    if (e.qty <= 1) this.focusNextRow(zone, cardKey);
+    this.draft.set(setQty(this.draft(), zone, cardKey, e.qty - 1));
   }
 
   protected remove(zone: DeckZone, cardKey: string): void {
+    this.focusNextRow(zone, cardKey);
     this.draft.set(removeEntry(this.draft(), zone, cardKey));
+  }
+
+  /**
+   * DECK-116: a row is about to go. Focus: the card button of the next row, else of the row before, else the zone's
+   * heading. Never the next bin: Enter held or pressed twice would take out more cards.
+   */
+  private focusNextRow(zone: DeckZone, cardKey: string): void {
+    const rows = this.zoneRows().find((z) => z.zone === zone)?.rows ?? [];
+    const i = rows.findIndex((r) => r.entry.cardKey === cardKey);
+    const near = rows[i + 1] ?? rows[i - 1];
+    this.focusAfter(near ? `[data-row="${CSS.escape(this.rowId(zone, near.entry.cardKey))}"] .open` : `#zone-${zone}`);
   }
 
   protected move(zone: DeckZone, cardKey: string, m: RowMove): void {
@@ -1055,6 +1086,8 @@ export class DeckEditor {
 
   /** Counts the leaves asked for, so that only the latest one opens the question. */
   private leaves = 0;
+  /** Discard in Deck options: the menu's button gets the focus back, also from the question a Back asks in its place. */
+  private leaveOpener: string | undefined;
 
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
@@ -1063,7 +1096,8 @@ export class DeckEditor {
     await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
     if (leave !== this.leaves) return false; // a newer Back or link took this one's place and asks itself
     if (this.leaving || !this.changed()) return true; // saved or undone meanwhile: nothing left to ask about
-    const ok = await confirmDiscard(this.dialog);
+    const ok = await confirmDiscard(this.dialog, true, this.leaveOpener);
+    if (leave === this.leaves) this.leaveOpener = undefined;
     if (ok) {
       this.leaving = true;
       if (this.isNew()) this.keptStore().clear(); // DECK-166 (c)
@@ -1078,6 +1112,7 @@ export class DeckEditor {
   }
 
   protected discard(): void {
+    if (this.guided()) this.leaveOpener = '.deck-options';
     void this.router.navigate(this.backLink());
   }
 

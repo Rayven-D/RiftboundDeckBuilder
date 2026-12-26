@@ -4,7 +4,7 @@
  */
 import { expect, test, type Locator } from '@playwright/test';
 import type { FakeCard } from './fake-camera';
-import type { Seed } from './fixtures';
+import { pressPauseOver, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { JA, JINX, KAISA, LIST, W, WIELDER, box, cardOf, guide, kept, live, lock, openScan, rect, rows, sameRect, screen, settled, showList, strip, tab } from './scan-stand-ins';
 
@@ -81,6 +81,7 @@ test('SPEC-020 AC 209 / SCAN-175, SCAN-176 (b), SPEC-003 IMP-084 (390): a copy m
   const review = page.getByRole('dialog', { name: 'Add to your collection' });
   const labels = await review.locator('.scanned-row').evaluateAll((all) => all.map((r) => r.getAttribute('aria-label')!));
   expect([...labels].sort()).toEqual(['', ', foil', ', promo', ', promo foil'].map((end) => `Wielder of Water, ${W}, 1 copy${end}`));
+  await pressPauseOver(page);
   await review.getByRole('button', { name: 'Add cards' }).click();
   await expect(review).toBeHidden({ timeout: 20_000 });
   const was = (before?.marks as Record<string, Record<string, number>> | undefined)?.[W];

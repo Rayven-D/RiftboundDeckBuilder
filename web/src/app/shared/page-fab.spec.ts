@@ -238,6 +238,49 @@ describe("PageFab as the guided deck builder's Next (SPEC-006 DECK-173, H-2060)"
     expect(folded()).toBe(false);
   });
 
+  it('DECK-173 (e) / AC 91 / H-2078: a scroll that comes with a new page height, before the ResizeObserver says so, folds nothing; the next one by the user does', async () => {
+    let resized = () => undefined as void;
+    set('ResizeObserver', class {
+      constructor(run: () => void) {
+        resized = run;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    const height = vi.spyOn(html, 'scrollHeight', 'get').mockReturnValue(3000);
+    restore.push(() => height.mockRestore());
+    const { scrollTo, folded } = await render();
+    height.mockReturnValue(3060); // no word from the ResizeObserver
+    await scrollTo(60);
+    expect(folded()).toBe(false);
+    resized(); // about the same change: it doesn't hold back the user's scroll
+    await scrollTo(75);
+    expect(folded()).toBe(true);
+    await scrollTo(60);
+    expect(folded()).toBe(false);
+    // A change without a scroll is known by the next frame.
+    await nextFrame();
+    height.mockReturnValue(3200);
+    resized();
+    await nextFrame();
+    await scrollTo(75);
+    expect(folded()).toBe(true);
+  });
+
+  it('DECK-173 (e) / AC 91 / COLL-094 (c) / H-2078: the + button of the other pages folds on a scroll with a new page height, as before, and never reads that height', async () => {
+    const height = vi.spyOn(html, 'scrollHeight', 'get').mockReturnValue(3000);
+    restore.push(() => height.mockRestore());
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    await nextFrame();
+    height.mockReturnValue(3060);
+    set('scrollY', 60);
+    window.dispatchEvent(new Event('scroll'));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('button.page-fab')!.classList.contains('collapsed')).toBe(true);
+    expect(height).not.toHaveBeenCalled();
+  });
+
   it('DECK-173 (e): it stays folded while told to, also at the top and when the step becomes complete', async () => {
     const { fixture, host, scrollTo, folded } = await render();
     host.fold.set(true);

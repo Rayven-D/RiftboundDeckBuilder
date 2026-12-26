@@ -2,6 +2,7 @@
 // TRADE-090). Reads only, inside the caller's transaction. Times become ms; nothing is logged.
 import { Timestamp, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import { readCardMarks, readMarks, readPlaceMarks } from '../../shared/marks';
+import { readHiddenHoldings, readSharing } from '../../shared/friend-view';
 import type { SharingMaps } from '../../shared/sharing';
 import type { PlanCard, PlanDeck, PlanFolder, PlanPlacement, PlanWish, TradeUserData } from '../../shared/trade-plan';
 
@@ -266,8 +267,10 @@ export async function readTradeUser(tx: Transaction, db: Firestore, uid: string,
   let sharing: SharingMaps | null = null;
   if (shr?.exists) {
     const maps = { hiddenDecks: shr.get('hiddenDecks'), hiddenFolders: shr.get('hiddenFolders'), hiddenCards: shr.get('hiddenCards') };
-    if (!isObj(maps.hiddenDecks) || !isObj(maps.hiddenFolders) || !isObj(maps.hiddenCards)) ready = false;
-    else sharing = maps as SharingMaps;
+    // Read as the friend view reads it: an entry this code can't read counts as hidden (FRND-064).
+    const read = isObj(maps.hiddenDecks) && isObj(maps.hiddenFolders) && isObj(maps.hiddenCards) ? readSharing(shr.data()) : 'unreadable';
+    if (read === 'unreadable') ready = false;
+    else sharing = read;
   }
 
   return {
@@ -281,6 +284,7 @@ export async function readTradeUser(tx: Transaction, db: Firestore, uid: string,
       excludedTargets,
       wishlist,
       sharing,
+      ...(sharing ? { hiddenHoldings: readHiddenHoldings(sharing, fol.data(), deckSnap.docs.map((d) => ({ id: d.id, data: d.data() }))) } : {}),
     },
     exists: { collection: col.exists, folders: fol.exists, wishlist: wl.exists },
   };

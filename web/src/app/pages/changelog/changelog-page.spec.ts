@@ -147,17 +147,17 @@ describe('SPEC-012 ChangelogPage', () => {
     expect(items[0].querySelector('time')).toBeNull();
   });
 
-  it('LOG-061 / LOG-020 / AC 33 the shipped 0.0.10 is first of the pinned entries: 8 closed rows, its 7 features and Other small things with its 2 bullets, its date as in the file', async () => {
+  it('LOG-061 / LOG-020 / AC 33 the shipped 0.0.10 is first of the pinned entries: 9 closed rows, its 8 features and Other small things with its 2 bullets, its date as in the file', async () => {
     const el = await render();
     const entry = Array.from(el.querySelectorAll('ol.entries > li')).at(-10)!;
     const file: ChangelogEntry = CHANGELOG_JSON.at(-10)!;
     expect(text(entry.querySelector('h2'))).toBe('Guided decks, a smarter scanner and more');
     const rows = Array.from(entry.querySelectorAll('details'));
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     expect(rows.map((r) => text(r.querySelector('.feature-title')))).toEqual([...file.features!.map((f) => f.title), 'Other small things']);
     expect(entry.querySelectorAll('details[open]')).toHaveLength(0);
     expect(file.bullets).toHaveLength(2);
-    expect(Array.from(rows[7].querySelectorAll('ul.feature-lines > li')).map(text)).toEqual(file.bullets);
+    expect(Array.from(rows[8].querySelectorAll('ul.feature-lines > li')).map(text)).toEqual(file.bullets);
     expect(entry.querySelector('ul.bullets')).toBeNull();
     expect(text(entry.querySelector('.meta'))).toBe(file.date === null ? 'Coming soon' : formatReleaseDate(file.date));
   });
@@ -166,7 +166,7 @@ describe('SPEC-012 ChangelogPage', () => {
     const el = await render([{ ...CHANGELOG_JSON.at(-10)!, date: null }]);
     expect(text(el.querySelector('.meta'))).toBe('Coming soon');
     expect(el.querySelector('time')).toBeNull();
-    expect(el.querySelectorAll('details')).toHaveLength(8);
+    expect(el.querySelectorAll('details')).toHaveLength(9);
   });
 
   it('LOG-026 / LOG-027 / AC 26 closed: title, date, the features in file order, then Other small things as the last row; a headline, a short line where there is one, one hidden chevron per row', async () => {

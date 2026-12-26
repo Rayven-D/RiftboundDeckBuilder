@@ -1,20 +1,21 @@
 /**
  * SPEC-021 PRICE-145, PRICE-146, SPEC-001 CARD-092 (H-1765): the stand-in list `prices/standins` in the browser, held here
  * for the whole app. Signed-in users only (PRICE-143); read at most once a day, whatever the price switch says, and
- * cached in this browser under a key sign-out does not clear, as the price document (public data, SYNC-091, SYNC-141 (e)).
+ * cached in this browser under a key sign-out does not clear, as the price document (public data, SYNC-091, SYNC-141 (e));
+ * only its retry list goes then.
  * Its waits are the price read's (PRICE-112).
  */
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { StandInDoc } from '@shared/stand-ins';
 import { Subject } from 'rxjs';
+import { STAND_IN_CACHE_KEY } from '../../shared/prices/stand-in-cache';
 import { readStandInDoc } from '../../shared/prices/stand-in-doc';
 import { SyncService } from '../sync/sync.service';
 import { PRICE_NO_DOC_READ_EVERY_MS, PRICE_READ_EVERY_MS, PRICE_RETRY_AFTER_MS } from './price-data';
 import { PRICE_ENV, type PriceCache } from './price-notice';
 import { STAND_IN_READER } from './stand-in-reader';
 
-/** No `rift.` prefix, so sign-out (which clears `rift.*`) keeps this public data. */
-export const STAND_IN_CACHE_KEY = 'riftPrices.standins';
+export { STAND_IN_CACHE_KEY };
 
 /** The cached read; `tried` = the unresolved printing ids that caused an early re-read in the last 24 hours, and when. */
 interface StandInCache extends PriceCache {
@@ -40,6 +41,16 @@ export class StandInData {
     const d = this.doc();
     return d?.enabled ? d.promo : null;
   });
+
+  constructor() {
+    // `clearLocalData` clears the stored retry list; this is the one held here, also in the browser's other tabs.
+    let was = false;
+    effect(() => {
+      const now = this.sync.signedIn();
+      if (was && !now) untracked(() => this.forgetTried());
+      was = now;
+    });
+  }
 
   /**
    * PRICE-145: a screen that needs the list calls this. Reads for a signed-in user when the last read is older than 24
@@ -89,6 +100,11 @@ export class StandInData {
       })
       .catch(() => void (this.failedAt = this.env.now()))
       .finally(() => (this.reading = null));
+  }
+
+  private forgetTried(): void {
+    const c = this.cache();
+    if (c?.tried) this.keep({ readAt: c.readAt, doc: c.doc });
   }
 
   private keep(next: StandInCache): void {

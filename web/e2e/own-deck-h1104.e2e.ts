@@ -10,7 +10,7 @@ import { displayName } from '../src/app/core/cards/display-names';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { sampleDeckId } from '../src/app/shared/collection/sample-data';
 import type { StoredCollection, UserDeck } from '../src/app/shared/storage/records';
-import { blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const SIZES = [
@@ -153,6 +153,7 @@ for (const size of SIZES) {
         () => page.locator('.cdk-overlay-backdrop').last().click({ position: { x: 5, y: 5 } }),
       ];
       for (const out of outs) {
+        await pressPauseOver(page);
         await own(page).click();
         await expect(dlg(page).locator('.own-deck-confirm')).toBeFocused();
         await out();
@@ -178,6 +179,7 @@ for (const size of SIZES) {
       const held = (await storedDeck(page))!.copies ?? {};
       const sum = (key: string) => Object.values(held[key] ?? {}).reduce((a, n) => a + n, 0);
       expect([sum(first.cardKey), sum(second.cardKey)]).toEqual([3, 1]);
+      await noticeSettled(page);
       await notice.getByRole('button', { name: 'Undo' }).click();
       await expect.poll(() => stored(page)).toEqual(before);
       await expect(own(page)).toBeVisible();

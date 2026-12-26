@@ -5,7 +5,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppDialog } from './app-dialog';
 import { resetDialogHistory } from './dialog-history';
 import { confirmDialog } from './dialog/confirm-dialog';
@@ -57,6 +57,23 @@ async function answer(label: 'Keep editing' | 'Discard changes'): Promise<void> 
   expect(questions()).toBe(0);
 }
 
+let y = 0;
+/** The page stands at `at`. `restores`: where the browser scrolls to when it lands on that entry; nowhere if left out. Answers the app's scrolls. */
+function scrolledTo(at: number, restores: Partial<Record<number, number>>): number[] {
+  const scrolls: number[] = [];
+  y = at;
+  vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+  vi.spyOn(window, 'scrollTo').mockImplementation(((o: ScrollToOptions) => {
+    expect(o.behavior).toBe('instant');
+    y = o.top ?? y;
+    scrolls.push(y);
+  }) as never);
+  const land = () => (y = restores[index()] ?? y);
+  window.addEventListener('popstate', land);
+  onTestFinished(() => window.removeEventListener('popstate', land));
+  return scrolls;
+}
+
 /** Decks, a deck and its editor, one after the other. */
 async function setup(): Promise<void> {
   resetDialogHistory();
@@ -79,6 +96,7 @@ async function setup(): Promise<void> {
 
 describe('watchRefusedBack (H-1970, SPEC-006 DECK-120 / AC 90)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     TestBed.inject(MatDialog).closeAll();
     resetDialogHistory();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
@@ -194,6 +212,68 @@ describe('watchRefusedBack (H-1970, SPEC-006 DECK-120 / AC 90)', () => {
     await tick();
     expect([TestBed.inject(Router).url, index()]).toEqual(['/decks', EDITOR_AT - 2]);
     expect(goes).not.toHaveBeenCalled();
+  });
+
+  it('DECK-120 / SPEC-006 AC 90: "Keep editing" puts the page back where it was when the browser does not', async () => {
+    await setup();
+    const scrolls = scrolledTo(7158, { [EDITOR_AT - 1]: 0 });
+    location().back();
+    await tick();
+    expect([y, scrolls]).toEqual([0, []]);
+    await answer('Keep editing');
+    expect([y, scrolls]).toEqual([7158, [7158]]);
+  });
+
+  it('DECK-120 / SPEC-006 AC 90: "Keep editing" scrolls nothing when the browser has put the page back itself', async () => {
+    await setup();
+    const scrolls = scrolledTo(7158, { [EDITOR_AT - 1]: 0, [EDITOR_AT]: 7158 });
+    location().back();
+    await tick();
+    await answer('Keep editing');
+    expect([y, scrolls]).toEqual([7158, []]);
+  });
+
+  it('DECK-120 / SPEC-006 AC 90: "Keep editing" scrolls nothing when the user has scrolled since the answer', async () => {
+    await setup();
+    const scrolls = scrolledTo(7158, { [EDITOR_AT - 1]: 0 });
+    const go = location().historyGo.bind(location());
+    const goes = vi.spyOn(location(), 'historyGo').mockImplementation((by) => {
+      go(by);
+      y = 300; // before the browser is back on the editor
+    });
+    location().back();
+    await tick();
+    await answer('Keep editing');
+    expect(goes).toHaveBeenCalledTimes(1);
+    expect([index(), y, scrolls]).toEqual([EDITOR_AT, 300, []]);
+  });
+
+  it('DECK-120 / SPEC-006 AC 90: a Back that is confirmed, and one that is not asked about, scroll nothing', async () => {
+    await setup();
+    const scrolls = scrolledTo(7158, { [EDITOR_AT - 1]: 0, [EDITOR_AT - 2]: 0 });
+    location().back();
+    await tick();
+    await answer('Discard changes');
+    expect([TestBed.inject(Router).url, y, scrolls]).toEqual([DECK, 0, []]);
+    y = 500;
+    location().back();
+    await tick();
+    expect([TestBed.inject(Router).url, y, scrolls]).toEqual(['/decks', 0, []]);
+  });
+
+  it('DECK-120 / SPEC-006 AC 90: two quick Backs, then "Keep editing": the page is where it was before the first', async () => {
+    await setup();
+    const scrolls = scrolledTo(7158, { [EDITOR_AT - 1]: 0, [EDITOR_AT - 2]: 0 });
+    location().back();
+    await tick();
+    expect(y).toBe(0);
+    location().back();
+    await tick(12);
+    expect(index()).toBe(EDITOR_AT - 2);
+    [...document.querySelectorAll<HTMLElement>('app-confirm-dialog .cancel')].at(-1)!.click();
+    await tick(12);
+    expect([index(), questions()]).toEqual([EDITOR_AT, 0]);
+    expect([y, scrolls]).toEqual([7158, [7158]]);
   });
 
   it('without the Navigation API it does nothing', () => {

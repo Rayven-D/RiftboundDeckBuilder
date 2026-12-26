@@ -63,19 +63,29 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
   let sync: FakeSync;
   let notices: string[];
   let tradesRemote: FakeTradesRemote;
+  let catalog: CollectionCatalogView;
+  let sourceChanged: Subject<void>;
+  let catalogLoads: number;
 
   async function render(opts: { username?: string | null; tab?: FriendsTab } = {}) {
     remote = new FakeFriendsRemote();
     tradesRemote = new FakeTradesRemote();
     sync = withTrades(fakeSync(remote, { username: opts.username }), tradesRemote); // H-834: the Trades tab lists trades
     notices = [];
+    catalog = CATALOG;
+    sourceChanged = new Subject<void>();
+    catalogLoads = 0;
+    const loadCatalog: CardData['loadCatalog'] = async () => {
+      catalogLoads++;
+      return { status: 'ok', catalog };
+    };
     TestBed.configureTestingModule({
       imports: [FriendsPage],
       providers: [
         provideRouter([]),
         ...provideFakeFriends(sync),
         provideTestStores(createBrowserStores(new MemoryBackend(), { now: () => 0, changed: () => undefined, readOnly: () => false })),
-        { provide: CardData, useValue: { loadCatalog: async () => ({ status: 'ok', catalog: CATALOG }), sourceChanged: new Subject<void>() } satisfies Partial<CardData> },
+        { provide: CardData, useValue: { loadCatalog, sourceChanged } satisfies Partial<CardData> },
       ],
     });
     vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
@@ -428,6 +438,25 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
       expect(li.querySelector('.letter')).toBeNull();
     });
 
+    it('FRND-076 (b), CARD-092 the stand-in list arrives after the tiles: their pictures follow; with no friends to show nothing is read', async () => {
+      const { fixture, el } = await render();
+      sourceChanged.next();
+      await update(fixture);
+      expect(catalogLoads).toBe(0);
+      const { l1 } = CATALOG.cards;
+      catalog = { ...CATALOG, cards: { l1 } }; // the second Legend is not known yet
+      remote.viewReply = () => ({ ok: true, view: viewOf('uB', { decks: [deckOf('L1'), deckOf('L2')] }) });
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }]);
+      await update(fixture);
+      FakeObserver.show(tile(el, 'uB'));
+      await update(fixture);
+      expect(images(tile(el, 'uB'))).toHaveLength(1);
+      catalog = CATALOG;
+      sourceChanged.next();
+      await update(fixture);
+      expect(images(tile(el, 'uB')).map((i) => i.getAttribute('src'))).toEqual(LEGENDS.map((l) => l.printings[0].art.thumbnailUrl));
+    });
+
     it('FRND-075 (c), FRND-076 (c) / AC 40, AC 41 nothing shared: "Nothing shared yet." and the initial', async () => {
       const { fixture, el } = await render();
       remote.viewReply = (uid) => ({ ok: true, view: viewOf(uid) });
@@ -457,6 +486,25 @@ describe('Friends page (SPEC-018 FRND-004, FRND-005, H-832)', () => {
       expect(counts(li)).toEqual([]);
       expect(el.querySelector('[role="alert"], app-banner')).toBeNull();
       expect(notices).toEqual([]);
+    });
+
+    it('FRND-069 / FRND-077 the friend accepts my trade while their tile is on screen: the tile loads their cards once more and is not left empty', async () => {
+      const { fixture, el } = await render();
+      let copies = 306;
+      remote.viewReply = (uid) => ({ ok: true, view: viewOf(uid, { collection: { l1: { x: copies } } }) });
+      remote.emitFriends([{ uid: 'uB', username: 'Bo' }, { uid: 'uC', username: 'Cy' }]);
+      tradesRemote.emitOpen([tradeRow({ id: 't1' })]);
+      await update(fixture);
+      FakeObserver.show(tile(el, 'uB'));
+      await update(fixture);
+      expect(counts(tile(el, 'uB'))).toContain('306 copies');
+      copies = 304;
+      tradesRemote.stored.set('t1', tradeRow({ id: 't1', status: 'accepted', awaiting: null, closedAt: 3_000 }));
+      tradesRemote.emitOpen([]);
+      await update(fixture);
+      await update(fixture);
+      expect(counts(tile(el, 'uB'))).toContain('304 copies');
+      expect(calls()).toEqual(['uB', 'uB']); // Cy's tile is not on screen
     });
 
     it('FRND-075 (f) offline the tiles still open; only Remove friend waits', async () => {

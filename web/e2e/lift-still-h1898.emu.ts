@@ -6,6 +6,7 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
+import { pressPauseOver } from './fixtures';
 import { expectStill } from './lift-still';
 
 const PROJECT = environment.firebase.projectId;
@@ -118,6 +119,7 @@ test('H-1898: a friend tile and a trade tile stay still under a pointer on their
   await expect(picker).toBeHidden();
   await b.getByRole('checkbox', { name: `${A.name} sends nothing` }).check();
   await b.getByRole('button', { name: 'Review trade' }).click();
+  await pressPauseOver(b);
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(b.getByRole('dialog')).toBeHidden();
   await spa(b, '/friends/trades');

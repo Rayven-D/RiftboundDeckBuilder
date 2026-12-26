@@ -5,7 +5,7 @@
  * Normal and Foil in the document), Jinx `OGN-030a/298` (alt-art, Foil only). Prices are invented.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { COLLECTION_KEY, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { holdExtraCopy, installFakeCamera, installHeldReader, NEVER, SAME_CARD, setExtraCopy, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
@@ -219,6 +219,7 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await expect(wRows.nth(1)).toHaveAttribute('aria-label', `Wielder of Water, ${W}, 1 copy, foil`);
     await expect(wRows.nth(1).locator('.foil-chip')).toHaveText('FOIL');
     await page.screenshot({ path: test.info().outputPath(`review-foil-${label}.png`) });
+    await pressPauseOver(page);
     await review.getByRole('button', { name: 'Add cards' }).click();
     await expect(review).toBeHidden({ timeout: 20_000 });
     await expect(page.locator('mat-snack-bar-container').last()).toContainText('Added 4 copies of 3 cards.');

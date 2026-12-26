@@ -27,6 +27,7 @@ import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { ADD_LIST_TEXT } from './add-list';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import {
   CommitMode,
   ImportCommitter,
@@ -36,6 +37,7 @@ import {
   pickAllPreselected,
 } from './collection-commit';
 import type { CardKey } from '../storage/records';
+import { ZONE_LABEL } from '../deck-detail/detail-view';
 import {
   type DeckImportCommitter,
   type DeckReviewState,
@@ -213,6 +215,7 @@ export function hasFiles(event: DragEvent): boolean {
     NgTemplateOutlet,
     Icon,
     DeckReview,
+    OnePress,
   ],
   template: `
     <h2 mat-dialog-title>{{ copy.title }}</h2>
@@ -268,7 +271,7 @@ export function hasFiles(event: DragEvent): boolean {
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end" class="fill-actions">
-        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">
           {{ fillWords.back }}
         </button>
         <button matButton type="button" mat-dialog-close [disabled]="busy()" disabledInteractive>{{ fillWords.cancel }}</button>
@@ -422,6 +425,7 @@ export function hasFiles(event: DragEvent): boolean {
             class="commit"
             [disabled]="busy()"
             disabledInteractive
+            appOnePress
             (click)="commit(r)"
           >
             {{ busy() ? words.saving : mode() === 'add' ? words.addAction : words.replaceAction }}
@@ -559,7 +563,7 @@ export function hasFiles(event: DragEvent): boolean {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" (click)="cancel()">Cancel</button>
-      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
+      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive appOnePress (click)="submit()">
         {{ copy.action }}
       </button>
     </mat-dialog-actions>
@@ -701,7 +705,8 @@ export class ImportDialog {
   protected readonly sections = computed(() => {
     const counts = new Map<string, number>();
     for (const e of this.result().entries) {
-      const label = e.section ? SECTION_LABELS[e.section] : 'No section';
+      // "Runes", as the review's counts say; "Rune Pool" is only the label a list is read by.
+      const label = e.section === 'runes' ? ZONE_LABEL.runes : e.section ? SECTION_LABELS[e.section] : 'No section';
       counts.set(label, (counts.get(label) ?? 0) + e.quantity);
     }
     return [...counts].map(([label, count]) => ({ label, count }));

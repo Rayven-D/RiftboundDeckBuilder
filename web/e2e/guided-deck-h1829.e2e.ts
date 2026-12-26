@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { REFUSED, watchErrors } from './console-errors';
-import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
+import { blockFirebase, dismissNotice, pressInPlace, pressPauseOver, seedStorage } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { expectFollows, placeOf, touchHold } from './notice-swipe';
 
@@ -61,10 +61,10 @@ const noSidewaysScroll = async (page: Page) =>
     }),
   ).toEqual([]);
 
-async function open(page: Page, size: { width: number; height: number }): Promise<void> {
+async function open(page: Page, size: { width: number; height: number }, units?: number): Promise<void> {
   await blockFirebase(page.context());
   await page.setViewportSize(size);
-  await seedStorage(page, await buildRealSeed());
+  await seedStorage(page, await buildRealSeed({ units }));
   // A reload with an unsaved deck asks first (beforeunload).
   page.on('dialog', (d) => void d.accept());
   await page.goto('/decks/new');
@@ -151,6 +151,7 @@ for (const size of SIZES) {
     await expect(corner(page, key).locator('app-count-badge')).toContainText('×3');
     await expect(corner(page, key).locator('small')).toHaveText('Max');
     await expect(corner(page, key).locator('small')).toBeVisible();
+    await still(page); // the tag bumps on every copy while the panel is open (COLL-125 (e)), so it is measured at rest
     expect(await cutTags(page)).toEqual([]);
     await expect(page.locator('#guide-panel .plus')).toHaveText('Max'); // it opened by itself on the first copy
     await shot(page, `guide-panel-${size.label}`);
@@ -273,6 +274,7 @@ test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: 
   await showAll(page);
   await corner(page, LEGEND).click();
   const dialog = page.locator('mat-dialog-container');
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add to Legend' }).click();
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   await expect(dialog).toHaveCount(0);
@@ -502,6 +504,146 @@ test('DECK-171 AC 87: Deck options opens again after Escape, with the entries fo
   await expect(options).toBeFocused();
 });
 
+for (const size of SIZES)
+  test(`DECK-171 DECK-120 (${size.label}) / H-2112: after "Discard changes?" from Start over or Discard is taken back, focus is on Deck options again, with mouse and keyboard`, async ({ page }) => {
+    await open(page, size);
+    await chooseLegend(page);
+    const options = page.getByRole('button', { name: 'Deck options' });
+    const question = page.getByRole('alertdialog', { name: 'Discard changes?' });
+    for (const entry of ['Start over', 'Discard'])
+      for (const way of ['mouse', 'keyboard'])
+        // Back on Discard's question is a step or a new question: the next test.
+        for (const back of entry === 'Discard' ? ['Escape', 'Keep editing'] : ['Escape', 'Keep editing', 'Back']) {
+          if (way === 'mouse') await deckOption(page, entry);
+          else {
+            await options.focus();
+            await page.keyboard.press('Enter');
+            const item = page.getByRole('menuitem', { name: entry, exact: true });
+            await expect(page.getByRole('menuitem').first()).toBeFocused();
+            await page.keyboard.press('End');
+            if (entry === 'Start over') await page.keyboard.press('ArrowUp');
+            await expect(item).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(question).toBeVisible();
+          await still(page);
+          await pressPauseOver(page);
+          if (back === 'Escape') await page.keyboard.press('Escape');
+          else if (back === 'Back') await page.goBack();
+          else if (way === 'mouse') await question.getByRole('button', { name: back }).click();
+          else {
+            await expect(question.getByRole('button', { name: back })).toBeFocused();
+            await page.keyboard.press('Enter');
+          }
+          await expect(question).toHaveCount(0);
+          await still(page);
+          await expect(options, `${entry}, ${way}, ${back}`).toBeFocused();
+          await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
+        }
+    // Taken up, it goes to the first step's heading as before.
+    await deckOption(page, 'Start over');
+    await pressPauseOver(page);
+    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(heading(page)).toContainText('Choose a Legend');
+    await expect(heading(page)).toBeFocused();
+  });
+
+test('DECK-171 DECK-120 (1440) / H-2112: browser Back on the question of Discard asks again, and after Escape focus is on Deck options', async ({ page }) => {
+  await open(page, SIZES[1]);
+  await page.goto('/decks');
+  await page.locator('.head button.add-deck').click();
+  await page.getByRole('menuitem', { name: 'New deck' }).click();
+  await expect(heading(page)).toContainText('Legend');
+  await chooseLegend(page);
+  await still(page);
+  await deckOption(page, 'Discard');
+  const question = page.getByRole('alertdialog', { name: 'Discard changes?' });
+  await expect(question).toBeVisible();
+  await still(page);
+  await page.goBack();
+  await page.waitForTimeout(500); // the first question goes, the one of Back comes
+  await expect(question).toHaveCount(1);
+  await still(page);
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Deck options' })).toBeFocused();
+  await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const size of SIZES)
+  test(`DECK-171 (c) (${size.label}) / H-2116: Rename deck moves nothing, with and without "Unsaved", whose words the field's focus ring doesn't touch`, async ({ page }) => {
+    await open(page, size);
+    /** The name line's height, and where what follows it starts. */
+    const places = () =>
+      page.evaluate(() => {
+        const top = (s: string) => Math.round(document.querySelector(s)!.getBoundingClientRect().top + scrollY);
+        return [Math.round(document.querySelector('.name-line')!.getBoundingClientRect().height), top('nav.chain'), top('[data-result]'), document.querySelector('aside.deck-panel') ? top('aside.deck-panel') : null];
+      });
+    for (const unsaved of [false, true]) {
+      if (unsaved) await chooseLegend(page);
+      await expect(page.locator('.name-line .unsaved')).toHaveCount(unsaved ? 1 : 0);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await still(page);
+      const before = await places();
+      await deckOption(page, 'Rename deck');
+      const field = page.locator('#deck-name-field');
+      await expect(field).toBeFocused();
+      await still(page);
+      expect(await places(), `Unsaved: ${unsaved}`).toEqual(before);
+      if (unsaved) {
+        await expect(page.locator('.name-line .unsaved')).toBeVisible();
+        const gap = await field.evaluate((f) => {
+          const s = getComputedStyle(f);
+          const ring = s.outlineStyle === 'none' ? 0 : Number.parseFloat(s.outlineWidth) + Number.parseFloat(s.outlineOffset);
+          const [a, b] = [f, document.querySelector('.name-line .unsaved')!].map((e) => e.getBoundingClientRect());
+          return { ring, clear: Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom) - ring };
+        });
+        expect(gap.ring).toBeGreaterThan(0);
+        expect(gap.clear).toBeGreaterThanOrEqual(2);
+        expect((await field.boundingBox())!.width).toBeGreaterThan(100);
+        await shot(page, `guide-rename-${size.label}`);
+      }
+      await page.keyboard.press('Escape');
+      await expect(field).toHaveCount(0);
+    }
+  });
+
+for (const size of SIZES)
+  test(`DECK-169 (a) (${size.label}) / H-2114: the panel's point stays under its card when My cards or Show all cards moves the card to another column`, async ({ page }) => {
+    await open(page, size, 80); // enough own cards that some stand elsewhere among all cards
+    await chooseLegend(page);
+    await go(page, 'main');
+    /** The left edge of each listed card, by key. */
+    const columns = () => page.locator('[data-result]').evaluateAll((all) => Object.fromEntries(all.map((e) => [e.getAttribute('data-result')!, Math.round(e.getBoundingClientRect().left)])));
+    await expect(mine(page)).toHaveAttribute('aria-pressed', 'true');
+    await still(page);
+    const own = await columns();
+    await showAll(page);
+    await still(page);
+    const all = await columns();
+    const moves = Object.keys(own).find((k) => k in all && Math.abs(all[k] - own[k]) > 20)!;
+    expect(moves, 'a card in both lists, in another column').toBeTruthy();
+    await art(page, moves).click();
+    await expect(page.locator('#guide-panel')).toBeVisible();
+    /** From the point's middle to the card's. */
+    const off = () =>
+      page.evaluate((k) => {
+        const panel = document.querySelector('#guide-panel')!;
+        const card = document.querySelector(`[data-result="${k}"]`)!.getBoundingClientRect();
+        const point = panel.getBoundingClientRect().left + panel.clientLeft + Number.parseFloat(getComputedStyle(panel, '::before').left) + 6;
+        return Math.abs(point - (card.left + card.width / 2));
+      }, moves);
+    const left = async () => (await art(page, moves).boundingBox())!.x;
+    await expect.poll(off, { message: 'opened' }).toBeLessThanOrEqual(2);
+    for (const what of ['My cards', 'all cards']) {
+      const before = await left();
+      await mine(page).click();
+      await expect.poll(async () => Math.abs((await left()) - before), { message: `${what}: the card changed column` }).toBeGreaterThan(20);
+      await expect(page.locator('#guide-panel')).toBeVisible();
+      await expect.poll(off, { message: what }).toBeLessThanOrEqual(2);
+    }
+  });
+
 test('SEARCH-074 (f), (g) AC 28 (390, 1440): search and Filter and sort', async ({ page }) => {
   for (const size of SIZES) {
     await (size.width === 390 ? open(page, size) : page.setViewportSize(size));
@@ -661,6 +803,7 @@ for (const width of [320, 390])
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(PLACE);
     for (const close of ['button', 'Escape', 'Back', 'outside']) {
       expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(PLACE);
+      await pressPauseOver(page);
       await pressInPlace(page, page.locator('.open-deck'));
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);

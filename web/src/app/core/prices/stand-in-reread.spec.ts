@@ -76,6 +76,22 @@ describe('SPEC-021 PRICE-145: the early re-read (H-1764)', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('SYNC-091: signing out drops the ids tried, held and stored, also while a read still runs; the list stays', async () => {
+    let answer!: (doc: unknown) => void;
+    read.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    const d = load({ readAt: now - 6 * MIN, doc: DOC });
+    TestBed.tick();
+    d.reread([X]);
+    expect(map.get(STAND_IN_CACHE_KEY)).toContain(X);
+    signedIn.set(false);
+    TestBed.tick();
+    expect(map.get(STAND_IN_CACHE_KEY)).not.toContain(X);
+    answer(DOC);
+    await d.settled();
+    expect(JSON.parse(map.get(STAND_IN_CACHE_KEY)!)).toEqual({ readAt: now, doc: DOC });
+    expect(d.doc()).not.toBeNull();
+  });
+
   it('PRICE-145 / AC 44: two unresolved ids at once cause one read', async () => {
     const d = load({ readAt: now - 6 * MIN, doc: DOC });
     d.reread([X, 'SFD-R78']);

@@ -2,8 +2,8 @@ import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed,
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationStart, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { FriendsService } from '../../core/friends/friends.service';
 import { SyncService } from '../../core/sync/sync.service';
@@ -15,9 +15,11 @@ import { Banner } from '../../shared/banner';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { type ListItems, keepListScroll, restoreListScroll } from '../../shared/list-scroll';
 import { MetaChip } from '../../shared/meta-chip';
+import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
-import { headingAfterBanner } from '../../shared/trades/focus-heading';
+import { focusLost, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   closedStatus,
@@ -32,6 +34,9 @@ import { TradeCards } from './trade-cards';
 
 /** TRADE-111a (c): at most this many card pictures on each side of a tile. */
 const MAX_PICTURES = 3;
+
+/** H-2145: the tiles, for the place in the list. */
+const TILES: ListItems = { selector: 'app-trades-list li.tile', key: (el) => el.querySelector('a.open')?.getAttribute('href') ?? null };
 
 /** One side of a tile: "You give 5" with its pictures. */
 interface TradeListSide {
@@ -73,7 +78,7 @@ interface TradeListRow {
  */
 @Component({
   selector: 'app-trades-list',
-  imports: [Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, RouterLink],
+  imports: [Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, OnePress, RouterLink],
   providers: [TradeCards],
   templateUrl: './trades-list.html',
   styleUrls: ['../friends/friends-page.scss', './trades-list.scss'],
@@ -99,6 +104,10 @@ export class TradesList {
   protected readonly historyLoaded = signal<boolean | undefined>(undefined);
   protected readonly hasOlder = signal(false);
   protected readonly loadingOlder = signal(false);
+  /** Counts the reads of the newest page: an answer from before the last one no longer belongs to the list. */
+  private historySeq = 0;
+  /** The last read of the newest page. */
+  private newest: Promise<void> = Promise.resolve();
   protected readonly busy = signal<string | null>(null);
   protected readonly rowError = signal<{ id: string; text: string } | null>(null);
 
@@ -162,15 +171,28 @@ export class TradesList {
     inject(DestroyRef).onDestroy(this.friends.watchList());
     const tick = setInterval(() => this.now.set(Date.now()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
+    // H-2145: Back to the tab shows the loaded History at once, where it was; as many pages are then read again.
+    const place = keepListScroll('/friends/trades', () => this.groups().length > 0, TILES);
+    let kept = place ? this.trades.keptHistory : [];
+    this.trades.keptHistory = [];
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        if (e instanceof NavigationStart) this.trades.keptHistory = this.historyRows();
+      });
+    if (place) afterNextRender(() => void restoreListScroll(place, TILES));
     // History is read once the account is known (a cold load restores the session first), and again for another account.
     effect(() => {
       const me = this.trades.me();
       untracked(() => {
-        this.historyRows.set([]);
+        this.historyRows.set(kept);
         this.cursor = null;
         this.hasOlder.set(false);
-        this.historyLoaded.set(undefined);
-        if (me) void this.loadHistory(true);
+        this.historyLoaded.set(kept.length ? true : undefined);
+        this.historySeq++;
+        this.loadingOlder.set(false);
+        if (me) this.loadHistory(Math.ceil(kept.length / 20) * 20 || undefined);
+        kept = [];
       });
     });
     // H-1882: a History read that failed while offline runs again once the device is back online.
@@ -180,7 +202,7 @@ export class TradesList {
       untracked(() => {
         if (online && wasOffline && this.trades.me() && this.historyLoaded() === false) {
           this.historyLoaded.set(undefined);
-          void this.loadHistory(true);
+          this.loadHistory();
         }
         wasOffline = !online;
       });
@@ -241,20 +263,49 @@ export class TradesList {
     return { label, pictures, more, spoken: words.length ? `: ${words.join(', ')}` : '' };
   }
 
-  /** TRADE-111: History, 20 at a time (Show older trades for the next 20). */
-  protected async loadHistory(first = false): Promise<void> {
-    if (!first && (this.loadingOlder() || !this.cursor)) return;
-    this.loadingOlder.set(!first);
-    const page = await this.trades.history(first ? null : this.cursor);
+  /** TRADE-111: History from its newest 20. An answer still on its way, also for Show older trades, no longer counts. */
+  private loadHistory(limit?: number): void {
+    this.newest = this.readNewest(limit);
+  }
+
+  private async readNewest(limit?: number): Promise<void> {
+    const seq = ++this.historySeq;
     this.loadingOlder.set(false);
+    const page = await this.trades.history(null, limit);
+    if (seq !== this.historySeq) return;
     if (!page) {
-      if (first) this.historyLoaded.set(false);
+      this.historyLoaded.set(false);
       return;
     }
     this.cursor = page.cursor;
     this.hasOlder.set(page.cursor !== null);
-    this.historyRows.update((rows) => (first ? page.rows : [...rows, ...page.rows]));
+    this.historyRows.set(page.rows);
     this.historyLoaded.set(true);
+  }
+
+  /** TRADE-111: Show older trades, the next 20. While the newest page is read again it waits, to go on from that page's end. */
+  protected async loadOlder(): Promise<void> {
+    if (this.loadingOlder() || !this.cursor) return;
+    this.loadingOlder.set(true);
+    const seq = this.historySeq;
+    await this.newest;
+    if (seq !== this.historySeq) return; // the button is free again
+    const page = this.cursor && (await this.trades.history(this.cursor));
+    if (seq !== this.historySeq) return;
+    this.loadingOlder.set(false);
+    if (!page) return;
+    this.cursor = page.cursor;
+    this.hasOlder.set(page.cursor !== null);
+    this.historyRows.update((rows) => [...rows, ...page.rows]);
+    if (!page.cursor) afterNextRender(() => this.focusAdded(page.rows), { injector: this.injector });
+  }
+
+  /** H-2146 (WCAG 2.4.3): Show older trades left with the last page; focus goes to the first trade it added, else to the heading. */
+  private focusAdded(added: readonly TradeRow[]): void {
+    if (!focusLost()) return;
+    const root = this.host.nativeElement;
+    const links = added.map((t) => root.querySelector<HTMLElement>(`[id="trade-${t.id}-name"] a`));
+    (links.find((a) => a) ?? root.querySelector<HTMLElement>('#trades-history-heading'))?.focus();
   }
 
   /** TRADE-111: Cancel trade on a "Waiting for friends" tile, with TRADE-018's confirm. */
@@ -276,7 +327,7 @@ export class TradesList {
     if (res.ok) {
       this.cancelledId.set(r.id);
       this.snackBar.open(TRADE_TEXT.cancelled, 'OK', noticeOptions('success'));
-      void this.loadHistory(true);
+      this.loadHistory();
     } else {
       this.rowError.set({ id: r.id, text: tradeErrorText(res, { friend: r.name }) });
     }
@@ -285,6 +336,6 @@ export class TradesList {
   /** Try again: the banner stays until the answer is there (FRND-074 (c)). */
   protected retry(): void {
     if (this.trades.loadFailed()) this.trades.retry();
-    if (this.historyLoaded() === false) void this.loadHistory(true);
+    if (this.historyLoaded() === false) this.loadHistory();
   }
 }

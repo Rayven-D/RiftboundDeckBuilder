@@ -45,6 +45,12 @@ export class FriendTileLoads {
     this.next();
   }
 
+  /** FRND-069: this friend's view was dropped after a trade: a tile near the screen loads it once more. */
+  again(uid: string): void {
+    this.tried.delete(uid);
+    this.next();
+  }
+
   private next(): void {
     for (const { uid } of this.friends.friends()) {
       if (this.running >= MAX_TILE_CALLS) return;

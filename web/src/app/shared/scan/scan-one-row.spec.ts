@@ -239,7 +239,7 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
 
 describe('SPEC-020 SCAN-186 (b) the list and the strip (H-1853)', () => {
   /** `ScanScreen.onCorrected` on a list whose newest row is the plain print's. */
-  const correct = (list: ScanList, marks = { foil: false, promo: false }, fullLock: string | null = null) => {
+  const correct = (list: ScanList, marks = { foil: false, promo: false }, full = false) => {
     const key = `${PLAIN}${marks.foil ? '~f' : ''}`;
     const self = {
       now: list,
@@ -247,7 +247,7 @@ describe('SPEC-020 SCAN-186 (b) the list and the strip (H-1853)', () => {
       order: { value: [key] as readonly string[], update(f: (o: readonly string[]) => readonly string[]) { this.value = f(this.value); } },
       strip: () => ({ p: printing(PLAIN), key, ...marks }),
       marksOn: () => marks,
-      fullLock,
+      asked: { row: full ? null : key },
       evidence: {},
       last: { set: vi.fn() },
       counting: Object.assign(() => ({ key: 1, id: key }), { set: vi.fn() }),
@@ -272,7 +272,7 @@ describe('SPEC-020 SCAN-186 (b) the list and the strip (H-1853)', () => {
 
   it('SCAN-186 (b) its foil mark goes with it; a plain row at 99, to which the read added nothing, loses nothing', () => {
     expect(correct([row(PLAIN, 1, { foil: true })], { foil: true, promo: false }).now).toEqual([row(ALT, 1, { foil: true })]);
-    expect(correct([row(PLAIN, 99)], undefined, printing(PLAIN).printingId).now).toEqual([row(ALT, 1), row(PLAIN, 99)]);
+    expect(correct([row(PLAIN, 99)], undefined, true).now).toEqual([row(ALT, 1), row(PLAIN, 99)]);
   });
 });
 

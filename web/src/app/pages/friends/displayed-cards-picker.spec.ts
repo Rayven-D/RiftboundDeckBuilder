@@ -21,7 +21,9 @@ import { AppDialog } from '../../shared/app-dialog';
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { FakeObserver, fakeFocusVisible } from '../../shared/endless-list/testing/fake-near-end';
 import type { ProfileCard } from '../../shared/friends/profile-cards';
+import { emptyFilters } from '../../shared/search/card-search';
 import { catalogOf, fixtureCard, ownAll, type FixtureCard } from '../../shared/search/search-fixtures';
+import { pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 import { RemoteError } from '../../shared/sync/sync-types';
 import { FriendsGate } from './friends-gate';
 
@@ -266,6 +268,27 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(tiles()).toHaveLength(70);
     expect(document.activeElement).toBe(tiles()[60]);
     expect(stops()).toEqual([tiles()[60]]);
+  });
+
+  it('FRND-079, SEARCH-083 (c) / AC 38 a sync that puts a card before the focused last tile keeps that tile listed, focused and the only Tab stop (H-2104)', async () => {
+    const many = Array.from({ length: 70 }, (_, i) => fixtureCard(`Card ${i + 1}`, {}, [{ set: 'OGN', number: String(101 + i) }]));
+    const owned = (cards: FixtureCard[]) => ownAll(cards.map((card) => ({ card, copies: [1] })));
+    catalog = catalogOf(many);
+    await open({ owned: owned(many.slice(1)) });
+    const tiles = () => all('app-collection-tile button.tile');
+    const stops = () => tiles().filter((t) => t.tabIndex === 0);
+    expect(tiles()).toHaveLength(60);
+    const last = tiles()[59];
+    last.focus();
+    await flush();
+    expect(stops()).toEqual([last]);
+
+    await stores.raw.collection.save(owned(many));
+    TestBed.inject(AppStores).written.next();
+    await until(() => tileNames()[0] === 'Select Card 1, OGN-101');
+    expect(tiles()).toContain(last);
+    expect(document.activeElement).toBe(last);
+    expect(stops()).toEqual([last]);
   });
 
   it('FRND-080 (a), (c), FRND-081 (b), FRND-083 / AC 44 Gust, then Ion Arc: places 1 and 2; Save writes both in order, closes and says "Cards saved."', async () => {
@@ -618,6 +641,21 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(q('input[type="search"], .save, .cancel, .places')).toBeNull();
     await press(q('.close-text')!);
     await until(() => !picker());
+  });
+
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    await open();
+    const bar = searchBarIn(picker()!);
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await flush();
+    const clear = picker()!.querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(picker()!, 'Clear all');
+    await flush();
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(picker()!.querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
   });
 
   it('FRND-082 (g) / AC 46 the collection still loading: tile placeholders', async () => {

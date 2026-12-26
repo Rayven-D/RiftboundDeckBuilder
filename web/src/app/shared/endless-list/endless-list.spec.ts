@@ -37,9 +37,11 @@ class Host {
   readonly cards = signal(items(150));
   readonly text = signal('');
   readonly mine = signal({ on: true });
+  readonly atLeast = signal(0);
   readonly list = new EndlessList(
     () => this.cards(),
     () => [this.text(), this.mine().on],
+    () => this.atLeast(),
   );
 }
 
@@ -162,6 +164,48 @@ describe('SEARCH-083 the endless list (H-2060)', () => {
     near();
     host.mine.set({ on: false });
     TestBed.tick();
+    expect(count()).toBe(60);
+  });
+
+  /** The host's Tab stop is now card `n`: a sync put cards before it, or it moved. */
+  const tabStop = (n: number) => {
+    host.atLeast.set(n);
+    TestBed.tick();
+  };
+
+  it('SEARCH-083 (b) / AC 37 (H-2104): after a sync raised what is shown to 130, the next batch is a full 60 and the list goes on loading', () => {
+    render(300);
+    tabStop(130);
+    expect(count()).toBe(130);
+    near();
+    expect(count()).toBe(190);
+    near();
+    expect(count()).toBe(250);
+  });
+
+  it('SEARCH-083 (e) / AC 39 (H-2104): after a sync raised what is shown to 130, the first Enter on the button adds 60 and focuses the first new card', () => {
+    render(300);
+    tabStop(130);
+    focus(more()!);
+    press(0);
+    expect(count()).toBe(190);
+    expect(document.activeElement).toBe(card(130));
+  });
+
+  it('SEARCH-083 (c) / AC 38 (H-2104): for the same query the list only grows, also when the Tab stop moves up; a new query starts again at 60', () => {
+    render(300);
+    tabStop(130);
+    tabStop(1);
+    expect(count()).toBe(130);
+    near();
+    tabStop(140);
+    tabStop(2);
+    expect(count()).toBe(190);
+    tabStop(200);
+    host.text.set('a'); // the old Tab stop is still there for a moment
+    TestBed.tick();
+    expect(count()).toBe(60);
+    tabStop(1);
     expect(count()).toBe(60);
   });
 

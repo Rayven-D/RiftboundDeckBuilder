@@ -154,7 +154,8 @@ const underNext = (page: Page, selectors: string[]) =>
     });
   }, selectors);
 
-const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** How far the page is wider than its own box. Not `clientWidth`: that counts the room kept for the scrollbar (see `fit`). */
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.getBoundingClientRect().width);
 const box = async (l: Locator) => (await l.boundingBox())!;
 const wheel = async (page: Page, y: number) => {
   await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
@@ -367,6 +368,67 @@ for (const size of SIZES)
     await check(last, 'the last card');
   });
 
+test('DECK-169 (c) DECK-173 (e) (390) / H-2115: in a window 450 px high Next folds beside an open panel and covers none of its buttons; at 844 px it keeps its words', async ({ page }) => {
+  await open(page, PHONE);
+  await chooseLegend(page);
+  await go(page, 'main');
+  await allCards(page);
+  const panel = page.locator('#guide-panel');
+  const item = page.locator(`[data-result="${await items(page).nth(4).getAttribute('data-result')}"]`);
+  await art(item).click();
+  await expect(panel).toBeVisible();
+  await wheel(page, -5000); // the top, where only an open panel could fold it
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+  expect(await panel.evaluate((e) => getComputedStyle(e).paddingRight)).toBe('4px');
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 450 });
+  await wheel(page, -5000);
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+  await corner(item).click();
+  await expect(panel).toBeVisible();
+  await still(page);
+  await expect(next(page)).toHaveClass(/collapsed/);
+  await expect(next(page)).toHaveAccessibleName(WORDS.main);
+  expect((await box(next(page))).width).toBe(56);
+  await shot(page, 'next-panel-390x450');
+  await expect(corner(item)).toBeFocused();
+  const header = await box(page.locator('.site-header'));
+  expect((await box(corner(item))).y, 'the focused corner is below the header').toBeGreaterThanOrEqual(header.y + header.height);
+  // On screen as it opened, with nothing over it. The buttons are round, so the points lie on their middle lines: near a
+  // corner of the box they would be outside the button.
+  for (const name of ['.minus', '.plus'])
+    expect(
+      await panel.locator(name).evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        return [
+          [r.left + 2, y],
+          [r.right - 2, y],
+          [x, r.top + 2],
+          [x, r.bottom - 2],
+        ].map(([px, py]) => b.contains(document.elementFromPoint(px, py)));
+      }),
+      name,
+    ).toEqual([true, true, true, true]);
+  // Wherever the page stands, Next is beside them.
+  const n = await box(next(page));
+  for (const b of await panel.locator('button').all()) {
+    const r = await box(b);
+    expect(r.x + r.width).toBeLessThanOrEqual(n.x);
+  }
+  expect(await sideways(page)).toBe(0);
+  await pressInPlace(page, panel.locator('.plus'));
+  await expect(panel.locator('.qty')).toHaveText('2');
+  await wheel(page, -5000);
+  await expect(next(page)).toHaveClass(/collapsed/);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await wheel(page, -5000);
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+});
+
 test('DECK-173 (b), (e) AC 91 (390): a Legend low in the list brings Next with its words and no scroll; it folds on scrolling down, unfolds on scrolling up and when the step becomes complete, and is folded while the search field has focus', async ({ page }) => {
   await open(page, PHONE);
   await toEnd(page);
@@ -473,6 +535,37 @@ test('DECK-173 (e) AC 91 (390): when the browser itself scrolls to hold the card
       const block = document.createElement('div');
       block.style.height = '60px';
       document.querySelector('.main-col')!.before(block);
+    });
+    await expect.poll(y, { message: 'the browser scrolled along' }).toBeGreaterThan(before + 40);
+    await still(page);
+    await expect(next(page)).not.toHaveClass(/collapsed/);
+    await wheel(page, 100);
+    await expect(next(page)).toHaveClass(/collapsed/);
+  }
+});
+
+test('DECK-173 (e) AC 91 (390) / H-2078: when the browser does so before its own frame, because something asked for the layout, Next stays unfolded, before and after the step is complete; the user scrolling on folds it', async ({ page }) => {
+  await open(page, PHONE);
+  await chooseLegend(page);
+  await go(page, 'battlefields');
+  await allCards(page);
+  for (const complete of [false, true]) {
+    if (complete) {
+      await wheel(page, -5000);
+      for (let i = 0; i < 3; i++) await art(items(page).nth(i)).click();
+      await expect(tag(page, 'battlefields')).toHaveAttribute('aria-label', /complete$/);
+    }
+    await wheel(page, 700);
+    await wheel(page, -100);
+    await expect(next(page)).not.toHaveClass(/collapsed/);
+    const y = () => page.evaluate(() => scrollY);
+    const before = await y();
+    // Content that appears above what is on screen.
+    await page.evaluate(() => {
+      const block = document.createElement('div');
+      block.style.height = '60px';
+      document.querySelector('.main-col')!.before(block);
+      return document.documentElement.scrollHeight; // the layout runs now, so the scroll event comes before the ResizeObserver
     });
     await expect.poll(y, { message: 'the browser scrolled along' }).toBeGreaterThan(before + 40);
     await still(page);

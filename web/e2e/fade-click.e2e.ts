@@ -10,7 +10,7 @@
  * (capture phase): it must have reached <html> while the class was on, i.e. it really fell inside the fade.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -322,7 +322,8 @@ async function openDecks(page: Page, path = '/decks'): Promise<void> {
   await page.goto(path);
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotice(page);
+  // SYNC-162 (i): on phones the theme button, pressed next, lies under the notice's OK.
+  if ((await dismissNotice(page)) && page.viewportSize()!.width < 640) await pressPauseOver(page);
   await page.addStyleTag({ content: STRETCH });
 }
 

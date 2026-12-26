@@ -30,7 +30,9 @@ import { CardPrice } from '../prices/card-price';
 import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
+import { keepStepFocus } from '../card-sheet/step-focus';
 import { playEnter } from '../motion';
+import { OnePress } from '../second-press';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
 import { isTyping } from '../wishlist/wishlist-dialog';
@@ -139,7 +141,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection, CardPrice],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection, CardPrice, OnePress],
   template: `
     @if (detail(); as d) {
       <div
@@ -158,7 +160,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               class="head-step"
               aria-label="Previous card"
               [disabled]="!prev()"
-              (click)="step(-1)"
+              (click)="step(-1, $event)"
             >
               <app-icon name="chevron_left" />
             </button>
@@ -168,7 +170,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               class="head-step"
               aria-label="Next card"
               [disabled]="!next()"
-              (click)="step(1)"
+              (click)="step(1, $event)"
             >
               <app-icon name="chevron_right" />
             </button>
@@ -446,10 +448,10 @@ export const CARD_DIALOG_KIND = 'collection-card';
         <!-- COLL-136 (d) (Brief H-698 S5): on phones Previous / Next live in a bar at the bottom of the sheet, last in
              tab order, as the deck sheet's (OWN-113 (a)); hidden from 40rem up, where the head buttons show. -->
         <div class="step-bar">
-          <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+          <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1, $event)">
             <span class="step-label"><app-icon name="chevron_left" />Previous</span>
           </button>
-          <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+          <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1, $event)">
             <span class="step-label">Next<app-icon name="chevron_right" /></span>
           </button>
         </div>
@@ -463,14 +465,11 @@ export const CARD_DIALOG_KIND = 'collection-card';
           <h3 id="card-friends-heading">Friends</h3>
           @if (cardHidden()) {
             <p class="muted">Hidden from friends.</p>
-            <button matButton="outlined" type="button" (click)="toggleHidden(false)">
-              <app-icon matButtonIcon name="visibility" />Show to friends
-            </button>
-          } @else {
-            <button matButton="outlined" type="button" (click)="toggleHidden(true)">
-              <app-icon matButtonIcon name="visibility_off" />Hide from friends
-            </button>
           }
+          <!-- H-2149: one button that changes its words, so the focus stays on it. -->
+          <button matButton="outlined" type="button" appOnePress (click)="toggleHidden(!cardHidden())">
+            <app-icon matButtonIcon [name]="cardHidden() ? 'visibility' : 'visibility_off'" />{{ cardHidden() ? 'Show to friends' : 'Hide from friends' }}
+          </button>
         </section>
       }
     </ng-template>
@@ -605,7 +604,12 @@ export class CardDialog {
     if (!this.sheet.swallowClick()) this.close();
   }
 
+  /**
+   * Close, Escape, backdrop, swipe and Back end here; a link in the dialog ends in `leave()`. Both save a typed number
+   * first; Escape has already dropped it.
+   */
   private report(): void {
+    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false });
   }
 
@@ -618,6 +622,9 @@ export class CardDialog {
     if (max <= 1) return this.remove(1);
     this.removeCount.set(1);
     this.removing.update((v) => !v);
+    if (!this.removing()) return;
+    // H-2134: it opens under the buttons, which may be the last thing in view.
+    afterNextRender(() => this.host.querySelector('.remove-panel')?.scrollIntoView?.({ block: 'nearest' }), { injector: this.injector });
   }
 
   protected remove(n: number): void {
@@ -642,7 +649,7 @@ export class CardDialog {
     this.setMark(mark, n);
   }
 
-  /** COLL-144 (e): typed numbers are committed before a press applies (a browser may not blur the box on a press). */
+  /** COLL-144 (e): typed numbers are committed before a press applies or the dialog closes (a browser may not blur the box). */
   private commitMarks(): void {
     for (const m of MARKS) this.commitMark(m);
   }
@@ -734,6 +741,7 @@ export class CardDialog {
 
   /** H-699: a deck link closes the dialog; its history entry stays so Back reopens it. */
   protected leave(): void {
+    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false, navigated: true });
   }
 
@@ -751,10 +759,11 @@ export class CardDialog {
   }
 
   /** Brief H-733 S6: the content enters from the side you moved to (12 px, --dur-med), the title fades; body to top. */
-  protected step(dir: -1 | 1): void {
+  protected step(dir: -1 | 1, press?: Event): void {
     this.commitMarks(); // to the tile still shown (H-1773)
     const id = dir === -1 ? this.prev() : this.next();
     if (!id) return;
+    keepStepFocus(press, this.injector);
     this.entryId.set(id);
     this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
     this.surface()?.scrollTo?.({ top: 0 });
@@ -771,6 +780,7 @@ export class CardDialog {
   protected onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
       e.preventDefault();
+      this.drafts.set({}); // COLL-139 (d): Escape discards
       this.close();
     } else if (this.data.stepping && (e.key === '[' || e.key === ']') && !isTyping(e.target)) {
       // COLL-136 (e): never while a text field of the dialog (the Tags field, COLL-128) has focus.

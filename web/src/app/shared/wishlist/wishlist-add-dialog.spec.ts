@@ -12,6 +12,7 @@ import { FURY, REAL, listDoc } from '../cards/testing/stand-in-fixtures';
 import { resetDialogHistory } from '../dialog-history';
 import { generateLargeSample } from '../collection/sample-data';
 import { WishlistAddDialog, type WishlistAddDialogData, wishAddStatus } from './wishlist-add-dialog';
+import { emptyFilters } from '../search/card-search';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
 
 @Component({ template: '' })
@@ -360,6 +361,21 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
   it('WISH-027: wishAddStatus strings', () => {
     expect(wishAddStatus('Ion Arc', 2)).toBe('Ion Arc: 2.');
     expect(wishAddStatus('Ion Arc', 0)).toBe('Ion Arc removed from your wishlist.');
+  });
+
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    await open(fakePage().data);
+    const bar = searchBarIn(container());
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await settle(200);
+    const clear = container().querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(container(), 'Clear all');
+    await settle(200);
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(container().querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
   });
 
   it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {

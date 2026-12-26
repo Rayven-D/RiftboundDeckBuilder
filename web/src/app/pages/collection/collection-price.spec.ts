@@ -24,6 +24,7 @@ import { provideTestStores } from '../../core/storage/testing/test-stores';
 import { SyncService } from '../../core/sync/sync.service';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { ION_CATALOG, JINX, MAIN_BINDER, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { noMatchState, pressNoMatch } from '../../shared/search/testing/no-match';
 import type { StoredCollection } from '../../shared/storage/records';
 
 const RUSH = 'lightning rush';
@@ -371,6 +372,37 @@ describe('CollectionPage price sorts (H-1733, COLL-141)', () => {
   });
 });
 
+describe('CollectionPage: a search that matches nothing in a place (SEARCH-052, COPY-017, H-2130)', () => {
+  it.each([
+    ['Card Inbox', 'none'],
+    ['a folder', MAIN_BINDER],
+    ['In decks', 'decks'],
+  ])('H-2130 SEARCH-052 (b): in %s only text reads "No cards match …" with Clear search, which brings the cards back; a filter as well keeps Clear all', async (_, place) => {
+    const h = await setup(`/collection?in=${place}&q=zzzz&rules=1`, { places: true });
+    expect(noMatchState(el(h))).toEqual({ heading: 'No cards match “zzzz”.', buttons: ['Clear search', 'Search Master collection'] });
+    pressNoMatch(el(h), 'Clear search');
+    await settle(h);
+    expect(order(h).length).toBeGreaterThan(0);
+    expect(el(h).querySelector('app-empty-state')).toBeNull();
+    expect(url()).toContain(`in=${place}`);
+    expect(url()).not.toContain('q=');
+
+    TestBed.resetTestingModule();
+    const filtered = await setup(`/collection?in=${place}&q=zzzz&priceMin=1`, { places: true });
+    const state = noMatchState(el(filtered));
+    expect(state.heading).toMatch(/^No cards in .+ match these filters\.$/);
+    expect(state.buttons).toEqual(['Clear all', 'Search Master collection']);
+  });
+
+  it('H-2130 SEARCH-052: Search Master collection beside Clear search looks for the same text in every place', async () => {
+    const h = await setup('/collection?in=none&q=lightning', { places: true, stored: { ...collection(), cards: { [RUSH]: { quantity: 1, byPrinting: { 'OGN-030': 1 } }, [TOKEN]: { quantity: 4, byPrinting: { 'UNL-T01': 4 } } } } });
+    expect(noMatchState(el(h)).heading).toBe('No cards match “lightning”.');
+    pressNoMatch(el(h), 'Search Master collection');
+    await settle(h);
+    expect(order(h)).toEqual([RUSH_T]);
+  });
+});
+
 describe('CollectionPage price filter (H-1733, COLL-142)', () => {
   it('COLL-142 SPEC-007 AC 99: the panel opens full, “Any price”, toggle off, all 5 tiles, with the note', async () => {
     const h = await setup('/collection');
@@ -381,6 +413,7 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(panel.textContent).toContain('Any price');
     expect(panel.textContent).toContain('Cards with no price info show until you set a range.');
+    expect(panel.querySelector<HTMLElement>('.note')!.style.visibility).toBe('');
     expect(panel.querySelector('[role="checkbox"]')!.getAttribute('aria-checked')).toBe('false');
     expect(order(h)).toEqual(SET_ORDER);
   });
@@ -394,7 +427,7 @@ describe('CollectionPage price filter (H-1733, COLL-142)', () => {
     expect(filterChips(h)).toEqual(['Remove filter: Price: $1.00 to $5.00']);
     expect(url()).toBe('/collection?priceMin=1&priceMax=5');
     expect(el(h).querySelector('app-collection-tile app-price-chip')).toBeNull();
-    expect(q('.price-panel').textContent).not.toContain('Cards with no price info show until');
+    expect(q('.price-panel .note').style.visibility).toBe('hidden'); // its space stays (H-2133)
     q('.price-panel [role="checkbox"]').click();
     await settle(h);
     expect(order(h)).toEqual([FOIL, ALT, TOKEN_T]);

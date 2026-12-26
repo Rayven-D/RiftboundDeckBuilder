@@ -98,7 +98,7 @@
                 <button mat-menu-item type="button" [disabled]="saving()" (click)="save()">Save</button>
               }
               @if (isNew()) {
-                <button mat-menu-item type="button" (click)="startOver()">{{ keptText.startOver }}</button>
+                <button mat-menu-item type="button" (click)="startOver('.deck-options')">{{ keptText.startOver }}</button>
               }
             }
             <button mat-menu-item type="button" [disabled]="saving()" (click)="discard()">Discard</button>

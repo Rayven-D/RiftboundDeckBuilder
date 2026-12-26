@@ -787,6 +787,25 @@ export function reverseMoves(moves: readonly CopyMove[]): CopyMove[] {
 }
 
 /**
+ * COPY-064: the moves that undo `moves` while every place still holds the number of copies `moves` left there. Each copy
+ * goes back with its mark kind as far as its place still has that kind; where foil or promo was set or cleared since, the
+ * rest goes back as the copies are marked now.
+ */
+export function reversePlaced(input: PlacesInput, moves: readonly CopyMove[]): CopyMove[] {
+  const L = new Ledger(input.collection, input.folders, input.decks);
+  const out: CopyMove[] = [];
+  const rest: CopyMove[] = [];
+  for (const m of reverseMoves(moves)) {
+    // From Card Inbox: copies the change took out of the collection, which come back with it as they were.
+    const n = m.from.kind === 'none' || !m.mark ? m.count : Math.min(m.count, L.kindAt(m.from, m.cardKey, m.copyKey, m.mark));
+    if (n > 0) out.push(...L.move({ ...m, count: n }));
+    if (n < m.count) rest.push({ ...m, mark: undefined, count: m.count - n });
+  }
+  for (const m of rest) out.push(...L.move(m));
+  return out;
+}
+
+/**
  * COPY-035 Undo of an auto-fill (and COPY-023 Undo of a move): puts each copy back where it came from, **as far as it
  * still can** (COPY-035 (d), (e)): a copy is moved back only while it is still where the action put it; a source folder
  * that was deleted becomes Card Inbox; a deck that is gone, locked or read-only is neither taken from nor given to.

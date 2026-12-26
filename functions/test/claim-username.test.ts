@@ -45,6 +45,18 @@ describe('SYNC-168 claimUsername checks', () => {
     expect((await adminDb().collection('usernames').get()).size).toBe(0);
   });
 
+  it('SYNC-168 more than 30 names tried in an hour: RESOURCE_EXHAUSTED, nothing written; an hour later it works, and refused names count', async () => {
+    const u = await user();
+    await user('Zoë');
+    const limit = adminDb().collection('rateLimits').doc(u.uid);
+    await limit.set({ claimUsername: { start: Date.now() - 1000, count: 29 } });
+    expect((await claim('Zoë', u.idToken)).body.error?.details).toEqual({ reason: 'name-taken' });
+    expect((await claim('Kai', u.idToken)).body.error?.status).toBe('RESOURCE_EXHAUSTED');
+    expect(await index('kai')).toBeUndefined();
+    await limit.set({ claimUsername: { start: Date.now() - 61 * 60_000, count: 30 } });
+    expect((await claim('Kai', u.idToken)).status).toBe(200);
+  });
+
   it('SYNC-168 (b) no account document: FAILED_PRECONDITION / no-account, nothing written', async () => {
     const u = await signUp();
     const r = await claim('RJ Smith', u.idToken);

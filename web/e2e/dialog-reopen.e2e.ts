@@ -104,6 +104,20 @@ test('OWN-113: Forward from the reopened dialog returns to the linked page; Back
   await expect(title(page)).toHaveText(name);
 });
 
+test('OWN-113 / H-2129: after a reload of the linked page, Back still reopens the dialog on the stepped card; one more Back closes it', async ({ page }) => {
+  const { name } = await openSteppedDialog(page, { width: 375, height: 812 });
+  await page.locator('app-deck-card-dialog a[href^="/collection"]').first().click();
+  await page.waitForURL(/\/collection\?q=/);
+  await page.reload();
+  await expect(page.locator('app-card-search').first()).toBeVisible({ timeout: 20_000 });
+  await page.goBack();
+  await page.waitForURL(DECK);
+  await expect(title(page)).toHaveText(name);
+  await page.goBack();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(page.url()).toMatch(DECK);
+});
+
 test('OWN-113: a stale record (the card left the deck meanwhile) opens nothing and raises no error', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -12,7 +12,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
-import { SEEN_RELEASE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { dragsFromButton, expectFollowsBothWays, slowEntrance } from './notice-swipe';
 
 const PHONES = [
@@ -153,6 +153,7 @@ for (const size of PHONES) {
     }
     await pressOk(page);
     expect(await covered()).toBe(false);
+    if (size.width === 390) await pressPauseOver(page); // SYNC-162 (i): the button lies under OK there
     const dark = await themeButton(page).getAttribute('aria-pressed');
     await themeButton(page).click();
     await expect(themeButton(page)).toHaveAttribute('aria-pressed', dark === 'true' ? 'false' : 'true');
@@ -280,7 +281,9 @@ async function importNotice(page: Page, width: number, opening = false): Promise
   const dialog = page.locator('mat-dialog-container');
   await dialog.locator('textarea').fill('14 Gust\n14 Fury Rune\n14 Abandon');
   await dialog.getByRole('button', { name: 'Continue' }).click();
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add cards' }).click();
+  await pressPauseOver(page);
   await page.getByRole('button', { name: 'Add and fill decks' }).click();
   await expect(notice(page).locator('app-notice .mat-mdc-snack-bar-label')).toHaveText(
     'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',
@@ -315,6 +318,7 @@ for (const width of [390, 375, 320]) {
     for (const free of [page.getByRole('searchbox', { name: 'Search', exact: true }), page.getByRole('button', { name: 'Filters', exact: true }), page.getByRole('button', { name: 'Sort by' })]) await expect(free).toBeVisible();
     const covered = await coveredControls(page);
     expect(covered.filter((name) => !['Location: Master collection', 'Select cards', 'Tags', 'Export CSV'].includes(name))).toEqual([]);
+    await noticeSettled(page);
     await notice(page).getByRole('button', { name: 'Undo' }).click();
     await expect(notice(page).filter({ hasText: 'Import undone.' })).toBeVisible();
     await expect(notice(page)).toHaveCount(1); // the import notice has left

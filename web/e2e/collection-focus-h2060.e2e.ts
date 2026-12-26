@@ -6,7 +6,7 @@
  * the rows moved to `app-tile-rows`.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, scrollSettled, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, buildSeed, pressPauseOver, scrollSettled, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -118,6 +118,7 @@ async function deleteAll(page: Page): Promise<void> {
   await dialog(page).getByRole('button', { name: /^Delete from collection/ }).click();
   const ask = page.locator('app-delete-copies-dialog');
   await expect(ask).toBeVisible();
+  await pressPauseOver(page);
   const more = ask.getByRole('button', { name: 'More copies' });
   while ((await more.count()) && (await more.isEnabled())) await more.click();
   await ask.getByRole('button', { name: 'Delete', exact: true }).click();

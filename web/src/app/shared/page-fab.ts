@@ -217,6 +217,10 @@ export class PageFab {
   private lastDock = -1;
   /** The page just changed size: a scroll event before the next frame is the browser holding its place, not the user. */
   private shifted = true;
+  /** The page's height as last seen; read only for Next. */
+  private height = 0;
+  /** A scroll already took the new height into account, so the ResizeObserver's word about it is not news. */
+  private counted = false;
 
   constructor() {
     // DECK-173 (e): the step became complete, so the full label is there when it's needed.
@@ -247,7 +251,8 @@ export class PageFab {
       if (win && typeof win.ResizeObserver === 'function') {
         // The footer's height changes when its text wraps; <main> growing (a list loading) moves the footer.
         const ro = new win.ResizeObserver(() => {
-          this.shifted = true;
+          if (this.counted) this.counted = false;
+          else this.shifted = true;
           this.scheduleDock();
         });
         for (const target of [footer, this.doc.querySelector('.site-main')]) if (target) ro.observe(target);
@@ -275,6 +280,7 @@ export class PageFab {
     if (!win || this.frame) return;
     this.frame = win.requestAnimationFrame(() => {
       this.frame = 0;
+      if (this.shifted && this.look() !== null) this.height = this.doc.documentElement.scrollHeight;
       this.shifted = false; // scroll events come before this in a frame
       this.updateDock();
     });
@@ -298,6 +304,17 @@ export class PageFab {
     this.doc.documentElement.style.setProperty('--fab-dock', `${dock}px`);
   }
 
+  /**
+   * The page has another height than last time. Where something asked for the layout early, the browser has scrolled along
+   * already, and that scroll event comes before the ResizeObserver (H-2078).
+   */
+  private resized(): boolean {
+    const now = this.doc.documentElement.scrollHeight;
+    this.counted = now !== this.height;
+    this.height = now;
+    return this.counted;
+  }
+
   protected onScroll(): void {
     this.scheduleDock();
     const win = this.doc.defaultView;
@@ -310,7 +327,7 @@ export class PageFab {
     const phone = win.matchMedia?.(PHONE_QUERY).matches ?? false;
     if (!phone || y <= 0) {
       this.collapsed.set(false);
-    } else if (this.shifted && this.look() !== null) {
+    } else if (this.look() !== null && (this.shifted || this.resized())) {
       // DECK-173 (e): only the user's own scrolling folds Next; the reference point follows the page.
     } else if (y > this.lastY + SCROLL_SLOP) {
       this.collapsed.set(true);

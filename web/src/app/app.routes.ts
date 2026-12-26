@@ -119,12 +119,14 @@ export const routes: Routes = [
     // SPEC-012 LOG-001: public, never gated; loads no Firebase.
     path: 'changelog',
     title: pageTitle("What's new"),
+    data: { preload: true }, // H-2160: opens offline once the app has loaded
     loadComponent: () => import('./pages/changelog/changelog-page').then((m) => m.ChangelogPage),
   },
   {
     // SPEC-010 SYNC-104 (a): public, never gated (SYNC-009); static text, loads no Firebase.
     path: 'privacy',
     title: pageTitle('Privacy notice'),
+    data: { preload: true }, // H-2160
     loadComponent: () => import('./pages/privacy/privacy-page').then((m) => m.PrivacyPage),
   },
   {

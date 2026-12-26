@@ -17,7 +17,7 @@ import { resetDialogHistory } from '../dialog-history';
 import { listToImport } from '../import/add-list';
 import { copyPrice } from '../prices/prices';
 import type { ScanPrinting } from './scan-catalog';
-import { addScanned, changePrinting, keyMark, markedKey, moveMark, parseScanList, removeRow, rowCount, rowKey, scanListKey, serializeScanList, swapOne, type RowMarks, type ScanList } from './scan-list';
+import { addScanned, changePrinting, keyMark, markedKey, moveMark, parseScanList, removeRow, rowCount, rowKey, scanListKey, serializeScanList, swapOne, type RowKey, type RowMarks, type ScanList } from './scan-list';
 import { ScanScreen, type ScanScreenData } from './scan-screen';
 import { markWord } from './scan-strip';
 import { SCAN_TEXT } from './scan-text';
@@ -71,7 +71,7 @@ describe('SPEC-020 SCAN-173 (d), SCAN-174 (e): the tab on the scan screen itself
   const UID = 'promo-spec';
   let host: HTMLElement;
   /** What a lock does to the view, and the screen's parts the test makes ready by hand (no camera or reader here). */
-  let view: { camera: WritableSignal<string>; reader: WritableSignal<string>; cardData: WritableSignal<string>; list: WritableSignal<ScanList>; toStrip(p: ScanPrinting | string): void };
+  let view: { camera: WritableSignal<string>; reader: WritableSignal<string>; cardData: WritableSignal<string>; list: WritableSignal<ScanList>; toStrip(key: RowKey): void };
 
   const settle = async () => {
     for (let i = 0; i < 4; i++) {
@@ -109,7 +109,7 @@ describe('SPEC-020 SCAN-173 (d), SCAN-174 (e): the tab on the scan screen itself
   /** A card is added: one unmarked copy, and the strip shows it. */
   const add = async (p: ScanPrinting) => {
     view.list.update((l) => addScanned(l, p));
-    view.toStrip(p);
+    view.toStrip(p.printingId);
     await settle();
     expect(host.querySelector('.strip-code')!.textContent).toContain(p.code);
   };
