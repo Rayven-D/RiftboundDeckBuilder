@@ -10,7 +10,10 @@ test.beforeAll(async () => {
   seed = await buildSeed({ wishlist: 3 });
 });
 
-/** Every button on screen whose own text runs over its top or bottom edge, as `name: over by n px (lines)`. */
+/**
+ * Every button on screen whose wrapped text shows over its top or bottom edge, as `name: over by n px (lines)`. Only what
+ * is seen counts: not the lines a box in the button cuts off (a name held to two lines), nor text hidden by eye.
+ */
 const overruns = (page: Page) =>
   page.evaluate(() => {
     const out = new Set<string>();
@@ -23,8 +26,16 @@ const overruns = (page: Page) =>
         if (!n.textContent?.trim() || holder.closest('.visually-hidden, svg, app-card-art, app-count-badge')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        const lines = [...range.getClientRects()].filter((r) => r.width > 0);
-        if (!lines.length) continue;
+        let [top, bottom] = [-Infinity, Infinity];
+        for (let e: HTMLElement | null = holder; e && e !== b; e = e.parentElement) {
+          if (getComputedStyle(e).overflowY === 'visible') continue;
+          const clip = e.getBoundingClientRect();
+          [top, bottom] = [Math.max(top, clip.top), Math.min(bottom, clip.bottom)];
+        }
+        const lines = [...range.getClientRects()]
+          .map((r) => ({ width: r.width, top: Math.max(r.top, top), bottom: Math.min(r.bottom, bottom) }))
+          .filter((r) => r.width > 0 && r.bottom - r.top > 1);
+        if (lines.length < 2) continue;
         const over = Math.max(box.top - Math.min(...lines.map((r) => r.top)), Math.max(...lines.map((r) => r.bottom)) - box.bottom);
         if (over > 1) out.add(`${b.className.split(' ').slice(0, 3).join('.')} "${n.textContent.trim().slice(0, 40)}": over by ${Math.round(over)} px (${lines.length} lines)`);
       }
@@ -109,7 +120,8 @@ for (const width of [1440, 390]) {
         const drop = (rules: CSSStyleSheet | CSSGroupingRule) => {
           for (let i = rules.cssRules.length - 1; i >= 0; i--) {
             const rule = rules.cssRules[i];
-            if (rule instanceof CSSStyleRule && /^\.mdc-button\.mat-mdc-(button-base|button|outlined-button|unelevated-button)$/.test(rule.selectorText)) {
+            const ours = (s: CSSStyleRule) => s.selectorText.startsWith(':where(.mdc-button.mat-mdc-') || (s.selectorText.includes(':where(.mat-mdc-button-base)') && s.style.height === 'auto');
+            if (rule instanceof CSSStyleRule && ours(rule)) {
               rules.deleteRule(i);
               removed++;
             } else if (rule instanceof CSSGroupingRule && !(rule instanceof CSSStyleRule)) drop(rule);
