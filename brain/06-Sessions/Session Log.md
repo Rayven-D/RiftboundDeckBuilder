@@ -13,7 +13,7 @@ Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-2
 - Pictures of the real app showed that Material capped the dialog on phones at 65vh; fixed.
 - New: H-1981. Not checked: the dialog opened wide and then narrowed to phone width.
 
-## 2026-12-25: Local events research (laptop, `claude/research-local-events-d3e9bf`)
+## 2026-12-25: Local events research (laptop, PR 302, merged as d053d44f)
 - RJ asked how we could find local Riftbound events ([[Local Riftbound Events 2026-12-25]]). Research only: no spec, no code.
 - Riot's finder at playriftbound.com/events is the official list. It has no public API, and Riot's terms don't allow reading it by program without permission.
 - TopDeck.gg's documented API has almost no local Riftbound events (24 upcoming entries worldwide).
