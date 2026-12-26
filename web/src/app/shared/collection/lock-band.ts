@@ -70,12 +70,11 @@ import { lockBandText } from './collection-view';
       overflow-wrap: anywhere;
     }
     /* SPEC-007 COLL-122 (R-21; Brief H-786 §3.4): the deck band is one line, cut with an ellipsis, never wrapped; the
-       14 px deck icon never shrinks. 20 px tall at 12 px text. */
+       14 px deck icon never shrinks. 20 px tall at 12 px text, and it grows with the text (H-1842). */
     .band--one-line {
       align-items: center;
-      height: 20px;
       padding-block: 2px;
-      line-height: 16px;
+      line-height: calc(4 / 3);
     }
     .band--one-line app-icon {
       flex: none;

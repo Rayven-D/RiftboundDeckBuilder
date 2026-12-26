@@ -5,7 +5,7 @@ version: 0.14
 updated: 2026-12-25
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-014, SPEC-019, SPEC-021]
-pins: "SPEC-001 0.12.1, SPEC-003 0.44, SPEC-005 0.52, SPEC-006 0.42, SPEC-007 0.57, SPEC-010 0.49.0, SPEC-014 0.9.3, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-021 0.4.1"
+pins: "SPEC-001 0.12.2, SPEC-003 0.44, SPEC-005 0.53, SPEC-006 0.42, SPEC-007 0.58, SPEC-010 0.49.0, SPEC-014 0.10.0, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-021 0.4.1"
 supersedes: "SPEC-008 [[Shared Cards and Lock-in]] (shared pool, card-name locks, lock storage)"
 research: ["[[Physical Copies Across Decks]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]

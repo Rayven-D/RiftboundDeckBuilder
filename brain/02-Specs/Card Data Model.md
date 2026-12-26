@@ -1,7 +1,7 @@
 ---
 tags: [spec]
 id: SPEC-001
-version: 0.12.1
+version: 0.12.2
 status: review
 depends_on: []
 research: ["[[Riot Content API Live Shape]]", "[[Card Data & Images]]", "[[Sets]]", "[[Deck Construction Rules]]", "[[Collection Import Formats]]", "[[Riot Developer Rules]]", "[[Riot App Application]]", "[[Ban List]]", "[[TCGplayer Card Prices 2026-12-14]]", "[[Riot API Gaps and Fallback Sources 2026-12-24]]", "[[Promo Card Markings 2026-12-24]]"]
@@ -315,7 +315,7 @@ export interface PlayableCard {
   keywords: string[];            // always [] (no keywords field live)
   tags: string[];                // tagIds verbatim
   text: string;                  // Riot `description` verbatim = the printed text (Open question 27: `watcherText` is not used)
-  effect: string | null;         // Riot effect (34 cards), meaning unverified (L9)
+  effect: string | null;         // Riot effect (34 cards, all gear); by its wording what the unit has while the gear is attached, Riot documents no meaning (L9). Shown: SPEC-005 OWN-014b
   flavorText: string;            // Riot verbatim, "" when the card has none (CARD-015); not null
   printingIds: string[];         // in printingSortKey order (CARD-070)
   defaultPrintingId: string;
@@ -504,6 +504,7 @@ Items for **RJ** are marked **(RJ)**; every rule they name is *default, proposed
 37. **(RJ) Jarvan IV's corrected number** (CARD-094 (a); *default, proposed*, from two community pictures or listings, not an official source). It goes live only with a functions deploy, which needs your OK. Deploy it?
 
 ## Changelog
+- 0.12.2 (H-1799, H-1492, 2026-12-25; text only): the `effect` line of the data contract says what it is and where the app shows it ([[Your Decks Ownership View]] OWN-014b); the archived 0.7.2 entry names SPEC-007 0.44.
 - 0.12.1 (H-1770, H-1851, 2026-12-25; no snapshot change; *default, proposed*, no RJ words): CARD-088 says that two ids of one printing count as one but keep two tiles, and that the server answers as the app does; CARD-094 (a) no longer names the closed gap.
 - 0.12.0 (H-1900, 2026-12-25; behaviour change after a functions deploy, no snapshot change; *default, proposed*, no RJ words): CARD-094 (a) corrects Jarvan IV's signature (724641) `179*/167` to the printed `176*/167`, old id kept in `was`; CARD-081 counts 117 codes; CARD-082, CARD-083 and Open questions 31, 32 follow; new AC 38 and Open question 37.
 - 0.11.1 (2026-12-25; text only; *default, proposed*, waiting for RJ): CARD-090 and CARD-091 each say a stand-in already on the scan list is still added, under its stored id, as [[Camera Card Scan]] SCAN-180 has it; Open question 33. Builder: none.
