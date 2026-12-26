@@ -35,7 +35,11 @@ L-007: MUST and SHOULD IDs of SPEC-012 with no test title: LOG-013, 030, 040, 04
 None.
 
 ## After this pass
-Tests only, in the commit that adds this note: AC 26 (no rule under the last row) and AC 32 (a tap in the dialog) now have a check. Not run yet; they run in the next round. SPEC-012 now says "13 lines".
+Tests only, in the commit that adds this note: AC 26 (no rule under the last row) and AC 32 (a tap in the dialog) now have a check. SPEC-012 now says "13 lines".
+
+Found with pictures of the real app: on phones Material stopped the dialog's content at 65vh, so an opened last row was cut off behind the button. Fixed in `2d84d253` (`styles.scss`; LOG-091, AC 37), with a check. GitHub run 51889883967 on `1ec076d3`: `whats-new-h1980` 24 of 24, types, lint and build pass.
+
+After the merge of `dev` (`228bb5a2`) and board run 7 (`2bb518f8`), by reading: all 13 lines and both bullets of `0.0.10` match the merged app; `I own this deck` and `Set checklist` are in. The promo tick is still off (`promoTick`), and the text does not name it. LOG-063 still needs the deploy of H-1894. The whole browser set has not run on the merged code yet.
 
 ## Notes (not failures)
 - **AC 26, last clause:** "no rule shows under the last row" has no assertion. The style (`.feature:not(:last-child)`) reads right, but no test would fail if it broke. LOG-029 is a SHOULD.
