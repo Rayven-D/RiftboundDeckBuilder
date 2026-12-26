@@ -142,7 +142,8 @@ test('OWN-143 / H-2137 (390): Fill with free copies pressed twice fills once and
   const middle = async () => {
     await openSeeded(page, seed, PHONE, `/decks/${FREE.id}`);
     await showMissing(page);
-    await fill.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    // Low in the window, so the Missing heading shows too: the focus it gets after the fill then scrolls nothing.
+    await fill.evaluate((e) => window.scrollBy({ top: e.getBoundingClientRect().top - 660, behavior: 'instant' }));
     await still(page);
     return (await fill.boundingBox())!;
   };
