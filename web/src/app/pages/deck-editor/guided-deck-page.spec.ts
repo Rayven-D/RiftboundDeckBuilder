@@ -1023,6 +1023,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     list.waves.push({ ...structuredClone(list.waves[0]), id: 'later', announced: '2026-12-01', effective: '2026-12-02', datesArePlaceholder: false, remove: [], add: [{ ...list.waves[0].add[0], name: card(k).name }] });
     const h = await setup('/decks/new', { legality: () => ({ ...DATA, bans }) });
     expect([url(), q(h, 'app-guide')]).toEqual(['/decks/new?editor=full', null]);
+    await click(h, q(h, '[aria-controls="editor-problems"]')); // the list starts closed
     expect(qa(h, '.problem-link').some((b) => text(b).includes(shown(k)) || text(b).includes(card(k).name))).toBe(true);
   });
 
