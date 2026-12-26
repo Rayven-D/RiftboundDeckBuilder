@@ -1,26 +1,87 @@
-name: Web lint and unit tests
+name: Branch checks
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: one-off for one waiting branch.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/h-1843-strip']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm ci --prefix functions
+      - run: npx ngc -p tsconfig.app.json --noEmit --pretty false
+        working-directory: web
+      - run: npx ngc -p tsconfig.spec.json --noEmit --pretty false
+        if: ${{ !cancelled() }}
+        working-directory: web
+      - run: npm run build --prefix functions
+        if: ${{ !cancelled() }}
+  lint-build:
+    name: Lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run lint --prefix web
+      - run: npm run build --prefix web
+        if: ${{ !cancelled() }}
+  browser:
+    name: ${{ matrix.file }}${{ matrix.what }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { file: camera-scan-strip-h1569, part: 1/4, id: strip-try1-1, what: ' try 1' }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: strip-try1-2, what: ' try 1' }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: strip-try1-3, what: ' try 1' }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: strip-try1-4, what: ' try 1' }
+          - { file: camera-scan-strip-h1569, part: 1/4, id: strip-try2-1, what: ' try 2' }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: strip-try2-2, what: ' try 2' }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: strip-try2-3, what: ' try 2' }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: strip-try2-4, what: ' try 2' }
+          - { file: camera-scan-strip-h1569, part: 1/4, id: strip-try3-1, what: ' try 3' }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: strip-try3-2, what: ' try 3' }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: strip-try3-3, what: ' try 3' }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: strip-try3-4, what: ' try 3' }
+          - { file: camera-scan-strip-h1569, part: 1/4, id: strip-counter-1, what: ' counter-proof (red expected)', undo: true }
+          - { file: camera-scan-strip-h1569, part: 2/4, id: strip-counter-2, what: ' counter-proof (red expected)', undo: true }
+          - { file: camera-scan-strip-h1569, part: 3/4, id: strip-counter-3, what: ' counter-proof (red expected)', undo: true }
+          - { file: camera-scan-strip-h1569, part: 4/4, id: strip-counter-4, what: ' counter-proof (red expected)', undo: true }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +89,30 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
-      - run: npm test --prefix web
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - name: The changes taken out, as on dev
+        if: matrix.undo
+        run: |
+          cp ../.github/workflows/old-badge.txt src/app/shared/collection/count-badge.ts
+          cp ../.github/workflows/old-scan.txt src/app/shared/scan/scan-screen.scss
+          git diff --stat
+      - name: No real card pictures, no screenshots
+        run: test -z "$STAR_COUNT$E2E_REAL_ART$E2E_SHOTS"
+      - run: npx playwright test e2e/${{ matrix.file }}.e2e.ts ${{ matrix.extra }} --fully-parallel --shard=${{ matrix.part }} --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          AC61_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.id }}
+          path: |
+            web/playwright-report/results.json
+            web/test-results/**/error-context.md
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results

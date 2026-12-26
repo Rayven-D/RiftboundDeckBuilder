@@ -1,0 +1,568 @@
+// SPEC-020 / Brief H-1229: camera chrome always dark; the tray and the panel follow the theme.
+:host {
+  --bar-h: 56px;
+  --slot-h: 80px; // the hint and the card strip (SCAN-129 (h), RJ Q33: a little taller)
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --scan-accent: #14b8a6;
+  // SCAN-157 (RJ: "Treat the card list as an overlay, not affecting the scan box"): the stage keeps room for the closed tray
+  // only; the list grows up over it, to 8 px under the guide box (the same sums as .band and .guide), then its rows scroll.
+  --pill-h: 48px;
+  --tray-row: calc(65px + env(safe-area-inset-bottom));
+  --under-band: calc(var(--slot-h) + var(--space-3) + var(--tray-row));
+  --band-h: calc(100dvh - env(safe-area-inset-top) - var(--bar-h) - var(--pill-h) - var(--under-band));
+  --box-h: min(55dvh, var(--band-h) - 2 * var(--space-3), (100vw - 2 * var(--space-3)) * 88 / 63);
+  --tray-max: calc(var(--under-band) + (var(--band-h) - var(--box-h)) / 2 - var(--space-2));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--tray-row);
+  grid-template-columns: minmax(0, 1fr); // H-1250: long names never widen the view
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--color-text);
+}
+
+:host(.desktop) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 24rem;
+}
+
+// ---------------------------------------------------------------- the stage
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  color: var(--scan-on-video);
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+
+.stage--black .video {
+  visibility: hidden;
+}
+
+.tap {
+  position: absolute;
+  inset: 0;
+}
+
+.top-scrim {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(env(safe-area-inset-top) + var(--bar-h) + 24px);
+  background: linear-gradient(to bottom, var(--scan-scrim), rgb(0 0 0 / 60%) 70%, transparent);
+  pointer-events: none;
+}
+
+.chrome {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  padding-bottom: var(--space-3);
+  pointer-events: none;
+
+  > * {
+    min-width: 0;
+  }
+}
+
+// Shared by the rules below (grouped for size).
+.round,
+.pill,
+.hint {
+  background: var(--scan-scrim);
+  color: var(--scan-on-video);
+}
+.bar,
+.tray-row,
+.kept {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.strip-text,
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.round,
+.step {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.toggle,
+.row-change {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:is(.title, .round, .error-message):focus-visible {
+  outline: 2px solid var(--scan-on-video);
+  outline-offset: 2px;
+}
+
+.bar {
+  height: var(--bar-h);
+  margin-top: env(safe-area-inset-top);
+  padding: 0 var(--side);
+  pointer-events: auto;
+  position: relative;
+  z-index: 3;
+}
+
+.title {
+  // SCAN-125 (c): it gives way first; the buttons stay at the right.
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--scan-on-video);
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+// SCAN-125 (c): all four round buttons and Close fit at 390 (48 px) and at 320 (44 px, 4 px apart).
+@media (max-width: 25rem) {
+  .bar {
+    gap: var(--space-1);
+  }
+}
+// The menu's mark before the open camera (as the decks page's sort menu).
+.check {
+  display: inline-block;
+  width: 1.5em;
+}
+
+// SCAN-019 / Brief §8: 48 x 48 round icon buttons on the 65 % scrim; on = white fill, dark icon (plus the icon swap).
+.round {
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+
+  @media (max-width: 22.5rem) {
+    width: 44px;
+    height: 44px;
+  }
+
+  &.on {
+    background: var(--scan-on-video);
+    color: #101316;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 4px var(--scan-halo);
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText;
+    &.on {
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+.pill-row {
+  position: relative;
+  z-index: 1; // H-1252: above the guide's outside dim
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--pill-h); // fixed: the guide box below must not move when "Scan anyway" comes (SCAN-132)
+  padding: 0 var(--side);
+}
+.pill-box--anyway,
+.pill-box--extra {
+  display: flex;
+  align-items: center;
+  align-self: flex-start; // 320 wide: a three-line message grows downwards, never up over Close (SCAN-096 (a))
+  border-radius: var(--radius-lg);
+  background: var(--scan-strip-bg); // the accent on the 65 % scrim is under 4.5:1 over a bright video
+
+  .pill {
+    padding-right: var(--space-1);
+    background: none;
+    line-height: 18px;
+    white-space: normal;
+  }
+}
+.anyway,
+.extra-pause {
+  margin: 2px;
+}
+
+.pill {
+  margin: 0;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &.note {
+    white-space: normal; // long camera names
+    text-align: center;
+  }
+}
+
+// The free band; the guide follows the size rule: height = min(55 % of the view, the band minus 2 x space-3).
+.band {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.guide {
+  --guide-h: min(55dvh, 100cqh - 2 * var(--space-3));
+  box-sizing: border-box;
+  width: min(calc(var(--guide-h) * 63 / 88), 100cqw - 2 * var(--space-3));
+  aspect-ratio: 63 / 88;
+  border: 3px solid var(--scan-on-video);
+  border-radius: 4.5% / 3.2%;
+  box-shadow:
+    0 0 0 2px var(--scan-halo),
+    0 0 0 200vmax var(--scan-dim);
+  animation: guide-in var(--dur-med) var(--ease-enter) backwards; // H-1252: no transform kept after the entry
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    border-width var(--dur-fast) var(--ease-out);
+
+  &.guide--locked {
+    border-width: 4px;
+    border-color: var(--scan-locked);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.slot {
+  position: relative;
+  z-index: 1; // H-1252
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--slot-h);
+  padding: 0 var(--side);
+}
+
+:host(.desktop) .hint {
+  max-width: 420px; // H-1255 #10: Brief §1.2's 420 px desktop slot, two lines at most
+}
+
+// Under the open list, not out of the render tree: the strip's bar would start again when the tray closes (SCAN-116).
+:host(.expanded) .slot {
+  visibility: hidden;
+}
+// The kept-list banner lies over the slot's lower part (SCAN-157): the hint moves up, clear of it.
+.stage:has(~ .tray:not(.tray--open) .kept) .hint {
+  transform: translateY(-32px);
+}
+
+.hint {
+  max-width: 34ch;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+// SCAN-116 to SCAN-130 / Brief §13: the card strip. Only "Not right?" takes taps. One height in every state: the text column
+// (20 + 16 px) has room for the price chip under the code (SCAN-130).
+.strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  height: var(--slot-h);
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-lg);
+  background: var(--scan-strip-bg);
+  pointer-events: none;
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+  @media (max-width: 22.5rem) {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+}
+
+// The same entrance under two names, in turn: a new card starts it again on the same element (SCAN-116 (a)).
+.strip--in {
+  animation: strip-in var(--dur-med) var(--ease-enter) backwards;
+}
+.strip--in-again {
+  animation: strip-in-again var(--dur-med) var(--ease-enter) backwards;
+}
+@keyframes strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+@keyframes strip-in-again {
+  from {
+    opacity: 0;
+    transform: translateY(var(--move-enter));
+  }
+}
+
+.strip-art,
+.row-art {
+  flex: none;
+}
+.strip-art {
+  width: 48px; // 67 px tall: the badge at the top and the variant chip at the bottom leave its picture free (SCAN-129 (h))
+}
+.strip-art--wide {
+  width: 56px;
+}
+// SCAN-123 (d): the art's variant chip (AA, ON, ...) sits at the art's bottom edge, clear of the count badge at its top.
+.strip-art {
+  --count-badge-lift: -26px;
+}
+// SCAN-129 (f): only the landscape picture itself, not the bars above and below it, which are taller than the strip.
+.strip-art--wide {
+  --count-badge-lift: -7px;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.strip-text {
+  flex: 1;
+}
+
+.title,
+.strip-name,
+.strip-code,
+.row-name,
+.row-code {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.strip-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.strip-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.not-right {
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText; // a text button has none of its own (SCAN-129 (b))
+  }
+}
+
+// SCAN-181 (a) (H-1777): "Stand-in picture" under the button and out of the flow: nothing in the strip moves or shrinks.
+.not-right-box {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.strip-stand-in {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgb(255 255 255 / 75%);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--scan-accent);
+  transform-origin: left;
+  animation: drain 3000ms linear both; // SCAN-030, SCAN-116 (b): the countdown's 3 s
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.ring {
+  position: absolute;
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 2px solid var(--scan-on-video);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--scan-halo);
+  pointer-events: none;
+  animation: ring 1200ms var(--ease-out) both;
+}
+
+@keyframes ring {
+  from {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+// ---------------------------------------------------------------- warm-up and errors (SCAN-018, SCAN-070 to SCAN-074)
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + var(--bar-h)) var(--side) var(--space-4);
+  background: #000;
+}
+
+.overlay--preview {
+  background: var(--lock-scrim);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 22rem;
+  text-align: center;
+}
+
+.scan-spinner {
+  --mat-progress-spinner-active-indicator-color: var(--scan-on-video);
+}
+
+.loading-text {
+  margin: var(--space-4) 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.waiting-text {
+  margin: var(--space-2) 0 0;
+  font-size: 14px;
+  text-wrap: balance;
+}
+
+.error-icon {
+  font-size: 40px;
+}
+
+.error-message {
+  margin: var(--space-3) 0 var(--space-4);
+  font-size: 16px;
+  text-wrap: balance;
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline-offset: 4px;
+  }
+}
+
+.error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+
+  @media (min-width: 40.01rem) {
+    flex-direction: row;
+    justify-content: center;
+    width: auto;
+  }
+
+  button {
+    min-height: 48px;
+  }
+}
+
+.on-video {
+  --mat-button-outlined-label-text-color: var(--scan-on-video);
+  --mat-button-outlined-outline-color: rgb(255 255 255 / 70%);
+}
+// The app's own outlined and text button (SCAN-129 (g), RJ Q33) in the green of the guide box and the timer bar (RJ Q34):
+// only the colours differ, the same in both themes.
+.anyway,
+.extra-pause,
+.not-right {
+  --mat-button-outlined-label-text-color: var(--scan-accent);
+  --mat-button-outlined-outline-color: var(--scan-accent);
+  --mat-button-outlined-state-layer-color: var(--scan-accent);
+  --mat-button-text-label-text-color: var(--scan-accent);
+  --mat-button-text-state-layer-color: var(--scan-accent);
+  --color-focus: var(--scan-on-video);
+  flex: none;
+  min-height: 44px;
+  pointer-events: auto;
+}
