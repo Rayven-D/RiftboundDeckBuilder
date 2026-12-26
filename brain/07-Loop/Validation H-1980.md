@@ -65,7 +65,7 @@ After the merge of `dev` (`228bb5a2`) and board run 7 (`2bb518f8`), by reading: 
 None.
 
 ### Round 2 on GitHub (added by the session, 2026-12-25)
-Green on `067c33ce`, so the condition is met: types, `types:e2e`, lint, build and 5322 unit tests (run 51895157926); 759 browser and emulator tests, 1 skipped (run 51895187951). With a date in the entry, on a test copy: `check:changelog-release`, 5322 unit tests, `whats-new-h1980` 24, `whats-new-h1507` 21 and `shell-home-h1420` 12 (run 51895216631). The camera files other than `camera-scan-h1229` were left to board run 7's round. After it, notes 1 and 3 were closed: three more checks in the 390 x 844 test (not run yet) and one clause in Open question 26 (i).
+Green on `067c33ce`, so the condition is met: types, `types:e2e`, lint, build and 5322 unit tests (run 51895157926); 759 browser and emulator tests, 1 skipped (run 51895187951). With a date in the entry, on a test copy: `check:changelog-release`, 5322 unit tests, `whats-new-h1980` 24, `whats-new-h1507` 21 and `shell-home-h1420` 12 (run 51895216631). The camera files other than `camera-scan-h1229` were left to board run 7's round. After it, notes 1 and 3 were closed: three more checks in the 390 x 844 test (green on `4d657cc4`, `whats-new-h1980` 24 of 24, run 51897297274) and one clause in Open question 26 (i).
 
 ### Notes (not failures)
 1. The 390 x 844 check with `Other small things` open asserts that its lines are in view and the content does not scroll, but not that `Oh, cool!` is still in view or that the sheet's surface does not scroll (AC 37, "the whole dialog fits").
