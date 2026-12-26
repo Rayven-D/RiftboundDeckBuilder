@@ -739,7 +739,6 @@ export class CardDialog {
 
   /** H-699: a deck link closes the dialog; its history entry stays so Back reopens it. */
   protected leave(): void {
-    this.commitMarks();
     this.ref.close({ entryId: this.entryId(), gone: false, navigated: true });
   }
 
