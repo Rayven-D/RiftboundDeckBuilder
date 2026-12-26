@@ -5,7 +5,8 @@ as_of: 2026-12-25
 ---
 # Validation H-1843 (card counts as a slanted green tag)
 
-2026-12-25 · H-1843 · **FAIL** · `loop/H-1843-count-tag` at be88d9a4, base `dev` a2833008.
+2026-12-25 · H-1843 · **PASS, with conditions** (Retry 2 counts, at 0c53732e; try 1 at be88d9a4 was FAIL) ·
+`loop/H-1843-count-tag`, base `dev` a2833008.
 
 **Accept:** every `×N` on a card picture is the tag, both themes, inside the art, clear of the lock band, ownership
 labels, price chip and variant ribbon, also at `×999`, at 200 % text and in forced colors; screen reader text unchanged.
@@ -49,3 +50,50 @@ Owner `builder`; a board row is proposed to the caller.
   only in the card details.
 - COLL-125 (g) still speaks of a "Want n" badge in the Add dialog (older than this change).
 - [[Your Decks Ownership View]] AC 68 says the Wishlist "reads" "Want 2"; only SPEC-016 explains that wording.
+
+## Retry 2
+At 0c53732e. Read, grep and git only; nothing run. **PASS, with conditions:** the PR waits for the runs below.
+
+**Try 1's failure is fixed (computed from the CSS).** The strip's tag is now px (24 px high, 26 px at 40rem and below,
+14 px lettering) and the two lifts take back the `1.5rem` in the chip's own offset.
+
+| Chip's bottom above the picture | 100 % before | 100 % now | 200 % now |
+|---|---|---|---|
+| portrait, 1440 / phone | 2 / 4 px | 2 / 4 px | 2 / 6 px |
+| landscape, 1440 / phone | 21 / 23 px | 21 / 23 px | 21 / 25 px |
+
+- The tag ends about 29 to 31 px down the strip; the chip starts at about 36 px or lower in every case, so they cannot
+  intersect. Chip width (FOIL, PROMO, SIG) does not matter. The strip draws one chip.
+- Normal text: every value is the same as before (`1.5rem` = 24 px, `1.625rem` = 26 px, 14 px).
+- The changed tag style is used by the strip only, so the other hosts' results from try 1 still apply.
+
+| Check | Result |
+|---|---|
+| Main browser set on be88d9a4 (run 51866074677, logs opened) | 364 passed, 1 skipped |
+| Camera suites of the same run | passed; the low-confidence file had 1 failure, the known H-1779 |
+| New 200 % strip check on 23305f18, four sizes (run 51866740437) | reported green; no log saved, not checked here |
+| Changed strip test | as strict: the guide box is checked up to the 200 % part, must return within 1 px, and is checked again after it |
+| Spec, Accept, code | agree on 24 / 26 px at every text size; open question 39 (d) marks it *default, proposed* |
+
+**Not passed yet (conditions for the PR):**
+- on 0c53732e: types, lint, the strip test file 3 times, the counter-proof;
+- on 23305f18 (same app code): build, unit tests (the changed `count-badge.spec.ts` among them), count-badge-h1200,
+  the camera set.
+
+**Notes**
+- New against `dev`: at 200 % text the strip's number stays 14 px (before, 28 px in a box that did not grow). It is
+  *default, proposed*, named in H-1843's Accept, and H-1844 tracks letting it grow. RJ should hear of it.
+- The 200 % check measures the AA chip on a portrait card; landscape and FOIL / PROMO are computed only.
+- [[Collection Components]] section 3 still says the height grows with large text, without the strip exception.
+- [[Camera Card Scan]] SCAN-123 (b) does not itself mark "at every text size" as *default, proposed*.
+- The other notes of try 1 stand.
+
+**After the check (author):** the notes on [[Collection Components]] and SCAN-123 (b) are done.
+
+**Ledger lines, proposed:**
+
+| 2026-12-25 | H-1843 | builder | sonnet, by opus | FAIL | try 1 | code-bug | L-037 |
+| 2026-12-25 | H-1843 | builder | sonnet, by opus | PASS | try 2 | — | L-037, L-001, L-011 |
+
+**Lesson, proposed:** when a size moves from px to rem, follow every offset computed from it, also negative lifts on
+hosts with fixed px, at 200 % text.
