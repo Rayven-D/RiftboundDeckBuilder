@@ -39,7 +39,7 @@ export async function touchHold(page: Page, target: Locator, startDx = 0): Promi
   };
 }
 
-export type Look = { left: number; top: number; opacity: number };
+export interface Look { left: number; top: number; opacity: number }
 /** Where the notice is drawn right now, with every running or filling animation counted. */
 export const lookOf = (notice: Locator): Promise<Look> =>
   notice.evaluate((e) => {

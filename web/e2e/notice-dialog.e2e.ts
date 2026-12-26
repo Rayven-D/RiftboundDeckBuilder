@@ -11,7 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
 import { dragsFromButton, expectFollows, lookOf, placeOf, slowEntrance, touchHold, watchNotice } from './notice-swipe';
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box { x: number; y: number; width: number; height: number }
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /** Waits until the topmost dialog has finished its open animation (Material drops `mdc-dialog--opening`). */
@@ -106,7 +106,7 @@ for (const vp of [
 
 // ---- Phones: SYNC-161 (h), SYNC-162 (c) v0.29 (H-971, H-972; Brief H-972 ACs 1 to 13) ----
 
-type Rect = { top: number; left: number; width: number; height: number };
+interface Rect { top: number; left: number; width: number; height: number }
 const rectOf = (l: Locator): Promise<Rect> =>
   l.evaluate((e) => {
     const r = e.getBoundingClientRect();
