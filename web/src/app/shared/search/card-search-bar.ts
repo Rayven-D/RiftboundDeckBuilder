@@ -394,6 +394,15 @@ export class CardSearchBar {
 
   protected openSheet(): void {
     if (this.sheetOpen) return;
+    this.sheetOpen = true;
+    if (this.draft() === this.text()) return this.showSheet();
+    // H-2177 (b): text still waiting for its 150 ms is applied first, and the sheet waits until the host has written it.
+    clearTimeout(this.debounce);
+    this.text.set(this.draft());
+    void addressSettled(this.router).then(() => this.destroyed || afterNextRender(() => this.showSheet(), { injector: this.injector }));
+  }
+
+  private showSheet(): void {
     const data: CardFiltersSheetData = {
       groups: this.groups(),
       filters: this.filters(),
@@ -403,7 +412,6 @@ export class CardSearchBar {
     };
     const opener = this.host.querySelector<HTMLElement>('.filters-button');
     const ref = openFiltersSheet(this.dialog, data, this.phone() || !this.tools());
-    this.sheetOpen = true;
     ref.afterClosed().subscribe((result) => {
       this.sheetOpen = false;
       if (this.destroyed) return;

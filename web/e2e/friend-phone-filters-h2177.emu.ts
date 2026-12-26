@@ -24,9 +24,9 @@ const ME = { email: `pf-${RUN}@example.test`, password: ['Pf', RUN, 'z3'].join('
 const FRIEND = { uid: `pf-${RUN}-b`, name: `Pb${RUN}` };
 
 const pageOf = (section: string) => `/friends/${FRIEND.uid}/${section}`;
-const COLLECTION: ListPage = { name: 'friend Collection', kind: 'cards', path: pageOf('collection'), from: '/friends', tile: 'app-friend-collection app-collection-tile', count: '#count-line', drawsAll: false, price: true };
-const DECKS: ListPage = { name: 'friend Decks', kind: 'decks', path: pageOf('decks'), from: pageOf('collection'), tile: 'app-friend-decks app-deck-tile', count: '#count-line', drawsAll: true, price: false };
-const WISHLIST: ListPage = { name: 'friend Wishlist', kind: 'cards', path: pageOf('wishlist'), from: pageOf('collection'), tile: 'app-friend-wishlist app-wishlist-tile', count: '#wish-count', drawsAll: true, price: false };
+const COLLECTION: ListPage = { name: 'friend Collection', kind: 'cards', path: pageOf('collection'), from: '/friends', tile: 'app-friend-collection app-collection-tile', count: '#count-line', drawsAll: false, price: true, typed: ['10', '7'] };
+const DECKS: ListPage = { name: 'friend Decks', kind: 'decks', path: pageOf('decks'), from: pageOf('collection'), tile: 'app-friend-decks app-deck-tile', count: '#count-line', drawsAll: true, price: false, typed: ['1', '1'] };
+const WISHLIST: ListPage = { name: 'friend Wishlist', kind: 'cards', path: pageOf('wishlist'), from: pageOf('collection'), tile: 'app-friend-wishlist app-wishlist-tile', count: '#wish-count', drawsAll: true, price: false, typed: ['10', '7'] };
 
 // ---- the emulators (as in second-press-h2143.emu.ts) ----
 type Json = null | string | number | boolean | Date | Json[] | { [k: string]: Json };

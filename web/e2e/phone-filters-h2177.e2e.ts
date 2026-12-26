@@ -8,9 +8,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 import { PHONE, PRICE_KEY, SCENARIOS, generatedPrices, listReady, type ListPage } from './phone-filters';
 
-const COLLECTION: ListPage = { name: 'Collection', kind: 'cards', path: '/collection', from: '/decks', tile: 'app-collection-tile', count: '#count-line', drawsAll: false, price: true };
-const WISHLIST: ListPage = { name: 'Wishlist', kind: 'cards', path: '/wishlist', from: '/decks', tile: 'app-wishlist-tile', count: '#wish-count', drawsAll: true, price: false };
-const DECKS: ListPage = { name: 'Decks', kind: 'decks', path: '/decks', from: '/wishlist', tile: 'app-deck-tile', count: '#count-line', drawsAll: true, price: false };
+const COLLECTION: ListPage = { name: 'Collection', kind: 'cards', path: '/collection', from: '/decks', tile: 'app-collection-tile', count: '#count-line', drawsAll: false, price: true, typed: ['170', '167'] };
+const WISHLIST: ListPage = { name: 'Wishlist', kind: 'cards', path: '/wishlist', from: '/decks', tile: 'app-wishlist-tile', count: '#wish-count', drawsAll: true, price: false, typed: ['10', '7'] };
+const DECKS: ListPage = { name: 'Decks', kind: 'decks', path: '/decks', from: '/wishlist', tile: 'app-deck-tile', count: '#count-line', drawsAll: true, price: false, typed: ['1', '1'] };
 
 let seed: Seed;
 test.beforeAll(async () => {

@@ -43,6 +43,8 @@ export interface ListPage {
   readonly drawsAll: boolean;
   /** The sheet has the price filter. */
   readonly price: boolean;
+  /** How many the text of `TYPED` finds, and how many of those the first filter keeps. */
+  readonly typed: readonly [string, string];
 }
 
 type Params = Record<string, string>;
@@ -68,6 +70,9 @@ const FILTERS = {
 /** FRND-057: a friend's decks carry no source, so there the third one is Ownership. */
 const FRIEND_THIRD = { key: 'own', value: 'ready', name: '' } as const;
 const SEARCH = { cards: 'Gambit', decks: 'Generated' } as const;
+/** Typed right before the sheet opens; `EARLIER` is a search from before it, which the text replaces. */
+const TYPED = { cards: 'Gambit', decks: 'Locked A' } as const;
+const EARLIER = { cards: 'Warden', decks: 'Generated' } as const;
 
 const dialog = (page: Page): Locator => page.locator('mat-dialog-container');
 const filtersButton = (page: Page): Locator => page.getByRole('button', { name: /^Filters/ }).first();
@@ -89,11 +94,13 @@ export async function listReady(page: Page, list: ListPage): Promise<void> {
   await page.addStyleTag({ content: 'mat-snack-bar-container { display: none !important; }' });
 }
 
-async function search(page: Page, list: ListPage): Promise<void> {
+const field = (page: Page): Locator => page.locator('main input[type="search"]').first();
+
+async function search(page: Page, list: ListPage, text: string = SEARCH[list.kind]): Promise<void> {
   const total = async () => numberIn(await page.locator(list.count).innerText());
   const before = await total();
-  await page.locator('main input[type="search"]').first().fill(SEARCH[list.kind]);
-  await expect.poll(() => params(page)).toEqual({ q: SEARCH[list.kind] });
+  await field(page).fill(text);
+  await expect.poll(() => params(page)).toEqual({ q: text });
   await expect.poll(total).not.toBe(before);
 }
 
@@ -177,6 +184,71 @@ async function backLeaves(page: Page, list: ListPage): Promise<void> {
   await page.waitForTimeout(700); // time for a late write
   expect([path(page), params(page)]).toEqual([list.from, {}]);
 }
+
+/**
+ * Types letter by letter and presses Filters `delay` ms after the last one, all inside the page, so nothing of Playwright's own
+ * time counts. Returns the delay it really was.
+ */
+async function typeThenOpen(page: Page, list: ListPage, delay: number): Promise<number> {
+  await pressPauseOver(page);
+  const took = await page.evaluate(
+    ([text, ms]) =>
+      new Promise<number>((done) => {
+        const input = document.querySelector<HTMLInputElement>('main input[type="search"]')!;
+        const button = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Filters'))!;
+        input.focus();
+        let last = 0;
+        for (let i = 1; i <= text.length; i++) {
+          input.value = text.slice(0, i);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          last = performance.now();
+        }
+        const press = () => {
+          const passed = performance.now() - last;
+          if (passed < ms) return void setTimeout(press, ms - passed);
+          button.click();
+          done(passed);
+        };
+        press();
+      }),
+    [TYPED[list.kind], delay] as const,
+  );
+  await expect(show(page)).toBeVisible();
+  await pressPauseOver(page); // the entrance, and the 150 ms are over
+  return took;
+}
+
+/** After the sheet has gone, before any check, so a run without the fix gives the figures too. */
+async function printTyped(page: Page, list: ListPage, delay: number, took: number, how: string): Promise<void> {
+  await page.waitForTimeout(700);
+  const query = decodeURIComponent(new URL(page.url()).search);
+  console.log(`TYPED ${list.name} ${delay} text=${await field(page).inputValue()} address=${query} (${how}, pressed after ${Math.round(took)} ms)`);
+}
+
+const typedThenFilter = (delay: number, earlier: boolean): Scenario => ({
+  title: `Filters opened ${delay} ms after the last letter${earlier ? ' of a second search' : ''}: the text and the filter both stay`,
+  run: async (page, list) => {
+    if (earlier) await search(page, list, EARLIER[list.kind]);
+    const took = await typeThenOpen(page, list, delay);
+    const promised = numberIn(await show(page).innerText());
+    const chosen = await choose(page, list, 0);
+    const held = await pressShow(page, list, 1, { q: TYPED[list.kind], ...chosen });
+    await printTyped(page, list, delay, took, 'Show');
+    expect(promised, 'the Show button counts the typed text').toBe(list.typed[0]);
+    expect(held.total).toBe(list.typed[1]);
+    await expect(field(page)).toHaveValue(TYPED[list.kind]);
+    await expectHeld(page, list, held);
+    await expect(field(page)).toHaveValue(TYPED[list.kind]); // after the reload
+    await backLeaves(page, list);
+  },
+});
+
+/** Without Show: the X, Escape and Back. */
+const CLOSES: readonly [string, (page: Page) => Promise<unknown>][] = [
+  ['Close', (page) => dialog(page).getByRole('button', { name: 'Close', exact: true }).click()],
+  ['Escape', (page) => page.keyboard.press('Escape')],
+  ['Back', (page) => page.goBack()],
+];
 
 export interface Scenario {
   readonly title: string;
@@ -282,6 +354,25 @@ export const SCENARIOS: readonly Scenario[] = [
       await expect.poll(() => path(page)).toBe(list.from);
       await page.waitForTimeout(700);
       expect([path(page), params(page)]).toEqual([list.from, {}]);
+    },
+  },
+  typedThenFilter(0, false),
+  typedThenFilter(0, true),
+  typedThenFilter(100, true),
+  typedThenFilter(300, true),
+  {
+    title: 'Filters opened right after the last letter and closed without Show: the text stays',
+    run: async (page, list) => {
+      for (const [how, close] of CLOSES) {
+        await search(page, list, EARLIER[list.kind]);
+        const took = await typeThenOpen(page, list, 0);
+        await close(page);
+        await expect(dialog(page)).toHaveCount(0);
+        await printTyped(page, list, 0, took, how);
+        await expect(field(page)).toHaveValue(TYPED[list.kind]);
+        await expectHeld(page, list, { total: list.typed[0], on: 0, address: { q: TYPED[list.kind] } });
+        await expect(field(page)).toHaveValue(TYPED[list.kind]); // after the reload
+      }
     },
   },
 ];
