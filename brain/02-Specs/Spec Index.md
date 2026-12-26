@@ -22,11 +22,11 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.52.0 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
 | SPEC-011 | [[Keyword Explanations]] | 0.6.0 | review | [[Card Keywords]], [[Card Data & Images]], [[Keyword Definitions in the Riot API]], [[ADR-0008 Keyword Glossary Source]] |
-| SPEC-012 | [[Changelog]] | 0.4.1 | draft | none (no game rules) |
+| SPEC-012 | [[Changelog]] | 0.4.2 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.14.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.17 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
-| SPEC-016 | [[Wishlist]] | 0.3.8 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
+| SPEC-016 | [[Wishlist]] | 0.3.9 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.3.0 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.8.0 | draft | [[Firestore Data Shape]] |
 | SPEC-019 | [[Trades]] | 0.1.32 | draft | [[Brief H-830 Friends and Trades]], [[Friends and Visibility]] |
