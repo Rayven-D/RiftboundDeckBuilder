@@ -1,5 +1,5 @@
 /**
- * H-2126, H-2127, H-2128, H-2131 (sweep 2026-12-26, Collection 1, 2, 3 and 6): the second press of a double press never answers
+ * H-2126, H-2127, H-2128, H-2131, H-2132 (sweep 2026-12-26, Collection 1, 2, 3, 6 and 7): the second press of a double press never answers
  * a question that has just opened, never closes a dialog that has just opened, and never lands on what lies under a sheet that
  * is closing. Quick presses that open and close nothing all count. Each test first shows that the second press does lie on the
  * other button. Real card snapshot, Firebase blocked. Time, distance and keyboard: second-press.spec.ts, app-dialog.spec.ts.
@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredTags } from '../src/app/shared/storage/records';
-import { W, WATER, binderSeed, openBinder, owned } from './binder-seed';
+import { BINDER, W, WATER, binderSeed, openBinder, owned } from './binder-seed';
 import { middleOf, overlap, pressBoth, pressEach, under } from './double-press';
 import { noticeSettled, pressPauseOver, type Seed } from './fixtures';
 
@@ -66,7 +66,7 @@ for (const size of [
     expect(await owned(page, WATER)).toBe(4);
   });
 
-test('COLL-129 / H-2127 (1440): Delete of a tag pressed twice where the question\'s Delete tag will be: the question stays and the tag too; a press after the pause deletes it', async ({ page }) => {
+test('COLL-025 / H-2127 (1440): Delete of a tag pressed twice where the question\'s Delete tag will be: the question stays and the tag too; a press after the pause deletes it', async ({ page }) => {
   const at0 = new Date().toISOString();
   const tags: StoredTags = {
     schemaVersion: 3,
@@ -154,6 +154,45 @@ test('COLL-118 / H-2131 (1440): the Select bar\'s "Delete from collection…" pr
   await expect(dialogs(page)).toBeVisible();
   await page.mouse.click(at.x, at.y);
   await expect(dialogs(page)).toHaveCount(0);
+});
+
+/** The boxes of the tiles on screen. */
+const tiles = async (page: Page) => Promise.all((await page.locator('app-collection-tile button.tile').all()).map(async (t) => (await t.boundingBox())!));
+
+test('SEARCH-050 / H-2132 (390): Clear all beside the chips pressed twice: the filter is off and the card that lies there now stays shut', async ({ page }) => {
+  await openBinder(page, seed, PHONE, '/collection');
+  const later = await tiles(page); // where the tiles are with no chips above them
+  await page.goto('/collection?cat=unit');
+  const clear = page.locator('app-card-search .clear-all');
+  await expect(clear).toBeVisible();
+  await expect(page.locator('app-collection-tile').first()).toBeVisible();
+  await still(page);
+  const at = overlap((await clear.boundingBox())!, later, 'Clear all and the tiles');
+  await pressBoth(page, at);
+  await expect(clear).toHaveCount(0);
+  await pressPauseOver(page);
+  expect(await under(page, at)).toBe('a tile');
+  await expect(dialogs(page)).toHaveCount(0);
+  await page.mouse.click(at.x, at.y);
+  await expect(card(page)).toBeVisible();
+});
+
+test('FRND-042 / H-2132 (390): Hide from friends in the folder menu pressed twice: the folder is hidden once and the card under the menu stays shut', async ({ page }) => {
+  await openBinder(page, seed, PHONE, `/collection?in=${BINDER}`);
+  const cards = await tiles(page);
+  await page.getByRole('button', { name: 'Folder actions for Main binder' }).click();
+  const hide = page.getByRole('menuitem', { name: 'Hide from friends' });
+  await expect(hide).toBeVisible();
+  await still(page);
+  const at = overlap((await hide.boundingBox())!, cards, 'Hide from friends and the tiles');
+  await pressBoth(page, at);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(notice(page)).toContainText('Undo');
+  await pressPauseOver(page);
+  expect(await under(page, at)).toBe('a tile');
+  await expect(dialogs(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Folder actions for Main binder' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Show to friends' })).toBeVisible();
 });
 
 for (const size of [DESKTOP, PHONE]) {

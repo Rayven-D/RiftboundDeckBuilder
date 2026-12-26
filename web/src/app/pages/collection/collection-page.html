@@ -135,7 +135,7 @@
         <span class="menu-row"><app-icon [name]="f.useForDecks ? 'check' : 'block'" class="menu-icon" />Use for decks</span>
       </button>
       <!-- H-833 FRND-042: Hide from friends / Show to friends (Card Inbox has no ⋮, so it can't be hidden). -->
-      <button mat-menu-item type="button" [attr.title]="folderHidden() ? null : sharingText.folderHelp" (click)="toggleFolderHidden()">
+      <button mat-menu-item type="button" [attr.title]="folderHidden() ? null : sharingText.folderHelp" appOnePress (click)="toggleFolderHidden()">
         <span class="menu-row"><app-icon [name]="folderHidden() ? 'visibility' : 'visibility_off'" class="menu-icon" />{{ folderHidden() ? sharingText.showAction : sharingText.hideAction }}</span>
       </button>
       <button mat-menu-item type="button" class="danger" (click)="deleteFolder()">Delete folder</button>

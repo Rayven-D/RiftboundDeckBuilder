@@ -161,6 +161,7 @@ import type { CopyMove, PlaceRef, PlacesView } from '../../core/copies/types';
 import { COPIES_UNREADABLE, Copies, PARTIAL_UNDO_NOTICE } from '../../core/copies/copies.service';
 import { deckLocksFrom } from '../../core/decks';
 import { FillNotices } from '../../shared/deck/fill-notices';
+import { OnePress } from '../../shared/second-press';
 import type { Folder, StoredFolders, UserDeck } from '../../shared/storage/records';
 import {
   CARD_INBOX,
@@ -343,6 +344,7 @@ interface Loaded {
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    OnePress,
     PlaceRail,
     NgTemplateOutlet,
     PriceChip,
