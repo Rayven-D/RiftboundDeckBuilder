@@ -239,9 +239,9 @@ test('TRADE-019 / H-2143 (390): Counter pressed twice, the second time just afte
   await still();
   const theirs = (await box.boundingBox())!;
   await open(url, PHONE, counter);
-  await counter.evaluate((e, dy) => {
-    e.closest<HTMLElement>('.bar-actions')!.style.transform = `translateY(${dy}px)`;
-  }, theirs.y + theirs.height / 2 - before.y);
+  // A style sheet, not a style: the bar is drawn anew when the server's answer comes.
+  await page.addStyleTag({ content: `app-trade-detail .bar-actions { transform: translateY(${theirs.y + theirs.height / 2 - before.y}px); }` });
+  await still();
   const at = overlap((await counter.boundingBox())!, [theirs], 'Counter and "sends nothing"');
 
   // The page's code takes longer than the 400 ms of the rule.
