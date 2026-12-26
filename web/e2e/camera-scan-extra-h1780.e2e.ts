@@ -529,6 +529,32 @@ test.describe('SPEC-020 0.8.0 a pile of the same card, and what stops the 2 s (S
     expect(await kept(page)).toBe(`${W} x1, ${V} x1`);
   });
 
+  // H-1756: AC 61's swaps hold the timer off, and AC 184's one swap has a still phone. Here every card is laid straight on the one
+  // before, on a phone that shakes as in AC 61, with the real 2 s. The cards print white on dark, as real ones do.
+  for (const when of ['countdown', 'message'] as const)
+    test(`SCAN-170 (a), SCAN-154, SCAN-028 / SPEC-020 AC 184, AC 61 (390) H-1756: six different cards laid straight on each other 1 s into the ${when}, the phone shaking (up to 1 % of the box every 120 ms): each is counted once, and none gains a copy after it was covered`, async ({ page }) => {
+      test.setTimeout(150_000);
+      await openScan(page, { cam: { shake: 0.01 } });
+      const counted: string[] = [];
+      const steps: string[] = [];
+      let covered = 0;
+      for (const c of [WIELDER, VIKTOR, KAISA, MISTRESS, SWARM, FARRON]) {
+        const laid = await show(page, { ...c, light: true });
+        if (covered) expect(laid - covered, `the next card was laid within the ${when}`).toBeLessThan(when === 'message' ? 1900 : 2900);
+        counted.push(`${c.code!.replace(' • ', '-')} x1`);
+        steps.push([...counted].sort().join(', '));
+        const at = await reads(page, steps.at(-1)!, laid, 30_000);
+        if (counted.length === 6) break;
+        covered = when === 'message' ? await message(page, at) : at;
+        await until(page, covered + 1000);
+      }
+      // The last one: no copy of it either, paused in its countdown.
+      await topPause(page).click();
+      await expect(pill(page)).toHaveText(PAUSED);
+      await page.waitForTimeout(6000);
+      expect(await said(page, 'list', 0), 'every change of the list').toEqual(steps);
+    });
+
   for (const what of ['the camera menu', '"Not right?"', 'a hidden page', 'Add'] as const)
     test(`SCAN-170 (d) / SPEC-020 AC 184 (390): ${what} during the 2 s: nothing is added by that timer`, async ({ page }) => {
       test.setTimeout(90_000);
