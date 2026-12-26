@@ -232,7 +232,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     await settle(400);
     expect(status()).toBe("Kai'Sa, Survivor, OGN 007.");
     await enter();
-    expect(tag($('.set-grid > li')[0].dataset['printing']!)).toBe('×1');
+    expect(tag($$('.set-grid > li')[0].dataset['printing']!)).toBe('×1');
     expect([box().selectionStart, box().selectionEnd]).toEqual([0, 1]);
     for (const [typed, number] of [
       ['007a', '007a'],
