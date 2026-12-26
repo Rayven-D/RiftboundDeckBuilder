@@ -57,6 +57,8 @@ async function signUp(page: Page, who: { email: string; name: string }): Promise
   await dialog.getByLabel('Username').fill(who.name);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
+  // The closed dialog's history entry is taken off a moment later (dialog-history.ts); a page.goto in that moment is aborted.
+  await expect.poll(() => page.evaluate(() => 'riftDialog' in ((history.state as object | null) ?? {}))).toBe(false);
 }
 
 /** The call the account menu's Sign out makes, reached through Angular's dev-mode debug API. */
