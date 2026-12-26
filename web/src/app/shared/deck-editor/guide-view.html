@@ -1,6 +1,10 @@
 @let h = host();
 <!-- DECK-171: the page's name line; first when read, above the deck list on a desktop. -->
 <div class="names"><ng-content /></div>
+<!-- DECK-173: one button for all steps, not inside .main-col or the sliding section, so it stays fixed to the window. -->
+@if (canNext()) {
+  <app-page-fab icon="chevron_right" [label]="nextLabel()" [look]="complete() ? 'filled' : 'outlined'" [popup]="null" [fold]="typing()" (pressed)="next()" />
+}
 
 <div class="main-col">
   <div #sentinel class="sentinel" aria-hidden="true"></div>
@@ -42,10 +46,8 @@
           [ctx]="contexts[cs]"
           [heading]="heading()"
           [status]="status()"
-          [nextLabel]="nextLabel()"
-          [complete]="complete()"
           [canNext]="canNext()"
-          (next)="next()"
+          (skip)="focusNext()"
           (startOver)="h.startOver()"
         />
       } @else {

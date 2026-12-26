@@ -19,6 +19,13 @@
   }
 }
 
+// DECK-173 (a): Next ends where the cards do: the deck list's column and the gap away from the content's edge.
+app-page-fab {
+  @media (min-width: 64rem) {
+    --fab-offset: calc(24rem + var(--space-5));
+  }
+}
+
 // The chain and the tools row follow this column's width, not the window's; both in rem, so large text counts too.
 .main-col {
   container: guide / inline-size;

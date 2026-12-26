@@ -1,5 +1,5 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, Injector, type Signal, type WritableSignal, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, type Signal, type WritableSignal, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { EmptyState } from '../empty-state';
 import { EndlessEnd, EndlessList } from '../endless-list/endless-list';
@@ -58,7 +58,7 @@ export const GUIDE_STATUS_ID = 'guide-status';
 
 /**
  * `app-guide-cards` (SPEC-006 DECK-154 to DECK-160, DECK-169, SPEC-014 SEARCH-074; Brief H-1829 A3 to A5): one card step
- * of the guided New deck: the tools row, the status line, the cards with the panel under the pressed one, and Next.
+ * of the guided New deck: the tools row, the status line and the cards with the panel under the pressed one. Next floats, in `app-guide`.
  */
 @Component({
   selector: 'app-guide-cards',
@@ -75,18 +75,16 @@ export class GuideCards {
   readonly ctx = input.required<GuideCardsContext>();
   readonly heading = input.required<GuideHeading>();
   readonly status = input<GuideStatus | null>(null);
-  /** "Next: Battlefields". */
-  readonly nextLabel = input.required<string>();
-  readonly complete = input(false);
+  /** The floating Next is there (DECK-173), and Skip to Next with it. */
   readonly canNext = input(false);
-  readonly next = output<void>();
+  /** Skip to Next: focus goes to the floating button. */
+  readonly skip = output<void>();
   readonly startOver = output<void>();
 
   private readonly doc = inject(DOCUMENT);
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly forward = viewChild<ElementRef<HTMLElement>>('forward');
 
   protected readonly sorts = EDITOR_SORTS;
   protected readonly noMatchFilters = NO_MATCH_FILTERS;
@@ -120,10 +118,6 @@ export class GuideCards {
   protected showAll(): void {
     this.ctx().setMine(false);
     this.after(() => this.find('.mine')?.focus());
-  }
-
-  protected skip(): void {
-    this.forward()?.nativeElement.focus();
   }
 
   // ---------------------------------------------------------------- a card and its panel (DECK-169, DECK-170)

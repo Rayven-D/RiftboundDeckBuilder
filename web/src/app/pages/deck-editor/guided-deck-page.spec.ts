@@ -1,5 +1,5 @@
 /**
- * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-172 (ACs 71 to 89) and SPEC-014 SEARCH-074
+ * The guided New deck on the page (H-1829): SPEC-006 P2 DECK-151 to DECK-173 (ACs 71 to 92) and SPEC-014 SEARCH-074
  * (AC 28), end to end over real tracked stores with the shipped card, ban and format data. The rules themselves are in
  * `shared/deck-editor/guided-deck.spec.ts`; browser Back, real reloads, widths and layout in `e2e/guided-deck-h1829.e2e.ts`.
  */
@@ -178,7 +178,10 @@ async function click(h: H, el: HTMLElement | null | undefined): Promise<void> {
   el!.click();
   await settle(h);
 }
-const next = (h: H) => click(h, q(h, '.forward'));
+/** The floating Next (DECK-173). */
+const forward = (h: H) => q(h, 'button.page-fab');
+const outlined = (h: H) => forward(h)!.classList.contains('outlined');
+const next = (h: H) => click(h, forward(h));
 /** An entry of Deck options (DECK-171), or of the menu that `button` opens. */
 async function menu(h: H, label: string, button = q(h, 'button.deck-options')): Promise<void> {
   await click(h, button);
@@ -204,7 +207,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     resetDialogHistory();
   });
 
-  it('DECK-151 DECK-154 DECK-155 DECK-171 AC 71 AC 84 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 and Next off, with "Choose a Legend first."', async () => {
+  it('DECK-151 DECK-154 DECK-155 DECK-171 DECK-173 AC 71 AC 84 /decks/new opens at Legend: only the name, the chain and the cards; steps 2 to 6 off, with "Choose a Legend first.", and no Next', async () => {
     const h = await setup('/decks/new');
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
@@ -216,11 +219,10 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(qa(h, 'button[data-step]').map((b) => b.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', 'true', 'true', 'true']);
     expect([reason(step(h, 'legend')), reason(step(h, 'main'))]).toEqual([null, 'Choose a Legend first.']);
     for (const gone of ['.back-link', '.format-select', '.verdict', 'button.save', 'button.discard', 'button[aria-label="Rename deck"]', 'button.open-deck']) expect(q(h, gone), gone).toBeNull();
-    const forward = q(h, '.forward')!;
-    expect([text(forward), forward.getAttribute('aria-disabled'), forward.classList.contains('button--outlined')]).toEqual(['Next: Champion', 'true', true]);
-    await click(h, forward);
-    expect(snack()).toBe('Choose a Legend first.');
+    // DECK-173 (b): no Next, no Skip to Next and no room kept for them.
+    expect([forward(h), q(h, 'button.skip'), document.documentElement.classList.contains('has-fab')]).toEqual([null, null, false]);
     await click(h, step(h, 'main'));
+    expect(snack()).toBe('Choose a Legend first.');
     expect(current(h)).toEqual(['legend']);
     expect(text(document.body)).not.toContain('Guided deck');
     expect(text(document.body)).not.toMatch(/press/i); // no explaining sentences (RJ)
@@ -308,7 +310,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks');
   });
 
-  it('DECK-157 DECK-162 AC 78 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows', async () => {
+  it('DECK-157 DECK-162 DECK-168 (g) AC 78 AC 90 choosing a Legend: "Chosen", 6 + 6 runes in the deck list and in the line, no jump, the next tag lights up, the name follows, the polite line names Next', async () => {
     const h = await setup('/decks/new');
     await click(h, art(h, AHRI));
     expect(url()).toBe('/decks/new?step=legend');
@@ -319,15 +321,68 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([text(tile(h, AHRI).querySelector('.tag')), art(h, AHRI).getAttribute('aria-pressed')]).toEqual(['Chosen', 'true']);
     expect(lines(h)).toEqual(["You don't own any legends yet. Showing all."]); // it comes before the runes
     expect(row(h, 'runes', 'calm rune')!.getAttribute('aria-label')).toBe('Calm Rune, 6 in Runes, 6 missing');
-    expect(polite(h)).toBe('Ahri, Nine-Tailed Fox is now the Legend.');
+    expect(polite(h)).toBe('Ahri, Nine-Tailed Fox is now the Legend. Next: Champion.');
     expect(text(q(h, '.unsaved'))).toBe('Unsaved');
-    expect(q(h, '.forward')!.classList.contains('button--outlined')).toBe(false);
+    expect(outlined(h)).toBe(false);
     expect(step(h, 'champion').classList.contains('tag--next')).toBe(true);
     expect(step(h, 'legend').getAttribute('aria-label')).toBe('Step 1, Legend, complete');
     expect(step(h, 'main').getAttribute('aria-label')).toBe(`Step 3, Main Deck, 0 of ${R.mainDeckSize}`);
     // DECK-163, DECK-172 (b): the Legend's row only opens Card details.
     await click(h, row(h, 'legend', AHRI));
     expect(text(dialog())).toContain('Ahri, Nine-Tailed Fox');
+  });
+
+  it('DECK-173 (b), (c), (f) AC 90 Next comes with the Legend, before the chain, takes no focus, is one button for every step with its own words and look, and is gone on Review', async () => {
+    const h = await setup('/decks/new');
+    art(h, AHRI).focus();
+    await click(h, art(h, AHRI));
+    const button = forward(h)!;
+    expect([text(button), outlined(h), button.hasAttribute('aria-haspopup')]).toEqual(['Next: Champion', false, false]);
+    expect(document.activeElement).toBe(art(h, AHRI));
+    // Its own child of the guide: a step that slides, or the column, would take it along.
+    expect([...q(h, 'app-guide')!.children].slice(0, 3).map((e) => (e.matches('div') ? e.classList[0] : e.localName))).toEqual(['names', 'app-page-fab', 'main-col']);
+    const seen: [string, boolean][] = [];
+    for (const s of ['champion', 'main', 'battlefields', 'sideboard']) {
+      await next(h);
+      expect([current(h), document.activeElement]).toEqual([[s], q(h, '#guide-heading')]);
+      expect(forward(h)).toBe(button); // no second arrival
+      expect(qa(h, 'app-guide button').filter((b) => /^Next/.test(text(b)))).toEqual([button]); // none after the cards
+      seen.push([text(button), outlined(h)]);
+    }
+    // Nothing chosen on them: outlined, and a press still went on. The Sideboard is optional.
+    expect(seen).toEqual([['Next: Main Deck', true], ['Next: Battlefields', true], ['Next: Sideboard', true], ['Next: Review', false]]);
+    await next(h);
+    expect([current(h), forward(h), q(h, 'button.skip'), document.documentElement.classList.contains('has-fab')]).toEqual([['review'], null, null, false]);
+    await click(h, step(h, 'main'));
+    expect(text(forward(h))).toBe('Next: Battlefields');
+  });
+
+  it('DECK-173 (c) AC 84 AC 91 outlined with one card missing, filled at 40', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved((d) => fill(champion(d), 'main', 1))] });
+    expect([text(forward(h)), outlined(h), step(h, 'battlefields').className.includes('tag--next')]).toEqual(['Next: Battlefields', true, false]);
+    await click(h, qa(h, '.card').find((b) => !b.getAttribute('aria-disabled')));
+    expect(step(h, 'main').getAttribute('aria-label')).toBe('Step 3, Main Deck, complete');
+    expect([outlined(h), step(h, 'battlefields').className.includes('tag--next')]).toEqual([false, true]);
+  });
+
+  it('DECK-168 (f) DECK-173 (f) AC 92 Skip to Next stands before the cards and moves focus to Next', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved(champion)] });
+    const skip = q(h, 'button.skip')!;
+    expect(text(skip)).toBe('Skip to Next');
+    expect(skip.compareDocumentPosition(q(h, 'ul.cards')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await click(h, skip);
+    expect([document.activeElement === forward(h), current(h)]).toEqual([true, ['main']]);
+  });
+
+  it('DECK-173 (e) on a phone Next is folded while the search field has focus, with the same name', async () => {
+    const h = await setup(`${EDIT}?step=main`, { decks: [saved(champion)], width: 'phone' });
+    const folded = () => forward(h)!.classList.contains('collapsed');
+    expect(folded()).toBe(false);
+    await click(h, q(h, '.search-button'));
+    expect(document.activeElement).toBe(q(h, 'app-card-search input'));
+    expect([folded(), text(forward(h))]).toEqual([true, 'Next: Battlefields']);
+    await key(h, 'Escape', q(h, 'app-card-search input')!);
+    expect(folded()).toBe(false);
   });
 
   it('DECK-154 DECK-157 a press on the chosen card does nothing; with an own Legend the line names the runes', async () => {
@@ -496,7 +551,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const [a] = PLAIN;
     const h = await setup(`${EDIT}?step=sideboard`, { decks: [saved((d) => guideAdd(G, d, card(a), 'main')!)], owned: { [a]: 3 } });
     expect(heading(h)).toBe(`Sideboard, 0 of ${R.sideboardMax}, Optional`);
-    expect(q(h, '.forward')!.classList.contains('button--outlined')).toBe(false);
+    expect(outlined(h)).toBe(false);
     expect([count(h, a), facts(h, a)]).toEqual(['', ['1 in Main Deck', 'Own 3']]);
     expect(art(h, a).getAttribute('aria-label')).toBe(`Add ${shown(a)} to Sideboard, 1 in deck, own 3`);
     // The deck isn't finished yet, so nothing is ticked off.
@@ -680,7 +735,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(side()).toEqual(['Step 5, Sideboard, optional', 'done']);
     expect(text(q(h, 'app-guide-deck-list h3[data-zone="sideboard"]'))).toBe('Sideboard Optional');
     expect(q(h, '#guide-deck-name')).toBeNull(); // a saved deck is renamed on Deck detail
-    expect([text(q(h, '#guide-heading')), q(h, '.forward')]).toEqual(['Review', null]);
+    expect([text(q(h, '#guide-heading')), forward(h)]).toEqual(['Review', null]);
     const total = 1 + R.mainDeckSize + R.battlefieldCount + R.runeDeckSize;
     expect(text(q(h, '.missing'))).toBe(`${total} copies missing`);
     const part = (id: string) => q(h, `[data-part="${id}"]`)!;
@@ -779,6 +834,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await click(h, art(h, BODY_ORDER));
     expect(dialog()).toBeNull();
     expect(snack()).toBe('Choose a new Chosen Champion.');
+    expect(polite(h)).toBe(`${shown(BODY_ORDER)} is now the Legend.`); // DECK-168 (g): Next only with the first one
     expect(qa(h, '[data-row^="champion|"]')).toEqual([]);
   });
 
@@ -1057,9 +1113,10 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(qa(h, '.banner button').map(text)).toEqual(['Try again', 'Full editor']);
     expect(tiles(h)).toEqual([]);
     expect(qa(h, 'button[data-step]').every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(forward(h)).toBeNull(); // DECK-173 (b)
     on = true;
     await click(h, qa(h, '.banner button')[0]);
-    expect([q(h, '.banner'), current(h)]).toEqual([null, ['champion']]);
+    expect([q(h, '.banner'), current(h), text(forward(h))]).toEqual([null, ['champion'], 'Next: Main Deck']);
   });
 
   it('DECK-167 a finished deck let in before the rules came goes to the full editor once they are there', async () => {
@@ -1078,6 +1135,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     let on = false;
     h = await setup('/decks/new?step=legend', { catalog: () => on });
     expect(text(q(h, '.banner p'))).toBe('Card data not loaded.');
+    expect(forward(h)).toBeNull(); // DECK-173 (b)
     expect(qa(h, '.banner button').map(text)).toEqual(['Try again']);
     expect(kept()).toBe(before);
     on = true;

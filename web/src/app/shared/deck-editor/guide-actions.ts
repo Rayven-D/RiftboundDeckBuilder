@@ -99,9 +99,10 @@ export class GuideActions {
         .finally(() => (this.asking = false));
       if (!ok) return;
     }
+    const first = this.host.draft().legend === null; // DECK-168 (g): Next has just appeared
     this.host.change(change.deck);
     this.host.queries.clear();
-    this.host.say(EDITOR_TEXT.nowLegend(name));
+    this.host.say(EDITOR_TEXT.nowLegend(name) + (first ? ' Next: Champion.' : ''));
     if (change.cards === 0 && change.championGone) this.host.notice(GUIDE_TEXT.chooseChampion);
   }
 

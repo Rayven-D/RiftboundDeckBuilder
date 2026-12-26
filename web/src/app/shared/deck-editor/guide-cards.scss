@@ -9,6 +9,11 @@
   }
 }
 
+// DECK-173 (g): with the floating Next the page's own scroll padding keeps what has focus clear of it and of the tab bar.
+:host-context(html.has-fab) {
+  --guide-bottom: 0px;
+}
+
 // ---- the tools row
 .lead {
   flex: 1 0 auto;
@@ -189,7 +194,8 @@ h2 {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   scroll-margin-top: var(--guide-top);
-  scroll-margin-bottom: var(--guide-bottom);
+  // Read by `reveal`, from the window's bottom edge. Only there while a floating button is (styles.scss).
+  scroll-margin-bottom: var(--fab-clearance, var(--guide-bottom));
 
   &::before {
     content: '';
@@ -230,11 +236,6 @@ h2 {
   justify-content: center;
   gap: var(--space-2);
   margin-top: var(--space-5);
-}
-
-.forward[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
 }
 
 // DECK-168 (b): 44 px with a mouse too, where the app's buttons are 40 px.

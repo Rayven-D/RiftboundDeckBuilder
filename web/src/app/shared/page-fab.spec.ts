@@ -136,6 +136,132 @@ describe('PageFab docking (SPEC-007 COLL-094, SPEC-005 OWN-094, Brief H-245 D1â€
 
 @Component({
   imports: [PageFab],
+  template: `<app-page-fab icon="chevron_right" [label]="label()" [popup]="null" [look]="look()" [fold]="fold()" />`,
+})
+class NextHost {
+  readonly label = signal('Next: Main Deck');
+  readonly look = signal<'filled' | 'outlined'>('outlined');
+  readonly fold = signal(false);
+}
+
+describe("PageFab as the guided deck builder's Next (SPEC-006 DECK-173, H-2060)", () => {
+  // The window the button reads; in the tests `window` is another object.
+  const view = document.defaultView!;
+  let restore: (() => void)[] = [];
+  const set = (name: 'scrollY' | 'matchMedia' | 'ResizeObserver', value: unknown) => {
+    const was = Object.getOwnPropertyDescriptor(view, name);
+    Object.defineProperty(view, name, { configurable: true, value });
+    restore.push(() => {
+      if (was) Object.defineProperty(view, name, was);
+      else Reflect.deleteProperty(view, name);
+    });
+  };
+  beforeEach(() => {
+    set('matchMedia', (q: string) => ({ matches: q.includes('max-width: 40rem') }));
+    set('scrollY', 0);
+  });
+  afterEach(() => {
+    restore.reverse().forEach((undo) => undo());
+    restore = [];
+    html.classList.remove('has-fab');
+  });
+
+  async function render() {
+    const fixture = TestBed.createComponent(NextHost);
+    await fixture.whenStable();
+    await nextFrame();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+    const scrollTo = async (y: number) => {
+      set('scrollY', y);
+      window.dispatchEvent(new Event('scroll'));
+      await fixture.whenStable();
+    };
+    return { fixture, host: fixture.componentInstance, button, scrollTo, folded: () => button.classList.contains('collapsed') };
+  }
+
+  it('DECK-173 (c), (d) / AC 90: it opens no dialog, is outlined or filled, and stays the same button when its words change', async () => {
+    const { fixture, host, button } = await render();
+    expect([button.hasAttribute('aria-haspopup'), button.hasAttribute('aria-expanded')]).toEqual([false, false]);
+    expect([button.classList.contains('step'), button.classList.contains('outlined')]).toEqual([true, true]);
+    host.look.set('filled');
+    host.label.set('Next: Battlefields');
+    await fixture.whenStable();
+    expect([button.classList.contains('step'), button.classList.contains('outlined')]).toEqual([true, false]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBe(button);
+    expect(button.textContent?.trim()).toBe('Next: Battlefields');
+  });
+
+  it('DECK-173 (e) / AC 90: on phones it folds on scrolling down and unfolds on scrolling up, at the top and when the step becomes complete; its name stays', async () => {
+    const { fixture, host, button, scrollTo, folded } = await render();
+    expect(folded()).toBe(false);
+    await scrollTo(300);
+    expect([folded(), button.textContent?.trim()]).toEqual([true, 'Next: Main Deck']);
+    await scrollTo(250);
+    expect(folded()).toBe(false);
+    await scrollTo(400);
+    expect(folded()).toBe(true);
+    await scrollTo(0);
+    expect(folded()).toBe(false);
+    await scrollTo(400);
+    expect(folded()).toBe(true);
+    host.look.set('filled');
+    await fixture.whenStable();
+    expect(folded()).toBe(false);
+  });
+
+  it('DECK-173 (e): the browser scrolling along with content that appears folds nothing; the user scrolling on does', async () => {
+    let resized = () => undefined as void;
+    set('ResizeObserver', class {
+      constructor(run: () => void) {
+        resized = run;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    });
+    const { scrollTo, folded } = await render();
+    await scrollTo(300);
+    await scrollTo(280);
+    expect(folded()).toBe(false);
+    await nextFrame();
+    resized(); // a line above came in, and the browser holds the cards in place
+    await scrollTo(310);
+    expect(folded()).toBe(false);
+    await nextFrame();
+    await scrollTo(315); // from the new place: within the slop
+    expect(folded()).toBe(false);
+    await scrollTo(330);
+    expect(folded()).toBe(true);
+    // The top still unfolds it, also then.
+    await nextFrame();
+    resized();
+    await scrollTo(0);
+    expect(folded()).toBe(false);
+  });
+
+  it('DECK-173 (e): it stays folded while told to, also at the top and when the step becomes complete', async () => {
+    const { fixture, host, scrollTo, folded } = await render();
+    host.fold.set(true);
+    await fixture.whenStable();
+    expect(folded()).toBe(true);
+    await scrollTo(0);
+    host.look.set('filled');
+    await fixture.whenStable();
+    expect(folded()).toBe(true);
+    host.fold.set(false);
+    await fixture.whenStable();
+    expect(folded()).toBe(false);
+  });
+
+  it('DECK-173 / COLL-094: without a look nothing of it is there, so Collection and Decks keep their button', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button.page-fab')!;
+    expect(['step', 'outlined', 'collapsed'].filter((c) => button.classList.contains(c))).toEqual([]);
+  });
+});
+
+@Component({
+  imports: [PageFab],
   template: `<app-page-fab label="Add to your collection" popup="menu" [expanded]="open()" (pressed)="presses.push($event)" />`,
 })
 class MenuHost {
