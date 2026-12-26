@@ -111,12 +111,23 @@ headline too; proposed: title `A new Home`, no short line.
 | GitHub 51942228788: types, lint, build | green |
 | same: unit tests | 5,472 passed, 1 todo, 343 files; speed tests 2 of 2; no unhandled error found; `NG0956` and `NG0912` warnings only, as in earlier runs |
 | same: services, functions | 148 in 11 files; 162 in 8 files |
-| GitHub 51942260431: browser and two-user files | 1,309 passed, 1 failed, 9 skipped, no reruns, over 109 of the 116 files in `web/e2e` (own count from the log). The other 7 are on the PC list. 3 of the 1,309 are known limits marked `test.fail`: H-2063 (twice) and one in `camera-scan-stack-h1600`. The 9 skipped are measurements and picture scripts that run only on request |
-| the 1 failed: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed) | the card was not held again after the full scan. Repeated: 20 of 20 on `6c0b7461` (51943262967) and 20 of 20 on `f447e1de` (51943285424), both list states. Not reproduced, cause unknown |
+| GitHub 51942260431: browser and two-user files | 1,309 passed, 1 failed, 9 skipped, no reruns, over 109 of the 116 files in `web/e2e` (own count from the log). The other 7 are on the PC list. The skipped tests and the known limits are listed under the table |
+| the 1 failed: `camera-scan-heat-h1561.e2e.ts:331` (AC 71, a shaking card, 390, list closed) | the card was not held again after the full scan. Repeated on `6c0b7461` (51943262967) and `f447e1de` (51943285424): this case 10 of 10 on each, the same with the list open 10 of 10 on each. Not reproduced; probably timing, not proven |
 | PC: rules | 153 of 153 (reported by the PC session) |
 | PC: functions tests that stay there | 70 passed, 1 skipped (`price-link-cache`, its local data is missing) (reported) |
 | PC: emulator and camera files | **not run yet** |
 | AC 61 wrong-card batches | not in either round. Last: 168 of 168 at `f447e1de`; the read and lock code is unchanged since. **The fixes for H-2100 and H-2101 touch it, so run both batches again after them** |
+
+**The 9 skipped tests** all need a setting that the round leaves off on purpose; none is a check that should have run:
+- `camera-scan-extra-h1780`, 6: the AC 189 measurement of movement and swaps with `resetTiles` 2, 3 and 4 (`AC189=1`).
+- `camera-scan-idle-heat-h1608`, 1: a report of processor time (`H1608_SECONDS`).
+- `camera-scan-star-h1900`, 1: the star count on real card pictures (`STAR_COUNT`), which may not run on GitHub.
+- `redesign-h788`, 1: screenshots only.
+
+**The 3 known limits** (`test.fail`: they failed as expected and count as passed):
+- `collection-focus-h2060`, 2 (390 and 1440): deleting the last tile puts the focus on the first one. Open as H-2063.
+- `camera-scan-stack-h1600`, 1 (320, 3 s a read): on a very slow phone some quickly laid cards are neither added nor asked about.
+  Known since 2026-12-17.
 
 ## Not covered
 Nothing was tried in a browser or on a phone here. iPhone, real cards, the on-screen keyboard over Next, scroll after "Keep editing", two
