@@ -70,3 +70,26 @@ Quick sweep, 390 x 844 (touch) first, then 1440 x 900, account R (real cards), l
 - Review shows what is short in one look and lets an unfinished deck be saved.
 - Test draw recovers from a failed load without a reload.
 - Both themes hold up; nothing scrolls sideways at 390, also at 200 % text.
+
+## IDs and board rows
+Fixed before 0.0.10 on `loop/release-0.0.10-fixes` with the defaults above (decided by the orchestrator; *default, proposed*, no RJ words):
+
+| ID | Report | Finding above |
+|---|---|---|
+| H-2110 | E1 | 1, guide notices outlive their reason |
+| H-2111 | E2 | 3, import adds a 4th copy of the Chosen Champion |
+| H-2112 | E3 | 4, focus after Start over and Discard |
+| H-2113 | E4 | 5, focus after a card's last copy is removed |
+| H-2114 | E5 | 6, point of the card panel |
+| H-2115 | E6 | 7, Next over the panel in a low window |
+| H-2116 | E7 | 8, Rename deck moves the page |
+| H-2120 | E11 | 12, "Rune Pool" |
+
+Rows for the board (the bookkeeper files them):
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-2117 | P3 | spec-writer | todo |  | ui-sweep 2026-12-26 | Import deck, review: "Pick the Chosen Champion." lists about 185 champions in one alphabetical list, and nothing marks the few that fit the Legend. Default, proposed: the Legend's own champions first, the rest under a second heading. Then a builder row | The spec says the order and both headings; at 390 with Ahri as Legend her champions are the first options | 0 | [[07-Loop/UI Sweep/2026-12-26/Editor]] |
+| H-2118 | P3 | spec-writer | todo |  | ui-sweep 2026-12-26 | Decks, a deck, Edit cards, change, Save, browser Back: the first Back shows the same deck page again, only the second leaves it (as DECK-165 (c) reads for the page it was opened from). Default, proposed: Save goes back to the deck page that is already in the history instead of adding one | DECK-165 (c) says it; after Save one Back lands on Decks, at 390 and 1440 | 0 | [[07-Loop/UI Sweep/2026-12-26/Editor]] |
+| H-2119 | P3 | builder | todo |  | ui-sweep 2026-12-26 | New deck, Deck options, Discard, "Discard changes", then browser Back opens an empty New deck at the Legend step. Nothing is lost. Default, proposed: leave the step addresses behind, as Save does | After Discard, Back goes to the page before New deck, at 390 and 1440 | 0 | [[07-Loop/UI Sweep/2026-12-26/Editor]] |
+| H-2121 | P3 | builder | todo |  | ui-sweep 2026-12-26 | New deck: Angular warns NG0956 again and again once a Legend is chosen or a card panel is open (a list of one item is made anew on every change). No visible effect. Default, proposed: track that list by a key | A walk through all six steps leaves no NG0956 in the console | 0 | [[07-Loop/UI Sweep/2026-12-26/Editor]] |
