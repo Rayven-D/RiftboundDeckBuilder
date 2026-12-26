@@ -1033,3 +1033,7 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1742 (trial checked in run 7; L-020's text by the bookkeeper) | builder | opus, by opus | PASS | try 2 | — | — |
 | 2026-12-25 | H-1980 | builder | sonnet, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1980 (second validation, after the merges) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1943 (parts 1, 2, 4, 6) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1944 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1954 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1846 (part 3) | builder | sonnet, by opus | PASS | try 1 | — | — |

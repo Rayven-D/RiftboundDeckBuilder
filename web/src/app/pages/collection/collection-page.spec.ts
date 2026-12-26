@@ -2039,7 +2039,7 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     return { h, spy, before, finish };
   }
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the 2 new copies', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the 2 new copies', async () => {
     const { h, spy, finish } = await closeWhileSaving();
     finish();
     await vi.waitFor(async () => {
@@ -2052,7 +2052,7 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect((await stores.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 3, byPrinting: { [ionPrinting]: 3 } } });
   });
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
     const { h, spy, before, finish } = await closeWhileSaving({ fails: true });
     finish();
     await vi.waitFor(async () => {
@@ -2065,7 +2065,7 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(text(h, '#count-line')).toBe('1 copy of 1 card');
   });
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
     const { h, finish } = await closeWhileSaving({ empty: true });
     finish();
     await vi.waitFor(async () => {
@@ -2076,7 +2076,7 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
   });
 
   for (const where of ['a field', '<body>'] as const) {
-    it(`SEARCH-065 (e) / SPEC-014 AC 35 (H-1956): focus moved to ${where} before the cards show on an empty collection stays there`, async () => {
+    it(`SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): focus moved to ${where} before the cards show on an empty collection stays there`, async () => {
       const { h, finish } = await closeWhileSaving({ empty: true });
       const field = document.body.appendChild(document.createElement('input'));
       try {

@@ -81,3 +81,6 @@ At 3077ded5 (script unchanged since 93bb5a81) · **FAIL** (try 1)
 - Known limit, in the note: a forced end of the script on Windows skips the clean-up.
 
 **Reused:** GitHub 51902910436 (93bb5a81) 5 script tests, also in the full unit run above; the author's run on this PC (9a420084). **Run here:** `precheck.js` (2 FAIL, both Handoff Board H-640 pins, for the bookkeeper), `RGAPI-` and Firebase import searches (none new). No test, build, server or browser.
+
+## Renumbered in the merge with run 13 (2026-12-26)
+Run 13 took SPEC-014 0.11.1, AC 35 and Open question 23 first. For H-1956 these are now **0.11.2, AC 36 and Open question 24**; the text above keeps the old numbers. No wording changed.

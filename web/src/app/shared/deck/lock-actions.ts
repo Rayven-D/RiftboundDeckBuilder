@@ -103,7 +103,7 @@ let nextId = 0;
             [attr.aria-describedby]="locksUnreadable() ? reasonId : null"
             (click)="unlock()"
           >
-            <app-icon name="lock_open" />{{ saving() ? text.unlocking : text.unlock }}
+            <app-icon matButtonIcon name="lock_open" />{{ saving() ? text.unlocking : text.unlock }}
           </button>
         } @else {
           <button
@@ -117,7 +117,7 @@ let nextId = 0;
             aria-haspopup="dialog"
             (click)="lockIn()"
           >
-            <app-icon name="lock" />{{ saving() ? text.lockingIn : text.lockIn }}
+            <app-icon matButtonIcon name="lock" />{{ saving() ? text.lockingIn : text.lockIn }}
           </button>
         }
       </div>

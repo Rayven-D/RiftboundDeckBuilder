@@ -418,7 +418,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     ['the backdrop', () => tap(Array.from(document.querySelectorAll<HTMLElement>('.cdk-overlay-backdrop')).at(-1)!)],
   ] as const) {
     for (const out of [{ status: 'written' }, { status: 'error', message: FAILED }] as const) {
-      it(`SEARCH-065 (e) / SPEC-014 AC 35: ${how} closes at once while it saves, with no question; the write ends once${out.status === 'error' ? ', and the page is told that it failed' : ''}`, async () => {
+      it(`SEARCH-065 (e) / SPEC-014 AC 36: ${how} closes at once while it saves, with no question; the write ends once${out.status === 'error' ? ', and the page is told that it failed' : ''}`, async () => {
         let done!: (o: CommitOutcome) => void;
         const o = fake(() => new Promise<CommitOutcome>((r) => (done = r)));
         const { closed } = await open(o.data, how === SWIPE ? addCardsDialogConfig(true) : {});
@@ -440,7 +440,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     }
   }
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35: a list being saved can\'t be changed: Add 1, Remove 1, −, + and Remove line do nothing', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36: a list being saved can\'t be changed: Add 1, Remove 1, −, + and Remove line do nothing', async () => {
     const { data, calls } = fake(never);
     await open(data);
     await tap(addOf(ion), 2);
@@ -454,7 +454,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35: closed while it saves, before the fill step could show: the write goes on without filling a deck', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36: closed while it saves, before the fill step could show: the write goes on without filling a deck', async () => {
     let ask!: () => Promise<FillAnswer>;
     const { data } = fake((_, h) => {
       ask = () => h.askFill!(FILL, {});
@@ -468,7 +468,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     expect(await ask()).toBe('skip');
   });
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35: closed after "Add and fill decks": a changed plan asks nothing more and fills no deck; a failed write is told by the page and not tried again', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36: closed after "Add and fill decks": a changed plan asks nothing more and fills no deck; a failed write is told by the page and not tried again', async () => {
     for (const [note, answer] of [[{ changed: true }, 'skip'], [{ error: FAILED }, 'cancel']] as const) {
       let again!: () => Promise<FillAnswer>;
       const o = fake(async (_, h) => {
@@ -487,7 +487,7 @@ describe('H-1106 Collection add search (SPEC-014 SEARCH-065, AC 23)', () => {
     }
   });
 
-  it('SEARCH-065 (e) / SPEC-014 AC 35: while "Fill your decks?" waits, closing still asks "Discard your list?", and Discard writes nothing', async () => {
+  it('SEARCH-065 (e) / SPEC-014 AC 36: while "Fill your decks?" waits, closing still asks "Discard your list?", and Discard writes nothing', async () => {
     let answer: FillAnswer | null = null;
     const o = fake(async (_, h) => {
       answer = await h.askFill!(FILL, {});
