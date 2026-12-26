@@ -101,8 +101,8 @@ async function samePlace(page: Page, before: Awaited<ReturnType<typeof placeIn>>
   expect(Math.abs(now.y - before.y)).toBeLessThanOrEqual(1);
 }
 
-for (const size of SIZES) {
-  test(`DECK-120, SEARCH-083 (c) / SPEC-006 AC 90 (${size.width}): Back out of New deck from deep in the Main Deck's cards, then Keep editing: the same place and the same number of cards`, async ({ page }) => {
+for (const pause of [0, 1500]) for (const size of SIZES) {
+  test(`pause ${pause} DECK-120, SEARCH-083 (c) / SPEC-006 AC 90 (${size.width}): Back out of New deck from deep in the Main Deck's cards, then Keep editing: the same place and the same number of cards`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
     await open(page, size, '/decks', await buildRealSeed());
@@ -117,8 +117,22 @@ for (const size of SIZES) {
     if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
     await expect(mine).toHaveAttribute('aria-pressed', 'false');
     const before = await goDeep(page);
+    await page.waitForTimeout(pause);
+    await page.evaluate(() => {
+      const w = window as unknown as { scrollLog: string[] };
+      w.scrollLog = [];
+      const t0 = performance.now();
+      const note = (what: string) =>
+        w.scrollLog.push(`${Math.round(performance.now() - t0)} ${what} y=${Math.round(scrollY)} pinned=${document.documentElement.style.top || '-'} entry=${navigation.currentEntry?.index} ${location.pathname}${location.search} ${history.scrollRestoration}`);
+      note('start');
+      addEventListener('scroll', () => note('scroll'));
+      addEventListener('popstate', () => (note('popstate'), setTimeout(() => note('after popstate'), 0)));
+      navigation.addEventListener('currententrychange', (e) => note(`entrychange ${e.navigationType}`));
+    });
     await move(page, -2); // over the Legend step, out of the guide
     await keepEditing(page, /step=main$/);
+    await page.waitForTimeout(500);
+    console.log(`SCROLLLOG ${size.width} pause ${pause} before ${JSON.stringify(before)} now ${JSON.stringify(await placeIn(page))}\n${(await page.evaluate(() => (window as unknown as { scrollLog: string[] }).scrollLog)).join('\n')}`);
     await samePlace(page, before);
   });
 }
