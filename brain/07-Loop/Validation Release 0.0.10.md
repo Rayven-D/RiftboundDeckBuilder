@@ -249,6 +249,8 @@ Nothing found so far that blocks the release. All changed app code was read; the
 - **RJ's words** ("yes", "yes use it", "Answer: A", "select all", "appearance improvements and bug fixes") were checked at the source: quoted correctly.
 - **Server:** `functions/src`, `shared/`, rules and indexes are the same as the version that is live, so no new deploy.
 - **Pre-check:** 4 fail, all the pins row H-640 (live: SPEC-003 0.49, SPEC-005 0.61, SPEC-006 0.46, SPEC-007 0.63). The 1 warning is the 2v2 ban list text of try 1.
+- **Select all on the server:** Move, Delete, Hide and Undo with 1,200 tiles and 3,000 copies selected arrive whole, a second browser shows the same, and a Delete cut off halfway is finished later (6 tests on the PC, read here).
+- **Not serious:** H-2187, at 200 % text on a phone the search row covers the top of the selection bar near the top of the page, and Select all makes that bar 74 px higher. A row for 0.0.11.
 - **Not serious:** H-2181, pressing A, then B, then A again within 400 ms, does nothing the second time. It is a row for 0.0.11.
 
 ### Counts of try 3
@@ -259,12 +261,13 @@ Nothing found so far that blocks the release. All changed app code was read; the
 | GitHub 52001433314 on `b10ba97f`: full round | 1,483 passed, 0 failed, 9 skipped as before, no retries; 123 files (117 browser, 6 emulator). The 3 known limits fail as expected |
 | GitHub 52001500530 on `b10ba97f`: AC 61 twice | 168 of 168 |
 | PC, as reported: `camera-scan-shots-h1777` on `a0e3ed74`; real card pictures on `79f80b1e` | green; 6 stars missed in 85 signed lays, 0 false stars. One block stalled and passed when run again. No scanner code changed after either commit, so both count for `b10ba97f` |
+| PC on `b10ba97f`, as reported: emulator files | 93 passed, 0 failed: `password-sign-in` 16 (in three parts), `camera-scan-signout` 4, `displayed-cards-h1892` 7, `new-deck-draft-h1829` 1, `marks-compat-h1559` 9, `friend-collection-h2060` 8, `second-press-shell` 8, `friend-phone-filters-h2177` 34, `select-all-h2182` 6. With the full round, every browser and emulator file ran |
+| PC on `79f80b1e`, as reported: rules and functions | rules 153 of 153; functions 130 passed, 1 skipped (`price-link-cache.test.ts`, "full pull on the local 2026-12-14 cache": its data is missing; the price run below covers it). Nothing in `functions/`, `shared/` or the rules changed after that commit |
 | GitHub 51991682848 on `79f80b1e`: full round | 1 failed, a hasty test, repaired in c7d8ccba |
 | GitHub 51991719627 on `79f80b1e`: AC 61 twice | 168 of 168 |
 | GitHub 51999199943 on `d009729e`: Select all and Hide pressed twice, 10 each | 260 of 260 |
 
 ### Still open
-- PC on `b10ba97f`: the emulator files that never run on GitHub, the server tests of Select all, rules and the 6 functions files.
 - The sweep's retest by hand on the final commit.
 - One reading of the stand-in list's switch, see below.
 
