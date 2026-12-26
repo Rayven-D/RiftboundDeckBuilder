@@ -362,16 +362,27 @@ test('HOME-061 (1440 to 641): the hero has two columns, the whole fan is on the 
           extra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           left: Math.min(...fan.map((r) => r.left)) - Math.max(...ink, ...buttons),
           right: rect(document.body).right - Math.max(...fan.map((r) => r.right)),
-          overlaps: chips.flatMap((a, i) => chips.slice(i + 1).filter((b) => a.left < b.right - 3 && b.left < a.right - 3 && a.top < b.bottom && b.top < a.bottom)).length,
+          // Per pair, 1-2, 1-3, 2-3: how far one chip lies over the other in px; negative is the space between them.
+          over: [[0, 1], [0, 2], [1, 2]].map(([i, j]) => {
+            const [a, b] = [chips[i], chips[j]];
+            return Math.round(10 * Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top)) / 10;
+          }),
         };
       });
-    // The cards move to their new places with a short transition.
-    await expect.poll(async () => (await measure()).right, { message: `fan inside the page at ${width}` }).toBeGreaterThanOrEqual(0);
-    await expect.poll(async () => (await measure()).left, { message: `fan beside the copy at ${width}` }).toBeGreaterThanOrEqual(0);
+    // The cards move to their new places with a transition, very short with reduced motion: measure when all stand still.
+    await page.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      await frame();
+      await frame();
+      await Promise.all(document.querySelector('app-ownership-fan')!.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null)));
+      await frame();
+    });
     const m = await measure();
     console.log(`HOME-061 ${width}`, JSON.stringify(m));
     expect(m.extra).toBeLessThanOrEqual(0);
-    expect(m.overlaps).toBe(0);
+    expect(m.left, `fan beside the copy at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(m.right, `fan inside the page at ${width}`).toBeGreaterThanOrEqual(0);
+    for (const px of m.over) expect(px, `chips at ${width}`).toBeLessThanOrEqual(3);
   }
 });
 

@@ -177,8 +177,11 @@
 @container fan (max-width: 27rem) {
   @include chips-apart;
 
+  /* The two lower chips stay clear of each other, with a wider system font too. */
   .fan-chip {
     --font-size-xs: min(0.75rem, 4.2cqi);
+    --space-1: min(0.25rem, 1.2cqi);
+    --space-2: min(0.5rem, 2cqi);
   }
 }
 
