@@ -28,6 +28,7 @@ import {
   marksDelta,
   takeMarks,
 } from './marks';
+import type { HiddenHoldings } from './friend-view';
 import type { PrintingIds } from './printing-ids';
 import { hiddenSets, type SharingMaps } from './sharing';
 import type { PlaceRef, TradeDeltas, TradeLine, TradeReceiptSummary, TradeShortLine } from './trades';
@@ -106,6 +107,8 @@ export interface TradeUserData {
   wishlist: Record<string, PlanWish> | null;
   /** `state/sharing` maps (FRND-040); null = no document (nothing hidden). */
   sharing?: SharingMaps | null;
+  /** What the hidden decks and folders hold, as the friend view reads it (TRADE-081); absent = as `decks` and `placements` say. */
+  hiddenHoldings?: HiddenHoldings;
 }
 
 // ---- Copies ----
@@ -179,16 +182,18 @@ export function visibleAvailability(
   copyKey: string,
 ): { visible: number; inLockedDecks: number; visibleAvailable: number } {
   const hide = hiddenSets(u.sharing ?? null);
-  if (hide.cards.has(cardKey)) return { visible: 0, inLockedDecks: 0, visibleAvailable: 0 };
+  const hidden = u.hiddenHoldings;
+  if (hide.cards.has(cardKey) || hidden?.unknown || hidden?.unknownCards.has(cardKey)) return { visible: 0, inLockedDecks: 0, visibleAvailable: 0 };
   let visible = ownedCopies(u.collection?.[cardKey]).get(copyKey) ?? 0;
-  for (const [folderId, n] of folderHolds(u, cardKey, copyKey)) if (hide.folders.has(folderId)) visible -= n;
+  if (hidden) visible -= hidden.copies.get(cardKey)?.get(copyKey) ?? 0;
+  else for (const [folderId, n] of folderHolds(u, cardKey, copyKey)) if (hide.folders.has(folderId)) visible -= n;
   const locked = new Set(u.lockedDeckIds);
   let inLockedDecks = 0;
   let unusable = 0;
   for (const d of u.decks) {
     if (!d.live) continue;
     const n = held(d.copies, cardKey, copyKey);
-    if (hide.decks.has(d.id)) visible -= n;
+    if (hide.decks.has(d.id)) visible -= hidden ? 0 : n;
     else if (!d.readable) unusable += n;
     else if (locked.has(d.id)) inLockedDecks += n;
   }

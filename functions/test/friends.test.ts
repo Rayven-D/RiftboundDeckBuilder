@@ -201,6 +201,16 @@ describe('FRND-013 / FRND-014 decline and cancel (AC 5)', () => {
     refused(await cancel(a, c.uid), 'NOT_FOUND', 'no-request');
   });
 
+  it('FRND-013 / FRND-090 the sender’s account document is gone: NOT_FOUND / no-request, no edges', async () => {
+    const a = await user('RJ Smith');
+    const c = await user('Kai');
+    await send(a, 'Kai');
+    await db().collection('users').doc(a.uid).delete();
+    refused(await accept(c, a.uid), 'NOT_FOUND', 'no-request');
+    expect(await edge(a.uid, c.uid)).toBeUndefined();
+    expect(await edge(c.uid, a.uid)).toBeUndefined();
+  });
+
   it('FRND-013 only the request’s `to` can accept: the sender accepting finds no request', async () => {
     const a = await user('RJ Smith');
     const c = await user('Kai');
@@ -290,11 +300,39 @@ describe('FRND-090 / SYNC-173 deleteSocialData (AC 20)', () => {
     expect((await deleteSocial(a)).status).toBe(200);
   });
 
+  it('FRND-090 while the account document exists: refused, and the limit, the name, the friends and the displayed cards stay', async () => {
+    const a = await user('RJ Smith');
+    const b = await user('Zoë');
+    await send(a, 'Zoë');
+    await accept(b, a.uid);
+    const cards = db().collection('users').doc(a.uid).collection('profile').doc('cards');
+    await cards.set({ schemaVersion: 1, cards: [] });
+    await db().collection('rateLimits').doc(a.uid).set({ sendFriendRequest: { start: Date.now() - 1000, count: 30 } });
+
+    const r = await deleteSocial(a);
+    expect(r.body.error?.status).toBe('FAILED_PRECONDITION');
+    refused(await send(a, 'nobody'), 'RESOURCE_EXHAUSTED', 'rate-limited');
+    expect((await db().collection('usernames').doc('rj smith').get()).get('uid')).toBe(a.uid);
+    expect(await edge(b.uid, a.uid)).toBeDefined();
+    expect((await cards.get()).exists).toBe(true);
+
+    // The app's order: the document first, then this call.
+    await db().collection('users').doc(a.uid).delete();
+    expect((await deleteSocial(a)).status).toBe(200);
+    expect((await db().collection('usernames').doc('rj smith').get()).exists).toBe(false);
+  });
+
+  it('FRND-090 an account that never had a document: succeeds', async () => {
+    const a = await signUp();
+    expect((await deleteSocial(a)).status).toBe(200);
+  });
+
   it('FRND-090 / SYNC-192 (e) / AC 48 (H-1892) the displayed cards of the caller are gone, nobody else’s; a second call succeeds', async () => {
     const a = await user('RJ Smith');
     const b = await user('Zoë');
     const cards = (uid: string) => db().collection('users').doc(uid).collection('profile').doc('cards');
     for (const u of [a, b]) await cards(u.uid).set({ schemaVersion: 1, cards: [{ cardKey: 'gust', printingId: 'OGN-020' }] });
+    await db().collection('users').doc(a.uid).delete(); // SYNC-096 step 2
     expect((await deleteSocial(a)).status).toBe(200);
     expect((await cards(a.uid).get()).exists).toBe(false);
     expect((await cards(b.uid).get()).exists).toBe(true);

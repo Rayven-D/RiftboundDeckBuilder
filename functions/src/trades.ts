@@ -101,11 +101,14 @@ function sidesArg(data: unknown): { sending: TradeLine[]; receiving: TradeLine[]
   return s;
 }
 
-/** TRADE-060 (8): both friendship edges exist. */
-async function checkFriends(tx: Transaction, db: Firestore, a: string, b: string): Promise<DocumentSnapshot[]> {
-  const edges = await tx.getAll(edgeRef(db, a, b), edgeRef(db, b, a));
-  if (!edges.every((e) => e.exists)) refuseTrade('NOT_FRIENDS');
-  return edges;
+/**
+ * TRADE-060 (8): both friendship edges and the friend's account document exist (a deleted account's edges go a moment
+ * after its document, SYNC-173). Returns the friend's account document.
+ */
+async function checkFriends(tx: Transaction, db: Firestore, me: string, friend: string): Promise<DocumentSnapshot> {
+  const docs = await tx.getAll(edgeRef(db, me, friend), edgeRef(db, friend, me), db.collection('users').doc(friend));
+  if (!docs.every((d) => d.exists)) refuseTrade('NOT_FRIENDS');
+  return docs[2];
 }
 
 /** TRADE-060 (9): the line rules and limits (TRADE-034, TRADE-053, TRADE-140). */
@@ -181,10 +184,9 @@ export async function propose(uid: string, data: unknown): Promise<TradeResult> 
       return refuseTrade('BAD_LINE');
     }
     if (friend === uid) refuseTrade('SELF_TRADE');
-    await checkFriends(tx, db, uid, friend);
+    const friendAccount = await checkFriends(tx, db, uid, friend);
     checkLines(sides.sending, sides.receiving, sides.emptySide);
     await checkOpenLimits(tx, db, uid, friend);
-    const friendAccount = await tx.get(db.collection('users').doc(friend));
     const me = await readTradeUser(tx, db, uid);
     const them = await readTradeUser(tx, db, friend, true);
     checkReady(me, them);
