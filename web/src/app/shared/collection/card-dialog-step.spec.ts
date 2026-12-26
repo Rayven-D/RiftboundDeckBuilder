@@ -161,6 +161,8 @@ describe('SPEC-007 COLL-136 Previous card / Next card in the Collection card dia
 
   it.each(['head', 'bar'] as const)('COLL-136 / H-2154: in the %s, a press that reaches the first or the last tile moves the focus to the other button; before the end it stays', (pair) => {
     const d = render('e1');
+    // The style sheet hides the bar at jsdom's width, and jsdom puts no focus on what is hidden.
+    d.el.querySelector<HTMLElement>('.step-bar')!.style.display = 'flex';
     const press = (name: string) => {
       d[pair](name).focus();
       d[pair](name).click();
