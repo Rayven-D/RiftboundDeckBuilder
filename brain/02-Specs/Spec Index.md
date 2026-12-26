@@ -12,17 +12,17 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | ID | Spec | Version | Status | Research and design notes |
 |---|---|---|---|---|
 | SPEC-001 | [[Card Data Model]] | 0.12.2 | review | [[Card Data & Images]], [[Sets]], [[Ban List]], [[Deck Construction Rules]], [[TCGplayer Card Prices 2026-12-14]] |
-| SPEC-002 | [[Deck Legality]] | 0.8.12 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
+| SPEC-002 | [[Deck Legality]] | 0.8.13 | review | [[Deck Construction Rules]], [[Ban List]], [[Formats]], [[Sets]] |
 | SPEC-003 | [[Collection Import]] | 0.46 | review | [[Collection Import Formats]], [[Physical Copies Across Decks]] |
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.3 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
-| SPEC-005 | [[Your Decks Ownership View]] | 0.55.1 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
+| SPEC-005 | [[Your Decks Ownership View]] | 0.55.2 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.45 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
 | SPEC-007 | [[My Collection]] | 0.60.1 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.50.1 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
 | SPEC-011 | [[Keyword Explanations]] | 0.6.0 | review | [[Card Keywords]], [[Card Data & Images]], [[Keyword Definitions in the Riot API]], [[ADR-0008 Keyword Glossary Source]] |
-| SPEC-012 | [[Changelog]] | 0.4.0 | draft | none (no game rules) |
+| SPEC-012 | [[Changelog]] | 0.4.1 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.12.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.15 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |

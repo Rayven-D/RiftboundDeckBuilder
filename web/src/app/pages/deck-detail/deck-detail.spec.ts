@@ -1640,9 +1640,12 @@ describe('Deck detail (H-254)', () => {
         expect(banOn(h, 'stealthy pursuer')).toBeNull();
         expect(text(root(h))).not.toContain("The ban list couldn't load");
       }
-      at('2026-11-28');
-      const h = await open({ ...FORMAT_DECK, format: '2v2' });
-      expect(banOn(h, 'fight or flight')).toBeNull();
+      // Fight or Flight: legal in 2v2 on the first day, banned on the second; neither shows.
+      for (const day of ['2026-11-28', '2026-12-26']) {
+        at(day);
+        const h = await open({ ...FORMAT_DECK, format: '2v2' });
+        expect(banOn(h, 'fight or flight')).toBeNull();
+      }
     });
   });
 

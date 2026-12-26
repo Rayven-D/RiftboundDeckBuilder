@@ -339,7 +339,7 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(banStatus(BANS, 'stealthy pursuer', 'standard', 'global', '2026-11-23')).toMatchObject({ status: 'banned', bannedSince: '2026-07-24' });
     });
 
-    it('AC 22 LEGAL-B11: 2v2 data is unverified; 1 Legend (Master Yi), 14 cards, 7 battlefields as of 2026-11-23; the snapshot wave alone is 1, 6, 5', () => {
+    it('AC 22 LEGAL-B11: 2v2 data is unverified; 1 Legend (Master Yi), 14 cards, 7 battlefields as of 2026-11-23, 15 cards as of 2026-12-26 (Fight or Flight); two placeholder waves, the first one alone is 1, 6, 5', () => {
       const list = BANS.lists.find((l) => l.format === '2v2');
       expect(list?.status).toBe('unverified');
       expect(list?.region).toBe('global');
@@ -347,14 +347,20 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       const now = bannedSet(BANS, '2v2', 'global', '2026-11-23');
       expect(counts(now)).toEqual({ card: 14, battlefield: 7, legend: 1 });
       expect([...now.values()].find((b) => b.entry.kind === 'legend')?.entry.name).toBe('Master Yi, Wuju Bladesman');
-      // The snapshot wave (placeholder dates, LEGAL-B11 (d)) and the real Radiance wave.
+      expect(counts(bannedSet(BANS, '2v2', 'global', '2026-12-25'))).toEqual({ card: 14, battlefield: 7, legend: 1 });
+      expect(counts(bannedSet(BANS, '2v2', 'global', '2026-12-26'))).toEqual({ card: 15, battlefield: 7, legend: 1 });
+      // The snapshot wave and the hub reading of 2026-12-26 (placeholder dates, LEGAL-B11 (d)) around the real Radiance wave.
+      expect(list!.waves.map((w) => w.id)).toEqual(['2v2-before-2026-11-23', '2v2-2026-11-23', '2v2-seen-2026-12-26']);
       const snapshot = list!.waves.filter((w) => w.datesArePlaceholder);
-      expect(snapshot).toHaveLength(1);
+      expect(snapshot.map((w) => w.id)).toEqual(['2v2-before-2026-11-23', '2v2-seen-2026-12-26']);
       const kinds: Record<string, number> = { card: 0, battlefield: 0, legend: 0 };
       for (const e of snapshot[0].add) kinds[e.kind]++;
       expect(kinds).toEqual({ card: 6, battlefield: 5, legend: 1 });
-      expect(snapshot[0].notes).toMatch(/not a Riot wave/);
-      expect(snapshot[0].notes).toMatch(/placeholders/);
+      expect([snapshot[1].add, snapshot[1].remove]).toEqual([[{ name: 'Fight or Flight', kind: 'card' }], []]);
+      for (const w of snapshot) {
+        expect(w.notes, w.id).toMatch(/not a Riot wave/);
+        expect(w.notes, w.id).toMatch(/placeholders/);
+      }
       expect(list!.waves.find((w) => w.id === '2v2-2026-11-23')?.datesArePlaceholder).toBeUndefined();
       // Standard has no coverage limit and no placeholder wave (LEGAL-F05 (d)).
       const std = BANS.lists.find((l) => l.format === 'standard')!;
@@ -429,7 +435,10 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       card('Quiet Grove', { category: 'battlefield' }),
     );
     const team = (a: DeckInput, b: DeckInput) => evaluateTeam({ deckA: a, deckB: b, asOf: '2026-11-28' }, teamCat, BANS, FORMATS);
-    const PLACEHOLDER = /2026-09-1[58]|Sep 1[58], 2026/;
+    const PLACEHOLDER = /2026-09-1[58]|Sep 1[58], 2026|2026-12-26|Dec 26, 2026/;
+    /** Not dates the engine states: the caller's own day, and ids and versions that hold a day (never shown). */
+    const NOT_A_DATE = new Set(['asOf', 'waveId', 'banWaveId', 'banListDataVersion']);
+    const statedDates = (value: unknown) => JSON.stringify(value, (key, v: unknown) => (NOT_A_DATE.has(key) ? undefined : v));
 
     it("LEGAL-F01 / F02 / F03: both formats are offered; 2v2 deck rules equal Standard's and its sets come from Standard", () => {
       expect(OFFERED_FORMATS).toEqual(['standard', '2v2']);
@@ -457,13 +466,26 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(rule(run(deck, '2026-11-28', cat), 'LEGAL-016').violations).toEqual([]);
     });
 
-    it('SPEC-002 AC 30 LEGAL-F04: Fight or Flight is banned in Standard (First bans) and legal in 2v2', () => {
+    it('SPEC-002 AC 30 LEGAL-F04: Fight or Flight is banned in Standard (First bans); in 2v2 legal as of 2026-11-28 and banned as of 2026-12-26, with no wave and no date', () => {
       const std = rule(run(withFoF, '2026-11-28', cat), 'LEGAL-016').violations;
       expect(std.map((x) => x.message)).toEqual(['Fight or Flight is banned.']);
       expect(std[0].banWaveId).toBe('std-2026-03-31');
       expect(rule(run2v2(withFoF, '2026-11-28', cat), 'LEGAL-016').status).toBe('pass');
       expect(banStatus(BANS, 'fight or flight', '2v2', 'global', '2026-11-28')).toEqual({ status: 'not-banned' });
       expect(banStatus(BANS, 'fight or flight', 'standard', 'global', '2026-11-28').status).toBe('banned');
+
+      const two = rule(run2v2(withFoF, '2026-12-26', cat), 'LEGAL-016');
+      expect(two.status).toBe('fail');
+      expect(two.violations.map((x) => x.message)).toEqual(['Fight or Flight is banned.']);
+      expect(two.violations[0].effectiveDate).toBeUndefined();
+      expect(banStatus(BANS, 'fight or flight', '2v2', 'global', '2026-12-26')).toEqual({
+        status: 'banned',
+        waveId: '2v2-seen-2026-12-26',
+        waveName: null,
+        bannedSince: null,
+      });
+      // Never "upcoming": the first day it was read is not an announcement.
+      expect(banStatus(BANS, 'fight or flight', '2v2', 'global', '2026-12-25')).toEqual({ status: 'not-banned' });
     });
 
     it('SPEC-002 AC 31 LEGAL-F05: the Radiance wave from 2026-11-23; before it 2v2 is not evaluated and banStatus is unknown; no placeholder date anywhere', () => {
@@ -491,13 +513,14 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
         waveName: 'Radiance ban list update',
         bannedSince: '2026-11-23',
       });
-      // No output carries a placeholder date (2026-09-15 / 2026-09-18).
-      const yiDeck = { ...deck, legend: YI };
-      const outputs = ['2026-11-22', '2026-11-23', '2026-11-28', '2026-09-16'].map((d) => run2v2(yiDeck, d, cat));
-      const statuses = ['stealthy pursuer', 'master yi wuju bladesman', 'called shot'].flatMap((k) =>
-        ['2026-09-16', '2026-11-28'].map((d) => banStatus(BANS, k, '2v2', 'global', d)),
+      // No output carries a placeholder date (2026-09-15, 2026-09-18, 2026-12-26).
+      const yiDeck = { ...withFoF, legend: YI, main: [...withFoF.main, { name: 'Nocturne, Horrifying', qty: 3 }] };
+      const outputs = ['2026-11-22', '2026-11-23', '2026-11-28', '2026-09-16', '2026-12-26', '2027-01-05'].map((d) => run2v2(yiDeck, d, cat));
+      expect(rule(outputs[4], 'LEGAL-016').violations.map((x) => x.banWaveId)).toContain('2v2-seen-2026-12-26');
+      const statuses = ['stealthy pursuer', 'master yi wuju bladesman', 'called shot', 'fight or flight'].flatMap((k) =>
+        ['2026-09-16', '2026-11-28', '2026-12-26', '2027-01-05'].map((d) => banStatus(BANS, k, '2v2', 'global', d)),
       );
-      expect(JSON.stringify([outputs, statuses])).not.toMatch(PLACEHOLDER);
+      expect(statedDates([outputs, statuses])).not.toMatch(PLACEHOLDER);
       // Standard has no coverage limit (LEGAL-F05 (d)).
       expect(banStatus(BANS, 'nocturne horrifying', 'standard', 'global', '2026-11-15').status).toBe('upcoming');
     });
@@ -594,10 +617,12 @@ describe('SPEC-002 Deck Legality engine (H-194)', () => {
       expect(JSON.stringify(r)).not.toMatch(/teammate/i);
     });
 
-    it('SPEC-002 AC 36 LEGAL-F08: the main format gives the verdict; the other format is a chip ("2v2: legal", "Standard: legal", "2v2: not checked")', () => {
+    it('SPEC-002 AC 36 LEGAL-F08: the main format gives the verdict; the other format is a chip ("2v2: legal", from 2026-12-26 "2v2: not legal" with Fight or Flight, "Standard: legal", "2v2: not checked")', () => {
       const std = { deck: withFoF, format: 'standard' as LegalityFormatId, asOf: '2026-11-28' };
       expect(evaluateLegality(std, cat, BANS, FORMATS).verdict).toBe('illegal');
       expect(otherFormatChips(std, cat, BANS, FORMATS)).toEqual([{ format: '2v2', verdict: 'legal', text: '2v2: legal' }]);
+      expect(otherFormatChips({ ...std, asOf: '2026-12-26' }, cat, BANS, FORMATS)).toEqual([{ format: '2v2', verdict: 'illegal', text: '2v2: not legal' }]);
+      expect(otherFormatChips({ ...std, deck: clean(), asOf: '2026-12-26' }, cat, BANS, FORMATS)[0].text).toBe('2v2: legal');
       const yi = { deck: { ...clean(), legend: YI }, format: '2v2' as LegalityFormatId, asOf: '2026-11-28' };
       expect(evaluateLegality(yi, cat, BANS, FORMATS).verdict).toBe('illegal');
       expect(otherFormatChips(yi, cat, BANS, FORMATS)).toEqual([{ format: 'standard', verdict: 'legal', text: 'Standard: legal' }]);

@@ -482,12 +482,13 @@ the same evaluator in the API; `services/` has no legality endpoint and is not h
 Data files (versioned JSON in `data/`, LEGAL-B01, LEGAL-C01), bundled into one lazy chunk by
 `CardData.loadLegalityData(): Promise<LegalityData | null>` (`{ bans: BanListFile; formats: FormatsFile }`, once per
 session, a failed load retries next call); `loadBans()` reads the same promise.
-- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-30.1"`): `standard`/`global` `verified`, the four
+- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-12-26.1"`, `lastVerified: "2026-12-26"`): `standard`/`global` `verified`, the four
   SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23), no `coveredFrom`, no placeholder wave;
-  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05): one snapshot wave
+  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05), three waves: the snapshot
   `2v2-before-2026-11-23` (Master Yi + 6 cards + 5 battlefields, not a Riot wave) with **`datesArePlaceholder: true`**
-  (its dates only order the waves and are never shown), and the real Radiance wave `2v2-2026-11-23`. Fight or Flight
-  is not on the 2v2 list (LEGAL-F04).
+  (its dates only order the waves and are never shown), the real Radiance wave `2v2-2026-11-23`, and
+  `2v2-seen-2026-12-26` (Fight or Flight, also `datesArePlaceholder: true`: the first day it was read on the Rules Hub;
+  the real date is unknown). 1 Legend, 14 cards and 7 battlefields as of 2026-11-23; 15 cards as of 2026-12-26 (LEGAL-F04).
 - `data/formats.json` (**`schemaVersion: 3`**, `dataVersion: "2026-11-30.1"`, `lastVerified: "2026-11-28"`):
   `standard` (deck rules 40 exact / 3 / 3 / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`)
   and **`2v2`** (`name: "2v2"`, `supported: true`, the same deck rules, **`setsSameAs: "standard"`**, `sets: {}`,

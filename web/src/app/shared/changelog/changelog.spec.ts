@@ -29,7 +29,7 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-061 / LOG-062 / AC 33 entry 0.0.10 is on top, word for word: 7 features, 2 bullets, undated or dated by the release step', () => {
+  it('LOG-061 / LOG-062 / AC 33 entry 0.0.10 is on top, word for word: 8 features, 2 bullets, undated or dated by the release step', () => {
     const { date, ...pinned } = changelog.find((e) => e.version === '0.0.10')!;
     // `null` until the release step fills it (LOG-042); this test must pass on both sides of that day.
     expect(date === null || isIsoDate(date)).toBe(true);
@@ -48,6 +48,11 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
           ],
         },
         {
+          title: 'A new Home page',
+          short: "Real cards and what's new",
+          lines: ['Home now shows real cards and the newest features.'],
+        },
+        {
           title: 'Add cards faster',
           short: 'By deck or by set',
           lines: [
@@ -61,6 +66,7 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
           lines: [
             'It looks for the * on signed cards, and lets you mark foil and promo copies.',
             'Same card again? The extra copy is added by itself, unless you tap Pause.',
+            'A small shake of your hand matters much less now. If yours shakes a lot, hold the phone as steady as you can.',
           ],
         },
         {
@@ -81,6 +87,7 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
           lines: [
             "Sort and filter by price, and mark foil and promo copies in a card's details.",
             'Some cards that were missing can now be added, with a stand-in picture.',
+            "Card lists load more as you scroll, and a friend's large Collection opens much faster.",
           ],
         },
         {

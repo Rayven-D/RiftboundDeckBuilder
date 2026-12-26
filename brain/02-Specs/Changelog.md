@@ -1,12 +1,12 @@
 ---
 tags: [spec]
 id: SPEC-012
-version: 0.4.0
+version: 0.4.1
 status: draft
 depends_on: [SPEC-010]
 pins: "SPEC-010 0.50.1"
-updated: 2026-12-25
-board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507, H-1893, H-1980
+updated: 2026-12-26
+board: H-201, H-220, H-244, H-829, H-1180, H-1211, H-1420, H-1506, H-1507, H-1893, H-1980, H-2071
 research: []
 ---
 # SPEC-012: Changelog ("What's new")
@@ -92,8 +92,8 @@ Give players one short, readable list of what changed in each release. It is als
 | LOG-058 | MUST | **What `0.0.5` leaves out.** No claim about which phones or browsers the scanner works on (iPhone is untested), none about speed, and none about Riot approving scanning (SCAN-083). | *default, proposed* |
 | LOG-059 | MUST | **Entry `0.0.6`** (v0.1.10), on top of `0.0.5` in `changelog.json` with `"date": "2026-12-13"`, exactly: title `Sign in with a password`; bullets (1) `Sign in with your email and a password. You can still email yourself a sign-in link instead.` (2) `New accounts choose a password when they sign up.` (3) `Signed in with email links before? You'll set a password the next time you sign in.` (4) `Forgot your password? Use Forgot password? on the sign-in screen, or Set a new password in Account Information.` (5) `The privacy notice now covers passwords.` If the release ships on another day, the date changes with it (LOG-042). | RJ, 2026-12-13, release questions, verbatim: "Add as proposed" |
 | LOG-073 | MUST | **What `0.0.6` leaves out.** No claim beyond what shipped, and no mention of Google sign-in. | *default, proposed* |
-| LOG-061 | MUST | **Entry `0.0.10`** (H-1980), added on top of `0.0.9` in `changelog.json` with `"date": null` (LOG-052, LOG-042), **word for word as in the block under this table**: its title, seven features in that order, and two bullets. The last bullet is RJ's own words and has no full stop. | Title, headlines, feature lines and both bullets: approved by RJ 2026-12-25 (RJ's words: "yes"). The **short lines** (RJ has seen them and wanted no change so far, relayed by the orchestrator), `version`, the `null` date and the file placement: *default, proposed* (Open question 26) |
-| LOG-062 | MUST | **What `0.0.10` leaves out.** It does not mention alternate arts in the scanner, the automatic Promo tick (switched off), or small changes, which the line `General app improvements and bug fixes` covers. It makes no claim that the scanner always finds the `*`. | RJ 2026-12-25 (RJ's words): small changes go under the general line. The rest: *default, proposed* (Open question 26) |
+| LOG-061 | MUST | **Entry `0.0.10`** (H-1980), added on top of `0.0.9` in `changelog.json` with `"date": null` (LOG-052, LOG-042), **word for word as in the block under this table**: its title, eight features in that order, and two bullets. The last bullet is RJ's own words and has no full stop. | Title, headlines, feature lines and both bullets: approved by RJ 2026-12-25 (RJ's words: "yes"). The headline and line of `A new Home page`, the third line of `A smarter scanner` and the third line of `More in your Collection`: approved by RJ 2026-12-26 (RJ's words: "Answer: a"). The **short lines** of the first seven approved features (RJ has seen them and wanted no change so far, relayed by the orchestrator), the short line `Real cards and what's new`, the Home feature's second place, `version`, the `null` date and the file placement: *default, proposed* (Open question 26) |
+| LOG-062 | MUST | **What `0.0.10` leaves out.** It does not mention alternate arts in the scanner, the automatic Promo tick (switched off), or small changes, which the line `General app improvements and bug fixes` covers. It makes no claim that the scanner always finds the `*`, or that it copes with a strong shake of the hand. The floating Next button gets no line of its own; the general line covers it. | RJ 2026-12-25 (RJ's words): small changes go under the general line. The rest: *default, proposed* (Open question 26) |
 | LOG-063 | MUST | **When `0.0.10` may ship.** The release that carries it goes out only when **Your Displayed Cards' server part is deployed** (H-1894) and **I own this deck** and **Set checklist** are merged (H-1104, H-1101; both in `dev` since PR 299). Until then its date stays `null`. | *default, proposed* (Open question 26) |
 
 **Entry `0.0.10`** (LOG-061), exactly:
@@ -114,6 +114,13 @@ Give players one short, readable list of what changed in each release. It is als
       ]
     },
     {
+      "title": "A new Home page",
+      "short": "Real cards and what's new",
+      "lines": [
+        "Home now shows real cards and the newest features."
+      ]
+    },
+    {
       "title": "Add cards faster",
       "short": "By deck or by set",
       "lines": [
@@ -126,7 +133,8 @@ Give players one short, readable list of what changed in each release. It is als
       "short": "Signed, foil and promo cards",
       "lines": [
         "It looks for the * on signed cards, and lets you mark foil and promo copies.",
-        "Same card again? The extra copy is added by itself, unless you tap Pause."
+        "Same card again? The extra copy is added by itself, unless you tap Pause.",
+        "A small shake of your hand matters much less now. If yours shakes a lot, hold the phone as steady as you can."
       ]
     },
     {
@@ -148,7 +156,8 @@ Give players one short, readable list of what changed in each release. It is als
       "short": "Prices, foils and promos",
       "lines": [
         "Sort and filter by price, and mark foil and promo copies in a card's details.",
-        "Some cards that were missing can now be added, with a stand-in picture."
+        "Some cards that were missing can now be added, with a stand-in picture.",
+        "Card lists load more as you scroll, and a friend's large Collection opens much faster."
       ]
     },
     {
@@ -312,7 +321,7 @@ Example first file content: `[ { "version": "0.0.1", "date": null, "title": "Acc
     **Given** 320 px wide, entry `0.0.10` of LOG-061 (dated in the test data for the dialog), both themes **When** the page and the dialog show, every row closed and then every row open (`Other small things` included) **Then** there is no horizontal scroll, nothing is cut off, every feature row is at least 44 px tall and a tap anywhere on it toggles it, and in the dialog `Oh, cool!` stays at the bottom while the content scrolls.
 
 33. **Pinned entry** (LOG-061, LOG-062, LOG-041, LOG-052, LOG-053, LOG-081)
-    **Given** `changelog.json` after the build **When** the data test runs **Then** it passes, the first entry equals the block under section E exactly (7 features, 2 bullets, the last without a full stop, `date` `null`) and `0.0.9` below it is unchanged. **When** the page renders **Then** the first entry's meta line is `Coming soon` with no `<time>`, and it has 8 rows: the seven features and then `Other small things`, whose two lines are the two bullets in file order. **When** `npm --prefix web run check:changelog-release` runs **Then** it exits non-zero with the LOG-053 message. **Given** an account due for the dialog **Then** `0.0.10` is not in it while its date is `null`. **Given** the entry's text **Then** neither "alternate art" nor "Promo tick" appears in it.
+    **Given** `changelog.json` after the build **When** the data test runs **Then** it passes, the first entry equals the block under section E exactly (8 features, 2 bullets, the last without a full stop, `date` `null`) and `0.0.9` below it is unchanged. **When** the page renders **Then** the first entry's meta line is `Coming soon` with no `<time>`, and it has 9 rows: the eight features and then `Other small things`, whose two lines are the two bullets in file order. **When** `npm --prefix web run check:changelog-release` runs **Then** it exits non-zero with the LOG-053 message. **Given** an account due for the dialog **Then** `0.0.10` is not in it while its date is `null`. **Given** the entry's text **Then** neither "alternate art" nor "Promo tick" appears in it.
 
 34. **Dialog top, one entry** (LOG-086 (a), LOG-092 (a), LOG-095)
     **Given** the dialog shows only T **When** it opens **Then** from the top, all left-aligned: the h2 `What's new` in the shared dialog title style; directly under it the lead line `So much has changed.`, a paragraph at 16 px, weight 600, in the normal text colour; then the h3 `Test release` at 16 px, muted, normal weight; then `December 20, 2026`, F1, F2 and `Other small things`. The dialog's accessible name is `What's new` and its description is the lead line and then `Test release`. **Given** a lone entry with no features **Then** the title, lead line, subtext, name and description work the same way.
@@ -354,6 +363,7 @@ Features in What's new and the dialog's lead line (H-1980), all 2026-12-25, rela
 - Then: "well no on the dialog i still want the "What's new" on the top left"
 - After seeing the mockup pictures: "the rest at the bottom looks out of place. we should just put it under "Other small things""
 - On the lead line's second sentence: "and remove the "more information below" it's just too much"
+- 2026-12-26, relayed by the orchestrator, on three additions to entry `0.0.10` (the Home feature, a third scanner line and a third Collection line, LOG-061): "Answer: a"
 
 The orchestrator's reading of the "change it every time" quote, told to RJ: the dialog **always** has that lead line, in every release. The other reading (a new line for each release) only means editing the one text, so nothing else depends on it.
 
@@ -387,10 +397,10 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
 24. **Accessibility details (LOG-092 (a), (c), (d), (e), (f); (b) is question 13).** Defaults: (a) `role="dialog"` with `aria-modal`, named by its title, not `alertdialog` (LOG-092 (a)); alternative: `alertdialog`; (c) focus returns to the element that had it before, or to the main content (LOG-092 (c)); alternative: always to the main content; (d) the scroll region is keyboard-reachable and named `What's new entries` (LOG-092 (d)); alternative: not focusable; (e) heading order `<h2>` then `<h3>` (LOG-092 (e)); (f) both themes, the slide removed under reduced motion, no horizontal scroll at 320 px (LOG-092 (f)); alternative: keep the slide.
 25. **Nothing else, and tests (LOG-093, LOG-094).** Defaults: (a) the dialog adds no browser storage key, cookie, analytics or request beyond the one account `update()` (LOG-093); alternative: a device key (question 8); (b) the tests are unit tests for the decision, e2e tests for ACs 14 to 24 by AC number, the rules test of SPEC-010 AC 129, and the emulator e2e when the sign-in path is touched (LOG-094); alternative: fewer e2e tests, with the unit tests covering the rest.
 
-**Open for RJ, H-1980, features in What's new and the dialog's lead line; none blocks the build.** RJ's words give: big items stated, some in more detail; small changes under `General app improvements and bug fixes`; tap for more, as few words as possible while unopened, the full description when opened; "yes" to the title, the seven headlines, their 13 lines and the closing lines; the rest at the bottom put under `Other small things`; and, for the dialog only, `What's new` kept on the top left, the new line, and the entry's title as subtext above the date. Everything below is *default, proposed*.
+**Open for RJ, H-1980, features in What's new and the dialog's lead line; none blocks the build.** RJ's words give: big items stated, some in more detail; small changes under `General app improvements and bug fixes`; tap for more, as few words as possible while unopened, the full description when opened; "yes" to the title, the seven headlines, their 13 lines and the closing lines; "Answer: a" (2026-12-26) to one more headline with its line and two more lines; the rest at the bottom put under `Other small things`; and, for the dialog only, `What's new` kept on the top left, the new line, and the entry's title as subtext above the date. Everything below is *default, proposed*.
 
 26. **Feature rows, entry `0.0.10` and the dialog's lead line.** Defaults:
-    - (a) **The short lines** (LOG-061; RJ has seen them and wanted no change so far, relayed by the orchestrator): `From Legend to finished deck`, `By deck or by set`, `Signed, foil and promo cards`, `Card tiles and search`, none for Test your opening hand, `Prices, foils and promos`, none for Keywords and icons. Alternative: other words, or none.
+    - (a) **The short lines** (LOG-061; RJ has seen them and wanted no change so far, relayed by the orchestrator): `From Legend to finished deck`, `By deck or by set`, `Signed, foil and promo cards`, `Card tiles and search`, none for Test your opening hand, `Prices, foils and promos`, none for Keywords and icons; and, not yet shown as approved or unchanged, `Real cards and what's new` for A new Home page, which is the second feature, right after Build a deck step by step (v0.4.1). The floating Next button has no line of its own (LOG-062). Alternative: other words or none, another place.
     - (b) Data (LOG-022, LOG-024, LOG-031, LOG-032, LOG-041 (f)): optional `features`, 1 to 8; headline 1 to 60, short line 1 to 30 with no full stop, 1 to 3 lines of 1 to 140; `bullets` still 1 to 5; same text rules; the full stop rule is checked by the data test only.
     - (c) One bad feature skips the whole entry (LOG-024, LOG-032). Alternative: skip only that feature.
     - (d) Behaviour (LOG-020, LOG-026): features after the date; the short line goes away when open; single-line features open too; all closed at first; each on its own; state not kept; the bullets as the lines of `Other small things`, always the last row of the features list, behaving as a feature row (closed at first, no short line, on the page and in the dialog), its text fixed in the renderer, not counting in the 8.
@@ -402,6 +412,7 @@ No `BLOCKED` items. For RJ (defaults apply if no answer):
     - (j) Tests (LOG-094, ACs 25 to 37).
 
 ## Changelog
+- 0.4.1 (H-2071, 2026-12-26; entry text only): entry `0.0.10` has eight features: new `A new Home page` in second place, and a third line each under `A smarter scanner` and `More in your Collection` (RJ, relayed: "Answer: a"; the new short line and the place are *default, proposed*). LOG-061, the JSON block, LOG-062, AC 33, RJ's words, Open question 26. `date` stays `null`. Builder: H-2071.
 - 0.4.0 (H-1980, 2026-12-25; new feature, so a minor bump): entries may have **features** (tap for more), and the What's new dialog shows the lead line `So much has changed.` under its title `What's new`, with a lone entry's title as subtext. New LOG-026 to LOG-029, LOG-032, LOG-061 to LOG-063 (entry `0.0.10`) and LOG-095; changed LOG-020, LOG-022, LOG-024, LOG-031, LOG-041, LOG-042, LOG-070, LOG-071, LOG-072, LOG-086, LOG-087, LOG-092, LOG-094, the data contract, Definitions, ACs 10 and 14; new ACs 25 to 37; new section RJ's words; Open question 14 closed, 26 new. Summary cut to current rules; its note on the unapplied sweep rewrites is now under Out of scope. Builder: H-1980. **Amended in place the same day** (RJ's words section): the bullets of an entry with features are the lines of a last row, `Other small things`, and the hidden heading before them is removed; the dialog keeps its title `What's new`, and the new line is a lead line under it (Definitions, LOG-020, LOG-026 to LOG-029, LOG-061, LOG-086, LOG-091, LOG-092, LOG-095, ACs 14, 26 to 30 and 32 to 37, Open questions 14 and 26).
 - 0.3.1 (H-1893, 2026-12-25; follows [[Accounts and Sync]] 0.46): LOG-011 and AC 3, the account menu has 3 dividers at every width, with no Friends group on phones. Builder: H-1893.
 - 0.3.0 (H-1506, 2026-12-14; new feature, so a minor bump; RJ, chat, 2026-12-14, verbatim in section H): new section H, the What's new dialog, LOG-080 to LOG-094; Definitions gain newest dated release, last seen release and older; LOG-003 notes the dialog is a separate surface and the page rule stays; Out of scope no longer excludes this pop-up; ACs 14 to 24; Open questions 8 to 25 (all *default, proposed* beyond RJ's words). Pin [[Accounts and Sync]] 0.39.0 (SYNC-188 is new there; AC 3's pin moves from 0.38.3). Builder: H-1507. **Amended in place 2026-12-14, no version bump and no pin change (0.3.0 and SPEC-010 0.39.0 are unmerged; this overrides "version bump, pins" in the rows):** H-1580: the dialog opens on any page, `/changelog` included, for a signed-in user; LOG-003, LOG-084 ("Any route"), LOG-093 agree; AC 24; Open question 17. H-1581: every *default, proposed* clause of LOG-080 to LOG-093 named in Open questions 17 to 25; Source cells point to them; [[Accounts and Sync]] Open question 37 gains SYNC-188 (a) to (g). H-1508: AC 22's Givens are the reachable cases; LOG-084 (d) says which dialogs can be due with it.
