@@ -857,6 +857,7 @@ export class ScanScreen {
         status: (s) => this.onStatus(s),
         lock: (l) => this.onLock(l),
         picker: (r) => this.onPicker(r),
+        corrected: (from, to) => this.onCorrected(from, to),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
         extraCopy: () => this.addExtra(),
@@ -867,7 +868,7 @@ export class ScanScreen {
       d.index,
       d.names,
     );
-    this.decider.start();
+    this.decider.start(performance.now());
     this.status.set(SCAN_TEXT.looking);
     // SCAN-127 (d): a camera that restarted under a pause comes back paused: not "Ready".
     if (this.note() || !this.scanPaused()) this.announce(this.note() || SCAN_TEXT.ready);
@@ -1326,6 +1327,29 @@ export class ScanScreen {
       this.decider.alsoCard(to);
     }
     buzz();
+    this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, rowCount(this.list(), key)));
+  }
+
+  /**
+   * SCAN-186 (b) (H-1853): the card just added turned out to be the alt art `to`: its copy moves to that row with its marks and the
+   * strip follows, as after Change printing. No sound, no buzz; the countdown goes on.
+   */
+  private onCorrected(from: ScanPrinting, to: ScanPrinting): void {
+    const row = this.strip();
+    if (row?.p.printingId !== from.printingId) return;
+    const { foil, promo } = this.marksOn(to, row);
+    const key = rowKey(to.printingId, foil, promo);
+    // H-1577: a lock at 99 added no copy of `from`, so none is taken back.
+    const full = this.fullLock === from.printingId;
+    this.fullLock = null;
+    this.evidence = null;
+    this.last.set(to);
+    const before = this.list();
+    this.list.set(full ? addScanned(before, to, foil, promo) : swapOne(before, row.key, to, foil, promo));
+    if (this.list() === before) return; // `to` is at 99
+    this.order.update((o) => markAdded(o, key));
+    const bar = this.counting();
+    if (bar?.id === row.key) this.counting.set({ ...bar, id: key }); // the same run of the bar
     this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, rowCount(this.list(), key)));
   }
 

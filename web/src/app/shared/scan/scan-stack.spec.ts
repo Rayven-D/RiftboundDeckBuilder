@@ -192,6 +192,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 162, AC 164 / SCAN-154 a sure read of the plain card laid on its alt art is not undone by an unsure read of the alt art in the same filter: no notice', () => {
     const d = locked({ ...YI, code: 'UNL-113a/219' }, 0);
+    look(d, B.pic, 3010, 4); // laid on it: the picture moves
     expect(d.handle(tick(codeRead('UNL 113/219', 93, 'up', 'otsu')), 3300).kind).toBe('idle');
     expect(d.handle(tick(codeRead('UNL 113a/219', 0, 'up', 'otsu'), YI.name), 3800).kind).toBe('idle');
     expect([d.isHeld, d.heldStatus(3800)]).toEqual([false, 'looking']);
@@ -200,6 +201,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 164 / SCAN-025, SCAN-022 the `a` read by both filters, without confidence: the alt art is added', () => {
     const d = locked(YI, 0);
+    look(d, B.pic, 3010, 4);
     expect(d.handle(tick(codeRead('UNL 113a/219', 20)), 3300).kind).toBe('idle');
     expect(lockOf(d.handle(tick(codeRead('UNL 113a/219', 20, 'up', 'otsu')), 3800))).toBe('UNL-113a/219');
   });
@@ -1118,6 +1120,7 @@ describe('SCAN-025 (H-1604) the name proves the card, the code proves the printi
       ['UNL-113a/219', 'UNL-113/219'],
     ]) {
       const d = locked({ code: under, name: NAME, pic: A.pic });
+      look(d, B.pic, 9000, 4);
       const both = (['adapt', 'otsu'] as const).map((bin, i) => lockOf(d.handle(tick(codeRead(top, 90, 'up', bin)), 10_000 + i * 1000)));
       expect(both).toEqual([null, top]);
     }

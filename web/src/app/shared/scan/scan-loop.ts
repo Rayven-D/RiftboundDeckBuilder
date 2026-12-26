@@ -30,6 +30,7 @@ import {
 import { cutSpot, starSign, type Spot, type StarSign } from './star-look';
 import { matchNames, printingsRead, type CodeIndex, type NameIndex } from './snap';
 import { snapFor, snapOnTop, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider, type StarLook } from './scan-decider';
+import type { ScanPrinting } from './scan-catalog';
 import { pictureOf, type Picture } from './scan-watch';
 
 /** The whole guide box, in its own fractions. */
@@ -45,6 +46,8 @@ export interface ScanLoopHost {
   status(status: IdleStatus): void;
   lock(lock: Lock): void;
   picker(request: PickerRequest): void;
+  /** SCAN-186 (b) (H-1853): the card just added is `to`, not `from`: one copy moves. */
+  corrected?(from: ScanPrinting, to: ScanPrinting): void;
   /**
    * SCAN-027 / SCAN-042: the name check after `lock` ended; `asked` = it opens the picker; `reads`: what it read. Called
    * once per checked lock, unless scanning was paused before it ended (`halt`: the check is dropped).
@@ -282,7 +285,7 @@ export class ScanLoop {
   private lastCode: Job | null = null;
   /** Goes up when running reads no longer count (`dropReads`). */
   private epoch = 0;
-  /** SCAN-132 (b) (H-1757): the epoch of the last "Scan anyway"; a read from before it is no late read either (`forgetReads`). */
+  /** SCAN-132 (b), SCAN-126 (a): the epoch of the last "Scan anyway" or pause; a read from before it is no late read either (`forgetReads`). */
   private lateFrom = 0;
   /** SCAN-126 (b), SCAN-131: goes up when the name checks still running are dropped (`halt`). */
   private checks = 0;
@@ -344,9 +347,9 @@ export class ScanLoop {
     this.lateFrom = this.epoch;
   }
 
-  /** SCAN-126: scanning was paused: reads in flight and name checks still running count for nothing. */
+  /** SCAN-126 (a): scanning was paused: reads in flight, also as late reads (H-1758), and name checks still running count for nothing. */
   halt(): void {
-    this.dropReads();
+    this.forgetReads();
     this.checks++;
     this.cancels++;
   }
@@ -409,6 +412,7 @@ export class ScanLoop {
     if (!this.running) return;
     if (decision.kind === 'idle') this.host.status(decision.status);
     else if (decision.kind === 'picker') this.host.picker(decision.picker);
+    else if (decision.kind === 'corrected') this.host.corrected?.(decision.from, decision.to);
     else if (decision.kind === 'look') {
       // Reads still running are of the card being looked at.
       this.dropReads();
