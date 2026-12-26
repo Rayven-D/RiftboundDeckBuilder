@@ -234,3 +234,4 @@ Nothing disturbs it. The notice change acts only after a touch drag on a phone; 
 
 ### After pass 5
 The author fixed both document lines as proposed. No code or test changed after `5d85f35e`.
+The author also found one line that passes 4 and 5 missed: DECK-168 (d) still asked for a 2 px `Highlight` outline on the current tag in forced colors. The spec now says the 3 px border that the code and its test have.
