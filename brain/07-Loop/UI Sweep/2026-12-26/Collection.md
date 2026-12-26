@@ -98,3 +98,10 @@ What was sent to the orchestrator. Which ones are fixed before 0.0.10 and which 
 | H-2134 | C13 | 9, Remove how many? half hidden |
 | H-2135 | C14 | 10, turning the phone changes the cards in view |
 | H-2136 | C15 | 11, 200 % text: price chips and tab bar |
+
+Rows for the board (the bookkeeper files them; the orchestrator decided on 2026-12-26 that these two wait):
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-2135 | P3 | builder | todo |  | ui-sweep 2026-12-26 | Collection, long list: turning the phone (390 x 844 to 844 x 390) keeps the pixel position, so other cards are in view (from Gilded Charge 1087 to Frost Market 896). Turning back restores it. Default, proposed: keep the first visible tile when the number of columns changes | With 1,667 cards scrolled deep, the first visible card is still in view after turning the phone, both ways | 0 | [[07-Loop/UI Sweep/2026-12-26/Collection]] |
+| H-2136 | P3 | builder | todo |  | ui-sweep 2026-12-26 | 390 with 200 % text: price amounts are cut off in the chips on the tiles, "$1,000+" is cut at the slider's edge, and in the tab bar Wishlist is half hidden and Friends out of view until it is swiped, with no hint. Default, proposed: chip height in rem, fewer scale labels at large text, smaller tab labels | At 390 with 200 % text every price reads in full, the slider's scale fits, and all tabs can be seen or their being there is visible | 0 | [[07-Loop/UI Sweep/2026-12-26/Collection]] |
