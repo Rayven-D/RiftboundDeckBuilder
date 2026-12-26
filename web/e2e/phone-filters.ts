@@ -134,6 +134,8 @@ async function choose(page: Page, list: ListPage, nth: 0 | 1 | 2): Promise<Param
 
 /** Presses Show; `on` filters and `address` have to follow. Prints how long the old list stood there without the sheet. */
 async function pressShow(page: Page, list: ListPage, on: number, address: Params): Promise<Held> {
+  // The press before this one is drawn with the next frame: read earlier, the button still says the old number.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   const total = numberIn(await show(page).innerText());
   const wait = page.evaluate(
     () =>
