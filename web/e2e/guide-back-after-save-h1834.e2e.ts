@@ -96,6 +96,7 @@ for (const size of [
     await page.locator('app-guide-review .save').click();
     await expect(page).toHaveURL(SAVED);
     await expect(page.locator('app-guide')).toHaveCount(0);
+    await page.waitForFunction(() => (window as unknown as { h1834: { ms: number } }).h1834.ms > 0); // written one frame later
     const { steps, scroll, ms } = await page.evaluate(() => (window as unknown as { h1834: { steps: string[]; scroll: number[]; ms: number } }).h1834);
     console.log(`H-1834 (${size.width}): ${Math.round(ms)} ms from Save until the guide is gone; scroll places ${[...new Set(scroll)].join(', ')}`);
     expect(steps.length).toBeGreaterThan(0);
