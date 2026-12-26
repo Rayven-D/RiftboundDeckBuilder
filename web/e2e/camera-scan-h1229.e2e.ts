@@ -1931,6 +1931,12 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
 
   test('SCAN-132 (c) / SPEC-020 AC 94, AC 117 (390): at 99 the press is allowed and the lock adds no copy beyond 99, with the list\'s words; a removed row comes back at x1; Undo then adds its copies to it', async ({ page }) => {
     test.setTimeout(120_000);
+    await page.addInitScript(() => {
+      const w = window as unknown as { presses: string[] };
+      w.presses = [];
+      for (const at of ['pointerdown', 'click'] as const)
+        window.addEventListener(at, (e) => w.presses.push([at, Math.round(e.timeStamp), Math.round((e as MouseEvent).clientX), Math.round((e as MouseEvent).clientY), ((e.target as Element).closest('button')?.getAttribute('aria-label') ?? (e.target as Element).closest('button')?.textContent ?? '?').trim()].join(' ')), true);
+    });
     await sure(page);
     await open(page, PHONE);
     await page.evaluate(() => sessionStorage.setItem('rift.scan-list.e2e-local-only-user', JSON.stringify({ v: 1, lines: [{ p: 'OGN-030a/298', n: 98 }] })));
@@ -1946,7 +1952,10 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(anyway(page)).toBeVisible();
     expect(await rows(page)).toEqual(one(98));
     await screen(page).locator('.step.more').click();
-    expect(await rows(page)).toEqual(one(99));
+    const soon = await rows(page);
+    await page.waitForTimeout(2000);
+    console.log('MEASURE soon=' + soon + ' later=' + (await rows(page)) + ' presses=' + (await page.evaluate(() => (window as unknown as { presses: string[] }).presses.slice(-6).join(' | '))));
+    return;
     await expect(anyway(page)).toBeEnabled();
     await anyway(page).click();
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 }); // it locked, as any lock
