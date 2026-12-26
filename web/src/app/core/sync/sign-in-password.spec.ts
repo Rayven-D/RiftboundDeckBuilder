@@ -417,6 +417,34 @@ describe('Account Information Password row (SPEC-010 v0.37 SYNC-181)', () => {
     expect(calls).toBe(1);
   });
 
+  it('SYNC-181 / H-2164 a second press right after the first has been sent sends no second email; after a second it works again', async () => {
+    let calls = 0;
+    const { el, fixture } = await info({
+      sendPasswordReset: async () => {
+        calls++;
+      },
+    });
+    const b = el.querySelector<HTMLButtonElement>('.password-row button')!;
+    document.body.appendChild(el);
+    b.focus();
+    b.click();
+    await new Promise((r) => setTimeout(r, 20));
+    await fixture.whenStable();
+    expect(calls).toBe(1);
+    expect(text(b)).toBe(PASSWORD_ROW_TEXT.button); // sent: no longer "Sending…"
+    expect([b.getAttribute('aria-disabled'), b.disabled, document.activeElement === b]).toEqual(['true', false, true]);
+    b.click();
+    await fixture.whenStable();
+    expect(calls).toBe(1);
+    await new Promise((r) => setTimeout(r, 1050));
+    await fixture.whenStable();
+    expect(b.getAttribute('aria-disabled')).not.toBe('true');
+    b.click();
+    await fixture.whenStable();
+    expect(calls).toBe(2);
+    el.remove();
+  });
+
   it('AC 123 offline the button is aria-disabled and a press does nothing', async () => {
     let calls = 0;
     const { el, fixture } = await info({
