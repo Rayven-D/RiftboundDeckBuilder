@@ -101,6 +101,11 @@ For flows that need real accounts and the server (friends, trades), there is a s
     5.43 GB down to 3.24 GB, in 91 s.
   - **Full run of this command** (2026-12-25, board run 14, laptop, one run, started with `E2E_START_GB=4.2` and 4.5 GB free): passed in
     187 s. Lowest free memory 2.41 GB in the app build (91 s) and 2.42 GB in the test (81 s). All ports free afterwards.
+  - **Stopping for low memory, in real runs** (2026-12-26, laptop, exit code 2 each time, nothing left running, build folder gone):
+    refused at the start ("build not started: 4.05 GB memory free, 9999.00 GB needed"); refused after both builds ("test not started:
+    3.68 GB memory free, 3.90 GB needed", a real shortage: the app build started from 3.57 GB and got down to 1.39 GB); and stopped by
+    the memory watch during the app build ("stopped: free memory was under 9999.00 GB for 25 s"). A stop by the watch with the emulators
+    running has not been tried.
   - For the plain `*.e2e.ts` files (not this command) add `--named-chunks` to the build: they block Firebase by the word in its file name.
 - **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
   was the app: the Set a password dialog opened inside the link clean-up's route view transition (`vt-instant`), and
