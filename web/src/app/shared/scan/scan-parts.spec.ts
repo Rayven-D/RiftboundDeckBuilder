@@ -238,6 +238,19 @@ describe('SPEC-020 the reading order (SCAN-031, SCAN-155, SCAN-150)', () => {
     expect(key(p.next(1, 'up', { o: 'cw', bin: 'adapt' })[0])).toBe('name cw adapt'); // another direction: its list from the start
   });
 
+  it('AC 243 / H-1920 / SCAN-155 (b), SCAN-025 a code read by one filter, then by the other, in one direction: the next code read there is the first filter\'s again, never the same filter twice in a row', () => {
+    for (const [first, second] of [['otsu', 'adapt'], ['adapt', 'otsu']] as const) {
+      const p = new JobPlanner();
+      const one = (bin: Seen['bin']) => key(p.next(1, 'up', { o: 'up', bin })[0]);
+      expect([one(first), one(first)]).toEqual(['name up adapt', `band up ${second}`]);
+      expect(one(second), `${first}, then ${second}`).toBe(`band up ${first}`);
+      // With both readers free: the same order.
+      const q = new JobPlanner();
+      q.next(2, 'up', { o: 'up', bin: first });
+      expect(q.next(2, 'up', { o: 'up', bin: second }).map(key)).toEqual([`band up ${first}`, 'name up otsu']);
+    }
+  });
+
   it('H-1753 / SCAN-031, SCAN-155 names found in two directions in turn: a code is still read at least every 4 reads, in both directions', () => {
     const p = new JobPlanner();
     const jobs = Array.from({ length: 24 }, (_, i) => p.next(1, 'up', { o: i % 2 ? 'cw' : 'ccw', bin: 'adapt' })[0]);

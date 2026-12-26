@@ -5,7 +5,7 @@ version: 0.4.2
 status: draft
 updated: 2026-12-25
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-006, SPEC-007, SPEC-010, SPEC-015, SPEC-016, SPEC-017, SPEC-018, SPEC-019, SPEC-020]
-pins: "SPEC-001 0.12.2, SPEC-003 0.45, SPEC-005 0.54, SPEC-006 0.43, SPEC-007 0.59, SPEC-010 0.49.1, SPEC-015 0.15, SPEC-016 0.3.7, SPEC-017 0.2.5, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-020 0.10.2"
+pins: "SPEC-001 0.12.2, SPEC-003 0.45, SPEC-005 0.54, SPEC-006 0.43, SPEC-007 0.59, SPEC-010 0.49.1, SPEC-015 0.15, SPEC-016 0.3.7, SPEC-017 0.2.5, SPEC-018 0.5.1, SPEC-019 0.1.29, SPEC-020 0.11.0"
 research: ["[[TCGplayer Card Prices 2026-12-14]] (as_of 2026-12-14; facts 1.4, 1.6, 3.2, 3.3, 3.6, 4.1, 7.1 to 7.9)", "[[Riot API Gaps and Fallback Sources 2026-12-24]] (as_of 2026-12-24)"]
 decisions: ["[[ADR-0016 TCGplayer Prices via TCGCSV]] (accepted, RJ 2026-12-14)", "[[ADR-0013 Card Data Snapshot]]", "[[ADR-0012 Cloud Functions and Friends]]", "[[ADR-0017 Stand-in Printings and Scan Matching]] (accepted, RJ 2026-12-24)"]
 board: H-1510, H-1511, H-1512, H-1513, H-1514, H-1515, H-1516, H-1517, H-1518, H-1519, H-1520, H-1521, H-1548, H-1558, H-1559, H-1584, H-1587, H-1588, H-1609, H-1610, H-1620, H-1623, H-1640, H-1732, H-1760, H-1763, H-1880, H-1883
