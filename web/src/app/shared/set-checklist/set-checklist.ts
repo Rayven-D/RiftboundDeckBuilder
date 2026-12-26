@@ -1,6 +1,6 @@
 /**
  * SPEC-014 SEARCH-074 to SEARCH-079 (H-1101): the pure parts of the Set checklist: which sets there are and in what
- * order, each set's printings, the No. box's reading, the texts, and the set last used on this device. No Angular.
+ * order, each set's printings, the No. box's reading and the texts. No Angular.
  */
 import { displayName } from '../../core/cards/display-names';
 import type { CardSet, CollectionCatalogView, Printing } from '../../core/decks/types';
@@ -136,26 +136,4 @@ export function findNumber(tiles: readonly ChecklistTile[], typed: string): Chec
       return !!has && has[1] === want[1] && Number(has[2]) === digits && (!want[3] || has[3] === want[3]);
     }) ?? null
   );
-}
-
-/**
- * SEARCH-075: the set last picked on this device. A device setting like the theme and the scan chime: outside the
- * `rift.` keys, so it is never synced and stays after signing out.
- */
-export const CHECKLIST_SET_KEY = 'device-checklist-set';
-
-export function readChecklistSet(): string | null {
-  try {
-    return globalThis.localStorage.getItem(CHECKLIST_SET_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeChecklistSet(code: string): void {
-  try {
-    globalThis.localStorage.setItem(CHECKLIST_SET_KEY, code);
-  } catch {
-    // Blocked storage: the choice holds while the checklist is open.
-  }
 }

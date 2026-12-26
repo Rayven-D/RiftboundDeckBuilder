@@ -10,8 +10,8 @@ import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { catalogFromSnapshot, type CardSnapshotFile } from '../src/app/core/cards/card-snapshot';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
-import { CHECKLIST_SET_KEY, buildChecklist, findNumber, type ChecklistSet, type ChecklistTile } from '../src/app/shared/set-checklist/set-checklist';
-import type { StoredCollection } from '../src/app/shared/storage/records';
+import { buildChecklist, findNumber, type ChecklistSet, type ChecklistTile } from '../src/app/shared/set-checklist/set-checklist';
+import type { StoredCollection, StoredViewState } from '../src/app/shared/storage/records';
 import { blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
@@ -54,7 +54,7 @@ const sideways = (l: Locator) => l.evaluate((e) => e.scrollWidth - e.clientWidth
 const fromTop = (page: Page, t: ChecklistTile) =>
   tile(page, t).evaluate((li) => li.getBoundingClientRect().top - (li.closest('.sheet-body')?.getBoundingClientRect().top ?? 0));
 
-/** Collection, then the Add menu's Set checklist. `set`: the set this device used last. Returns the pictures asked for. */
+/** Collection, then the Add menu's Set checklist. `set`: the set picked last. Returns the pictures asked for. */
 async function open(page: Page, size: { width: number; height: number }, set?: string): Promise<Set<string>> {
   const pictures = new Set<string>();
   await blockFirebase(page.context());
@@ -65,7 +65,10 @@ async function open(page: Page, size: { width: number; height: number }, set?: s
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedStorage(page, seed);
-  if (set) await page.evaluate(([k, v]) => localStorage.setItem(k, v), [CHECKLIST_SET_KEY, set]);
+  if (set) {
+    const view: StoredViewState = { schemaVersion: 2, updatedAt: new Date().toISOString(), query: { tags: { ids: [], mode: 'any' } }, checklistSet: set };
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [STORAGE_KEYS.viewState, JSON.stringify(view)]);
+  }
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
   await dismissNotice(page);

@@ -8,7 +8,6 @@ import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
 import type { CommitHooks, CommitOutcome, PreparedOk } from '../import/collection-commit';
 import type { FillAnswer, FillStep } from '../import/fill-step';
-import { CHECKLIST_SET_KEY } from './set-checklist';
 import { SetChecklistDialog, setChecklistDialogConfig, type SetChecklistDialogData, type SetChecklistResult } from './set-checklist-dialog';
 import { ION, RAD1, checklistCatalog } from './testing/checklist-fixtures';
 
@@ -51,9 +50,11 @@ async function settle(ms = 0): Promise<void> {
 
 describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33; SPEC-003 IMP-086)', () => {
   let dialog: MatDialog;
+  /** What the page keeps between two openings. */
+  let lastSet: string | null = null;
   beforeEach(() => {
     vi.useFakeTimers();
-    localStorage.removeItem(CHECKLIST_SET_KEY);
+    lastSet = null;
     resetDialogHistory();
     TestBed.configureTestingModule({
       providers: [
@@ -69,18 +70,19 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     TestBed.tick();
     resetDialogHistory();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
-    localStorage.removeItem(CHECKLIST_SET_KEY);
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
   async function open(o: { commit?: SetChecklistDialogData['commit']; standIns?: boolean; set?: string; owned?: () => number } = {}) {
-    if (o.set) localStorage.setItem(CHECKLIST_SET_KEY, o.set);
+    if (o.set) lastSet = o.set;
     const calls: PreparedOk[] = [];
     const failed = vi.fn();
     const data: SetChecklistDialogData = {
       catalog: checklistCatalog(o.standIns ?? true),
       phone: false,
+      lastSet,
+      rememberSet: (code) => (lastSet = code),
       ownedCopies: (id) => (id === ION ? (o.owned?.() ?? 3) : 0),
       commit: async (p, h) => {
         calls.push(p);

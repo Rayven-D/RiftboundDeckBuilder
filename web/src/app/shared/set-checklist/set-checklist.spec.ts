@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { REAL } from '../cards/testing/stand-in-fixtures';
-import { CHECKLIST_SET_KEY, CHECKLIST_TEXT, buildChecklist, findNumber, readChecklistSet, tileNumber, writeChecklistSet } from './set-checklist';
+import { CHECKLIST_TEXT, buildChecklist, findNumber, tileNumber } from './set-checklist';
 import { ION, RAD1, checklistCatalog } from './testing/checklist-fixtures';
 
 const lines = (code: string, catalog = checklistCatalog()) => buildChecklist(catalog).sets.find((s) => s.code === code)!.tiles.map((t) => t.number);
@@ -65,28 +65,5 @@ describe('H-1101 Set checklist: sets, order, No. box, texts (SPEC-014 SEARCH-075
     expect(tiles[3].removeLabel).toBe('Remove 1 Ion Arc, OGN 012');
     expect(CHECKLIST_TEXT.found(tiles[3])).toBe('Ion Arc, OGN 012.');
     expect(CHECKLIST_TEXT.noCard('0x')).toBe('No card 0x in this set.');
-  });
-
-  describe('SEARCH-075 (b): the set last used on this device', () => {
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      localStorage.removeItem(CHECKLIST_SET_KEY);
-    });
-
-    it('is kept outside the rift. keys, so it is never synced or cleared by signing out', () => {
-      expect(CHECKLIST_SET_KEY.startsWith('rift.')).toBe(false);
-      expect(readChecklistSet()).toBeNull();
-      writeChecklistSet('OGN');
-      expect(readChecklistSet()).toBe('OGN');
-    });
-
-    it('blocked storage: nothing is remembered and nothing breaks', () => {
-      const no = () => {
-        throw new Error('blocked');
-      };
-      vi.stubGlobal('localStorage', { getItem: no, setItem: no, removeItem: () => undefined });
-      expect(() => writeChecklistSet('OGN')).not.toThrow();
-      expect(readChecklistSet()).toBeNull();
-    });
   });
 });

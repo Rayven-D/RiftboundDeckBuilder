@@ -1978,7 +1978,6 @@ describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 115;
     TestBed.inject(MatSnackBar).dismiss();
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
     document.documentElement.classList.remove('has-fab');
-    localStorage.removeItem('device-checklist-set');
     vi.restoreAllMocks();
   });
 
@@ -2020,6 +2019,46 @@ describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 115;
       expect(list()).toBeNull();
       expect(document.activeElement?.textContent?.trim()).toBe('Add to your collection');
     });
+  });
+
+  it('SEARCH-075 (b) / AC 28: the set picked is kept in the view state beside the search, opens next time, and is gone once this device is cleared (sign-out, SYNC-091)', async () => {
+    const two = {
+      ...catalog,
+      sets: [...catalog.sets, { ...catalog.sets[0], code: 'RAD', name: 'Radiance', setOrder: 2 }],
+      printings: { ...catalog.printings, [gust]: { ...catalog.printings[gust], setCode: 'RAD' } },
+    };
+    const shown = () => list()?.querySelector('.set-grid')?.getAttribute('aria-label');
+    const close = async (h: RouterTestingHarness) => {
+      list()!.querySelector<HTMLElement>('.close-button')!.click();
+      await until(h, () => expect(list()).toBeNull());
+    };
+    const h = await setup('/collection', { sample: { catalog: two } });
+    await stores.viewState.save({ schemaVersion: 2, updatedAt: '2026-12-25T00:00:00.000Z', query: { tags: { ids: [], mode: 'any' }, text: 'ion' } });
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Origins'));
+    list()!.querySelector<HTMLElement>('.set-select .mat-mdc-select-trigger')!.click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find((o) => o.textContent?.includes('Radiance'))!.click();
+    await until(h, () => expect(shown()).toBe('Radiance'));
+    await vi.waitFor(async () => expect(await stores.viewState.load()).toMatchObject({ checklistSet: 'RAD', query: { text: 'ion' } }));
+    await close(h);
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Radiance'));
+    await close(h);
+    await stores.raw.clearAll();
+    expect(await stores.viewState.load()).toBeNull();
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Origins'));
+  });
+
+  it('SEARCH-075 (b) / SEARCH-071: saving a search keeps the checklist\'s set', async () => {
+    const h = await setup('/collection');
+    await stores.viewState.save({ schemaVersion: 2, updatedAt: '2026-12-25T00:00:00.000Z', query: { tags: { ids: [], mode: 'any' } }, checklistSet: 'RAD' });
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'ash';
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    await vi.waitFor(async () => expect(await stores.viewState.load()).toMatchObject({ checklistSet: 'RAD', query: { text: 'ash' } }));
   });
 
   it('COLL-134 (h) / AC 115: card data that does not load shows the error notice and no screen', async () => {

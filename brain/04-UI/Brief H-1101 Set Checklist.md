@@ -88,7 +88,7 @@ Everything below is *default, proposed*.
 
 ### Set menu
 - `mat-select` with the six Riot sets, newest first, each with its number of printings in muted text ("Origins 352").
-- Opens on the last set used on this device, else the newest (Radiance).
+- Opens on the set picked last (kept until sign-out), else the newest (Radiance).
 - Changing set keeps the list, starts at the top and empties the No. box. The footer counts all sets. No question is asked.
 - Special sets (such as Secret Garden) are left out; Search for a card finds them.
 

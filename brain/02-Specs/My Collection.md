@@ -679,6 +679,7 @@ interface StoredViewState {
   updatedAt: string;
   query: CollectionQuery;
   savedViews?: { id: string; name: string; query: CollectionQuery }[]; // COLL-064
+  checklistSet?: string;                           // the Set checklist's last set (SEARCH-075; H-1101)
 }
 
 interface CollectionViewStateStore {

@@ -1261,6 +1261,31 @@ export class CollectionPage {
         updatedAt: new Date().toISOString(),
         query: { ...base, text, sort: storedSort(sort), filters },
         ...(stored?.savedViews ? { savedViews: stored.savedViews } : {}),
+        ...(stored?.checklistSet ? { checklistSet: stored.checklistSet } : {}),
+      });
+    } catch {
+      // memory is best effort; never overwrite an unreadable record
+    }
+  }
+
+  /** SEARCH-075: the Set checklist's set, kept with the view state, so signing out clears it (SYNC-091). */
+  private async loadChecklistSet(): Promise<string | null> {
+    try {
+      await this.saveChain;
+      const code: unknown = (await this.stores.viewState.load())?.checklistSet;
+      return typeof code === 'string' ? code : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async saveChecklistSet(code: string): Promise<void> {
+    try {
+      const stored = await this.stores.viewState.load();
+      await this.stores.viewState.save({
+        ...(stored ?? { schemaVersion: 2 as const, query: { tags: { ids: [], mode: 'any' as const } } }),
+        updatedAt: new Date().toISOString(),
+        checklistSet: code,
       });
     } catch {
       // memory is best effort; never overwrite an unreadable record
@@ -2260,7 +2285,7 @@ export class CollectionPage {
   private async openSetChecklist(): Promise<void> {
     if (this.guest() || this.destroyed) return;
     if (this.testData()) return this.blockedImport(() => void this.openSetChecklist());
-    const c = await this.cardData.loadSnapshotCatalog();
+    const [c, lastSet] = await Promise.all([this.cardData.loadSnapshotCatalog(), this.loadChecklistSet()]);
     if (this.destroyed) return;
     const refocus = (): void =>
       void afterNextRender(
@@ -2276,6 +2301,8 @@ export class CollectionPage {
     const data: SetChecklistDialogData = {
       catalog,
       phone,
+      lastSet,
+      rememberSet: (code) => void (this.saveChain = this.saveChain.then(() => this.saveChecklistSet(code))),
       ownedCopies: (printingId) => {
         const p = catalog.printings[printingId];
         const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;

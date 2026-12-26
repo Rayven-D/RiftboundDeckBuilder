@@ -13,13 +13,16 @@ import { ADD_LIST_MAX, ADD_LIST_TEXT, AddList, addOne, atLimit, listCount, listT
 import type { CommitHooks, CommitOutcome, PreparedOk } from '../import/collection-commit';
 import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from '../import/fill-step';
 import { MetaChip } from '../meta-chip';
-import { CHECKLIST_TEXT, ChecklistTile, buildChecklist, findNumber, readChecklistSet, writeChecklistSet } from './set-checklist';
+import { CHECKLIST_TEXT, ChecklistTile, buildChecklist, findNumber } from './set-checklist';
 
 /** What the Collection page gives the checklist (as the add search's data). */
 export interface SetChecklistDialogData {
   /** The card snapshot catalog the import commit resolves against (ADR-0013). */
   readonly catalog: CollectionCatalogView;
   readonly phone: boolean;
+  /** SEARCH-075: the set shown last on this device by this account (null = none), and where a new choice is kept. */
+  readonly lastSet: string | null;
+  rememberSet(code: string): void;
   /** Copies of this printing the user owns now (0 = none). */
   ownedCopies(printingId: string): number;
   /** IMP-086: the list, as an Add, through the existing import commit (`CollectionImport.commit`). */
@@ -254,8 +257,8 @@ export class SetChecklistDialog {
   protected readonly max = ADD_LIST_MAX;
 
   protected readonly checklist = buildChecklist(this.data.catalog);
-  private readonly setCode = signal(readChecklistSet());
-  /** SEARCH-075: the set last picked on this device, else the newest. */
+  private readonly setCode = signal(this.data.lastSet);
+  /** SEARCH-075: the set picked last, else the newest. */
   protected readonly current = computed(() => this.checklist.sets.find((s) => s.code === this.setCode()) ?? this.checklist.sets.at(0));
   /** Copies owned per printing, only those from 1; the list never changes it. */
   protected readonly owned = computed(() => {
@@ -346,7 +349,7 @@ export class SetChecklistDialog {
     if (this.busy() || code === this.current()?.code) return;
     this.scrollToTop(); // before the new pictures are there, so only the first rows load
     this.setCode.set(code);
-    writeChecklistSet(code);
+    this.data.rememberSet(code);
     this.setSpot = null;
     clearTimeout(this.jumpTimer);
     this.jumpTimer = undefined;
