@@ -89,6 +89,8 @@ For flows that need real accounts and the server (friends, trades), there is a s
   - **It needs** Java 21 or newer (`JAVA_HOME` first, then PATH), ports 4320 (`E2E_PORT`), 9099, 8080 and 5001 free, and 4.5 GB free
     memory, checked before the build and again before the test. If not, it says so and starts nothing further. Set
     `PLAYWRIGHT_BROWSERS_PATH` yourself where needed (see "spawn UNKNOWN" above).
+  - **From another worktree:** merge `dev` first so the script is there, run `npm ci` once in `web/` and once in `functions/`, then the same
+    command from that worktree's `web/`. It tests that worktree's code. All worktrees share the ports, so one run at a time.
   - **It runs** the functions build, the app build into a temp folder, `brain/Agents/scripts/static-server.mjs`, then the emulators with
     the tests (no trace), with one line per step: seconds and free memory. After 20 s in a row under 1 GB it stops. However it ends
     (Ctrl+C too), it stops what it started, deletes the build and checks the ports. Only a forced end of the script itself skips that.
