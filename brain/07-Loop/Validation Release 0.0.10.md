@@ -185,7 +185,7 @@ browser's scroll memory to "manual" (`dialog-history.ts`), the pages opened from
 (not run there). Accept: the test passes at 390 and 1440, 10 of 10 each.
 *Correction:* an earlier version of this note called this behaviour "already right". That was from reading only, and it was wrong.
 
-**No ID yet: Next folds by itself now and then on a phone (later).** `guide-next-h2060.e2e.ts:455` (DECK-173 (e)) failed once in the full round
+**H-2078: Next folds by itself now and then on a phone (later).** `guide-next-h2060.e2e.ts:455` (DECK-173 (e)) failed once in the full round
 and 3 of 10 repeats on `a2915d2c`; on `6c0b7461` it passed the full round and all 10 repeats. When the page grows above the cards and the browser scrolls along, Next should stay
 unfolded. Likely cause, by reading and not proven: `page-fab.ts` learns of the growth only after the frame's scroll event when something reads the
 layout in between, and the test itself does that. `page-fab.ts` is the same in both commits, so the fixes probably didn't cause it; the small
@@ -226,3 +226,42 @@ Each test copy differs from `a2915d2c` only in its test setup; the proof copies 
 - Two limits of the import fix, written in COPY-105: other open tabs don't share the one save step, and a newer version of the filled deck from another device wins.
 - Whether a second press on Test draw can load the code without a reload depends on the browser; not tried.
 - Price linking on live data, and everything under "Not covered" above that needs a phone, a browser or real cards.
+
+## Retry 3
+Try 3 of 3, 2026-12-26: `b10ba97f`, on top of try 2's `a2915d2c`, 188 files. **Interim: the verdict waits for the runs under "Still open".**
+Nothing found so far that blocks the release. All changed app code was read; the tests ran in other sessions, and their logs were checked here.
+
+| Point | By reading | Its test fails without the fix |
+|---|---|---|
+| H-2109 Keep editing, place on a phone | gone | yes, 10 of 10; with the fix 40 of 40 (51951410357) |
+| H-2108 typed count, then a deck link | test repaired | yes (51947981315 passes, 51947946049 fails) |
+| H-2078 Next folding | gone | yes: unit, and the forced order 10 of 10 (51952720926) |
+| Decks and guide: H-2110, H-2112, H-2114 to H-2116, champion move, focus after the last copy, "Runes" | gone | yes (51952720926, 51952692409, 51954217973) |
+| Double press: H-2122 to H-2128, H-2131, H-2132, H-2137, H-2139, H-2143, H-2151, H-2164, H-2184 | gone; +/−, Previous/Next, filter rows, keyboard and screen readers stay free | yes, every one: most in 5 or 10 repeats, H-2122 and H-2123 in the browser once (H-2122 also as a unit test); the pasted list of H-2122 at 1440 is a guard only |
+| Collection: H-2129, H-2130, H-2133, H-2134 | gone | yes, 10 of 10 (51960189066); H-2133 at 1440 and H-2134 at 1366 are guards only |
+| Decks: H-2138, H-2140, H-2142 | gone | yes (51966517314, 51966486852); H-2142 at 844 px height is a guard only |
+| Friends: H-2144 to H-2147, H-2149, H-2150 | gone | yes (51968740952, 51968904832, 51973973959, 51973943049) |
+| Wishlist and Home: H-2152, H-2154, H-2158 to H-2160 | gone | yes (51977169056, 51977147707, 51977190327, 51978425448, 51978404375) |
+| H-2177 phone filters, with H-1825 | gone; every scenario ends with one Back that leaves the page | own pages: yes, 5 of 5 (51985128473, 51985150363). A friend's pages ran on the PC (figures as reported, logs not seen here): yes for Decks, "Clear all" on Wishlist and text typed just before; **"Clear all" on Collection only once in three, and a filter after a search on Collection and Wishlist passes without it too** |
+| H-2182 Select all | takes every card the search and filters leave, also those not drawn yet; a card hidden later leaves the selection, so Move and Delete never touch an unseen card; Delete still asks; locked decks keep their copies | yes: units (51997646059), double press 5 of 5 (51997672666) |
+
+- **Texts:** What's new 0.0.10 is the same in spec and app. The new privacy sentence is word for word the one RJ approved.
+- **RJ's words** ("yes", "yes use it", "Answer: A", "select all", "appearance improvements and bug fixes") were checked at the source: quoted correctly.
+- **Server:** `functions/src`, `shared/`, rules and indexes are the same as the version that is live, so no new deploy.
+- **Pre-check:** 4 fail, all the pins row H-640 (live: SPEC-003 0.49, SPEC-005 0.61, SPEC-006 0.46, SPEC-007 0.63). The 1 warning is the 2v2 ban list text of try 1.
+- **Not serious:** H-2181, pressing A, then B, then A again within 400 ms, does nothing the second time. It is a row for 0.0.11.
+
+### Counts of try 3
+
+| Round | Result |
+|---|---|
+| GitHub 52001394727 on `b10ba97f`: units, speed, functions, services | 5,718 passed and 1 todo (351 files); 3 of 3; 166 (8 files); 148 (11 files). Every file ran; the other 6 functions files run on the PC |
+| GitHub 51991682848 on `79f80b1e`: full round | 1 failed, a hasty test, repaired in c7d8ccba |
+| GitHub 51991719627 on `79f80b1e`: AC 61 twice | 168 of 168 |
+| GitHub 51999199943 on `d009729e`: Select all and Hide pressed twice, 10 each | 260 of 260 |
+
+### Still open
+- GitHub on `b10ba97f`: full round 52001433314 and AC 61 52001500530.
+- PC on `b10ba97f`: the emulator files that never run on GitHub, the server tests of Select all, rules, the 6 functions files, real card pictures and `camera-scan-shots-h1777`.
+- The sweep's retest by hand on the final commit.
+- Price linking on live data.
