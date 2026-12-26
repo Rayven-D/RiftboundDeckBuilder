@@ -1,7 +1,7 @@
 import { DestroyRef, Signal, inject, signal } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
-import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router } from '@angular/router';
-import { type Observable, filter, firstValueFrom, take } from 'rxjs';
+import { NavigationStart, Router } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { forgetPress } from './second-press';
 
 /**
@@ -163,17 +163,12 @@ function listen(): void {
  * H-1822: call it from a dialog's `afterClosed` before writing to the address bar. Resolves once the closed dialog's
  * entry is off the stack and the router has seen that. An address written earlier is lost: `history.back()` lands on the
  * page's old address and the router goes there with a navigation of its own, which also ends a running view transition.
- * H-2155: with `router` it also waits for that navigation. The page's own `replaceState` never reaches the router, so a second
- * change would be written first and then overwritten with the address of the first.
  */
-export async function dialogEntryRemoved(router?: Router): Promise<void> {
+export async function dialogEntryRemoved(): Promise<void> {
   const task = () => new Promise<void>((r) => setTimeout(r, 0));
   await task(); // `release` runs in a task of its own after `afterClosed`
   if (cleanups > 0) await new Promise<void>((r) => waiting.push(r));
   await task(); // the router handles the popstate in a task of its own
-  if (!router?.currentNavigation()) return;
-  const done = router.events.pipe(filter((e) => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError));
-  await firstValueFrom(done, { defaultValue: null });
 }
 
 /** Test hook: forget all state (each test starts with a fresh history in jsdom only if it says so). */
@@ -200,7 +195,7 @@ export interface CloseOnBackOptions {
 }
 
 /** Dialogs whose Back is already handled (by `closeOnBack` or `trackDialogBack`): the app dialog service skips them. */
-const handled = new WeakSet<object>();
+const handled = new WeakSet<MatDialogRef<unknown, unknown>>();
 
 export function hasDialogBack(ref: MatDialogRef<unknown, unknown>): boolean {
   return handled.has(ref);
@@ -222,7 +217,7 @@ export function closeOnBack(
  * gives every dialog Back-to-close). `release` takes the entry off again; it also runs after the dialog closes.
  */
 export function trackDialogBack(
-  ref: { afterClosed(): Observable<unknown> },
+  ref: MatDialogRef<unknown, unknown>,
   router: Router,
   onBack: (leaving: boolean) => void,
   opts: CloseOnBackOptions = {},
@@ -271,8 +266,6 @@ export function trackDialogBack(
   const nav = router.events
     .pipe(
       filter((e): e is NavigationStart => e instanceof NavigationStart),
-      // H-2155: an entry above this one came off, and the router catches up with this page's own address: nobody leaves.
-      filter((e) => e.navigationTrigger !== 'popstate' || globalThis.location?.href !== entry.href),
       take(1),
     )
     .subscribe(() => {

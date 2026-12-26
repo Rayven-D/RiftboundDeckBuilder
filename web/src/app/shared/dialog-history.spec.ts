@@ -1,7 +1,7 @@
 import { Component, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
-import { type Event as RouterEvent, NavigationEnd, NavigationStart, Router, provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type CloseOnBackOptions, closeOnBack, dialogEntryRemoved, resetDialogHistory, takeDialogReopen } from './dialog-history';
@@ -192,31 +192,6 @@ describe('H-699 closeOnBack (Brief H-698 S7)', () => {
     history.back();
     await p;
     expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('H-2155 / SEARCH-070: with the router given, dialogEntryRemoved also waits for the navigation that catches up with the address', async () => {
-    const router = TestBed.inject(Router);
-    const nav = vi.spyOn(router, 'currentNavigation').mockReturnValue({ trigger: 'popstate' } as never);
-    let removed = false;
-    const done = dialogEntryRemoved(router).then(() => (removed = true));
-    for (let i = 0; i < 5; i++) await tick();
-    expect(removed).toBe(false);
-    (router.events as unknown as Subject<RouterEvent>).next(new NavigationEnd(7, '/x?sort=name', '/x?sort=name'));
-    await done;
-    expect(removed).toBe(true);
-    nav.mockRestore();
-  });
-
-  it("H-2155 / Brief H-698 S7: the router catching up with the page's own address under an open dialog is no link: closing it still takes its entry off", async () => {
-    const { ref, closed } = fakeRef();
-    runInInjectionContext(injector, () => closeOnBack(ref, vi.fn()));
-    const back = vi.spyOn(history, 'back').mockClear();
-    (TestBed.inject(Router).events as unknown as Subject<RouterEvent>).next(new NavigationStart(7, location.pathname, 'popstate'));
-    const p = popped();
-    closed.next(undefined);
-    await tick();
-    expect(back).toHaveBeenCalledTimes(1);
-    await p;
   });
 
   describe('H-1755 stacked dialogs: no entry is left behind', () => {
