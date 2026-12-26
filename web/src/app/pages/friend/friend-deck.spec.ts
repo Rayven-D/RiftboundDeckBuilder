@@ -7,9 +7,10 @@ import { Component, computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { Subject, of } from 'rxjs';
 import { buildFriendView, type FriendView, type FriendViewInput } from '@shared/friend-view';
+import { CardData } from '../../core/cards/card-data';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { FakeFriendsRemote, fakeSync, provideFakeFriends, type FakeSync } from '../../core/friends/testing/fake-friends';
 import { createBrowserStores, type BrowserStores } from '../../core/storage/browser-stores';
@@ -111,6 +112,8 @@ async function setup(view: FriendView | null = zoe(), width: Width = 'desktop'):
       { provide: BreakpointObserver, useValue: { observe: (q: string) => of({ matches: matches(q), breakpoints: {} }), isMatched: matches } },
     ],
   });
+  // Add to my decks fills the new deck by this catalog, never by the real card data (slow to load, and without these cards).
+  vi.spyOn(TestBed.inject(CardData), 'loadCatalog').mockResolvedValue({ status: 'ok', catalog: sample.catalog });
   vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockImplementation((m: string) => {
     notices.push(m);
     return { onAction: () => of(), afterDismissed: () => of(), dismiss: () => undefined } as never;
@@ -304,15 +307,37 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     expect(notices).toEqual(["Deck list copied. 2 hidden cards aren't in it."]);
   });
 
-  it('FRND-070: Add to my decks makes one deck of the viewer\'s own with the visible cards', async () => {
+  it('FRND-070: Add to my decks makes one deck of the viewer\'s own with the visible cards; with no copies to move the notice offers Open', async () => {
     const e = await setup();
+    await stores.raw.collection.save({ schemaVersion: 1, updatedAt: ASOF, catalogVersion: '', cards: {} });
     (await openMenu(e))[1].click();
-    await vi.waitFor(() => expect(notices).toHaveLength(1), { timeout: 10_000 }); // the notice comes last, after the save and the fill; slow on a busy PC
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // the notice comes last, after the save and the fill
     const mine = await stores.decks.list();
     expect(mine.map((d) => [d.name, d.main.map((c) => c.cardKey)])).toEqual([['Open Deck (from Zoë)', [kA]]]);
     expect(mine[0]).toMatchObject({ source: { kind: 'user', text: 'Copied from Zoë', url: null }, sourceFormat: 'manual', notes: '' });
-    expect(notices[0]).toContain("Added to your decks. 2 hidden cards weren't copied.");
-  }, 20_000);
+    expect(notices).toEqual(["Added to your decks. 2 hidden cards weren't copied."]);
+    expect(vi.mocked(TestBed.inject(MatSnackBar).open).mock.calls[0][1]).toBe('Open');
+  });
+
+  it('FRND-070 / COPY-035: the viewer\'s own copies move into the new deck; the notice says so, with Undo and Open', async () => {
+    const e = await setup();
+    const undo = new Subject<void>();
+    const both = vi
+      .spyOn(TestBed.inject(MatSnackBar), 'openFromComponent')
+      .mockReturnValue({ onAction: () => undo, afterDismissed: () => of(), dismiss: () => undefined } as never);
+    (await openMenu(e))[1].click();
+    await vi.waitFor(() => expect(both).toHaveBeenCalledTimes(1));
+    const held = async () => (await stores.decks.list()).map((d) => d.copies?.[kA]?.[printing(kA)] ?? 0);
+    expect(await held()).toEqual([3]);
+    const data = both.mock.calls[0][1]!.data as { message: string; action: string; extra: { label: string; run: () => void } };
+    expect([data.message, data.action, data.extra.label]).toEqual(["Added to your decks. 2 hidden cards weren't copied. 3 copies moved in.", 'Undo', 'Open']);
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    data.extra.run();
+    expect(go).toHaveBeenCalledExactlyOnceWith(['/decks', (await stores.decks.list())[0].id]);
+    undo.next();
+    await vi.waitFor(async () => expect(await held()).toEqual([0]));
+    expect(notices).toEqual([]);
+  });
 
   it('FRND-069 / FRND-070 (f): offline, Add to my decks and Refresh are aria-disabled with "You\'re offline." and do nothing', async () => {
     const e = await setup();
