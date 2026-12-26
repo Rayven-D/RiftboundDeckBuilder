@@ -444,7 +444,7 @@ describe('SPEC-019 the trade page (H-834)', () => {
     it('TRADE-114 the first trade’s receipt does not show on the second', async () => {
       const done = { ...ac2(), status: 'accepted', awaiting: null, closedAt: 3_000 } as const;
       const t = await open(done, 'uA', {
-        prepare: (x) => x.trades.receipts.set('tradeAC2', { received: [line(RUSH, 'OGN-030', 1)], sent: [], taken: [], wishlistRemoved: 0, decksShort: [] }),
+        prepare: (x) => x.trades.receipts.set('tradeAC2', { tradeId: 'tradeAC2', revision: 1, stamp: 3_000, received: [line(RUSH, 'OGN-030', 1)], sent: [], taken: [], wishlistRemoved: 0, decksShort: [] }),
       });
       expect(root(t.h).querySelector('.receipt-inbox')).not.toBeNull();
       await visit(t, other());
