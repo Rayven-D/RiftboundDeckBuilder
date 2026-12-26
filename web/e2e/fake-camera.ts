@@ -33,6 +33,13 @@ export interface FakeCard {
    * which "2 of 3" needs (SCAN-022 0.3.1).
    */
   readonly light?: boolean;
+  /**
+   * H-1779: white print on a light grey card, as on a full art card, which only the adaptive filter reads, whatever the font. The
+   * table and the card's edge are far darker than the card, so Otsu's one threshold for the whole crop falls between those and the
+   * card, and print and card both turn white. The default dark print can't be used for "one filter only": the adaptive filter
+   * sees the light rims around thick dark digits, which was enough to read the code with the font of GitHub's machines.
+   */
+  readonly pale?: boolean;
   /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
   readonly art?: string;
   /** H-1600: the card it was laid on, showing 8 % below it: the lower card's printed code peeks out, its name does not. */
@@ -152,7 +159,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; under?: object } | null };
+    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; pale?: boolean; art?: string; under?: object } | null };
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -180,8 +187,8 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
     };
 
     const face = (w: number, h: number, c: NonNullable<typeof cam.card>) => {
-      const ink = c.light ? '#f4f1ea' : '#111';
-      ctx.fillStyle = c.light ? '#26262b' : '#f4f1ea';
+      const ink = c.pale ? '#fff' : c.light ? '#f4f1ea' : '#111';
+      ctx.fillStyle = c.pale ? 'rgb(150, 150, 150)' : c.light ? '#26262b' : '#f4f1ea';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#222';
       ctx.lineWidth = Math.max(2, w * 0.01);
@@ -196,7 +203,8 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         let hash = 7;
         for (const ch of c.art ?? c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
-        ctx.fillStyle = c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
+        // A pale card's is 30 darker than the card: under the 40 at which the adaptive filter sees print.
+        ctx.fillStyle = c.pale ? 'rgb(120, 120, 120)' : c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
         for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);
         // H-1569: the art, 4 x 4 blocks above the name crop (from 50 %), shaded by the code in the same faint grey: the
         // picture check looks at the whole card (SCAN-132 (g)), and every real card has its own art. A dark card's is lighter,
@@ -532,7 +540,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
       private names = false;
       private readonly id = reader.workers++;
       private from = 0;
-      override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
+      override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: StructuredSerializeOptions | Transferable[]): void {
         if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
         if (message.action === 'recognize') {
           reader.reads++;
@@ -540,7 +548,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
           reader.log.push({ t: performance.now(), w: this.id, e: 's' });
           if (this.names) reader.names++;
         }
-        super.postMessage(message, options);
+        super.postMessage(message, options as StructuredSerializeOptions);
       }
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
@@ -778,7 +786,7 @@ export async function installScanLog(page: Page): Promise<void> {
         return res;
       };
     };
-    wrap('noteCode', (a) => ({ read: code(a[0]), frame: Math.round(a[2] ?? a[1]) }));
+    wrap('noteCode', (a) => ({ read: code(a[0]), frame: Math.round(Number(a[2] ?? a[1])) }));
     wrap('noteName', (a) => ({ text: a[0]['text'], matches: (a[0]['matches'] as Any[]).slice(0, 2).map((m) => `${m['card'].name}:${(m['score'] as number).toFixed(2)}`).join(' ') }));
     wrap('handle', (a, res) => (a[0]['soft'] ? null : { code: a[0]['code'] === undefined ? 'none' : code(a[0]['code']), res: res['kind'] === 'idle' ? res['status'] : res['kind'] }));
     wrap('lock', (a) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'] }));
