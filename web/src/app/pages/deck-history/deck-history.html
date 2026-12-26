@@ -75,7 +75,7 @@
                   {{ text.view }}
                 </button>
                 <button matButton type="button" class="fork" [attr.aria-label]="text.forkLabel(r.n)" [disabled]="busy()" (click)="fork(r)">
-                  <app-icon name="call_split" />{{ text.fork }}
+                  <app-icon matButtonIcon name="call_split" />{{ text.fork }}
                 </button>
               </div>
             </app-version-row>
@@ -111,7 +111,7 @@
                 </button>
               }
               <button matButton type="button" class="fork" [attr.aria-label]="text.forkLabel(r.n)" [disabled]="busy()" (click)="fork(r)">
-                <app-icon name="call_split" />{{ text.fork }}
+                <app-icon matButtonIcon name="call_split" />{{ text.fork }}
               </button>
             </div>
             @if (d.readOnly && !r.current) {

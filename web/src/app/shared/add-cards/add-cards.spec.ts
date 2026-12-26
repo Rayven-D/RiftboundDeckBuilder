@@ -277,7 +277,7 @@ describe('H-1191 one shared Add cards element (SPEC-014 SEARCH-066 to SEARCH-069
     }
   });
 
-  it('SEARCH-068 (d), SEARCH-083 (b), (c), (e) / AC 36, AC 37: 60 results first; Show more cards (always seen without an IntersectionObserver) adds 60; a changed result keeps them, a new query starts again at 60', async () => {
+  it('SEARCH-068 (d), SEARCH-083 (b), (c), (e) / AC 37, AC 38: 60 results first; Show more cards (always seen without an IntersectionObserver) adds 60; a changed result keeps them, a new query starts again at 60', async () => {
     const f = TestBed.createComponent(BodyHost);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;

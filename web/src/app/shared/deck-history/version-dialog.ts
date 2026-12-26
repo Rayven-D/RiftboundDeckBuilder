@@ -59,7 +59,7 @@ export interface VersionDialogData {
         </button>
       }
       <button matButton type="button" [attr.aria-label]="text.forkLabel(r.n)" (click)="choose('fork')">
-        <app-icon name="call_split" />{{ text.fork }}
+        <app-icon matButtonIcon name="call_split" />{{ text.fork }}
       </button>
     </div>
   `,
@@ -82,11 +82,14 @@ export interface VersionDialogData {
       flex-wrap: wrap;
       justify-content: flex-end;
     }
+    /* H-1954: the icon is in Material's slot; its size and the button's padding stay as they were. */
     .tray button {
+      --mat-button-text-with-icon-horizontal-padding: 12px;
       min-height: 44px;
     }
     .tray app-icon {
       margin-right: var(--space-1);
+      font-size: inherit;
     }
     [aria-disabled='true'] {
       opacity: 0.55;

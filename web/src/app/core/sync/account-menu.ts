@@ -93,7 +93,7 @@ let accountMenuSeq = 0;
         aria-haspopup="dialog"
         (click)="openSignIn($event)"
       >
-        <app-icon class="sign-in-icon" name="person" /><span class="sign-in-label">Sign in</span>
+        <app-icon matButtonIcon class="sign-in-icon" name="person" /><span class="sign-in-label">Sign in</span>
       </button>
     } @else {
       <button
@@ -237,7 +237,7 @@ let accountMenuSeq = 0;
       min-width: 0;
       padding: 0;
     }
-    .header-account.rail .sign-in-icon { display: inline-block; }
+    .header-account.rail .sign-in-icon { display: inline-block; margin: 0; }
     .header-account.rail .sign-in-label {
       position: absolute;
       width: 1px;
