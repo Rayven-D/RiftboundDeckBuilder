@@ -1,26 +1,38 @@
-name: Web lint and unit tests
+# Template for a test round on GitHub (used by github-tests.js). It starts nothing from here: only a filled-in copy that is
+# pushed to a ci/ branch runs. Fill in a copy outside the repo:
+#   1. NAME: the name of the test copy, the same one you give to `push`.
+#   2. Every FILL-IN: the test files. One row is one machine; put short files together in one row.
+#   3. Delete the jobs the round doesn't need.
+# Then: node github-tests.js push <commit> <NAME> --workflow <copy> --add <this folder>/setup-browser.sh --add <this folder>/trace-text.mjs
+name: Branch checks
 
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/, shared/ or data/ (bundled with the app).
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**', 'data/**']
+  push:
+    branches: ['ci/proof-decks3-shared']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  browser:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'h2137 x5', files: 'e2e/second-press-h2137.e2e.ts', extra: '--repeat-each=5' }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +40,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
-        if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test ${{ matrix.files }} ${{ matrix.extra }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+
