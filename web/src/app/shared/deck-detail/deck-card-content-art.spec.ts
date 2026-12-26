@@ -75,9 +75,10 @@ describe('SPEC-005 OWN-171 details art in full colour; SPEC-018 FRND-071 friend 
     const card = { ...base, card: scorcher, name: scorcher.name, zone: 'main', allocated: 2, required: 3, state: 'partial', fill: 2 / 3, label: '2 of 3 locked in' } as OwnershipCard;
     const el = render(card, true);
     expectFullColour(el);
-    // The tile's text: "2 of 3 available" (the friend tile never says "locked in").
+    // The tile's text: "2 of 3 available", or "locked in" for a locked deck (H-2150).
     expect(text(el.querySelector('.lead'))).toContain('Main Deck');
-    expect(text(el.querySelector('.lead'))).toContain('2 of 3 available');
+    expect(text(el.querySelector('.lead'))).toContain('2 of 3 locked in');
+    expect(text(render({ ...card, label: '2 of 3 available' }, true).querySelector('.lead'))).toContain('2 of 3 available');
     expect(el.querySelector('app-card-facts')).not.toBeNull();
     expect([...el.querySelectorAll('h3')].map(text)).toContain('Keywords');
     expect(text(el.querySelector('app-keyword-list'))).toContain('Accelerate');

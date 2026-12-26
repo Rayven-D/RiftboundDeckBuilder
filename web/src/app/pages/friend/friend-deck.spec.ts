@@ -230,6 +230,25 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     expectReadOnly(e);
   });
 
+  for (const width of ['desktop', 'phone'] as const)
+    it(`FRND-071 (c) / H-2150 (${width}): the details of a locked deck's card say "locked in", as its tile does`, async () => {
+      const e = await setup(
+        zoe((i) => {
+          i.decks[0].main = [card(kA, 2)];
+          i.decks[0].sideboard = [];
+          i.locks = { locks: [{ deckId: DECK }] };
+        }),
+        width,
+      );
+      const tile = tiles(e).find((t) => t.getAttribute('aria-label')!.startsWith(nameOf(kA)))!;
+      expect(txt(tile.querySelector('.labels'))).toBe('2 of 2 locked in');
+      tile.click();
+      await settle();
+      const details = width === 'desktop' ? e.querySelector('.tabpanel')! : dialogEl()!;
+      expect(txt(details.querySelector('h2'))).toBe(nameOf(kA));
+      expect(txt(details.querySelector('.lead app-meta-chip .t'))).toBe('2 of 2 locked in');
+    });
+
   it('FRND-073 (d): the Missing tab lists what the friend still needs, with no copy, wishlist or fill action and no hidden card', async () => {
     const e = await setup();
     e.querySelector<HTMLButtonElement>('#deck-tab-missing')!.click();
@@ -266,6 +285,7 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     step('Previous card').click();
     await settle();
     expect(txt(dialogEl()!.querySelector('h2'))).toBe(nameOf(kA));
+    expect(txt(dialogEl()!.querySelector('.lead'))).toContain('2 of 3 available');
     dialogEl()!.querySelector<HTMLButtonElement>('.close-button')!.click();
     await vi.waitFor(async () => {
       await settle();
