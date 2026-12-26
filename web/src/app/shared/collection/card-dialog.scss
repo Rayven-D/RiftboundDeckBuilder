@@ -256,6 +256,7 @@ p {
 }
 
 .remove-panel {
+  scroll-margin-bottom: var(--space-4);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

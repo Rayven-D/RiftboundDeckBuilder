@@ -81,3 +81,22 @@ for (const size of [DESKTOP, PHONE])
     await expect(page).toHaveURL(size === PHONE ? /\/collection$/ : /priceMin=/);
     expect(await at()).toEqual(before);
   });
+
+for (const size of [PHONE, { width: 1366, height: 650 }])
+  test(`COPY-072 / H-2134 (${size.width}): "Remove from folder" with 2 copies: "Remove how many?" opens in view, its Remove button too`, async ({ page }) => {
+    await openBinder(page, seed, size, `/collection?in=${BINDER}&q=wielder`);
+    await tile(page).click();
+    await expect(card(page)).toContainText('In this folder: 2 copies');
+    await page.waitForTimeout(500);
+    await card(page).getByRole('button', { name: 'Remove from folder' }).click();
+    const panel = card(page).getByRole('group', { name: 'Remove how many?' });
+    await expect(panel).toBeVisible();
+    const box = async () => (await panel.boundingBox())!;
+    const [head, end] = [
+      (await card(page).locator('.head').boundingBox())!,
+      size === PHONE ? (await card(page).locator('.step-bar').boundingBox())!.y : size.height,
+    ];
+    await expect.poll(async () => (await box()).y + (await box()).height, { message: 'its lower edge' }).toBeLessThanOrEqual(end);
+    expect((await box()).y).toBeGreaterThanOrEqual(size === PHONE ? head.y + head.height : 0);
+    await expect(panel.getByRole('button', { name: 'Remove', exact: true })).toBeInViewport({ ratio: 1 });
+  });
