@@ -86,7 +86,8 @@ import { copiesText } from './collection-view';
       /* px, as the strip's picture, name and code: at every text size it stays clear of the variant chip below it. */
       height: 24px;
       padding: 0 8px;
-      font-size: 14px;
+      /* H-1844: the number alone grows with large text, as far as ×99 and ×999 stay clear of the card's name. */
+      font-size: clamp(14px, 0.875rem, 17px);
     }
     @media (max-width: 40rem) {
       .badge {

@@ -68,6 +68,25 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
     expect(both(e, PLAIN, 4000)).toEqual([null, PLAIN]);
   });
 
+  it('SCAN-186 (d) the alt art laid on the plain card just added, and the reverse, in the countdown or after it: the picture moved, so each counts one copy, once', () => {
+    for (const [under, top] of [[PLAIN, ALT], [ALT, PLAIN]]) {
+      for (const at of [300, 3500]) {
+        const what = `${top} on ${under} at ${at}`;
+        const d = added(under);
+        const counted = at > ZERO ? [zero(d)] : [];
+        laid(d, at);
+        counted.push(...both(d, top, at + 500));
+        if (at < ZERO) counted.push(zero(d));
+        for (const t of [at + 5000, at + 9000]) {
+          counted.push(...both(d, top, t));
+          d.endPauseIfDue(t + 3900);
+          counted.push(says(d.takeFired()));
+        }
+        expect(counted.filter(Boolean), what).toEqual([top]);
+      }
+    }
+  });
+
   it('AC 235 / SCAN-186 (b) the plain print added first, then the `a` read by both filters while nothing moved: the row is put right once, in the countdown or after it, and the alt art is the last card', () => {
     for (const at of [500, 3500]) {
       const d = added(PLAIN);
