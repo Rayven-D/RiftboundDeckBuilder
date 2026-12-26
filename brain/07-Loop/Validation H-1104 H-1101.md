@@ -62,3 +62,8 @@ Spec versions, pins, Spec Index, changelog trimming, UI Index.
   notice; OWN-176 (b) names only a failed write. Covered by H-1953.
 - "Free copies go in too" can count a free copy of a card that is not in the card data, which the fill skips
   (`fillableCopies`, older behaviour).
+
+### Measured on the PC, 2026-12-25, at 0726b44a (production build)
+SEARCH-079 (f), 390 x 844, CPU slowed 4 times, three runs, limit 100 ms: longest scroll task 94, 50 and 0 ms; tap to
+new count 51, 17 and 16 ms. All within the limit; the first run's scroll is close to it. 36 pictures taken at 390 and
+1440 in both themes, kept outside the repo (real card art).
