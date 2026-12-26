@@ -18,12 +18,12 @@ test.beforeAll(async () => {
   seed.entries[STORAGE_KEYS.folders] = JSON.stringify(record);
 });
 
-/** Chrome's own names of the nodes with this role (CDP). */
+/** Chrome's own names of the nodes with this role (CDP), with runs of spaces as one. */
 async function names(page: Page, role: string): Promise<string[]> {
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send('Accessibility.getFullAXTree');
   await cdp.detach();
-  return nodes.filter((n) => !n.ignored && n.role?.value === role).map((n) => String(n.name?.value ?? ''));
+  return nodes.filter((n) => !n.ignored && n.role?.value === role).map((n) => String(n.name?.value ?? '').replace(/\s+/g, ' ').trim());
 }
 
 /**
@@ -67,15 +67,20 @@ for (const width of [1440, 390]) {
     await seedStorage(page, seed);
     const options = await moveFromBinder(page);
     expect(options.filter((n) => n.startsWith(NAME))).toEqual([expect.stringMatching(new RegExp(`^${NAME}, \\d+ cop(y|ies)$`))]);
-    expect((await names(page, 'combobox')).filter((n) => /^From\b/.test(n))).toHaveLength(1);
+    expect((await names(page, 'combobox')).filter((n) => n === 'From')).toHaveLength(1);
     const radios = await names(page, 'radio');
     expect(radios).toContain(`${NAME}, Here now`);
-    expect([...options, ...radios].filter((n) => !n.trim() || / ,|·/.test(n)), 'no empty name, no space before a comma, no dot').toEqual([]);
+    expect([...options, ...radios].filter((n) => !n || / ,|·/.test(n)), 'no empty name, no space before a comma, no dot').toEqual([]);
 
-    // Not cut: the name's text is no wider than its box, and the count beside it is whole too.
+    // Not cut: the text of the name, and of the count beside it, is no wider than its box (half a pixel for rounding).
     const row = page.locator('app-move-dialog').getByRole('combobox', { name: 'From', exact: true }).locator('.opt-row');
-    const cut = await row.evaluate((r) => [...r.querySelectorAll<HTMLElement>('.opt-name, .opt-attr')].map((e) => [e.textContent!.trim(), e.scrollWidth - e.clientWidth]));
+    const cut = await row.evaluate((r) => [...r.querySelectorAll<HTMLElement>('.opt-name, .opt-attr')].map((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return [e.textContent!.trim(), words.getBoundingClientRect().width, e.getBoundingClientRect().width] as const;
+    }));
     console.log(`Move at ${width}: ${JSON.stringify(cut)}`);
-    expect(cut.filter(([, over]) => Number(over) > 0)).toEqual([]);
+    expect(cut.map(([words]) => words)).toEqual([`${NAME},`, expect.stringMatching(/^\d+ cop(y|ies)$/)]);
+    expect(cut.filter(([, words, box]) => words > box + 0.5)).toEqual([]);
   });
 }

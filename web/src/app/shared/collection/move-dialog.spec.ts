@@ -118,6 +118,50 @@ describe('Move dialog (SPEC-005 OWN-159, H-788, Dialog Conventions 8)', () => {
     expect(withSep.length).toBe(6);
   });
 
+  it('SPEC-005 OWN-170 (c) (H-1942, H-1221): what is read aloud: the list "From", its options "<place>, n copies" and the To radios "<place>, <second line>"', async () => {
+    dialog.open(
+      MoveDialog,
+      dialogConfig('medium', {
+        data: {
+          ...DATA,
+          sources: [DATA.sources[0], { ...DATA.sources[1], name: 'Generated Binder' }],
+          destinations: (from) => [
+            { ...DATA.destinations(null, [])[0], disabled: from?.kind === 'none' ? 'Here now' : null },
+            { key: 'f:f1', place: { kind: 'folder', folderId: 'f1' }, icon: 'menu_book', name: 'Generated Binder', note: null, disabled: from?.kind === 'folder' ? 'Here now' : null, cap: null },
+          ],
+        } satisfies MoveDialogData,
+      }),
+    );
+    const settle = async () => {
+      TestBed.tick();
+      await new Promise((r) => setTimeout(r, 0));
+      TestBed.tick();
+    };
+    /** The words of an element a screen reader gets: without what is hidden from it. */
+    const spoken = (e: Element) => {
+      const copy = e.cloneNode(true) as Element;
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+      return text(copy);
+    };
+    await settle();
+    const c = container();
+    const from = c.querySelector<HTMLElement>('mat-select[aria-labelledby~="move-from-label"]')!;
+    expect(from.getAttribute('role')).toBe('combobox');
+    expect(from.hasAttribute('aria-label')).toBe(false);
+    const labels = from.getAttribute('aria-labelledby')!.trim().split(/\s+/);
+    expect(labels.map((id) => spoken(document.getElementById(id)!))).toEqual(['From']);
+    from.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+    await settle();
+    const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+    expect(options.map((o) => o.getAttribute('role'))).toEqual(['option', 'option']);
+    expect(options.map(spoken)).toEqual(['Card Inbox, 1 copy', 'Generated Binder, 2 copies']);
+    options[1].click();
+    await settle();
+    const radios = Array.from(c.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.some((r) => r.hasAttribute('aria-label') || r.hasAttribute('aria-labelledby'))).toBe(false);
+    expect(radios.map((r) => Array.from(r.labels!).map(spoken).join())).toEqual(['Card Inbox', 'Generated Binder, Here now']);
+  });
+
   it('OWN-159: the title is the dialog shell\'s mat-dialog-title (styled once in styles.scss: Archivo 800, 20 px)', () => {
     dialog.open(MoveDialog, dialogConfig('medium', { data: DATA }));
     TestBed.tick();
