@@ -99,7 +99,7 @@ describe('SPEC-011 reading card text (KW-004, KW-005, KW-031)', () => {
     expect(rowsOf(real('Yone, Blademaster')).map((r) => r.label)).toEqual(['Weaponmaster']);
   });
 
-  it('KW-005: only `text` is read, never altText or extra.watcherText', () => {
+  it('KW-005: only `text` and `effect` are read, never altText or extra.watcherText', () => {
     const card = { ...fx('No keyword here.'), altText: '[Tank] (I must be assigned combat damage first.)', extra: { watcherText: '[Tank] (x.)' } };
     expect(cardKeywords(card, buildReminderIndex(snap(card, fx('[Tank] (I must be assigned combat damage first.)'))))).toEqual([]);
   });
@@ -582,6 +582,41 @@ describe('SPEC-011 a card’s keywords (KW-030 to KW-036, KW-052)', () => {
     expect(fiora.map((r) => r.reminder)).not.toContain("I'm Mighty while I have 5+ [S].");
     // With tier 2 off, the merged text is shown under no term.
     expect(rowsOf(card, { tier2: false })).toEqual([]);
+  });
+
+  it('AC 17a / KW-034 (H-1441): Garen and Staunch Survivor, a list with a comma that starts its line and one sentence for both: each keyword gets its own wording (tier 2)', () => {
+    for (const name of ['Garen, Rugged', 'Staunch Survivor']) {
+      expect(real(name).text).toContain("[Assault 2], [Shield 2] (+2 [S] while I'm an attacker or defender.)");
+      expect(rowsOf(real(name)).map((r) => [r.label, r.reminder, r.tier]), name).toEqual([
+        ['Assault 2', "+2 [S] while I'm an attacker.", 2],
+        ['Shield 2', "+2 [S] while I'm a defender.", 2],
+      ]);
+    }
+    // As many sentences as terms: each its own.
+    expect(textKeywords('[Tank], [Deflect] (First. Second.)').map((k) => k.reminder)).toEqual(['First.', 'Second.']);
+    // Not at the start of its line, no "and": no list (Apprentice Mage), so Empowered stays without a reminder.
+    expect(textKeywords(real('Apprentice Mage').text).find((k) => k.keywordId === 'empowered')!.reminder).toBeNull();
+    expect(rowsOf(real('Apprentice Mage')).map((r) => r.keywordId)).not.toContain('empowered');
+  });
+
+  it('AC 17b / KW-034 (H-1441): One-Two Punch, an action per keyword in one sentence: Buff and Stun each show their own sentence (tier 1)', () => {
+    expect(rowsOf(real('One-Two Punch')).filter((r) => r.keywordId !== 'action').map((r) => [r.label, r.reminder, r.tier])).toEqual([
+      ['Buff', "Give the friendly unit a +1 [S] buff if it doesn't have one.", 1],
+      ['Stun', "The enemy unit doesn't deal combat damage this turn.", 1],
+    ]);
+    // Another number of sentences changes nothing: the first term keeps the text.
+    expect(textKeywords('[Buff] a unit and [Stun] a unit. (Only one sentence.)').map((k) => k.reminder)).toEqual(['Only one sentence.', null]);
+    // A term that isn't an action of its own doesn't count (Gutter Guardian's "a card with [Hidden]").
+    expect(textKeywords('[Show Off] a card with [Tank]. (One. Two.)').map((k) => k.reminder)).toEqual([null, 'One. Two.']);
+  });
+
+  it('AC 25 / KW-005 (H-1799): the keywords of a gear\'s `effect` follow those of its `text`, with the same rules', () => {
+    const labels = (name: string) => rowsOf(real(name)).map((r) => [r.label, r.tier]);
+    expect(labels("Doran's Shield")).toEqual([['Equip', 1], ['Tank', 1]]);
+    expect(labels('Cloth Armor')).toEqual([['Quick-Draw', 1], ['Equip', 1], ['Shield 2', 1]]);
+    expect(labels('Nazuman Ntofo')).toEqual([['Shield 2', 1]]);
+    // A reminder never reaches from one text into the other.
+    expect(rowsOf(fx('[Tank]', { effect: '(Not a reminder.)' })).map((r) => r.tier)).toEqual([2]);
   });
 
   it('KW-034 (0.4.0) real multi-keyword cards: Block, Breakneck Mech, Grumpy Rockbear (no space after the period) split per term', () => {

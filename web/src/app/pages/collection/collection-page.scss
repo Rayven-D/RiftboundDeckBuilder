@@ -489,13 +489,17 @@ cdk-virtual-scroll-viewport {
 // place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
 .place-switcher {
   display: inline-flex;
-  flex: 0 1 auto;
+  // H-1842: it asks for 90px at normal text and 290px at 200 %, takes what is free, and the tools go under it when that
+  // isn't there (COLL-121). Measured at normal text, a folder's four tools being 196px and the gap 12px: at 360 the row
+  // is 318px, so 110px is left and they stay beside it; at 320 it is 278px, 70px is left (22px for the words: "G / e…"), so they go under it.
+  flex: 1 1 calc(10em - 110px);
+  max-width: max-content;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px; // px here and below: the room is for the name, however large the text
   min-width: 0;
   min-height: 44px;
-  margin-inline-start: calc(-1 * var(--space-1));
-  padding: 0 var(--space-1);
+  margin-inline-start: -4px;
+  padding: 0 4px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -520,7 +524,7 @@ cdk-virtual-scroll-viewport {
 
 .place-switcher-chevron {
   flex: none;
-  margin-inline-start: calc(-1 * var(--space-1));
+  margin-inline-start: -4px;
   font-size: 20px;
   color: var(--color-text-muted);
 }
@@ -543,8 +547,15 @@ cdk-virtual-scroll-viewport {
 .head--switcher {
   margin-bottom: var(--space-3);
 
+  // H-1842: 320px at 200 % text (18rem wide at normal text): without its icon "collection" fits on one line.
   .page-title-row {
-    flex-wrap: nowrap;
+    container-type: inline-size;
+  }
+
+  @container (max-width: 10rem) {
+    .place-switcher-icon {
+      display: none;
+    }
   }
 
   .count-line {
@@ -556,6 +567,7 @@ cdk-virtual-scroll-viewport {
   display: flex;
   flex: none;
   align-items: center;
+  margin-inline-start: auto;
   margin-inline-end: calc(-1 * var(--space-2));
 }
 

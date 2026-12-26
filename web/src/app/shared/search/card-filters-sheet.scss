@@ -214,6 +214,7 @@
 .footer {
   flex: none;
   display: flex;
+  flex-wrap: wrap; // large text (H-1842)
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);

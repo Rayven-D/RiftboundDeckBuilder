@@ -14,6 +14,8 @@
 }
 
 @mixin frame {
+  --lift-edge: 1px; // H-1898
+
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
@@ -26,6 +28,13 @@
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       border-color: var(--color-border-strong);
+    }
+  }
+
+  // H-1898: raised 2 px, the tile keeps the rows it left (styles.scss), and its link stays pressable there.
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    &:hover:not(:active) {
+      --tile-raise: 2px;
     }
   }
 
@@ -48,7 +57,7 @@
   &::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: 0 0 calc(-1 * var(--tile-raise, 0px));
     border-radius: calc(var(--radius-lg) - 1px);
   }
 
