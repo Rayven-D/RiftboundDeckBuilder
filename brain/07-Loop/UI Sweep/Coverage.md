@@ -180,7 +180,7 @@ Open: LOG-071 asks for a centred ~65ch column; code is left-aligned 44rem (code:
 ## Collection
 key: collection
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/collection` (tiles, search and filters, folders, tags, card dialog and sheet, Add to your collection, Load test data, export, Card Inbox)
 Specs: [[My Collection]] (SPEC-007), [[Collection Import]] (SPEC-003), [[Card Search and Filters]] (SPEC-014), [[Physical Copies and Folders]] (SPEC-015), [[Test Data]] (SPEC-013), [[Keyword Explanations]] (SPEC-011)
 Briefs: [[Collection]], [[Collection Components]], [[Brief H-707 Collection Folders]], [[Critique H-723 Collection Places]], [[Brief H-698 Card Dialog Mobile]], [[Dialog Conventions]]
@@ -398,10 +398,21 @@ Specs: SPEC-007 0.60.1, SPEC-003 0.46, SPEC-015 0.15, SPEC-020 0.12.1, SPEC-021 
 7. Foil/Promo steppers in the card sheet: tile switches in place, typed values, last copy, inside a folder.
 8. Endless add lists: reaching the sheet footer and keyboard behaviour with "Show more cards" invisible until focused.
 
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Set checklist, Search for a card, Add dialog, scanner · final button pressed twice quickly (with and without a short deck), and X right after Add | 390 and 1440 | sweep 2026-12-26 |
+| Search for a card | at 390 a first press on a card only shows "Add 1", the second adds; in Set checklist the first press adds (SEARCH-076 (d)) | sweep 2026-12-26 |
+| Card dialog · Delete from collection… | window heights 650 to 768, with and without the Promo row, in a folder | sweep 2026-12-26 |
+| Your tags · Delete | 4 or more tags, pressed twice | sweep 2026-12-26 |
+| Card dialog | reload while open, then open a card and press Back | sweep 2026-12-26 |
+| Folder, In decks, Card Inbox | no match by search text only | sweep 2026-12-26 |
+| Long list | turn the phone, change the number of columns | sweep 2026-12-26 |
+
 ## Decks
 key: decks
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/decks`, `/decks/:id`, `/decks/:id/history`
 Specs: [[Your Decks Ownership View]] (SPEC-005), [[Deck Legality]] (SPEC-002), [[Physical Copies and Folders]] (SPEC-015), [[Deck Import]] (SPEC-006, history)
 Briefs: [[Decks]], [[Decks Components]], [[Deck Detail Build H-254]], [[Decks List Build H-463 H-465]], [[Brief H-731 Deck Stats Chart]], [[Critique H-730 Deck Stats]], [[Brief H-733 Motion Fluidity]], [[Scrolling Guidance H-173]]
@@ -572,10 +583,20 @@ Specs: OWN SPEC-005 0.55.1; DRAW SPEC-023 0.1.1 (draft); PRICE SPEC-021 0.4.3; C
 - Back while the own-deck or test draw sheet is open must close only the sheet.
 - Card details with long keyword and icon text in the phone sheet, both themes.
 
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| I own this deck | scrolling past the end, and a swipe on the button bar, with 15 cards or more. | sweep 2026-12-26 |
+| I own this deck | wishlist entries that belong to another deck; Undo brings them back. | sweep 2026-12-26 |
+| I own this deck and Fill with free copies | where the focus goes after Undo. | sweep 2026-12-26 |
+| History | New deck from this pressed twice. | sweep 2026-12-26 |
+| Test draw | 390 x 664; 1-card limit text "1 chosen. Unselect it to choose another." | sweep 2026-12-26 |
+| Decks | unlocked complete deck beside a locked one under Ready to build. | sweep 2026-12-26 |
+
 ## Deck editor and import
 key: editor
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/decks/new`, `/decks/:id/edit`, Import deck (from the Add deck entry)
 Briefs: [[Brief H-706 Search and Deck Editor]], [[Direction H-706 Search and Deck Editor]], [[Critique H-341 Deck Import Review]]
 Files: `web/src/app/pages/deck-editor/` (deck-editor.html/.ts, page shell), `shared/deck-editor/` (editor-row, editor-result, editor-search, editor-sheets, editor-dialogs, editor-draft EDITOR_TEXT), `shared/search/` (card-search-bar, card-filters-sheet), `shared/import/` (import-dialog, deck-review, deck-import, fill-step), `core/import/deck-import.ts` (DECK_SAVE_TEXT), `pages/decks/add-deck-sheet.ts`; shared: app-back-link, app-empty-state, app-meta-chip, app-deck-stats, app-guest-banner, skeleton.
@@ -714,7 +735,7 @@ Specs: DECK SPEC-006 0.45 (guide DECK-151..173); SEARCH SPEC-014 0.12.0 (SEARCH-
 | Full editor | Card details price link chip; price attribution at foot | prices on/off | DECK-150, SPEC-021 | 0.0.9 |
 | Full editor | Save notice "Deck saved."; locked "Deck is locked." / "Can't save card changes. This deck is locked."; conflict "Deck changed in another tab. Overwrite or reload?" | error, two tabs | DECK-119 | 0.0.9 |
 | Import deck | Lede "Paste a deck list or upload a file.", "CSV, .xlsx or text.", placeholder shows the format (no hint under it); "Add a card line first."; ".xls" -> "Use .xlsx or .csv." | empty, error | deck-import-text.ts | 0.0.9 |
-| Import deck | Cancel, Escape, backdrop with typed text ask "Discard your list?" Keep editing / Discard | cancel/escape; empty box closes at once | import-dialog.ts cancel() | 0.0.9 |
+| Import deck | Cancel, Escape, Back and backdrop close at once, also with text (RJ's decision; only Collection's Paste dialog asks "Discard your list?") | with text, empty | DECK-102 | 0.0.9 |
 | Import deck review | "Problems" / "What was not checked" closed toggle; "No Legend. Pick one.", "Pick the Chosen Champion.", "n lines left out: ..." | expanded, long text | deck-review | 0.0.9 |
 | Import deck save | "Deck saved." with no View deck action; "Card data didn't load. Try again.", "200-deck limit reached. Delete one to save.", "Storage full. Nothing saved.", "Sign in again. Nothing saved." | error | DECK-098 | 0.0.9 |
 #### No longer true in the old inventory
@@ -742,6 +763,15 @@ Specs: DECK SPEC-006 0.45 (guide DECK-151..173); SEARCH SPEC-014 0.12.0 (SEARCH-
 - Legend change with cards that no longer fit, then Chosen Champion cleared.
 - Deck sheet with 40+ cards: panel, ⋮ move, focus after remove, Card details on top of the sheet.
 - Endless list with keyboard and on a new search (scroll jump, focus, Next still reachable).
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Import deck, review · "Pick the Chosen Champion." | a list with the champion already in the Main Deck; the champion is not in the list; Leave empty. | sweep 2026-12-26 |
+| Guide · info notices | after a step change; after the reason is gone; into the full editor. | sweep 2026-12-26 |
+| Guide · Deck options, Start over and Discard | where the focus goes after Escape, Keep editing and Back. | sweep 2026-12-26 |
+| Guide · card panel | My cards or a filter pressed while it is open. | sweep 2026-12-26 |
+| Full editor, phone · Add cards sheet | foot with "Main Deck 39 / 40", "59 cards" and Done. | sweep 2026-12-26 |
 
 ## Wishlist
 key: wishlist
