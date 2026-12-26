@@ -8,7 +8,7 @@ import { type Injector, afterNextRender } from '@angular/core';
  */
 export function keepStepFocus(press: Event | undefined, injector: Injector): void {
   const pressed = press?.currentTarget as HTMLButtonElement | null | undefined;
-  if (!pressed || pressed) return;
+  if (!pressed || document.activeElement) return;
   afterNextRender(
     () => {
       const at = document.activeElement;
