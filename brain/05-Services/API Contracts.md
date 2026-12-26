@@ -1954,7 +1954,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
     and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)). A frame from before the last card was laid
-    there (`frameAt`) never puts that card's row right (H-1911).
+    there (`frameAt`), or from before the picture was compared again after a menu or a move of the guide box, never
+    puts that card's row right (H-1911, H-1915).
   - **One card, one row (SCAN-186, H-1853):** `Decision` has a new kind `{ kind: 'corrected', from, to }`: the plain print just added turned out to be its `a` print
     while it lay unmoved. The loop calls `ScanLoopHost.corrected?(from, to)` (new, optional); the screen moves one copy, with its marks, to the
     row of `to`. `SCAN_TUNING.nameLead` (0.1): how much better a name must fit another card than the last card before it counts for that one.
@@ -2138,6 +2139,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 - v1.114 (2026-12-25, H-1892): new document `users/{uid}/profile/cards` with rules; `FriendView` gains optional `profileCards`; `deleteSocialData` deletes the document. New section "Displayed cards". Deploy order: the two functions first, then the rules (SYNC-192 (h)).
 - v1.115 (2026-12-25, H-1829): the guided New deck (`?step=`, `?editor=full`), the kept draft of a new deck in session storage, and the options the guide uses in Card details, the search bar and the Filters sheet. No change to stored or synced data.
-- v1.116 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
+- v1.116 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
 
 History: [[API Contracts changelog]]
