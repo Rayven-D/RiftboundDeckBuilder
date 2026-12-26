@@ -109,8 +109,8 @@ async function startSelecting(page: Page): Promise<void> {
 const countText = (page: Page, tiles: number, copies: number) =>
   isPhone(page) ? `${tiles} selected, ${copies} copies` : `${tiles} cards selected, ${copies} copies`;
 
-/** What ends a measurement: the focus is in `focusIn`, or an element of `text[0]` holds the text `text[1]`. */
-type Until = { focusIn: string } | { text: readonly [string, string] };
+/** What ends a measurement: the focus is in `focusIn`, an element of `text[0]` holds the text `text[1]`, or the record `written` was written. */
+type Until = { focusIn: string } | { text: readonly [string, string] } | { written: string };
 
 /**
  * Presses `button` and prints the time from the press until `until` holds and that frame is drawn, and the longest time the page
@@ -129,7 +129,9 @@ async function measure(page: Page, what: string, button: Locator, until: Until):
       const done = () =>
         'focusIn' in u
           ? !!document.activeElement?.closest(u.focusIn)
-          : [...document.querySelectorAll(u.text[0])].some((e) => e.textContent!.includes(u.text[1]));
+          : 'written' in u
+            ? (w.__writes[u.written] ?? 0) > 0
+            : [...document.querySelectorAll(u.text[0])].some((e) => e.textContent!.includes(u.text[1]));
       let seen = false;
       const frame = () => {
         const now = performance.now();
@@ -346,6 +348,29 @@ for (const size of SIZES) {
     await measure(page, 'Move: confirm to notice', answer(page), notice(`Moved ${spaced(moved())} copies to Generated Box.`));
     await expect(bar(page)).toHaveCount(0);
     await expectMoved(page);
+  });
+
+  test(`COPY-023 / COPY-035 / H-2182 (${size.width}): Undo after a Move with every card selected puts every copy back where it was`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await open(page, size);
+    await selectEverything(page);
+    await bar(page).getByRole('button', { name: 'Move to…', exact: true }).click();
+    await moveDialog(page).locator('.dest', { hasText: 'Generated Box' }).click({ timeout: 60_000 });
+    await expect(moveAction(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await moveAction(page).click();
+    await expect(answer(page)).toBeVisible({ timeout: 60_000 });
+    await pressPauseOver(page);
+    // The measurement goes on for 1.5 s after the notice, so Undo takes a press by then; it stays for 10 s.
+    await measure(page, 'Move: confirm to notice', answer(page), notice(`Moved ${spaced(moved())} copies to Generated Box.`));
+    await expectMoved(page);
+
+    await forgetWrites(page);
+    const undo = page.locator('mat-snack-bar-container').getByRole('button', { name: 'Undo', exact: true });
+    // The folders are the last record an Undo writes.
+    await measure(page, 'Undo of Move: press to stored', undo, { written: STORAGE_KEYS.folders });
+    expect(await placesNow(page)).toEqual(start);
+    expect(await writes(page)).toEqual({ ...NO_WRITES, folders: 1, openDeck: 1 });
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0); // no "Partly undone."
   });
 
   test(`COPY-024 (b) / H-2182 (${size.width}): Delete from collection… with every card selected leaves exactly the locked decks' copies`, async ({ page }) => {

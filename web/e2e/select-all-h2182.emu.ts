@@ -156,6 +156,13 @@ async function synced(page: Page): Promise<number> {
   return ms;
 }
 
+/** How many changes the stored sync log says are not sent yet. */
+const unsent = (page: Page) =>
+  page.evaluate((key) => {
+    const { pending } = JSON.parse(localStorage.getItem(key)!) as { pending: Record<string, unknown> };
+    return Object.values(pending).reduce<number>((n, l) => n + (Array.isArray(l) ? l.length : 0), 0);
+  }, STORAGE_KEYS.syncLog);
+
 async function syncNow(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Account/ }).first().click();
   await page.getByRole('menuitem', { name: 'Sync now' }).click();
@@ -239,6 +246,7 @@ const ACTIONS: Action[] = [
     hides: false,
   },
 ];
+const [, MOVE] = ACTIONS;
 
 // ---- what the server must hold ----
 type Counts = Record<string, Record<string, number>>;
@@ -276,6 +284,14 @@ const stamped = (map: Record<string, Doc>) => Object.fromEntries(Object.entries(
 const wanted = (map: Record<string, object>, had: Record<string, object>) =>
   Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { ...v, changed: !isDeepStrictEqual(v, had[k]) }]));
 
+/** The open deck on the server: its copies, and the rest but for the times a change of copies sets. */
+function openDeck(docs: Docs): { copies: Counts; deck: Doc } {
+  const { copies, copiesUpdatedAt: _changed, syncedAt: _synced, ...deck } = docs[`decks/${OPEN}`].data;
+  void _changed;
+  void _synced;
+  return { copies: copies ?? {}, deck };
+}
+
 function expectServer(now: Docs, before: Docs, a: Action): void {
   const same = Object.keys(before).filter((k) => !a.changes.includes(k));
   expect(same).toEqual(expect.arrayContaining(['state/locks', `decks/${LOCKED_A}`, `decks/${LOCKED_B}`]));
@@ -287,14 +303,8 @@ function expectServer(now: Docs, before: Docs, a: Action): void {
   expect(stamped(now['state/folders'].data.placements)).toEqual(wanted(want.placements, had.placements));
   expect(now['state/folders'].data.folders).toEqual(before['state/folders'].data.folders);
 
-  const open = (docs: Docs): { copies: Counts; deck: Doc } => {
-    const { copies, copiesUpdatedAt: _changed, syncedAt: _synced, ...deck } = docs[`decks/${OPEN}`].data;
-    void _changed;
-    void _synced;
-    return { copies: copies ?? {}, deck };
-  };
-  expect(open(now).copies).toEqual(countsIn(a.after, (p) => p === OPEN));
-  expect(open(now).deck, 'the open deck but for its copies').toEqual(open(before).deck);
+  expect(openDeck(now).copies).toEqual(countsIn(a.after, (p) => p === OPEN));
+  expect(openDeck(now).deck, 'the open deck but for its copies').toEqual(openDeck(before).deck);
 
   if (a.hides) {
     const { hiddenCards, hiddenDecks, hiddenFolders } = now['state/sharing'].data;
@@ -303,8 +313,26 @@ function expectServer(now: Docs, before: Docs, a: Action): void {
   }
 }
 
+/** After Move and its Undo: every entry as before the Move, change times aside. A card that was only in the box in between is an empty entry. */
+function expectServerUndone(now: Docs, before: Docs): void {
+  expect(Object.keys(now).sort()).toEqual(Object.keys(before).sort());
+  for (const k of Object.keys(before)) if (!MOVE.changes.includes(k)) expect(now[k], `${k} is untouched`).toEqual(before[k]);
+  const placed = (docs: Docs) =>
+    Object.fromEntries(
+      Object.entries(docs['state/folders'].data.placements as Record<string, Doc>)
+        .filter(([, { c }]) => Object.keys(c).length > 0)
+        .map(([k, { t: _t, ...v }]) => {
+          void _t;
+          return [k, v];
+        }),
+    );
+  expect(placed(now)).toEqual(placed(before));
+  expect(now['state/folders'].data.folders).toEqual(before['state/folders'].data.folders);
+  expect(openDeck(now)).toEqual(openDeck(before));
+}
+
 /** The page stores and shows the places `a` leaves. */
-async function expectShown(page: Page, a: Action): Promise<void> {
+async function expectShown(page: Page, a: Pick<Action, 'after' | 'hides'>): Promise<void> {
   expect(await placesNow(page)).toEqual(a.after);
   const hidden = (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))?.hiddenCards ?? {};
   expect(Object.keys(hidden).sort()).toEqual(a.hides ? Object.keys(plan.collection.cards).sort() : []);
@@ -320,29 +348,40 @@ async function expectShown(page: Page, a: Action): Promise<void> {
     await expect(rail.getByRole('link', { name: new RegExp(`^${name}, ${spaced(sum(only(a.after, keep)))} cop(y|ies)\\b`) })).toBeVisible();
 }
 
+/** A browser signed in to the account with nothing left to send, and what the server holds then. */
+async function ready(browser: Browser, u: User): Promise<{ page: Page; before: Docs }> {
+  const page = await device(browser, u);
+  expect(await placesNow(page)).toEqual(start);
+  await page.waitForTimeout(3000); // past the 2 s a change waits before it is sent
+  await synced(page);
+  return { page, before: await docsOf(u.uid) };
+}
+
+/** Select all and the presses of `a` up to the last one; returns the button that writes. `__noticeAt` will be when its notice shows. */
+async function upToLastPress(page: Page, a: Action): Promise<Locator> {
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.locator('button.select-all').click();
+  await expect(page.locator('.selection-count')).toHaveText(`${TILES} cards selected, ${total} copies`);
+  const button = await a.prepare(page);
+  await expect(button).toBeVisible();
+  await page.waitForTimeout(500); // it may lie where the button before it was pressed
+  await page.evaluate((text) => {
+    const look = () => {
+      if ([...document.querySelectorAll('mat-snack-bar-container')].some((e) => e.textContent!.includes(text))) (window as unknown as Noted).__noticeAt = performance.now();
+      else requestAnimationFrame(look);
+    };
+    look();
+  }, a.notice);
+  return button;
+}
+const noticed = (page: Page) => page.waitForFunction(() => (window as unknown as Noted).__noticeAt, undefined, { timeout: 120_000 });
+
 for (const a of ACTIONS)
   test(`H-2182 / ${a.name} with every card selected reaches the server whole; a second browser shows the same and neither writes again`, async ({ browser }) => {
     test.setTimeout(600_000);
     const u = await newAccount(a.tag);
-    const page = await device(browser, u);
-    expect(await placesNow(page)).toEqual(start);
-    await page.waitForTimeout(3000); // past the 2 s a change waits before it is sent
-    await synced(page);
-    const before = await docsOf(u.uid);
-
-    await page.getByRole('button', { name: 'Select', exact: true }).click();
-    await page.locator('button.select-all').click();
-    await expect(page.locator('.selection-count')).toHaveText(`${TILES} cards selected, ${total} copies`);
-    const button = await a.prepare(page);
-    await expect(button).toBeVisible();
-    await page.waitForTimeout(500); // it may lie where the button before it was pressed
-    await page.evaluate((text) => {
-      const look = () => {
-        if ([...document.querySelectorAll('mat-snack-bar-container')].some((e) => e.textContent!.includes(text))) (window as unknown as Noted).__noticeAt = performance.now();
-        else requestAnimationFrame(look);
-      };
-      look();
-    }, a.notice);
+    const { page, before } = await ready(browser, u);
+    const button = await upToLastPress(page, a);
     // The writes in the requests of the SDK's write stream; one request may hold several.
     const sent = { writes: 0, bytes: 0 };
     const count = (r: Request) => {
@@ -354,7 +393,7 @@ for (const a of ACTIONS)
     };
     page.on('request', count);
     await button.click();
-    await page.waitForFunction(() => (window as unknown as Noted).__noticeAt, undefined, { timeout: 120_000 });
+    await noticed(page);
     const ms = await synced(page);
     page.off('request', count);
     console.log(`MEASURE 1440 px, ${TILES} tiles, ${a.name}: notice to synced ${Math.round(ms)} ms; ${sent.writes} writes sent, ${Math.round(sent.bytes / 1024)} KB`);
@@ -377,3 +416,33 @@ for (const a of ACTIONS)
     expect(writtenAt(await docsOf(u.uid)), 'after another sync in both').toEqual(writtenAt(now));
     for (const p of [page, second]) await expectShown(p, a);
   });
+
+test('H-2182 / COPY-023 / COPY-035: Undo after a Move with every card selected gives the server, and a second browser, every copy where it was', async ({ browser }) => {
+  test.setTimeout(600_000);
+  const u = await newAccount('u');
+  const { page, before } = await ready(browser, u);
+  await (await upToLastPress(page, MOVE)).click();
+  await noticed(page);
+  // Undo stays for 10 s: it is pressed once the Move has reached the server, or 7 s after the notice when that takes longer.
+  const pressed = await page.waitForFunction(
+    (key) => {
+      const ms = performance.now() - (window as unknown as Noted).__noticeAt!;
+      const { pending } = JSON.parse(localStorage.getItem(key)!) as { pending: Record<string, unknown> };
+      const sent = !Object.values(pending).some((l) => Array.isArray(l) && l.length > 0);
+      return ms > 700 && (sent || ms > 7000) ? { ms, sent } : null;
+    },
+    STORAGE_KEYS.syncLog,
+    { polling: 100, timeout: 30_000 },
+  );
+  const { ms, sent } = (await pressed.jsonValue())!;
+  await page.locator('mat-snack-bar-container', { hasText: MOVE.notice }).getByRole('button', { name: 'Undo', exact: true }).click({ timeout: 2500 });
+  await page.evaluate(() => void ((window as unknown as Noted).__noticeAt = performance.now()));
+  await expect.poll(() => placesNow(page), { timeout: 60_000 }).toEqual(start);
+  const back = await synced(page);
+  console.log(`MEASURE 1440 px, ${TILES} tiles, Undo of Move: pressed ${Math.round(ms)} ms after the notice, ${sent ? 'after' : 'BEFORE'} the Move had synced; press to synced ${Math.round(back)} ms`);
+
+  expectServerUndone(await docsOf(u.uid), before);
+  const undone = { after: start, hides: false };
+  await expectShown(page, undone);
+  await expectShown(await device(browser, u), undone);
+});
