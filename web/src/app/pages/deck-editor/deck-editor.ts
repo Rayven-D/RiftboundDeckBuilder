@@ -911,21 +911,24 @@ export class DeckEditor {
   protected dec(zone: DeckZone, cardKey: string): void {
     const e = entryOf(this.draft(), zone, cardKey);
     if (!e) return;
-    if (e.qty <= 1) this.focusNextRow(zone, cardKey, '.step');
+    if (e.qty <= 1) this.focusNextRow(zone, cardKey);
     this.draft.set(setQty(this.draft(), zone, cardKey, e.qty - 1));
   }
 
   protected remove(zone: DeckZone, cardKey: string): void {
-    this.focusNextRow(zone, cardKey, '.more');
+    this.focusNextRow(zone, cardKey);
     this.draft.set(removeEntry(this.draft(), zone, cardKey));
   }
 
-  /** DECK-116: a row is about to go. Focus: the same button of the next row, else the row before, else the zone's heading. */
-  private focusNextRow(zone: DeckZone, cardKey: string, button: '.step' | '.more'): void {
+  /**
+   * DECK-116: a row is about to go. Focus: the card button of the next row, else of the row before, else the zone's
+   * heading. Never the next bin: Enter held or pressed twice would take out more cards.
+   */
+  private focusNextRow(zone: DeckZone, cardKey: string): void {
     const rows = this.zoneRows().find((z) => z.zone === zone)?.rows ?? [];
     const i = rows.findIndex((r) => r.entry.cardKey === cardKey);
     const near = rows[i + 1] ?? rows[i - 1];
-    this.focusAfter(near ? `[data-row="${CSS.escape(this.rowId(zone, near.entry.cardKey))}"] ${button}` : `#zone-${zone}`);
+    this.focusAfter(near ? `[data-row="${CSS.escape(this.rowId(zone, near.entry.cardKey))}"] .open` : `#zone-${zone}`);
   }
 
   protected move(zone: DeckZone, cardKey: string, m: RowMove): void {

@@ -288,7 +288,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(root(h).querySelector('p[role="status"]'))).toBe('Ahri, Nine-Tailed Fox is now the Legend.');
   });
 
-  it('DECK-116: the last copy goes: focus is on the same button of the next row, else the row before, else the zone heading', async () => {
+  it('DECK-116: the last copy goes: focus is on the card button of the next row, else the row before, else the zone heading', async () => {
     const main: [string, number][] = [['Lightning Rush', 1], ['Gust', 1], ['Kennen, Storm of Shuriken', 1], ['Mystery Card', 2]];
     const h = await setup(EDIT, { decks: [makeDeck(ID, 'Focus', { legend: [['Kennen, Heart of the Tempest', 1]], main })] });
     const button = (key: string, sel: string) => row(h, 'main', key).querySelector<HTMLButtonElement>(sel)!;
@@ -306,15 +306,29 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     };
     await bin('gust');
     expect(rowNames(h, 'main')).toEqual(['Lightning Rush', 'Kennen, Storm of Shuriken', 'Mystery Card']);
-    expect(document.activeElement).toBe(button('kennen storm of shuriken', '.step'));
+    expect(document.activeElement).toBe(button('kennen storm of shuriken', '.open'));
     await removeInMenu(button('kennen storm of shuriken', '.more'));
-    expect(document.activeElement).toBe(button('mystery card', '.more'));
+    expect(document.activeElement).toBe(button('mystery card', '.open'));
     await removeInMenu(button('mystery card', '.more')); // the last row
-    expect(document.activeElement).toBe(button('lightning rush', '.more'));
+    expect(document.activeElement).toBe(button('lightning rush', '.open'));
     await bin('lightning rush'); // the only row
     expect([rowNames(h, 'main'), document.activeElement]).toEqual([[], q(h, '#zone-main')]);
     await removeInMenu(row(h, 'legend', 'kennen heart of the tempest').querySelector<HTMLButtonElement>('.more')!);
     expect(document.activeElement).toBe(q(h, '#zone-legend'));
+  });
+
+  it('DECK-116: a second press after the bin removes nothing: the focus is not on another bin', async () => {
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Focus', { main: [['Lightning Rush', 1], ['Gust', 1], ['Mystery Card', 1]] })] });
+    const bin = row(h, 'main', 'lightning rush').querySelector<HTMLButtonElement>('.step')!;
+    bin.focus();
+    bin.click();
+    await settle(h);
+    expect(rowNames(h, 'main')).toEqual(['Gust', 'Mystery Card']);
+    const next = document.activeElement as HTMLElement;
+    expect(next.getAttribute('aria-label')).toBe('Card details: Gust');
+    next.click();
+    await settle(h);
+    expect(rowNames(h, 'main')).toEqual(['Gust', 'Mystery Card']);
   });
 
   it('DECK-116: − with copies left keeps the row and the focus', async () => {
