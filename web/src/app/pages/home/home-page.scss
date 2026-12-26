@@ -80,7 +80,6 @@
 @media (min-width: 64rem) {
   .hero {
     gap: var(--space-7);
-    padding: var(--space-6) 0 var(--space-6);
   }
 }
 
@@ -520,10 +519,6 @@
 
   .ex-tiles ::ng-deep .ribbon.ribbon--badge {
     bottom: calc(var(--count-badge-lift, 0px) + 8px + min(1.625rem, 8.2vw));
-  }
-
-  .hero {
-    padding-top: var(--space-5);
   }
 
   .feature-copy {
