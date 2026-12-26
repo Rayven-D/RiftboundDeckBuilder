@@ -1178,7 +1178,7 @@ Specs: SPEC-018 Friends and Visibility 0.6.0, SPEC-019 Trades 0.1.31, SPEC-015 P
 ## App shell and account
 key: shell
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Surfaces: sidebar, breadcrumbs, phone bottom tab bar, account menu (Change username, Theme, Sign out, Delete account and data), sign-in dialog and sign-in trades banner, notices (snack bars) over dialogs, footer (Legal Jibber Jabber)
 Specs: [[Accounts and Sync]] (SPEC-010), [[Wishlist]] (nav icons), [[ADR-0011 Workspace Redesign]]
 Briefs: [[Design Direction]], [[Redesign Option B 2026-12-04]], [[Dialog Conventions]], [[Brief H-733 Motion Fluidity]]
@@ -1335,3 +1335,13 @@ Specs: SPEC-010 0.50.1, SPEC-012 0.4.0, SPEC-021 0.4.3, SPEC-018 0.6.0
 8. Account menu offline and pending: single status line agrees with the chip.
 
 No code/spec differences confirmed in this area.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Filters sheet | two filters in a row, a filter after a sort and after a search, on every list that keeps its filters in the address. | sweep 2026-12-26 |
+| Sign-in dialog | 390 with 200 % text. | sweep 2026-12-26 |
+| Notice with Undo | pressed twice with no sheet open (the theme button lies under it). | sweep 2026-12-26 |
+| Set a password | asked again after a reload. | sweep 2026-12-26 |
+| Friend's space, guide's Deck options, full editor's row menu | Back while open. | sweep 2026-12-26 |
+| Tab bar and sidebar | page pressed while offline, then again online. | sweep 2026-12-26 |
