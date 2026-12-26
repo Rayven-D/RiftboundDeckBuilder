@@ -35,7 +35,6 @@ import { MetaChip } from '../../shared/meta-chip';
 import { Sharing } from '../../core/sharing/sharing.service';
 import { isDeckHidden } from '@shared/sharing';
 import { BackLink } from '../../shared/back-link';
-import { OnePress } from '../../shared/second-press';
 import { afterPaint, skeletonSlots } from '../../shared/skeleton';
 import { injectNotices } from '../../shared/notice/notice-snack-bar';
 import { PageNotices } from '../../shared/notice/page-notices';
@@ -74,7 +73,7 @@ export function versionWhen(iso: string): string {
  */
 @Component({
   selector: 'app-deck-history',
-  imports: [BackLink, MatButton, Icon, MetaChip, EmptyState, GuestBanner, VersionCards, DeckVersionRow, OnePress],
+  imports: [BackLink, MatButton, Icon, MetaChip, EmptyState, GuestBanner, VersionCards, DeckVersionRow],
   templateUrl: './deck-history.html',
   styleUrl: './deck-history.scss',
 })

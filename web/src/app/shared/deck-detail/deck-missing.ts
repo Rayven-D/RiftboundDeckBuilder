@@ -6,7 +6,6 @@ import type { DeckOwnershipView } from '../../core/decks';
 import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { playHeight } from '../motion';
-import { OnePress } from '../second-press';
 import { DETAIL_TEXT, excludedLine, missingCopies, missingGroups } from './detail-view';
 import { OWN_DECK_TITLE } from './own-deck-title';
 
@@ -25,7 +24,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-deck-missing',
-  imports: [Icon, MetaChip, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, NgTemplateOutlet, OnePress],
+  imports: [Icon, MetaChip, MatButton, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, NgTemplateOutlet],
   template: `
     @let v = view();
     @if (!v.ownershipAvailable) {
@@ -109,7 +108,7 @@ let nextId = 0;
       </div>
       @if (fillable() > 0) {
         <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
-        <button matButton="tonal" type="button" class="fill" data-test="fill-free" appOnePress (click)="fillRequested.emit()">
+        <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
           <app-icon matButtonIcon name="library_add" />{{ text.fillFree }}
         </button>
       }
@@ -138,7 +137,6 @@ let nextId = 0;
             data-test="add-to-wishlist"
             aria-label="Add missing cards to wishlist"
             [aria-disabled]="wishlistBlocked()"
-            appOnePress
             (click)="wishlistRequested.emit()"
           >
             <app-icon matButtonIcon name="bookmark_add" />Add to wishlist

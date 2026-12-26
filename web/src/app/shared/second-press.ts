@@ -26,7 +26,6 @@ function onPress(e: MouseEvent): void {
 export function watchPresses(): void {
   window.addEventListener('mousedown', onPress, true);
   window.addEventListener('click', onPress, true);
-  window.addEventListener('keydown', forgetPress, true);
 }
 
 /**

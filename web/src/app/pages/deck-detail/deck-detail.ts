@@ -126,7 +126,6 @@ import { type DeckStep, deckChipName, deckChipText, deckTotalOnly, deckTotals, n
 import { computeDeckStats, statsShowable } from '../../core/decks/deck-stats';
 import { catalogId } from '../../core/decks/printing-of';
 import { afterPaint } from '../../shared/skeleton';
-import { OnePress } from '../../shared/second-press';
 import { BackLink } from '../../shared/back-link';
 
 /** The body's device storage seam, still found here by the specs of this and the neighbouring pages. */
@@ -221,7 +220,6 @@ function localToday(): string {
     MatDivider,
     DeckStatsCompact,
     HiddenBadge,
-    OnePress,
   ],
   templateUrl: './deck-detail.html',
   styleUrl: './deck-detail.scss',
@@ -444,7 +442,6 @@ export class DeckDetail {
     addEventListener('storage', onStorage);
     this.deckImport.saved.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     this.collectionImport.written.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
-    this.collectionImport.undoEnded.pipe(takeUntilDestroyed()).subscribe(() => void this.keepFocus());
     // H-679: the catalog source changed (a pull brought test data): read again, so "Card data not loaded" clears.
     this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
     inject(GuestTestData).changed.pipe(takeUntilDestroyed()).subscribe(() => this.scheduleReload());
@@ -688,7 +685,7 @@ export class DeckDetail {
   protected fillFree(card?: OwnershipCard): void {
     const d = this.loaded();
     if (!d || d.readOnly || this.locked()) return;
-    const after = card ? undefined : () => void this.keepFocus();
+    const after = card ? () => void this.keepFocus() : undefined; // proof
     void this.fillNotices.fillFree(d.deck.id, d.deck.name, card?.cardKey, after).then(after);
   }
 

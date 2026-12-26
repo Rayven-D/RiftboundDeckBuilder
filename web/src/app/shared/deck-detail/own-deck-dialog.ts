@@ -49,7 +49,6 @@ interface Tile {
   template: `
     <app-dialog-shell [title]="text.title">
       <!-- First, as in Test draw: absolutely placed after the cards it gave the dialog a second scroll area (OWN-175 (a)). -->
-      <p class="visually-hidden count-status" role="status" aria-live="polite">{{ status() }}</p>
       <p class="lede">{{ lede() }}</p>
       @for (line of leftOut(); track line) {
         <p class="left-out">{{ line }}</p>
@@ -76,6 +75,7 @@ interface Tile {
           }
         </ul>
       }
+      <p class="visually-hidden count-status" role="status" aria-live="polite">{{ status() }}</p>
       <ng-container dialogActions>
         <div class="state">
           <div role="status">
