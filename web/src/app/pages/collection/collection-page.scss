@@ -361,6 +361,12 @@
   }
 }
 
+/* H-2182: beside Done from 40rem; on phones at the right end of the selection bar's first row. */
+.select-all {
+  min-height: 44px;
+  margin-inline-end: var(--space-1);
+}
+
 /* COLL-118 (e) v0.24 (H-833; brief H-830 §6.5): the action bar sticks to the bottom of the view, above the tab bar on
    phones (H-101: the offset adds the bar's hairline). */
 .selection-bar {
@@ -407,8 +413,14 @@
 .selection-bar--phone {
   bottom: calc(var(--tabbar-height) + var(--tabbar-border, 1px) + env(safe-area-inset-bottom) + var(--space-2));
 
+  /* H-2182: shares its row with Select all; the button goes under it where 8rem and the button don't fit (200 % text). */
   .selection-count {
-    flex: 1 0 100%;
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+
+  .select-all {
+    margin-inline: auto 0;
   }
 
   .selection-actions {

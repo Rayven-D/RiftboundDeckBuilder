@@ -649,6 +649,11 @@ export class CollectionPage {
     const ids = this.selected();
     return this.placeTilesAll().filter((t) => ids.has(t.entryId));
   });
+  /** H-2182: every tile the search and filters show is selected, drawn or not ("Select all" then reads "Deselect all"). */
+  protected readonly allSelected = computed(() => {
+    const ids = this.selected();
+    return this.results().length > 0 && this.results().every((t) => ids.has(t.entryId));
+  });
   /** COLL-118 (e) v0.40 (H-1212): "`<n>` cards selected" with the chip "`<c>` copies" (phones: "`<n>` selected"). */
   protected readonly selectionText = computed(() => {
     const tiles = this.selectedTiles();
@@ -1953,6 +1958,11 @@ export class CollectionPage {
   protected toggleSelecting(): void {
     this.selecting.update((v) => !v);
     this.selected.set(new Set());
+  }
+
+  /** H-2182: Select all / Deselect all, for the tiles the search and filters show (also those not drawn yet). */
+  protected toggleAll(): void {
+    this.selected.set(new Set(this.allSelected() ? [] : this.results().map((t) => t.entryId)));
   }
 
   private endSelecting(): void {

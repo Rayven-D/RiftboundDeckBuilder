@@ -119,6 +119,10 @@
     </button>
   }
 </ng-template>
+<!-- H-2182: one button whose text changes, so focus stays on it. From 40rem beside Done, on phones in the selection bar. -->
+<ng-template #selectAllButton>
+  <button matButton type="button" class="select-all" (click)="toggleAll()">{{ allSelected() ? selectText.deselectAll : selectText.selectAll }}</button>
+</ng-template>
 <ng-template #placeTools>
   @if (isPhone()) {
     <!-- COLL-118 (k) v0.25 (H-970): phones only; from 40rem Select sits under Sort by (in app-card-search). -->
@@ -384,6 +388,9 @@
     <!-- COLL-118 (k) v0.25 (H-970): from 40rem Select / Done sits under Sort by, right-aligned with it, in every place
          (the bar shows this slot only above 40rem; phones keep it in the heading row). -->
     <span searchGroupsEnd class="search-select">
+      @if (selecting() && !isPhone()) {
+        <ng-container [ngTemplateOutlet]="selectAllButton" />
+      }
       <ng-container [ngTemplateOutlet]="selectButton" />
     </span>
   </app-card-search>
@@ -464,6 +471,9 @@
       <div class="selection-bar" [class.selection-bar--phone]="isPhone()">
         <!-- COLL-118 (e) v0.40 (H-1212): "3 cards selected" with the chip "6 copies". -->
         <span class="selection-count chip-row" role="status" aria-live="polite">{{ selectionText().text }}<app-meta-chip [text]="selectionText().chip" /></span>
+        @if (isPhone()) {
+          <ng-container [ngTemplateOutlet]="selectAllButton" />
+        }
         <span class="selection-actions">
           <button matButton type="button" (click)="toggleSelecting()">{{ selectText.cancel }}</button>
           @if (isPhone()) {
