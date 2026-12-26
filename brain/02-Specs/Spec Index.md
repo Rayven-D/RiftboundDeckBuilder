@@ -22,7 +22,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.49.1 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
 | SPEC-011 | [[Keyword Explanations]] | 0.6.0 | review | [[Card Keywords]], [[Card Data & Images]], [[Keyword Definitions in the Riot API]], [[ADR-0008 Keyword Glossary Source]] |
-| SPEC-012 | [[Changelog]] | 0.3.1 | draft | none (no game rules) |
+| SPEC-012 | [[Changelog]] | 0.4.0 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.11.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
 | SPEC-015 | [[Physical Copies and Folders]] | 0.15 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
