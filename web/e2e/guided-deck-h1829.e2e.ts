@@ -48,8 +48,8 @@ const still = async (page: Page) => {
   let last = '';
   await expect
     .poll(async () => {
-      const now = await page.evaluate(() => `${scrollY} ${document.documentElement.scrollHeight} ${document.getAnimations().filter((a) => a.playState === 'running').length}`);
-      const same = now === last;
+      const now = await page.evaluate(() => `${scrollY} ${document.documentElement.scrollHeight} ${document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity).length}`);
+      const same = now === last && now.endsWith(' 0'); // nothing is moving any more
       last = now;
       return same;
     })
@@ -169,7 +169,8 @@ for (const size of SIZES) {
     await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
     await expect(page.getByText('Guided deck')).toHaveCount(0);
     await noSidewaysScroll(page);
-    // Review ends where the chain ends.
+    // Review ends where the chain ends, once the step has slid in.
+    await still(page);
     const right = async (selector: string) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().right);
     expect(Math.abs((await right('app-guide-review')) - (await right('nav.chain')))).toBeLessThanOrEqual(1);
     await shot(page, `guide-review-${size.label}`);
