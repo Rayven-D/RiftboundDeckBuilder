@@ -314,7 +314,7 @@ for (const size of SIZES) {
     await expect(count(page)).toHaveText(countText(page, TILES, total));
   });
 
-  test(`FRND-047 / H-2182 (${size.width}): Hide from friends pressed twice with every card selected hides them; the second press doesn't show them again`, async ({ page }) => {
+  test(`FRND-047 / H-2182 / H-2184 (${size.width}): Hide from friends pressed twice with every card selected hides them; the second press doesn't show them again, one after the pause does`, async ({ page }) => {
     test.setTimeout(180_000);
     await open(page, size);
     await selectEverything(page);
@@ -324,6 +324,13 @@ for (const size of SIZES) {
     const hidden = (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))!.hiddenCards;
     expect(Object.values(hidden).filter((e) => e.h === true)).toHaveLength(Object.keys(seed.collection.cards).length);
     expect(await writes(page)).toEqual({ ...NO_WRITES, sharing: 1 });
+
+    await pressPauseOver(page);
+    await bar(page).getByRole('button', { name: 'Show to friends', exact: true }).click();
+    await expect(bar(page).getByRole('button', { name: 'Hide from friends', exact: true })).toBeVisible();
+    const after = (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))!.hiddenCards;
+    expect(Object.values(after).filter((e) => e.h === true)).toEqual([]);
+    expect(await writes(page)).toEqual({ ...NO_WRITES, sharing: 2 });
   });
 
   test(`COPY-024 / H-2182 (${size.width}): Move to… a folder with every card selected takes every copy there but the locked decks'`, async ({ page }) => {

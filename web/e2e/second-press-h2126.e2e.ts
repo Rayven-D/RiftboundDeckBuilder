@@ -1,13 +1,14 @@
 /**
- * H-2126, H-2127, H-2128, H-2131, H-2132 (sweep 2026-12-26, Collection 1, 2, 3, 6 and 7): the second press of a double press never answers
+ * H-2126, H-2127, H-2128, H-2131, H-2132 (sweep 2026-12-26, Collection 1, 2, 3, 6 and 7) and H-2184: the second press of a double press never answers
  * a question that has just opened, never closes a dialog that has just opened, and never lands on what lies under a sheet that
  * is closing. Quick presses that open and close nothing all count. Each test first shows that the second press does lie on the
  * other button. Real card snapshot, Firebase blocked. Time, distance and keyboard: second-press.spec.ts, app-dialog.spec.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
-import type { StoredTags } from '../src/app/shared/storage/records';
+import type { StoredSharing, StoredTags } from '../src/app/shared/storage/records';
 import { BINDER, W, WATER, binderSeed, openBinder, owned } from './binder-seed';
+import { readStored } from './deck-seeds';
 import { middleOf, overlap, pressBoth, pressEach, under } from './double-press';
 import { noticeSettled, pressPauseOver, type Seed } from './fixtures';
 
@@ -194,6 +195,35 @@ test('FRND-042 / H-2132 (390): Hide from friends in the folder menu pressed twic
 });
 
 for (const size of [DESKTOP, PHONE]) {
+  test(`FRND-043 / H-2184 (${size.width}): Hide from friends pressed twice in a card's details hides the card and it stays hidden; a press after the pause shows it, and Enter twice does both`, async ({ page }) => {
+    await openWater(page, size);
+    const hide = card(page).getByRole('button', { name: 'Hide from friends', exact: true });
+    const show = card(page).getByRole('button', { name: 'Show to friends', exact: true });
+    const hidden = async () => (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))?.hiddenCards[WATER]?.h ?? false;
+    // Enter twice, the second at once. "Hidden from friends." above the button moves it: where it is before and after.
+    await hide.focus();
+    await still(page);
+    await page.keyboard.press('Enter');
+    await expect(show).toBeFocused();
+    expect(await hidden()).toBe(true);
+    const moved = (await show.boundingBox())!;
+    await page.keyboard.press('Enter');
+    await expect(hide).toBeFocused();
+    expect(await hidden()).toBe(false);
+    await expect(notice(page)).toHaveCount(0, { timeout: 10_000 }); // it closes by itself after 6 s
+    const at = overlap((await hide.boundingBox())!, [moved], 'Hide from friends and Show to friends');
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // so the press has to bring the focus
+
+    await pressBoth(page, at);
+    await pressPauseOver(page);
+    expect(await hidden(), 'hidden after the double press').toBe(true);
+    await expect(show).toBeFocused();
+    expect(await under(page, at)).toBe('Show to friends'); // where the second press landed
+    await page.mouse.click(at.x, at.y);
+    await expect(hide).toBeFocused();
+    expect(await hidden()).toBe(false);
+  });
+
   test(`COLL-139 / H-2126 (${size.width}): + pressed three times, 100 ms apart, in a card dialog counts all three`, async ({ page }) => {
     await openWater(page, size);
     const foil = card(page).getByRole('group', { name: `Foil copies of ${W}` });
