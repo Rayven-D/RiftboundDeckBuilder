@@ -216,6 +216,51 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect([await ionOwned(), await jinxHas()]).toEqual([2, 0]);
   });
 
+  it('COPY-105: what is asked of the stores while an import is written comes after all of it, and nothing hangs', async () => {
+    await stores.raw.collection.save(owned(1));
+    await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
+    const save = stores.collection.save.bind(stores.collection);
+    const later: string[] = [];
+    let asked: Promise<unknown> = Promise.resolve();
+    vi.spyOn(stores.collection, 'save').mockImplementationOnce(async (rec, opts) => {
+      asked = Promise.all([
+        stores.tags.save({ schemaVersion: 3, updatedAt: LATER, tags: [], assignments: {} }).then(() => later.push('tags')),
+        Promise.all([stores.collection.load(), stores.decks.list()]).then(([c, d]) => later.push(`${c?.cards[ION]?.quantity} owned, ${d[0].copies?.[ION]?.[P]} in the deck`)),
+      ]);
+      await flush();
+      expect(later).toEqual([]); // the deck is written, the collection isn't: nobody sees that
+      return save(rec, opts);
+    });
+    expect(await importer.commit(importOf(1), 'add', asker('fill').hooks)).toEqual({ status: 'written' });
+    await asked;
+    expect(later.sort()).toEqual(['2 owned, 2 in the deck', 'tags']);
+    expect((await stores.tags.load())!.updatedAt).toBe(LATER);
+  });
+
+  it('IMP-049, COPY-105: two Adds at the same time both arrive', async () => {
+    await stores.raw.collection.save(owned(1));
+    expect(await Promise.all([importer.commit(importOf(2), 'add'), importer.commit(importOf(3), 'add')])).toEqual([{ status: 'written' }, { status: 'written' }]);
+    expect(await ionOwned()).toBe(6);
+  });
+
+  it('IMP-085 (f), COPY-105: "I own this deck" while another import and a folder change are being saved: all three arrive', async () => {
+    await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
+    const input = (await copies.input(stores))!;
+    const shown = ownDeckList(input, computePlaces(input), JINX);
+    const gust: PreparedOk = { ...importOf(1), resolved: { ...importOf(1).resolved, cards: { gust: { quantity: 1, byPrinting: {} } } } };
+    const f = (await stores.folders.load())!;
+    const [own, other] = await Promise.all([
+      importer.commitOwnDeck(JINX, shown),
+      importer.commit(gust, 'add'),
+      stores.folders.save({ ...f, updatedAt: LATER, folders: f.folders.map((x) => (x.id === MAIN_BINDER ? { ...x, name: 'Blue binder' } : x)) }),
+    ]);
+    expect([own, other]).toEqual([{ status: 'written' }, { status: 'written' }]);
+    const cards = (await stores.collection.load())!.cards;
+    expect([cards['gust']?.quantity, cards[ION]?.quantity]).toEqual([1, 2]);
+    expect((await stores.decks.get(JINX))!.copies).toEqual({ [ION]: { u: 2 } });
+    expect(await folderNames()).toContain('Blue binder');
+  });
+
   it('IMP-073: once everything is written the commit ends without waiting for the card data again', async () => {
     const save = stores.collection.save.bind(stores.collection);
     vi.spyOn(stores.collection, 'save').mockImplementationOnce(async (rec, opts) => {

@@ -158,6 +158,22 @@ it('IMP-049, COPY-105: an Add that fills a deck from a folder: a sync before the
   }
 });
 
+it('COPY-105: right after a sync brought changes, and after one that sent this device’s own, an import is written on the first try', async () => {
+  const writes = vi.spyOn(TestBed.inject(Copies), 'writeWithCollection');
+  const importer = TestBed.inject(CollectionImport);
+  await laptop.engine.syncNow();
+  await laptop.settle();
+  await expectPhonesChanges(laptop);
+  expect(await importer.commit(importOne, 'add', { askFill: async () => 'fill' })).toEqual({ status: 'written' });
+  expect(writes).toHaveBeenCalledTimes(1);
+  await laptop.engine.syncNow();
+  await laptop.settle();
+  expect(laptop.engine.pendingCount()).toBe(0);
+  expect(await importer.commit(importOne, 'add', { askFill: async () => 'fill' })).toEqual({ status: 'written' });
+  expect(writes).toHaveBeenCalledTimes(2);
+  expect([await laptop.quantity(ION), await inBinder(laptop), await inJinx(laptop)]).toEqual([5, 0, 4]);
+});
+
 it('IMP-080, IMP-081 (d), COPY-105: the storage is full while a sync waits: the folder and the deck are as before, and the sync brings its changes', async () => {
   syncBefore('collection', 'full');
   const notes: FillNote[] = [];

@@ -1,6 +1,6 @@
 /**
  * Test helper for SPEC-020: the scan screen's own rules (a lock, the tab's boxes, the picker's answer, a row's Remove and −) over a
- * list and a real decider, without its view. The countdown's timer and the Undo notice are left out; `undo` presses the last Undo.
+ * list and a real decider, without its view. The countdown's timer (its starts are counted) and the Undo notice are left out; `undo` presses the last Undo.
  */
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -33,6 +33,8 @@ export function screenRules(decider: ScanDecider, before: ScanList = [], added: 
     return p && key !== null ? { p, key, foil: keyFoil(key), promo: keyPromo(key), count: rowCount(list(), key) } : null;
   };
   let undo: (() => void) | null = null;
+  const sounds: string[] = [];
+  let countdowns = 0;
   const screen = Object.assign(Object.create(ScanScreen.prototype) as object, {
     decider,
     list,
@@ -48,7 +50,8 @@ export function screenRules(decider: ScanDecider, before: ScanList = [], added: 
     entrance: signal(0),
     expanded: signal(true),
     desktop: signal(true),
-    chimeOn: () => false,
+    chimeOn: () => true,
+    chime: { play: (kind: string) => sounds.push(kind) },
     countKey: 0,
     flip: false,
     run: [],
@@ -57,7 +60,7 @@ export function screenRules(decider: ScanDecider, before: ScanList = [], added: 
     scanData: { scan, promo: [] },
     host: document.createElement('div'),
     injector: TestBed.inject(Injector),
-    startCountdown: () => undefined,
+    startCountdown: () => void countdowns++,
     offerUndo: (_text: string, f: () => void) => void (undo = f),
   }) as unknown as Screen;
   const rowOf = (key: RowKey) => {
@@ -68,6 +71,9 @@ export function screenRules(decider: ScanDecider, before: ScanList = [], added: 
     list,
     strip,
     announcement,
+    /** The sounds played so far. */
+    sounds,
+    countdowns: () => countdowns,
     /** The row whose timer bar runs (SCAN-116 (b)). */
     barRow: () => counting()?.id ?? null,
     lock: (l: Lock) => screen.onLock(l),

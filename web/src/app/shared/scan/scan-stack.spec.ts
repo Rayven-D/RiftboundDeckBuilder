@@ -1210,7 +1210,7 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
     });
   }
 
-  it('SCAN-112 (h), SCAN-116, SCAN-131 on the screen: the covered card gets its row and is said; the strip stays on the card on top, whose name check still takes back its own copy', () => {
+  it('AC 259 / SCAN-112 (h), SCAN-116, SCAN-131 on the screen: the covered card gets its row, the triad, the buzz and its announcement, with no countdown; the strip stays on the card on top, whose name check still takes back its own copy', () => {
     const { d, lock } = laidOver();
     const [a, b] = [printing(A.code), printing(B.code)];
     const run = () => {
@@ -1224,13 +1224,21 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
     d.endPauseIfDue(1400 + T.pauseMs);
     const late = d.takeFired();
     if (late?.kind !== 'lock') throw new Error('nothing added');
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
     for (const s of [screen, other]) {
+      const [sounds, countdowns] = [s.sounds.length, s.countdowns()];
+      vibrate.mockClear();
       s.lock(late.lock);
+      expect(s.sounds.slice(sounds)).toEqual(['confirmed']);
+      expect(vibrate).toHaveBeenCalledOnce();
+      expect(s.countdowns()).toBe(countdowns);
       expect(s.list().map((l) => [l.printingId, l.count, !!l.foil])).toEqual([[b.printingId, 1, false], [a.printingId, 1, true]]);
       expect(s.strip()).toMatchObject({ p: a, foil: true });
       expect(s.barRow()).toBeNull();
       expect(s.announcement()).toContain(`Added ${b.name}, ${b.code}. Now 1.`);
     }
+    Reflect.deleteProperty(navigator, 'vibrate');
     // The row on top removed: the strip falls back to the covered card (SCAN-117 (b)).
     other.removeRow(`${a.printingId}~f`);
     expect(other.strip()?.p.code).toBe(b.code);

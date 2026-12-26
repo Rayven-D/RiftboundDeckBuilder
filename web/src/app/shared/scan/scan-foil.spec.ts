@@ -175,7 +175,7 @@ describe('SPEC-020 SCAN-053 (a), SCAN-162 (a), SCAN-175 (e): the name check asks
   ];
 
   for (const [what, marks, key, kind] of cases) {
-    it(`SCAN-053 (a), SCAN-175 (e) ${what}: Skip and another card take the copy the scan added, an older unmarked one stays; the other card comes unmarked`, () => {
+    it(`AC 258 / SCAN-053 (a), SCAN-175 (e) ${what}: Skip and another card take the copy the scan added, an older unmarked one stays; the other card comes unmarked`, () => {
       const skip = asked([row(P, 1)], ticks(...marks));
       expect(skip.s.strip()?.key).toBe(key);
       expect(skip.answer(null)).toEqual([row(P, 1)]);
@@ -210,7 +210,7 @@ describe('SPEC-020 SCAN-053 (a), SCAN-162 (a), SCAN-175 (e): the name check asks
     expect(answer(null)).toEqual([row(P, 1, { foil: true }), row(P, 1)]);
   });
 
-  it('SCAN-053 (a) its row was removed meanwhile: Skip and another card take nothing, also when the older copy was marked since; the card itself is added again', () => {
+  it('AC 258 / SCAN-053 (a) its row was removed meanwhile: Skip and another card take nothing, also when the older copy was marked since; the card itself is added again', () => {
     const removed = (s: Screen) => (s.tick('foil'), s.removeRow(F));
     expect(asked([row(P, 1)], removed).answer(null)).toEqual([row(P, 1)]);
     expect(asked([row(P, 1)], removed).answer(O)).toEqual([row(O, 1), row(P, 1)]);
