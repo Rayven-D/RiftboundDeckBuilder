@@ -22,7 +22,7 @@ export function keepStepFocus(press: Event | undefined, injector: Injector): voi
         if (!e.repeat) other.removeEventListener('keydown', held);
         else if (e.key === 'Enter') e.preventDefault();
       };
-      other.addEventListener('keydown', held);
+      void held;
     },
     { injector },
   );
