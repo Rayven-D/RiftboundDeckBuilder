@@ -295,6 +295,25 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     });
   });
 
+  it('OWN-113, FRND-071 (f) / H-2154: in the deck card details, a press that reaches the last or the first card moves the focus to the other button', async () => {
+    const e = await setup(zoe(), 'phone');
+    tiles(e)[0].click();
+    await settle();
+    const step = (name: string) => dialogEl()!.querySelector<HTMLButtonElement>(`.step-bar button[aria-label="${name}"]`)!;
+    for (const [name, other] of [
+      ['Next card', 'Previous card'],
+      ['Previous card', 'Next card'],
+    ]) {
+      for (let i = 0; i < 2; i++) {
+        step(name).focus();
+        step(name).click();
+        await settle();
+      }
+      expect(step(name).disabled).toBe(true);
+      expect(document.activeElement).toBe(step(other));
+    }
+  });
+
   it('FRND-073 (b): Trade with Zoë on the ownership row; offline it has no link and says why', async () => {
     const e = await setup();
     const trade = () => e.querySelector<HTMLAnchorElement>('.ownership-row > a.trade')!;

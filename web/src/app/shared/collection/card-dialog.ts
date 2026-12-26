@@ -30,6 +30,7 @@ import { CardPrice } from '../prices/card-price';
 import type { TagTarget } from '../storage/records';
 import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
+import { keepStepFocus } from '../card-sheet/step-focus';
 import { playEnter } from '../motion';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
@@ -158,7 +159,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               class="head-step"
               aria-label="Previous card"
               [disabled]="!prev()"
-              (click)="step(-1)"
+              (click)="step(-1, $event)"
             >
               <app-icon name="chevron_left" />
             </button>
@@ -168,7 +169,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
               class="head-step"
               aria-label="Next card"
               [disabled]="!next()"
-              (click)="step(1)"
+              (click)="step(1, $event)"
             >
               <app-icon name="chevron_right" />
             </button>
@@ -446,10 +447,10 @@ export const CARD_DIALOG_KIND = 'collection-card';
         <!-- COLL-136 (d) (Brief H-698 S5): on phones Previous / Next live in a bar at the bottom of the sheet, last in
              tab order, as the deck sheet's (OWN-113 (a)); hidden from 40rem up, where the head buttons show. -->
         <div class="step-bar">
-          <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1)">
+          <button matButton type="button" aria-label="Previous card" [disabled]="!prev()" (click)="step(-1, $event)">
             <span class="step-label"><app-icon name="chevron_left" />Previous</span>
           </button>
-          <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1)">
+          <button matButton type="button" class="step-next" aria-label="Next card" [disabled]="!next()" (click)="step(1, $event)">
             <span class="step-label">Next<app-icon name="chevron_right" /></span>
           </button>
         </div>
@@ -757,10 +758,11 @@ export class CardDialog {
   }
 
   /** Brief H-733 S6: the content enters from the side you moved to (12 px, --dur-med), the title fades; body to top. */
-  protected step(dir: -1 | 1): void {
+  protected step(dir: -1 | 1, press?: Event): void {
     this.commitMarks(); // to the tile still shown (H-1773)
     const id = dir === -1 ? this.prev() : this.next();
     if (!id) return;
+    keepStepFocus(press, this.injector);
     this.entryId.set(id);
     this.sheetBody()?.nativeElement.scrollTo?.({ top: 0 });
     this.surface()?.scrollTo?.({ top: 0 });

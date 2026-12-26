@@ -159,6 +159,40 @@ describe('SPEC-007 COLL-136 Previous card / Next card in the Collection card dia
     expect(d.title()).toBe(cards[2].name);
   });
 
+  it.each(['head', 'bar'] as const)('COLL-136 / H-2154: in the %s, a press that reaches the first or the last tile moves the focus to the other button; before the end it stays', (pair) => {
+    const d = render('e1');
+    const press = (name: string) => {
+      d[pair](name).focus();
+      d[pair](name).click();
+      d.fixture.detectChanges();
+    };
+    press('Next card');
+    expect(document.activeElement).toBe(d[pair]('Next card'));
+    press('Next card');
+    expect(d[pair]('Next card').disabled).toBe(true);
+    expect(document.activeElement).toBe(d[pair]('Previous card'));
+    press('Previous card');
+    expect(document.activeElement).toBe(d[pair]('Previous card'));
+    press('Previous card');
+    expect(d[pair]('Previous card').disabled).toBe(true);
+    expect(document.activeElement).toBe(d[pair]('Next card'));
+  });
+
+  it('COLL-136 / H-2154: a step by key, or a press on a button without the focus, never moves the focus', () => {
+    const d = render('e2');
+    const close = d.el.querySelector<HTMLButtonElement>('.close-button')!;
+    close.focus();
+    d.key(']');
+    expect(d.title()).toBe(cards[2].name);
+    expect(document.activeElement).toBe(close);
+    d.key('[');
+    d.head('Previous card').click();
+    d.fixture.detectChanges();
+    expect(d.title()).toBe(cards[0].name);
+    expect(d.head('Previous card').disabled).toBe(true);
+    expect(document.activeElement).toBe(close);
+  });
+
   it('COLL-136 (h): an entry no longer among the tiles shown keeps the dialog on it with both buttons disabled', () => {
     const d = render('e3', ['e1', 'e2']);
     expect(d.title()).toBe(cards[2].name);

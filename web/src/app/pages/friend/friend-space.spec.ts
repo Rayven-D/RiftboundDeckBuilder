@@ -1101,7 +1101,9 @@ describe('Friend space (SPEC-018, H-860)', () => {
     expect(dlg.textContent).not.toContain('Remove');
     expect(dlg.textContent).not.toContain('Add to wishlist');
     expect(headBtn('Previous card').disabled).toBe(true);
+    headBtn('Next card').focus();
     await press(h, headBtn('Next card'));
+    expect(document.activeElement).toBe(headBtn('Previous card')); // H-2154: Next card is off at the last one
     dlg = overlay()!;
     expect(dlgTitle()).toBe(nameOf(kC));
     expect(dlg.textContent).toContain('Wants 1');
