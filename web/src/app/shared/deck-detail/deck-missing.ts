@@ -85,7 +85,7 @@ let nextId = 0;
     <ng-template #own>
       @if (ownable()) {
         <button matButton="filled" type="button" class="own" data-test="own-deck" (click)="ownRequested.emit()">
-          <app-icon name="check_circle" />{{ ownText }}
+          <app-icon matButtonIcon name="check_circle" />{{ ownText }}
         </button>
       }
     </ng-template>
@@ -109,7 +109,7 @@ let nextId = 0;
       @if (fillable() > 0) {
         <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
         <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
-          <app-icon name="library_add" />{{ text.fillFree }}
+          <app-icon matButtonIcon name="library_add" />{{ text.fillFree }}
         </button>
       }
     </ng-template>
@@ -118,7 +118,7 @@ let nextId = 0;
       <div class="actions" [class.actions--head]="copyPlacement() === 'heading'">
         <div class="copy">
           <button matButton="outlined" type="button" class="copy-main" (click)="copyRequested.emit('sections')">
-            <app-icon name="content_copy" />Copy missing list
+            <app-icon matButtonIcon name="content_copy" />Copy missing list
           </button>
           <button matIconButton type="button" class="copy-more" aria-label="More copy options" [matMenuTriggerFor]="copyMenu">
             <app-icon name="expand_more" />
@@ -139,7 +139,7 @@ let nextId = 0;
             [aria-disabled]="wishlistBlocked()"
             (click)="wishlistRequested.emit()"
           >
-            <app-icon name="bookmark_add" />Add to wishlist
+            <app-icon matButtonIcon name="bookmark_add" />Add to wishlist
           </button>
         }
       </div>
@@ -171,10 +171,6 @@ let nextId = 0;
     .own {
       --mat-button-filled-container-height: 44px;
       margin: 0 0 var(--space-3);
-    }
-    .own app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
     }
     .missing-head .own {
       flex: 1 0 100%;
@@ -312,10 +308,6 @@ let nextId = 0;
     .wishlist-add {
       --mat-button-outlined-container-height: 44px;
     }
-    .wishlist-add app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
-    }
     .wishlist-add[aria-disabled='true'] {
       opacity: 0.55;
       cursor: not-allowed;
@@ -347,10 +339,6 @@ let nextId = 0;
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
       --mat-button-outlined-container-shape: var(--radius-md) 0 0 var(--radius-md);
-    }
-    .copy-main app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
     }
     .copy-more {
       width: 44px;

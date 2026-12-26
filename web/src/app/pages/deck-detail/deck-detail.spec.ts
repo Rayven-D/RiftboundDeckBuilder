@@ -2130,6 +2130,14 @@ describe('I own this deck (H-1104)', () => {
     expect(document.activeElement).toBe(dlg('.own-deck-confirm'));
   });
 
+  it('OWN-174 (b): every icon in the Missing area\'s buttons is in the button\'s icon slot, centred beside its text', async () => {
+    const h = await open();
+    for (const sel of ['.own', '.fill', '.copy-main', '.wishlist-add']) {
+      const icon = q(h, `app-deck-missing ${sel} app-icon`);
+      expect([sel, icon?.parentElement?.matches(sel)]).toEqual([sel, true]);
+    }
+  });
+
   it('OWN-176 (e) AC 103: Cancel and Escape write nothing, ask nothing and put focus back on the button', async () => {
     const h = await open();
     const before = await cards();
