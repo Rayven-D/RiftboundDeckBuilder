@@ -100,6 +100,11 @@ let cleanups = 0;
 let heldRestoration: ScrollRestoration | null = null;
 /** Pushes waiting for those popstates (a push before them would land in the wrong place). */
 let waiting: (() => void)[] = [];
+/**
+ * H-2129: a reload keeps the entry of a dialog that was open, with its token. A dialog opened after it gets another one, else
+ * the Back that takes the new entry off lands on the old one and reads as "still open".
+ */
+const LOAD = `d${Date.now().toString(36)}-`;
 let seq = 0;
 let listening = false;
 
@@ -223,7 +228,7 @@ export function trackDialogBack(
   listen();
   // Reopened from its entry: use that entry (it is current) instead of pushing a second one.
   const adopt = opts.adopt && currentState()?.[MARKER] === opts.adopt ? opts.adopt : null;
-  const token = adopt ?? `d${++seq}`;
+  const token = adopt ?? `${LOAD}${++seq}`;
   let closed = false;
   /** A router navigation started while open: the entry is the navigation's to replace, never ours to remove. */
   let navigated = false;
