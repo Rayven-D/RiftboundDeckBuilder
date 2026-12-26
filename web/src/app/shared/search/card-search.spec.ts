@@ -349,6 +349,13 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(more.sections.some((s) => s.kind === 'rules')).toBe(true);
   });
 
+  it('SPEC-014 AC 10a / SEARCH-011 (H-1799): with "Include rules text" a gear is also found by its `effect`', () => {
+    const inp = input([fixtureCard('Test Shield', { text: '[Equip] [C]', effect: 'When I conquer, draw 1.' })]);
+    expect(names(inp, {}, 'conquer')).toEqual([]);
+    expect(names(inp, { includeRulesText: true }, 'conquer')).toEqual(['Test Shield']);
+    expect(names(inp, { includeRulesText: true }, 'equip conquer')).toEqual(['Test Shield']);
+  });
+
   it('SPEC-014 AC 11 / SEARCH-053: the sheet button reads "Show 12 cards", "Show 1 card", and "No cards match" at 0', () => {
     expect(showButtonText(12)).toBe('Show 12 cards');
     expect(showButtonText(1)).toBe('Show 1 card');

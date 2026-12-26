@@ -123,7 +123,7 @@ test('OWN-163 (a) / SPEC-005 AC 92 / SEARCH-065 (a): at 390 x 844 every tall she
   const tops: Record<string, number> = {};
 
   // Add cards in a new deck's editor, then a card's details over it (EditorCardDialog).
-  await page.goto('/decks/new');
+  await page.goto('/decks/new?editor=full');
   await page.getByRole('button', { name: 'Add cards' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.locator('app-editor-result').first()).toBeVisible();

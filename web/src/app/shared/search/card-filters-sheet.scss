@@ -1,5 +1,5 @@
 // SEARCH-053 phone Filters sheet (Brief H-706 A5). The pane (bottom anchor, height, top corners, slide-in) is the
-// global `.card-sheet-panel` of the H-698 shell; this is only ever opened as the sheet, so the layout is not media-gated.
+// global `.card-sheet-panel` of the H-698 shell; as a dialog (SEARCH-074) only the height and the handle differ.
 :host {
   display: flex;
   flex-direction: column;
@@ -214,6 +214,7 @@
 .footer {
   flex: none;
   display: flex;
+  flex-wrap: wrap; // large text (H-1842)
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -240,5 +241,21 @@
   .opt--on,
   .mode--on {
     border: 2px solid CanvasText;
+  }
+}
+
+// SEARCH-074 (g): the dialog above phones, as tall as its content.
+@media (min-width: 40.01rem) {
+  :host {
+    height: auto;
+    max-height: min(90svh, 48rem);
+  }
+
+  .sheet-handle {
+    display: none;
+  }
+
+  .head-row {
+    padding-top: var(--space-4);
   }
 }

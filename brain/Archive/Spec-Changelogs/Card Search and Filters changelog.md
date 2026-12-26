@@ -7,6 +7,7 @@ superseded_by: "[[Card Search and Filters]]"
 ---
 # Card Search and Filters changelog
 
+- 0.8.3 (H-1767, 2026-12-24; behaviour change; [[ADR-0017 Stand-in Printings and Scan Matching]]; everything *default, proposed*): SEARCH-015 reads the special-set codes; SEARCH-027 places special sets after the Riot sets; SEARCH-030 says where stand-ins fall ("Showcase", "Promo"); Open question 20. Builder: with the special sets; `shared/search/card-search.ts` takes set codes and order from the Riot sets only. Before merge (H-1767 validation): AC 26.
 Moved out of [[Card Search and Filters]] on 2026-12-10. Newest first. New changelog entries older than the latest go here.
 
 ## Moved 2026-12-25 (with 0.9.2)

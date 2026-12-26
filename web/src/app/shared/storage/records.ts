@@ -115,6 +115,8 @@ export interface StoredViewState {
   updatedAt: IsoDateTime;
   query: ViewQuery;
   savedViews?: { id: string; name: string; query: ViewQuery }[];
+  /** SPEC-014 SEARCH-075 (H-1101): the set the Set checklist showed last. */
+  checklistSet?: string;
 }
 export interface CollectionViewStateStore {
   load(): Promise<StoredViewState | null>;

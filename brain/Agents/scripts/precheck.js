@@ -248,9 +248,12 @@ const codeChanged = [...changed.keys()].some(f => /^(web|services|functions|shar
 if (builderRows.length || codeChanged) {
   const tests = ['web/src', 'web/e2e', 'web/rules-tests', 'services', 'functions', 'shared'].flatMap(d => walk(d)).filter(f => /\.(spec|test|e2e|emu)\.m?ts$/.test(f)).map(f => {
     const text = read(f);
-    return { text, titles: [...text.matchAll(/\b(?:it|test|describe)(?:\.\w+)*\s*(?:\([^()]*\)\s*)?\(\s*(['"`])([\s\S]*?)(?<!\\)\1/g)].map(m => m[2]).join('\n') };
+    const list = [...text.matchAll(/\b(?:it|test|describe)(?:\.\w+)*\s*(?:\([^()]*\)\s*)?\(\s*(['"`])([\s\S]*?)(?<!\\)\1/g)].map(m => ({
+      title: m[2], group: /^(?:test\.)?describe\b/.test(m[0]), indent: m.index - text.lastIndexOf('\n', m.index) - 1,
+    }));
+    return { text, list };
   });
-  const titles = tests.map(t => t.titles).join('\n');
+  const titles = tests.flatMap(t => t.list.map(l => l.title)).join('\n');
   // Expand shorthand in titles: "CARD-012/013" and "SCAN-040 to SCAN-043".
   const expand = text => {
     const ids = new Set(text.match(/\b[A-Z]{2,6}-\d{2,3}[a-z]?\b/g) || []);
@@ -259,6 +262,27 @@ if (builderRows.length || codeChanged) {
     return ids;
   };
   const tested = expand(titles);
+  // Several specs have an AC 38, so each AC number in a title belongs to a spec (H-1907): the one written right before it
+  // ("SPEC-020 AC 45, AC 46"), else every spec the title names (SCAN-004 names SPEC-020), else those of the describe
+  // around it, else those of the file's opening comment.
+  const prefixes = new Map(specs.flatMap(s => [...s.text.matchAll(/^\| \**([A-Z]{2,6})-\d{2,3}[a-z]?\** \|/gm)].map(m => [m[1], s.id])));
+  const specsIn = text => new Set([...text.matchAll(/\bSPEC-\d{3}\b|\b([A-Z]{2,6})-\d{2,3}/g)].map(m => m[0].startsWith('SPEC-') ? m[0] : prefixes.get(m[1])).filter(Boolean));
+  const testedAcs = new Set();
+  for (const { text, list } of tests) {
+    const header = specsIn(/^\s*((?:\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)+)/.exec(text)?.[1] || '');
+    const groups = [];
+    for (const { title, group, indent } of list) {
+      while (groups.length && groups[groups.length - 1].indent >= indent) groups.pop();
+      const named = specsIn(title);
+      const around = named.size ? named : groups[groups.length - 1]?.owners || header;
+      for (const m of title.matchAll(/(?:\b(SPEC-\d{3})(?: v?\d+(?:\.\d+)+)?[ :,]+)?(\bACs? \d+[a-z]?(?:(?:, and |, | and | to |…|–| ?\/ ?)(?:ACs? )?\d+[a-z]?\b)*)/g)) {
+        const numbers = new Set(m[2].match(/\d+[a-z]?/g));
+        for (const r of m[2].matchAll(/(\d+)(?: to (?:ACs? )?|…|–)(\d+)/g)) for (let n = +r[1]; n <= +r[2] && n - r[1] < 60; n++) numbers.add(String(n));
+        for (const id of m[1] ? [m[1]] : around) for (const n of numbers) testedAcs.add(`${id} ${n}`);
+      }
+      if (group) groups.push({ indent, owners: around });
+    }
+  }
   const must = new Map(specs.filter(s => !retired(s)).flatMap(s => [...s.text.matchAll(/^\| \**([A-Z]{2,6}-\d{2,3}[a-z]?)\** \| \**MUST/gm)].map(m => [m[1], s])));
   for (const row of builderRows) {
     const c = cells(row);
@@ -270,8 +294,7 @@ if (builderRows.length || codeChanged) {
     for (const [id, s] of must) if (s === spec && !before.includes(`| ${id} |`) && !before.includes(`**${id}**`) && !tested.has(id)) add('WARN', 'traceability', spec.name, `new MUST ${id} has no test title`);
     const acs = t => new Set([...(t.split(/\n(?=## )/).find(s => /^## Acceptance/.test(s)) || '').matchAll(/^(\d+[a-z]?)\. /gm)].map(m => m[1]));
     const old = acs(before);
-    const own = tests.filter(t => t.text.includes(spec.id)).map(t => t.titles).join('\n');
-    for (const n of acs(spec.text)) if (!old.has(n) && !new RegExp(`\\bACs? (?:[\\d, and]*\\b)?${n}\\b`).test(own)) add('WARN', 'traceability', spec.name, `new AC ${n} has no test title`);
+    for (const n of acs(spec.text)) if (!old.has(n) && !testedAcs.has(`${spec.id} ${n}`)) add('WARN', 'traceability', spec.name, `new AC ${n} has no test title`);
   }
 }
 

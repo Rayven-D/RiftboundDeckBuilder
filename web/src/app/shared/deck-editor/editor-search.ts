@@ -97,6 +97,14 @@ export interface EditorSearchContext {
       display: block;
       min-width: 0;
     }
+    /* With the deck panel beside it the bar ends with its column: its background would cover the panel's edge. */
+    @media (min-width: 64rem) {
+      app-card-search {
+        --search-gutter-end: 0px;
+
+        margin-inline-end: 0;
+      }
+    }
     /* In the phone sheet the bar sticks to the sheet's own top, not under the page header. */
     :host(.in-sheet) app-card-search {
       top: 0;

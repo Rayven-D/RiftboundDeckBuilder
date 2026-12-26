@@ -15,7 +15,7 @@ import { DeckEditor } from './deck-editor';
   imports: [DeckEditor, GuestLoad, RouterLink, SignInPanel],
   template: `
     @if (gate.content()) {
-      <app-deck-editor [deckId]="id() ?? null" />
+      <app-deck-editor [deckId]="id() ?? null" [stepParam]="step()" [editorParam]="editor()" />
     } @else {
       <header class="page-header">
         <p class="page-eyebrow"><a routerLink="/decks">&larr; Decks</a></p>
@@ -28,11 +28,14 @@ import { DeckEditor } from './deck-editor';
 export class DeckEditorPage {
   /** Bound from the `:id` route parameter (withComponentInputBinding); undefined on `/decks/new`. */
   readonly id = input<string | undefined>(undefined);
+  /** `?step=` and `?editor=full` (DECK-153, H-1829): the guide's step, and the full editor chosen by hand. */
+  readonly step = input<string | undefined>(undefined);
+  readonly editor = input<string | undefined>(undefined);
   protected readonly gate = inject(SignInGate);
-  private readonly editor = viewChild(DeckEditor);
+  private readonly deckEditor = viewChild(DeckEditor);
 
   /** DECK-120: the leave warning for every in-app route away from the editor. */
   canLeave(): Promise<boolean> | boolean {
-    return this.editor()?.canLeave() ?? true;
+    return this.deckEditor()?.canLeave() ?? true;
   }
 }

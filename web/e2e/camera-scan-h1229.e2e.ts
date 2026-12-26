@@ -98,10 +98,10 @@ for (const size of [PHONE, DESKTOP]) {
   const at = `${size.width}`;
 
   test.describe(`H-1229 Scan cards at ${at}`, () => {
-    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74, COLL-131 (a), COLL-134 (g) (${at}): four pills with Scan cards last; without navigator.mediaDevices three, no Scan cards`, async ({ page }) => {
+    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74, COLL-131 (a), COLL-134 (g) (${at}): five pills with Scan cards last; without navigator.mediaDevices four, no Scan cards`, async ({ page }) => {
       await open(page, size);
       await fab(page).click();
-      await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+      await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']);
       for (const p of await pills(page).all()) expect((await p.boundingBox())!.height).toBeGreaterThanOrEqual(48);
       await expect(pills(page).last().locator('app-icon')).toHaveAttribute('aria-hidden', 'true');
       // SCAN-005: the menu never touches the camera.
@@ -114,7 +114,7 @@ for (const size of [PHONE, DESKTOP]) {
       await other.goto('/collection');
       await expect(other.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
       await other.locator('app-page-fab button').click();
-      await expect(other.getByRole('menuitem')).toHaveText(['Paste', 'Import', 'Search for a card']);
+      await expect(other.getByRole('menuitem')).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist']);
       await other.close();
     });
 
@@ -641,7 +641,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     const emptyAdd = page.locator('app-empty-state button', { hasText: 'Add to your collection' });
     await expect(emptyAdd).toBeVisible({ timeout: 20_000 });
     await emptyAdd.click();
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']);
     await page.keyboard.press('Escape');
     expect((await camState(page)).constraints).toEqual([]);
     // The menu's close settles first (it can still navigate), so the next page load is not aborted.
@@ -649,7 +649,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await page.waitForLoadState('networkidle');
     await seedStorage(page, seed);
     await page.goto('/collection?add=1');
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards'], { timeout: 20_000 });
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards'], { timeout: 20_000 });
     await expect(screen(page)).toHaveCount(0);
     expect((await camState(page)).constraints).toEqual([]);
     await page.keyboard.press('Escape');

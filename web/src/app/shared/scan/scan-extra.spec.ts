@@ -172,6 +172,7 @@ class Stand {
     if (r.kind === 'idle') return this.status(r.status);
     if (r.kind === 'picker') throw new Error(`asks: ${r.picker.reason}`);
     if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
+    if (r.kind === 'corrected') throw new Error('a corrected row with no `a` print about');
     this.epoch++;
     this.added.push({ code: r.lock.printing.code, at: this.t });
   }

@@ -120,6 +120,7 @@ async function setup(url: string, s: Setup = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create(url);
+  TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back (H-1834)
   await settle(harness);
   return harness;
 }
@@ -404,6 +405,14 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     await settle(h);
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
+    // H-1829 (DECK-151, DECK-153): New deck opens the guide; the rest of this test is the full editor, one press away.
+    expect(q(h, 'app-guide')).not.toBeNull();
+    q(h, 'button.deck-options')!.click();
+    await settle(h);
+    [...document.querySelectorAll<HTMLElement>('[mat-menu-item]')].find((b) => text(b) === 'Full editor')!.click();
+    await settle(h);
+    expect(url()).toBe('/decks/new?editor=full');
+    expect(text(q(h, 'h1'))).toBe('New deck');
     // H-1422 EDIT-C1 / EDIT-C2: no "No cards yet" zone messages and no "Start with a Legend or any card." card.
     for (const z of ['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard']) {
       expect(q(h, `#zone-${z}`)!.parentElement!.querySelector('.empty-zone')).toBeNull();
@@ -433,7 +442,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(q(h, 'h1'))).toBe('Storm test');
     expect(q(h, 'button.save')!.getAttribute('aria-disabled')).toBeNull();
     q(h, 'button.save')!.click();
-    await settle(h);
+    await settle(h, 16);
     const id = '0b7c0000-0000-4000-8000-0000000000d1';
     expect(url()).toBe(`/decks/${id}`);
     expect(snack()).toBe('Deck saved.');
@@ -449,7 +458,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
   });
 
   it('SPEC-006 AC 49 (DECK-120, DECK-124): Discard on a New deck returns to Decks and writes nothing', async () => {
-    const h = await setup('/decks/new');
+    const h = await setup('/decks/new?editor=full');
     await add(h, 'gust');
     q(h, 'button.discard')!.click();
     await tick(h);
@@ -641,7 +650,7 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
   });
 
   it('SPEC-006 AC 60 a New deck with no card: "No Main Deck cards yet."', async () => {
-    const h = await setup('/decks/new', { decks: [], catalog: statsFixtureCatalog() });
+    const h = await setup('/decks/new?editor=full', { decks: [], catalog: statsFixtureCatalog() });
     expect(text(q(h, 'app-deck-stats .summary'))).toBe('No Main Deck cards yet.');
     await open(h);
     expect(text(q(h, 'app-deck-stats .body'))).toBe('No Main Deck cards yet.');

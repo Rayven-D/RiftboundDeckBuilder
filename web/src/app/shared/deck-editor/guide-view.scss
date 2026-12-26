@@ -1,0 +1,338 @@
+// app-guide (Brief H-1829 "Second look (A)", A1 and A2).
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 64rem) {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-5);
+  }
+}
+
+.names {
+  min-width: 0;
+
+  @media (min-width: 64rem) {
+    grid-area: 1 / 2;
+    padding-left: var(--space-4);
+  }
+}
+
+// The chain and the tools row follow this column's width, not the window's; both in rem, so large text counts too.
+.main-col {
+  container: guide / inline-size;
+  min-width: 0;
+
+  @media (min-width: 64rem) {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+}
+
+.deck-panel {
+  @media (min-width: 64rem) {
+    grid-area: 2 / 2;
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-3));
+    align-self: start;
+    max-height: calc(100dvh - var(--header-height) - var(--space-5));
+    overflow: auto;
+    margin-top: var(--space-2);
+    padding: 0 0 var(--space-3) var(--space-4);
+    border-left: 1px solid var(--color-border);
+  }
+}
+
+// ---- the chain
+.sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.chain {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  margin-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  background: var(--color-bg);
+
+  &.chain--stuck {
+    border-bottom-color: var(--color-border);
+  }
+
+  ol {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    flex: 1 1 auto;
+    min-width: 54px;
+
+    // Each point lies in the next tag's notch, 3 px apart.
+    & + li {
+      margin-left: -10px;
+    }
+  }
+}
+
+.tag {
+  --edge: var(--color-border-strong);
+  --fill: var(--color-surface);
+  --line: 1.5px;
+  --cut: polygon(7px 0, calc(100% - 6px) 0, 100% 40%, calc(100% - 13px) 100%, 0 100%, 13px 40%);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 17px 0 19px;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+
+  app-icon {
+    font-size: 18px;
+  }
+
+  &:focus-visible {
+    z-index: 1;
+    outline-offset: 0;
+  }
+
+  &:active:not([aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+
+  &:hover:not([aria-disabled='true'], [aria-current]) {
+    --fill: var(--color-surface-raised);
+  }
+}
+
+li:first-child .tag {
+  --cut: polygon(10px 0, calc(100% - 6px) 0, 100% 40%, calc(100% - 13px) 100%, 0 100%);
+}
+
+li:last-child .tag {
+  --cut: polygon(7px 0, 100% 0, calc(100% - 10px) 100%, 0 100%, 13px 40%);
+}
+
+// Behind the text, so the button itself isn't cut and keeps its focus ring.
+.shape,
+.shape::after {
+  position: absolute;
+  z-index: -1;
+  clip-path: var(--cut);
+}
+
+.shape {
+  inset: 4px 0;
+  background: var(--edge);
+
+  &::after {
+    content: '';
+    inset: var(--line);
+    background: var(--fill);
+  }
+}
+
+.tag--current {
+  --edge: var(--tag-green);
+  --fill: var(--tag-green);
+
+  color: #ffffff;
+}
+
+.tag--done {
+  --edge: var(--color-accent-text);
+  --fill: var(--color-sidebar-active);
+
+  color: var(--color-text);
+
+  app-icon {
+    color: var(--color-accent-text);
+  }
+}
+
+.tag--next {
+  --edge: var(--color-accent-text);
+  --line: 2.5px;
+
+  color: var(--color-text);
+}
+
+.tag--off {
+  --edge: var(--color-chip-bg);
+  --fill: transparent;
+
+  font-weight: 500;
+  cursor: default;
+}
+
+// Too narrow for six names: only the current tag has its name.
+@container guide (max-width: 43.99rem) {
+  .tag {
+    padding: 0 11px 0 15px;
+  }
+
+  li:not(.at) .step-name {
+    display: none;
+  }
+
+  .at {
+    flex-grow: 3;
+
+    .tag {
+      padding: 0 17px 0 19px;
+    }
+
+    .number {
+      display: none;
+    }
+  }
+}
+
+// Narrower still: marks only, and the tools row names the step.
+@container guide (max-width: 21.74rem) {
+  .at {
+    flex-grow: 1;
+
+    .tag {
+      padding: 0 11px 0 15px;
+    }
+
+    .number {
+      display: inline;
+    }
+
+    .step-name {
+      display: none;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .shape {
+    display: none;
+  }
+
+  .tag {
+    border: 1px solid CanvasText;
+
+    // A border, not an outline: the outline is the focus ring.
+    &[aria-current] {
+      border: 3px solid Highlight;
+    }
+  }
+}
+
+// ---- Review and the banners
+// DECK-168 (b): 44 px with a mouse too, where the app's buttons are 40 px.
+.button {
+  min-height: 44px;
+}
+
+h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-lg);
+  line-height: 1.3;
+}
+
+// On screen only where the chain has no room for the step's name.
+.review-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+
+  @container guide (max-width: 21.74rem) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 var(--space-3);
+    clip-path: none;
+  }
+}
+
+app-guide-review {
+  margin-top: var(--space-3);
+}
+
+.line {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface));
+
+  p {
+    flex: 1;
+    margin: 0;
+  }
+}
+
+.price-attribution {
+  display: block;
+  margin-top: var(--space-5);
+}
+
+.from-next,
+.from-back {
+  --from: var(--move-shift);
+
+  animation: guide-step var(--dur-med) var(--ease-out);
+}
+
+.from-back {
+  --from: calc(-1 * var(--move-shift));
+}
+
+@keyframes guide-step {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .from-next,
+  .from-back {
+    animation: none;
+  }
+}

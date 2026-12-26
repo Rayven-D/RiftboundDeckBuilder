@@ -155,6 +155,7 @@ export function deckArtState(fill: number | null): { state: OwnershipState; fill
       height: 100%;
     }
     .deck-tile {
+      --lift-edge: 1px; /* H-1898 */
       display: grid;
       grid-template-columns: 6rem minmax(0, 1fr);
       gap: var(--space-4);

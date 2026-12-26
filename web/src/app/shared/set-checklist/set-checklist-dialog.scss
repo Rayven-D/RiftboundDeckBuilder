@@ -1,0 +1,193 @@
+// SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082 (H-1101, Brief H-1101 direction A): the Set checklist's bar, grid and footer row.
+@use '../card-sheet/card-sheet' as sheet;
+
+.top {
+  flex: none;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: var(--space-1) var(--space-5) var(--space-3);
+}
+
+.set-select {
+  display: flex;
+  flex: 0 1 260px;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.set-select:focus-visible,
+.number-box:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.opt-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.opt-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.opt-attr {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  position: relative;
+  flex: none;
+  width: max(112px, 6.5rem);
+
+  app-icon {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 10px;
+    height: 20px;
+    margin-block: auto;
+    color: var(--color-text-muted);
+    font-size: 20px;
+    pointer-events: none;
+  }
+}
+
+.number-box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-2) 0 36px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  // 16 px or more: iOS zooms in on a smaller field.
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+}
+
+.miss {
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.list-heading {
+  margin: 0;
+  font-size: var(--font-size-md);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// The grid. A tile out of view is not drawn; its height is kept from the picture's 63:88 and the number line.
+.grid-box {
+  container-type: inline-size;
+  padding-top: var(--space-3);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 9rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  // Drawing stops at the edge of a tile: the padding leaves room for the focus ring, the margin takes it back.
+  margin: -5px;
+  padding: 5px;
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 14.5rem;
+}
+
+.foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+@media #{sheet.$phone} {
+  .bar {
+    padding: var(--space-1) var(--space-4) var(--space-3);
+  }
+
+  .miss {
+    padding-inline: var(--space-4);
+  }
+
+  .set-select {
+    flex: 1 1 8rem;
+  }
+
+  .grid-box {
+    padding-top: 0;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .tile {
+    contain-intrinsic-block-size: auto calc((100cqi - 2 * var(--space-2)) / 3 * 88 / 63 + 1.45rem);
+  }
+
+  .foot-row {
+    min-height: 48px;
+
+    button {
+      min-height: 44px;
+    }
+
+    .commit {
+      min-height: 48px;
+    }
+  }
+}

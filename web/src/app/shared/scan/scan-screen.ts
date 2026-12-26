@@ -280,6 +280,8 @@ export class ScanScreen {
   private soundAfterCheck: number | null = null;
   /** H-1577: the printing of the last lock when it found that printing at 99 and added nothing (else null). */
   private fullLock: string | null = null;
+  /** SCAN-187 (b): the lock whose copy may still get its Promo tick: not once a box was used, or a check asked. */
+  private tickFor: number | null = null;
   protected readonly announcement = signal('');
   /** SCAN-117: what was added on this opening, the newest last (memory only); the strip shows the newest one on the list. */
   private readonly order = signal<AddedOrder>([]);
@@ -857,6 +859,7 @@ export class ScanScreen {
         status: (s) => this.onStatus(s),
         lock: (l) => this.onLock(l),
         picker: (r) => this.onPicker(r),
+        corrected: (from, to) => this.onCorrected(from, to),
         nameChecked: (l, asked, reads) => this.onNameChecked(l, asked, reads),
         nextCard: () => this.onNextCard(),
         extraCopy: () => this.addExtra(),
@@ -867,7 +870,7 @@ export class ScanScreen {
       d.index,
       d.names,
     );
-    this.decider.start();
+    this.decider.start(performance.now());
     this.status.set(SCAN_TEXT.looking);
     // SCAN-127 (d): a camera that restarted under a pause comes back paused: not "Ready".
     if (this.note() || !this.scanPaused()) this.announce(this.note() || SCAN_TEXT.ready);
@@ -1085,6 +1088,21 @@ export class ScanScreen {
     const waits = !lockSoundNow(l);
     this.soundAfterCheck = waits ? l.at : null;
     this.signalAdded(l.printing, true, !waits, this.list() === before);
+    this.tickFor = l.evidence.promo && !this.fullLock ? l.at : null;
+    if (!l.nameCheck) this.tickPromo(l);
+  }
+
+  /**
+   * SCAN-187 (b) (H-1768): the reads showed the promo mark: the copy just added moves to the promo row as if its box was pressed,
+   * once its name check (if any) asked nothing. Never after the user used a box or changed the card, so an untick stays.
+   */
+  private tickPromo(l: Lock): void {
+    const due = this.tickFor === l.at && this.evidence?.at === l.at;
+    this.tickFor = null;
+    const s = this.strip();
+    if (!due || s?.key !== l.printing.printingId || !this.promoOption(s.key)) return;
+    const key = this.moveCopy(s, 'promo');
+    if (key) this.announce(`${this.announcement().replace(ZWSP, '')} ${SCAN_TEXT.promoOn(s.p.name, s.p.code, rowCount(this.list(), key))}`);
   }
 
   /**
@@ -1109,6 +1127,8 @@ export class ScanScreen {
 
   private onNameChecked(l: Lock, asked: boolean, reads: readonly NameRead[]): void {
     if (this.evidence?.at === l.at) this.evidence = { ...this.evidence, e: withNames(this.evidence.e, reads.flatMap((r) => r.matches)) };
+    if (asked) this.tickFor = null;
+    else this.tickPromo(l);
     if (this.soundAfterCheck !== l.at) return;
     this.soundAfterCheck = null;
     const kind = soundAfterNameCheck(asked);
@@ -1172,20 +1192,28 @@ export class ScanScreen {
   protected toggleMark(mark: keyof RowMarks, e: MatCheckboxChange): void {
     const s = this.strip();
     if (!s) return;
-    const next = moveMark(this.list(), s.key, mark);
-    if (next === 'full') {
+    this.tickFor = null;
+    const key = this.moveCopy(s, mark);
+    if (!key) {
       e.source.checked = s[mark];
       this.announce(ADD_LIST_TEXT.atMax);
       return;
     }
+    const [on, off] = mark === 'foil' ? [SCAN_TEXT.foilOn, SCAN_TEXT.foilOff] : [SCAN_TEXT.promoOn, SCAN_TEXT.promoOff];
+    this.announce((s[mark] ? off : on)(s.p.name, s.p.code, rowCount(this.list(), key)));
+  }
+
+  /** SCAN-175 (b): one copy of the strip's row to the row that differs in `mark`, which the strip shows then; null: that row is full. */
+  private moveCopy(s: Strip, mark: keyof RowMarks): RowKey | null {
+    const next = moveMark(this.list(), s.key, mark);
+    if (next === 'full') return null;
     const key = markedKey(s.key, mark);
     this.list.set(next);
     this.run = moveInRun(this.run, s.key, key);
     this.order.update((o) => markAdded(o, key));
     const c = this.counting();
     if (c && c.id === s.key) this.counting.set({ ...c, id: key }); // the same run of the bar, not a new one
-    const [on, off] = mark === 'foil' ? [SCAN_TEXT.foilOn, SCAN_TEXT.foilOff] : [SCAN_TEXT.promoOn, SCAN_TEXT.promoOff];
-    this.announce((s[mark] ? off : on)(s.p.name, s.p.code, rowCount(next, key)));
+    return key;
   }
 
   /** SCAN-030: "Next card in 2.8 s", every 0.1 s, as text (not announced). */
@@ -1326,6 +1354,29 @@ export class ScanScreen {
       this.decider.alsoCard(to);
     }
     buzz();
+    this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, rowCount(this.list(), key)));
+  }
+
+  /**
+   * SCAN-186 (b) (H-1853): the card just added turned out to be the alt art `to`: its copy moves to that row with its marks and the
+   * strip follows, as after Change printing. No sound, no buzz; the countdown goes on.
+   */
+  private onCorrected(from: ScanPrinting, to: ScanPrinting): void {
+    const row = this.strip();
+    if (row?.p.printingId !== from.printingId) return;
+    const { foil, promo } = this.marksOn(to, row);
+    const key = rowKey(to.printingId, foil, promo);
+    // H-1577: a lock at 99 added no copy of `from`, so none is taken back.
+    const full = this.fullLock === from.printingId;
+    this.fullLock = null;
+    this.evidence = null;
+    this.last.set(to);
+    const before = this.list();
+    this.list.set(full ? addScanned(before, to, foil, promo) : swapOne(before, row.key, to, foil, promo));
+    if (this.list() === before) return; // `to` is at 99
+    this.order.update((o) => markAdded(o, key));
+    const bar = this.counting();
+    if (bar?.id === row.key) this.counting.set({ ...bar, id: key }); // the same run of the bar
     this.announce(SCAN_TEXT.changedAnnounce(to.name, to.code, rowCount(this.list(), key)));
   }
 

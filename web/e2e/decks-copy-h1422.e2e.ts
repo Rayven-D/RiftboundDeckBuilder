@@ -103,7 +103,7 @@ for (const size of SIZES) {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: size.width, height: size.height });
     await seedStorage(page, seed);
-    await page.goto('/decks/new');
+    await page.goto('/decks/new?editor=full');
     await expect(page.locator('button.save')).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.verdict')).toHaveCount(0); // Editor finding 3
     await shot(page, `editor-new-${size.label}`);

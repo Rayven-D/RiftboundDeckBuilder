@@ -192,6 +192,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 162, AC 164 / SCAN-154 a sure read of the plain card laid on its alt art is not undone by an unsure read of the alt art in the same filter: no notice', () => {
     const d = locked({ ...YI, code: 'UNL-113a/219' }, 0);
+    look(d, B.pic, 3010, 4); // laid on it: the picture moves
     expect(d.handle(tick(codeRead('UNL 113/219', 93, 'up', 'otsu')), 3300).kind).toBe('idle');
     expect(d.handle(tick(codeRead('UNL 113a/219', 0, 'up', 'otsu'), YI.name), 3800).kind).toBe('idle');
     expect([d.isHeld, d.heldStatus(3800)]).toEqual([false, 'looking']);
@@ -200,6 +201,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 164 / SCAN-025, SCAN-022 the `a` read by both filters, without confidence: the alt art is added', () => {
     const d = locked(YI, 0);
+    look(d, B.pic, 3010, 4);
     expect(d.handle(tick(codeRead('UNL 113a/219', 20)), 3300).kind).toBe('idle');
     expect(lockOf(d.handle(tick(codeRead('UNL 113a/219', 20, 'up', 'otsu')), 3800))).toBe('UNL-113a/219');
   });
@@ -939,6 +941,7 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
     const on = (r: Decision) => {
       if (r.kind === 'idle') return;
       if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
+      if (r.kind === 'corrected') throw new Error('a corrected row with no `a` print about');
       epoch++;
       planner.added(null);
       if (r.kind === 'lock') added.push(r.lock.printing.code);
@@ -1118,6 +1121,7 @@ describe('SCAN-025 (H-1604) the name proves the card, the code proves the printi
       ['UNL-113a/219', 'UNL-113/219'],
     ]) {
       const d = locked({ code: under, name: NAME, pic: A.pic });
+      look(d, B.pic, 9000, 4);
       const both = (['adapt', 'otsu'] as const).map((bin, i) => lockOf(d.handle(tick(codeRead(top, 90, 'up', bin)), 10_000 + i * 1000)));
       expect(both).toEqual([null, top]);
     }
@@ -1189,9 +1193,11 @@ describe('H-1607 a question over a card already added and still lying there (SCA
   });
 
   it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip on a question that opened over the unmoved last card leaves that card the last one: lying there, it is not added again', () => {
-    // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first.
+    // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first. A menu was
+    // open in between, so the scan can't be sure it is the same card, else the row would be put right without asking (SCAN-186 (b)).
     const plain = { code: 'UNL-113/219', name: 'Master Yi\nTEMPERED', pic: YI.pic };
     const d = locked(plain, 1000);
+    d.interrupted(4050);
     let asked = null;
     for (let t = 4100; t < 12_000 && !asked; t += 500) {
       d.picture(plain.pic, t);
