@@ -307,7 +307,7 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
   it('FRND-070: Add to my decks makes one deck of the viewer\'s own with the visible cards', async () => {
     const e = await setup();
     (await openMenu(e))[1].click();
-    await settle();
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // the notice comes last, after the save and the fill
     const mine = await stores.decks.list();
     expect(mine.map((d) => [d.name, d.main.map((c) => c.cardKey)])).toEqual([['Open Deck (from Zoë)', [kA]]]);
     expect(mine[0]).toMatchObject({ source: { kind: 'user', text: 'Copied from Zoë', url: null }, sourceFormat: 'manual', notes: '' });
