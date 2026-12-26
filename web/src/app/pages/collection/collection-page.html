@@ -486,7 +486,6 @@
               disabledInteractive
               [attr.aria-describedby]="hideReason() ? 'sel-hide-reason' : null"
               [attr.title]="hideReason()"
-              appOnePress
               (click)="bulkHide()"
             >
               <app-icon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />
@@ -499,7 +498,6 @@
               disabledInteractive
               [attr.aria-describedby]="hideReason() ? 'sel-hide-reason' : null"
               [attr.title]="hideReason()"
-              appOnePress
               (click)="bulkHide()"
             >
               <app-icon matButtonIcon [name]="bulkHideAction() === 'hide' ? 'visibility_off' : 'visibility'" />{{
