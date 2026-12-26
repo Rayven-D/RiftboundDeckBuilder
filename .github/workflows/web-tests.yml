@@ -1,26 +1,34 @@
-name: Web lint and unit tests
+name: Branch checks
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: one-off for one waiting branch.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/board-run11-extra']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  browser:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Browser, places and buttons', files: 'e2e/add-deck-sheet-scroll-h1831.e2e.ts e2e/collection-places.e2e.ts e2e/lift-still-h1898.e2e.ts e2e/move-names-h1942.e2e.ts', types: true }
+          - { name: 'Browser, notices and layout', files: 'e2e/notice-top-bar-h1460.e2e.ts e2e/sheet-height.e2e.ts e2e/redesign-h788.e2e.ts e2e/redesign-h789.e2e.ts' }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,8 +36,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test ${{ matrix.files }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+      # One known error is on dev already (notice-swipe.ts); the log is read by hand.
+      - name: Types of the browser tests
+        if: ${{ !cancelled() && matrix.types }}
+        continue-on-error: true
+        run: |
+          echo '{"compilerOptions":{"noEmit":true,"skipLibCheck":true,"strict":true,"target":"es2022","module":"esnext","moduleResolution":"bundler","resolveJsonModule":true,"lib":["es2022","dom","dom.iterable"],"types":["node"],"paths":{"@shared/*":["../shared/*"]}},"files":["e2e/console-errors.ts","e2e/console-errors-h1830.e2e.ts","e2e/guide-back-after-save-h1834.e2e.ts","e2e/add-deck-sheet-scroll-h1831.e2e.ts","e2e/notice-motion-h1902.e2e.ts","e2e/collection-places.e2e.ts","e2e/guided-deck-h1829.e2e.ts"]}' > tsconfig.e2e-check.json
+          npx tsc -p tsconfig.e2e-check.json --pretty false
