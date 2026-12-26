@@ -981,3 +981,12 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1851 | builder | opus, by opus | PASS | try 2 | — | — |
 | 2026-12-25 | H-1465 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
 | 2026-12-25 | H-1465 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1492 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1842 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1898 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | FAIL | try 4 | traceability | L-037 |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | PASS | try 5 | — | L-037 |
