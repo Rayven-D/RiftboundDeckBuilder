@@ -1,9 +1,10 @@
 // SPEC-018 Friends and Visibility 0.2 (H-832): the friend callables on the emulators. FRND-010…016, FRND-020…026,
 // FRND-090 (SPEC-010 SYNC-173); ACs 1 to 6, 8 and 20 (the trade parts of AC 8 and AC 20 are H-834's).
-import { Timestamp } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Query, Timestamp } from 'firebase-admin/firestore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FriendCallReply } from '../../shared/friends';
 import type { ClaimUsernameReply } from '../../shared/username';
+import { deleteSocial as cleanUp } from '../src/friends';
 import { adminDb, call, clearEmulators, seedAccount, signUp } from './emulator';
 
 interface User {
@@ -320,6 +321,41 @@ describe('FRND-090 / SYNC-173 deleteSocialData (AC 20)', () => {
     await db().collection('users').doc(a.uid).delete();
     expect((await deleteSocial(a)).status).toBe(200);
     expect((await db().collection('usernames').doc('rj smith').get()).exists).toBe(false);
+  });
+
+  it('FRND-090 the account document comes back during the clean-up: refused at the end, and the name, the limit and the displayed cards stay', async () => {
+    const a = await user('RJ Smith');
+    const b = await user('Zoë');
+    await send(a, 'Zoë');
+    await accept(b, a.uid);
+    const cards = db().collection('users').doc(a.uid).collection('profile').doc('cards');
+    await cards.set({ schemaVersion: 1, cards: [] });
+    const limit = db().collection('rateLimits').doc(a.uid);
+    expect((await limit.get()).exists).toBe(true);
+    await db().collection('users').doc(a.uid).delete();
+
+    const get = Query.prototype.get;
+    // Another device writes the account document after the first check, before the clean-up's first list is read.
+    const spy = vi.spyOn(Query.prototype, 'get').mockImplementationOnce(async function (this: Query) {
+      await seedAccount(a.uid);
+      return get.call(this);
+    });
+    try {
+      await expect(cleanUp(a.uid)).rejects.toMatchObject({ code: 'failed-precondition' });
+    } finally {
+      spy.mockRestore();
+    }
+    // The first check had passed: the friendship is gone already.
+    expect(await edge(b.uid, a.uid)).toBeUndefined();
+    expect((await db().collection('usernames').doc('rj smith').get()).get('uid')).toBe(a.uid);
+    expect((await limit.get()).exists).toBe(true);
+    expect((await cards.get()).exists).toBe(true);
+
+    // Try deleting again: the document first, then the rest.
+    await db().collection('users').doc(a.uid).delete();
+    expect(await cleanUp(a.uid)).toMatchObject({ claims: 1 });
+    expect((await limit.get()).exists).toBe(false);
+    expect((await cards.get()).exists).toBe(false);
   });
 
   it('FRND-090 an account that never had a document: succeeds', async () => {
