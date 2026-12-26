@@ -8,6 +8,6 @@ import { watchRefusedBack } from '../refused-back';
  */
 export function startRefusedBack(): Navigation {
   const navigation = TestBed.inject(PlatformNavigation) as unknown as Navigation;
-  TestBed.runInInjectionContext(() => watchRefusedBack(navigation));
+  TestBed.runInInjectionContext(() => watchRefusedBack(undefined));
   return navigation;
 }
