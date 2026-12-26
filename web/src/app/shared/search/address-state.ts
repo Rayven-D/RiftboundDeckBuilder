@@ -1,8 +1,8 @@
 import { Location } from '@angular/common';
 import { DestroyRef, type Signal, type WritableSignal, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { dialogEntryRemoved } from '../dialog-history';
+import { ActivatedRoute, Router } from '@angular/router';
+import { addressSettled } from '../address-settled';
 
 /** How a list's search, filters and sort read from and write to the query string. */
 export interface AddressCodec<T> {
@@ -34,6 +34,7 @@ export function withQuery(address: string, keys: readonly string[], params: read
  */
 export class AddressState<T extends object> {
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private readonly routed = toSignal(inject(ActivatedRoute).queryParamMap);
   private readonly state: WritableSignal<T>;
   private destroyed = false;
@@ -71,9 +72,9 @@ export class AddressState<T extends object> {
     return withQuery(this.location.path(), [key], value === null ? [] : [[key, value]]);
   }
 
-  /** H-1822: a change that comes from a closing dialog waits until its history entry is gone, or the address is lost. */
+  /** H-1822: a change that comes from a closing dialog waits until its history entry is gone (H-2177: and the router done), or it is lost. */
   async afterDialog(change: () => void): Promise<void> {
-    await dialogEntryRemoved();
+    await addressSettled(this.router);
     if (!this.destroyed) change();
   }
 

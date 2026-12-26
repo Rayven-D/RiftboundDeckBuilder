@@ -13,8 +13,9 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
+import { Router } from '@angular/router';
 import { SHEET_HEIGHT } from '../card-sheet/card-sheet';
-import { dialogEntryRemoved } from '../dialog-history';
+import { addressSettled } from '../address-settled';
 import { Icon } from '../icon';
 import { DIALOG_MOTION } from '../motion';
 import { stuckUnderHeader } from '../search/sticky-bar';
@@ -69,6 +70,7 @@ const SEARCH_DEBOUNCE_MS = 150;
 export class DeckToolbar {
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly query = input.required<DeckListQuery>();
@@ -247,8 +249,8 @@ export class DeckToolbar {
     });
     ref.afterClosed().subscribe((q) => {
       if (this.destroyed) return;
-      // H-1822: the filters go in the address, so the sheet's history entry has to be gone first.
-      if (q) void dialogEntryRemoved().then(() => this.destroyed || this.apply(q, false));
+      // H-1822: the filters go in the address, so the sheet's history entry goes first (H-2177: and the router).
+      if (q) void addressSettled(this.router).then(() => this.destroyed || this.apply(q, false));
       afterNextRender(() => this.filtersButton()?.nativeElement.focus(), { injector: this.injector });
     });
   }
