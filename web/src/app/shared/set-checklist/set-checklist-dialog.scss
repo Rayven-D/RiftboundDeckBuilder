@@ -88,6 +88,10 @@
   // 16 px or more: iOS zooms in on a smaller field.
   font-size: var(--font-size-md);
   font-variant-numeric: tabular-nums;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
 }
 
 .miss {
