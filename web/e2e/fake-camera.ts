@@ -515,8 +515,9 @@ export async function removeCameraApi(page: Page): Promise<void> {
  * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
  * with it (10: a `light` card's code locks once both filters read it and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
  * `misread` (H-1607): while `window.__reader.misread` is true, every answer has `from` replaced by `to` (the same card, read wrong).
+ * `missed` (H-1754): in every answer, `missed` is `from` instead, for a test whose reader must not lose the small `a` by itself.
  */
-export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number; misread?: { from: string; to: string } }): Promise<void> {
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number; misread?: { from: string; to: string; missed?: string } }): Promise<void> {
   await page.addInitScript((init) => {
     // H-1561: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
     const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, misread: false, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
@@ -528,11 +529,11 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
         else grade(x);
       }
     };
-    const misread = (v: unknown): void => {
-      if (!v || typeof v !== 'object' || !init.misread) return;
+    const replace = (v: unknown, from: string, to: string): void => {
+      if (!v || typeof v !== 'object') return;
       for (const [k, x] of Object.entries(v)) {
-        if (typeof x === 'string') (v as Record<string, unknown>)[k] = x.split(init.misread.from).join(init.misread.to);
-        else misread(x);
+        if (typeof x === 'string') (v as Record<string, unknown>)[k] = x.split(from).join(to);
+        else replace(x, from, to);
       }
     };
     const Native = window.Worker;
@@ -560,7 +561,8 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
         const answer = (e: MessageEvent) => {
           reader.log.push({ t: performance.now(), w: this.id, e: 'e', text: String((e.data.data as { text?: unknown } | undefined)?.text ?? '').trim() });
           if (init.confidence !== undefined) grade(e.data.data);
-          if (reader.misread) misread(e.data.data);
+          if (init.misread?.missed) replace(e.data.data, init.misread.missed, init.misread.from);
+          if (reader.misread && init.misread) replace(e.data.data, init.misread.from, init.misread.to);
           const data = e.data;
           if (reader.hold === 'all' || (reader.hold === 'names' && this.names)) reader.held.push(() => fn({ data }));
           else fn({ data });
