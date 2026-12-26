@@ -11,6 +11,7 @@ import { MetaChip } from '../meta-chip';
 import { LIMITS } from '../storage/records';
 import { EditorSearch, EditorSearchContext } from './editor-search';
 import { CardPrice } from '../prices/card-price';
+import type { AddBlock } from './guided-deck';
 
 // ---------------------------------------------------------------- phone "Add cards" sheet (Brief H-706 B2 phone)
 
@@ -108,6 +109,12 @@ export interface EditorCardData {
   addable(): readonly DeckZone[];
   setQty(zone: DeckZone, qty: number): void;
   addTo(zone: DeckZone): void;
+  /**
+   * DECK-155 (f), DECK-159 (H-1829), the guided New deck: why one more can't go into `zone` (null = it can). + and Add
+   * then stay focusable, `aria-disabled`, and a press still calls `setQty` / `addTo`, which shows the reason. Absent =
+   * the full editor.
+   */
+  block?(zone: DeckZone): AddBlock | null;
 }
 
 /**
@@ -153,16 +160,47 @@ export interface EditorCardData {
                       <app-icon [name]="z.qty <= 1 ? 'delete' : 'remove'" />
                     </button>
                     <span class="qty">{{ z.qty }}</span>
-                    <button matIconButton type="button" [attr.aria-label]="'Add one to ' + label[z.zone]" [disabled]="z.qty >= max" (click)="data.setQty(z.zone, z.qty + 1)">
-                      <app-icon name="add" />
-                    </button>
+                    @if (data.block) {
+                      @let b = data.block(z.zone);
+                      @if (b) {
+                        <span hidden [id]="'details-reason-' + z.zone">{{ b.text }}</span>
+                      }
+                      <button
+                        type="button"
+                        class="guide-step"
+                        [attr.aria-label]="'Add one to ' + label[z.zone]"
+                        [attr.aria-disabled]="b ? 'true' : null"
+                        [attr.aria-describedby]="b ? 'details-reason-' + z.zone : null"
+                        (click)="data.setQty(z.zone, z.qty + 1)"
+                      >
+                        @if (b) {
+                          {{ b.word }}
+                        } @else {
+                          <app-icon name="add" />
+                        }
+                      </button>
+                    } @else {
+                      <button matIconButton type="button" [attr.aria-label]="'Add one to ' + label[z.zone]" [disabled]="z.qty >= max" (click)="data.setQty(z.zone, z.qty + 1)">
+                        <app-icon name="add" />
+                      </button>
+                    }
                   </span>
                 }
               </div>
             }
             <!-- H-1422 (Copy Review I11): no "Not in this deck yet." line; the Add to buttons say it. -->
             @for (z of data.addable(); track z) {
-              <button type="button" class="button button--outlined add-to" (click)="data.addTo(z)">Add to {{ label[z] }}</button>
+              @let b = data.block?.(z) ?? null;
+              @if (b) {
+                <span hidden [id]="'details-reason-' + z">{{ b.text }}</span>
+              }
+              <button
+                type="button"
+                class="button button--outlined add-to"
+                [attr.aria-disabled]="b ? 'true' : null"
+                [attr.aria-describedby]="b ? 'details-reason-' + z : null"
+                (click)="data.addTo(z)"
+              >Add to {{ label[z] }}</button>
             }
           </section>
           @if (data.card(); as c) {

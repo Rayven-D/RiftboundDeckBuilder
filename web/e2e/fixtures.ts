@@ -13,7 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
@@ -110,6 +110,15 @@ export async function seedStorage(page: Page, seed: Seed): Promise<void> {
     localStorage.clear();
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
   }, seed.entries);
+}
+
+/**
+ * A real mouse press on the middle of a button that is already in view. For checks of the scroll position: Playwright's
+ * own `click()` may scroll the page before it presses (H-1829), which no person's press does.
+ */
+export async function pressInPlace(page: Page, button: Locator): Promise<void> {
+  const b = (await button.boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 }
 
 /**

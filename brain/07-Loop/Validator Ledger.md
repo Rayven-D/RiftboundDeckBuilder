@@ -970,3 +970,7 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1901 | builder | opus, by opus | FAIL | try 1 | traceability | L-003, L-037 |
 | 2026-12-25 | H-1900 | builder | opus, by opus | PASS | try 2 | — | L-001, L-002, L-003, L-027, L-036, L-042 |
 | 2026-12-25 | H-1901 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-037 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 1 | spec-drift, a11y | — |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 2 | a11y, traceability, docs, spec-drift | L-001, L-003, L-011, L-037 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 3 | docs | L-001, L-003, L-011, L-014, L-035 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | PASS | try 4 | — | L-001, L-002, L-003, L-014, L-037 |

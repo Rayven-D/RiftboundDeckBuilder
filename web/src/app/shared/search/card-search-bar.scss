@@ -521,3 +521,85 @@
     border: 2px solid CanvasText;
   }
 }
+
+// ---- the guided New deck's tools row (SEARCH-074 (f) to (h)): in the page, not a bar
+:host(.tools) {
+  position: static;
+  margin: 0 0 var(--space-2);
+
+  .toolbar {
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .search {
+    max-width: 18rem;
+
+    input {
+      height: 44px;
+    }
+
+    .clear {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  .toolbar--phone .search {
+    max-width: none;
+  }
+}
+
+.row--tools {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+
+  .search {
+    flex: 1 1 10rem;
+  }
+
+  .search-button {
+    border-color: transparent;
+    background: none;
+  }
+
+  .filters-button {
+    gap: var(--space-1);
+
+    .words {
+      display: none;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .filters-button {
+      border-color: transparent;
+      background: none;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .filters-button {
+      width: auto;
+      padding: 0 var(--space-3);
+
+      .words {
+        display: inline;
+      }
+    }
+  }
+}
+
+.count-line--quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

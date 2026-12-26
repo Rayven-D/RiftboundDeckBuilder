@@ -14,6 +14,7 @@ import {
   TrackedSharingStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
+import { clearKeptDrafts } from '../../shared/deck-editor/kept-draft';
 import { clearScanLists, sessionStore } from '../../shared/scan/scan-list';
 import { KeyValueBackend } from './kv-backend';
 import {
@@ -161,6 +162,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       // and camera choices (`device-scan-chime`, `device-scan-camera`) are device settings outside `rift.` and stay, like the theme (SYNC-141 (d)).
       clearAll: async () => {
         clearScanLists(sessionStore());
+        clearKeptDrafts(sessionStore()); // DECK-166 (H-1829)
         await clearLocalData(backend);
       },
     },
