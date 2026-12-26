@@ -4,7 +4,7 @@ id: SPEC-004
 version: 0.9.3
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-006]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-006 0.45.1"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-006 0.45.2"
 research: ["[[Tournament Results]]", "[[Ban List]]", "[[Formats]]", "[[Riot Developer Rules]]", "[[Collection Import Formats]]", "[[Deck Construction Rules]]"]
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0001 Tech Stack]]", "[[ADR-0004 Hosting (Deferred)]]"]
 as_of: 2026-11-24

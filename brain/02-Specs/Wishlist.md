@@ -4,7 +4,7 @@ id: SPEC-016
 version: 0.3.7
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-013, SPEC-014, SPEC-015, SPEC-019, SPEC-021]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-003 0.47, SPEC-005 0.55.2, SPEC-007 0.60.3, SPEC-010 0.50.2, SPEC-013 0.5.0, SPEC-014 0.12.2, SPEC-015 0.16, SPEC-019 0.1.32, SPEC-021 0.4.4"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-003 0.47, SPEC-005 0.55.2, SPEC-007 0.60.3, SPEC-010 0.50.3, SPEC-013 0.5.0, SPEC-014 0.12.2, SPEC-015 0.16, SPEC-019 0.1.32, SPEC-021 0.4.4"
 research: ["[[Firestore Data Shape]]", "[[Card Data & Images]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0003 Tournament Results Only]]", "[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]"]
 ui: ["[[Direction H-708 Wishlist]]", "[[Brief H-698 Card Dialog Mobile]]", "[[Note H-977 Wishlist Overlay]]"]
