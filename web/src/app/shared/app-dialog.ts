@@ -11,6 +11,7 @@ import {
 } from './card-sheet/card-sheet';
 import { hasDialogBack, trackDialogBack } from './dialog-history';
 import { cssMs } from './motion';
+import { armSecondPress, dialogClosing, watchPresses } from './second-press';
 
 /** The phone sheet look for a plain dialog (styles.scss); the backdrop fades like the card sheet's. */
 export const DIALOG_SHEET_PANEL = 'dialog-sheet-panel';
@@ -46,12 +47,18 @@ const isPhone = () => globalThis.matchMedia?.(PHONE).matches ?? false;
  *   and so is a dialog opened while a navigation runs (the editor's leave warning: it belongs to that navigation).
  * - **Phones:** a plain dialog is a bottom sheet like the card dialog: it slides up, its title row (and a handle) can
  *   be dragged down to close it, and a drag down from its content at the top does the same (`DialogSheet`).
+ * - **A double press is one press** (H-2126 to H-2131): its second half does nothing when the first opened or closed a dialog.
  *
  * Provided in place of `MatDialog` (app.config.ts), so every `inject(MatDialog)` gets it and no call site changes.
  */
 @Injectable()
 export class AppDialog extends MatDialog {
   private readonly router = inject(Router);
+
+  constructor() {
+    super();
+    watchPresses();
+  }
 
   override open<T, D = unknown, R = unknown>(
     component: Type<T> | TemplateRef<T>,
@@ -76,7 +83,9 @@ export class AppDialog extends MatDialog {
         SHEET_BACKDROP,
       ];
     }
+    armSecondPress();
     const ref = super.open<T, D, R>(component, cfg);
+    ref.beforeClosed().subscribe(dialogClosing);
     // The dialog took Back itself in its constructor (closeOnBack, CardSheet).
     if (!back || hasDialogBack(ref as MatDialogRef<unknown, unknown>)) return ref;
     const pane = paneOf(ref);
@@ -184,6 +193,7 @@ export class DialogSheet {
   }
 
   private slideOut(done: () => void, fast = false): void {
+    dialogClosing();
     const style = getComputedStyle(this.pane);
     const dur = style.getPropertyValue(fast ? '--dur-fast' : '--dur-med').trim();
     const time = cssMs(dur);

@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { REFUSED, watchErrors } from './console-errors';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DECK = new RegExp(`/decks/${OPEN_DECK_ID}$`);
@@ -23,6 +23,7 @@ const move = (page: Page, by: number) => page.evaluate((n) => history.go(n), by)
 /** Also waits out the way back to the editor, which the browser does a moment after the answer. */
 async function keepEditing(page: Page, at: RegExp): Promise<void> {
   await expect(question(page)).toContainText('Discard changes?');
+  await pressPauseOver(page);
   await question(page).getByRole('button', { name: 'Keep editing' }).click();
   await expect(question(page)).toHaveCount(0);
   await page.waitForTimeout(300);

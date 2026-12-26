@@ -36,7 +36,7 @@ export const LIST = {
   was: {},
   promo: [W, JA],
 };
-const PRICES = {
+export const PRICES = {
   schemaVersion: 1,
   enabled: true,
   source: 'tcgcsv',

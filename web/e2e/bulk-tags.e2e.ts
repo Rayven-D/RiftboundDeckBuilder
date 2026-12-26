@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredTags, Tag } from '../src/app/shared/storage/records';
-import { blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { blockFirebase, buildSeed, pressPauseOver, seedStorage } from './fixtures';
 
 const SHOTS = process.env['H1144_SHOTS'];
 
@@ -194,11 +194,14 @@ test('COLL-027 AC 85, AC 86, AC 87 (H-1144) 1440: Remove lists in key order; the
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText(/\d+ cop(y|ies) of 1 card will no longer count in your decks\./);
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await pressPauseOver(page);
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
   await expect(dialog).toBeVisible();
   expect((await storedTags(page)).assignments[a]).not.toContain('t_sell00');
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add to 2 cards' }).click();
+  await pressPauseOver(page);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Add tag' }).click();
   await expect(page.locator('mat-snack-bar-container', { hasText: 'Tag “Sell” added to 1 card. 1 already has 20 tags.' })).toBeVisible();
   const stored = await storedTags(page);

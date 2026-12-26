@@ -6,7 +6,7 @@
  * unless a test says otherwise. The same rules as pure tests: `src/app/shared/scan/scan-strip.spec.ts`.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
+import { blockFirebase, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 import {
   attachScanLog,
   camState,
@@ -200,6 +200,7 @@ async function takenOff(page: Page, asked?: () => Promise<void>): Promise<void> 
     await expect(sheet(page)).toBeVisible();
     await asked();
   }
+  await pressPauseOver(page);
   await sheet(page).getByRole('button', { name: 'None of these' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(pill(page)).toHaveText(REMOVED);
@@ -805,6 +806,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     const cam = await camState(page);
     const t = await pageNow(page);
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030/298', exact: true }).click();
     await expect(sheet(page)).toHaveCount(0);
     expect(await list(page)).toBe(`${BASE_ROW} x1, ${JINX_ROW} x1, ${VIKTOR_ROW} x1`);
@@ -819,10 +821,12 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     expect(swapped.notes).toEqual(cam.notes);
     // The first option: nothing.
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).locator('.opt-best').click();
     await expect(sheet(page)).toHaveCount(0);
     expect((await camState(page)).vibrate).toEqual(swapped.vibrate);
     // AC 92: then Escape, then the button pause and resume: 15 s, nothing is added, only SCAN-150's checks.
+    await pressPauseOver(page);
     await notRight(page).click();
     await page.keyboard.press('Escape');
     await expect(sheet(page)).toHaveCount(0);
@@ -847,6 +851,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     await openScan(page, { size: DESKTOP, kept: [{ p: BASE_ROW, n: 3 }] });
     await held(page, JINX, `${JINX_ROW} x1`);
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030/298', exact: true }).click();
     await expect.poll(() => list(page)).toBe(`${BASE_ROW} x4`);
     await expect(badge(page)).toHaveText('×4');
@@ -904,6 +909,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
       const cam = await camState(page);
       const t = await pageNow(page);
       await notRight(page).click();
+      await pressPauseOver(page);
       await sheet(page).getByRole('button', { name: 'None of these' }).click();
       await expect(sheet(page)).toHaveCount(0);
       await expect(notice(page)).toBeVisible();
@@ -956,6 +962,7 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 8000 }); // SCAN-167 (d): at 99, no 2 s
     const none = async () => {
       await notRight(page).click();
+      await pressPauseOver(page);
       await sheet(page).getByRole('button', { name: 'None of these' }).click();
       await expect(sheet(page)).toHaveCount(0);
     };
@@ -1021,7 +1028,9 @@ test.describe('SPEC-020 0.4.0 "Not right?" (SCAN-118 to SCAN-121, SCAN-124)', ()
     await expect(sheet(page)).toHaveCount(0);
     await expect(notRight(page)).toHaveAccessibleName('Not right? Viktor, Herald of the Arcane, OGN-265/298');
     // And after a swap.
+    await pressPauseOver(page);
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).locator('.grid .opt').first().click();
     await expect(sheet(page)).toHaveCount(0);
     await expect(notRight(page)).toBeVisible();
@@ -1442,10 +1451,13 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     await still('rows');
     // "Not right?": a swap, then None of these.
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030a/298 Alt Art', exact: true }).click();
     await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030a/298 Alt Art');
     await still('a swap');
+    await pressPauseOver(page);
     await notRight(page).click();
+    await pressPauseOver(page);
     await sheet(page).getByRole('button', { name: 'None of these' }).click();
     await expect(strip(page).locator('.strip-code')).toHaveText(VIKTOR_ROW);
     await still('None of these');
@@ -1484,6 +1496,7 @@ test.describe('SPEC-020 0.4.0 the pause button (SCAN-125 to SCAN-127)', () => {
     expect((await said(page, 'pill', t)).filter((v) => v.startsWith('Next card in'))).toEqual([]);
     expect(await page.evaluate(() => Object.entries({ ...localStorage, ...sessionStorage }).filter(([k, v]) => /paus/i.test(k) || /"paus/i.test(String(v))).map(([k]) => k))).toEqual([]);
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(screen(page)).toHaveCount(0);
     await show(page, null);

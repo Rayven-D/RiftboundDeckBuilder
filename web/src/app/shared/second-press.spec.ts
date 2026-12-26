@@ -1,78 +1,92 @@
-/** H-2122, H-2123: the second press of a double press does nothing; every other press goes through. */
+/** H-2122 to H-2132: the second press of a double press does nothing; every other press goes through. */
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { OnePress, SECOND_PRESS_MS, SECOND_PRESS_PX, ignoreSecondPress } from './second-press';
+import { OnePress, SECOND_PRESS_MS, SECOND_PRESS_PX, armSecondPress, dialogClosing, sinceDialogClosing, watchPresses } from './second-press';
 
-const T = 5000;
+/** Far past any press of another test: the rule lives as long as the page, and spec files share one. */
+let base = 1e7;
 /** A click as a browser sends it: `detail` 1 for a pointer, 0 for Enter, Space and screen readers. */
 function click(ms: number, x = 100, y = 100, detail = 1, type = 'click'): MouseEvent {
   const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail });
-  Object.defineProperty(e, 'timeStamp', { value: T + ms });
+  Object.defineProperty(e, 'timeStamp', { value: base + ms });
   return e;
 }
 
-describe('ignoreSecondPress', () => {
-  let next: HTMLButtonElement;
+describe('the second press of a double press', () => {
+  let button: HTMLButtonElement;
   const pressed = vi.fn();
   beforeEach(() => {
-    vi.useFakeTimers();
+    base += 1e5;
+    watchPresses();
     pressed.mockClear();
-    next = document.createElement('button');
-    next.addEventListener('click', pressed);
-    next.addEventListener('mousedown', pressed);
-    document.body.appendChild(next);
+    button = document.createElement('button');
+    button.addEventListener('click', pressed);
+    button.addEventListener('mousedown', pressed);
+    document.body.appendChild(button);
   });
   afterEach(() => {
-    vi.advanceTimersByTime(2000); // the listeners are gone for the next test
-    vi.useRealTimers();
+    // Leave a reference that no press of another test can be near.
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: -1e6, clientY: -1e6 }));
+    armSecondPress();
     vi.restoreAllMocks();
-    next.remove();
+    button.remove();
   });
-  /** Whether a press on the button now standing there arrives. */
+  /** Whether a press on the button standing there arrives. */
   const arrives = (e: MouseEvent) => {
     pressed.mockClear();
-    next.dispatchEvent(e);
+    button.dispatchEvent(e);
     return pressed.mock.calls.length === 1;
   };
 
-  it('H-2122: a second and a third press in the same place within 400 ms do nothing; the one after that works', () => {
-    ignoreSecondPress(click(0));
+  it('H-2126: after a press that opened something, a press in the same place within 400 ms does nothing, its mousedown neither; the one after that works', () => {
+    expect(arrives(click(0))).toBe(true);
+    armSecondPress();
     const second = click(130);
+    expect(arrives(click(125, 100, 100, 1, 'mousedown'))).toBe(false);
     expect([arrives(second), second.defaultPrevented]).toEqual([false, true]);
-    expect(arrives(click(130, 100, 100, 1, 'mousedown'))).toBe(false);
     expect(arrives(click(SECOND_PRESS_MS))).toBe(false);
     expect(arrives(click(SECOND_PRESS_MS + 1))).toBe(true);
   });
 
+  it('H-2126: a press taken off never starts the 400 ms again, not even when something opens or closes after it', () => {
+    arrives(click(0));
+    armSecondPress();
+    expect(arrives(click(300))).toBe(false);
+    armSecondPress();
+    expect(arrives(click(SECOND_PRESS_MS + 1))).toBe(true);
+  });
+
+  it('H-2128: a close that begins counts from the last press too, and is remembered for the notices', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(base + 20);
+    arrives(click(0));
+    dialogClosing();
+    expect(arrives(click(250))).toBe(false);
+    expect([sinceDialogClosing(base + 320), sinceDialogClosing(base)]).toEqual([300, -20]);
+  });
+
   it('H-2122: a press farther away works at once', () => {
-    ignoreSecondPress(click(0));
+    arrives(click(0));
+    armSecondPress();
     expect(arrives(click(130, 100 + SECOND_PRESS_PX, 100))).toBe(false);
     expect(arrives(click(130, 100 + SECOND_PRESS_PX + 1, 100))).toBe(true);
     expect(arrives(click(130, 100, 100 - SECOND_PRESS_PX - 1))).toBe(true);
   });
 
-  it('H-2122: Enter, Space and screen readers (detail 0) work at once, as the first press and as the second', () => {
-    ignoreSecondPress(click(0));
+  it('H-2122: Enter, Space and screen readers (detail 0) work at once, as the second press and as the first', () => {
+    arrives(click(0));
+    armSecondPress();
     expect(arrives(click(10, 100, 100, 0))).toBe(true);
-    vi.advanceTimersByTime(2000);
-    ignoreSecondPress(click(0, 100, 100, 0));
+    base += 1000;
+    arrives(click(0, 100, 100, 0));
+    armSecondPress();
     expect(arrives(click(10))).toBe(true);
   });
 
-  it('H-2122: the listeners go by themselves, and a new press replaces the ones of the press before', () => {
-    const added = vi.spyOn(window, 'addEventListener');
-    const removed = vi.spyOn(window, 'removeEventListener');
-    const count = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([type]) => type === 'click' || type === 'mousedown').length;
-    ignoreSecondPress(click(0));
-    ignoreSecondPress(click(600));
-    expect([count(added), count(removed)]).toEqual([4, 2]);
-    expect(arrives(click(700))).toBe(false);
-    vi.advanceTimersByTime(1000);
-    expect([count(added), count(removed)]).toEqual([4, 4]);
-    expect(arrives(click(700))).toBe(true);
+  it('H-2126: presses that open or close nothing all count, however quick', () => {
+    for (let i = 0; i < 4; i++) expect(arrives(click(i * 60))).toBe(true);
   });
 
-  it('H-2122: appOnePress: the button gets its first press, what comes in its place not the second', () => {
+  it('H-2132: appOnePress: the button gets its first press, what comes in its place not the second', () => {
     @Component({ imports: [OnePress], template: `<button type="button" appOnePress (click)="add()">Add</button>` })
     class Host {
       add = vi.fn();

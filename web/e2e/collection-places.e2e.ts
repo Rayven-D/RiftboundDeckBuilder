@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { watchErrors } from './console-errors';
-import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -66,6 +66,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(move.getByRole('heading', { name: /^Move / })).toBeVisible();
   await expect(move.getByRole('radio', { name: /Card Inbox/ })).toHaveAttribute('aria-disabled', 'true');
   await move.getByRole('radio', { name: /Main binder/ }).check();
+  await pressPauseOver(page);
   await move.getByRole('button', { name: 'Move 1 copy' }).click();
   await expect(snack(page)).toContainText(/Moved 1 .+ to Main binder\./);
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
@@ -90,6 +91,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await page.getByRole('menuitem', { name: 'Delete folder' }).click();
   const confirm = page.getByRole('alertdialog'); // the shared confirm dialog (RJ 2026-12-01)
   await expect(confirm).toContainText('Delete Main binder?');
+  await pressPauseOver(page);
   await confirm.getByRole('button', { name: 'Delete folder' }).click();
   await expect(page).toHaveURL(/in=none/);
   await expect(snack(page)).toContainText('Folder deleted.');

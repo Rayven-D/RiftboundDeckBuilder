@@ -36,7 +36,6 @@ import { openConfirmDialog } from '../dialog/confirm-dialog';
 import { dialogConfig } from '../dialog/dialog-sizes';
 import { Icon } from '../icon';
 import { ADD_LIST_MAX, ADD_LIST_TEXT, listTotals } from '../import/add-list';
-import { OnePress } from '../second-press';
 import { hasNonFoilVersion, hasPromoVersion } from '../collection/foil-option';
 import type { ScannedRow } from '../import/import-dialog';
 import { buildScanCatalog, type ScanCatalog, type ScanPrinting } from './scan-catalog';
@@ -215,7 +214,7 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, PriceAttribution, ScanStripCard, OnePress],
+  imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, PriceAttribution, ScanStripCard],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss', './scan-foil-tab.scss', './scan-extra.scss'],
   host: {

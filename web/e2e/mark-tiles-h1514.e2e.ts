@@ -11,7 +11,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { SEEN_RELEASE, COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, COLLECTION_KEY, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
 const P = 'OGN-007/298';
@@ -131,6 +131,7 @@ for (const [label, size] of [['1440', { width: 1440, height: 900 }], ['390', { w
     await expect(card).toContainText('In this folder: 1 copy');
     await card.getByRole('button', { name: 'Delete from collection…' }).click();
     const del = page.locator('mat-dialog-container').last();
+    await pressPauseOver(page);
     await del.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(snack(page)).toContainText('Deleted 1 copy of Fury Rune.');
     expect((await stored(page, COLLECTION_KEY)).cards[FURY]).toEqual({ quantity: 2, byPrinting: { [P]: 2 } });

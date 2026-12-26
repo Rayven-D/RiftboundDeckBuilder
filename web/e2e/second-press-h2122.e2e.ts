@@ -12,6 +12,7 @@ import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection, UserDeck } from '../src/app/shared/storage/records';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
+import { middleOf, pressBoth, under } from './double-press';
 import { installFakeCamera } from './fake-camera';
 import { SEEN_RELEASE, blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
@@ -92,47 +93,6 @@ async function openSearch(page: Page, size: { width: number; height: number }, q
   await result.hover();
   await result.locator('.half--add').click();
   await expect(search(page).locator('.commit')).toHaveText('Add 1 copy');
-}
-
-interface Spot {
-  x: number;
-  y: number;
-}
-async function middleOf(l: Locator): Promise<Spot> {
-  const b = (await l.boundingBox())!;
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-}
-/** What a press at the spot would reach now. */
-const under = (page: Page, at: Spot) =>
-  page.evaluate(({ x, y }) => {
-    const e = document.elementFromPoint(x, y);
-    if (e?.closest('.tab-bar')) return 'the tab bar';
-    if (e?.closest('.cdk-overlay-backdrop')) return 'the backdrop';
-    return e?.closest('button')?.textContent?.trim() ?? e?.tagName ?? '';
-  }, at);
-
-/**
- * Presses the places one after another, `gap` ms apart, as a hand does: nothing waits for the page in between, so a slow page
- * gets the presses at the same times.
- */
-async function pressBoth(page: Page, first: Spot, second: Spot = first, gap = 130, touch = false): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const press = ({ x, y }: Spot, clickCount: number) =>
-    touch
-      ? [
-          cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }),
-          cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
-        ]
-      : [
-          cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }),
-          cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount }),
-          cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount }),
-        ];
-  const sent = press(first, 1);
-  await new Promise((r) => setTimeout(r, gap));
-  sent.push(...press(second, second === first ? 2 : 1));
-  await Promise.all(sent);
-  await cdp.detach();
 }
 
 for (const size of [DESKTOP, PHONE]) {

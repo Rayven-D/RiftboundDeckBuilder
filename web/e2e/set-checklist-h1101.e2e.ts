@@ -12,7 +12,7 @@ import { catalogFromSnapshot, type CardSnapshotFile } from '../src/app/core/card
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { buildChecklist, findNumber, type ChecklistSet, type ChecklistTile } from '../src/app/shared/set-checklist/set-checklist';
 import type { StoredCollection, StoredViewState } from '../src/app/shared/storage/records';
-import { blockFirebase, dismissNotice, noticeSettled, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -206,6 +206,7 @@ for (const size of [DESKTOP, PHONE]) {
         await close();
         await expect(question).toContainText('Discard your list?');
         await expect(question).toContainText("1 copy of 1 card won't be added.");
+        await pressPauseOver(page);
         await question.getByRole('button', { name: 'Keep adding' }).click();
         await expect(question).toHaveCount(0);
         await expect(tag(tile(page, origins.tiles[0]))).toHaveText('×1');
@@ -216,6 +217,7 @@ for (const size of [DESKTOP, PHONE]) {
         for (const part of ['.sheet-body', '.bar', '.foot-row']) expect(await sideways(dlg(page).locator(part)), part).toBeLessThanOrEqual(0);
       }
       await page.keyboard.press('Escape');
+      await pressPauseOver(page);
       await question.getByRole('button', { name: 'Discard', exact: true }).click();
       await expect(dlg(page)).toHaveCount(0);
       expect(await stored(page)).toEqual(before);

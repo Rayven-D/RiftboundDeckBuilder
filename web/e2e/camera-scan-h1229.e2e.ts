@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { STATIC_PAGE, blockFirebase, noticeSettled, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { SCAN_TEXT } from '../src/app/shared/scan/scan-text';
 import { buildRealSeed } from './real-cards';
 import { camState, holdExtraCopy, installFakeCamera, installHeldReader, NEVER, readerState, releaseReader, removeCameraApi, SAME_CARD, setExtraCopy, showCard, type FakeCamState } from './fake-camera';
@@ -467,6 +467,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await confirm.getByRole('button', { name: 'Keep adding' }).click();
     await expect(screen(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(screen(page)).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
@@ -580,6 +581,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     // The card is taken away first, or it can lock before `ready` sees the idle status.
     await showCard(page, null);
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await openScan(page);
     await expect(screen(page).getByRole('button', { name: 'Chime' })).toHaveAttribute('aria-pressed', 'false');
@@ -1646,6 +1648,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect(await ids(page)).toEqual(['default', 'c0']);
     await page.evaluate(() => sessionStorage.clear());
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     const discard = page.getByRole('button', { name: 'Discard' });
     if (await discard.isVisible({ timeout: 1000 }).catch(() => false)) await discard.click();
     await expect(screen(page)).toHaveCount(0);
@@ -1873,6 +1876,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
   const removed = async (page: Page, size = PHONE) => {
     await scanned(page, size);
     await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
     await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
     await expect(pill(page)).toHaveText(SCAN_TEXT.removedPill);
     await expect(anyway(page)).toBeVisible();
@@ -1936,6 +1940,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 40_000 });
     await expect(anyway(page)).toHaveCount(0);
     await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
     await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
     await expect(anyway(page)).toBeVisible();
     expect(await rows(page)).toEqual(one(98));

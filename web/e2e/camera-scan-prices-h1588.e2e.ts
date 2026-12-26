@@ -5,7 +5,7 @@
  * `camera-scan-prices-h1541.e2e.ts` (AC 141). Prices are invented.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
@@ -139,6 +139,7 @@ test('SCAN-108 (a) / SPEC-020 AC 140 (b) (1440): the strip\'s chip follows "Not 
   await lock(page, JINX, 'OGN-030a/298');
   await expect(link(page)).toHaveText('$5.57');
   await screen(page).locator('.not-right').click();
+  await pressPauseOver(page);
   await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030/298', exact: true }).click();
   await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030/298');
   await expect(link(page)).toHaveText('$0.40');

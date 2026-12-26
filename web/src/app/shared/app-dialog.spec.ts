@@ -8,6 +8,7 @@ import { AppDialog, DIALOG_SHEET_PANEL, TALL_SHEET_PANEL } from './app-dialog';
 import { CARD_DIALOG_PANEL, PHONE } from './card-sheet/card-sheet';
 import { resetDialogHistory } from './dialog-history';
 import { ImportDialog } from './import/import-dialog';
+import { armSecondPress } from './second-press';
 
 /**
  * RJ 2026-12-01: every dialog closes on Back (and Escape), on every screen size; on phones a plain dialog is the card
@@ -79,6 +80,9 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     dialog = TestBed.inject(MatDialog);
   });
   afterEach(async () => {
+    // A close remembers the last press: leave one that no press of another spec file can be near.
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: -1e6, clientY: -1e6 }));
+    armSecondPress();
     dialog.closeAll();
     await historyQuiet();
     resetDialogHistory();
@@ -169,6 +173,56 @@ describe('AppDialog (RJ 2026-12-01)', () => {
     expect(closed).toHaveBeenCalledTimes(required ? 0 : 1);
     if (required) expect(p.style.transform).toBe('');
   });
+  }
+
+  /** A press on `target` as a pointer makes it, `ms` after the first; whether it got to `target`. */
+  function press(target: HTMLElement, from: number, ms: number): boolean {
+    const arrived = vi.fn();
+    target.addEventListener('click', arrived, { once: true });
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 50, clientY: 50 });
+    Object.defineProperty(e, 'timeStamp', { value: from + ms });
+    target.dispatchEvent(e);
+    target.removeEventListener('click', arrived);
+    return arrived.mock.calls.length === 1;
+  }
+
+  for (const phone of [false, true]) {
+    const size = phone ? 'phone' : 'desktop';
+    it(`H-2126, H-2127, H-2131: the press that opens a dialog can't also press what stands in it (${size})`, () => {
+      useWidth(phone);
+      const opener = document.body.appendChild(document.createElement('button'));
+      opener.addEventListener('click', () => dialog.open(Plain));
+      const t = phone ? 3e7 : 2e7;
+      expect(press(opener, t, 0)).toBe(true);
+      TestBed.tick();
+      const inside = document.querySelector<HTMLButtonElement>('mat-dialog-container button')!;
+      expect(press(inside, t, 130)).toBe(false);
+      expect(dialog.openDialogs.length).toBe(1);
+      expect(press(inside, t, 500)).toBe(true);
+      opener.remove();
+    });
+
+    it(`H-2128: the press that closes a dialog can't also press what lies under it, from the moment the close begins (${size})`, async () => {
+      useWidth(phone);
+      const under = document.body.appendChild(document.createElement('button'));
+      const ref = dialog.open(Plain);
+      TestBed.tick();
+      const closed = new Promise((r) => ref.afterClosed().subscribe(r));
+      // The sheet slides for 100 ms before Material closes it; jsdom has no styles, so no such time.
+      const real = globalThis.getComputedStyle;
+      const sheet = pane();
+      vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((el, pseudo) =>
+        el === sheet ? ({ getPropertyValue: (name: string) => (name === '--dur-med' ? '100ms' : '') } as CSSStyleDeclaration) : real(el, pseudo),
+      );
+      const t = phone ? 5e7 : 4e7;
+      expect(press(document.querySelector<HTMLButtonElement>('mat-dialog-container button')!, t, 0)).toBe(true);
+      vi.restoreAllMocks();
+      if (phone) expect(dialog.openDialogs.length).toBe(1); // still sliding
+      expect(press(under, t, 130)).toBe(false);
+      expect(press(under, t, 500)).toBe(true);
+      await closed;
+      under.remove();
+    });
   }
 
   it('phones: a plain dialog opens as the bottom sheet with a handle', () => {

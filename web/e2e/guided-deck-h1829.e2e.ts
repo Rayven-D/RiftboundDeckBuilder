@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { REFUSED, watchErrors } from './console-errors';
-import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
+import { blockFirebase, dismissNotice, pressInPlace, pressPauseOver, seedStorage } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { expectFollows, placeOf, touchHold } from './notice-swipe';
 
@@ -274,6 +274,7 @@ test('DECK-165 (c) AC 81: a Legend chosen in Card details leaves no extra step: 
   await showAll(page);
   await corner(page, LEGEND).click();
   const dialog = page.locator('mat-dialog-container');
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add to Legend' }).click();
   await dialog.getByRole('button', { name: 'Close' }).first().click();
   await expect(dialog).toHaveCount(0);
@@ -526,6 +527,7 @@ for (const size of SIZES)
           }
           await expect(question).toBeVisible();
           await still(page);
+          await pressPauseOver(page);
           if (back === 'Escape') await page.keyboard.press('Escape');
           else if (back === 'Back') await page.goBack();
           else if (way === 'mouse') await question.getByRole('button', { name: back }).click();
@@ -540,6 +542,7 @@ for (const size of SIZES)
         }
     // Taken up, it goes to the first step's heading as before.
     await deckOption(page, 'Start over');
+    await pressPauseOver(page);
     await question.getByRole('button', { name: 'Discard changes' }).click();
     await expect(heading(page)).toContainText('Choose a Legend');
     await expect(heading(page)).toBeFocused();
@@ -800,6 +803,7 @@ for (const width of [320, 390])
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(PLACE);
     for (const close of ['button', 'Escape', 'Back', 'outside']) {
       expect(await page.evaluate(() => scrollY), `${close}: before the press`).toBe(PLACE);
+      await pressPauseOver(page);
       await pressInPlace(page, page.locator('.open-deck'));
       const sheet = page.getByRole('dialog');
       await expect(sheet.locator('.zone')).toHaveCount(6);

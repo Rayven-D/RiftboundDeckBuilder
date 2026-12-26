@@ -19,6 +19,7 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
+import { pressPauseOver } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -200,6 +201,7 @@ async function proposeTrade(page: Page, myUid: string, friend: string): Promise<
   await pick(page, 'Add your cards', GIVE);
   await pick(page, `Add ${friend}'s cards`, GET);
   await page.getByRole('button', { name: 'Review trade' }).click();
+  await pressPauseOver(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(notice(page)).toContainText(`Trade sent to ${friend}.`);
   let id = '';
@@ -726,6 +728,7 @@ test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A can
   await expect(b.getByRole('heading', { level: 1 })).toHaveText(`Trade from ${A.name}`);
   await b.locator('.bar-actions .decline').click();
   await expect(confirmDialog(b)).toContainText(`Decline ${A.name}'s trade?`);
+  await pressPauseOver(b);
   await confirmDialog(b).getByRole('button', { name: 'Decline trade' }).click();
   await expect(notice(b)).toContainText('Trade declined.');
   await expect(notice(a)).toContainText(`${B.name} declined your trade.`);
@@ -742,6 +745,7 @@ test('3. TRADE-031 / 033 / 035 / 111 / 113: a trade B declines and a trade A can
   await row.getByRole('button', { name: `Cancel trade with ${B.name}` }).click();
   await expect(confirmDialog(a)).toContainText('Cancel this trade?');
   await expect(confirmDialog(a)).toContainText(`${B.name} won't be able to accept it.`);
+  await pressPauseOver(a);
   await confirmDialog(a).getByRole('button', { name: 'Cancel trade' }).click();
   await expect(notice(a)).toContainText('Trade cancelled.');
   await expect(notice(b)).toContainText(`${A.name} cancelled the trade.`);
@@ -806,6 +810,7 @@ test('3b. FRND-006 / AC 49 (H-1888): at 390 x 844 with touch no button or link o
   // Leave no open trade behind for the next flow.
   await openTrades(b);
   await b.locator('[data-list="trades-friends"]').getByRole('button', { name: `Cancel trade with ${A.name}` }).click();
+  await pressPauseOver(b);
   await confirmDialog(b).getByRole('button', { name: 'Cancel trade' }).click();
   await expect.poll(async () => (await tradeStatus(id, uidB))?.status).toBe('cancelled');
   await ctx.close();
@@ -824,6 +829,7 @@ test('4. FRND-022 / 023 / 067 (b) / 092, TRADE-130: A removes B with a trade ope
   await expect(confirmDialog(a)).toContainText(`Remove ${B.name}?`);
   await expect(confirmDialog(a)).toContainText("You'll stop seeing each other's collections, decks and wishlists.");
   await expect(confirmDialog(a)).toContainText(`Your open trades with ${B.name} will be cancelled.`);
+  await pressPauseOver(a);
   await confirmDialog(a).getByRole('button', { name: 'Remove' }).click();
   await expect(notice(a)).toContainText(`${B.name} was removed from your friends.`);
 
@@ -871,6 +877,7 @@ test('4b. FRND-023 / 067 (b) (H-939): B removes A while A has B\'s page open; A\
   // B removes A (the other side); A's page stays open.
   await b.getByRole('button', { name: `More for ${A.name}` }).click();
   await b.getByRole('menuitem', { name: 'Remove friend' }).click();
+  await pressPauseOver(b);
   await confirmDialog(b).getByRole('button', { name: 'Remove' }).click();
   await expect(notice(b)).toContainText(`${A.name} was removed from your friends.`);
   await expect.poll(() => exists(`users/${uidA}/friends/${uidB}`)).toBe(false);
@@ -908,8 +915,10 @@ test('5. FRND-090 / 091, TRADE-131, SYNC-096: B deletes the account with a trade
   await b2.locator('.account-trigger').first().click();
   await b2.getByRole('menuitem', { name: 'Account Information' }).click();
   await b2.getByRole('dialog').getByRole('button', { name: 'Delete account and data' }).click();
+  await pressPauseOver(b2);
   const del = b2.locator('app-delete-account-dialog');
   await del.getByLabel('Type delete to confirm').fill('delete');
+  await pressPauseOver(b2);
   await del.getByRole('button', { name: 'Delete account' }).click();
   await expect(notice(b2)).toContainText('Your account and its data were deleted.', { timeout: 90_000 });
 

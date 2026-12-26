@@ -214,10 +214,10 @@ interface Spot {
           <div class="actions">
             <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">{{ fillWords.back }}</button>
             <span class="grow"></span>
-            <button matButton="outlined" type="button" class="fill-skip" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('skip')">
+            <button matButton="outlined" type="button" class="fill-skip" [disabled]="busy()" disabledInteractive (click)="answerFill('skip')">
               {{ busy() && fillPressed() === 'skip' ? listWords.saving : fillWords.skip.add }}
             </button>
-            <button matButton="filled" type="button" class="fill-accept" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('fill')">
+            <button matButton="filled" type="button" class="fill-accept" [disabled]="busy()" disabledInteractive (click)="answerFill('fill')">
               {{ busy() && fillPressed() === 'fill' ? listWords.saving : fillWords.fill.add }}
             </button>
           </div>

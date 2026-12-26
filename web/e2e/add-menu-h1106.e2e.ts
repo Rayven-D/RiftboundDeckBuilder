@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
+import { blockFirebase, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -120,6 +120,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await open(page);
     const before = await stored(page);
     await fab(page).click();
+    await pressPauseOver(page);
     await twin(page).click();
     await expect(menu(page)).toHaveCount(0);
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
@@ -127,6 +128,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(fab(page)).toHaveAttribute('aria-expanded', 'false');
 
     // The scrim over a tile: the menu closes and the tile's card dialog does not open.
+    await pressPauseOver(page);
     await fab(page).click();
     await expect(menu(page)).toBeVisible();
     const first = page.locator('app-collection-tile').first();
@@ -139,11 +141,13 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.waitForTimeout(300);
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 
+    await pressPauseOver(page);
     await fab(page).click();
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
     // Reopening shows the same pills in the same order.
+    await pressPauseOver(page);
     await fab(page).click();
     await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
     await page.keyboard.press('Escape');
@@ -270,6 +274,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(dialog.getByText('3 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     // Sweep finding 14: a typed list asks "Discard your list?" first.
+    await pressPauseOver(page);
     await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
@@ -291,6 +296,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await dialog.getByRole('button', { name: 'Continue' }).click();
     await expect(dialog.getByText('4 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
 
@@ -429,6 +435,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(footer.locator('.totals')).toHaveText('4 copies of 1 card');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep adding' }).click();
     expect(await stored(page)).toEqual(before);
 
@@ -477,6 +484,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(dlg(page).locator('.foot .totals')).toHaveText('1 copy of 1 card');
     await page.goBack();
     await expect(page.getByRole('alertdialog').locator('h2')).toHaveText('Discard your list?');
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(dlg(page)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/collection');

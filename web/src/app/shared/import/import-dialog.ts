@@ -281,7 +281,6 @@ export function hasFiles(event: DragEvent): boolean {
           class="commit fill-skip"
           [disabled]="busy()"
           disabledInteractive
-          appOnePress
           (click)="answerFill('skip')"
         >
           {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip[f.step.mode] }}
@@ -292,7 +291,6 @@ export function hasFiles(event: DragEvent): boolean {
           class="commit fill-accept"
           [disabled]="busy()"
           disabledInteractive
-          appOnePress
           (click)="answerFill('fill')"
         >
           {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill[f.step.mode] }}
