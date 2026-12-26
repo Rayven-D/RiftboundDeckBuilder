@@ -31,9 +31,11 @@ test('H-1830 (390): quick Back and Forward end on the right page with no other e
   expect(errors).toEqual([]);
 
   await page.evaluate(() => {
-    console.error('AbortError: Transition was skipped'); // the one line left out
+    console.error('AbortError: Transition was skipped'); // the one line left out, in both its forms
+    console.error('AbortError: Transition was skipped. New ViewTransition started');
+    console.error('AbortError: Transition was skipped. Document hidden');
     console.error('AbortError: The user aborted a request.');
     console.error('Transition was skipped by us');
   });
-  await expect.poll(() => errors).toEqual(['AbortError: The user aborted a request.', 'Transition was skipped by us']);
+  await expect.poll(() => errors).toEqual(['AbortError: Transition was skipped. Document hidden', 'AbortError: The user aborted a request.', 'Transition was skipped by us']);
 });

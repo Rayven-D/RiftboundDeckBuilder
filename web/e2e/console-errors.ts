@@ -5,7 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 
-const SKIPPED = /^(?:AbortError: )?Transition was skipped\.?$/;
+/** Newer Chromium adds the reason; only this one is expected. */
+const SKIPPED = /^(?:AbortError: )?Transition was skipped(?:\.(?: New ViewTransition started\.?)?)?$/;
 /** For `ignore`: the requests to blocked hosts, which the browser logs one by one. */
 export const REFUSED = /ERR_|Failed to load resource/;
 
