@@ -793,7 +793,7 @@ export class Copies {
       }
     };
     await this.whileHeld(async () => {
-      await stores.queue.together(job);
+      await job(stores.queue);
       await afterwards();
     });
     this.changed.next();
