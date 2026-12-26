@@ -8,6 +8,7 @@ import { Location } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
@@ -17,12 +18,17 @@ import { lock, makeDeck, makeInput } from '../../core/decks/engine-fixtures';
 import type { CollectionCatalogView, NameLock, TournamentDeckSource, UserDeck } from '../../core/decks';
 import type { LegalityData } from '../../core/legality/types';
 import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, deckOf, formatInput } from '../../shared/deck-detail/format-fixtures';
+import { CollectionImport } from '../../core/import/collection-import';
+import type { OwnDeckOutcome } from '../../shared/import/own-deck';
 import { NEW_DECK_ID } from '../../core/import/deck-import';
+import { AppStores } from '../../core/storage/app-stores';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
 import { DETAIL_ALL_OWNED, DETAIL_CATALOG, DETAIL_DECK_ID, DETAIL_OWNED, detailDeck } from '../../shared/deck-detail/detail-fixtures';
+import { ION, ION_CATALOG, JINX, KENNEN, MAIN_BINDER, ionDeck, ionEntry, ionFolders, lockedDecks } from '../../shared/deck-detail/copies-fixtures';
+import type { StoredCollection } from '../../shared/storage/records';
 import { DECK_CARD_DIALOG_KIND } from '../../shared/deck-detail/deck-card-dialog';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { DECK_VIEW_KEY } from '../../shared/deck-detail/detail-view';
@@ -97,6 +103,8 @@ async function setup(url: string, s: Setup = {}) {
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(), // H-679
     loadCatalog: async (): Promise<CatalogResult> => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog }),
+    // H-1104: the import commit's own read.
+    loadSnapshotCatalog: (async () => (s.catalogError ? { status: 'error' } : { status: 'ok', catalog })) as unknown as CardData['loadSnapshotCatalog'],
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => s.legality?.bans ?? null,
     loadLegalityData: async () => s.legality ?? null,
@@ -1565,7 +1573,7 @@ describe('Deck detail (H-254)', () => {
       const order = Array.from(head.children).map((c) => c.tagName.toLowerCase() + '.' + c.className.split(' ')[0]);
       expect(order).toEqual(['h2.missing-title', 'div.actions']);
       expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options', 'Add missing cards to wishlist']);
-      const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title'))[0].style;
+      const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title') && !s.includes('.own'))[0].style;
       expect([st.getPropertyValue('display'), st.getPropertyValue('justify-content')]).toEqual(['flex', 'space-between']);
       expect(qa(h, '.tabpanel .copy-main')).toHaveLength(1);
       TestBed.resetTestingModule();
@@ -1975,5 +1983,267 @@ describe('Deck detail: Hide from friends (SPEC-018 FRND-041, FRND-044…046; H-8
     await settle(h, 10);
     const copy = (await stores.decks.list()).find((d) => d.name === 'Kennen Tempo (copy)')!;
     expect(Object.keys((await stores.sharing.load())!.hiddenDecks).sort()).toEqual([DETAIL_DECK_ID, copy.id].sort());
+  });
+});
+
+/** H-1104 "I own this deck" on Deck detail: SPEC-005 OWN-174 to OWN-177, ACs 100 to 105, with SPEC-003 IMP-085 (g), (i). */
+describe('I own this deck (H-1104)', () => {
+  const GUST = 'gust';
+  const ionCard = ION_CATALOG.cards[ION];
+  const catalog: CollectionCatalogView = {
+    ...ION_CATALOG,
+    cards: { ...ION_CATALOG.cards, [GUST]: { ...ionCard, cardKey: GUST, name: 'Gust', printingIds: ['OGN-169'], defaultPrintingId: 'OGN-169' } },
+    printings: { ...ION_CATALOG.printings, 'OGN-169': { ...ION_CATALOG.printings['OGN-012'], printingId: 'OGN-169', cardKey: GUST, publicCode: 'OGN-169' } },
+  };
+  const own = (ion: number, gust: number, catalogVersion = 'test'): StoredCollection => ({
+    schemaVersion: 1,
+    updatedAt: '2026-11-24T00:00:00.000Z',
+    catalogVersion,
+    cards: {
+      [ION]: { quantity: ion, byPrinting: { 'OGN-012': ion } },
+      ...(gust ? { [GUST]: { quantity: gust, byPrinting: { 'OGN-169': gust } } } : {}),
+    },
+  });
+  const kennen = (over: Partial<UserDeck> = {}): UserDeck => ({
+    ...ionDeck(KENNEN, 'Kennen Tempo', 3),
+    main: [ionEntry(3), { cardKey: GUST, name: 'Gust', qty: 2 }],
+    ...over,
+  });
+  /** Another deck that holds 3 Ion Arc (AC 102). */
+  const jinx = ionDeck(JINX, 'Jinx Aggro', 3, { [ION]: { 'OGN-012': 3 } });
+  const PATH = `/decks/${KENNEN}`;
+
+  /** The example data: 1 Ion Arc free in Main binder, 2 Gust free in Card Inbox, 3 Ion Arc in Jinx Aggro. */
+  async function open(s: Setup & { collection?: StoredCollection; binder?: number; closed?: boolean } = {}) {
+    const binder = s.binder ?? 1;
+    const h = await setup(PATH, {
+      decks: [jinx, kennen()],
+      catalog,
+      owned: null,
+      ...s,
+      raw: {
+        [STORAGE_KEYS.collection]: JSON.stringify(s.collection ?? own(4, 2)),
+        [STORAGE_KEYS.folders]: JSON.stringify(ionFolders(binder ? { [MAIN_BINDER]: { [ION]: { 'OGN-012': binder } } } : {})),
+        ...(s.raw ?? {}),
+      },
+    });
+    if (!s.closed) {
+      if (s.width && s.width !== 'desktop') q(h, '[data-test="missing-toggle"]')?.click();
+      else q(h, '#deck-tab-missing')?.click();
+      await settle(h);
+    }
+    return h;
+  }
+  const button = (h: RouterTestingHarness) => q(h, '[data-test="own-deck"]');
+  const dlg = (sel: string) => dialogEl()?.querySelector<HTMLElement>(sel) ?? null;
+  const press = async (h: RouterTestingHarness) => {
+    button(h)!.focus();
+    button(h)!.click();
+    await settle(h);
+  };
+  const cards = async () => (await stores.collection.load())!.cards;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+  });
+
+  it('OWN-174 (a), (b) AC 100 (desktop): the first control of the Missing tab, under its heading, the only filled button; not in the menu', async () => {
+    const h = await open();
+    const area = q(h, '.tabpanel app-deck-missing')!;
+    expect(text(button(h))).toBe('I own this deck');
+    expect(area.querySelector('button')).toBe(button(h));
+    expect(['missing-title', 'own', 'actions'].map((c, i) => area.querySelector('.missing-head')!.children[i].classList.contains(c))).toEqual([true, true, true]);
+    expect(area.querySelector('.missing-head')!.children).toHaveLength(3);
+    expect(area.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(1);
+    await openMore(h);
+    expect(menuItems().map(text).some((t) => t.includes('own this deck'))).toBe(false);
+  });
+
+  it('OWN-174 (a) / OWN-161 AC 100 (phone): the first row of the opened block, hidden with it while collapsed', async () => {
+    const h = await open({ width: 'phone', closed: true });
+    const block = button(h)!.closest<HTMLElement>('.block')!;
+    expect(block.hidden).toBe(true);
+    q(h, '[data-test="missing-toggle"]')!.click();
+    await settle(h);
+    expect(block.hidden).toBe(false);
+    expect(block.firstElementChild).toBe(button(h));
+  });
+
+  it('OWN-174 (c) AC 101: no button with nothing missing or enough free copies', async () => {
+    const full = await open({ decks: [kennen({ copies: { [ION]: { 'OGN-012': 3 }, [GUST]: { 'OGN-169': 2 } } })], collection: own(3, 2), binder: 0 });
+    expect(text(q(full, 'app-deck-missing'))).toContain('All cards available');
+    expect(button(full)).toBeNull();
+    TestBed.resetTestingModule();
+    const free = await open({ decks: [kennen()], collection: own(3, 2), binder: 3 });
+    expect(q(free, '[data-test="fill-free"]')).not.toBeNull();
+    expect(button(free)).toBeNull();
+  });
+
+  it('OWN-174 (c) AC 101: no button on a locked deck', async () => {
+    const h = await open({ raw: { [STORAGE_KEYS.locks]: JSON.stringify(lockedDecks(KENNEN)) } });
+    expect(q(h, 'app-deck-missing')).not.toBeNull();
+    expect(button(h)).toBeNull();
+  });
+
+  it('OWN-174 (c) AC 101: no button on a read-only deck', async () => {
+    const h = await open({ decks: [jinx], raw: { [`${STORAGE_KEYS.deckPrefix}${KENNEN}`]: JSON.stringify({ ...kennen(), schemaVersion: 2 }) } });
+    expect(text(q(h, 'h1'))).toBe('Kennen Tempo');
+    expect(button(h)).toBeNull();
+  });
+
+  it('OWN-174 (c) AC 101: no button while the collection, the folders or the card data can not be read', async () => {
+    const cases: Setup[] = [{ raw: { [STORAGE_KEYS.collection]: '{not json' } }, { raw: { [STORAGE_KEYS.folders]: '{not json' } }, { catalogError: true }];
+    for (const s of cases) {
+      TestBed.resetTestingModule();
+      const h = await open(s);
+      expect(text(q(h, 'h1'))).toBe('Kennen Tempo');
+      expect(button(h)).toBeNull();
+    }
+  });
+
+  it('OWN-174 (c) AC 101: no button for a guest', async () => {
+    const h = await open();
+    expect(button(h)).not.toBeNull();
+    TestBed.inject(AppStores).enterGuest(stores);
+    await settle(h);
+    expect(q(h, 'app-deck-missing')).not.toBeNull();
+    expect(button(h)).toBeNull();
+  });
+
+  it('OWN-174 (c) AC 101: no button when only a card outside the card data is missing', async () => {
+    const h = await open({ decks: [kennen({ main: [{ cardKey: 'old card', name: 'Old Card', qty: 1 }] })] });
+    expect(text(q(h, '.lines'))).toContain('Old Card');
+    expect(button(h)).toBeNull();
+  });
+
+  it('OWN-175 AC 102: the review of the example data, Old Card left out', async () => {
+    const h = await open({ decks: [jinx, kennen({ main: [ionEntry(3), { cardKey: GUST, name: 'Gust', qty: 2 }, { cardKey: 'old card', name: 'Old Card', qty: 1 }] })] });
+    await press(h);
+    expect(text(dlg('h2'))).toBe('I own this deck');
+    expect(text(dlg('.lede'))).toBe('These go into your collection and this deck. 3 free copies go in too.');
+    expect(Array.from(dialogEl()!.querySelectorAll('.name')).map(text)).toEqual(['Ion Arc, 2 copies']);
+    expect(text(dlg('.note'))).toBe('3 in other decks');
+    expect(text(dlg('.left-out'))).toBe('Not in the card data, so not added: Old Card.');
+    expect(text(dlg('.own-deck-confirm'))).toBe('Add 2 copies');
+    expect(document.activeElement).toBe(dlg('.own-deck-confirm'));
+  });
+
+  it('OWN-174 (b): every icon in the Missing area\'s buttons is in the button\'s icon slot, centred beside its text', async () => {
+    const h = await open();
+    for (const sel of ['.own', '.fill', '.copy-main', '.wishlist-add']) {
+      const icon = q(h, `app-deck-missing ${sel} app-icon`);
+      expect([sel, icon?.parentElement?.matches(sel)]).toEqual([sel, true]);
+    }
+  });
+
+  it('OWN-176 (e) AC 103: Cancel and Escape write nothing, ask nothing and put focus back on the button', async () => {
+    const h = await open();
+    const before = await cards();
+    await press(h);
+    dlg('.own-deck-cancel')!.click();
+    await settle(h);
+    expect(dialogEl()).toBeNull();
+    expect(document.activeElement).toBe(button(h));
+    await press(h);
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await settle(h);
+    expect(dialogEl()).toBeNull();
+    expect(document.activeElement).toBe(button(h));
+    expect(await cards()).toEqual(before);
+  });
+
+  it('OWN-176 (a) AC 103 / IMP-085 (g): Add 2 copies writes them, shows the notice with Undo, completes the deck and focuses the Missing heading', async () => {
+    const h = await open();
+    await press(h);
+    dlg('.own-deck-confirm')!.click();
+    await vi.waitFor(async () => {
+      await settle(h, 2);
+      expect(dialogEl()).toBeNull();
+      expect(document.activeElement).toBe(q(h, 'app-deck-missing .missing-title'));
+    });
+    expect((await cards())[ION]).toEqual({ quantity: 6, byPrinting: { 'OGN-012': 4 } });
+    expect(snack()).toContain('Added 2 copies of 1 card.');
+    expect(text(snackAction())).toBe('Undo');
+    expect(text(q(h, 'app-deck-missing'))).toContain('All cards available');
+    expect(button(h)).toBeNull();
+    expect(q(h, 'app-deck-missing .missing-title')!.tabIndex).toBe(-1);
+  });
+
+  it('OWN-176 (b) AC 104: closed while the write runs, a failure shows as a notice', async () => {
+    const h = await open();
+    let fail: (e: Error) => void = () => undefined;
+    vi.spyOn(TestBed.inject(CollectionImport), 'commitOwnDeck').mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    await press(h);
+    dlg('.own-deck-confirm')!.click();
+    await settle(h);
+    expect(text(dlg('.own-deck-confirm'))).toBe('Saving…');
+    TestBed.inject(MatDialog).closeAll();
+    await settle(h);
+    expect(dialogEl()).toBeNull();
+    expect(snack()).toBeNull();
+    fail(new Error('full'));
+    await settle(h);
+    expect(snack()).toBe("Couldn't save. Try again.");
+    expect(document.activeElement).toBe(button(h));
+  });
+
+  const ends: OwnDeckOutcome[] = [{ status: 'changed', list: { cards: [], leftOut: [] } }, { status: 'refused', reason: 'locked' }];
+  for (const out of ends) {
+    it(`OWN-176 (b): closed while saving, and the save ends as ${out.status}: "Decks changed. Try again." shows as a notice`, async () => {
+      const h = await open();
+      let end!: (o: OwnDeckOutcome) => void;
+      vi.spyOn(TestBed.inject(CollectionImport), 'commitOwnDeck').mockReturnValue(new Promise((r) => (end = r)));
+      await press(h);
+      dlg('.own-deck-confirm')!.click();
+      await settle(h);
+      TestBed.inject(MatDialog).closeAll();
+      await settle(h);
+      expect(snack()).toBeNull();
+      end(out);
+      await settle(h);
+      expect(snack()).toBe('Decks changed. Try again.');
+    });
+  }
+
+  it('OWN-176 (d) AC 104: a free copy that arrived meanwhile writes nothing and gives the tile 1', async () => {
+    const h = await open();
+    await press(h);
+    await stores.raw.collection.save({ ...own(5, 2), updatedAt: '2026-11-25T00:00:00.000Z' });
+    dlg('.own-deck-confirm')!.click();
+    await settle(h, 12);
+    expect(text(dlg('.name'))).toBe('Ion Arc, 1 copy');
+    expect(text(dlg('.changed'))).toBe('Decks changed. Try again.');
+    expect((await cards())[ION].quantity).toBe(5);
+  });
+
+  it('OWN-176 (d): locked elsewhere while the review is open, it closes and the page shows the current state', async () => {
+    const h = await open();
+    await press(h);
+    await stores.raw.locks.putRaw(lockedDecks(KENNEN));
+    dlg('.own-deck-confirm')!.click();
+    await settle(h, 12);
+    expect(dialogEl()).toBeNull();
+    expect(button(h)).toBeNull();
+    expect(document.activeElement).toBe(q(h, 'app-deck-missing .missing-title'));
+  });
+
+  it('OWN-174 (c) AC 101 / IMP-085 (i): over test data the press asks "Remove test data first."; Cancel keeps it, Remove test data opens the review', async () => {
+    const h = await open({ decks: [kennen()], collection: own(1, 0, 'test-data-150'), binder: 0 });
+    await press(h);
+    expect(text(dialogEl())).toContain('Remove test data first.');
+    const choice = (label: string) => Array.from(dialogEl()!.querySelectorAll('button')).find((b) => text(b) === label)!;
+    choice('Cancel').click();
+    await settle(h);
+    expect(dialogEl()).toBeNull();
+    expect(document.activeElement).toBe(button(h));
+    expect(await stores.collection.load()).not.toBeNull();
+    await press(h);
+    choice('Remove test data').click();
+    await settle(h, 12);
+    expect(text(dlg('h2'))).toBe('I own this deck');
+    expect(Array.from(dialogEl()!.querySelectorAll('.name')).map(text)).toEqual(['Ion Arc, 3 copies', 'Gust, 2 copies']);
+    expect(text(dlg('.lede'))).toBe('These go into your collection and this deck.');
   });
 });

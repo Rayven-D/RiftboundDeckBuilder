@@ -7,14 +7,14 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 11, New deck follow-ups and notices (laptop, `claude/board-run-11-guide-notices-775df7`)
-- PASS, closed: H-1830, H-1831, H-1832, H-1833, H-1902, H-1907, H-1908 on try 1; H-1834 on try 2 ([[Validation H-1834 H-1902]]). The validator read; the tests ran on GitHub, the kept draft on the emulators (1 of 1).
-- Back after Save leaves the guided New deck. Notices play the app's own opening and closing animations. The guide's Legend and Battlefields steps show "Include rules text" without More.
-- The pre-check now matches an AC number to its own spec; it found SPEC-003 AC 82 without a test (H-1971). Also new: H-1970.
-- H-1831 did not show in Chromium; not tried on a real phone.
+## 2026-12-25: Board run 6, scanner (laptop, `claude/board-run-6-scanner-c45841`)
+- PASS, closed: H-1758, H-1920, H-1912, H-1913, H-1915, H-1916, H-1917 on try 1; H-1844 and H-1911 on try 2; H-1853 on try 3 ([[Validation Board Run 2026-12-25-6]]). H-1910 closed, not reproduced.
+- One card gives one row (SCAN-186), the filters take turns (SCAN-155 (b)), the strip's number grows with large text, and reads from before a camera restart don't count. The promo tick is built and switched off (SCAN-187, H-1768).
+- Measured with Riot's pictures under a simulated camera ([[Scan Measurements Board Run 2026-12-25-6]]). Nothing of this run was tried on a real phone.
+- The full camera set ran before the last merge of dev, not on it; the scanner's app code is the same. New: H-1914, H-1918, H-1919.
 
-## 2026-12-25: Board run 9, card text and buttons (laptop, PR 296, merged as 88159ad1)
-- PASS, closed: H-1492, H-1842, H-1898 on try 1; H-1799 and H-1441 on try 2; H-1221 on try 5 ([[Validation Board run 9 2026-12-25]]).
-- A gear's details show what it gives its unit: its second text right under the card's own, and its Might with a plus. RJ, relayed: "yes both, no extras". Search with rules text and the Keywords list read that text too (*default, proposed*).
-- With text at 200 % buttons grow with their words, and the Collection place name reads in full. Raised cards and the Add button no longer tremble under the pointer.
-- New: H-1943, H-1944. For browser tests: Material's select writes `aria-labelledby` with a space in front, so find it by role and name, not by that attribute.
+## 2026-12-25: Board run 10, "I own this deck" and the set checklist (laptop, PR 299, merged as 8707147b)
+- PASS, closed: H-1104 and H-1101 on try 3, with H-1951, H-1952, H-1953 and H-1955 from the first two tries ([[Validation H-1104 H-1101]]).
+- "I own this deck" on a deck adds only the missing copies and fills that deck; Set checklist in the Add menu shows a set in number order and only adds. Both end in the existing import, its fill and its Undo.
+- RJ, relayed: "your picks on both", "A", "1) a / 2) a / 3)a". The rest is *default, proposed*.
+- New: H-1950 (waits for RJ), H-1954, H-1956, H-1846.

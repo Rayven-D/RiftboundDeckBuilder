@@ -30,11 +30,15 @@
  * the size, is looked at first: the read that locked says whether there is a star after its number (`CodeRead.look`, in no time);
  * unsure, the loop looks once more (`starLook`, at most `starLookMs`, ended by `looked`). No star: the plain print. A star: the `*`
  * print, or the picker when the app knows none (`signed`). A card taken away meanwhile is added as it was read (`endLook`).
+ *
+ * 0.11.0 (H-1853, SCAN-186): one card gives one row. While the card just added lies unmoved, its number read without the `a` is its own
+ * (`missedA`), and an `a` read after the plain print was added puts that row right (`corrected`). A name that fits the last card
+ * nearly as well says nothing for another card (`nearestNamed`).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import { ORIENTATIONS, type Binarisation, type Orientation } from './scan-geometry';
-import { aboveSize, editDistance, hasAddedCharacter, matchNames, nameScore, nearestOf, plainCode, printingsRead, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
+import { aboveSize, editDistance, hasAddedCharacter, matchNames, nameScore, nearestOf, plainCode, printingsRead, showsPromo, snapCode, type CodeIndex, type NameIndex, type NameMatch, type Snap } from './snap';
 import type { Seen } from './scan-jobs';
 import type { StarSign } from './star-look';
 import { PictureStreak, ReadPace, changedTiles, detailOf, type Picture } from './scan-watch';
@@ -101,6 +105,8 @@ export interface LockEvidence {
   readonly names: readonly NameMatch[];
   /** The close codes of its reads, nearest first, at most 5. */
   readonly codes: readonly ScanPrinting[];
+  /** SCAN-187 (a): the promo mark was read after its number (only looked for with `promoTick` on). */
+  readonly promo?: true;
 }
 
 /** A card the scan locked (SCAN-021, SCAN-022, SCAN-025). */
@@ -143,7 +149,9 @@ export type Decision =
   | { readonly kind: 'lock'; readonly lock: Lock }
   | { readonly kind: 'picker'; readonly picker: PickerRequest }
   /** SCAN-183: the loop looks once more and answers with `looked`, before `look.until`. */
-  | { readonly kind: 'look'; readonly look: StarLook };
+  | { readonly kind: 'look'; readonly look: StarLook }
+  /** SCAN-186 (b): the card just added is the `a` print `to`, not the plain print `from`: one copy moves, nothing is added. */
+  | { readonly kind: 'corrected'; readonly from: ScanPrinting; readonly to: ScanPrinting };
 
 /** SCAN-052: the reason lines (SPEC-020's words). */
 export const PICKER_REASONS = {
@@ -277,6 +285,9 @@ export interface StarLook {
 /** A code with a plain number: no letter, no star, no rune, token or special. */
 const isPlain = (code: string): boolean => /-\d+(\/|$)/.test(code);
 
+/** The code of an `a` print. */
+const isAltArt = (code: string): boolean => /-\d+a(\/|$)/i.test(code);
+
 /** SCAN-112 (c): what a swap reached during the pause; it fires when the pause ends. */
 type Pending = { readonly kind: 'lock'; readonly lock: LockDraft } | { readonly kind: 'picker'; readonly picker: PickerRequest };
 
@@ -365,6 +376,18 @@ export class ScanDecider {
   private starLook: StarLook | null = null;
   /** SCAN-183: the look found the last card's star: until something moves, reads of its plain number only miss it again. */
   private missed = false;
+  /**
+   * SCAN-186: a read added the last card and its picture was watched ever since. Not after a pause, a menu, a choice or a move of the
+   * guide box: another card may have been laid there unseen (`unmoved` does not say so).
+   */
+  private watched = false;
+  /**
+   * H-1911: when something last moved, or may have moved unseen; and what that was when the last card was added: it lies there since.
+   */
+  private stirredAt = -Infinity;
+  private laidAt = -Infinity;
+  /** SCAN-186 (b): the plain print a read just added, as long as its row is as that read left it. */
+  private justRead: ScanPrinting | null = null;
   /** SCAN-152: the cards scanned lately, newest last: their codes may peek out of the pile, so they count only with their name. */
   private pile: ScanPrinting[] = [];
   /** SCAN-153: reads of the last card's own code without any name. */
@@ -490,6 +513,7 @@ export class ScanDecider {
   /** SCAN-171 (c): the user changed a row of the card: the count is 0, a running 2 s goes on. */
   resetExtras(): void {
     this.extras = 0;
+    this.justRead = null;
   }
 
   /**
@@ -498,6 +522,7 @@ export class ScanDecider {
    */
   extraAdded(now: number): void {
     const extras = this.extras + 1;
+    this.justRead = null;
     this.clock = now;
     this.lastLockAt = now;
     this.startPause(now);
@@ -612,9 +637,12 @@ export class ScanDecider {
       else this.stillSince ??= beforeAt;
       if ((this.stillSince === null || now - this.stillSince < h.stillMs) && now - this.movingSince < h.settleMs) return null;
       this.movingSince = null;
+      this.stirredAt = Math.max(this.stirredAt, this.stillSince ?? now);
       if (!this.pending) this.look(now);
     } else if (step >= jitter + o.otherTiles || this.moveDue) {
       if (this.mayMove(now)) return this.moved(now);
+      // It waits to be acted on, but it did move (H-1915).
+      if (!this.moveDue || step > jitter + 1) this.stir(now);
       this.moveDue = true;
       if (this.held || this.extraFrom !== null) {
         this.look(now);
@@ -630,7 +658,7 @@ export class ScanDecider {
     this.fired = this.endLook(now) ?? this.fired;
     this.pending = null;
     this.pendingRef = null;
-    this.still = false;
+    this.stir(now);
     this.look(now);
     return 'another';
   }
@@ -655,11 +683,22 @@ export class ScanDecider {
     if (this.phase === 'scanning') this.fired = this.endLook(now) ?? this.fired; // SCAN-183 (g)
     this.moves.push(now);
     this.moveDue = false;
-    this.still = false;
+    this.stir(now);
     this.movingSince = now;
     this.stillSince = null;
     if (!this.pending) this.look(now);
     return 'another';
+  }
+
+  private stir(now: number): void {
+    this.still = false;
+    this.stirredAt = now;
+  }
+
+  /** SCAN-186 (H-1915): until `until` the picture isn't compared: another card may be laid there unseen. */
+  private unwatch(until: number): void {
+    this.watched = false;
+    this.stirredAt = Math.max(this.stirredAt, until);
   }
 
   /** SCAN-112 (d): the read just decided was of the frame `pic` shows. */
@@ -725,6 +764,7 @@ export class ScanDecider {
 
   /** SCAN-112 (d), SCAN-115: reads stopped (a hidden page, the camera menu, the review): nothing known of the box stays. */
   interrupted(now: number): void {
+    this.unwatch(now);
     this.pace.pause();
     this.lastPic = null;
     const nothing = !this.pending && !this.starLook && !this.held && this.extraFrom === null;
@@ -741,6 +781,7 @@ export class ScanDecider {
    * decision and a pending name check are dropped, and reads in flight count for nothing.
    */
   halt(now: number): void {
+    this.unwatch(now);
     this.stopExtra();
     if (this.phase === 'warming' || this.phase === 'picker') return;
     this.phase = 'scanning';
@@ -766,6 +807,7 @@ export class ScanDecider {
   alsoCard(p: ScanPrinting): void {
     this.lastAdded = new Set([...this.lastAdded, p.printingId]);
     this.lastAddedName = new Set([...this.lastAddedName, p.name]);
+    this.justRead = null;
   }
 
   /** SCAN-112 (c): the lock or picker that fired as the pause ended (once). */
@@ -775,10 +817,11 @@ export class ScanDecider {
     return f;
   }
 
-  /** SCAN-018: everything is ready; scanning starts at once. */
-  start(): void {
+  /** SCAN-018: everything is ready; scanning starts at once. Reads of frames from before `now` (a camera restart) say nothing (H-1758). */
+  start(now = -Infinity): void {
     this.phase = 'scanning';
     this.resetReads();
+    this.evidenceFloor = now;
   }
 
   /** SCAN-064 Back: the warm-up runs again; the last card and the pile stay remembered. */
@@ -788,6 +831,7 @@ export class ScanDecider {
   }
 
   private resetReads(): void {
+    this.watched = false;
     this.stopExtra();
     this.look(-Infinity);
     this.noLockSince = null;
@@ -840,6 +884,7 @@ export class ScanDecider {
   guideMoved(now: number): void {
     this.stopExtra();
     this.gapHoldUntil = now + this.t.layoutSettleMs;
+    this.unwatch(this.gapHoldUntil);
     this.softSince = null;
     this.movingSince = null;
     this.lastPic = null;
@@ -904,8 +949,11 @@ export class ScanDecider {
     const reading: Decision = { kind: 'idle', status: 'reading' };
     const same = this.phase === 'scanning' ? this.sameCard(now) : null;
     if (same) return this.hold(now, same.pic);
-    // Only one filter sees another print of the last card: no name can tell. The app asks.
     const twin = this.twin;
+    // SCAN-186 (b): one filter often never sees a small `a`; the other one's word, given twice, is enough for the card lying there.
+    const fixed = twin && twin.reads > 1 ? this.corrected(twin.p) : null;
+    if (fixed) return fixed;
+    // Only one filter sees another print of the last card: no name can tell. The app asks.
     if (twin && twin.reads > 1 && (twin.filters.size < 2 || this.inPile(twin.p)) && this.noLockMs(now) >= this.t.namePickerMs) return this.picker(this.partialPicker(twin.read, now, twin.p));
 
     const starred = code && this.unknownStar(code, now);
@@ -1070,14 +1118,14 @@ export class ScanDecider {
     this.softFrames++;
     this.another.reset();
     if (this.held && this.softFrames >= this.t.picture.checks) {
-      if (this.extraFrom === null) this.still = false;
+      if (this.extraFrom === null) this.stir(now);
       this.lookBeside(now);
     }
     const none = !pic || this.empty.see(detailOf(pic) < this.t.emptyBelow);
     if (none && now - this.softSince >= this.t.softGapMs) {
       const added = this.endLook(now); // SCAN-183 (g)
       this.remembered = false;
-      this.still = false;
+      this.stir(now);
       this.pending = null;
       this.pendingRef = null;
       this.lastPic = null;
@@ -1134,14 +1182,17 @@ export class ScanDecider {
    * SCAN-112 (h) (0.4.2, RJ Q56 "Suggested is good"): a read of a frame from before the picture changed (the card was covered
    * while a slow read ran). If it is sure (SCAN-021) its card is added, unless it is the last card added or in this pile (the
    * loop also asks the list); the frame is gone, so no name check. Else, and while a decision waits, it counts for nothing.
+   * `frameAt`: when its frame was taken.
    */
-  lateRead(late: CodeRead, now: number): Decision | null {
+  lateRead(late: CodeRead, now: number, frameAt = now): Decision | null {
     if (!this.readsCount() || this.pending || this.starLook) return null;
     const read = this.weigh(late, now);
     const p = read.snap.printing;
     if (!p || !this.sure(read) || this.isLast(p) || this.inPile(p)) return null;
-    // SCAN-183: nor the plain number of a signed card just added: the reader missed its star.
-    if (isPlain(p.code) && this.starPrints(p, read).some((x) => this.isLast(x) || this.inPile(x))) return null;
+    // SCAN-183, SCAN-186 (a): nor the plain number of a signed card or an alt art just added: the reader missed its `*` or `a`.
+    if (isPlain(p.code) && [this.otherPrint(p), ...this.starPrints(p, read)].some((x) => x && (this.isLast(x) || this.inPile(x)))) return null;
+    // H-1911: a frame from before the last card was laid there shows another card: that row is not put right by it (SCAN-186 (b)).
+    if (frameAt < this.laidAt) this.justRead = null;
     return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false }, read, now, true);
   }
 
@@ -1233,7 +1284,12 @@ export class ScanDecider {
   private nearestNamed(now: number): Omit<Agreement, 'settled'> | null {
     const ev = this.fresh(now);
     const names = new Map<string, number>();
-    for (const e of ev) if (e.kind === 'name') for (const m of e.names) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
+    for (const e of ev) {
+      if (e.kind !== 'name') continue;
+      // SCAN-186 (c): a name that fits the last card nearly as well says nothing ('er of the Sands': Butcher 0.71, Curator 0.65).
+      const own = Math.max(0, ...e.near.filter((m) => this.isLastName(m.card.name)).map((m) => m.score));
+      for (const m of e.names) if (!own || m.score >= own + this.t.nameLead) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
+    }
     if (!names.size) return null;
     let best: { key: number; p: ScanPrinting; d: number; read: CodeRead } | null = null;
     for (const e of ev) {
@@ -1357,7 +1413,9 @@ export class ScanDecider {
     }
     for (const t of l.snapTop) if (t.dist <= this.t.maxDist) code(t.printing, t.dist);
     const codes = [...dist].sort((a, b) => a[1] - b[1]).slice(0, this.t.pickerCodeCandidates).map(([p]) => p);
-    return { sure: l.rule === 'exact code', names, codes };
+    // The mark changes no match: it is looked for in the text already read, once the card is decided.
+    const promo = this.t.promoTick && this.fresh(now).some((e) => e.kind === 'code' && e.read.snap.printing === l.printing && showsPromo(e.read.raw, l.printing.code));
+    return { sure: l.rule === 'exact code', names, codes, ...(promo && { promo }) };
   }
 
   /** SCAN-184 (a): the reader saw this read's star surely, or a read of the other filter showed one after the same number. */
@@ -1372,6 +1430,12 @@ export class ScanDecider {
     return !!plain && this.fresh(now).some((e) => e.kind === 'code' && !e.partial && e.read.snap.star?.plain === plain && filterOf(e.read.bin) !== filterOf(read.bin));
   }
 
+  /** SCAN-186 (a): the alt art of the plain print `p`, when it is the last card and lies unmoved: the reader missed its `a`. */
+  private missedA(p: ScanPrinting): ScanPrinting | undefined {
+    const other = this.unmoved && this.watched ? this.otherPrint(p) : undefined;
+    return other && isAltArt(other.code) && this.isLast(other) ? other : undefined;
+  }
+
   /**
    * SCAN-182: a star read as a bullet counts once it is clearly seen; until then the read is the plain number's. SCAN-183 (e): a
    * read of the last card that misses its star, as the look at its own frame shows, is a read of the last card.
@@ -1381,6 +1445,8 @@ export class ScanDecider {
     if (taken && this.starClear(read, now)) return { ...read, snap: taken };
     const p = read.snap.printing;
     if (!p || read.snap.partial || !isPlain(p.code)) return read;
+    const altArt = this.missedA(p);
+    if (altArt) return { ...read, snap: { ...read.snap, printing: altArt } };
     const last = this.starPrints(p, read).find(this.isLast);
     return last && ((this.missed && this.unmoved) || read.look?.() === 'star') ? { ...read, snap: { ...read.snap, printing: last } } : read;
   }
@@ -1484,9 +1550,29 @@ export class ScanDecider {
     return l && this.phase === 'scanning' ? this.lock({ ...l.lock, nameCheck: false }, now) : null;
   }
 
+  /**
+   * SCAN-186 (b): the card just added by its plain number still lies unmoved, and its code is now read with the `a`: it was the alt
+   * art all along. Its row is put right at once, also in the countdown, which goes on; a name check still running asks nothing.
+   */
+  private corrected(to: ScanPrinting): Decision | null {
+    const from = this.justRead;
+    if (!from || !this.unmoved || !this.watched || !isAltArt(to.code) || this.otherPrint(from) !== to) return null;
+    this.justRead = null;
+    this.pile = this.pile.filter((p) => p !== from);
+    this.addToPile(to);
+    this.lastAdded = new Set([to.printingId]);
+    this.near = null;
+    this.twin = null;
+    this.extraFrom = null;
+    this.lastLockAt = -Infinity;
+    return { kind: 'corrected', from, to };
+  }
+
   /** A lock: the card is the last card; the pause starts (SCAN-030). */
   private lock(draft: LockDraft, now: number): Decision {
     this.clock = now;
+    const corrected = this.corrected(draft.printing);
+    if (corrected) return corrected;
     const l = { ...draft, evidence: draft.evidence ?? this.evidenceOf(draft, now) };
     if (this.phase === 'paused') return this.wait({ kind: 'lock', lock: l });
     const lock: Lock = { ...l, at: now };
@@ -1495,6 +1581,8 @@ export class ScanDecider {
     this.lastLockAt = now;
     this.added([lock.printing], now);
     this.missed = !!draft.byLook;
+    this.watched = now >= this.gapHoldUntil;
+    this.justRead = isPlain(lock.printing.code) ? lock.printing : null;
     return { kind: 'lock', lock };
   }
 
@@ -1503,6 +1591,8 @@ export class ScanDecider {
     this.lastAdded = new Set(cards.map((p) => p.printingId));
     this.lastAddedName = new Set(cards.map((p) => p.name));
     this.missed = false;
+    this.watched = false;
+    this.justRead = null;
     this.startPause(now);
   }
 
@@ -1510,6 +1600,7 @@ export class ScanDecider {
   private startPause(now: number): void {
     this.stopExtra();
     this.remembered = true;
+    this.laidAt = this.stirredAt;
     this.still = true;
     this.phase = 'paused';
     this.pauseUntil = now + this.t.pauseMs;

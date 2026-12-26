@@ -35,7 +35,7 @@ import type { BrowserStores } from '../storage/browser-stores';
 import { removeTestDecks } from '../test-data/test-data-ops';
 import { isTestDeck, withoutTestFolders } from '../../shared/collection/test-data';
 import { Copies } from '../copies/copies.service';
-import { addedCardKeys, applyMoves, importFillMoves, planImportFill, planRemoval, planUndo, reverseMoves } from '../copies';
+import { addedCardKeys, applyMoves, computePlaces, importFillMoves, planImportFill, planRemoval, planUndo, reverseMoves } from '../copies';
 import type { CopyMove, ImportFillPlan, PlacesInput, RemovalChoice, RemovalPlan } from '../copies';
 import {
   CommitPlaces,
@@ -46,6 +46,17 @@ import {
   removalWrite,
 } from '../../shared/import/removal-step';
 import { type FillNote, fillSentence, fillStep, sameFillPlan } from '../../shared/import/fill-step';
+import {
+  type OwnDeckList,
+  type OwnDeckOutcome,
+  carryOwnDeckCounts,
+  ownDeckList,
+  ownDeckRefusal,
+  ownDeckTotals,
+  planOwnDeckFill,
+  preparedFromOwnDeck,
+  sameOwnDeckList,
+} from '../../shared/import/own-deck';
 import { ImportWishlistChange, Wishlist } from '../wishlist/wishlist.service';
 import { wishlistLeftSentence } from '../wishlist/wishlist';
 
@@ -176,6 +187,38 @@ export class CollectionImport implements ImportCommitter {
       }
       if (mode === 'add') return { status: 'cancelled' }; // Back: the review step, nothing written
     }
+  }
+
+  /**
+   * SPEC-003 IMP-085 (e) to (g), SPEC-015 COPY-067 (l) "I own this deck" (H-1104): adds the numbers of `shown` as one
+   * import Add and fills `deckId` only, with no fill step. The list is computed again from the state this commit writes
+   * over (`stage`); when it differs from `shown`, or the deck can't take copies, nothing is written. Notice, Undo,
+   * wishlist and sync are the import's. As for `commit`, the caller stops a second press while this runs.
+   */
+  async commitOwnDeck(deckId: string, shown: OwnDeckList): Promise<OwnDeckOutcome> {
+    const failed: OwnDeckOutcome = { status: 'error', message: COMMIT_TEXT.failed };
+    if (this.app.guest()) return failed;
+    const pin = this.app.pin();
+    const c = await this.cardData.loadSnapshotCatalog();
+    if (c.status === 'error') {
+      void this.cardData.reload(); // as `prepare`: the next press tries again
+      return { status: 'error', message: COMMIT_TEXT.catalogError };
+    }
+    const prepared = preparedFromOwnDeck(carryOwnDeckCounts(shown, shown), c.catalog); // no number above its amount
+    const staged = await this.stage(pin.stores, prepared, 'add');
+    // IMP-085 (f): places that can't be read are a failed save here (an import would save the collection alone).
+    if (!staged?.input) return failed;
+    const { write, left } = stateLeft(staged, null);
+    if (!left) return failed;
+    const now: PlacesInput = { ...staged.input, collection: staged.before ?? staged.input.collection };
+    const reason = ownDeckRefusal(now, deckId);
+    if (reason) return { status: 'refused', reason };
+    const list = carryOwnDeckCounts(shown, ownDeckList(now, computePlaces(now), deckId));
+    if (!list.cards.length) return { status: 'nothing', list };
+    if (!sameOwnDeckList(shown, list)) return { status: 'changed', list };
+    if (ownDeckTotals(list).copies < 1) return { status: 'nothing', list };
+    const out = await this.write(pin, prepared, 'add', staged, write, planOwnDeckFill(left, deckId));
+    return out.status === 'cancelled' ? failed : out; // `write` never cancels
   }
 
   /** The commit's inputs as stored now: the collection before and after, and the places it plans over. */
@@ -440,17 +483,23 @@ interface Staged {
 
 const NO_FILL: ImportFillPlan = { decks: [], taken: 0 };
 
+/** The removal the commit writes (IMP-050a, IMP-050b) and the import fill planned on the state it leaves (COPY-067 (j)). */
+function planFill(staged: Staged, choice: RemovalChoice | null): { write: PlacesWrite; fill: ImportFillPlan } {
+  const { write, left } = stateLeft(staged, choice);
+  return { write, fill: left ? planImportFill(left, addedCardKeys(staged.before, staged.after)) : NO_FILL };
+}
+
+/** What a commit's removals write to the places (`removalWrite`). */
+type PlacesWrite = ReturnType<typeof removalWrite>;
+
 /**
- * The removal the commit writes (IMP-050a, IMP-050b) and the import fill planned on the state it leaves (COPY-067 (j):
- * the collection after the import, after the removals and re-keys, without the locks those removals drop).
+ * The removal the commit writes and the state it leaves (COPY-067 (j): the collection after the import, after the
+ * removals and re-keys, without the locks those removals drop); `left` is null when the places can't be read.
  */
-function planFill(
-  staged: Staged,
-  choice: RemovalChoice | null,
-): { write: { moves: CopyMove[]; unlockedDeckIds: string[] }; fill: ImportFillPlan } {
-  const { planInput, plan, before, after } = staged;
-  const write = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
-  if (!planInput) return { write, fill: NO_FILL };
+function stateLeft(staged: Staged, choice: RemovalChoice | null): { write: PlacesWrite; left: PlacesInput | null } {
+  const { planInput, plan, after } = staged;
+  const write: PlacesWrite = planInput && plan ? removalWrite(planInput, plan, choice) : { moves: [], unlockedDeckIds: [] };
+  if (!planInput) return { write, left: null };
   const applied = applyMoves({ folders: planInput.folders, decks: planInput.decks }, write.moves, after.updatedAt);
   const gone = new Set(write.unlockedDeckIds);
   const left: PlacesInput = {
@@ -460,7 +509,7 @@ function planFill(
     decks: planInput.decks.map((d) => applied.decks.find((x) => x.id === d.id) ?? d),
     locks: planInput.locks ? { ...planInput.locks, locks: planInput.locks.locks.filter((l) => !gone.has(l.deckId)) } : null,
   };
-  return { write, fill: planImportFill(left, addedCardKeys(before, after)) };
+  return { write, left };
 }
 
 /**
