@@ -136,7 +136,7 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
       return says(r.kind === 'look' ? d.looked(false, 3400) : r);
     };
     expect(read('Curator of the Sands')).toBeNull();
-    expect(read('ATOR OF THE SANDS')).toBeNull();
+    for (const piece of ['ATOR OF THE SANDS', 'er of the Sands', 'or of the Sands', 'ithe Sands']) expect(read(piece), piece).toBeNull();
     expect(read('Butcher of the Sands')).toBe('VEN-190/166');
   });
 });

@@ -96,6 +96,8 @@ export const SCAN_TUNING = {
   nameEvidence: 0.7,
   nameStrong: 0.8,
   nameOption: 0.6,
+  /** SCAN-186 (c): a name that also fits the last card counts for another one only when it fits that one better by this. */
+  nameLead: 0.1,
   /** SCAN-156: soft frames that show no card, for this long: it was taken away. */
   softGapMs: 800,
   /** SCAN-028 (H-1272): how long after the guide box moved nothing counts as the card gone. */

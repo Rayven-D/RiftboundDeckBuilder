@@ -32,8 +32,8 @@
  * print, or the picker when the app knows none (`signed`). A card taken away meanwhile is added as it was read (`endLook`).
  *
  * 0.11.0 (H-1853, SCAN-186): one card gives one row. While the card just added lies unmoved, its number read without the `a` is its own
- * (`missedA`), and an `a` read after the plain print was added puts that row right (`corrected`). A name that fits the last card as
- * well says nothing for another card (`nearestNamed`).
+ * (`missedA`), and an `a` read after the plain print was added puts that row right (`corrected`). A name that fits the last card
+ * nearly as well says nothing for another card (`nearestNamed`).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
@@ -1261,9 +1261,9 @@ export class ScanDecider {
     const names = new Map<string, number>();
     for (const e of ev) {
       if (e.kind !== 'name') continue;
-      // SCAN-186 (c): a name that fits the last card as well or better is its own ('Curator of the Sands' is 0.71 like 'Butcher of the Sands').
+      // SCAN-186 (c): a name that fits the last card nearly as well says nothing ('er of the Sands': Butcher 0.71, Curator 0.65).
       const own = Math.max(0, ...e.near.filter((m) => this.isLastName(m.card.name)).map((m) => m.score));
-      for (const m of e.names) if (m.score > own) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
+      for (const m of e.names) if (!own || m.score >= own + this.t.nameLead) names.set(m.card.name, Math.max(names.get(m.card.name) ?? 0, m.score));
     }
     if (!names.size) return null;
     let best: { key: number; p: ScanPrinting; d: number; read: CodeRead } | null = null;
