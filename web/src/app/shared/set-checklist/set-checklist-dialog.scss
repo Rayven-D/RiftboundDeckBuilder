@@ -178,11 +178,8 @@
   .foot-row {
     min-height: 48px;
 
-    // Taller when large text wraps in it (Material's height is fixed).
     button {
-      height: auto;
       min-height: 44px;
-      padding-block: 4px;
     }
 
     .commit {
