@@ -47,3 +47,23 @@ The machine was short of memory: no build, lint, type check, unit test or browse
 - The Move dialog gap of 8 px at phone width differs from [[Brief No Middle Dot]] B3 (`--space-3`).
 - The unit output has NG0955 (duplicate keys) from `move-dialog.spec.ts` and NG0912, in tests this run did not change.
 - MUST IDs of the three changed specs with no test title, none changed by this run: KW-001, KW-030a, KW-033a; OWN-001, 012, 014, 016, 021, 027, 030, 031, 032, 034, 035, 036, 043, 055, 081, 082, 091, 092, 093, 120, 148; SEARCH-007, 013, 035, 038, 055, 072, 081.
+
+## Retry 1
+
+H-1799 and H-1441 only, at commit bad99028c7d184fa2acedc313f109494ac35ae86 (base 693a428d). Read only: the diff of `brain/02-Specs` since 84045567 and the live requirement lines. No build, test or browser. No code of these two items changed since 84045567; the reused unit run stands.
+
+| Item | Verdict |
+| --- | --- |
+| H-1799 | PASS, conditional |
+| H-1441 | PASS, conditional |
+
+"Conditional" as above: the full browser-test run after the last merge of dev.
+
+- **H-1941 (1):** OWN-014b now writes the question out, with "yes, both, with no extra label" as its option A, then RJ's answer. This rests on the orchestrator's chat, which the validator cannot read.
+- **H-1941 (2):** OWN-014b, SEARCH-011, KW-005 and the two KW-034 rules now read "*default, proposed*, decided by the orchestrator, 2026-12-25". RJ's words and these defaults are clearly apart. They are not listed as open questions for RJ (only KW-005's is touched by Open question 3 (d)), by the orchestrator's decision. This is not an approval by RJ, and the row's Accept cell asks for open questions.
+- **H-1941 (3):** KW-036 and AC 18 now read `effect` too and agree with KW-005 and AC 25. KW-053 names no card field and needed no change.
+
+Notes (not failures):
+
+- KW-056 still says a card whose `text` is `null` has no keywords. With an `effect` that would not hold; no card in the data has a `null` text. The first pass named KW-053 and missed KW-056.
+- Spec versions, pins, changelog lines and the Spec Index are not yet bumped; that is planned for the last merge of dev.
