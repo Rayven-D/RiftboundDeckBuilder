@@ -1,6 +1,7 @@
 // The github-tester's tool (.claude/agents/github-tester.md). Run it inside the repo, with `gh` signed in.
 //   node github-tests.js scan <commit> [file...]              leak check: every line added since origin/dev, merges included
 //   node github-tests.js push <commit> <name> --workflow <yml> [--add <file>]... [--trailer <line>] [--replace]
+//                                                             the workflow: a filled-in copy of ci-template.yml
 //                                                             scan, then push the commit plus these files as ci/<name>
 //   node github-tests.js report <run>                         jobs, counts and failures of a round
 //   node github-tests.js save <run> <folder>                  wait for the round, then keep report, logs and JSON results
@@ -91,6 +92,7 @@ async function push(commit, name, opts) {
   const files = [opts.workflow, ...opts.add];
   const yml = fs.readFileSync(opts.workflow, 'utf8');
   if (!yml.includes(`ci/${name}'`)) fail(`The workflow doesn't start on ci/${name}`);
+  if (/FILL-IN/.test(yml.replace(/^\s*#.*$/gm, ''))) fail('The workflow still has a FILL-IN: name the test files, or delete that job');
   if (/\bsecrets\b|:\s*write\b|write-all|\bdeploy\b/.test(yml) || !/^permissions:\s*\n\s+contents: read\s*$/m.test(yml)) fail('The workflow must only read, with no secrets and no deploy');
   scan(tip, files);
 
@@ -103,7 +105,8 @@ async function push(commit, name, opts) {
   const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') };
   git(['read-tree', tip], { env });
   files.forEach((f, i) => {
-    const blob = git(['hash-object', '-w', '--no-filters', f]);
+    // Without CR: a Windows checkout has CRLF, which breaks a shell script on GitHub's machines.
+    const blob = git(['hash-object', '-w', '--stdin'], { input: fs.readFileSync(f, 'utf8').replace(/\r/g, '') });
     const as = i === 0 ? '.github/workflows/web-tests.yml' : `.github/${/\.sh$|test-times/.test(f) ? 'scripts' : 'workflows'}/${path.basename(f)}`;
     git(['update-index', '--add', '--cacheinfo', `100644,${blob},${as}`], { env });
   });
