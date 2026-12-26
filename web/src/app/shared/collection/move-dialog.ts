@@ -136,7 +136,7 @@ const refKey = (p: PlaceRef) => (p.kind === 'none' ? 'none' : p.kind === 'folder
           </div>
         } @else {
           <ul class="items">
-            @for (it of data.items; track itemKey(it); let i = $index) {
+            @for (it of data.items; track it.copyKey + it.cardKey; let i = $index) {
               <li>
                 @if (it.name) {
                   <!-- H-1212 (B3, second line because the row has a stepper): the name over its printing code. -->
