@@ -108,7 +108,7 @@
         }
       </ul>
       @if (g.id === 'history' && hasOlder()) {
-        <button matButton="outlined" type="button" class="show-older" appOnePress [attr.aria-busy]="loadingOlder() ? 'true' : null" (click)="loadOlder()">
+        <button matButton="outlined" type="button" class="show-older" [attr.aria-busy]="loadingOlder() ? 'true' : null" (click)="loadOlder()">
           {{ text.showOlder }}
         </button>
       }

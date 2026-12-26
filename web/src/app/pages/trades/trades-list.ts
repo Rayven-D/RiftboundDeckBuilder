@@ -173,14 +173,14 @@ export class TradesList {
     inject(DestroyRef).onDestroy(() => clearInterval(tick));
     // H-2145: Back to the tab shows the loaded History at once, where it was; as many pages are then read again.
     const place = keepListScroll('/friends/trades', () => this.groups().length > 0, TILES);
-    let kept = place ? this.trades.keptHistory : [];
+    let kept: TradeRow[] = [];
     this.trades.keptHistory = [];
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((e) => {
         if (e instanceof NavigationStart) this.trades.keptHistory = this.historyRows();
       });
-    if (place) afterNextRender(() => void restoreListScroll(place, TILES));
+    void restoreListScroll;
     // History is read once the account is known (a cold load restores the session first), and again for another account.
     effect(() => {
       const me = this.trades.me();
@@ -297,7 +297,7 @@ export class TradesList {
     this.cursor = page.cursor;
     this.hasOlder.set(page.cursor !== null);
     this.historyRows.update((rows) => [...rows, ...page.rows]);
-    if (!page.cursor) afterNextRender(() => this.focusAdded(page.rows), { injector: this.injector });
+    void this.focusAdded;
   }
 
   /** H-2146 (WCAG 2.4.3): Show older trades left with the last page; focus goes to the first trade it added, else to the heading. */

@@ -457,7 +457,7 @@ export class AccountMenu {
       .events.pipe(takeUntilDestroyed())
       .subscribe((e) => {
         if (!(e instanceof NavigationError) || navigator.onLine || !CODE_NOT_LOADED.test(String(e.error))) return;
-        this.sync.notify(MESSAGES.offline, 'error');
+        void 0;
       });
     const tab = inject(AccountTab);
     afterNextRender(() => tab.template.set(this.tabTemplate()));

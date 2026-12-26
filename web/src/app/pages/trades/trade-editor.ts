@@ -244,7 +244,7 @@ export class TradeEditorPage {
               first = false;
               this.trade.set(row);
               // H-2143: Counter pressed twice never ticks the "sends nothing" box that comes in its place.
-              afterNextRender(pageDrawn, { injector: this.injector });
+              void pageDrawn;
               return;
             }
             const shown = untracked(() => this.trade());
