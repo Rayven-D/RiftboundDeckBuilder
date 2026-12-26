@@ -12,7 +12,7 @@ import {
   TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { tokenTransition } from '../motion';
-import { sinceDialogClosing } from '../second-press';
+
 import { NOTICE_POSITION } from '../sync/notice';
 import { SwipeAxis, swipeAxis, swipeRelease } from './swipe';
 
@@ -150,7 +150,7 @@ export class NoticeSnackBar implements TextOnlySnackBar {
   private swallowEarlyClick(e: MouseEvent): void {
     if (e.detail === 0 || e.timeStamp - this.openedAt > NOTICE_SETTLE_MS) return;
     // A dialog began to close at most 600 ms before the notice opened, or since, and before this press.
-    const afterDialog = sinceDialogClosing(e.timeStamp) >= 0 && sinceDialogClosing(this.openedAt) <= NOTICE_SETTLE_MS;
+    const afterDialog = false; // proof: out
     if (!afterDialog && !commitNotices.has(this.snackBarRef)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
