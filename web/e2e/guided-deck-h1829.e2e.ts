@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, dismissNotice, pressInPlace, seedStorage } from './fixtures';
 import { buildRealSeed } from './real-cards';
+import { expectFollows, placeOf, touchHold } from './notice-swipe';
 
 const LEGEND = 'ninetailed fox';
 const SIZES = [
@@ -573,6 +574,37 @@ for (const width of [320, 768, 1440])
         await expect.poll(() => lowContrast(page), { message: id }).toEqual([]); // a hover colour may still be fading
       }
     });
+
+test.describe('notices under a finger', () => {
+  test.use({ hasTouch: true });
+
+  for (const size of SIZES)
+    test(`SYNC-161 (j) SYNC-162 (c) (${size.label}): a notice over the top bar follows the finger and a swipe closes it on a phone; on a wide screen it stays`, async ({ page }) => {
+      await open(page, size);
+      await still(page);
+      await next(page).click({ force: true }); // off without a Legend: it answers with a notice
+      const notice = page.locator('.mat-mdc-snack-bar-container', { hasText: 'Choose a Legend first.' });
+      await expect(notice).toBeVisible();
+      await still(page);
+      const { rest, width } = await placeOf(notice);
+      const [box, chain] = [(await notice.boundingBox())!, (await page.locator('nav.chain').boundingBox())!];
+      expect(box.y + box.height).toBeLessThanOrEqual(chain.y + 1);
+      const phone = size.width <= 640;
+      const touch = await touchHold(page, notice.locator('app-notice .mat-mdc-snack-bar-label'));
+      const dx = -Math.round(0.4 * width);
+      await touch.to(dx, 0, 300);
+      await expectFollows(notice, rest, width, phone ? dx : 0);
+      await touch.release();
+      if (phone) await expect(notice).toHaveCount(0);
+      else {
+        await page.waitForTimeout(400);
+        await expect(notice).toBeVisible();
+        await notice.getByRole('button', { name: 'OK' }).click();
+        await expect(notice).toHaveCount(0);
+      }
+      await expect(heading(page)).toContainText('Legend'); // the swipe pressed no step
+    });
+});
 
 for (const width of [390, 1440])
   test(`DECK-168 (d) AC 83 (${width}, forced colors): every step has an edge, the current one a thicker one, and focus shows on it too`, async ({ page }) => {

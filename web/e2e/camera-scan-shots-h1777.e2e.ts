@@ -4,7 +4,8 @@
  */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { Seed } from './fixtures';
+import { showCard } from './fake-camera';
+import { type Seed, dismissNotice } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { FURY_RUNE, JA, JINX, W, WIELDER, box, lock, openScan, rows, settled, showList, strip, tab } from './scan-stand-ins';
 
@@ -44,4 +45,17 @@ for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [320, 'dark']] as 
     await strip(page).locator('.not-right').click();
     await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible();
     await shot('picker-stand-in');
+  });
+
+// H-1900 (SPEC-020 SCAN-184 (b)): the question after a clearly seen star with no known signed card; its line is the longest one.
+for (const [width, scheme] of [[320, 'dark'], [390, 'light']] as const)
+  test(`picture of the question about a star (${width}, ${scheme})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await openScan(page, seed, { width, height: width === 320 ? 640 : 844 }, { scheme });
+    await showCard(page, { code: 'RAD • 176*/167', name: ['Exemplar of Demacia'] });
+    await expect(page.getByRole('dialog', { name: 'Is this the right card?' })).toBeVisible({ timeout: 40_000 });
+    await dismissNotice(page); // blocked Firebase's "Couldn't sync." lies over the title
+    await page.waitForTimeout(3000); // the card pictures
+    await settled(page);
+    await page.screenshot({ path: join(DIR!, `picker-star-${width}-${scheme}.png`) });
   });

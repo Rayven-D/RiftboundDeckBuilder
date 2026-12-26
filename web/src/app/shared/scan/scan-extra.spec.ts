@@ -171,6 +171,7 @@ class Stand {
   private decided(r: Decision): void {
     if (r.kind === 'idle') return this.status(r.status);
     if (r.kind === 'picker') throw new Error(`asks: ${r.picker.reason}`);
+    if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
     this.epoch++;
     this.added.push({ code: r.lock.printing.code, at: this.t });
   }

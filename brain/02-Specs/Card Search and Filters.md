@@ -4,7 +4,7 @@ id: SPEC-014
 version: 0.9.3
 status: draft
 depends_on: [SPEC-001, SPEC-002, SPEC-003, SPEC-007, SPEC-008, SPEC-015, SPEC-022]
-pins: "SPEC-001 0.11.1, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-007 0.56, SPEC-015 0.13, SPEC-022 0.2.0"
+pins: "SPEC-001 0.12.0, SPEC-002 0.8.12, SPEC-003 0.44, SPEC-007 0.56, SPEC-015 0.13, SPEC-022 0.2.0"
 consumers: [SPEC-003, SPEC-006, SPEC-007, SPEC-016, SPEC-019]
 research: ["[[Card Data & Images]]", "[[Deck Construction Rules]]", "[[Card Keywords]]", "[[Sets]]", "[[Format Catalog]]"]
 decisions: ["[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0018 Riot Icons and Keyword Colors]]"]
@@ -348,7 +348,7 @@ Card names are fixture or research names; **attribute values are invented test v
 - Result tiles: each host's spec (SPEC-006 DECK-125, SPEC-007 COLL-101); since v0.6 the three add hosts' tiles share the frame and overlay of SEARCH-069 (the editor's tile is untouched, RJ).
 
 ## Open questions / BLOCKED
-- **Open for RJ (H-1829), *default, proposed*:** The filters each step leaves out, the one My cards switch in place of Owned, the search icon on phones, the one Filter and sort button with the sort inside, and where the active count, chips and count line show (SEARCH-074). RJ's words give the guide, its order, own cards first, carrying on where left off and the look chosen from the mockups; the full list is in [[Deck Import]] Open questions (v0.41).
+- **Open for RJ (H-1829), *default, proposed*:** The filters each step leaves out, the one My cards switch in place of Owned, the search icon on phones, the one Filter and sort button with the sort inside, and where the active count, chips and count line show (SEARCH-074). RJ's words give the guide, its order, own cards first, carrying on where left off and the look chosen from the mockups; the full list is in [[Deck Import]] Open questions (v0.42).
 1. ~~Rules text~~ and ~~Collection owned-only~~: **resolved by RJ 2026-11-28, chat** (H-706 Q1, Q3 accepted; ADR-0010 answers part 2 item 6): SEARCH-011, SEARCH-061.
 2. **Meaning resolved, fields `unverified` (H-020):** RJ 2026-11-28, chat: "Cost means the energy and power costs" (SEARCH-026, one Cost group with Energy and Power rows: RJ's decision since v0.3, H-717 "Yes to 717"). **v0.4.11 (H-944):** the live payload settles the shapes (SPEC-001 0.5 CARD-028): `stats.energy` is a number, `stats.cost` is the pip string (energy + power pips), and `stats.power` is defined as the **pip count** (*default, proposed* in SPEC-001). Still **`unverified`**: that one `C` pip is one power cost as printed (SPEC-001 Open question 22); a Card Gallery comparison would confirm it.
 3. **Card data sources (v0.4.11, H-944; SPEC-001 0.5):** domains, Champion Unit, Signature, champion tag, category strings and variant kinds now have live sources (shown once H-943 ships the snapshot). **Still no source:** preview (CARD-006), keywords (none in the payload), artist names (CARD-055), rarity order (SPEC-007 Open question 4). **Set order:** the API returns sets alphabetically (OGN, OGS, RAD, SFD, UNL, VEN), not in release order, so SEARCH-027's "newest first" (`setOrder` descending) lists VEN first and RAD, the newest set, fourth; whether to keep API order is SPEC-001 Open question 13 (RJ). Groups with no values stay hidden (SEARCH-004).

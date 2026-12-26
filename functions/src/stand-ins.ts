@@ -39,6 +39,7 @@ const SPECIAL_SET_PREFIXES: readonly string[] = ['T1A', 'T1S'];
 const NUMBER_CORRECTIONS: ReadonlyMap<number, { listed: string; printed: string }> = new Map([
   [732655, { listed: '005*/005', printed: '005/005' }],
   [678052, { listed: '202/298', printed: '202b/298' }],
+  [724641, { listed: '179*/167', printed: '176*/167' }], // Jarvan IV, Exemplar of Demacia, signed (H-1900)
 ]);
 
 /** What a run carries over from the stored list. */
