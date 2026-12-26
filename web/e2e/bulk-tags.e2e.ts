@@ -227,7 +227,8 @@ test('COLL-027 AC 84 (H-1144) 390: Tags… is a 44 px icon button in the one row
   expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
   expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
   // One row: every bar button shares a vertical centre (±2 px), stays on screen, and no text label is cut.
-  const rows = await bar.getByRole('button').evaluateAll((bs) =>
+  // H-2182: Select all sits in the row above, beside the count.
+  const rows = await bar.locator('.selection-actions').getByRole('button').evaluateAll((bs) =>
     bs.map((b) => {
       const r = b.getBoundingClientRect();
       return { mid: r.top + r.height / 2, right: r.right, cut: !b.classList.contains('bar-icon') && b.scrollWidth > b.clientWidth + 1 ? b.textContent?.trim() : false };

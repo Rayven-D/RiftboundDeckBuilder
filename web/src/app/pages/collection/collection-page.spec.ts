@@ -1234,6 +1234,130 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
   });
 
+  describe('Select all (H-2182)', () => {
+    const big = () => generateLargeSample(600); // 200 cards, three printings each
+    const all = (h: RouterTestingHarness) => el(h).querySelector<HTMLButtonElement>('button.select-all')!;
+    const count = (h: RouterTestingHarness) => Number(/^\d+/.exec(text(h, '.selection-count')!)![0]);
+    async function press(h: RouterTestingHarness, b: HTMLElement) {
+      b.click();
+      await settle(h);
+    }
+    async function search(h: RouterTestingHarness, q: string) {
+      const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+      input.value = q;
+      input.dispatchEvent(new Event('input'));
+      await settle(h, 200);
+    }
+
+    it('COLL-118 / H-2182: Select all selects every tile of the place, also the ones not drawn; Deselect all selects none; it is one button named by its text', async () => {
+      const sample = big();
+      const h = await setup('/collection', { sample });
+      expect(all(h)).toBeNull(); // only in Select mode
+      await startSelecting(h, 0);
+      const button = all(h);
+      expect(button.textContent?.trim()).toBe('Select all');
+      expect(tiles(h).length).toBeLessThan(600);
+      await press(h, button);
+      const copies = Object.values(sample.collection.cards).reduce((s, c) => s + c.quantity, 0);
+      expect(text(h, '.selection-count')).toBe(`600 cards selected, ${copies} copies`);
+      expect(new Set(tiles(h).map((t) => t.getAttribute('aria-checked')))).toEqual(new Set(['true']));
+      expect(all(h)).toBe(button); // the same element, so focus stays on it
+      expect(button.textContent?.trim()).toBe('Deselect all');
+      expect(['aria-pressed', 'aria-label', 'aria-disabled', 'disabled'].filter((a) => button.hasAttribute(a))).toEqual([]);
+      await press(h, button);
+      expect(text(h, '.selection-count')).toBe('0 cards selected, 0 copies');
+      expect(new Set(tiles(h).map((t) => t.getAttribute('aria-checked')))).toEqual(new Set(['false']));
+      expect(button.textContent?.trim()).toBe('Select all');
+    });
+
+    it('COLL-118 (a) / H-2182: Select all takes only what the search and a filter show, and adds nothing when they are gone', async () => {
+      const sample = big();
+      const h = await setup('/collection?q=gambit', { sample });
+      const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
+      expect([gambits > 0, gambits < 600]).toEqual([true, true]);
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Deselect all');
+      await search(h, '');
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Select all'); // more tiles than the selected ones now
+      TestBed.resetTestingModule();
+
+      const f = await setup('/collection?cat=battlefield', { sample });
+      const fields = Object.values(sample.catalog.cards).filter((c) => c.category === 'battlefield').length * 3;
+      expect([fields > 0, fields < 600]).toEqual([true, true]);
+      await startSelecting(f, 0);
+      await press(f, all(f));
+      expect(count(f)).toBe(fields);
+    });
+
+    it('COLL-118 (a) / H-2182: a search after Select all deselects what it hides', async () => {
+      const sample = big();
+      const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
+      const h = await setup('/collection', { sample });
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      expect(count(h)).toBe(600);
+      await search(h, 'gambit');
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Deselect all');
+      await search(h, '');
+      expect(count(h)).toBe(gambits);
+    });
+
+    it('COLL-118 / H-2182: with one tile pressed off it reads Select all again; the press that completes the selection makes it Deselect all', async () => {
+      const h = await setup('/collection', { sample: big() });
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      await press(h, tiles(h)[1]);
+      expect([count(h), all(h).textContent?.trim()]).toEqual([599, 'Select all']);
+      await press(h, tiles(h)[1]);
+      expect([count(h), all(h).textContent?.trim()]).toEqual([600, 'Deselect all']);
+      await press(h, tiles(h)[1]);
+      await press(h, all(h)); // from a partial selection it selects the rest
+      expect(count(h)).toBe(600);
+    });
+
+    it('COLL-118 (c) / H-2182: Done and Cancel after Select all leave Select mode with nothing selected', async () => {
+      const h = await setup('/collection', { sample: big() });
+      for (const leave of [() => selectButton(h)!, () => barButton(h, 'Cancel')!]) {
+        await startSelecting(h, 0);
+        expect([count(h), all(h).textContent?.trim()]).toEqual([0, 'Select all']);
+        await press(h, all(h));
+        expect(count(h)).toBe(600);
+        await press(h, leave());
+        expect(el(h).querySelector('.selection-bar')).toBeNull();
+        expect(all(h)).toBeNull();
+      }
+    });
+
+    it('COLL-118 / H-2182: with no match it stays Select all, not disabled, and a press selects nothing', async () => {
+      const h = await setup('/collection?q=zhonya', { sample: big() });
+      await startSelecting(h, 0);
+      expect([all(h).textContent?.trim(), all(h).disabled, all(h).getAttribute('aria-disabled')]).toEqual(['Select all', false, null]);
+      await press(h, all(h));
+      expect([count(h), all(h).textContent?.trim()]).toEqual([0, 'Select all']);
+    });
+
+    it('COLL-118 (k) / H-2182: from 40rem it is beside Done under Sort by, before it; on phones in the selection bar between the count and the actions', async () => {
+      const h = await setup('/collection', { desktop: true });
+      await startSelecting(h, 0);
+      expect(Array.from(el(h).querySelectorAll('.groups-end button')).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Done']);
+      expect(el(h).querySelectorAll('button.select-all')).toHaveLength(1);
+      TestBed.resetTestingModule();
+
+      const p = await setup('/collection', { phone: true });
+      await startSelecting(p, 0);
+      expect(el(p).querySelectorAll('button.select-all')).toHaveLength(1);
+      expect(Array.from(el(p).querySelector('.selection-bar')!.children).slice(0, 3).map((c) => ['selection-count', 'select-all', 'selection-actions'].find((k) => c.classList.contains(k)))).toEqual(['selection-count', 'select-all', 'selection-actions']);
+      const button = all(p);
+      await press(p, button);
+      expect(all(p)).toBe(button);
+      expect(button.textContent?.trim()).toBe('Deselect all');
+    });
+  });
+
   it('SPEC-007 AC 55 / COLL-118 (i): Cancel in the Remove confirmation writes nothing and keeps the selection', async () => {
     const h = await setup('/collection?in=none');
     await startSelecting(h, 2);
