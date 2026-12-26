@@ -57,12 +57,16 @@ const FILTERS = {
   cards: [
     { key: 'cat', value: 'unit', name: 'Unit' },
     { key: 'cat', value: 'legend', name: 'Legend' },
+    { key: 'cat', value: 'battlefield', name: 'Battlefield' },
   ],
   decks: [
     { key: 'lock', value: 'locked', name: '' },
     { key: 'legality', value: 'legal', name: '' },
+    { key: 'source', value: 'user', name: '' },
   ],
 } as const;
+/** FRND-057: a friend's decks carry no source, so there the third one is Ownership. */
+const FRIEND_THIRD = { key: 'own', value: 'ready', name: '' } as const;
 const SEARCH = { cards: 'Gambit', decks: 'Generated' } as const;
 
 const dialog = (page: Page): Locator => page.locator('mat-dialog-container');
@@ -107,8 +111,8 @@ async function openSheet(page: Page): Promise<void> {
   await pressPauseOver(page); // the entrance
 }
 
-async function choose(page: Page, list: ListPage, nth: 0 | 1): Promise<Params> {
-  const f = FILTERS[list.kind][nth];
+async function choose(page: Page, list: ListPage, nth: 0 | 1 | 2): Promise<Params> {
+  const f = list.kind === 'decks' && nth === 2 && list.path.startsWith('/friends/') ? FRIEND_THIRD : FILTERS[list.kind][nth];
   if (list.kind === 'cards') {
     const option = dialog(page).getByRole('group', { name: 'Type', exact: true }).getByRole('checkbox', { name: f.name });
     await option.click();
@@ -147,11 +151,12 @@ async function pressShow(page: Page, list: ListPage, on: number, address: Params
   return { total, on, address };
 }
 
+const label = (list: ListPage, on: number): string => (on ? `Filters, ${on} ${list.kind === 'cards' ? 'active' : 'on'}` : 'Filters');
+
 /** The list, the count on the button and the address: now, once a late history step would be over, and after a reload. */
 async function expectHeld(page: Page, list: ListPage, held: Held): Promise<void> {
-  const label = held.on ? `Filters, ${held.on} ${list.kind === 'cards' ? 'active' : 'on'}` : 'Filters';
   const check = async () => {
-    await expect(filtersButton(page)).toHaveAttribute('aria-label', label);
+    await expect(filtersButton(page)).toHaveAttribute('aria-label', label(list, held.on));
     await expect(page.locator(list.count)).toHaveText(new RegExp(`^\\s*(Showing )?${held.total} `));
     if (list.drawsAll) await expect(page.locator(list.tile)).toHaveCount(Number(held.total.replace(/,/g, '')));
     await expect.poll(() => params(page)).toEqual(held.address);
@@ -213,6 +218,22 @@ export const SCENARIOS: readonly Scenario[] = [
       const second = await choose(page, list, 1);
       const both = list.kind === 'cards' ? { cat: 'legend,unit' } : { ...first, ...second };
       await expectHeld(page, list, await pressShow(page, list, 2, both));
+      await backLeaves(page, list);
+    },
+  },
+  {
+    title: 'three filters in a row',
+    run: async (page, list) => {
+      let address: Params = {};
+      for (const nth of [0, 1, 2] as const) {
+        await openSheet(page);
+        const chosen = await choose(page, list, nth);
+        address = list.kind === 'cards' ? { cat: [address['cat'], chosen['cat']].filter(Boolean).join().split(',').sort().join() } : { ...address, ...chosen };
+        const held = await pressShow(page, list, nth + 1, address);
+        await expect(filtersButton(page)).toHaveAttribute('aria-label', label(list, nth + 1));
+        await expect.poll(() => params(page)).toEqual(address);
+        if (nth === 2) await expectHeld(page, list, held);
+      }
       await backLeaves(page, list);
     },
   },
