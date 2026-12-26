@@ -98,7 +98,7 @@ export class GuideCards {
   protected readonly shown = this.endless.shown;
   protected readonly filtering = computed(() => hasNoMatchFilters(this.ctx().filters()));
   /** The card whose panel is open (one at a time). */
-  protected readonly open = signal<string | null>(null);
+  readonly open = signal<string | null>(null);
   /** Where the panel's point is: the middle of its card, from the list's left edge. */
   protected readonly point = signal(0);
 

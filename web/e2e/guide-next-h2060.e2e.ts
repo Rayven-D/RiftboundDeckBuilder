@@ -367,6 +367,57 @@ for (const size of SIZES)
     await check(last, 'the last card');
   });
 
+test('DECK-169 (c) DECK-173 (e) (390) / H-2115: in a window 450 px high Next folds beside an open panel and covers none of its buttons; at 844 px it keeps its words', async ({ page }) => {
+  await open(page, PHONE);
+  await chooseLegend(page);
+  await go(page, 'main');
+  await allCards(page);
+  const panel = page.locator('#guide-panel');
+  const item = page.locator(`[data-result="${await items(page).nth(4).getAttribute('data-result')}"]`);
+  await art(item).click();
+  await expect(panel).toBeVisible();
+  await wheel(page, -5000); // the top, where only an open panel could fold it
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+  expect(await panel.evaluate((e) => getComputedStyle(e).paddingRight)).toBe('4px');
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 450 });
+  await wheel(page, -5000);
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+  await corner(item).click();
+  await expect(panel).toBeVisible();
+  await still(page);
+  await expect(next(page)).toHaveClass(/collapsed/);
+  await expect(next(page)).toHaveAccessibleName(WORDS.main);
+  expect((await box(next(page))).width).toBe(56);
+  await shot(page, 'next-panel-390x450');
+  // On screen as it opened, with nothing over it.
+  for (const name of ['.minus', '.plus'])
+    expect(
+      await panel.locator(name).evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        return [r.left + 2, r.right - 2].flatMap((x) => [r.top + r.height / 2, r.bottom - 6].map((y) => b.contains(document.elementFromPoint(x, y))));
+      }),
+      name,
+    ).toEqual([true, true, true, true]);
+  // Wherever the page stands, Next is beside them.
+  const n = await box(next(page));
+  for (const b of await panel.locator('button').all()) {
+    const r = await box(b);
+    expect(r.x + r.width).toBeLessThanOrEqual(n.x);
+  }
+  expect(await sideways(page)).toBe(0);
+  await pressInPlace(page, panel.locator('.plus'));
+  await expect(panel.locator('.qty')).toHaveText('2');
+  await wheel(page, -5000);
+  await expect(next(page)).toHaveClass(/collapsed/);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await wheel(page, -5000);
+  await expect(next(page)).not.toHaveClass(/collapsed/);
+});
+
 test('DECK-173 (b), (e) AC 91 (390): a Legend low in the list brings Next with its words and no scroll; it folds on scrolling down, unfolds on scrolling up and when the step becomes complete, and is folded while the search field has focus', async ({ page }) => {
   await open(page, PHONE);
   await toEnd(page);

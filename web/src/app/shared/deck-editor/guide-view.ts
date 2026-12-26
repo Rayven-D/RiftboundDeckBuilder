@@ -1,5 +1,7 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { displayName } from '../../core/cards/display-names';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
@@ -53,6 +55,9 @@ const NONE_OWNED: Readonly<Record<CardStep, string>> = {
   battlefields: "You don't own any battlefields yet. Showing all.",
   sideboard: "You don't own any cards for this step yet. Showing all.",
 };
+
+/** DECK-169 (c): too low for a card, its panel and Next one above the other; guide-cards.scss has the same height. */
+const LOW = '(max-height: 36rem)';
 
 const nameOf = (step: GuideStep) => (step === 'review' ? STEP_NAME.review : ZONE_LABEL[step]);
 
@@ -312,6 +317,10 @@ export class GuideView implements OnInit {
   private readonly fab = viewChild(PageFab);
   /** The search field has focus: Next stays folded on phones. */
   protected readonly typing = signal(false);
+  private readonly low = toSignal(inject(BreakpointObserver).observe(LOW));
+  private readonly cards = viewChild(GuideCards);
+  /** Next is its icon only, on phones: while the user searches, and beside an open panel in a low window. */
+  protected readonly folded = computed(() => this.typing() || (!!this.low()?.matches && !!this.cards()?.open()));
   /** The floating Next is there. */
   protected readonly canNext = computed(() => this.ready() && this.host().catalog() !== null && this.cardStep() !== null && this.host().draft().legend !== null);
   protected readonly complete = computed(() => {
