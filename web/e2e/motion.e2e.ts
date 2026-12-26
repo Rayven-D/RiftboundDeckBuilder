@@ -7,6 +7,7 @@
  * parts moved, and that nothing ran under reduced motion.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
@@ -21,6 +22,7 @@ interface VtRecord {
 
 test.beforeEach(async ({ context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await context.addInitScript(() => {
     const w = window as unknown as { __vt: VtRecord[] };
     w.__vt = [];

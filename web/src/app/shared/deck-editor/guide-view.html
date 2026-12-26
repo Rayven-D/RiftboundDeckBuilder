@@ -4,34 +4,15 @@
 
 <div class="main-col">
   <div #sentinel class="sentinel" aria-hidden="true"></div>
-  <nav class="chain" [class.chain--stuck]="stuck()" aria-label="Steps">
-    <ol>
-      @for (s of steps(); track s.id) {
-        <li [class.at]="s.current">
-          <button
-            type="button"
-            [class]="'tag tag--' + s.look"
-            [attr.data-step]="s.id"
-            [attr.aria-label]="s.label"
-            [attr.aria-current]="s.current ? 'step' : null"
-            [attr.aria-disabled]="s.off ? 'true' : null"
-            [attr.aria-describedby]="s.off && ready() ? 'guide-needs-legend' : null"
-            (click)="open(s.id)"
-          >
-            <span class="shape" aria-hidden="true"></span>
-            @if (s.done) {
-              <app-icon name="check" />
-            } @else if (s.look === 'next') {
-              <app-icon name="chevron_right" />
-            } @else {
-              <span class="number">{{ s.number }}</span>
-            }
-            <span class="step-name">{{ s.name }}</span>
-          </button>
-        </li>
-      }
-    </ol>
-  </nav>
+  <nav
+    app-guide-chain
+    class="chain"
+    [class.chain--stuck]="stuck()"
+    aria-label="Steps"
+    [steps]="steps()"
+    [offReasonId]="ready() ? 'guide-needs-legend' : null"
+    (open)="open($event)"
+  ></nav>
   <span hidden id="guide-needs-legend">{{ text.chooseLegend }}</span>
 
   <!-- One element per step, so a step starts at its first cards and slides in (Brief H-1829 §11). -->

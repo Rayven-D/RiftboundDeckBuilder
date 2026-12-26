@@ -16,6 +16,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
+import { standInPictures } from './card-pictures';
 import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
@@ -111,6 +112,7 @@ for (const [label, size, scheme] of [
 ] as const) {
   test(`COLL-138 and SPEC-021 PRICE-060, PRICE-062, PRICE-064, PRICE-066, PRICE-090 (${label}): chips on Collection, Deck detail and Wishlist`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     const errors = watchErrors(page);
     const firestore: string[] = [];
     page.on('request', (r) => /firestore\.googleapis\.com|:8080\//.test(r.url()) && firestore.push(r.url()));
@@ -199,6 +201,7 @@ for (const [label, size, scheme] of [
 
 test('SPEC-021 PRICE-100 / AC 22 and HOME-005 (1440): enabled false hides every price and Home\'s notice; a fresh browser shows the notice', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, priceCache(false));
   await page.goto('/collection');
@@ -226,6 +229,7 @@ for (const [label, size] of [
   test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await blockFirebase(context);
+    await standInPictures(context);
     await installFakeCamera(page, {});
     await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
     await page.setViewportSize(size);
@@ -273,6 +277,7 @@ for (const [label, size] of [
 
   test(`DECK-150 and SPEC-021 PRICE-067 / AC 31 (${label}): the deck editor's card details show the link chip with no marks; tiles, rows and the Decks list show no price`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize(size);
     await open(page, priceCache());
     await page.goto('/decks');
@@ -293,6 +298,7 @@ for (const [label, size] of [
 
 test('SPEC-021 PRICE-065, PRICE-072 / AC 16, AC 32 and PRICE-081 / AC 19 (1440): moving the FOIL copy updates both rail chips without a reload; with the switch off nothing price-related shows', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await open(page, priceCache());
@@ -328,6 +334,7 @@ test('SPEC-021 PRICE-065, PRICE-072 / AC 16, AC 32 and PRICE-081 / AC 19 (1440):
 
 test('SPEC-021 PRICE-072 / AC 32 (1440): Fill with free copies keeps the Collected step and updates its amount', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await open(page, priceCache());
@@ -365,6 +372,7 @@ const contrast = (chip: Locator) =>
 for (const scheme of ['dark', 'light'] as const) {
   test(`SPEC-021 PRICE-054, PRICE-055 / AC 30 (390 ${scheme}): link and deck chips: text at least 4.5:1, a focus ring by keyboard, a 44 px hit area, a border with forced colours`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await open(page, priceCache());
@@ -405,6 +413,7 @@ for (const scheme of ['dark', 'light'] as const) {
 for (const width of [1440, 1024]) {
   test(`SPEC-021 PRICE-071 / AC 15 and SPEC-007 AC 94 (${width}): a rail total with unpriced copies says so in its tooltip and its name`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize({ width, height: 900 });
     const cache = JSON.parse(priceCache()) as { doc: { p: Record<string, unknown> } };
     delete cache.doc.p[P];
@@ -422,6 +431,7 @@ for (const width of [1440, 1024]) {
 test('SPEC-020 AC 140 / SCAN-108 (390): with the price switch off the scan shows no chip and no attribution, and a card is still added', async ({ page, context }) => {
   test.setTimeout(120_000);
   await blockFirebase(context);
+  await standInPictures(context);
   await installFakeCamera(page, {});
   await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize({ width: 390, height: 844 });
@@ -448,6 +458,7 @@ test('SPEC-010 AC 132 / SYNC-125 and PRICE-112 (1440): a signed-out visitor on H
   const asked: string[] = [];
   page.on('request', (r) => /firestore\.googleapis\.com|:8080\/|firebase-adapters/.test(r.url()) && asked.push(r.url()));
   await blockFirebase(context);
+  await standInPictures(context);
   for (const path of ['/', '/tournaments']) {
     await page.goto(path);
     await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });

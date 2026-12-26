@@ -1,137 +1,147 @@
 /**
- * SPEC-017 Home example data (HOME-020…HOME-024, HOME-040, HOME-042; Brief H-786 §1.4): one static constant per panel,
- * fed to the real shared components. Invented names, abstract placeholder art (`sampleCardArt`), no ids that exist in
- * a user's data. Nothing here is read from or written to a store, the cache or Firestore. No meta statistics (ADR-0003):
- * the stats describe the example deck's own cards only.
+ * SPEC-017 Home example data (HOME-020 to HOME-023, HOME-026, HOME-027, HOME-040, HOME-042; Brief H-2000 §1): what each
+ * panel feeds to the real shared components. The cards, the deck and its numbers are in `home-cards.ts`, checked by its
+ * unit test; the friends are made up. Nothing here is read from or written to a store, the cache or Firestore.
+ *
+ * A picture is given as its address; the page hands it on only once it is loaded (`HomePictures`).
  */
-import type { DeckTileSummary } from '../../core/decks';
-import type { DeckStats, EnergyBar, StatsSegment } from '../../core/decks/deck-stats';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { CollectionTile } from '../../shared/collection/collection-view';
-import type { DeckBand, RailRow } from '../../shared/collection/places-view';
+import type { RailRow } from '../../shared/collection/places-view';
 import { CARD_INBOX, FOLDER_ICONS, IN_DECKS, MASTER, MASTER_NAME } from '../../shared/collection/places-view';
+import type { GuideCardView } from '../../shared/deck-editor/guide-card';
+import type { GuideChainStep } from '../../shared/deck-editor/guide-chain';
 import { changeLines } from '../../shared/deck-history/deck-history';
-import { sampleCardArt } from '../../shared/deck/sample-art';
+import type { FriendTilePicture } from '../../shared/friends/friend-tile-face';
+import type { ScanStripPrinting } from '../../shared/scan/scan-strip-card';
+import { EXAMPLE_COUNTS, FALLING_STAR, HEXTECH_RAY, KAISA, KENNEN, RIVEN, WATCHER, type HomeCard } from './home-cards';
 
-/** The example deck's name everywhere on Home (HOME-020, HOME-021). */
-export const EXAMPLE_DECK = 'Storm Control';
+/** The example deck's name (HOME-023). */
+export const EXAMPLE_DECK = "Kai'Sa Spells";
 
-// ---------------------------------------------------------------- band 3: deck tile + compact stats (HOME-020)
+// ---------------------------------------------------------------- band 3: the New deck guide (HOME-020)
 
-/** 55 of 66 copies is 83% (rounded down, OWN-101); the Legend art is filled by the whole deck (OWN-100). */
-export const EXAMPLE_DECK_TILE: DeckTileSummary = {
-  deckId: 'home-example',
-  name: `${EXAMPLE_DECK} (example)`,
-  sourceLine: 'Example deck',
-  sourceTitle: 'Example deck',
-  sourceDates: null,
-  legalityVerdict: 'legal',
-  legalityLabel: 'Legal in Standard',
-  // H-1420 HOME-C2: the example tile shows no legality line.
-  legalityShown: false,
-  ownershipLine: '55 of 66 available',
-  // H-1420 HOME-C3: no "Partly available" chip (the copies line and 83% say it); 'unavailable' renders no chip
-  // (OWN-102) and changes nothing else on the tile.
-  ownershipFilter: 'unavailable',
-  lockBadge: null,
-  updatedAt: '2026-11-30T18:40:00',
-  legend: { name: 'Storm Caller', imageUrl: sampleCardArt('#2f8f6b', 1) },
-  completionFill: 55 / 66,
-  completionPercent: 83,
-  bans: null,
-  pilot: null,
-  readOnly: false,
-};
-
-const seg = (domain: string, copies: number): StatsSegment => ({
-  kind: 'deck-domain',
-  domains: [domain],
-  label: domain,
-  copies,
-  outsideDeck: false,
-});
-
-/** Energy 1…8+: 3, 6, 8, 5, 4, 2, 2, 1 (sum 31); Mind 18 + Chaos 13 per level. */
-const MIND = [2, 4, 5, 3, 2, 1, 1, 0];
-const CHAOS = [1, 2, 3, 2, 2, 1, 1, 1];
-
-const bars: EnergyBar[] = MIND.map((m, i) => ({
-  level: i + 1,
-  plus: i === 7,
-  copies: m + CHAOS[i],
-  segments: [seg('Mind', m), seg('Chaos', CHAOS[i])].filter((s) => s.copies > 0),
+/** Main Deck is open and complete; Review is next. */
+export const EXAMPLE_STEPS: readonly GuideChainStep[] = ['Legend', 'Champion', 'Main Deck', 'Battlefields', 'Sideboard', 'Review'].map((name, i) => ({
+  id: name,
+  number: i + 1,
+  name,
+  done: name !== 'Review',
+  off: false,
+  current: name === 'Main Deck',
+  look: name === 'Main Deck' ? 'current' : name === 'Review' ? 'next' : 'done',
+  label: `Step ${i + 1}, ${name}`,
 }));
 
-export const EXAMPLE_DECK_STATS: DeckStats = {
-  counted: 31,
-  notInCatalog: 0,
-  noEnergy: 0,
-  deckDomains: ['Mind', 'Chaos'],
-  bars,
-  averageMight: 2.4,
-  distribution: [seg('Mind', 18), seg('Chaos', 13)],
+/** 3 copies in the deck, `owned` of them in the collection: the facts as the guide words them, missing copies first. */
+const guideCard = (card: HomeCard, owned: number): GuideCardView => {
+  const missing = 3 - owned;
+  const ownership = owned > 0 ? `Own ${owned}` : 'Not owned';
+  return {
+    cardKey: card.cardKey,
+    name: card.name,
+    imageUrl: card.imageUrl,
+    wide: false,
+    mode: 'count',
+    on: false,
+    count: 3,
+    block: { word: 'Max', text: '3 copies is the limit.' },
+    banSoon: false,
+    label: `Add one ${card.name}`,
+    cornerLabel: `${card.name}, 3 in Main Deck`,
+    facts: [...(missing > 0 ? [{ text: `${missing} missing`, kind: 'missing' as const }] : []), { text: ownership, kind: 'owned' }],
+    ownership,
+  };
 };
 
-// ---------------------------------------------------------------- band 4: places rail + one card tile (HOME-021)
+export const EXAMPLE_GUIDE_CARDS: readonly GuideCardView[] = [
+  guideCard(HEXTECH_RAY, EXAMPLE_COUNTS.fan.hextechRay.owned),
+  guideCard(FALLING_STAR, EXAMPLE_COUNTS.fan.fallingStar.owned),
+  guideCard(WATCHER, EXAMPLE_COUNTS.fan.watcher.owned),
+];
 
-const row = (
-  sel: RailRow['sel'],
-  icon: RailRow['icon'],
-  name: string,
-  count: number,
-  folder: boolean,
-): RailRow => ({ sel, icon, name, count, notForDecks: false, folder, label: `${name}, ${count} copies` });
+// ---------------------------------------------------------------- band 4: one card of the scan strip (HOME-026)
 
-/** 4 + 66 + 40 + 10 = 120. */
+export const EXAMPLE_SCAN: ScanStripPrinting = {
+  printingId: HEXTECH_RAY.printingId,
+  name: HEXTECH_RAY.name,
+  code: HEXTECH_RAY.printingId,
+  variantLabel: null,
+  imageUrl: HEXTECH_RAY.imageUrl,
+  landscape: false,
+  variant: 'base',
+  recordTypes: null,
+};
+
+export const EXAMPLE_SCAN_COUNT = 2;
+
+// ---------------------------------------------------------------- band 5: places rail and two card tiles (HOME-021)
+
+const row = (sel: RailRow['sel'], icon: RailRow['icon'], name: string, count: number, folder: boolean): RailRow => ({
+  sel,
+  icon,
+  name,
+  count,
+  notForDecks: false,
+  folder,
+  label: `${name}, ${count} copies`,
+});
+
+const { master, inbox, decks, binder, showcase } = EXAMPLE_COUNTS.places;
+
 export const EXAMPLE_RAIL: readonly RailRow[] = [
-  row(MASTER, 'stacks', MASTER_NAME, 120, false),
-  row({ kind: 'none' }, 'inbox', CARD_INBOX, 4, false),
-  row({ kind: 'decks' }, 'playing_cards', IN_DECKS, 66, false),
-  row({ kind: 'folder', folderId: 'home-example-binder' }, FOLDER_ICONS.binder, 'Main binder', 40, true),
-  row({ kind: 'folder', folderId: 'home-example-showcase' }, FOLDER_ICONS.topLoader, 'Showcase', 10, true),
+  row(MASTER, 'stacks', MASTER_NAME, master, false),
+  row({ kind: 'none' }, 'inbox', CARD_INBOX, inbox, false),
+  row({ kind: 'decks' }, 'playing_cards', IN_DECKS, decks, false),
+  row({ kind: 'folder', folderId: 'home-example-binder' }, FOLDER_ICONS.binder, 'Main binder', binder, true),
+  row({ kind: 'folder', folderId: 'home-example-showcase' }, FOLDER_ICONS.topLoader, 'Showcase', showcase, true),
 ];
 
 export const EXAMPLE_ACTIVE_PLACE = MASTER;
 
-export const EXAMPLE_COLLECTION_TILE: CollectionTile = {
-  entryId: 'u:home-example-rally-banner',
-  kind: 'unassigned',
-  cardKey: 'home-example-rally-banner',
-  name: 'Rally Banner',
-  printingId: null,
-  printingLabel: 'Example printing',
+const tile = (card: HomeCard, count: number, order: number, mark?: 'f'): CollectionTile => ({
+  entryId: `home-example-${card.cardKey}`,
+  kind: 'printing',
+  cardKey: card.cardKey,
+  name: card.name,
+  printingId: card.printingId,
+  printingLabel: card.code,
   details: null,
   rarityLine: null,
-  count: 3,
+  count,
   excluded: false,
-  thumbnailUrl: sampleCardArt('#b8563a', 2),
+  thumbnailUrl: card.imageUrl,
   fullUrl: null,
   standIn: false,
-  order: 0,
-};
+  mark,
+  order,
+});
 
-/** "2 in Storm Control" (COLL-115, one line COLL-122). */
-export const EXAMPLE_DECK_BAND: DeckBand = { copies: 2, decks: [EXAMPLE_DECK] };
+/** The 3 foil copies of Hextech Ray, and the 1 Thousand-Tailed Watcher. */
+export const EXAMPLE_TILES: readonly CollectionTile[] = [
+  tile(HEXTECH_RAY, EXAMPLE_COUNTS.fan.hextechRay.owned, 0, 'f'),
+  tile(WATCHER, EXAMPLE_COUNTS.fan.watcher.owned, 1),
+];
 
-// ---------------------------------------------------------------- band 5: two wishlist tiles (HOME-022)
+// ---------------------------------------------------------------- band 6: the deck's missing cards, wished for (HOME-022)
 
-const wish = (id: string, name: string, color: string, seed: number, want: number, decks: number): WishlistEntryView => ({
+const wish = (card: HomeCard, want: number): WishlistEntryView => ({
   entry: {
-    id,
-    cardKey: id,
-    printingId: id,
+    id: `home-example-${card.cardKey}`,
+    cardKey: card.cardKey,
+    printingId: card.printingId,
     anyPrinting: true,
     want,
     fromDecks: {},
     createdAt: '2026-11-30T00:00:00Z',
     updatedAt: '2026-11-30T00:00:00Z',
   },
-  cardName: name,
+  cardName: card.name,
   printingLabel: 'Any printing',
-  imageUrl: sampleCardArt(color, seed),
-  deckLinked: decks > 0,
-  neededFor: Array.from({ length: decks }, (_, i) => ({ deckId: `home-example-${i}`, deckName: `Example deck ${i + 1}`, needs: 1 })),
-  chipText: decks > 1 ? `Needed for ${decks} decks` : null,
+  imageUrl: card.imageUrl,
+  deckLinked: true,
+  neededFor: [{ deckId: 'home-example', deckName: EXAMPLE_DECK, needs: want }],
+  chipText: null,
   owned: 0,
   ownedThisPrinting: null,
   places: null,
@@ -139,11 +149,29 @@ const wish = (id: string, name: string, color: string, seed: number, want: numbe
 });
 
 export const EXAMPLE_WISHLIST: readonly WishlistEntryView[] = [
-  wish('home-example-hextech-ray', 'Hextech Ray', '#3f6fb8', 0, 2, 2),
-  wish('home-example-storm-caller', 'Storm Caller', '#2f8f6b', 1, 1, 0),
+  wish(FALLING_STAR, EXAMPLE_COUNTS.wishlist.fallingStar),
+  wish(WATCHER, EXAMPLE_COUNTS.wishlist.watcher),
 ];
 
-// ---------------------------------------------------------------- band 6: lock badge + two version rows (HOME-023)
+// ---------------------------------------------------------------- band 7: two friends (HOME-027)
+
+export interface ExampleFriend {
+  readonly name: string;
+  /** The Legends of the friend's decks, so never more than the decks. */
+  readonly pictures: readonly FriendTilePicture[];
+  readonly counts: readonly string[];
+  /** A trade from this friend waits for you. */
+  readonly waiting: boolean;
+}
+
+const legend = (card: HomeCard): FriendTilePicture => ({ printingId: card.printingId, name: card.name, imageUrl: card.imageUrl, turned: false });
+
+export const EXAMPLE_FRIENDS: readonly ExampleFriend[] = [
+  { name: 'PoroPal', pictures: [legend(RIVEN), legend(KAISA)], counts: ['2 decks', '412 copies', '7 wanted'], waiting: true },
+  { name: 'RuneRider', pictures: [legend(KENNEN)], counts: ['1 deck', '268 copies', '12 wanted'], waiting: false },
+];
+
+// ---------------------------------------------------------------- band 8: lock badge + two version rows (HOME-023)
 
 export interface ExampleVersion {
   readonly n: number;
@@ -152,21 +180,21 @@ export interface ExampleVersion {
   readonly lines: readonly string[];
 }
 
-/** Change lines in Version history's own format (DECK-130 `changeLines`). */
+/** Change lines in Version history's own format (DECK-130 `changeLines`), with cards of the example deck. */
 export const EXAMPLE_VERSIONS: readonly ExampleVersion[] = [
   {
     n: 3,
     current: true,
     when: 'Nov 30, 2026, 6:40 PM',
     lines: changeLines([
-      { cardKey: 'home-example-storm-caller', zone: 'main', oldQty: 0, newQty: 2, name: 'Storm Caller' },
-      { cardKey: 'home-example-rally-banner', zone: 'main', oldQty: 3, newQty: 1, name: 'Rally Banner' },
+      { cardKey: 'void seeker', zone: 'main', oldQty: 0, newQty: 3, name: 'Void Seeker' },
+      { cardKey: FALLING_STAR.cardKey, zone: 'main', oldQty: 2, newQty: 3, name: FALLING_STAR.name },
     ]),
   },
   {
     n: 2,
     current: false,
     when: 'Nov 28, 2026, 8:15 PM',
-    lines: changeLines([{ cardKey: 'home-example-hextech-ray', zone: 'main', oldQty: 1, newQty: 2, name: 'Hextech Ray' }]),
+    lines: changeLines([{ cardKey: HEXTECH_RAY.cardKey, zone: 'main', oldQty: 1, newQty: 3, name: HEXTECH_RAY.name }]),
   },
 ];

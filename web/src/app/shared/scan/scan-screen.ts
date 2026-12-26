@@ -30,7 +30,6 @@ import { markOf, type MarkKind } from '@shared/marks';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import { STAND_IN_LINE_TEXT, standInNameSuffix } from '../cards/stand-in-text';
 import { CardSheet } from '../card-sheet/card-sheet';
-import { CountBadge } from '../collection/count-badge';
 import { CardArt } from '../deck/card-art';
 import { closeWith } from '../dialog/close-with';
 import { openConfirmDialog } from '../dialog/confirm-dialog';
@@ -106,6 +105,7 @@ import { SCAN_PICKER_REASON_ID, SCAN_PICKER_TITLE_ID, ScanPicker, type ScanPicke
 import { loadReader, type OcrWorker } from './scan-reader';
 import { makeScanSearch, type ScanSearch } from './scan-search';
 import { Chime, buzz, lockSoundNow, readChimeOn, soundAfterNameCheck, writeChimeOn } from './scan-signals';
+import { ScanStripCard } from './scan-strip-card';
 import { markAdded, markWord, notRightOptions, renameAdded, stripPrinting, withNames, type AddedOrder } from './scan-strip';
 import { SCAN_TEXT } from './scan-text';
 import { SCAN_TUNING } from './scan-tuning';
@@ -214,7 +214,7 @@ const RETURNING = ['.torch', '.pause', '.not-right', '.try-again'] as const;
 
 @Component({
   selector: 'app-scan-screen',
-  imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, CountBadge, PriceAttribution],
+  imports: [NgTemplateOutlet, MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner, MatTooltip, Icon, CardArt, CardPrice, PriceAttribution, ScanStripCard],
   templateUrl: './scan-screen.html',
   styleUrls: ['./scan-screen.scss', './scan-list.scss', './scan-foil-tab.scss', './scan-extra.scss'],
   host: {

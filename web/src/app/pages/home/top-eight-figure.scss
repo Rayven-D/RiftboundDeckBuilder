@@ -1,0 +1,16 @@
+@use './panel';
+
+:host {
+  @include panel.frame;
+
+  display: block;
+  border-radius: var(--radius-lg);
+}
+
+.panel-bar {
+  @include panel.bar;
+}
+
+.panel-body {
+  @include panel.body;
+}
