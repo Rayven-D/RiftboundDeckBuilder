@@ -34,10 +34,10 @@ export interface FakeCard {
    */
   readonly light?: boolean;
   /**
-   * H-1779: white print on a light grey card, as on a full art card, which only the adaptive filter reads, whatever the font. The
+   * H-1779: white print on a light grey card, as on a full art card, which only the adaptive filter reads. The
    * table and the card's edge are far darker than the card, so Otsu's one threshold for the whole crop falls between those and the
    * card, and print and card both turn white. The default dark print can't be used for "one filter only": the adaptive filter
-   * sees the light rims around thick dark digits, which was enough to read the code with the font of GitHub's machines.
+   * sees the light rims around thick dark digits, which was enough to read the code on GitHub's Linux machines (most likely their font).
    */
   readonly pale?: boolean;
   /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */

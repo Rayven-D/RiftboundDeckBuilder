@@ -5,7 +5,7 @@
  * skipped card is not asked about again while it lies there.
  *
  * The fake card is `pale`: white print on light grey, which only the adaptive filter reads, as in the AC's example. H-1779: it was
- * the default dark print, meant for the Otsu filter alone, but with the font of GitHub's machines the adaptive filter read that too
+ * the default dark print, meant for the Otsu filter alone, but on GitHub's Linux machines (most likely their font) the adaptive filter read that too
  * (`VENI77/166`), so the scanner locked by "2 of 3" and asked after about 1 s. The test now checks which filters read the code.
  * The card has no name lines, so no name is ever read.
  */
