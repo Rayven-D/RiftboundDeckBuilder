@@ -96,7 +96,7 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
           lines: ['Keywords are now colored tags, and costs show as the icons you know from the cards.'],
         },
       ],
-      bullets: ['The privacy notice now covers your displayed cards and unsaved new decks.', 'General app improvements and bug fixes'],
+      bullets: ['The privacy notice now covers your displayed cards and unsaved new decks.', 'Appearance improvements and bug fixes'],
     });
     expect(JSON.stringify(pinned)).not.toMatch(/alternate art|Promo tick/i);
   });
