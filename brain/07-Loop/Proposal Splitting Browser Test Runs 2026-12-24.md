@@ -1,15 +1,17 @@
 ---
 title: Proposal Splitting Browser Test Runs 2026-12-24
-status: proposed
-updated: 2026-12-24
+status: decided
+updated: 2026-12-25
 ---
 # Proposal Splitting Browser Test Runs 2026-12-24
 
 **Summary**
-- Proposal only (H-1742); nothing is changed. Asked for by the Session Orchestrator so later runs could be split safely.
+- **Decided 2026-12-25 (Session Orchestrator, after the trial below): no change to how the tests run on GitHub.** On a PC with enough
+  memory, two runs of group A files may share one server (`E2E_BASE_URL`, [[Browser Tests]]).
+- The proposal (H-1742) was asked for by the Session Orchestrator so later runs could be split safely.
 - Sorted by reading and by scripted search, not by running. 72 `*.e2e.ts` files on `loop/combined-2026-12-24`; the `.emu.ts` files are not covered.
 - 13 files show no timing and could run beside another run. The other 59 should keep a run of their own for now.
-- The gain is small: the 13 files hold about 29 of the tests outside the camera scan. Their run time was not measured.
+- The gain is small: the 13 files hold about 29 of the tests outside the camera scan. Their run time: see the trial.
 
 ## Groups
 
@@ -31,9 +33,22 @@ bulk-tags, card-details-h1471, card-search, card-sheet, cold-load, collection-fo
 - Tests don't share a page: each gets its own browser context. The module variables are `seed` data built in `beforeAll`, separate in each run.
 - Two runs in one checkout do share `web/test-results/`: give each its own `--output`. Never run the same file in both.
 - add-menu-h1106 and whats-new-h1507 write screenshots into `brain/`; keep each in one run only.
-- `playwright.config.ts` always starts its own server on `E2E_PORT`. Sharing one server, which saves about 2.8 GB, needs a small config option.
+- `playwright.config.ts` starts its own server on `E2E_PORT`, unless `E2E_BASE_URL` names one that already runs (added with the trial). Sharing one was estimated to save about 2.8 GB.
 
-## Before using it
+## The trial (2026-12-25)
+
+GitHub run 51875553293, commit 64e04a99, one machine with 4 cores and 16 GB, one shared server, group A in two halves,
+`--repeat-each=4`. All 408 tests passed.
+
+| | Half A | Half B | Together | Most memory used |
+|---|---|---|---|---|
+| Side by side (ran first) | 326 s | 340 s | 340 s | 6.0 GB |
+| One after the other | 197 s | 204 s | 401 s | 4.6 GB |
+
+- 61 s (15 %) faster together, but each half took about 65 % longer, so tests that check times must stay alone.
+- With only the server running, the whole machine used 3.6 GB (its own system included). The side-by-side part ran on a fresh server, which may have slowed it a little.
+
+## Before using it (as proposed; step 1 is done, group B was not tried)
 
 1. Run group A beside another group A half, sharing one server, with `--repeat-each=4`: all pass, and the free memory is recorded.
 2. Lesson L-020 says never to run two Playwright runs at once in one checkout. It has to be changed first, for group A only.

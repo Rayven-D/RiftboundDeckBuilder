@@ -334,10 +334,11 @@ for (const scheme of ['light', 'dark'] as const) {
           mo.observe(document.body, { subtree: true, childList: true });
         }, host);
         const frames: { t: number; data: string }[] = [];
-        cdp.on('Page.screencastFrame', (f) => {
+        const onFrame = (f: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
           frames.push({ t: (f.metadata.timestamp ?? 0) * 1000, data: f.data });
           void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
-        });
+        };
+        cdp.on('Page.screencastFrame', onFrame);
         await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
         const link = size === PHONE ? page.locator('nav').getByRole('link', { name: nav }).last() : page.locator('aside.sidebar nav.site-nav').getByRole('link', { name: nav }); // Redesign B: the desktop nav is in the sidebar
@@ -346,7 +347,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         await page.waitForTimeout(300);
         await cdp.send('Page.stopScreencast');
-        cdp.removeAllListeners('Page.screencastFrame');
+        cdp.off('Page.screencastFrame', onFrame);
         const t = await page.evaluate(() => {
           const w = window as unknown as { __page: number; __content: number };
           return { __page: w.__page, __content: w.__content };

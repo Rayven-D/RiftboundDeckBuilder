@@ -23,11 +23,10 @@ describe('SPEC-012 check:changelog-release (LOG-053)', () => {
     expect(checkChangelogRelease(JSON.stringify(undated))).toEqual({ ok: false, message: UNDATED_MESSAGE });
   });
 
-  it('LOG-053 / AC 8 passes on the shipped file now 0.0.9 is dated 2026-12-23 (LOG-055, LOG-059), and fails once it is undated again', () => {
-    expect((changelog as { date: string | null }[]).map((e) => e.date)).toEqual(['2026-12-23', '2026-12-18', '2026-12-15', '2026-12-13', '2026-12-13', '2026-12-10', '2026-12-01', '2026-11-26', '2026-11-25']);
-    expect(checkChangelogRelease(JSON.stringify(changelog))).toEqual({ ok: true });
-    const undated = (changelog as { date: string | null }[]).map((e, i) => (i === 0 ? { ...e, date: null } : e));
-    expect(checkChangelogRelease(JSON.stringify(undated))).toEqual({ ok: false, message: UNDATED_MESSAGE });
+  it('LOG-053 / LOG-061 / AC 8 / AC 33 fails on the shipped file while its newest entry is undated, and passes once the release step has dated it', () => {
+    const dates = (changelog as { date: string | null }[]).map((e) => e.date);
+    expect(dates.slice(-9)).toEqual(['2026-12-23', '2026-12-18', '2026-12-15', '2026-12-13', '2026-12-13', '2026-12-10', '2026-12-01', '2026-11-26', '2026-11-25']);
+    expect(checkChangelogRelease(JSON.stringify(changelog))).toEqual(dates[0] === null ? { ok: false, message: UNDATED_MESSAGE } : { ok: true });
   });
 
   it('LOG-053 / AC 8 passes once every date is filled', () => {

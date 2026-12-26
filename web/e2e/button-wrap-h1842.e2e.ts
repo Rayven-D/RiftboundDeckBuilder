@@ -175,7 +175,7 @@ test('H-1842: at 320 px and 200 % text the filter sheet\'s "Clear all" and "Show
   await page.locator('button.filters-button').click();
   const footer = page.locator('app-card-filters-sheet .footer');
   await expect(footer).toBeVisible();
-  const row = () => footer.locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2)));
+  const row = () => footer.locator('button').evaluateAll((bs: HTMLElement[]) => bs.map((b) => Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2)));
   const normal = await row();
   expect(Math.abs(normal[0] - normal[1]), 'one row at normal text').toBeLessThanOrEqual(1);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });

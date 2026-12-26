@@ -15,7 +15,7 @@ const FIRESTORE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(defau
 const ADMIN = { Authorization: 'Bearer owner' };
 const RUN = Date.now().toString(36);
 
-type Entry = { version: string; date: string | null; title: string };
+interface Entry { version: string; date: string | null; title: string }
 const NEWEST = (CHANGELOG as Entry[]).find((e) => e.date !== null)!;
 const OLDER = `0.0.${Number(NEWEST.version.split('.')[2]) - 1}`;
 
