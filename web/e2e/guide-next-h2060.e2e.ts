@@ -473,6 +473,7 @@ test('DECK-173 (e) AC 91 (390): when the browser itself scrolls to hold the card
       const block = document.createElement('div');
       block.style.height = '60px';
       document.querySelector('.main-col')!.before(block);
+      void document.documentElement.scrollHeight; // the layout is asked for before the browser's own frame
     });
     await expect.poll(y, { message: 'the browser scrolled along' }).toBeGreaterThan(before + 40);
     await still(page);
