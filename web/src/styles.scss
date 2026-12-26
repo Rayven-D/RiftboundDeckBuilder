@@ -544,6 +544,12 @@ html {
   }
 }
 
+/* SYNC-161 (j), H-1829: the guided New deck's steps are right under the header on every width, so there a notice opens
+ * over the top bar as on phones. */
+html:has(app-guide):not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+  margin-top: calc(env(safe-area-inset-top) + var(--space-1));
+}
+
 /* SYNC-161 (c), H-901 / H-933 / H-936: notices stay above an open dialog (H-189) but never cover any of its controls.
  * When a notice overlaps the topmost dialog, NoticeLayer puts this class and --notice-clear (px from the viewport top,
  * just below the notice) on the dialog's overlay wrapper: the dialog then starts below the notice and is capped to the
@@ -940,6 +946,26 @@ h1 {
   }
 }
 
+/* H-1842: Material's text buttons have a fixed height, so at large text sizes a label that wraps ran over the edge.
+ * The height Material (or a page, through the token) gives is the least now, and the button grows with its text. No
+ * specificity for the least height: a page's own (44px on Lock in) wins. */
+:is(button, a):where(.mat-mdc-button-base).mdc-button {
+  height: auto;
+  padding-block: var(--space-1);
+}
+
+:where(.mdc-button.mat-mdc-button) {
+  min-height: var(--mat-button-text-container-height, 40px);
+}
+
+:where(.mdc-button.mat-mdc-outlined-button) {
+  min-height: var(--mat-button-outlined-container-height, 40px);
+}
+
+:where(.mdc-button.mat-mdc-unelevated-button) {
+  min-height: var(--mat-button-filled-container-height, 40px);
+}
+
 /* ---- Motion layer (RJ, 2026-11-24) ----
  * Buttons step up 1px on hover and press in on click; linked cards (.lift) rise 2px with a deeper
  * shadow; art in a .zoom-art frame scales 1.03 inside it. Focus rings are never transitioned.
@@ -1007,6 +1033,14 @@ h1 {
 
     :where(.button--outlined:hover:not(:active), .mat-mdc-outlined-button:hover:not(:active, [disabled]))::after {
       inset: 100% -1px -2px;
+    }
+
+    /* H-1898: the same for a raised card, two rows, under whatever it holds. --lift-edge: the card's own border. */
+    :where(.lift:hover:not(:active))::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 100% 0 calc(-2px - var(--lift-edge, 0px));
     }
   }
 
@@ -1588,12 +1622,13 @@ html.vt-sidebar::view-transition-new(*) {
 
 /* Brief H-733 S7: notices (at the top, H-671) come down 8 px to their place and fade in on --dur-med, and leave
  * on --dur-fast, 4 px up. Material's own zoom keyframes are replaced; it then ends both states on its 200 ms
- * fallback timers, which outlast these. Reduced motion: the global block makes both instant. */
-.mat-mdc-snack-bar-container.mat-snack-bar-container-enter {
+ * fallback timers: longer than the closing, and the opening keeps its class, so it isn't cut short. Reduced motion: the global block makes both instant. Three classes: Material's
+ * own rule has two and is added later, so with two here its zoom played instead (H-1902). */
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
   animation: notice-in var(--dur-med) var(--ease-enter) both;
 }
 
-.mat-mdc-snack-bar-container.mat-snack-bar-container-exit {
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
   animation: notice-out var(--dur-fast) var(--ease-out) both;
 }
 

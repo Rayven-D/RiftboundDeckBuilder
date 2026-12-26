@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.114
+version: 1.116
 ---
 # API Contracts
 
@@ -1563,6 +1563,20 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
 
 ## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
 Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Guided New deck (H-1829, SPEC-006 P2):** the same two routes take `?step=legend|champion|main|battlefields|sideboard|review`
+  (the guide's step; an unknown one, or one that needs a Legend, gives the default step) and `?editor=full` (the full
+  editor). `DeckEditor` owns the one draft and shows `app-guide` (`shared/deck-editor/guide-view.ts`) through the
+  `GuideHost` interface, or the full editor. Pure rules: `shared/deck-editor/guided-deck.ts` (`guideRules(data, catalog,
+  asOf)` runs the SPEC-002 evaluator once over all cards; `fitsZone`, `addBlock`, `guideAdd`, `guideAllows`,
+  `opensInGuide`, `firstUnfinishedStep`, `setLegend`, `setChampion`, `runeUp`, `runeDown`, `missingInDeck`).
+  `core/legality/rules.ts` now exports `fits` and `isChampionUnit` for it.
+- **Kept draft of a new deck (DECK-166, SYNC-091):** session storage `rift.new-deck.<uid>` =
+  `{ v: 1, name: string | null, zones: { legend, champion, main, battlefields, runes, sideboard: [cardKey, qty][] } }`
+  (`shared/deck-editor/kept-draft.ts`). Never synced. A value that isn't exactly this, or has a card the card data
+  doesn't know, is ignored whole. Removed on Save, Discard, Start over, sign-out and device clear.
+- **Shared parts with an option for the guide:** `EditorCardData.block` (Card details), `app-card-search [tools]` (the guide's
+  tools row, SEARCH-074) and `sort` in the Filters sheet's data and result (its Sort section, title "Filter and sort") are
+  optional; without them each part is as before.
 - **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
   card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
   DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
@@ -1936,10 +1950,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     binarisations; when the local one's read does not confirm the lock (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy
     is read too and a confirming read wins.
   - **A sure read of a frame from before a change (SCAN-112 (h), 0.4.2, RJ Q56, v1.88):** a read that ends after the picture
-    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
+    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now, frameAt?)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
-    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)).
+    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)). A frame from before the last card was laid
+    there (`frameAt`) never puts that card's row right (H-1911).
   - **One card, one row (SCAN-186, H-1853):** `Decision` has a new kind `{ kind: 'corrected', from, to }`: the plain print just added turned out to be its `a` print
     while it lay unmoved. The loop calls `ScanLoopHost.corrected?(from, to)` (new, optional); the screen moves one copy, with its marks, to the
     row of `to`. `SCAN_TUNING.nameLead` (0.1): how much better a name must fit another card than the last card before it counts for that one.
@@ -2122,5 +2137,7 @@ Oldest first; the 3 newest entries stay here.
 - v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
 - v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 - v1.114 (2026-12-25, H-1892): new document `users/{uid}/profile/cards` with rules; `FriendView` gains optional `profileCards`; `deleteSocialData` deletes the document. New section "Displayed cards". Deploy order: the two functions first, then the rules (SYNC-192 (h)).
+- v1.115 (2026-12-25, H-1829): the guided New deck (`?step=`, `?editor=full`), the kept draft of a new deck in session storage, and the options the guide uses in Card details, the search bar and the Filters sheet. No change to stored or synced data.
+- v1.116 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
 
 History: [[API Contracts changelog]]

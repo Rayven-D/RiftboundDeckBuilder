@@ -13,6 +13,7 @@ import { TRADE_MAX_COUNT, TRADE_MAX_LINES, sortLines, swapEmptySide } from '@sha
 import { nameKey } from '../../core/cards/name-key';
 import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types';
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks';
+import { printingOf } from '../../core/decks/printing-of';
 import type { SearchItem } from '../search/card-search';
 import type { FriendView } from '../friends/friend-view';
 import { wishlistLeftSentence } from '../storage/wishlist-entries';
@@ -458,8 +459,9 @@ export function pickSearchItems(
 ): SearchItem[] {
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
-    const p = catalog?.printings[r.copyKey]; // none for `u`
-    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] }; // CARD-088 (4): never another card's
+    // By the card's own reading of the stored id: none for `u`, never another card's (CARD-088 (4), H-1770).
+    const p = catalog ? printingOf(catalog, card.cardKey, r.copyKey) : undefined;
+    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] };
   });
 }
 

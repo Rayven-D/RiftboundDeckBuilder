@@ -3,6 +3,33 @@
 
 @switch (phase()) {
   @case ('loading') {
+    @if (guideLoading()) {
+      <!-- DECK-167: the guide's name line, chain and cards. -->
+      <div class="loading" aria-busy="true">
+        <h1 class="visually-hidden">{{ isNew() ? 'New deck' : 'Edit cards' }}</h1>
+        <div class="skeleton-delayed">
+          <span class="visually-hidden">Loading the deck editor…</span>
+          <div class="skeleton-title skeleton-block" aria-hidden="true"></div>
+          <div class="skeleton-chain" aria-hidden="true">
+            @for (t of skeletonRows; track t) {
+              <span></span>
+            }
+          </div>
+          <div class="skeleton-layout" aria-hidden="true">
+            <div class="skeleton-tiles">
+              @for (t of skeletonTiles; track t) {
+                <div class="skeleton-tile skeleton-block"></div>
+              }
+            </div>
+            <div class="skeleton-rows">
+              @for (r of skeletonRows; track r) {
+                <div class="skeleton-row"><span class="skeleton-thumb skeleton-block"></span><span class="skeleton-bar skeleton-block"></span></div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    } @else {
     <!-- R-06 (H-788): rendered while loading, visible after 200 ms (shared/skeleton.ts): the title bar, the results as 8
          tiles and the deck list as 6 rows, in the editor's layout. -->
     <div class="loading" aria-busy="true">
@@ -27,6 +54,7 @@
         </div>
       </div>
     </div>
+    }
   }
 
   @case ('not-found') {
@@ -42,51 +70,68 @@
     @if (guest()) {
       <app-guest-banner />
     }
+    @if (guided()) {
+      <app-guide #guide [host]="guideHost">
+        <!-- DECK-171: the name line; everything that isn't needed on every step is in Deck options. -->
+        <div class="name-line">
+          <div class="name-main">
+            @if (renaming()) {
+              <ng-container *ngTemplateOutlet="nameInput" />
+            } @else {
+              <h1 class="guide-name" [attr.title]="name()">{{ name() }}</h1>
+            }
+            @if (changed()) {
+              <p class="unsaved">{{ text.unsaved }}</p>
+            }
+          </div>
+          @if (!isDesktop() && draft().legend) {
+            <button type="button" class="text-button open-deck" aria-haspopup="dialog" [attr.aria-label]="'Deck, ' + total() + (total() === 1 ? ' card' : ' cards')" (click)="guide.openDeck()">Deck {{ total() }}</button>
+          }
+          <button matIconButton type="button" class="deck-options" aria-label="Deck options" [matMenuTriggerFor]="options"><app-icon name="more_vert" /></button>
+          <mat-menu #options="matMenu" xPosition="before">
+            @if (isNew()) {
+              <button mat-menu-item type="button" (click)="startRename()">Rename deck</button>
+            }
+            <button mat-menu-item type="button" (click)="pressSwitch()">Full editor</button>
+            @if (draft().legend) {
+              @if (step() !== 'review') {
+                <button mat-menu-item type="button" [disabled]="saving()" (click)="save()">Save</button>
+              }
+              @if (isNew()) {
+                <button mat-menu-item type="button" (click)="startOver()">{{ keptText.startOver }}</button>
+              }
+            }
+            <button mat-menu-item type="button" [disabled]="saving()" (click)="discard()">Discard</button>
+          </mat-menu>
+        </div>
+      </app-guide>
+    } @else {
     <!-- H-788 (R-05): the page-header pattern: the back link (the destination's name), then the title row with the name
          at the left and Unsaved changes · Discard · Save at the right (Brief H-706 B2's controls, same order). -->
     <header class="editor-header">
       <app-back-link [to]="backLink()" [label]="backLabel()" />
       <!-- Actions first in the DOM (the focus order of Brief H-706 B2 is unchanged: back, Discard, Save, then the name);
            the grid shows the name at the left and the actions at the right. -->
-      <div class="title-row">
-        <div class="actions">
-          @if (changed()) {
-            <span class="unsaved">{{ text.unsaved }}</span>
-          }
-          @if (!isPhone()) {
-            <button type="button" class="button button--outlined discard" [disabled]="saving()" (click)="discard()">Discard</button>
-          }
-          <button
-            type="button"
-            class="button save"
-            [attr.aria-disabled]="needsCard() || saving() ? 'true' : null"
-            [attr.aria-busy]="saving() ? 'true' : null"
-            (click)="save()"
-          >
-            Save
-          </button>
-        </div>
+      <div class="title-row" [class.title-row--switch]="canSwitch()">
+        <ng-container *ngTemplateOutlet="headerActions" />
         <div class="title-main">
         @if (renaming()) {
-          <label class="visually-hidden" for="deck-name-field">Deck name</label>
-          <input
-            #nameField
-            id="deck-name-field"
-            class="name-field"
-            type="text"
-            maxlength="80"
-            [value]="name()"
-            (blur)="commitRename(nameField.value)"
-            (keydown)="onRenameKey($event, nameField.value)"
-          />
+          <ng-container *ngTemplateOutlet="nameInput" />
         } @else {
           <h1 class="deck-name" [attr.title]="name()">{{ name() }}</h1>
           @if (isNew()) {
             <button type="button" class="icon-button" aria-label="Rename deck" (click)="startRename()"><app-icon name="edit" /></button>
           }
         }
+        @if (canSwitch()) {
+          <!-- DECK-153 (d): the same draft in the guide. -->
+          <button type="button" class="text-button switch-editor" (click)="pressSwitch()">Back to steps</button>
+        }
         </div>
       </div>
+      @if (kept()) {
+        <p class="kept">{{ keptText.kept }} <button type="button" class="text-button" (click)="startOver()">{{ keptText.startOver }}</button></p>
+      }
       <!-- H-1422 (Copy Review I1, Editor finding 4): no "Add at least one card" line, so nothing moves on the first add;
            a press on the disabled Save still goes to the search (Brief H-706 B8). -->
     </header>
@@ -134,8 +179,43 @@
         <button type="button" class="button button--outlined" [disabled]="saving()" (click)="discard()">Discard</button>
       </div>
     }
+    }
   }
 }
+
+<ng-template #nameInput>
+  <label class="visually-hidden" for="deck-name-field">Deck name</label>
+  <input
+    #nameField
+    id="deck-name-field"
+    class="name-field"
+    type="text"
+    maxlength="80"
+    [value]="name()"
+    (blur)="commitRename(nameField.value)"
+    (keydown)="onRenameKey($event, nameField.value)"
+  />
+</ng-template>
+
+<ng-template #headerActions>
+  <div class="actions">
+    @if (changed()) {
+      <span class="unsaved">{{ text.unsaved }}</span>
+    }
+    @if (!isPhone()) {
+      <button type="button" class="button button--outlined discard" [disabled]="saving()" (click)="discard()">Discard</button>
+    }
+    <button
+      type="button"
+      class="button save"
+      [attr.aria-disabled]="needsCard() || saving() ? 'true' : null"
+      [attr.aria-busy]="saving() ? 'true' : null"
+      (click)="save()"
+    >
+      Save
+    </button>
+  </div>
+</ng-template>
 
 <ng-template #searchArea>
   <app-editor-search #search [ctx]="searchCtx" />

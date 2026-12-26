@@ -61,7 +61,6 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
       max-width: calc(100% - 2 * var(--content-gutter));
       translate: 0 calc(-1 * var(--fab-dock, 0px)); /* H-245 D1: no transition, it tracks the footer */
       padding: 0 var(--space-5) 0 var(--space-4);
-      overflow: hidden;
       border: 0;
       /* Redesign B round 6 (RP-10, default, proposed): the 10px control corner, like every other control. */
       border-radius: var(--radius-control);
@@ -97,6 +96,15 @@ const FOOTER_NEAR_MARGIN = '0px 0px 120px 0px';
         opacity var(--dur-med) var(--ease-out);
     }
     .page-fab:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
+    /* H-1898: raised, it keeps the pixel row it left, or a pointer there would drop and raise it on every frame (as
+       H-1897 for the other buttons). The label clips itself, so the button needs no clipping of its own. */
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      .page-fab:hover:not(:active)::after {
+        content: '';
+        position: absolute;
+        inset: 100% 0 -1px;
+      }
+    }
     /* SPEC-007 COLL-131 (b) (H-1106): while its Add menu is open, the menu draws the button as the 56 x 56 x above the
        scrim, in this button's place; this one steps out of sight (it keeps its layout, so the menu can measure it). */
     .page-fab.menu-open { visibility: hidden; }

@@ -1,10 +1,10 @@
 ---
 tags: [spec]
 id: SPEC-022
-version: 0.2.0
+version: 0.2.1
 status: draft
 depends_on: ["[[Card Data Model]]", "[[Your Decks Ownership View]]", "[[Keyword Explanations]]", "[[Card Search and Filters]]"]
-pins: "SPEC-001 0.12.0, SPEC-005 0.51, SPEC-011 0.5.0, SPEC-014 0.9.2"
+pins: "SPEC-001 0.12.2, SPEC-005 0.53, SPEC-011 0.6.0, SPEC-014 0.10.1"
 research: ["[[Riot Card Design Elements 2026-12-24]]"]
 decisions: ["[[ADR-0018 Riot Icons and Keyword Colors]]"]
 ui: ["[[Brief H-1790 Keyword Tags]]", "[[Brief H-1791 Card Symbols]]"]
@@ -63,7 +63,7 @@ Card text holds bracket tokens and keywords that the cards print as symbols and 
 ### A. Card text as pieces
 | ID | Level | Requirement | Source |
 |---|---|---|---|
-| SYM-001 | MUST | Every place that shows a card's `text` or a keyword reminder shows it as pieces: plain words, line breaks, keyword tags and symbols. Those places are the card details of Collection, Wishlist, decks (dialog, panel, editor sheet) and friend pages, and their Keywords sections. Only the display changes: the stored text is untouched ([[Card Data Model]] CARD-004), and no part of it is treated as markup. | RJ: "If a card has tap or keywords or any icon in its description replace it with our icons here"; the rest *default, proposed* |
+| SYM-001 | MUST | Every place that shows a card's `text`, a gear's `effect` ([[Your Decks Ownership View]] OWN-014b) or a keyword reminder shows it as pieces: plain words, line breaks, keyword tags and symbols. Those places are the card details of Collection, Wishlist, decks (dialog, panel, editor sheet) and friend pages, and their Keywords sections. Only the display changes: the stored text is untouched ([[Card Data Model]] CARD-004), and no part of it is treated as markup. | RJ: "If a card has tap or keywords or any icon in its description replace it with our icons here"; the rest *default, proposed* |
 | SYM-002 | MUST | **Grammar.** *Keyword* = `[` term `]`, the bracketed term of [[Keyword Explanations]] (starts with a letter, 2 or more characters; a trailing number is its value). *Symbol* = exactly one token from SYM-003, capitals as written. *Marks* = `[>]`, `[>>]` (SYM-006). Everything else is plain text. | *default, proposed* |
 | SYM-003 | MUST | **Tokens:** see the table below. | [[Riot Card Design Elements 2026-12-24]], token table; the hidden words: *default, proposed* (SYM-010) |
 | SYM-004 | MUST | `[C]` follows the domains of the card whose details are open, also inside a reminder borrowed from another card: one domain = that rune; two = the any-rune symbol; none or unknown = the text `[C]` (no card's own text needs this today). | [[Riot Card Design Elements 2026-12-24]] (two-domain picture seen on 7 of 9 cards); the borrowed and no-domain cases *default, proposed* |
@@ -158,7 +158,6 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 - **A20 `[C]` in other cases** **Given** made-up cards and art **When** a reminder with `[C]` borrowed from a Fury card shows on a Calm card **Then** it is the Calm rune; on a card with no or unknown domains it is the text `[C]`.
 
 ## Out of scope
-- Gear `effect` text, which the app doesn't show (board item H-1799); SYM-001 applies when it is shown (*default, proposed*).
 - The places of SYM-024.
 
 ## Open questions / BLOCKED
@@ -167,5 +166,6 @@ Card strings are from `data/cards.json`. "Art" means the switch is on (component
 3. **Still *default, proposed*** (neither RJ's words nor stated by ADR-0018), and stays unless RJ replaces it: SYM-001 (all but the replacing of tap, keywords and icons), SYM-002, SYM-003 (the hidden words), SYM-004 (the borrowed and no-domain cases), SYM-006 (the fallback), SYM-007, SYM-008 (all but grey for a new keyword), SYM-009 to SYM-013, SYM-020 (the lists), SYM-021, SYM-022 (all but the unit and gear icons), SYM-023, SYM-024, SYM-025 (the single-color exception), SYM-026 (the rule; in its exception, all but Order and Body being smaller), SYM-030 (the form), SYM-031 (the off look's details and testing both positions), SYM-032, SYM-033 (the test and the review), SYM-035, SYM-040 (shape and places), SYM-042 (4.5:1), SYM-043. The token and tag behavior of SYM-003 to SYM-006 rests on [[Riot Card Design Elements 2026-12-24]].
 
 ## Changelog
+- 0.2.1 (H-1799, 2026-12-25; text only here): SYM-001 names a gear's `effect`, now shown.
 - 0.2.0 (2026-12-24, H-1792; behaviour change): SYM-026 and A17 get an exception: inside a tag Fury, Body and Order are lower than the energy circle. RJ's words cover Order and Body being smaller; Fury and the values are *default, proposed*.
 - 0.1.0 (2026-12-24, H-1795): first version, moved in from [[Draft Card Symbols and Keyword Tags 2026-12-24]] with the same SYM- and A- IDs.

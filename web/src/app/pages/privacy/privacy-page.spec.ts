@@ -7,7 +7,7 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; the text changed since the last release (H-1892), so "Last updated" waits for the next one's date. */
+/** SYNC-174 (b, c): "Effective" stays; the text changed since the last release (H-1892, H-1829), so "Last updated" waits for the next one's date. */
 const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
@@ -72,6 +72,16 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(all).toContain("Scan cards asks your browser for permission to use your camera, and only when you open it. While the scan screen is open, Rift Builder looks at the camera's pictures on your device to read the number printed on each card and match it to a card in our card list. Nothing from the camera is uploaded, saved or shared: the pictures and the text read from them exist only in your browser while you scan and are gone when you close the screen. What is kept is what you choose to add: the cards on your list, once you press Add. The text-reading tool runs from our own pages, not from another company's server, so using Scan cards sends no information to anyone but us and, for card pictures, Riot Games (see \"Who receives it\"). You can stop the camera at any time by closing the scan screen, and you can turn the permission off in your browser's settings. If you don't use Scan cards, the camera is never used.");
     expect(all).toContain("Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out. If you choose a camera for Scan cards, that choice (the browser's ID for the camera, nothing else) is kept in your browser's local storage on this device and stays when you sign out.");
     expect(all).toContain("Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.");
+  });
+
+  it('SPEC-006 DECK-166 / SYNC-103 (12) (H-1829) the page carries the kept new-deck draft sentence word for word, as its own paragraph after the scan list one', async () => {
+    const el = await render();
+    const paragraphs = Array.from(el.querySelectorAll('p')).map(text);
+    const at = paragraphs.indexOf(
+      "While you make a new deck, your unsaved deck (its card identifiers, counts and name) is kept in your browser's session storage, so a reload doesn't lose it; it is removed when you save, discard, sign out or close the tab.",
+    );
+    expect(at).toBeGreaterThan(0);
+    expect(paragraphs[at - 1]).toContain('While you scan, your list of scanned cards');
   });
 
   it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
