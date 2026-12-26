@@ -145,15 +145,15 @@ devices during a trade, and the live server were not checked. The fixes made aft
 ## Retry 2
 Try 2 of 3, 2026-12-26: `a2915d2c`, 34 commits on top of `6c0b7461`, 94 files.
 
-**Verdict: PASS on reading, on the quick checks and on the proof runs. Not final yet:** the full browser round, the AC 61 batches and the
-PC round on this commit are still to come (see "Counts").
+**Verdict: FAIL on one point, H-2109** (Deck Import AC 90 on a phone; no data is lost). A second browser test fails now and then. Everything
+else passes. The PC round comes with try 3, on the commit after the UI sweep's fixes.
 
 | Fix | Fault gone, by reading | Its test fails without the fix |
 |---|---|---|
 | H-2100 pile card without its name | yes: the picker opens as "nothing added yet"; a choice adds one, Skip changes nothing | yes, proof a |
 | H-2101 name check after a Foil or Promo tick | yes: the screen remembers which row has the lock's copy, also through a tick, a removal and its Undo | yes, proof a (5 tests) |
 | H-2102 My cards switch behind the step chain | yes: the switch keeps clear of the chain, its ring too | the ring: yes, seen red at 390 and 1440 before the last commit (51946091343). The scroll distance: **no run shows it** |
-| H-2103 missing tests | all five are there | own deck and checklist: yes, proof e. Trade with a foil stand-in and "Keep editing" deep in a list: tests of behaviour that was already right, no proof run |
+| H-2103 missing tests | all five are there | own deck and checklist: yes, proof e. Trade with a foil stand-in: behaviour that was already right, no proof run. **"Keep editing" deep in a list: the new test fails at 390, see H-2109** |
 | H-2104 Tab stop in Your Displayed Cards | yes; the list also goes on by a full 60 | yes, proofs b and e |
 | Fight or Flight banned in 2v2 | yes: 15 cards from 2026-12-26, never a date shown | yes, 9 tests with the additions below (51943410968) |
 | What's new: three additions | word for word as approved, same in spec and app; within the limits | yes, same run |
@@ -174,6 +174,22 @@ PC round on this commit are still to come (see "Counts").
 **H-2108, a test fault, not an app fault (later).** The two tests "a typed foil/promo count ..., then a deck link" in `collection-marks.spec.ts`
 stay green when the save in `leave()` is taken out (proof a, both passed). They send `blur` in the same moment as the click, and that saves
 the count too. Accept: the save is checked before `blur` is sent, and both tests fail without the save in `leave()`.
+
+**H-2109, an app fault, found by the new test of H-2103 (before the release; doesn't lose data).** On a phone: Decks, Add deck, New deck, scroll
+far down the Main Deck's cards, browser Back past the first step, **Keep editing**. The list is back at its top; DECK-120 and AC 90 say the same
+place. The listed cards stay (180). It fails every time at 390 (once in the full round, 10 of 10 on `a2915d2c` and 10 of 10 on `11c6d931`);
+1440 passes. The width doesn't decide it, the way in does: New deck opened from the phone's Add deck sheet fails 6 of 6, also when used
+at 1440; opened from the desktop menu it passes 6 of 6, also at 390 (51950670401). Cause, by the scroll log and the code: an open sheet sets the
+browser's scroll memory to "manual" (`dialog-history.ts`), the pages opened from the sheet inherit that, and only an older entry gets
+"auto" back. So the browser doesn't return to the place. The fixes didn't touch that file or `refused-back.ts`, so `6c0b7461` must have it too
+(not run there). Accept: the test passes at 390 and 1440, 10 of 10 each.
+*Correction:* an earlier version of this note called this behaviour "already right". That was from reading only, and it was wrong.
+
+**No ID yet: Next folds by itself now and then on a phone (later).** `guide-next-h2060.e2e.ts:455` (DECK-173 (e)) failed once in the full round
+and 3 of 10 repeats on `a2915d2c`; on `6c0b7461` it passed the full round and all 10 repeats. When the page grows above the cards and the browser scrolls along, Next should stay
+unfolded. Likely cause, by reading and not proven: `page-fab.ts` learns of the growth only after the frame's scroll event when something reads the
+layout in between, and the test itself does that. `page-fab.ts` is the same in both commits, so the fixes probably didn't cause it; the small
+numbers don't settle it. Next keeps its name and still works. Accept: 20 of 20 passed.
 
 **Nothing else changed.** Every changed app file belongs to a fix above. The server code, `shared/`, rules and indexes are the same as at
 the deploy (0d668820); in `functions/` only a test was added, so no new deploy is needed.
@@ -198,8 +214,11 @@ Each test copy differs from `a2915d2c` only in its test setup; the proof copies 
 | GitHub 51947040872: services | 148 passed (11 files) |
 | Proofs a to e: 51946847300, 51946879632, 51946908264, 51946938567, 51946968650 | 21, 10, 4, 7 and 19 tests failed, as they should; the rest passed |
 | GitHub 51946814562: `endless-lists-h2060`, with the H-2102 test at 390 and 1440 | 33 passed |
-| GitHub: full round (51947553160), AC 61 twice (51947584256) | not finished |
-| PC: whole list, real card pictures, `camera-scan-shots-h1777` | not reported yet |
+| GitHub 51947553160: full browser and two-user round | 1,313 passed, **2 failed** (H-2109; Next folding), 9 skipped as in try 1, no retries. 104 browser and 5 two-user files, all ran; the 3 known limits fail as expected |
+| GitHub 51947584256: AC 61 twice | 168 of 168 |
+| Repeats, 10 each: "Keep editing" (51949807677, 51949835804) | 390: 0 of 10 passed on both commits; the rest passed |
+| Repeats, 10 each: Next folding (51950485217 on this commit, 51950509218 on `6c0b7461`) | 7 of 10; 10 of 10 |
+| PC: whole list, real card pictures, `camera-scan-shots-h1777` | comes with try 3 |
 
 ### Not covered in try 2
 - The server hardening on its own local branch isn't part of this.
