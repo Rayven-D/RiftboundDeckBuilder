@@ -18,7 +18,7 @@ import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
-import { headingAfterBanner } from '../../shared/trades/focus-heading';
+import { focusLost, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   closedStatus,
@@ -282,6 +282,15 @@ export class TradesList {
     this.cursor = page.cursor;
     this.hasOlder.set(page.cursor !== null);
     this.historyRows.update((rows) => [...rows, ...page.rows]);
+    if (!page.cursor) afterNextRender(() => this.focusAdded(page.rows), { injector: this.injector });
+  }
+
+  /** H-2146 (WCAG 2.4.3): Show older trades left with the last page; focus goes to the first trade it added, else to the heading. */
+  private focusAdded(added: readonly TradeRow[]): void {
+    if (!focusLost()) return;
+    const root = this.host.nativeElement;
+    const links = added.map((t) => root.querySelector<HTMLElement>(`[id="trade-${t.id}-name"] a`));
+    (links.find((a) => a) ?? root.querySelector<HTMLElement>('#trades-history-heading'))?.focus();
   }
 
   /** TRADE-111: Cancel trade on a "Waiting for friends" tile, with TRADE-018's confirm. */

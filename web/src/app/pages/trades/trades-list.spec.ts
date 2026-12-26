@@ -179,6 +179,36 @@ describe('SPEC-019 the Trades tab (H-834)', () => {
     }
   });
 
+  it('TRADE-111 / H-2146 (WCAG 2.4.3) "Show older trades" keeps the focus while there are more; after the last page it goes to the first trade that was added', async () => {
+    const at = (n: number) => closed(`h${n}`, 'accepted', NOW - n * 60_000);
+    const { el, settle } = await render({ history: [{ rows: [at(1)], more: true }, { rows: [at(2)], more: true }, { rows: [at(3), at(4)], more: false }] });
+    const older = () => el.querySelector<HTMLElement>('.show-older');
+    older()!.focus();
+    older()!.click();
+    await settle();
+    expect(document.activeElement).toBe(older());
+    older()!.click();
+    await settle();
+    expect(older()).toBeNull();
+    expect(document.activeElement?.getAttribute('href')).toBe('/friends/trades/h3');
+  });
+
+  it('TRADE-111 / H-2146 the last page: focus the user has moved meanwhile stays; with nothing added it goes to the "History" heading', async () => {
+    const page1 = { rows: [closed('h1', 'accepted', NOW - 60_000)], more: true };
+    const a = await render({ history: [page1, { rows: [closed('h2', 'accepted', NOW - 120_000)], more: false }] });
+    a.el.querySelector<HTMLElement>('.show-older')!.click();
+    const first = rows(a.el, 'trades-history')[0].querySelector('a')!;
+    first.focus();
+    await a.settle();
+    expect(document.activeElement).toBe(first);
+    TestBed.resetTestingModule();
+    const b = await render({ history: [page1, { rows: [], more: false }] });
+    b.el.querySelector<HTMLElement>('.show-older')!.focus();
+    b.el.querySelector<HTMLElement>('.show-older')!.click();
+    await b.settle();
+    expect(document.activeElement?.id).toBe('trades-history-heading');
+  });
+
   describe('TRADE-111 "Show older trades" while History is read again', () => {
     interface Page {
       rows: TradeRow[];
