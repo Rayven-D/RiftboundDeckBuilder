@@ -151,7 +151,7 @@ for (const size of SIZES) {
     await expect(corner(page, key).locator('app-count-badge')).toContainText('×3');
     await expect(corner(page, key).locator('small')).toHaveText('Max');
     await expect(corner(page, key).locator('small')).toBeVisible();
-    await still(page); // the tag's bump has ended
+    await still(page); // the tag bumps on every copy while the panel is open (COLL-125 (e)), so it is measured at rest
     expect(await cutTags(page)).toEqual([]);
     await expect(page.locator('#guide-panel .plus')).toHaveText('Max'); // it opened by itself on the first copy
     await shot(page, `guide-panel-${size.label}`);
