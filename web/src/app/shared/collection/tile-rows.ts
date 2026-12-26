@@ -49,7 +49,10 @@ export class TileRowsTile {
  * `app-collection-tile`, as a template, and keeps its query, dialogs and selection.
  *
  * R-06 (H-798): the host has the list's full height from the first layout. The viewport's own spacer has no height until
- * it has measured itself, and that short page clamped the scroll position a user had while the skeleton showed.
+ * it has measured itself, and that short page clamped the scroll position a user had while the skeleton showed. So
+ * nothing may be measured while this is created or first rendered (a computed style counts too): the skeleton has gone
+ * and that height isn't there yet, and the read would make the browser lay out the short page. The width and the font
+ * size are guesses until the `ResizeObserver` below reports.
  */
 @Component({
   selector: 'app-tile-rows',
@@ -142,9 +145,9 @@ export class TileRows {
   // ---- layout
   private readonly gridWidth = signal(0);
   private readonly width = computed(() => this.gridWidth() || 1152);
-  private readonly tileMin =
-    9 * (Number.parseFloat(globalThis.getComputedStyle?.(document.documentElement).fontSize ?? '') || 16);
-  private readonly layout = computed(() => gridLayout(this.width(), this.tileMin, this.size()));
+  /** 9rem. */
+  private readonly tileMin = signal(9 * 16);
+  private readonly layout = computed(() => gridLayout(this.width(), this.tileMin(), this.size()));
   protected readonly gap = computed(() => this.layout().gap);
   protected readonly cols = computed(() => this.layout().cols);
   protected readonly rowHeight = computed(() => rowHeightFor(this.width(), this.cols(), this.gap()));
@@ -170,7 +173,10 @@ export class TileRows {
       if (untracked(this.activeIndex) >= n) this.activeIndex.set(0);
     });
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver((entries) => this.gridWidth.set(entries[0].contentRect.width));
+      const ro = new ResizeObserver((entries) => {
+        this.gridWidth.set(entries[0].contentRect.width);
+        this.tileMin.set(9 * (Number.parseFloat(getComputedStyle(this.host.ownerDocument.documentElement).fontSize) || 16));
+      });
       ro.observe(this.host);
       inject(DestroyRef).onDestroy(() => ro.disconnect());
     }

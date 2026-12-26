@@ -321,6 +321,64 @@ for (const size of SIZES) {
   });
 }
 
+// 480 high, so that the page with the skeleton (six tiles) is well over a screen and there is somewhere to scroll to.
+for (const cpu of [1, 6]) {
+  test(`R-06 (H-798), FRND-093 (375 x 480, CPU / ${cpu}): a user who scrolls while a friend's Collection still shows its skeleton stays there when the cards arrive`, async () => {
+    test.setTimeout(180_000);
+    const page = await a.context().newPage(); // a fresh start of the app: it holds no view of B
+    let answer!: () => void;
+    try {
+      await page.setViewportSize({ width: 375, height: 480 });
+      // B's cards don't arrive before the scroll below.
+      const held = new Promise<void>((r) => (answer = r));
+      let asked = 0;
+      await page.route(/getFriendView/, async (route) => {
+        asked++;
+        await held;
+        await route.continue();
+      });
+      if (cpu > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
+      await page.goto(`/friends/${uidB}/collection`);
+      const skeleton = page.locator('app-friend-skeleton .card-block');
+      const cards = page.locator('app-friend-collection [data-entry]');
+      await expect(skeleton).toHaveCount(6, { timeout: 60_000 });
+      await expect.poll(() => asked, { timeout: 60_000 }).toBeGreaterThan(0);
+      await page.waitForTimeout(1000 * cpu); // the session is restored and the friends list is there
+
+      const at = await page.evaluate(() => {
+        const w = window as unknown as { minY: number };
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        const from = (w.minY = scrollY);
+        const sample = () => {
+          w.minY = Math.min(w.minY, scrollY);
+        };
+        new MutationObserver(sample).observe(document, { childList: true, subtree: true });
+        const frame = () => {
+          sample();
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+        return from;
+      });
+      expect(at, 'the page scrolled while the skeleton showed').toBeGreaterThan(50);
+      await expect(skeleton).toHaveCount(6);
+      await expect(cards).toHaveCount(0);
+
+      answer();
+      await expect(cards.first()).toBeAttached({ timeout: 60_000 });
+      await expect(skeleton).toHaveCount(0);
+      const end = await scrollSettled(page);
+      const minY = await page.evaluate(() => (window as unknown as { minY: number }).minY);
+      console.log(`H-798 friend's Collection, CPU / ${cpu}`, JSON.stringify({ at, minY, end }));
+      expect(minY).toBe(at);
+      expect(end).toBe(at);
+    } finally {
+      answer?.();
+      await page.close();
+    }
+  });
+}
+
 // ---- the card data changes on the open page ----
 
 type Json = null | string | number | boolean | Date | Json[] | { [k: string]: Json };
