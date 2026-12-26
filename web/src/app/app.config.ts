@@ -3,7 +3,6 @@ import {
   ActivatedRouteSnapshot,
   provideRouter,
   withInMemoryScrolling,
-  withPreloading,
   Router,
   ViewTransitionInfo,
   withComponentInputBinding,
@@ -11,7 +10,6 @@ import {
 } from '@angular/router';
 import { routes } from './app.routes';
 import { dialogReopenPending } from './shared/dialog-history';
-import { PreloadPages } from './shared/preload-pages';
 import { watchRefusedBack } from './shared/refused-back';
 import { trackRouteTransition } from './shared/route-transition';
 import { skipIfStalled } from './shared/stalled-transition';
@@ -72,7 +70,6 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // H-1187: the footer's /privacy#who-we-are link scrolls to the heading (the offset under the header is set in App).
       withInMemoryScrolling({ anchorScrolling: 'enabled' }),
-      withPreloading(PreloadPages), // H-2160: only the routes marked `preload`
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: routeViewTransition,

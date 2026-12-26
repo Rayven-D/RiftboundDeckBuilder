@@ -461,7 +461,7 @@ export class AccountMenu {
       .subscribe((e) => {
         // H-2159: another page opens (Back too), so the menu doesn't stay on top of it. The same page's address read again,
         // as after a dialog closed, leaves it open.
-        if (e instanceof NavigationStart && pathOf(e.url) !== pathOf(router.url)) this.menu()?.closed.emit();
+        if (e instanceof NavigationStart && pathOf(e.url) !== pathOf(router.url)) void this.menu();
         if (!(e instanceof NavigationError) || navigator.onLine || !CODE_NOT_LOADED.test(String(e.error))) return;
         this.sync.notify(MESSAGES.offline, 'error');
       });
