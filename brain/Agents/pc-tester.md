@@ -25,8 +25,12 @@ Only what can't run on GitHub; everything else goes to `github-tester`. If an or
    Never give a second GO before that.
 4. Failed and new tests first, then the changed files' tests. If a fix takes longer than a minute or two, the next one gets the slot.
 
+5. **Watch the progress, not only the end:** is a build, an emulator or a test really running, and does its log grow? Nothing for 3 minutes:
+   find out why, fix it or tell the orchestrator. Waiting for memory isn't running, on the status page neither (2026-12-26: a job waited
+   unnoticed for 0.2 GB).
+
 ## Memory
-- Before each job read the free memory. Full emulator jobs start from 4.2 GB free, a build or pictures from 3.2 GB, a small Node job from
+- Before each job read the free memory. Emulator jobs start from 3.9 GB free with a finished build, a build or pictures from 3.2 GB, a small Node job from
   2 GB. Too little: wait, look for leftovers, tell the orchestrator after 10 minutes.
 - During a job run one watch (`node brain/Agents/scripts/mem.js`). Under 1 GB for 20 seconds: stop your own job. Report the lowest value.
 - **Low-memory way for emulator files:** build the app once, close the build, then start the emulators with the finished build
