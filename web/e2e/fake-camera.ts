@@ -505,7 +505,7 @@ export async function camState(page: Page): Promise<FakeCamState> {
   return page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { __cam: unknown }).__cam)) as FakeCamState);
 }
 
-/** Removes the camera API (the three-pill menu, SPEC-007 AC 74 v0.41). */
+/** Removes the camera API (the four-pill menu, SPEC-007 AC 74). */
 export async function removeCameraApi(page: Page): Promise<void> {
   await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }));
 }
