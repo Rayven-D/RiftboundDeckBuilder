@@ -53,11 +53,38 @@ for (const size of [
     const errors = watchErrors(page, REFUSED);
     await start(page, size);
     await saveFromReview(page);
-    await page.goBack();
+    const deck = page.url();
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => history.forward()); // there is only the deck, never a step
+      await page.waitForTimeout(500);
+      expect(page.url()).toBe(deck);
+      await expect(page.locator('app-guide')).toHaveCount(0);
+    }
+    for (let i = 0; i < 2 && page.url() === deck; i++) {
+      await page.evaluate(() => history.back());
+      await page.waitForTimeout(500);
+    }
     await expect(page).toHaveURL(/\/decks$/);
     await expect(page.locator('app-deck-tile').first()).toBeVisible();
     await expect(page.locator('app-guide')).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  test(`DECK-165 (c) AC 81 / H-1834 (${size.width}): Save from a middle step, after a dialog was opened and closed, also leaves all steps`, async ({ page }) => {
+    await start(page, size);
+    await go(page, 'battlefields');
+    await page.getByRole('button', { name: 'Filter and sort' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter and sort' });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(400); // it has opened
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await page.getByRole('button', { name: 'Deck options' }).click();
+    await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+    await expect(page).toHaveURL(SAVED);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/decks$/);
+    await expect(page.locator('app-guide')).toHaveCount(0);
   });
 
   test(`DECK-165 (c) AC 81 / H-1834 (${size.width}): the same after a reload, the full editor and "Keep editing" on the way`, async ({ page }) => {

@@ -31,7 +31,7 @@ import { GuideQueries } from '../../shared/deck-editor/guide-host';
 import { fitsZone, guideAdd, guideRules, setChampion, setLegend } from '../../shared/deck-editor/guided-deck';
 import { resetDialogHistory } from '../../shared/dialog-history';
 import { trackRouteTransition } from '../../shared/route-transition';
-import { keptDraftKey } from '../../shared/deck-editor/kept-draft';
+import { keptDraftKey, serializeKeptDraft } from '../../shared/deck-editor/kept-draft';
 import { searchBarIn } from '../../shared/search/testing/no-match';
 import { emptySyncLog } from '../../shared/sync/sync-log';
 import { DEVICE_STORAGE, RAW_DECK_RECORD } from '../deck-detail/deck-detail';
@@ -256,8 +256,16 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(url()).toBe('/decks/new?step=review');
     q(h, 'app-guide-review .save')!.click();
     await settle(h, 16);
-    expect([url(), snack()]).toEqual([`/decks/${(await stores.raw.decks.list())[0].id}`, 'Deck saved.']);
-    TestBed.inject(Location).back();
+    const deck = `/decks/${(await stores.raw.decks.list())[0].id}`;
+    expect([url(), snack()]).toEqual([deck, 'Deck saved.']);
+    const location = TestBed.inject(Location);
+    for (let i = 0; i < 2; i++) {
+      location.forward(); // the deck again, never a step
+      await settle(h);
+      expect([url(), q(h, 'app-guide')]).toEqual([deck, null]);
+    }
+    location.back();
+    location.back();
     await settle(h);
     expect(url()).toBe('/decks');
   });
@@ -673,6 +681,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(menuItems().map(text)).toEqual(['Full editor', 'Discard']);
     await key(h, 'Escape', menuItems()[0]);
     await click(h, q(h, 'app-guide-review .save'));
+    await settle(h);
     expect(url()).toBe(`/decks/${ID}`);
     expect(snack()).toBe('Deck saved.');
     const now = (await stores.raw.decks.get(ID))!;
@@ -1004,6 +1013,17 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
       expect(row(h, 'main', PLAIN[uid ? 0 : 1])).not.toBeNull();
       expect(Object.keys(sessionStorage)).toEqual([]);
     }
+  });
+
+  it('DECK-153 (d) DECK-164 AC 81 / H-1833 a kept draft with a card banned since then opens in the full editor, where its problem links to the card', async () => {
+    const [k] = PLAIN;
+    sessionStorage.setItem(KEY, serializeKeptDraft(saved((d) => guideAdd(G, d, card(k), 'main')!), null));
+    const bans = structuredClone(DATA.bans);
+    const list = bans.lists.find((l) => l.format === 'standard')!;
+    list.waves.push({ ...structuredClone(list.waves[0]), id: 'later', announced: '2026-12-01', effective: '2026-12-02', datesArePlaceholder: false, remove: [], add: [{ ...list.waves[0].add[0], name: card(k).name }] });
+    const h = await setup('/decks/new', { legality: () => ({ ...DATA, bans }) });
+    expect([url(), q(h, 'app-guide')]).toEqual(['/decks/new?editor=full', null]);
+    expect(qa(h, '.problem-link').some((b) => text(b).includes(shown(k)) || text(b).includes(card(k).name))).toBe(true);
   });
 
   it('DECK-166 a broken kept value is ignored: an empty new deck, no line', async () => {

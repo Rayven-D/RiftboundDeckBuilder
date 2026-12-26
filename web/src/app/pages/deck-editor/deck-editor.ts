@@ -1082,7 +1082,8 @@ export class DeckEditor {
 
   /**
    * The page `target` takes the editor's place in the history. The guide's steps are addresses of their own (DECK-165 (c)),
-   * so it first goes back to the first of them: else Back would walk through steps of an empty New deck (H-1834).
+   * so it first goes back to the first of them: else Back would walk through steps of an empty New deck (H-1834). One
+   * entry for `target` on top, left again at once, drops the later steps: Forward finds the deck too, never a step.
    */
   private async leave(target: unknown[]): Promise<void> {
     this.leaving = true;
@@ -1092,21 +1093,26 @@ export class DeckEditor {
       await dialogEntryRemoved();
       if (this.destroyed) return;
       const back = this.stepsBefore();
-      if (back > 0) {
-        const there = firstValueFrom(
-          this.router.events.pipe(
-            filter((e) => e instanceof NavigationEnd || e instanceof NavigationSkipped || e instanceof NavigationCancel || e instanceof NavigationError),
-            takeUntil(timer(BACK_WAIT_MS)),
-          ),
-          { defaultValue: null },
-        );
-        this.location.historyGo(-back);
-        await there;
-        await routeSettled(this.router);
-        if (this.destroyed) return;
-      }
+      if (back > 0 && !(await this.goBack(back))) return;
+      this.location.go(this.router.serializeUrl(this.router.createUrlTree(target)));
+      if (!(await this.goBack(1))) return;
     }
     void this.router.navigate(target, { replaceUrl: true });
+  }
+
+  /** `n` history entries back, and the router has followed. False when the page is gone. */
+  private async goBack(n: number): Promise<boolean> {
+    const there = firstValueFrom(
+      this.router.events.pipe(
+        filter((e) => e instanceof NavigationEnd || e instanceof NavigationSkipped || e instanceof NavigationCancel || e instanceof NavigationError),
+        takeUntil(timer(BACK_WAIT_MS)),
+      ),
+      { defaultValue: null },
+    );
+    this.location.historyGo(-n);
+    await there;
+    await routeSettled(this.router);
+    return !this.destroyed;
   }
 
   protected async save(): Promise<void> {
