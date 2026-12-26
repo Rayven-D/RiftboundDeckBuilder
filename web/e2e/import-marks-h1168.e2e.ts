@@ -8,7 +8,7 @@
  */
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { COLLECTION_KEY, OPEN_DECK_ID, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { COLLECTION_KEY, OPEN_DECK_ID, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -63,8 +63,10 @@ for (const [label, size] of [['1440', DESKTOP], ['390', PHONE]] as const) {
     await expectNoMarkText(dialog, ALLOWED);
     if (SHOTS) await page.screenshot({ path: resolve(SHOTS, `H-1168-review-${label}.png`) });
 
+    await pressPauseOver(page);
     await dialog.getByRole('button', { name: 'Add cards' }).click();
     const skip = page.getByRole('button', { name: 'Add without filling' });
+    await pressPauseOver(page);
     if (await skip.isVisible({ timeout: 1_500 }).catch(() => false)) await skip.click();
     await expect(page.locator('mat-snack-bar-container')).toContainText('Added 6 copies of 2 cards.');
     await expectNoMarkText(page.locator('mat-snack-bar-container'));

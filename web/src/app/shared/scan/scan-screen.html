@@ -311,6 +311,7 @@
     class="add"
     [disabled]="!list().length || cardData() !== 'ready'"
     disabledInteractive
+    appOnePress
     (click)="addCopies()"
   >
     {{ addText() }}

@@ -13,6 +13,7 @@ import { ADD_LIST_MAX, ADD_LIST_TEXT, AddList, addOne, atLimit, listCount, listT
 import type { CommitHooks, CommitOutcome, PreparedOk } from '../import/collection-commit';
 import { FILL_TEXT, type FillAnswer, type FillNote, type FillStep } from '../import/fill-step';
 import { MetaChip } from '../meta-chip';
+import { OnePress } from '../second-press';
 import { CHECKLIST_TEXT, ChecklistTile, buildChecklist, findNumber } from './set-checklist';
 
 /** What the Collection page gives the checklist (as the add search's data). */
@@ -63,7 +64,7 @@ interface Spot {
  */
 @Component({
   selector: 'app-set-checklist-dialog',
-  imports: [AddCardsShell, CardCountTile, Icon, MatButton, MatOption, MatSelect, MatSelectTrigger, MetaChip],
+  imports: [AddCardsShell, CardCountTile, Icon, MatButton, MatOption, MatSelect, MatSelectTrigger, MetaChip, OnePress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-add-cards-shell [heading]="words.title" [headingId]="titleId" [sheet]="sheet" [footer]="true" [top]="true">
@@ -211,12 +212,12 @@ interface Spot {
         <p class="visually-hidden checklist-status" role="status" aria-live="polite">{{ status() }}</p>
         @if (fill()) {
           <div class="actions">
-            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">{{ fillWords.back }}</button>
+            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">{{ fillWords.back }}</button>
             <span class="grow"></span>
-            <button matButton="outlined" type="button" class="fill-skip" [disabled]="busy()" disabledInteractive (click)="answerFill('skip')">
+            <button matButton="outlined" type="button" class="fill-skip" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('skip')">
               {{ busy() && fillPressed() === 'skip' ? listWords.saving : fillWords.skip.add }}
             </button>
-            <button matButton="filled" type="button" class="fill-accept" [disabled]="busy()" disabledInteractive (click)="answerFill('fill')">
+            <button matButton="filled" type="button" class="fill-accept" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('fill')">
               {{ busy() && fillPressed() === 'fill' ? listWords.saving : fillWords.fill.add }}
             </button>
           </div>
@@ -231,7 +232,7 @@ interface Spot {
               <button matButton type="button" class="show-list" [disabled]="busy()" disabledInteractive (click)="toggleList()">
                 {{ listed() ? listWords.hideList : listWords.showList }}
               </button>
-              <button matButton="filled" type="button" class="commit" [disabled]="busy() || totals().copies === 0" disabledInteractive (click)="commit()">
+              <button matButton="filled" type="button" class="commit" [disabled]="busy() || totals().copies === 0" disabledInteractive appOnePress (click)="commit()">
                 {{ busy() ? listWords.saving : listWords.add(totals().copies || 1) }}
               </button>
             }

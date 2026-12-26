@@ -27,6 +27,7 @@ import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { ADD_LIST_TEXT } from './add-list';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import {
   CommitMode,
   ImportCommitter,
@@ -214,6 +215,7 @@ export function hasFiles(event: DragEvent): boolean {
     NgTemplateOutlet,
     Icon,
     DeckReview,
+    OnePress,
   ],
   template: `
     <h2 mat-dialog-title>{{ copy.title }}</h2>
@@ -269,7 +271,7 @@ export function hasFiles(event: DragEvent): boolean {
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end" class="fill-actions">
-        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">
           {{ fillWords.back }}
         </button>
         <button matButton type="button" mat-dialog-close [disabled]="busy()" disabledInteractive>{{ fillWords.cancel }}</button>
@@ -279,6 +281,7 @@ export function hasFiles(event: DragEvent): boolean {
           class="commit fill-skip"
           [disabled]="busy()"
           disabledInteractive
+          appOnePress
           (click)="answerFill('skip')"
         >
           {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip[f.step.mode] }}
@@ -289,6 +292,7 @@ export function hasFiles(event: DragEvent): boolean {
           class="commit fill-accept"
           [disabled]="busy()"
           disabledInteractive
+          appOnePress
           (click)="answerFill('fill')"
         >
           {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill[f.step.mode] }}
@@ -423,6 +427,7 @@ export function hasFiles(event: DragEvent): boolean {
             class="commit"
             [disabled]="busy()"
             disabledInteractive
+            appOnePress
             (click)="commit(r)"
           >
             {{ busy() ? words.saving : mode() === 'add' ? words.addAction : words.replaceAction }}
@@ -560,7 +565,7 @@ export function hasFiles(event: DragEvent): boolean {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" (click)="cancel()">Cancel</button>
-      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
+      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive appOnePress (click)="submit()">
         {{ copy.action }}
       </button>
     </mat-dialog-actions>

@@ -4,7 +4,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
-import { COLLECTION_KEY, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { COLLECTION_KEY, blockFirebase, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 export const W = 'OGN-055/298';
 export const JA = 'OGN-030a/298';
@@ -124,6 +124,7 @@ export async function addAll(page: Page): Promise<void> {
   await screen(page).getByRole('button', { name: /^Add \d+ cop(y|ies)$/ }).click();
   const review = page.getByRole('dialog', { name: 'Add to your collection' });
   await expect(review.locator('.review-heading')).toHaveText('Check the cards');
+  await pressPauseOver(page);
   await review.getByRole('button', { name: 'Add cards' }).click();
   await expect(review).toBeHidden({ timeout: 20_000 });
 }

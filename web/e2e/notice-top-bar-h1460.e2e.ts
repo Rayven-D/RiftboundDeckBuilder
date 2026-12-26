@@ -12,7 +12,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
-import { SEEN_RELEASE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { dragsFromButton, expectFollowsBothWays, slowEntrance } from './notice-swipe';
 
 const PHONES = [
@@ -280,7 +280,9 @@ async function importNotice(page: Page, width: number, opening = false): Promise
   const dialog = page.locator('mat-dialog-container');
   await dialog.locator('textarea').fill('14 Gust\n14 Fury Rune\n14 Abandon');
   await dialog.getByRole('button', { name: 'Continue' }).click();
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add cards' }).click();
+  await pressPauseOver(page);
   await page.getByRole('button', { name: 'Add and fill decks' }).click();
   await expect(notice(page).locator('app-notice .mat-mdc-snack-bar-label')).toHaveText(
     'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',

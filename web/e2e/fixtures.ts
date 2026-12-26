@@ -122,6 +122,9 @@ export async function pressInPlace(page: Page, button: Locator): Promise<void> {
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 }
 
+/** H-2122: a press this long after another one in the same place is a new press, not the second half of a double press (400 ms). */
+export const pressPauseOver = (page: Page): Promise<void> => page.waitForTimeout(500);
+
 /**
  * Dismisses the notice(s) on screen, e.g. the "Couldn't sync." one that blocked Firebase raises; returns whether there
  * was one. It does not wait for a notice that has not shown yet.

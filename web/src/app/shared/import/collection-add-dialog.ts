@@ -10,6 +10,7 @@ import { printingCode } from '../collection/collection-view';
 import { makePrintingComparator } from '../collection/printing-sort';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import { AddCardsBody, AddCardsResultDef } from '../add-cards/add-cards-body';
 import { AddCardsShell } from '../add-cards/add-cards-shell';
 import { AddCardsLine, AddCardsTile } from '../add-cards/add-cards-tile';
@@ -86,7 +87,7 @@ interface Row {
  */
 @Component({
   selector: 'app-collection-add-dialog',
-  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, Icon, MatButton],
+  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, Icon, MatButton, OnePress],
   host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
     <app-add-cards-shell [heading]="words.title" [headingId]="titleId" [sheet]="sheet" [footer]="true">
@@ -158,7 +159,7 @@ interface Row {
       <div addCardsFoot class="foot-content">
         @if (fill(); as f) {
           <div class="actions">
-            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">
               {{ fillWords.back }}
             </button>
             <span class="grow"></span>
@@ -168,6 +169,7 @@ interface Row {
               class="fill-skip"
               [disabled]="busy()"
               disabledInteractive
+              appOnePress
               (click)="answerFill('skip')"
             >
               {{ busy() && fillPressed() === 'skip' ? words.saving : fillWords.skip.add }}
@@ -178,6 +180,7 @@ interface Row {
               class="fill-accept"
               [disabled]="busy()"
               disabledInteractive
+              appOnePress
               (click)="answerFill('fill')"
             >
               {{ busy() && fillPressed() === 'fill' ? words.saving : fillWords.fill.add }}
@@ -241,6 +244,7 @@ interface Row {
               class="commit"
               [disabled]="totals().copies === 0 || busy()"
               disabledInteractive
+              appOnePress
               (click)="commit()"
             >
               {{ busy() ? words.saving : words.add(totals().copies || 1) }}
