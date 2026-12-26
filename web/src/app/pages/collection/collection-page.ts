@@ -721,24 +721,22 @@ export class CollectionPage {
     return (this.placeHeading() ?? this.placeSwitcher() ?? this.pageHeading())?.nativeElement;
   }
   protected readonly results = computed(() => {
-    const v = this.view();
+    return sortTiles(this.matchingTiles(this.filters(), this.activePrice()), this.shownSort(), (t) => this.centsOf(t.entryId));
+  });
+  /** The place's tiles that a filter set shows with today's text (and only the excluded ones in that view, SEARCH-038). */
+  private matchingTiles(f: CardFilters, price: PriceRange | null) {
     const input = this.searchInput();
-    if (!v || !input) return [];
-    const ids = new Set(matchItems(input, this.groups(), { ...this.filters(), text: this.query() }));
+    if (!input) return [];
+    const ids = new Set(matchItems(input, this.groups(), { ...f, text: this.query() }));
     const excludedOnly = this.excludedOnly();
     // COLL-142 (d): tested per tile, so a printing's FOIL tile can match while its unmarked tile does not.
-    const price = this.activePrice();
-    return sortTiles(
-      this.placeTilesAll().filter(
-        (t) =>
-          ids.has(t.entryId) &&
-          (!price || priceMatches(this.centsOf(t.entryId), price)) &&
-          (!excludedOnly || this.excludedHere(t.cardKey, t.entryId)),
-      ),
-      this.shownSort(),
-      (t) => this.centsOf(t.entryId),
+    return this.placeTilesAll().filter(
+      (t) =>
+        ids.has(t.entryId) &&
+        (!price || priceMatches(this.centsOf(t.entryId), price)) &&
+        (!excludedOnly || this.excludedHere(t.cardKey, t.entryId)),
     );
-  });
+  }
   /** COLL-015: the name search applies to unresolved cards; they have no card data, so no filter can match them. */
   protected readonly unresolved = computed(() => {
     const v = this.view();
@@ -753,18 +751,10 @@ export class CollectionPage {
   });
   /**
    * The phone sheet's live "Show n cards" (SEARCH-053): the distinct cards (not tiles: a tile is one printing) a pending
-   * filter set would show with today's text, the unit of the count line (UI sweep 2026-12-13 finding 3).
+   * filter set would show in the open place with today's text, the unit of the count line (UI sweep 2026-12-13 finding 3).
    */
-  protected readonly countMatches = (f: CardFilters, price?: PriceRange | null): number => {
-    const input = this.searchInput();
-    if (!input) return 0;
-    const cardOf = this.cardKeyOf();
-    let ids = matchItems(input, this.groups(), { ...f, text: this.query() });
-    if (price && priceActive(price)) ids = ids.filter((id) => priceMatches(this.centsOf(id), price));
-    return new Set(ids.map((id) => cardOf.get(id) ?? id)).size;
-  };
-  /** entryId -> cardKey over every tile (for counting distinct cards). */
-  private readonly cardKeyOf = computed(() => new Map((this.view()?.tiles ?? []).map((t) => [t.entryId, t.cardKey])));
+  protected readonly countMatches = (f: CardFilters, price?: PriceRange | null): number =>
+    distinctCards(this.matchingTiles(f, price && priceActive(price) ? price : null));
   private readonly indexOf = computed(() => new Map(this.results().map((t, i) => [t.entryId, i])));
 
   /** SEARCH-038: the entry holds at least one excluded copy in the current place. */

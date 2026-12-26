@@ -11,8 +11,11 @@ import { CardData, CatalogResult } from '../../core/cards/card-data';
 import type { BanListFile, CollectionCatalogView, StoredCollection } from '../../core/decks';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
+import { STORAGE_KEYS } from '../../core/storage/local-stores';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
+import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { FixtureCard, catalogOf, fixtureCard, ownAll } from '../../shared/search/search-fixtures';
+import type { StoredTags } from '../../shared/storage/records';
 
 /**
  * H-710: the SPEC-014 search on Collection (COLL-111), through the page. Card names follow SPEC-007 AC 32 / 45;
@@ -31,6 +34,9 @@ interface Setup {
   catalog: CollectionCatalogView;
   bans?: BanListFile | null;
   phone?: boolean;
+  /** One copy of each of these in Main binder. */
+  binder?: readonly FixtureCard[];
+  tags?: StoredTags;
 }
 
 let stores: BrowserStores;
@@ -39,6 +45,11 @@ async function setup(url: string, s: Setup) {
   const backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   await stores.raw.collection.save(s.collection);
+  if (s.binder)
+    await stores.raw.folders.save(
+      ionFolders({ [MAIN_BINDER]: Object.fromEntries(s.binder.map((c) => [c.card.cardKey, { [c.printings[0].printingId]: 1 }])) }),
+    );
+  if (s.tags) backend.set(STORAGE_KEYS.tags, JSON.stringify(s.tags));
   const cardData: Partial<CardData> = {
     sourceChanged: new Subject<void>(),
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog: s.catalog }),
@@ -426,6 +437,36 @@ describe('Collection search and filters (H-710, SPEC-014 Collection host)', () =
       expect(document.querySelector('app-card-filters-sheet')).toBeNull();
       expect(chips(h)).toEqual(['Remove filter: Fury', 'Remove filter: Unit']);
       expect(countLine(h)).toBe('Showing 12 of 19 cards');
+    });
+
+    it('SEARCH-053 / SEARCH-038 the number counts the open place: a folder, "Excluded from decks" in it, and All cards as before', async () => {
+      // Main binder: 2 Fury units, a Fury spell and a Calm unit; the first Fury unit is excluded from decks by a tag.
+      const binder = [cards[0], cards[1], cards[12], cards[16]];
+      const at = '2026-12-01T00:00:00.000Z';
+      const tags: StoredTags = {
+        schemaVersion: 3,
+        updatedAt: at,
+        tags: [{ id: 't1', label: 'Trade', key: 'trade', colour: null, excludeFromDecks: true, createdAt: at }],
+        assignments: { [`p:${cards[0].printings[0].printingId}`]: ['t1'] },
+      };
+      for (const [url, before, show, after] of [
+        [`/collection?in=${MAIN_BINDER}`, '4 copies of 4 cards', 'Show 3 cards', 'Showing 3 of 4 cards'],
+        [`/collection?in=${MAIN_BINDER}&excluded=1`, 'Showing 1 of 4 cards', 'Show 1 card', 'Showing 1 of 4 cards'],
+        ['/collection', '19 copies of 19 cards', 'Show 16 cards', 'Showing 16 of 19 cards'],
+      ]) {
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+        const h = await setup(url, { ...data(), binder, tags });
+        expect(countLine(h)).toBe(before);
+        el(h).querySelector<HTMLButtonElement>('app-card-search .filters-button')!.click();
+        await settle(h);
+        option('domain', 'Fury').click();
+        await settle(h);
+        expect(showButton().textContent?.trim()).toBe(show);
+        showButton().click();
+        await settle(h, 400);
+        expect(countLine(h)).toBe(after);
+      }
     });
 
     it('a selection that leaves 0 reads "No cards match" and is aria-disabled; Show then does nothing', async () => {
