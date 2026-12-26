@@ -39,7 +39,7 @@ the orchestrator. maybe we can put this on the orcehstrator skill to make these 
 - At `start` and `takeover`, look for these three with `list_sessions` (also by what they do: titles differ) and **reuse them**. If one
   is missing, start it with `start_session` in a turn RJ began, then `detach_session` it at once, so it is top level.
 - A detached session sends you no automatic notes. Its brief must say: report to the orchestrator by message, with your id.
-- **Models (RJ 2026-12-25): "Let's assign the lowest model necessary for it".** All three run on Sonnet: bookkeeper and GitHub tests at medium effort,
+- **Models (RJ 2026-12-25): "Let's assign the lowest model necessary for it".** All three run on Sonnet: the bookkeeper at medium effort, GitHub tests and
   PC tests at low. Pass `model` and `effort` to `start_session`: a standing session doesn't take them from its role file. Not Haiku: they
   sort failures, stop programs and merge shared notes, and a mistake there costs more than it saves.
 - They outlive single runs and orchestrators: never archive them with a run, and pass their ids on in `Handover.md`.

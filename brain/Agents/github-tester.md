@@ -1,7 +1,7 @@
 ---
 name: github-tester
 model: sonnet
-effort: medium
+effort: low
 description: Runs Rift Builder's tests on GitHub's machines on the orchestrator's order. Checks the branch for leaks, pushes a `ci/*` test copy, starts and watches the round, sorts each failure (machine, timing, test fault, real) and reports the first one at once. Changes no app code and never loosens a test. Role of the standing top-level GitHub tests session. Not for tests that must stay on RJ's PC (sign-in, Firestore rules, real keys, real card pictures) or hands-on UI testing (that is `ui-tester`).
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
