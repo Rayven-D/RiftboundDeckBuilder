@@ -4,12 +4,18 @@
  *
  * Sample cards only. A loads the Large test set, so A's app knows the generated cards. B owns one copy of one printing of
  * each of its 1,667 cards: B's collection is written as the admin once B's browser is closed, so nothing is synced over it.
+ * The test of a card data change has two accounts of its own with cards of the real snapshot, since the generated cards never
+ * change: their documents are written as the admin, as in stand-in-label-h1810.emu.ts, and so is an invented stand-in list,
+ * deleted after it. Riot's pictures are drawn here, so no page asks for them.
  * Back is a test of its own that uses nothing newer than the tiles' `aria-posinset`, so it also runs on older commits.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 import { environment } from '../src/environments/environment.emulators';
-import { pressInPlace, scrollSettled } from './fixtures';
+import { SEEN_RELEASE, pressInPlace, scrollSettled } from './fixtures';
+import { ART } from './stand-in-label';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -287,6 +293,189 @@ for (const size of SIZES) {
     expect(calls).toEqual([]);
   });
 }
+
+for (const size of SIZES) {
+  test(`FRND-093 (c) / AC 50 (${size.width}): after Ctrl+End and Ctrl+Home, ArrowRight goes tile by tile past the rows drawn then, and ArrowDown / ArrowUp row by row, always in view and clear of the bars`, async () => {
+    await openCollection(size);
+    await tileAt(2).locator('[data-entry]').focus();
+    await a.keyboard.press('Control+End');
+    await expectFocusAt(TOTAL);
+    await a.keyboard.press('Control+Home');
+    await expectFocusAt(1);
+    const { cols } = await grid();
+    const drawn = Math.max(...(await tiles().evaluateAll((all) => all.map((e) => Number(e.getAttribute('aria-posinset'))))));
+    expect(drawn).toBeLessThan(150);
+    const right = drawn + 2 * cols + 1;
+    for (let pos = 2; pos <= right; pos++) {
+      await a.keyboard.press('ArrowRight');
+      await expectFocusAt(pos);
+    }
+    for (let row = 1; row <= 10; row++) {
+      await a.keyboard.press('ArrowDown');
+      await expectFocusAt(right + row * cols);
+    }
+    for (let row = 9; row >= 0; row--) {
+      await a.keyboard.press('ArrowUp');
+      await expectFocusAt(right + row * cols);
+    }
+  });
+}
+
+// ---- the card data changes on the open page ----
+
+type Json = null | string | number | boolean | Date | Json[] | { [k: string]: Json };
+const enc = (v: Json): Record<string, unknown> =>
+  v === null
+    ? { nullValue: null }
+    : v instanceof Date
+      ? { timestampValue: v.toISOString() }
+      : Array.isArray(v)
+        ? { arrayValue: { values: v.map(enc) } }
+        : typeof v === 'object'
+          ? { mapValue: { fields: encMap(v) } }
+          : typeof v === 'number'
+            ? Number.isInteger(v)
+              ? { integerValue: String(v) }
+              : { doubleValue: v }
+            : typeof v === 'boolean'
+              ? { booleanValue: v }
+              : { stringValue: v };
+const encMap = (o: Record<string, Json>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
+async function write(path: string, doc: Record<string, Json>): Promise<void> {
+  const r = await fetch(`${FIRESTORE}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: encMap(doc) }) });
+  expect(r.ok, `${path}: ${await r.clone().text()}`).toBe(true);
+}
+
+/** An account with a password and a username that owns one copy of each of these printings; its documents only. */
+async function account(tag: string, owned: { cardKey: string; printingId: string }[]) {
+  const email = `${tag}-${RUN}@example.test`;
+  const password = ['Fc', tag, RUN, 'z3'].join('-');
+  const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  expect(r.ok, await r.clone().text()).toBe(true);
+  const { localId: uid, idToken } = (await r.json()) as { localId: string; idToken: string };
+  const at = new Date();
+  const meta = { schemaVersion: 1, updatedAt: at, syncedAt: at };
+  await write(`users/${uid}`, { ...meta, createdAt: at, lastClientVersion: 'web-dev', ...(SEEN_RELEASE ? { lastSeenRelease: SEEN_RELEASE } : {}) });
+  const username = `${tag}${RUN}`;
+  const claimed = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-south1/claimUsername`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ data: { username } }),
+  });
+  expect(claimed.ok, await claimed.clone().text()).toBe(true);
+  await write(`users/${uid}/state/collection`, {
+    ...meta,
+    catalogVersion: 'v',
+    cards: Object.fromEntries(owned.map((o) => [o.cardKey, { q: 1, t: at.getTime(), p: { [o.printingId]: 1 } }])),
+  });
+  await write(`users/${uid}/state/folders`, { ...meta, folders: {}, placements: {}, copiesMigratedAt: at });
+  return { uid, email, password, username };
+}
+
+const LIST = 'prices/standins';
+const LIST_CACHE = 'riftPrices.standins';
+const [FURY, R01] = ['fury rune', 'SFD-R01'];
+
+test('FRND-093 (b), PRICE-145 (1440 and 390): the stand-in list arrives while a friend\'s Collection is open and moves the focused tile to another row: the same card keeps the focus', async ({ browser }) => {
+  // SFD-R01 is a stand-in: Riot's data doesn't have it. Without the list it shows beside the card's default printing,
+  // OGN-007; with the list it has its own place in its set, here after 23 other cards of the first set.
+  const snapshot = JSON.parse(readFileSync(resolve(__dirname, '../../data/cards.json'), 'utf8')) as { cards: { cardKey: string; defaultPrintingId: string }[] };
+  const first = snapshot.cards
+    .filter((c) => /^OGN-\d{3}\/298$/.test(c.defaultPrintingId) && c.cardKey !== FURY)
+    .sort((x, y) => x.defaultPrintingId.localeCompare(y.defaultPrintingId))
+    .slice(0, 23);
+  const owner = await account('Fo', [...first.map((c) => ({ cardKey: c.cardKey, printingId: c.defaultPrintingId })), { cardKey: FURY, printingId: R01 }]);
+  const viewer = await account('Fv', []);
+  const since = new Date();
+  await write(`users/${owner.uid}/friends/${viewer.uid}`, { username: viewer.username, since });
+  await write(`users/${viewer.uid}/friends/${owner.uid}`, { username: owner.username, since });
+
+  const ctx = await browser.newContext({ viewport: SIZES[0] });
+  contexts.push(ctx);
+  await ctx.route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: ART }));
+  const page = await ctx.newPage();
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'Sign in' }).first().click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('textbox', { name: 'Email address' }).fill(viewer.email);
+  await panel.getByLabel('Password', { exact: true }).fill(viewer.password);
+  await panel.getByLabel('Password', { exact: true }).press('Enter');
+  await expect(panel).toBeHidden();
+  // The app reads the list once and finds none. It asks again when that is over an hour ago (PRICE-145).
+  const cached = () => page.evaluate((k) => localStorage.getItem(k), LIST_CACHE);
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await expect.poll(cached, { message: 'the app read prices/standins' }).not.toBeNull();
+  const none = JSON.parse((await cached())!) as { readAt: number; doc: unknown };
+  expect(none.doc).toBeNull();
+  const old = JSON.stringify({ ...none, readAt: none.readAt - 2 * 3_600_000 });
+
+  // The network holds the read of the list, and nothing else, until the test lets it go.
+  let held: (() => void)[] = [];
+  let holding = true;
+  await page.route(/127\.0\.0\.1:8080/, async (route) => {
+    const body = decodeURIComponent((route.request().postData() ?? '').replace(/%(?![0-9a-f]{2})/gi, '%25'));
+    if (holding && body.includes(LIST)) await new Promise<void>((go) => held.push(go));
+    await route.continue().catch(() => undefined);
+  });
+
+  const all = page.locator('app-friend-collection app-collection-tile');
+  const tile = page.locator(`app-friend-collection app-collection-tile:has([data-entry="p:${R01}"])`);
+  const pos = async () => Number(await tile.getAttribute('aria-posinset'));
+  const top = async () => (await tile.boundingBox())!.y;
+  const columns = () => all.evaluateAll((list) => list.filter((e) => Math.abs(e.getBoundingClientRect().top - list[0].getBoundingClientRect().top) < 1).length);
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-entry') ?? document.activeElement?.tagName);
+
+  try {
+    await write(LIST, {
+      schemaVersion: 1, enabled: true, source: 'tcgcsv', categoryId: 89, buildAt: '2026-12-24T20:06:31.000Z', syncedAt: '2026-12-24T21:00:00.000Z',
+      s: { [R01]: { set: 'SFD', number: 'R01', name: 'product 900033', cardKey: FURY, id: 900033, n: 0.3, f: 0.9 } },
+      was: {},
+      promo: [],
+    });
+    for (const size of SIZES) {
+      [held, holding] = [[], true];
+      await page.setViewportSize(size);
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [LIST_CACHE, old]);
+      await page.goto('/privacy'); // starts the app with the old answer, on a page without cards
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.querySelector('.account-trigger')?.textContent ?? '')).toContain(viewer.username);
+      await spa(page, `/friends/${owner.uid}/collection`);
+      await expect(all).toHaveCount(24);
+      await expect.poll(() => held.length, { message: 'the read of the list is on its way' }).toBeGreaterThan(0);
+
+      // Before: beside OGN-007, not a stand-in yet.
+      await expect(tile.locator('app-stand-in-chip')).toHaveCount(0);
+      const before = await pos();
+      const cols = await columns();
+      await tile.locator('[data-entry]').focus();
+      expect(await focused()).toBe(`p:${R01}`);
+      const topBefore = await top();
+
+      // The list arrives.
+      holding = false;
+      for (const go of held) go();
+      await expect(tile.locator('app-stand-in-chip')).toHaveCount(1);
+      await expect.poll(pos).toBe(24);
+      expect(before).toBeLessThan(24);
+      expect(Math.floor((before - 1) / cols), 'another row').not.toBe(Math.floor(23 / cols));
+      expect(await top()).toBeGreaterThan(topBefore + 50);
+      await expect(all).toHaveCount(24); // it moved to a row that is drawn
+      await expect.poll(focused).toBe(`p:${R01}`);
+      await page.waitForTimeout(500); // and it stays there
+      expect(await focused()).toBe(`p:${R01}`);
+      await expect(tile.locator('[data-entry]')).toHaveAttribute('tabindex', '0');
+    }
+  } finally {
+    holding = false;
+    for (const go of held) go();
+    // The other emulator files know no stand-in list.
+    await fetch(`${FIRESTORE}/${LIST}`, { method: 'DELETE', headers: ADMIN });
+  }
+});
 
 /**
  * Walks the list from its top to its end, less than a screen at a time. Every tile seen, and at how many stops the page's
