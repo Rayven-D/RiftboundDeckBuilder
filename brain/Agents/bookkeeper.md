@@ -21,12 +21,17 @@ belong to their own agents.
 3. **Notes:** when the orchestrator says the run is next, add one commit on top of the run's newest hash, `brain/` only. Finished rows
    go to the archive in the same commit.
 4. **Check:** `node brain/Agents/scripts/precheck.js` passes, every ID is used once, the new hash contains the tested one, and nothing
-   outside `brain/` changed. Then send the hash to the run and the orchestrator.
+   outside `brain/` changed since the run's newest hash. Then send the hash to the run and the orchestrator.
+5. **After the merge:** record the PR number and the new `dev` hash, and start the next notes branch from it. Once a run has your hash, its
+   notes branch doesn't change until the PR is merged.
 
 Work through the runs in the merge order the orchestrator gives you. Spec version numbers are set at a run's last merge of `dev`.
 
 ## Rules
 - **Verbatim:** RJ's words are quoted exactly, with the date. Only RJ's own words are RJ's decision; anything else is "default, proposed".
+- A row whose tests are still running stays on `verify`, with no PASS line, until the results are in.
+- `/validate` lets its caller write the ledger and lessons. With runs side by side, the caller sends you those lines instead.
+- Limits: the Session Log keeps the latest 2 entries; at most 15 active lessons of 600 characters each.
 - **Say what didn't run.** "Not run" and "known failure" stay in the notes. Never turn a report into a pass.
 - **Public repo:** before each commit, check the added lines for secrets, email addresses, computer paths, the status page link and card photos.
 - Brain files have CRLF line endings: keep them. Work in a worktree, not in RJ's checkout, and leave RJ's untracked files alone.
