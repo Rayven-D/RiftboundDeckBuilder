@@ -231,15 +231,17 @@ test('TRADE-019 / H-2143 (390): Counter pressed twice, the second time just afte
   const url = `/friends/trades/${waitsForMe}`;
   const counter = page.locator('.bar-actions .counter');
   const box = page.locator('.nothing-box').last();
-  // Where the box is on the page that opens, by keyboard; then a window as high as puts Counter there.
+  // Where the box is on the page that opens, by keyboard. Where Counter is depends on the trade's cards; here it is moved there.
   await open(url, PHONE, counter);
   const before = await middleOf(counter);
   await counter.press('Enter');
   await expect(box).toBeVisible();
   await still();
   const theirs = (await box.boundingBox())!;
-  const height = Math.round(PHONE.height + theirs.y + theirs.height / 2 - before.y);
-  await open(url, { width: PHONE.width, height }, counter);
+  await open(url, PHONE, counter);
+  await counter.evaluate((e, dy) => {
+    e.closest<HTMLElement>('.bar-actions')!.style.transform = `translateY(${dy}px)`;
+  }, theirs.y + theirs.height / 2 - before.y);
   const at = overlap((await counter.boundingBox())!, [theirs], 'Counter and "sends nothing"');
 
   // The page's code takes longer than the 400 ms of the rule.
@@ -259,6 +261,7 @@ test('TRADE-019 / H-2143 (390): Counter pressed twice, the second time just afte
   await pressPauseOver(page);
   const ticked = box.locator('input');
   await expect(ticked).not.toBeChecked();
+  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.nothing-box'), at), 'the second press lay on the box').toBe(true);
   await expect(page.locator('.column').last().locator('.line')).toHaveCount(5);
   await page.mouse.click(at.x, at.y);
   await expect(ticked).toBeChecked();
