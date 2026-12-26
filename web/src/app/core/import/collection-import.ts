@@ -24,7 +24,7 @@ import { confirmImport } from '../../shared/import/import-confirm-dialog';
 import type { ParseResult } from '../../shared/import/parse-card-list';
 import { EMPTY_SNAPSHOT_AT, StoredCollection } from '../../shared/storage/records';
 import type { PreparedOk } from '../../shared/import/collection-commit';
-import { ReadOnlyAreaError } from '../../shared/sync/tracked-stores';
+import { ChangedMeanwhileError, ReadOnlyAreaError, type SerialQueue } from '../../shared/sync/tracked-stores';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { refocusAfterDialog } from '../sync/sync.service';
 import { CardData } from '../cards/card-data';
@@ -45,7 +45,7 @@ import {
   removalStep,
   removalWrite,
 } from '../../shared/import/removal-step';
-import { type FillNote, fillSentence, fillStep, sameFillPlan } from '../../shared/import/fill-step';
+import { type FillAnswer, type FillNote, fillSentence, fillStep, sameFillPlan } from '../../shared/import/fill-step';
 import {
   type OwnDeckList,
   type OwnDeckOutcome,
@@ -62,6 +62,9 @@ import { wishlistLeftSentence } from '../wishlist/wishlist';
 
 /** IMP-074 (RJ confirmed 2026-11-25): the commit notice and its Undo stay 10 s. */
 export const COMMIT_NOTICE_MS = 10_000;
+
+/** How often a commit or its Undo is planned when the stored data keeps changing under it; then the usual error shows. */
+const MAX_STAGES = 3;
 
 export const COMMIT_TEXT = {
   catalogError: "Card data couldn't load, so the cards can't be matched yet. Try again in a moment.",
@@ -128,18 +131,23 @@ export class CollectionImport implements ImportCommitter {
    * moves a copy, `hooks.askFill` shows the "Fill your decks?" step (IMP-081); with no plan the commit is written at
    * once. The collection, the placements, the fill and any unlocks are written as one change (COPY-105). On a written
    * commit the notice with Undo shows (IMP-073) and an immediate sync starts (SYNC-126 (a) 2); a failed write returns
-   * the error (or, on the fill step, shows it there) and shows no notice.
+   * the error (or, on the fill step, shows it there) and shows no notice. When the stored data changed before the
+   * write, all of it is planned again on what is stored now; a Replace whose cards or removals changed asks again.
    */
   async commit(prepared: PreparedOk, mode: CommitMode, hooks?: CommitHooks): Promise<CommitOutcome> {
     // H-679: imports stay sign-in only; guest test data never takes an import (the pages offer none).
     if (this.app.guest()) return { status: 'error', message: COMMIT_TEXT.failed };
     const pin = this.app.pin(); // H-681: the Undo belongs to this mode
     let choice: RemovalChoice | null = null;
+    /** What the Replace confirmation was answered for (`replaceKey`); null = to be asked. */
+    let confirmed: string | null = null;
+    let stages = 0;
     // H-959 §1: Back on a Replace's fill step reopens the Replace confirmation (its removal step keeps the counts).
     for (;;) {
       const staged = await this.stage(pin.stores, prepared, mode);
       if (!staged) return { status: 'error', message: COMMIT_TEXT.failed };
-      if (mode === 'replace') {
+      if (mode === 'replace' && replaceKey(staged) !== confirmed) {
+        if (confirmed !== null) choice = null; // changed since the answer: its counts may not fit any more
         const { planInput, plan, before, after } = staged;
         const nameOf = (k: string) => {
           const c = prepared.catalog.cards[k];
@@ -154,23 +162,35 @@ export class CollectionImport implements ImportCommitter {
         });
         if (!answer) return { status: 'cancelled' };
         choice = answer.choice;
+        confirmed = replaceKey(staged);
         hooks?.confirmed?.(); // H-764: the dialog shows "Saving…" from here
       }
       const planned = planFill(staged, choice);
       let step = staged.planInput ? fillStep(staged.planInput, planned.fill, mode) : null;
       // IMP-081 (a): no copy would move, so no step; the import is written at once.
-      if (!step || !hooks?.askFill) return this.write(pin, prepared, mode, staged, planned.write, null);
+      if (!step || !hooks?.askFill) {
+        const out = await this.write(pin, prepared, mode, staged, planned.write, null);
+        if (out !== 'changed') return out;
+        if (++stages >= MAX_STAGES) return { status: 'error', message: COMMIT_TEXT.failed };
+        continue;
+      }
       let note: FillNote = {};
+      let again: FillAnswer | null = null;
       for (;;) {
-        const answer = await hooks.askFill(step, note);
+        const answer: FillAnswer = again ?? (await hooks.askFill(step, note));
+        again = null;
         if (answer === 'cancel') return { status: 'cancelled' };
-        if (answer === 'back') break;
+        if (answer === 'back') {
+          confirmed = null;
+          break;
+        }
         // IMP-081 (e): planned again on what is stored now; a plan that changed under the step is shown, not written.
         const fresh = await this.stage(pin.stores, prepared, mode);
         if (!fresh) {
           note = { error: COMMIT_TEXT.failed };
           continue;
         }
+        if (mode === 'replace' && replaceKey(fresh) !== confirmed) break; // the confirmation again, with what is stored now
         const now = planFill(fresh, choice);
         if (answer === 'fill' && !sameFillPlan(now.fill, step.plan)) {
           const next = fresh.planInput ? fillStep(fresh.planInput, now.fill, mode) : null;
@@ -182,6 +202,14 @@ export class CollectionImport implements ImportCommitter {
           // Nothing is left to ask: the plain import is written at once.
         }
         const out = await this.write(pin, prepared, mode, fresh, now.write, answer === 'fill' && now.fill.taken > 0 ? now.fill : null);
+        if (out === 'changed') {
+          if (++stages < MAX_STAGES) again = answer;
+          else {
+            stages = 0; // the step stays open: pressing again starts over
+            note = { error: COMMIT_TEXT.failed };
+          }
+          continue;
+        }
         if (out.status !== 'error') return out;
         note = { error: out.message }; // IMP-081 (d): the dialog stays on this step with the error
       }
@@ -205,24 +233,34 @@ export class CollectionImport implements ImportCommitter {
       return { status: 'error', message: COMMIT_TEXT.catalogError };
     }
     const prepared = preparedFromOwnDeck(carryOwnDeckCounts(shown, shown), c.catalog); // no number above its amount
-    const staged = await this.stage(pin.stores, prepared, 'add');
-    // IMP-085 (f): places that can't be read are a failed save here (an import would save the collection alone).
-    if (!staged?.input) return failed;
-    const { write, left } = stateLeft(staged, null);
-    if (!left) return failed;
-    const now: PlacesInput = { ...staged.input, collection: staged.before ?? staged.input.collection };
-    const reason = ownDeckRefusal(now, deckId);
-    if (reason) return { status: 'refused', reason };
-    const list = carryOwnDeckCounts(shown, ownDeckList(now, computePlaces(now), deckId));
-    if (!list.cards.length) return { status: 'nothing', list };
-    if (!sameOwnDeckList(shown, list)) return { status: 'changed', list };
-    if (ownDeckTotals(list).copies < 1) return { status: 'nothing', list };
-    const out = await this.write(pin, prepared, 'add', staged, write, planOwnDeckFill(left, deckId));
-    return out.status === 'cancelled' ? failed : out; // `write` never cancels
+    for (let stages = 0; stages < MAX_STAGES; stages++) {
+      const staged = await this.stage(pin.stores, prepared, 'add');
+      // IMP-085 (f): places that can't be read are a failed save here (an import would save the collection alone).
+      if (!staged?.input) return failed;
+      const { write, left } = stateLeft(staged, null);
+      if (!left) return failed;
+      const now = staged.input;
+      const reason = ownDeckRefusal(now, deckId);
+      if (reason) return { status: 'refused', reason };
+      const list = carryOwnDeckCounts(shown, ownDeckList(now, computePlaces(now), deckId));
+      if (!list.cards.length) return { status: 'nothing', list };
+      if (!sameOwnDeckList(shown, list)) return { status: 'changed', list };
+      if (ownDeckTotals(list).copies < 1) return { status: 'nothing', list };
+      const out = await this.write(pin, prepared, 'add', staged, write, planOwnDeckFill(left, deckId));
+      if (out !== 'changed') return out.status === 'cancelled' ? failed : out; // `write` never cancels
+    }
+    return failed;
   }
 
-  /** The commit's inputs as stored now: the collection before and after, and the places it plans over. */
+  /**
+   * The commit's inputs as stored now: the collection before and after, and the places it plans over. The places come
+   * first: they wait for the card data, which can take long, and what is read here is saved again.
+   */
   private async stage(stores: BrowserStores, prepared: PreparedOk, mode: CommitMode): Promise<Staged | null> {
+    // TEST-033: the test decks and test folders go in this commit, so they hold nothing to ask about (their copies
+    // count as Card Inbox). The folders record that is written (and put back when a write fails) stays whole:
+    // `removeTestDecks` takes the test folders out after the collection write.
+    const places = await this.placesInput(stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
     let before: StoredCollection | null;
     try {
       before = await stores.collection.load();
@@ -232,10 +270,7 @@ export class CollectionImport implements ImportCommitter {
     const at = nextUpdatedAt(Date.now(), before?.updatedAt);
     const after =
       mode === 'add' ? addToCollection(before, prepared.resolved, at) : replaceCollection(prepared.resolved, at, before, prepared.catalog);
-    // TEST-033: the test decks and test folders go in this commit, so they hold nothing to ask about (their copies
-    // count as Card Inbox). The folders record that is written (and put back when a write fails) stays whole:
-    // `removeTestDecks` takes the test folders out after the collection write.
-    const input = await this.placesInput(stores, prepared.catalog, { withoutTestDecks: mode === 'replace' });
+    const input = places && { ...places, collection: before ?? places.collection };
     const planInput = input && mode === 'replace' ? { ...input, folders: foldersWithoutTest(input.folders) } : input;
     const plan = planInput ? planRemoval(planInput, after) : null;
     return { before, after, input, planInput, plan };
@@ -243,7 +278,8 @@ export class CollectionImport implements ImportCommitter {
 
   /**
    * Writes the commit (COPY-105): the removal moves, the accepted fill's moves (`fill`, COPY-067) and the unlocks with
-   * the collection, as one change; then the notice with Undo (IMP-073, with the deck sentence of IMP-081 (f)).
+   * the collection, as one change; then the notice with Undo (IMP-073, with the deck sentence of IMP-081 (f)). `'changed'`
+   * = the stored data isn't what `staged` was read from any more: nothing was written, stage again.
    */
   private async write(
     pin: ReturnType<AppStores['pin']>,
@@ -252,15 +288,16 @@ export class CollectionImport implements ImportCommitter {
     staged: Staged,
     write: { moves: CopyMove[]; unlockedDeckIds: string[] },
     fill: ImportFillPlan | null,
-  ): Promise<CommitOutcome> {
+  ): Promise<CommitOutcome | 'changed'> {
     if (!pin.valid()) return { status: 'error', message: COMMIT_TEXT.failed }; // H-681: signed out meanwhile
     const { before, after, input } = staged;
     const fillMoves = fill ? importFillMoves(fill) : [];
     const moves = [...write.moves, ...fillMoves];
     let wish = null as ImportWishlistChange | null;
-    const saveCollection = async () => {
-      await pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace' });
-      // SPEC-016 WISH-070: the automatic update, in the same local save as the collection change, before the notice.
+    const saveCollection = (queue?: SerialQueue) =>
+      pin.stores.collection.save(after, { snapshotPrevious: true, replace: mode === 'replace', expected: before, queue });
+    const afterwards = async () => {
+      // SPEC-016 WISH-070: the automatic update, right after the collection change, before the notice.
       // WISH-072 v0.1.16: it reads the arrived copies by quantity and tags only, so the fill changes nothing there.
       wish = await this.wishlistArrivals(pin.stores, before, after, prepared.catalog);
       if (mode !== 'replace') return;
@@ -277,11 +314,13 @@ export class CollectionImport implements ImportCommitter {
     };
     try {
       if (input) {
-        await this.copies.writeWithCollection(pin.stores, input, { moves, unlock: write.unlockedDeckIds }, saveCollection);
+        await this.copies.writeWithCollection(pin.stores, input, { moves, unlock: write.unlockedDeckIds }, saveCollection, afterwards);
       } else {
         await saveCollection(); // COPY-026: places unreadable; the load repair (COPY-065) settles them later
+        await afterwards();
       }
     } catch (err) {
+      if (err instanceof ChangedMeanwhileError) return 'changed';
       return { status: 'error', message: writeError(err) };
     }
     this.last = {
@@ -324,10 +363,11 @@ export class CollectionImport implements ImportCommitter {
   }
 
   /** `commit` is the commit the tapped notice belongs to; a newer commit makes it stale (IMP-075 d). */
-  private async undoCommit(commit: LastCommit | null): Promise<void> {
+  private async undoCommit(commit: LastCommit | null, stages = 1): Promise<void> {
     const notice = (text: string, kind: 'success' | 'error' = 'success') =>
       this.snackBar.open(text, kind === 'error' ? 'OK' : undefined, noticeOptions(kind));
     const stores = commit?.pin.stores ?? this.stores;
+    const places = await this.placesInput(stores, null); // first, as in `stage`: it waits for the card data
     let snapshot: StoredCollection | null;
     let current: StoredCollection | null;
     try {
@@ -343,8 +383,7 @@ export class CollectionImport implements ImportCommitter {
     }
     const restore = snapshot!;
     const changed = changedSinceCommit(current, commit.commitAt);
-    const catalog = await this.cardData.loadCatalog().catch(() => null);
-    const input = await this.placesInput(stores, catalog?.status === 'ok' ? catalog.catalog : null);
+    const input = places && { ...places, collection: current ?? places.collection };
     // COPY-064: while nothing moved since the commit, Undo puts the places back as they were. Otherwise its removals
     // take Card Inbox first and ask for the rest (COPY-061, COPY-062); copies it adds land in Card Inbox (COPY-060).
     const samePlaces = !!input && !!commit.places && placesKey(input) === commit.places.key;
@@ -386,19 +425,24 @@ export class CollectionImport implements ImportCommitter {
       const w = removalWrite(undoInput, plan, choice);
       placesChange = { moves: [...fillBack, ...w.moves], unlock: w.unlockedDeckIds };
     }
-    const saveCollection = async () => {
-      const latest = await stores.collection.load();
-      await stores.collection.save(
-        { ...restore, updatedAt: nextUpdatedAt(Date.now(), latest?.updatedAt) },
-        { replace: true },
+    const saveCollection = (queue?: SerialQueue) =>
+      stores.collection.save(
+        { ...restore, updatedAt: nextUpdatedAt(Date.now(), current?.updatedAt) },
+        { replace: true, expected: current, queue },
       );
+    const afterwards = async () => {
       // WISH-076: the entries the commit counted down or removed come back, each when unchanged since.
       if (commit.wishlist) await this.wishlist.undoImport(stores, commit.wishlist).catch(() => undefined);
     };
     try {
-      if (input) await this.copies.writeWithCollection(stores, input, placesChange, saveCollection);
-      else await saveCollection();
+      if (input) await this.copies.writeWithCollection(stores, input, placesChange, saveCollection, afterwards);
+      else {
+        await saveCollection();
+        await afterwards();
+      }
     } catch (err) {
+      // Changed since it was read: planned again on what is stored now, which asks first when cards changed (COLL-058).
+      if (err instanceof ChangedMeanwhileError && stages < MAX_STAGES) return this.undoCommit(commit, stages + 1);
       notice(err instanceof ReadOnlyAreaError ? err.message : UNDO_TEXT.failed, 'error');
       return;
     }
@@ -440,7 +484,7 @@ export class CollectionImport implements ImportCommitter {
     unlockedDeckIds: readonly string[],
     fillMoves: readonly CopyMove[] = [],
   ): Promise<CommitPlaces | null> {
-    const now = await this.copies.input(stores);
+    const now = await this.copies.stored(stores).catch(() => null); // no wait for the card data: the notice comes next
     if (!now) return null;
     const gone = new Set(unlockedDeckIds);
     // COPY-064 v0.4: each filled deck's copies as the commit left them, so Undo can tell which changed since.
@@ -480,6 +524,9 @@ interface Staged {
   readonly planInput: PlacesInput | null;
   readonly plan: RemovalPlan | null;
 }
+
+/** What a Replace confirmation is about: the cards it takes away and the places they leave (IMP-050, IMP-050b). */
+const replaceKey = (s: Staged): string => JSON.stringify([s.before?.cards ?? {}, s.plan]);
 
 const NO_FILL: ImportFillPlan = { decks: [], taken: 0 };
 
