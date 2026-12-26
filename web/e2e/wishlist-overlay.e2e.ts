@@ -163,9 +163,9 @@ test.describe('desktop 1440, mouse', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.locator('#wish-count')).toHaveText('2 cards, 4 copies wanted');
     const wants = await page.locator('app-wishlist-tile').evaluateAll((els) =>
-      els.map((e) => [e.querySelector('.name')?.textContent?.trim(), e.querySelector('.want')?.textContent?.trim()]),
+      els.map((e) => [e.querySelector('.name')?.textContent?.trim(), e.querySelector('.badge')?.textContent?.trim() ?? 'none']),
     );
-    expect(wants).toEqual(expect.arrayContaining([[na, 'Want 3'], [nb, 'Want 1']]));
+    expect(wants).toEqual(expect.arrayContaining([[na, '×3'], [nb, 'none']]));
     expect(errors.filter((e) => !/ERR_FAILED/.test(e))).toEqual([]);
   });
 });

@@ -180,7 +180,7 @@ for (const [label, size] of SIZES)
       // WISH-005, WISH-060: the deck has none of its 3 runes placed, so every Fury Rune entry is needed for it.
       for (const [i, name] of ['Fury Rune, SFD-R01, stand-in picture, want 2, needed for Rune deck', 'Fury Rune, OGN-007b/298 Promo, stand-in picture, want 1, needed for Rune deck', 'Fury Rune, any printing, want 1, needed for Rune deck'].entries())
         await expect(wish(page, i).getByRole('button')).toHaveAccessibleName(name);
-      await chipFits(wish(page, 0), [], 'wish SFD-R01');
+      await chipFits(wish(page, 0), ['app-count-badge .badge'], 'wish SFD-R01');
       await chipFits(wish(page, 1), ['.ribbon'], 'wish promo');
       await expect(chipIn(wish(page, 2))).toHaveCount(0);
       await noSideScroll(page);

@@ -358,7 +358,7 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
       await expect(strip(page)).toHaveCount(0);
       const guide = await rect(page, '.guide');
       const slot = await rect(page, '.slot');
-      const start = await pageNow(page);
+      let start = await pageNow(page);
       const t0 = await lock(page, JINX, `${JINX_ROW} x1`);
       // AC 80, AC 84: what it shows.
       await expect(strip(page)).toHaveCount(1);
@@ -408,13 +408,35 @@ test.describe('SPEC-020 0.4.0 the strip (SCAN-116, SCAN-117, SCAN-123, SCAN-128 
         expect(boxes.button.height, what).toBeGreaterThanOrEqual(44);
         expect(boxes.button.width, what).toBeGreaterThanOrEqual(44);
         expect(boxes.badge.height, what).toBeCloseTo(size === DESKTOP ? 24 : 26, 0);
+        // The tag, ×99 too, stays on the picture (H-1843).
+        expect(boxes.badge.x + boxes.badge.width, `${what}: the tag sticks out of the picture`).toBeLessThanOrEqual(boxes.art.x + boxes.art.width + 0.5);
         // The badge is at the top left corner.
         expect(boxes.badge.x - s.x, what).toBeLessThanOrEqual(8);
         expect(boxes.badge.y - s.y, what).toBeLessThanOrEqual(8);
         expect(Math.abs(s.height - height), what).toBeLessThanOrEqual(0.5);
         expect(s.width, what).toBeLessThanOrEqual(420.5);
       };
+      /** SCAN-123 (d) (H-1843): at 200 % text the tag keeps its size and stays on the picture, clear of the variant chip. */
+      const large = async (what: string) => {
+        await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+        await page.waitForTimeout(100);
+        const [s, badge, art] = [await rect(page, '.strip'), await rect(page, '.strip .badge'), await rect(page, '.strip-art')];
+        const ribbon = (await strip(page).locator('.strip-art .ribbon').boundingBox())!;
+        console.log(`strip 200 % ${size.width} ${what}`, JSON.stringify({ s, badge, art, ribbon }));
+        expect(overlaps(badge, ribbon), `${what}, 200 %: the variant chip over the badge`).toBe(false);
+        expect(badge.height, what).toBeCloseTo(size === DESKTOP ? 24 : 26, 0);
+        expect(badge.x + badge.width, what).toBeLessThanOrEqual(art.x + art.width + 0.5);
+        expect(ribbon.y + ribbon.height, what).toBeLessThanOrEqual(s.y + s.height + 0.5);
+        await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+        await page.waitForTimeout(100);
+      };
       await apart('Jinx');
+      // The guide box is checked up to here and again after it: 200 % text moves it while the test itself sets it.
+      await guideStill(page, guide, start);
+      await large('Jinx');
+      await expect.poll(async () => { const g = await rect(page, '.guide'); return Math.max(...(['x', 'y', 'width', 'height'] as const).map((k) => Math.abs(g[k] - guide[k]))); }).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(100);
+      start = await pageNow(page);
 
       // A landscape Battlefield in the same element.
       await page.evaluate(() => ((window as unknown as { __strip: Element | null }).__strip = document.querySelector('app-scan-screen .strip')));
