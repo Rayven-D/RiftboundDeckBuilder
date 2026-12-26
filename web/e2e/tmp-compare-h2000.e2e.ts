@@ -102,19 +102,26 @@ async function compare(browser: Browser, name: string, o: Setup, spoil: string, 
       await context.addInitScript((c) => {
         document.addEventListener('DOMContentLoaded', () => document.head?.append(Object.assign(document.createElement('style'), { textContent: c })));
       }, css);
-    const shots = await part(page);
-    await context.close();
-    return shots;
+    try {
+      return await part(page);
+    } catch (e) {
+      console.log('STOPPED', name, url, page.url(), JSON.stringify((await page.locator('main').innerText({ timeout: 2000 }).catch(() => 'no main')).slice(0, 300)));
+      throw e;
+    } finally {
+      await context.close();
+    }
   };
-  const [first, again, spoiled, now] = [await take(OLD), await take(OLD), await take(OLD, spoil), await take(NEW)];
+  const [first, again, spoiled, now, nowAgain] = [await take(OLD), await take(OLD), await take(OLD, spoil), await take(NEW), await take(NEW)];
   const { context, page } = await start(browser, NEW, o);
   await page.goto('about:blank');
   const label = `${name} | ${o.size.width} ${o.scheme} | pictures ${o.pictures}`;
   let seen = 0;
   for (const state of Object.keys(first)) {
-    const [noise, control, real] = [await diff(page, first[state], again[state]), await diff(page, first[state], spoiled[state]), await diff(page, first[state], now[state])];
+    const [noise, control, one, two] = [await diff(page, first[state], again[state]), await diff(page, first[state], spoiled[state]), await diff(page, first[state], now[state]), await diff(page, first[state], nowAgain[state])];
+    // The new build is taken twice as well: a real difference is in both.
+    const real = one.pixels <= two.pixels ? one : two;
     if (control.pixels || control.size.includes('against')) seen++;
-    console.log(`COMPARE | ${label} | ${state} | ${real.size} | differ ${real.pixels} of ${real.of}${real.pixels ? ` (${real.box}, most ${real.most})` : ''} | same build twice ${noise.pixels} | control ${control.pixels}`);
+    console.log(`COMPARE | ${label} | ${state} | ${real.size} | differ ${real.pixels} of ${real.of}${real.pixels ? ` (${real.box}, most ${real.most})` : ''} | both takes ${one.pixels} and ${two.pixels} | same build twice ${noise.pixels} | control ${control.pixels}`);
     expect.soft(noise.pixels, `${label}, ${state}: the old build twice`).toBe(0);
     expect.soft(real.size, `${label}, ${state}: size`).not.toContain('against');
     expect.soft(real.pixels, `${label}, ${state}: old against new, ${real.box}`).toBe(0);
