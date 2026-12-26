@@ -323,7 +323,7 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect([art(h, a).getAttribute('aria-disabled'), reason(art(h, a))]).toEqual(['true', '3 copies is the limit.']);
     await click(h, art(h, a));
     expect(snack()).toBe('3 copies is the limit.');
-    expect(count(h, a)).toBe('×3');
+    expect([count(h, a), text(corner(h, a).querySelector('small'))]).toEqual(['×3Max', 'Max']); // a gap apart on screen
     expect([text(inPanel(h, '.plus')), reason(inPanel(h, '.plus'))]).toEqual(['Max', '3 copies is the limit.']);
     // The same limit on + in the deck list.
     await click(h, row(h, 'main', a));

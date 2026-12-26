@@ -81,6 +81,17 @@ async function chooseLegend(page: Page): Promise<void> {
   await expect(art(page, LEGEND)).toHaveAttribute('aria-pressed', 'true');
 }
 
+/** Count tags whose text comes closer than 4 px to the tag's sides, or that leave their card. */
+const cutTags = (page: Page) =>
+  page.locator('app-guide-card app-count-badge .badge').evaluateAll((all) =>
+    all.flatMap((b) => {
+      const words = document.createRange();
+      words.selectNodeContents(b);
+      const [t, w, art] = [b.getBoundingClientRect(), words.getBoundingClientRect(), b.closest('app-guide-card')!.querySelector('.art')!.getBoundingClientRect()];
+      return w.left < t.left + 4 || w.right > t.right - 4 || t.left < art.left || t.right > art.right || t.top < art.top ? [`${b.textContent} ${Math.round(w.width)} in ${Math.round(t.width)}`] : [];
+    }),
+  );
+
 /** Presses cards that still fit until the step is complete. */
 async function fillStep(page: Page, id: 'main' | 'battlefields'): Promise<void> {
   const free = page.locator('app-guide-card button.card[aria-label^="Add "]:not([aria-disabled="true"])');
@@ -128,6 +139,9 @@ for (const size of SIZES) {
     const key = (await page.locator('[data-result]').first().getAttribute('data-result'))!;
     for (let i = 0; i < 3; i++) await art(page, key).click();
     await expect(corner(page, key).locator('app-count-badge')).toContainText('×3');
+    await expect(corner(page, key).locator('small')).toHaveText('Max');
+    await expect(corner(page, key).locator('small')).toBeVisible();
+    expect(await cutTags(page)).toEqual([]);
     await expect(page.locator('#guide-panel .plus')).toHaveText('Max'); // it opened by itself on the first copy
     await shot(page, `guide-panel-${size.label}`);
     await expect(art(page, key)).toBeFocused();
@@ -385,7 +399,11 @@ for (const width of [320, 390])
       await go(page, id);
       if (id === 'main') {
         await expect(page.locator('#guide-heading .title')).toHaveCSS('position', 'static');
-        await cards(page).first().click();
+        for (let i = 0; i < 3; i++) await cards(page).first().click();
+        // The number stays whole in its tag; "Max" gives way.
+        await expect(page.locator('app-guide-card app-count-badge').first()).toContainText('×3');
+        await still(page);
+        expect(await cutTags(page)).toEqual([]);
       }
       await noSidewaysScroll(page);
       await expect(page.locator('.step-name:visible')).toHaveCount(0);

@@ -70,6 +70,8 @@ let nextReason = 0;
     <button
       type="button"
       class="corner"
+      [class.corner--count]="counted()"
+      [class.corner--max]="counted() && max()"
       [attr.aria-label]="c.cornerLabel"
       [attr.aria-haspopup]="counted() ? null : 'dialog'"
       [attr.aria-expanded]="counted() ? panelId() !== null : null"
@@ -77,7 +79,7 @@ let nextReason = 0;
       (click)="corner.emit()"
     >
       @if (counted()) {
-        <app-count-badge [count]="c.count" [from]="1" [bump]="bump()" />
+        <app-count-badge [count]="c.count" [from]="1" [note]="max() ? 'Max' : ''" [bump]="bump()" />
       } @else {
         <span class="info"><app-icon name="info" /></span>
       }
@@ -105,6 +107,7 @@ let nextReason = 0;
       align-content: start;
       justify-items: start;
       min-width: 0;
+      container-type: inline-size;
     }
     /* The card covers the art (row 1) and the name (row 2); the corner lies on the art only. */
     .card {
@@ -145,13 +148,13 @@ let nextReason = 0;
     /* "Chosen" and "In deck": the count tag's look (COLL-125), at the other corner. */
     .tag {
       position: absolute;
-      bottom: var(--space-1);
-      left: var(--space-1);
+      bottom: 4px;
+      left: 4px;
       z-index: 1;
       display: flex;
       align-items: center;
       max-width: calc(100% - 52px);
-      height: 1.625rem;
+      height: 1.5rem;
       padding: 0 11px;
       background: #ffffff;
       color: #ffffff;
@@ -184,6 +187,23 @@ let nextReason = 0;
       color: var(--color-text);
       font: inherit;
       cursor: pointer;
+    }
+    /* The count tag keeps inside its corner, so the corner grows with the text. */
+    .corner--count {
+      min-width: min(100%, max(44px, 2.75rem));
+      min-height: max(44px, 2rem);
+    }
+    .corner--max {
+      min-width: min(100%, 5.25rem);
+    }
+    /* Large text on a small card: the number only; the panel and the reason still say it. */
+    @container (max-width: 5.2rem) {
+      .corner--max {
+        min-width: min(100%, max(44px, 2.75rem));
+      }
+      .corner--max ::ng-deep small {
+        display: none;
+      }
     }
     .corner:hover {
       filter: brightness(0.85);
@@ -236,6 +256,9 @@ let nextReason = 0;
       margin-top: var(--space-1);
     }
     @media (max-width: 40rem) {
+      .tag {
+        height: 1.625rem;
+      }
       .name:not(.name--always),
       .fact:not(:first-child) {
         display: none;
@@ -261,6 +284,8 @@ export class GuideCard {
   readonly press = output<void>();
   readonly corner = output<void>();
   protected readonly reasonId = `guide-reason-${++nextReason}`;
+  /** DECK-159: the card's own limit is reached (a full zone reads "Full" in the tools row). */
+  protected readonly max = computed(() => this.card().block?.word === 'Max');
   protected readonly counted = computed(() => this.card().mode === 'count' && this.card().count > 0);
 
   /** The tag bumps when the count goes up (COLL-125 (e)). */
