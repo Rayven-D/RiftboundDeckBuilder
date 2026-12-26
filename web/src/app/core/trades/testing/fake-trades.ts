@@ -25,6 +25,7 @@ export class FakeTradesRemote implements TradesRemote {
   /** History pages: each call returns the next page. */
   historyPages: { rows: TradeRow[]; more: boolean }[] = [{ rows: [], more: false }];
   historyCalls: (TradeHistoryCursor | null)[] = [];
+  historyLimits: (number | undefined)[] = [];
   historyFails = false;
   /** Holds a call open until `release()` (double-press tests). */
   hold: Promise<void> | null = null;
@@ -55,8 +56,9 @@ export class FakeTradesRemote implements TradesRemote {
   async getTrade(id: string): Promise<TradeRow | null> {
     return this.stored.get(id) ?? null;
   }
-  async history(_uid: string, cursor: TradeHistoryCursor | null, _limit?: number) {
+  async history(_uid: string, cursor: TradeHistoryCursor | null, limit?: number) {
     this.historyCalls.push(cursor);
+    this.historyLimits.push(limit);
     if (this.historyFails) return null;
     const page = this.historyPages[this.historyCalls.length - 1] ?? { rows: [], more: false };
     return { rows: page.rows, cursor: page.more ? ({ __tradeHistoryCursor: true } as TradeHistoryCursor) : null };
