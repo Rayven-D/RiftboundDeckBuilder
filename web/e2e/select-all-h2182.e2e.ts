@@ -8,59 +8,19 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
-import { generateLargeSample } from '../src/app/shared/collection/sample-data';
-import { TEST_DECK_IDS, TEST_FOLDER_IDS, planTestLoad } from '../src/app/shared/collection/test-data';
-import type { CopyCounts, StoredCollection, StoredDeckLocks, StoredFolders, StoredSharing, UserDeck } from '../src/app/shared/storage/records';
+import type { StoredFolders, StoredSharing } from '../src/app/shared/storage/records';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { readStored } from './deck-seeds';
 import { middleOf, pressBoth } from './double-press';
 import { SEEN_RELEASE, blockFirebase, dismissNotice, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { BOX, LOCKED_A, LOCKED_B, OPEN, TILES, boxedOf, inLockedDeck, only, placesNow, printings, selectAllPlan, spaced, startOf, sum, type Places } from './select-all-seed';
 
-const TILES = Number(process.env['SELECT_ALL_TILES'] ?? 1200);
-const [BINDER, BOX] = TEST_FOLDER_IDS;
-const [LOCKED_A, LOCKED_B, OPEN] = TEST_DECK_IDS;
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ];
 
-/** Copies per place, card and printing: `<place>|<card>|<printing>`. */
-type Places = Record<string, number>;
-interface State {
-  collection: StoredCollection;
-  folders: StoredFolders;
-  decks: UserDeck[];
-}
-
-/** Where every copy is. Card Inbox holds what no folder or deck holds; a number below 0 there is a copy placed twice. */
-function placesOf(s: State): Places {
-  const out: Places = {};
-  for (const [card, c] of Object.entries(s.collection.cards)) for (const [p, n] of Object.entries(c.byPrinting)) out[`inbox|${card}|${p}`] = n;
-  const put = (place: string, counts: CopyCounts | undefined) => {
-    for (const [card, by] of Object.entries(counts ?? {}))
-      for (const [p, n] of Object.entries(by)) {
-        out[`${place}|${card}|${p}`] = n;
-        out[`inbox|${card}|${p}`] = (out[`inbox|${card}|${p}`] ?? 0) - n;
-      }
-  };
-  for (const [id, counts] of Object.entries(s.folders.placements)) put(id, counts);
-  for (const d of s.decks) put(d.id, d.copies);
-  return Object.fromEntries(Object.entries(out).filter(([, n]) => n !== 0));
-}
-const inLockedDeck = (key: string) => key.startsWith(LOCKED_A) || key.startsWith(LOCKED_B);
-const only = (p: Places, keep: (key: string) => boolean): Places => Object.fromEntries(Object.entries(p).filter(([k]) => keep(k)));
-const sum = (p: Places) => Object.values(p).reduce((s, n) => s + n, 0);
-/** Copies per card and printing, wherever they are. */
-function printings(p: Places): Places {
-  const out: Places = {};
-  for (const [k, n] of Object.entries(p)) {
-    const key = k.slice(k.indexOf('|') + 1);
-    out[key] = (out[key] ?? 0) + n;
-  }
-  return out;
-}
-
-/** The test decks and folders of the Large set on a smaller catalog, with many more copies in the binder. */
+/** The plan as the app would have stored it. */
 async function bigSeed(): Promise<Seed> {
   const backend = new MemoryBackend();
   const now = Date.now();
@@ -73,22 +33,11 @@ async function bigSeed(): Promise<Seed> {
     lastSyncAt: now,
     lastSeenRelease: SEEN_RELEASE,
   });
-  const plan = planTestLoad(generateLargeSample(TILES), TILES, null, new Date(now).toISOString());
-  const held = new Set([...plan.decks.map((d) => d.copies), ...Object.values(plan.folders.placements)].flatMap((c) => Object.values(c ?? {}).flatMap((by) => Object.keys(by))));
-  const binder: CopyCounts = { ...plan.folders.placements[BINDER] };
-  let i = 0;
-  for (const [card, c] of Object.entries(plan.collection.cards))
-    for (const [p, n] of Object.entries(c.byPrinting)) {
-      if (held.has(p)) continue;
-      // Of every four free printings one is in the binder whole, and one has a copy there and the rest in Card Inbox.
-      const copies = i % 4 === 0 ? n : i % 4 === 1 && n > 1 ? 1 : 0;
-      i++;
-      if (copies) binder[card] = { ...binder[card], [p]: copies };
-    }
+  const plan = selectAllPlan(new Date(now).toISOString());
   for (const d of plan.decks) await stores.decks.create(d);
   await stores.collection.save(plan.collection, { replace: true });
   await stores.locks.save(plan.locks);
-  await stores.folders.save({ ...plan.folders, placements: { ...plan.folders.placements, [BINDER]: binder } });
+  await stores.folders.save(plan.folders);
   return { entries: Object.fromEntries(backend.data), collection: plan.collection, decks: await stores.decks.list() };
 }
 
@@ -100,35 +49,10 @@ let total: number;
 let free: number;
 test.beforeAll(async () => {
   seed = await bigSeed();
-  start = placesOf({ collection: seed.collection, folders: JSON.parse(seed.entries[STORAGE_KEYS.folders]) as StoredFolders, decks: seed.decks });
+  start = startOf({ collection: seed.collection, folders: JSON.parse(seed.entries[STORAGE_KEYS.folders]) as StoredFolders, decks: seed.decks });
   total = sum(start);
   free = total - sum(only(start, inLockedDeck));
-  for (const place of ['inbox', BINDER, BOX, OPEN, LOCKED_A, LOCKED_B]) expect(sum(only(start, (k) => k.startsWith(place))), `copies in ${place}`).toBeGreaterThan(0);
-  expect(Object.values(start).every((n) => n > 0), 'no copy placed twice').toBe(true);
-  expect(Object.keys(printings(start))).toHaveLength(TILES);
 });
-
-async function stateOf(page: Page): Promise<State & { locks: StoredDeckLocks }> {
-  const decks = await page.evaluate(
-    (prefix) => Object.keys(localStorage).filter((k) => k.startsWith(prefix)).map((k) => JSON.parse(localStorage.getItem(k)!) as unknown),
-    STORAGE_KEYS.deckPrefix,
-  );
-  return {
-    collection: (await readStored<StoredCollection>(page, STORAGE_KEYS.collection))!,
-    folders: (await readStored<StoredFolders>(page, STORAGE_KEYS.folders))!,
-    locks: (await readStored<StoredDeckLocks>(page, STORAGE_KEYS.locks))!,
-    decks: decks as UserDeck[],
-  };
-}
-
-/** The places as they are stored now; each card's total must be the sum of its printings. */
-async function placesNow(page: Page): Promise<Places> {
-  const s = await stateOf(page);
-  const wrong = Object.entries(s.collection.cards).filter(([, c]) => c.quantity !== Object.values(c.byPrinting).reduce((t, n) => t + n, 0));
-  expect(wrong, "cards whose total isn't their printings' sum").toEqual([]);
-  expect(s.locks.locks.map((l) => l.deckId).sort()).toEqual([LOCKED_A, LOCKED_B].sort());
-  return placesOf(s);
-}
 
 interface Counting {
   __writes: Record<string, number>;
@@ -239,8 +163,6 @@ async function selectEverything(page: Page): Promise<void> {
   await forgetWrites(page);
 }
 
-/** The Move dialog and its notice write 3,000; the selection bar and the Delete question 3000. */
-const spaced = (n: number) => n.toLocaleString('en-US');
 const question = (page: Page) => page.locator('app-confirm-dialog');
 const answer = (page: Page) => question(page).locator('button.confirm');
 const moveDialog = (page: Page) => page.locator('app-move-dialog');
@@ -256,10 +178,8 @@ async function expectDeleted(page: Page): Promise<void> {
 
 /** After Move to Generated Box: every copy that isn't in a locked deck is in it, and as many of each printing as before. */
 async function expectMoved(page: Page): Promise<void> {
-  const locked = only(start, inLockedDeck);
-  const boxed = Object.entries(printings(only(start, (k) => !inLockedDeck(k)))).map(([k, n]) => [`${BOX}|${k}`, n] as const);
   const now = await placesNow(page);
-  expect(now).toEqual({ ...locked, ...Object.fromEntries(boxed) });
+  expect(now).toEqual(boxedOf(start));
   expect(printings(now)).toEqual(printings(start));
   // A move changes no owned count, so the collection isn't written at all.
   expect(await writes(page)).toEqual({ ...NO_WRITES, folders: 1, openDeck: 1 });

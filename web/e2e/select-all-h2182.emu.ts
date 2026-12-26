@@ -1,0 +1,379 @@
+/**
+ * H-2182: Hide from friends, Move and Delete with a whole collection selected, as the server has them afterwards (1440). Run with
+ * `npm run e2e:emulators`; see brain/05-Services/Browser Tests.md. What the browser itself stores: select-all-h2182.e2e.ts.
+ *
+ * Each test makes a throwaway account whose documents, written as the admin, hold the collection of select-all-seed.ts. It presses
+ * Select all and the action, waits until the app says it has synced, compares every entry on the server, and opens the account in a
+ * second, empty browser. Lines starting with MEASURE print times and nothing is asserted on them.
+ */
+import { isDeepStrictEqual } from 'node:util';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
+import type { StoredSharing } from '../src/app/shared/storage/records';
+import { environment } from '../src/environments/environment.emulators';
+import { readStored } from './deck-seeds';
+import { SEEN_RELEASE } from './fixtures';
+import { BINDER, BOX, LOCKED_A, LOCKED_B, OPEN, TILES, boxedOf, inLockedDeck, only, placesNow, selectAllPlan, spaced, startOf, sum, type Places } from './select-all-seed';
+
+const PROJECT = environment.firebase.projectId;
+const AUTH = 'http://127.0.0.1:9099';
+const FIRESTORE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const ADMIN = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+const RUN = Date.now().toString(36);
+const T0 = Date.now() - 86_400_000;
+const AT = new Date(T0);
+
+const plan = selectAllPlan(AT.toISOString());
+const start = startOf(plan);
+const total = sum(start);
+/** The copies Move and Delete may take: all but the locked decks'. */
+const free = total - sum(only(start, inLockedDeck));
+
+// ---- the emulators (as in marks-compat-h1559.emu.ts) ----
+type Json = null | string | number | boolean | Date | Json[] | { [k: string]: Json };
+type Value = Record<string, unknown>;
+const enc = (v: Json): Value => {
+  if (v === null) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(enc) } };
+  if (typeof v === 'object') return { mapValue: { fields: encMap(v) } };
+  if (typeof v === 'number') return { integerValue: String(v) };
+  return typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v };
+};
+const encMap = (o: Record<string, Json>): Record<string, Value> => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Doc = any;
+const dec = (v: Value): Doc => {
+  const [kind, x] = Object.entries(v)[0] as [string, Doc];
+  if (kind === 'mapValue') return decMap(x.fields ?? {});
+  if (kind === 'arrayValue') return (x.values ?? []).map(dec);
+  return kind === 'integerValue' || kind === 'doubleValue' ? Number(x) : x;
+};
+const decMap = (f: Record<string, Value>): Doc => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, dec(v)]));
+
+async function write(path: string, doc: Record<string, Json>): Promise<void> {
+  const r = await fetch(`${FIRESTORE}/${path}`, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: encMap(doc) }) });
+  expect(r.ok, `${path}: ${await r.clone().text()}`).toBe(true);
+}
+
+/** Every state document and deck of the account: `state/collection`, `decks/<id>`, … `written` changes with every write. */
+type Docs = Record<string, { written: string; data: Doc }>;
+async function docsOf(uid: string): Promise<Docs> {
+  const out: Docs = {};
+  for (const list of ['state', 'decks']) {
+    const r = await fetch(`${FIRESTORE}/users/${uid}/${list}?pageSize=100`, { headers: ADMIN });
+    expect(r.ok, `${list}: ${r.status}`).toBe(true);
+    const { documents = [] } = (await r.json()) as { documents?: { name: string; fields: Record<string, Value>; updateTime: string }[] };
+    for (const d of documents) out[`${list}/${d.name.split('/').pop()}`] = { written: d.updateTime, data: decMap(d.fields) };
+  }
+  return out;
+}
+const writtenAt = (docs: Docs) => Object.fromEntries(Object.entries(docs).map(([k, d]) => [k, `${d.written} ${d.data.updatedAt}`]));
+
+// ---- the account ----
+interface User { uid: string; email: string; password: string }
+const meta = () => ({ schemaVersion: 1, updatedAt: AT, syncedAt: AT });
+/** Plain data with no undefined fields. */
+const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Json;
+
+async function newAccount(tag: string): Promise<User> {
+  const email = `sa-${tag}-${RUN}@example.test`;
+  const password = ['Sa', tag, RUN, 'z3'].join('-');
+  const r = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  expect(r.ok, await r.clone().text()).toBe(true);
+  const { localId: uid, idToken } = (await r.json()) as { localId: string; idToken: string };
+  const at = `users/${uid}`;
+  await write(at, { ...meta(), createdAt: AT, lastClientVersion: 'web-dev', ...(SEEN_RELEASE ? { lastSeenRelease: SEEN_RELEASE } : {}) });
+  const claimed = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-south1/claimUsername`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({ data: { username: `Sa${tag}${RUN}`.slice(0, 20) } }),
+  });
+  expect(claimed.ok, await claimed.clone().text()).toBe(true);
+
+  await write(`${at}/state/collection`, {
+    ...meta(),
+    catalogVersion: plan.collection.catalogVersion,
+    cards: Object.fromEntries(Object.entries(plan.collection.cards).map(([k, c]) => [k, { q: c.quantity, t: T0, p: c.byPrinting }])),
+  });
+  await write(`${at}/state/locks`, {
+    ...meta(),
+    locks: Object.fromEntries(plan.locks.locks.map((l) => [`d|${l.deckId}`, { lockedAt: new Date(l.lockedAt), updatedAt: AT }])),
+  });
+  await write(`${at}/state/folders`, {
+    ...meta(),
+    folders: Object.fromEntries(plan.folders.folders.map((f) => [f.id, { name: f.name, icon: f.icon, useForDecks: f.useForDecks, createdAt: AT, updatedAt: AT }])),
+    placements: Object.fromEntries(
+      Object.entries(plan.folders.placements).flatMap(([id, cards]) => Object.entries(cards).map(([k, c]) => [`${id}|${k}`, { c, t: T0 }] as const)),
+    ),
+    copiesMigratedAt: AT,
+  });
+  for (const d of plan.decks)
+    await write(`${at}/decks/${d.id}`, {
+      ...meta(), createdAt: AT, deletedAt: null, name: d.name, format: d.format, source: { kind: 'user' }, sourceFormat: 'manual', notes: '', catalogVersion: d.catalogVersion,
+      legend: json(d.legend), champion: json(d.champion), main: json(d.main), sideboard: json(d.sideboard), runes: json(d.runes), battlefields: json(d.battlefields),
+      copies: json(d.copies ?? {}), copiesUpdatedAt: AT,
+    });
+  return { uid, email, password };
+}
+
+// ---- the browsers ----
+const contexts: BrowserContext[] = [];
+test.afterEach(async () => {
+  for (const c of contexts.splice(0)) await c.close();
+});
+
+interface Noted {
+  __noticeAt?: number;
+}
+
+/**
+ * Opens the account menu until its status says "Synced" with nothing waiting, there and in the stored sync log. Returns the time
+ * from the action's notice until then, in ms.
+ */
+async function synced(page: Page): Promise<number> {
+  await page.getByRole('button', { name: /^Account/ }).first().click();
+  const menu = page.getByRole('menu');
+  await expect(menu.locator('[role="status"]')).toBeVisible();
+  const done = await page.waitForFunction(
+    (key) => {
+      const line = document.querySelector('[role="menu"] [role="status"]')?.textContent?.trim() ?? '';
+      if (!line.startsWith('Synced') || line.includes('not synced yet')) return null;
+      const { pending } = JSON.parse(localStorage.getItem(key)!) as { pending: Record<string, unknown> };
+      if (Object.values(pending).some((l) => Array.isArray(l) && l.length > 0)) return null;
+      return { ms: performance.now() - ((window as unknown as Noted).__noticeAt ?? 0) };
+    },
+    STORAGE_KEYS.syncLog,
+    { timeout: 120_000 },
+  );
+  const { ms } = (await done.jsonValue())!;
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  return ms;
+}
+
+async function syncNow(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Account/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Sync now' }).click();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await synced(page);
+}
+
+/** Collection in a browser with empty storage, signed in and synced. */
+async function device(browser: Browser, u: User): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  contexts.push(context);
+  const page = await context.newPage();
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'Sign in' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Email address' }).fill(u.email);
+  await dialog.getByLabel('Password', { exact: true }).fill(u.password);
+  await dialog.getByLabel('Password', { exact: true }).press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Generated Open').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Collection' }).first().click();
+  await expect(page.locator('app-collection-tile').first()).toBeVisible();
+  await synced(page);
+  return page;
+}
+
+const bar = (page: Page) => page.locator('.selection-bar');
+const question = (page: Page) => page.locator('app-confirm-dialog');
+const moveDialog = (page: Page) => page.locator('app-move-dialog');
+
+// ---- the actions ----
+interface Action {
+  name: string;
+  tag: string;
+  notice: string;
+  /** Presses up to the last one; returns the button that writes. */
+  prepare(page: Page): Promise<Locator>;
+  /** Where every copy is afterwards. */
+  after: Places;
+  /** The documents that change; all others stay as they are, `written` included. */
+  changes: string[];
+  hides: boolean;
+}
+const ACTIONS: Action[] = [
+  {
+    name: 'FRND-047 / SYNC-172: Hide from friends',
+    tag: 'h',
+    notice: `${Object.keys(plan.collection.cards).length} cards hidden from friends.`,
+    prepare: async (page) => bar(page).getByRole('button', { name: 'Hide from friends', exact: true }),
+    after: start,
+    changes: ['state/sharing'],
+    hides: true,
+  },
+  {
+    name: 'COPY-024 / SYNC-020: Move to a folder',
+    tag: 'm',
+    // The copies already in the box stay there.
+    notice: `Moved ${spaced(free - sum(only(start, (k) => k.startsWith(BOX))))} copies to Generated Box.`,
+    prepare: async (page) => {
+      await bar(page).getByRole('button', { name: 'Move to…', exact: true }).click();
+      await moveDialog(page).locator('.dest', { hasText: 'Generated Box' }).click();
+      const move = moveDialog(page).locator('mat-dialog-actions button').last();
+      await expect(move).not.toHaveAttribute('aria-disabled', 'true');
+      await move.click();
+      return question(page).locator('button.confirm');
+    },
+    after: boxedOf(start),
+    changes: ['state/folders', `decks/${OPEN}`],
+    hides: false,
+  },
+  {
+    name: 'COPY-024 (b) / SYNC-013: Delete',
+    tag: 'd',
+    notice: `Deleted ${free} copies.`,
+    prepare: async (page) => {
+      await bar(page).getByRole('button', { name: 'Delete from collection…', exact: true }).click();
+      return question(page).locator('button.confirm');
+    },
+    after: only(start, inLockedDeck),
+    changes: ['state/collection', 'state/folders', `decks/${OPEN}`],
+    hides: false,
+  },
+];
+
+// ---- what the server must hold ----
+type Counts = Record<string, Record<string, number>>;
+/** Card → printing → copies, of the places that `keep` takes. */
+function countsIn(places: Places, keep: (place: string) => boolean): Counts {
+  const out: Counts = {};
+  for (const [key, n] of Object.entries(places)) {
+    const [place, card, printing] = key.split('|');
+    if (!keep(place)) continue;
+    const by = (out[card] ??= {});
+    by[printing] = (by[printing] ?? 0) + n;
+  }
+  return out;
+}
+
+/** The collection's cards and the folders' placements for these places. One that was there at the start and is gone is an empty entry. */
+function entriesFor(places: Places) {
+  const owned = countsIn(places, () => true);
+  const cards = Object.fromEntries(
+    Object.keys(plan.collection.cards).map((card) => {
+      const p = owned[card] ?? {};
+      return [card, { q: Object.values(p).reduce((s, n) => s + n, 0), p }];
+    }),
+  );
+  const placements: Record<string, { c: Record<string, number> }> = {};
+  for (const folder of [BINDER, BOX]) {
+    for (const card of Object.keys(countsIn(start, (p) => p === folder))) placements[`${folder}|${card}`] = { c: {} };
+    for (const [card, c] of Object.entries(countsIn(places, (p) => p === folder))) placements[`${folder}|${card}`] = { c };
+  }
+  return { cards, placements };
+}
+
+/** Each entry with whether its change time is new instead of the time itself: only an entry whose value changed gets a new one. */
+const stamped = (map: Record<string, Doc>) => Object.fromEntries(Object.entries(map).map(([k, { t, ...v }]) => [k, { ...v, changed: t > T0 }]));
+const wanted = (map: Record<string, object>, had: Record<string, object>) =>
+  Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { ...v, changed: !isDeepStrictEqual(v, had[k]) }]));
+
+function expectServer(now: Docs, before: Docs, a: Action): void {
+  const same = Object.keys(before).filter((k) => !a.changes.includes(k));
+  expect(same).toEqual(expect.arrayContaining(['state/locks', `decks/${LOCKED_A}`, `decks/${LOCKED_B}`]));
+  for (const k of same) expect(now[k], `${k} is untouched`).toEqual(before[k]);
+  expect(Object.keys(now).sort()).toEqual([...new Set([...Object.keys(before), ...a.changes])].sort());
+
+  const [want, had] = [entriesFor(a.after), entriesFor(start)];
+  expect(stamped(now['state/collection'].data.cards)).toEqual(wanted(want.cards, had.cards));
+  expect(stamped(now['state/folders'].data.placements)).toEqual(wanted(want.placements, had.placements));
+  expect(now['state/folders'].data.folders).toEqual(before['state/folders'].data.folders);
+
+  const open = (docs: Docs): { copies: Counts; deck: Doc } => {
+    const { copies, copiesUpdatedAt: _changed, syncedAt: _synced, ...deck } = docs[`decks/${OPEN}`].data;
+    void _changed;
+    void _synced;
+    return { copies: copies ?? {}, deck };
+  };
+  expect(open(now).copies).toEqual(countsIn(a.after, (p) => p === OPEN));
+  expect(open(now).deck, 'the open deck but for its copies').toEqual(open(before).deck);
+
+  if (a.hides) {
+    const { hiddenCards, hiddenDecks, hiddenFolders } = now['state/sharing'].data;
+    expect(stamped(hiddenCards)).toEqual(Object.fromEntries(Object.keys(plan.collection.cards).map((k) => [k, { h: true, changed: true }])));
+    expect([hiddenDecks, hiddenFolders]).toEqual([{}, {}]);
+  }
+}
+
+/** The page stores and shows the places `a` leaves. */
+async function expectShown(page: Page, a: Action): Promise<void> {
+  expect(await placesNow(page)).toEqual(a.after);
+  const hidden = (await readStored<StoredSharing>(page, STORAGE_KEYS.sharing))?.hiddenCards ?? {};
+  expect(Object.keys(hidden).sort()).toEqual(a.hides ? Object.keys(plan.collection.cards).sort() : []);
+  const rail = page.getByRole('navigation', { name: 'Collection places' });
+  const rows: [string, (key: string) => boolean][] = [
+    ['Master collection', () => true],
+    ['Card Inbox', (k) => k.startsWith('inbox')],
+    ['In decks', (k) => inLockedDeck(k) || k.startsWith(OPEN)],
+    ['Generated Binder', (k) => k.startsWith(BINDER)],
+    ['Generated Box', (k) => k.startsWith(BOX)],
+  ];
+  for (const [name, keep] of rows)
+    await expect(rail.getByRole('link', { name: new RegExp(`^${name}, ${spaced(sum(only(a.after, keep)))} cop(y|ies)\\b`) })).toBeVisible();
+}
+
+for (const a of ACTIONS)
+  test(`H-2182 / ${a.name} with every card selected reaches the server whole; a second browser shows the same and neither writes again`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const u = await newAccount(a.tag);
+    const page = await device(browser, u);
+    expect(await placesNow(page)).toEqual(start);
+    await page.waitForTimeout(3000); // past the 2 s a change waits before it is sent
+    await synced(page);
+    const before = await docsOf(u.uid);
+
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await page.locator('button.select-all').click();
+    await expect(page.locator('.selection-count')).toHaveText(`${TILES} cards selected, ${total} copies`);
+    const button = await a.prepare(page);
+    await expect(button).toBeVisible();
+    await page.waitForTimeout(500); // it may lie where the button before it was pressed
+    await page.evaluate((text) => {
+      const look = () => {
+        if ([...document.querySelectorAll('mat-snack-bar-container')].some((e) => e.textContent!.includes(text))) (window as unknown as Noted).__noticeAt = performance.now();
+        else requestAnimationFrame(look);
+      };
+      look();
+    }, a.notice);
+    // The writes in the requests of the SDK's write stream; one request may hold several.
+    const sent = { writes: 0, bytes: 0 };
+    const count = (r: Request) => {
+      if (!r.url().includes('Firestore/Write/channel')) return;
+      const body = decodeURIComponent(r.postData() ?? '');
+      const n = body.split('"writes":[{').length - 1;
+      sent.writes += n;
+      if (n) sent.bytes += body.length;
+    };
+    page.on('request', count);
+    await button.click();
+    await page.waitForFunction(() => (window as unknown as Noted).__noticeAt, undefined, { timeout: 120_000 });
+    const ms = await synced(page);
+    page.off('request', count);
+    console.log(`MEASURE 1440 px, ${TILES} tiles, ${a.name}: notice to synced ${Math.round(ms)} ms; ${sent.writes} writes sent, ${Math.round(sent.bytes / 1024)} KB`);
+
+    const now = await docsOf(u.uid);
+    expectServer(now, before, a);
+    await expectShown(page, a);
+
+    const second = await device(browser, u);
+    await expectShown(second, a);
+    if (a.hides) {
+      const labels = await second.locator('app-collection-tile button.tile').evaluateAll((all) => all.map((t) => t.getAttribute('aria-label') ?? ''));
+      expect(labels.length).toBeGreaterThan(0);
+      expect(labels.filter((l) => !l.includes(', hidden from friends'))).toEqual([]);
+    }
+    await page.waitForTimeout(5000); // past the wait before a change is sent
+    expect(writtenAt(await docsOf(u.uid)), 'after the second browser opened').toEqual(writtenAt(now));
+    for (const p of [page, second]) await syncNow(p);
+    await page.waitForTimeout(5000);
+    expect(writtenAt(await docsOf(u.uid)), 'after another sync in both').toEqual(writtenAt(now));
+    for (const p of [page, second]) await expectShown(p, a);
+  });
