@@ -148,7 +148,6 @@ export class AddCardsBody<T = unknown> {
   /** H-2152: Clear all goes with its message, so the search box gets the focus here too. The typed text stays (SEARCH-050). */
   protected clearAll(): void {
     this.filters.set(emptyFilters());
-    this.focus();
   }
 
   /** Focuses the search box. */

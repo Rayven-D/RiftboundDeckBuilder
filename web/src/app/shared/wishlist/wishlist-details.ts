@@ -320,7 +320,9 @@ export class WishlistStepper {
     .row-name {
       flex: 1 1 8em;
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .row-end {
       display: flex;
