@@ -50,3 +50,23 @@ Measured on ff22a4a7's build with the tick off; the app's own rule (`showsPromo`
 - **Gaps:** no blurred card was added, so blur says nothing. The Accept asks for 100 ordinary cards: 74 different ones were laid, 100 only with the battlefields.
 - A looser rule, a P alone on any line, would have ticked 7 lays without a mark.
 - Free memory: 5.0 GB at the start, 1.8 GB at the lowest.
+
+## H-1915: one alt art in a shaking hand
+On GitHub's machines with a drawn card (UNL-113a) and a simulated hand, not Riot's picture. ff22a4a7's app (before H-1915) against 48dcb3ed (with it), 128 lays each: shake 1 % or 3 % of the box, normal speed or 1.4 s a read at confidence 20, 32 lays each.
+
+| 128 lays per build | Before | With H-1915 |
+|---|---|---|
+| One row, right | 101 | 101 |
+| An extra row of the plain print | 0 | 0 |
+| Nothing added | 27 | 27 |
+
+- **No sign of a higher price, but the test never brought up an extra row at all,** on either build. It did not log whether the `a` was ever lost, and it covers neither a menu nor a move of the guide box. So it does not show that an extra row never happens.
+- H-1915 itself rests on its unit tests and a script on the real `ScanDecider`: one card before, two after, in all five cases.
+- All 27 lays with nothing added were at 3 % shake with 1.4 s a read (27 of 32), the same on both builds: H-1919.
+- The test file was taken out again: about 10 minutes for a count that shows nothing new.
+
+## VEN-192 and OGN-308 (H-1853, H-1910)
+ff22a4a7's build, Riot's pictures, 12 lays each, laid by turns, every read recorded. **Limit:** always the same picture, light and spot, so close to one lay repeated 12 times.
+- **VEN-192, brightness 0.55:** 12 of 12 right, no second card, no question. 84 of 134 code reads found a code, all VEN-192. The name read also fitted Butcher of the Sands at about 0.7 (SCAN-186 (c)).
+- **OGN-308, brightness 1.4:** nothing added and nothing asked in 12 of 12. None of 553 code reads found a code. **OGN-303 was not reproduced.**
+- Free memory: 5.3 GB at the start, 3.4 GB at the lowest.

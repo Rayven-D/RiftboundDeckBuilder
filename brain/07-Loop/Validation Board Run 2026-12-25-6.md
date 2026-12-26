@@ -1,7 +1,7 @@
 ---
 tags: [loop, validation]
 updated: 2026-12-25
-status: open
+status: done
 ---
 # Validation Board Run 2026-12-25-6
 
@@ -76,3 +76,34 @@ At 09452cfb. By reading, GitHub's results, and one small Node script outside the
 - With the new order OGN-151a was first added as the plain OGN-151. The note says the fault H-1920 fixes did not occur; the reads behind that lay are not saved.
 - SCAN-151 and SCAN-158 still say a code like the last card's, read by one filter, only leads to a question. SCAN-153 and SCAN-186 (b) carry the exception for the `a`.
 - API Contracts' version, pins and changelog line wait for the last merge of `dev`, on order.
+
+## Retry 2
+At da594b28 (dev 8707147b merged). By reading, GitHub's results, and small Node scripts outside the repo on the real `ScanDecider` with made-up reads and pictures. No build, test run or browser on the PC.
+
+| Item | Verdict |
+|---|---|
+| H-1915 | PASS: all five cases give two cards |
+| H-1911 | PASS |
+| H-1853 | PASS |
+| H-1916, H-1917 | PASS |
+| H-1768 step 1 | PASS as a measurement that claims no more than its numbers. Its Accept is not fully met: no result for blur, 74 of 100 different ordinary cards. The row stays open and names both gaps |
+| H-1758, H-1768 steps 2 and 3, H-1844, H-1912, H-1913, H-1920 | Intact after the merges |
+
+**A further case, not one of the five, is still open: H-1918 (P3).** On the order of the session that runs this board run, it does not fail H-1853, H-1911 or H-1915.
+
+### Checks
+- **Results, reused from GitHub.** The commits tested differ from the branch by workflow files only. Read in the logs: run 51889312458 (17eee1bb) 323 files, 5161 tests, and 2 speed tests; run 51889346742 (17eee1bb) 693 passed (AC 61 168, others 525), 8 skipped, 1 failed (H-1779, its job shows green). Run 51891920926 (ee2e783b, the merged code) has ended, green: types, lint, build, 330 files, 5271 tests, and 47 browser tests in the two files of H-1844 and H-1920 and three of other runs. The full camera set was not run again on the merged code; `web/src/app/shared/scan` is the same there as at 17eee1bb.
+- **The five cases:** in a script the inputs of the new unit tests gave one card in all ten tries on the code of 09452cfb and two in all ten on this code, so the tests fail before the fix. The unit tests themselves were not run on the old code.
+- **`stirredAt`** never goes back. It lies ahead only after a move of the guide box, by at most 1.5 s. Kept in the script: the late correction with nothing moved (AC 235), after an ordinary movement, just after the 1.5 s, and when the waiting movement came before the add.
+- **The guide box after the first add:** the card list no longer moves it (SCAN-157), only a turned or resized window or another camera does.
+- **Price beyond Open question 54 (f)'s example:** an `a` print added right, then a movement that waits, then two reads without the `a` now add the plain print too; before, only once that movement was acted on. SCAN-186 (d) says so. H-1607's guard (`unmoved`) ends as early too, as after any movement.
+- The extra row is *default, proposed* in SCAN-186 and Open question 54, and nowhere put down as RJ's.
+- **The shake count** (runs 51890694831 and 51890736981): 0 extra rows, 101 right, 27 with no card, on both. All 27 are at the strong shake with slow reads. It does not show whether an `a` was lost.
+- **H-1768's sums add up:** 248 lays, 107 and 64 cards added, 53 marks. The 107 are the lays in which a card was added, of 137 without a mark.
+- **Merges:** SPEC-020 0.11.0, its seven pins, the Spec Index and API Contracts 1.117 agree; dev's rows are all on the board, no ID twice. Pre-check: PASS, no warning.
+- The unit output's many `NG0956` warnings come from `set-checklist-dialog.spec.ts` and `guided-deck-page.spec.ts`, not from this branch.
+
+### New row
+| Row | Category | Expected | Actual (script) |
+|---|---|---|---|
+| H-1918 | runtime | X and X-a both on the list | `UNL-113 > UNL-113a`, one card: X lies there, a hand starts to move, X's slow read ends and adds it, X-a is laid in that same movement |
