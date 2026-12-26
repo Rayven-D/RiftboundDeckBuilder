@@ -1945,8 +1945,9 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
     await expect(anyway(page)).toBeVisible();
     expect(await rows(page)).toEqual(one(98));
+    await pressPauseOver(page); // + may lie where 'None of these' was (OWN-153 (i))
     await screen(page).locator('.step.more').click();
-    expect(await rows(page)).toEqual(one(99));
+    await expect.poll(() => rows(page)).toEqual(one(99));
     await expect(anyway(page)).toBeEnabled();
     await anyway(page).click();
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 }); // it locked, as any lock
