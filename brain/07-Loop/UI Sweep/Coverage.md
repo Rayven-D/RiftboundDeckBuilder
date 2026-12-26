@@ -1,6 +1,6 @@
 ---
 tags: [loop, ui-sweep, testing]
-updated: 2026-12-09
+updated: 2026-12-26
 ---
 # UI Sweep Coverage
 
@@ -17,8 +17,8 @@ Reports: one `Sweep <date>.md` per run in this folder, area notes in `<date>/`.
 
 ## Home and public pages
 key: home
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/`, `/tournaments`, `/changelog`, `/privacy`, unknown route → `/`
 Specs: [[Home Page]] (SPEC-017), [[Tournament Deck Catalog]] (SPEC-004), [[Changelog]] (SPEC-012), [[Privacy Notice Draft]], [[Accounts and Sync]] (signed-out rules)
 Briefs: [[Brief H-786 Home and Redesign]], [[Critique H-202 Changelog]], [[Design Direction]]
@@ -114,10 +114,80 @@ Inventory notes: read from code and specs only (SPEC-017 Home Page 0.1.8, SPEC-0
 | `/decks/new` signed out shows "← Decks", "New deck", the sign-in panel and "Load test data" | signed out (gate not named in SYNC-009, Open question 1) | sweep 2026-12-13 |
 | Focus after footer link to `/privacy#who-we-are` | keyboard | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: new `pages/home/` (home-cards, home-pictures, top-eight-figure, _panel.scss; top-eight-example removed), `shared/changelog/` (changelog-entries, whats-new), `core/changelog/changelog.json` (0.0.10 undated); changed pages/changelog, privacy, tournaments, `app.html` footer
+Specs: SPEC-017 0.3.0, SPEC-004 0.9.3 (CAT-080), SPEC-012 0.4.0, Privacy Notice Draft 0.14, SPEC-010 0.50.1 (SYNC-104), SPEC-021 0.4.3 (PRICE-090)
+
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| `/` | Real card pictures: hero fan (Falling Star 0/3, Thousand-Tailed Watcher 1/3, Hextech Ray 3/3) | 390 first; loading placeholder (never half drawn), picture blocked/offline (stays, no message, no retry), data saver (none asked), entrance then pictures appear without replaying the fill, reduced motion (at once), no layout shift | HOME-010, 070, 080, 081 | 0.0.10 |
+| `/` | Picture loading for the other panels | no scroll: only 3 pictures asked at 390x844 and 1440x900; scroll near Friends / Winning decks: Riven, Kennen, Kai'Sa once | HOME-080 | 0.0.10 |
+| `/` | Band order: hero, How it works, Deck building, Add cards, Collection, Missing cards and wishlist, Friends, Locks and history, Winning decks | 390 one column (copy, action, panel); from 40rem sides alternate; tab order = DOM; no horizontal scroll at 390 and 320; 200 % text | HOME-001, 002, 025 | 0.0.10 |
+| `/` Deck building | h2 "Build a deck and see how it plays out."; "Go step by step from Legend to finished deck, then test your opening hand."; "Build a deck" (filled, `/decks/new`) | panel "Rift Builder / New deck" + "Example": step chain (Main Deck current, Review next), 3 guide cards "3 missing" etc., compact stats (40 cards, might 1.8); inert, 390 fit, both themes | HOME-020, 040, 041 | 0.0.10 |
+| `/` Add cards (new) | eyebrow "Add cards", h2 "Scan your cards with your camera.", "Or add them by deck or by set.", "Add cards" (outlined, `/collection?add=1`) | signed out (lands on gate, param kept), signed in (Add opens); panel "Rift Builder / Scan cards": strip card with count 2, look-alikes "I own this deck", "Set checklist" not focusable | HOME-026 | 0.0.10 |
+| `/` Collection | "Sort them into folders, see prices, and mark foils and promos."; "Open Collection" | place rail + 2 tiles (Hextech Ray x3 FOIL, Watcher); at 390/200 % tiles go under the rail, no name cut | HOME-021 | 0.0.10 |
+| `/` Missing cards and wishlist | eyebrow "Missing cards and wishlist"; "Open Wishlist" | "Missing 5 copies" chip, "Add to wishlist" look-alike, tiles x3 and x2; inert | HOME-022 | 0.0.10 |
+| `/` Friends (new) | h2 "See what your friends own.", "Browse their cards and decks, then offer a trade.", "Open Friends" (`/friends`) | signed out (gate), panel PoroPal (2 decks, "Trade waiting for you") and RuneRider; "Trade" look-alike; long names at 320/200 % | HOME-027 | 0.0.10 |
+| `/` Locks and history | "Open Decks"; panel "Kai'Sa Spells", "Locked", Version 3 "Current" and 2 | inert, change lines wrap at 390 | HOME-023 | 0.0.10 |
+| `/` Winning decks, `/tournaments` | Real Top 8 panel, chip "Real results", "Riftbound Regional Championship: Europe", "Nov 6, 2026 to Nov 8, 2026", source line | 390 two rows of 4, all 8 visible (no swipe); wide 8 across; always open, not a details list; no player names; inert; hidden sentence matches; 200 % text | HOME-024, 043, CAT-080 | 0.0.10 |
+| `/` Winning decks | text "The Top 8 of a Regional Championship." | no button or link in the band; nothing on Home links to `/tournaments` | HOME-024 | 0.0.10 |
+| `/` panels | Hidden text alternatives (one per panel) | screen reader: each starts ". Example:" (Top 8 ". Results of...") and matches what is drawn; no tab stops inside any panel | HOME-040, 041 | 0.0.10 |
+| `/changelog` | Feature rows (details/summary) in the 0.0.10 entry "Guided decks, a smarter scanner and more": 7 rows + "Other small things" last | 390; closed = headline + short line, open = headline + up to 3 lines; 44 px row; keyboard Enter/Space, focus ring, hover colour, chevron turns, reduced motion (no motion), several open at once, long text; row with no short ("Test your opening hand") | LOG-026 to 029 | 0.0.10 |
+| `/changelog` | 0.0.10 meta line "Coming soon" (date null) | expected until release prep | LOG-021, 052, 063 | 0.0.10 |
+| `/changelog` | Older entries 0.0.6 to 0.0.9 (password, scan, What's new popup, prices) as plain bullets; meta = date only, no "Version" | order, long scroll; rule between entries, rule under h1 on phones; no lede | LOG-021, 072, H-1420 | 0.0.9 |
+| `/privacy` | New lines: displayed cards (What we store, Who can read it, delete list), unsaved new deck in session storage | read through at 390, wraps | Privacy Notice Draft 0.13, 0.14 | 0.0.10 |
+| `/privacy` | "Last updated [set on release: date dev → main ships the next release]" | visible placeholder on dev; expected, must be dated by release prep | privacy-notice.md | 0.0.10 |
+| `/privacy` | Password, price, What's new lines; dates shown long ("Effective November 25, 2026"); `#who-we-are` moves focus to the heading | footer short link from any page, also from `/privacy` itself; heading clear of the sticky header | SYNC-104, H-1420 | 0.0.9 |
+| Footer (Home only) | TCGplayer notice "This product uses TCGplayer data but is not endorsed or certified by TCGplayer." under the 2 Riot paragraphs | shown signed out and by default; hidden when the user's price switch is off or the last read price document is off or malformed; wraps at 390; absent off Home | HOME-005, PRICE-090 | 0.0.9 |
+| Footer | Links Privacy notice, What's new, Assets; large text | 390 and 320 at 200 %: each link whole, 44 px targets don't overlap each other or the legal line, clear of the tab bar | SYNC-104 (e), H-1943 | 0.0.10 |
+| `/` hero | Lede "See which decks you can build and what's missing."; no note under the two buttons; tab title "Rift Builder" | 390: buttons only; signed in and out | HOME-006, 010 | 0.0.9 |
+| `/` How it works | Step tiles are titles only ("Add your cards", "Add a deck", "See what's missing") | 390: icon left of title, no arrow, whole tile is the link; link name = title; 200 % text puts title under icon | HOME-011 | 0.0.9 |
+| `/tournaments` | h1 then the panel only (no lede, no line above) | 390, deep link, signed in/out, offline | CAT-080, H-1420 | 0.0.9 |
+
+#### No longer true in the old inventory
+- Hero lede "Add the cards you own. Add the decks..." and note "Free account" -> new lede, no note (HOME-013 withdrawn).
+- Step tiles with subtitles, and sweep row "step tile link names include the subtitle" -> titles only.
+- "Ownership fan" of stand-in art -> real cards with pictures.
+- Deck building panel "Rift Builder / Decks" deck tile (55 of 66, 83%, "Storm Control") and its text about color -> New deck guide panel, new text. Sweep row "example deck tile lines" is obsolete.
+- Band 4 "Collection folders" with "Sort your cards..." -> eyebrow "Collection", new text, FOIL tiles.
+- Winning decks text, chip "Example", invented events in details rows, "Player N"/"Legend X", sweep row "only 3 of 8 visible" -> one real Top 8, chip "Real results", all 8 visible.
+- `/tournaments` lede and "Winning decks will appear here." -> both removed.
+- `/changelog` lede "What's changed in Rift Builder, newest first." and "Version 0.0.X" in the meta line -> removed; top entry is 0.0.10, not 0.0.5.
+- `/privacy` "Last updated 2026-12-13" -> placeholder (see above).
+- "Nothing on Home loads data": still true for user and card data; card pictures are now requested from Riot's picture server.
+- HOME-024 "Likely mismatch" note about a second sentence -> resolved, one sentence.
+
+#### How to reach it with test data
+- Home, Tournaments, Changelog, Privacy need no account or data: open signed out. Real pictures need network to Riot's picture server; `web/e2e/card-pictures.ts` answers them locally (`home-real-cards-h2000.e2e.ts` shows loading, blocked, data saver, reduced motion).
+- Replay the hero entrance: full reload while signed out.
+- Data saver: before load, define `navigator.connection.saveData = true`.
+- Hide the TCGplayer notice: localStorage `riftPrices.tcgplayer` = `{"readAt":<now>,"doc":{"enabled":false}}`, or signed in turn off Account Information > "Show TCGplayer prices".
+- 200 % text: add style `html { font-size: 200% !important; }` (`phone-text-h1943.e2e.ts`).
+- Feature rows are visible on `/changelog` as built. For them in the dialog see the shell area.
+
+#### Riskiest first (max 8)
+1. Home at 390 top to bottom: nine blocks of real shared components scaled into panels; overflow or clipping is most likely here.
+2. Home at 390 and 320 with 200 % text: many special cases in the SCSS (rail/tiles stacking, count badges, friend names, Top 8 legends).
+3. Picture states (slow, blocked, data saver): placeholders, no layout shift, fan fill plays once.
+4. `/changelog` feature rows by touch and keyboard at 390.
+5. Both themes on real art: chips, FOIL mark, placing tags (HOME-043 contrast).
+6. Panels inert: tab through the whole page; only page actions, steps and footer get focus.
+7. Footer on Home at 390 with three paragraphs, and links at 200 %.
+8. Signed-out Open Friends / Add cards / Build a deck from Home: gate and kept parameter.
+
+Open: LOG-071 asks for a centred ~65ch column; code is left-aligned 44rem (code: left / spec: centred). LOG-027 still cites Home's Top 8 as a details example; it no longer is (spec text stale).
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Account menu | Back while it is open, on any page. | sweep 2026-12-26 |
+| Footer links and tab bar | offline, page not opened before. | sweep 2026-12-26 |
+| Sort and ⋮ menus on Decks, deck page, Collection, Friends | Back while open. | sweep 2026-12-26 |
+
 ## Collection
 key: collection
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/collection` (tiles, search and filters, folders, tags, card dialog and sheet, Add to your collection, Load test data, export, Card Inbox)
 Specs: [[My Collection]] (SPEC-007), [[Collection Import]] (SPEC-003), [[Card Search and Filters]] (SPEC-014), [[Physical Copies and Folders]] (SPEC-015), [[Test Data]] (SPEC-013), [[Keyword Explanations]] (SPEC-011)
 Briefs: [[Collection]], [[Collection Components]], [[Brief H-707 Collection Folders]], [[Critique H-723 Collection Places]], [[Brief H-698 Card Dialog Mobile]], [[Dialog Conventions]]
@@ -256,10 +326,100 @@ Open (not found in code or specs read): exact filter group list for Collection, 
 | Signed-out gate | "Load test data" under Sign in (guest Small/Large) | sweep 2026-12-13 |
 | Filters persist across visits: `/collection` came back as `?cat=legend` after a filter was left on | reload, new visit | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: new `shared/set-checklist/`, `shared/endless-list/`, `shared/card-text/`, `shared/prices/`, `shared/cards/stand-in*`, `shared/add-cards/card-count-tile`, `shared/collection/` (tile-rows, price-filter(-body), price-slider, foil-option), `shared/scan/` (scan-screen, scan-list, scan-picker, scan-strip(-card), scan-extra-dialog), `core/prices/`. `card-data-as-of` line gone.
+Specs: SPEC-007 0.60.1, SPEC-003 0.46, SPEC-015 0.15, SPEC-020 0.12.1, SPEC-021 0.4.3, SPEC-014 0.12.0, SPEC-022 0.2.1, SPEC-011 0.6.0
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| Scan strip | Foil / Promo tab above the strip (checkboxes "Foil", "Promo"; one tab, Foil left) | only Foil, only Promo, both, neither (foil-only print, no promo version), toggle moves the copy to another list row, Tab order before strip, while paused, both themes, reduced motion | SCAN-160..165, 173..175 | 0.0.10 |
+| Scan pill | "Card already scanned. Adding an extra copy in 2 seconds." + **Pause** (name "Pause scanning") | same card held, press Pause in time, let it add, focus on Pause when it vanishes (goes to top-bar pause), 320/390 wrap | SCAN-167 | 0.0.10 |
+| Scan pause tooltip | "When you're ready, click this" at the pause/play button | after message Pause and after extra dialog answer only; takes no focus or presses | SCAN-169 | 0.0.10 |
+| Scan extra dialog | alertdialog "Add <card> x3 to scanned list?": -, "Copies" box, +, **Discard**, **Add** | 3 extra copies with no movement; min 1, row max 99, empty box disables Add, Escape/backdrop do nothing, closing scanner closes it, focus returns to pause button | SCAN-171, 172 | 0.0.10 |
+| Scan strip and list | stand-in words "Stand-in picture" (strip, list row, picker option ", stand-in picture") | scan a stand-in card, long name, narrow phone | SCAN-181 | 0.0.10 |
+| Scan list | rows per printing AND kind; FOIL/PROMO chip on art, word "Foil"/"Promo"/"Promo foil" after code | same card plain + foil + promo, -/+/bin per row, 99, row price (foil price) | SCAN-161, 175, 176 | 0.0.10 |
+| Scan review | Add dialog opened on review: scanned rows with chip, no Add/Replace choice for scan | marked rows keep marks after Add; Back returns to camera with list; Undo | IMP-084 | 0.0.10 (dialog itself 0.0.9) |
+| Add menu | pills now Paste, Import, Search for a card, **Set checklist**, Scan cards (4 without camera) | keyboard wrap, End = last pill, short-screen/landscape pill scroll, test data blocks it; guest has no button | COLL-131, 134 (h) | 0.0.10 |
+| Set checklist | sheet/dialog "Set checklist": set select (name + count), "No." box (name "Card number. Enter adds 1.") | newest set first, last set remembered per account on device, jump rings tile after 150 ms ("7a", "301*"), Enter adds 1, "No card X in this set.", phone focuses dialog (no keyboard pop), desktop focuses the box | SEARCH-075..077 | 0.0.10 |
+| Set checklist | grid of count tiles (picture, number, "Own N", - only from 1, variant chip, "Stand-in picture" note) | tap adds, - removes and focus moves to tile, 99 limit text on picture, long set scroll, 3 columns at 390, landscape Battlefields | SEARCH-076, 079 | 0.0.10 |
+| Set checklist footer | "Tap a card to add it." -> "Show list"/"Hide list" + "Add N copies" / "Saving…" | list across sets ("Your list" + totals chip), scroll position and focus kept on Hide, fill step "Fill your decks?" in grid's place (Back/skip/fill), commit error line, close with list -> "Discard your list?" (Keep adding), close while saving | SEARCH-078, 082; IMP-086, 081 | 0.0.10 |
+| Card count tile (checklist, I own this deck) | picture button, - button, count tag | hover ring, focus, pressed, aria-disabled, forced colours | SEARCH-076, OWN-175 | 0.0.10 |
+| Sort by | "Price: low to high", "Price: high to low" (desktop select, phone sort icon menu) | only with prices shown; no-price cards' position; switch prices off while sorted -> "Set & number" order; URL | COLL-141, PRICE-130 | 0.0.10 |
+| Price filter (phone) | "Price" section in Filters sheet, after Keywords | applied only by Show (count updates live), Clear all, drag slider inside sheet must not swipe sheet down, Back | COLL-142 | 0.0.10 |
+| Price filter (desktop) | "Price" button (count chip "1", "Price, 1 active") opens panel dialog "Price filter" | open, arrows on slider, Escape, outside press, focus return | COLL-142 | 0.0.10 |
+| Price slider | two handles "Lowest price"/"Highest price" (values "No lower limit"/"No upper limit"), range text "Any price"/"Up to $5.00"/"$1.00 or more"; checkbox "Include cards with no price info"; "Cards with no price info show until you set a range." | keyboard, tap on track, both handles at one end, touch targets, large text | COLL-142 (a)-(b) | 0.0.10 |
+| Price chip + URL | removable chip "Price: ... (or no price info)"; `priceMin`, `priceMax`, `noPrice=1` | remove, deep link, bad values -> "Some link filters were ignored.", no match with price only, inside a folder | COLL-142, price-filter.ts | 0.0.10 |
+| Tiles | price chip bottom left, only during a price sort (link to TCGplayer, sibling of tile button) | press chip vs tile, Tab (only the current tile's chip), Select mode (plain, press selects), "No Price Info", with count badge and stand-in chip, 3 across at 390 | PRICE-131 | 0.0.10 |
+| Tiles | "Stand-in" chip top right; name says ", stand-in picture" | with Select check, hidden-from-friends dot, 320-360 wide | CARD-086, COLL-145 | 0.0.10 |
+| Tiles | virtual rows now `app-tile-rows` (regression) | fast flick, rotate/resize, arrows/Home/End, focus kept on change, Back restores scroll, open card from deep in list | COLL-066, 093 | 0.0.10 |
+| Card dialog | "Promo copies" row under Foil copies (Fewer/More promo copies, box, "of N") | only printing with a promo version or copy, stays at 0, foil+promo copy counts in both, tile switches in place, announcement "Promo copies: n of m" | COLL-143, 144 | 0.0.10 |
+| Card dialog | art note "Stand-in picture. This printing may look different." | stand-in; layout on phone | CARD-086 (b) | 0.0.10 |
+| Card dialog / facts | keyword tags (slanted, not controls) and cost/domain icons in rules text and Keywords rows | wrap at 390, 200% text, both themes, screen reader words, `[C]` follows card's domains; no "as of" line | SPEC-022, SPEC-011 | 0.0.10 |
+| Filter menus / sheet / chips | domain and category icons | alignment at 390 and desktop, both themes, forced colours | SYM-020 | 0.0.10 |
+| Search for a card | results auto-load 60 at a time; "Show more cards" hidden until keyboard focus | scroll to end, Tab past list (loading pauses), press by keyboard focuses first new card, new query returns to top; same in scan picker search (no visible paging) | SEARCH-083 | 0.0.10 |
+| Search for a card | "Stand-in picture" line, "You own N" | stand-in result and list row | SEARCH-073 | 0.0.10 |
+| Export CSV | special-set and stand-in codes (T1A/T1S) | export with stand-ins, re-import round trip | IMP-055, CARD-088 | 0.0.10 |
+| Scan screen | top bar: Close, "Scan cards", Torch, Choose camera, Chime, Pause/Resume scanning | 390x844 fit, each toggle pressed state, tooltips, torch only if supported, camera menu only with 2+, focus | SCAN-019, 044, 105, 125 | 0.0.9 |
+| Scan screen | states: spinner ("Starting the camera…", "Loading the card reader…", "Loading the card data…", "Waiting for the camera. Allow access."); errors with "Try again" / "Search instead" | denied, no camera, start failed, reader offline, data failed | SCAN-018, 070..074 | 0.0.9 |
+| Scan screen | guide box, hint "Hold one card in the box.", "Turn your phone upright to scan.", tap to focus, status pill, "Scan anyway" | landscape, after Skip/Remove, long pill at 320, paused | SCAN-012..014, 097, 132 | 0.0.9 |
+| Scan strip | card art, name, code, count, TCGplayer chip, "Not right?" | new card entrance, long name, sheet pauses scanner | SCAN-108, 118, 119 | 0.0.9 |
+| Scan picker | sheet "Is this the right card?" / "Change printing": best guess, options, "None of these", "Skip"/"Back", search "Card name or code" | arrows across grid, 99 refusal, no match, Escape = Skip (pick) or no change | SCAN-050..055, 061, 120 | 0.0.9 |
+| Scan tray/panel | collapsed tray (totals + show/hide, "Add N copies"), rows, "Search instead", "Earlier list kept (N cards)." + Start over, "Removed X." Undo | phone tray vs desktop panel, reload keeps list, close with list -> discard confirm, many rows | SCAN-060..065 | 0.0.9 |
+| Page totals | rail row totals (desktop); "Total: $X" chip by count line (below 64rem); "Prices from TCGplayer, updated <date>" + notice at foot | loading skeleton, prices off (no gap), filters don't change totals, "N copies with no price info", phone wrap in folder header | PRICE-064, 090, COLL-138 | 0.0.9 |
+| Card dialog | price link chip under printing line | "No Price Info" (muted, no link), foil tile price, opens new tab | PRICE-060, COLL-138 (a) | 0.0.9 |
+| Selection bar / delete | "Delete from collection…"; dialog "Delete N copies?" "Can't be undone." (+ "Locked copies are skipped; some decks lose cards."), snackbar "Deleted N copies." | one vs many, locked, in decks, 390 icon buttons | COLL-118 (e) | 0.0.9 label; dialog copy not checked |
+| Add dialog | shorter copy: no lede; hint "e.g. 3x Lightning Rush"; "N cards ready."; "Left out:", "Check:"; radios without hints | format line only when not plain text; Cancel/Escape/backdrop with text -> "Discard your list?" (Keep editing); .xlsx accepted | IMP-060, review-step code | 0.0.9 or earlier |
+
+#### No longer true in the old inventory
+- Lede "Every card you own." -> removed. Empty state is heading "Your collection is empty" + button only (no body line).
+- Export CSV title "Exports your whole collection." -> no title.
+- Count line when filtered -> "Showing N of M cards".
+- Unreadable banner -> "Your collection couldn't be read. Nothing was changed." + Reload. Catalog banner -> "Card data couldn't load. Your cards are safe." + Try again.
+- Unresolved section text -> "Not in the card data." Data-as-of line -> gone (COLL-124 removed); price attribution is at the foot now.
+- Banners -> "Test data." and guest "Test data. Nothing is saved." (code and Test Data spec agree; code: this / spec: My Collection and Accounts and Sync ACs still quote the long guest sentence). Remove text "Your own decks and folders stay."; add blocked "Remove test data first."; load text "Load invented cards to try the app."
+- URL notice "N filter values not found and were ignored" -> "Some link filters were ignored."
+- Selection "Remove from collection" + "Are you sure you want to delete these cards?" + "N copies removed." -> see Delete row above.
+- Move notice "Moved 1 copy of X to Y." -> "Moved 1 X to Y."
+- "You have no tags yet." -> "No tags yet."; bulk "All selected cards already have this tag." -> "Already tagged."; delete-tag body starts "Removed from N cards."
+- Undo confirm body -> "Undo also reverts later changes." Pick note "Used code X."
+- Review step "Ready: N copies of M cards.", "Not matched, left out of the import:", "Check these:", radio hints, lede "Paste the cards you own." -> see Add dialog row.
+- Add menu "Paste, Import, Search, Scan (3 without camera)" -> five pills, four without camera.
+- "Show more cards" button in Add cards hosts -> automatic loading (SEARCH-083).
+- "Scan screen ownership not stated" -> covered above; it opens from this page's Add menu.
+
+#### How to reach it with test data
+- Sample cards: empty Collection -> "Load test data" -> Small (150) or Large (5,000); needs the flag (off in production). Test data BLOCKS Add, Scan and Set checklist: for those use an account or e2e seed with non-test cards (`web/e2e/fixtures.ts` `buildSeed`, `seedStorage`, `blockFirebase` write `rift.*` localStorage, no sign-in).
+- Set checklist: FAB "Add to your collection" -> Set checklist (`web/e2e/set-checklist-h1101.e2e.ts`). Signed in only, not guest.
+- Prices: seed localStorage `riftPrices.tcgplayer` = {readAt, doc} with invented prices, or a `prices/tcgplayer` doc on the emulator (`web/e2e/prices-h1513.e2e.ts`, `collection-price-h1733.e2e.ts`). Prices off: doc `enabled: false` or the account's price switch.
+- Stand-ins and promo versions: seed `riftPrices.standins` (`web/e2e/scan-stand-ins.ts`, `stand-ins-h1764.e2e.ts`, `stand-in-label.ts`).
+- Foil/promo tiles: import a CSV with mark columns or set them in the card dialog (`collection-foil-h1641.e2e.ts`, `collection-promo-h1765.e2e.ts`, `mark-tiles-h1514.e2e.ts`).
+- Scan: needs a camera. `web/e2e/fake-camera.ts`: `installFakeCamera`, `showCard`, `installHeldReader`, `holdExtraCopy`, `tune`, `removeCameraApi` (`window.__cam` drives failures). Real-phone only: torch, focus, lens choice, chime, heat, real reading of foil/signed cards.
+- Keyword/icons: open any card with keywords or costs (`card-symbols-h1792.e2e.ts`).
+
+#### Riskiest first (max 8)
+1. Scan stage at 390x844: top bar (up to 5 round buttons), pill with extra button, Foil/Promo tab, strip with price and stand-in line, tray all share one screen.
+2. Extra-copy flow (hold the same card): 2 s timer, Pause, 3-copy self-pause dialog, focus moves; wrong count goes into the list.
+3. Set checklist add -> list -> fill decks -> commit and Undo: writes the collection; scroll restore uses estimated tile heights.
+4. Price slider inside the phone Filters sheet: drag vs sheet swipe; apply-on-Show; URL and chip.
+5. Price sort tiles at 3 across: link chip over the art next to count badge, stand-in chip and select check; mis-taps open TCGplayer.
+6. New virtual tile list (`tile-rows`): scroll jumps, lost focus, Back restore with 5,000 cards.
+7. Foil/Promo steppers in the card sheet: tile switches in place, typed values, last copy, inside a folder.
+8. Endless add lists: reaching the sheet footer and keyboard behaviour with "Show more cards" invisible until focused.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Set checklist, Search for a card, Add dialog, scanner · final button pressed twice quickly (with and without a short deck), and X right after Add | 390 and 1440 | sweep 2026-12-26 |
+| Search for a card | at 390 a first press on a card only shows "Add 1", the second adds; in Set checklist the first press adds (SEARCH-076 (d)) | sweep 2026-12-26 |
+| Card dialog · Delete from collection… | window heights 650 to 768, with and without the Promo row, in a folder | sweep 2026-12-26 |
+| Your tags · Delete | 4 or more tags, pressed twice | sweep 2026-12-26 |
+| Card dialog | reload while open, then open a card and press Back | sweep 2026-12-26 |
+| Folder, In decks, Card Inbox | no match by search text only | sweep 2026-12-26 |
+| Long list | turn the phone, change the number of columns | sweep 2026-12-26 |
+
 ## Decks
 key: decks
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/decks`, `/decks/:id`, `/decks/:id/history`
 Specs: [[Your Decks Ownership View]] (SPEC-005), [[Deck Legality]] (SPEC-002), [[Physical Copies and Folders]] (SPEC-015), [[Deck Import]] (SPEC-006, history)
 Briefs: [[Decks]], [[Decks Components]], [[Deck Detail Build H-254]], [[Decks List Build H-463 H-465]], [[Brief H-731 Deck Stats Chart]], [[Critique H-730 Deck Stats]], [[Brief H-733 Motion Fluidity]], [[Scrolling Guidance H-173]]
@@ -365,10 +525,85 @@ Files: web/src/app/pages/decks/ (decks-page, deck-filters-dialog, add-deck-sheet
 | /decks/:id/history · version sheet (390) meta row date · label · Current chip | alignment | sweep 2026-12-13 |
 | /decks | Delete confirm is `alertdialog` (initial focus Cancel, focus back to More actions) | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: shared/deck (deck-toolbar, deck-filters-dialog, variant-chip), shared/deck-detail/own-deck-dialog + own-deck-view, shared/import/own-deck, shared/test-draw, shared/prices/price-chip, shared/card-text (card-text, keyword-tag)
+Specs: OWN SPEC-005 0.55.1; DRAW SPEC-023 0.1.1 (draft); PRICE SPEC-021 0.4.3; COPY SPEC-015 0.15; IMP SPEC-003 0.46 (IMP-085); keywords SPEC-011 0.6.0
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| Deck detail Missing | **I own this deck** button (filled, check_circle, full width <=40rem); first thing in Missing: under the disclosure below 64rem, Missing tab heading from 64rem | default, hover, focus, keyboard, phone-only; ABSENT (not disabled) for guest, locked, read-only, test deck, nothing to add, collection/folders unreadable | OWN-174 | 0.0.10 |
+| I own this deck | Dialog (large; sheet on phones): "These go into your collection and this deck." + "N free copy goes / copies go in too." | default, many items (no "show more"), long names wrap, cancel/escape/Back/backdrop/swipe | OWN-175 | 0.0.10 |
+| I own this deck | Left-out lines "Not in the card data, so not added: ..." / "Excluded from decks, so not added: ..." | long text, both at once | OWN-175 (f) | 0.0.10 |
+| I own this deck | Card tiles (3 across, 5 from 40rem), count, +/- ("Add 1 <name>", "Remove 1 <name>"), note "N in other decks" / "N excluded from decks" | pressed (card adds back), disabled at 0 and at max, dimmed at 0, keyboard order card, -, next; lazy pictures, status "<name>: N." | OWN-175, OWN-177 | 0.0.10 |
+| I own this deck | Cancel; primary "Add n copies" ("Add 1 copy"; "Saving…") | focus starts on primary, disabled at "Add 0 copies", loading; close during a save (save goes on); focus returns to button else Missing heading; notice and Undo | OWN-176, OWN-177, IMP-085 | 0.0.10 |
+| I own this deck | Test-data confirm before adding over a test collection; "Couldn't remove test data. Reload the page and try again."; changed-data warning; error (role=alert) | cancel, error, data changed in another tab | own-deck.ts | 0.0.10 |
+| Deck detail header | **Test draw** text button on the meta line after Rule check (every format, locked, read-only) | default, focus, keyboard (order Rule check then Test draw), double press opens one, first press loads code, focus returns on close | DRAW-010, DRAW-016 | 0.0.10 |
+| Test draw | Dialog "Test draw": 4 cards, 2x2 at <=40rem, "Energy N" / "Energy unknown" under each | phone-only all four energies visible at 390x844; desktop 4 in a row; no catalog = names only; long names; escape/Back/backdrop | DRAW-012, DRAW-015 | 0.0.10 |
+| Test draw | Card toggle ("<name>, Energy N"; accent ring + check) | pressed, max 2 (others aria-disabled with hint), 5-card pile allows 1, 4-card pile 0, keyboard | DRAW-006, DRAW-014 | 0.0.10 |
+| Test draw | Hint line (Choose up to 2 / Choose 1 / "2 chosen. Unselect one to choose another." / "No cards left in the deck to mulligan." / "Mulligan used. One per hand.") | each state | DRAW-013 | 0.0.10 |
+| Test draw | Close, New draw, Mulligan (off until a card is chosen) | disabled, after mulligan, New draw resets; sr "New hand: ..." / "Drew ..."; actions wrap at 320 | DRAW-003, DRAW-004 | 0.0.10 |
+| Test draw | Small deck: "Add at least 4 Main Deck cards to test a draw. The Chosen Champion doesn't count." + Close only | empty | DRAW-006 | 0.0.10 |
+| Card details, deck tiles | Card text shows keyword tags and cost icons (rules and gear effect text) | long text, light/dark, copy text, screen reader | SPEC-022; card-facts-section | 0.0.10 |
+| Deck tiles / card art | Variant chips on art (SGN, T1A, T1S, KDA, PROMO, FOIL); seen on decks only if the shown printing has one (not confirmed on decks) | default, light/dark | shared/deck/variant-chip | 0.0.10 |
+| Deck tile | Narrow container (<=13rem, e.g. large text): art stacks above text | 390 with large text | deck-tile.ts @container | 0.0.10 (not confirmed) |
+| Deck detail ownership row | Deck price chip cycling "Deck total: $X" -> "Collected total" -> "Missing total" | pressed (announced), tooltip and label say "1 copy with no price info", resets on another deck, width stays, 44px touch, loading skeleton, hidden without prices, plain non-button when ownership unavailable, signed out | PRICE-062, PRICE-063; deck-detail.ts deckChip | 0.0.9 |
+| Deck detail foot | Attribution "Prices from TCGplayer, updated <date>" + TCGplayer notice | shown only when prices shown; long text | SPEC-021 | 0.0.9 |
+| Card details (panel and dialog) | Price link chip (opens TCGplayer in new tab); muted "No Price Info" | default, focus, offline, prices off | SPEC-021; app-card-price | 0.0.9 |
+| Card details | "Keywords" section after Card facts; art always full colour (tile keeps fill) | many keywords, none (no section), lazy load | OWN-112 (h), OWN-171 | 0.0.9 |
+| Card details | "Other decks using this card" omitted when none; no "Counts toward this deck" heading | empty | OWN-112 | 0.0.9 |
+| Decks page | No lede under h1; no locked hint row; "Show locked decks" only in the no-match card (sets Locked, clears Ownership, focus to search) | empty, keyboard | OWN-105 (d), OWN-105 (g) | 0.0.9 |
+| Decks toolbar | Shared toolbar; Filters dialog; no "unavailable while ownership is unavailable" hint | phone-only sheet, disabled chips, chips removal | OWN-105, H-1422 | 0.0.9 |
+| Decks empty | Heading "No decks yet", no sentence; Import deck (not guest) and New deck | empty, guest | OWN-008 | 0.0.9 |
+| Decks banners/loading | "Collection couldn't be read.", "Card data not loaded" + Try again, "Ban list unavailable.", sr "Loading your decks…" | error, offline, loading | decks-page | 0.0.9 |
+| Deck detail / history | Not found: heading "Deck not found" only; back link "Decks" | deep link to a bad id | DETAIL_TEXT | 0.0.9 |
+| Deck details dialog | Title "Deck details"; description counter only from 3,600 of 4,000 or on error | long text | deck-dialogs.ts | 0.0.9 |
+| History | "Restore", "New deck from this", "Oldest"; confirm "Restore version N?" (no body); notices "Restored." / "Deck created." + Open; locked "Can't restore. This deck is locked." | cancel/escape, locked, read-only, deep link | deck-history | 0.0.9 |
+| Deck stats | "Stats need card data that isn't loaded yet.", "Off-domain", "Over 13 cards.", table "By domain"; compact card hidden when nothing to show | empty, error | deck stats | 0.0.9 |
+#### No longer true in the old inventory
+- H1 lede "Decks you want to build. Cards you own are shown in full color." -> removed.
+- Hint row "Locked decks are under Locked." -> gone; Show locked decks only on the no-match card.
+- Ownership-unavailable hint text on the toolbar -> gone.
+- Add deck sheet hint lines ("Build it card by card", "Paste or upload a deck list") -> removed.
+- Empty state with a message -> heading and buttons only.
+- Not-found message and "Back to Decks" link -> heading only.
+- "Rename deck" dialog title -> "Deck details"; tournament Source read-only has no hint.
+- History lede and "Before version history" label -> gone; restore confirm has no body.
+- Percentage chip on detail -> none; meta line now ends with Test draw.
+- Tile source line "Imported" on editor-built decks -> omitted when there is no source title.
+- "No other deck uses this card." -> section omitted.
+- Free-copies wording "free copies can fill this" -> "<f> free copies".
+- Rule check "Not checked" sub-heading when the verdict is incomplete -> none.
+#### How to reach it with test data
+- Faked signed-in user and seed: web/e2e/fixtures.ts (buildSeed, seedStorage, blockFirebase; SEEN_RELEASE skips What's new). Its generated set carries the test-data marker.
+- Real card data without the marker (energies, keywords, adding allowed): web/e2e/real-cards.ts buildRealSeed; pictures card-pictures.ts standInPictures.
+- I own this deck: a deck needing 3 of a card with 1 free and 2 unowned (own-deck-h1104.e2e.ts). Over a generated test collection the test-data confirm appears. Locked and read-only decks for the absent cases.
+- Test draw: test-draw-h1800.e2e.ts; decks with 3, 4, 5 and 12 Main Deck copies for the limits.
+- Prices: inject localStorage 'riftPrices.tcgplayer' = {readAt: 1 h ago, doc} with an invented doc (prices-h1513.e2e.ts); leave one printing unpriced. Real prices need the prices document.
+- Guest: signed-out "Load test data" (guest-test-data.e2e.ts); I own this deck is absent. Test draw as guest not verified.
+- No camera or second account needed for this area.
+#### Riskiest first (max 8)
+- I own this deck at 390: button hidden behind the Missing disclosure; sheet with many tiles, pinned actions, small +/- targets.
+- Closing the sheet while saving (swipe, Back), then Undo and focus landing on the Missing heading.
+- Test draw at 390x844: all four energies without scrolling; Close/New draw/Mulligan wrapping at 320 and large text.
+- Test draw selection limit on 4 and 5 card piles (aria-disabled cards must not toggle).
+- Price chip: cycling text width, 44px hit area next to meter and Edit cards; unpriced copies.
+- Over test data: confirm, removal of test data, then the add (data-destroying path).
+- Back while the own-deck or test draw sheet is open must close only the sheet.
+- Card details with long keyword and icon text in the phone sheet, both themes.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| I own this deck | scrolling past the end, and a swipe on the button bar, with 15 cards or more. | sweep 2026-12-26 |
+| I own this deck | wishlist entries that belong to another deck; Undo brings them back. | sweep 2026-12-26 |
+| I own this deck and Fill with free copies | where the focus goes after Undo. | sweep 2026-12-26 |
+| History | New deck from this pressed twice. | sweep 2026-12-26 |
+| Test draw | 390 x 664; 1-card limit text "1 chosen. Unselect it to choose another." | sweep 2026-12-26 |
+| Decks | unlocked complete deck beside a locked one under Ready to build. | sweep 2026-12-26 |
+
 ## Deck editor and import
 key: editor
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/decks/new`, `/decks/:id/edit`, Import deck (from the Add deck entry)
 Briefs: [[Brief H-706 Search and Deck Editor]], [[Direction H-706 Search and Deck Editor]], [[Critique H-341 Deck Import Review]]
 Files: `web/src/app/pages/deck-editor/` (deck-editor.html/.ts, page shell), `shared/deck-editor/` (editor-row, editor-result, editor-search, editor-sheets, editor-dialogs, editor-draft EDITOR_TEXT), `shared/search/` (card-search-bar, card-filters-sheet), `shared/import/` (import-dialog, deck-review, deck-import, fill-step), `core/import/deck-import.ts` (DECK_SAVE_TEXT), `pages/decks/add-deck-sheet.ts`; shared: app-back-link, app-empty-state, app-meta-chip, app-deck-stats, app-guest-banner, skeleton.
@@ -474,10 +709,81 @@ Specs: SPEC-006 DECK-001..006, 030..038, 050..056, 070..072, 080, 097..107, 110.
 | Phone Add cards sheet | Filters and Sort as icon buttons beside the search. | sweep 2026-12-13 |
 | Deck tile | source line "Imported" also on decks built in the editor. | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: shared/deck-editor (guided-deck, guide-view, guide-chain, guide card/panel, app-guide-deck-list, kept-draft), shared/endless-list, shared/page-fab (reused as Next)
+Specs: DECK SPEC-006 0.45 (guide DECK-151..173); SEARCH SPEC-014 0.12.0 (SEARCH-074, SEARCH-083); LEGAL SPEC-002 0.8.12
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| Guide | Floating **Next: <step>** (bottom right, above tab bar, stops above footer) | outlined until step complete then filled; hidden with no Legend, on Review, data not loaded; collapses to icon on scroll down and while search focused (phone-only); long label; reduced motion | DECK-155, DECK-173 | 0.0.10 |
+| Guide | Step chain "Steps": Legend, Champion, Main Deck, Battlefields, Sideboard, Review | current, complete, optional, off (aria-disabled "Choose a Legend first."); narrow shows only current name, narrower shows marks only; sticky; keyboard | DECK-154 | 0.0.10 |
+| Guide | ?step= address; browser Back/Forward walks steps | deep link, bad value, after Save/leave no return into steps | DECK-153, DECK-165 | 0.0.10 |
+| Guide name line | h1 name (Legend name or "New deck"), "Unsaved"; **Deck N** button (below 64rem, from first Legend) | long name ellipsis, phone-only | DECK-171 | 0.0.10 |
+| Guide | ⋮ **Deck options**: Rename deck (new only; "Deck name" max 80, Enter/blur commit, Escape cancel), Full editor, Save (not on Review), Start over (new, with Legend), Discard | keyboard, cancel/escape, focus back to ⋮ | DECK-171 | 0.0.10 |
+| Guide tools row | Heading, counts "24 of 40" + "Full"/"Optional", search (icon button on phones), Filter and sort | per step filter sets; champion step has no search; active-filter badge; sheet | SEARCH-074 | 0.0.10 |
+| Guide tools row | **My cards** switch (default on) | pressed, aria-disabled when nothing owned, choice carries across steps, absent when collection unreadable | DECK-160 | 0.0.10 |
+| Guide status line | "Earlier deck kept." + Start over; "You don't own any legends yet. Showing all."; "Runes added: 6 Calm, 6 Mind"; "1 spot is kept for your Chosen Champion." | long text, priority (first applies) | DECK-158, DECK-160 | 0.0.10 |
+| Guide grid | Card main press: Legend/champion choose ("Chosen"); battlefield toggle ("In deck"); Main/Sideboard adds 1 | pressed, at Max/Full aria-disabled + notice on press, "Ban soon", two columns, wide battlefields, large text | DECK-158, DECK-159, DECK-170 | 0.0.10 |
+| Guide grid | Corner button: (i) "Card details: <name>" or count "×n" (opens panel) | 44px target beside card press, aria-expanded, "Max" | DECK-170 | 0.0.10 |
+| Guide panel | Name, "Own 3, 1 free, 1 missing", − n +, Card details | opens by itself on the first add of a visit, Escape, outside press, card leaving the list, Max/Full | DECK-169 | 0.0.10 |
+| Guide grid | "Skip to Next", "Show all cards", endless list + "Show more cards" | keyboard focus only, many items, focus to My cards switch | DECK-160, SEARCH-083 | 0.0.10 |
+| Guide empty | Filter/text no-match + Clear all / Clear search (+ Show all cards); "No cards for this step." | empty | DECK-167 | 0.0.10 |
+| Guide | Change Legend confirm "Change Legend to <name>?" "n cards don't fit and will be removed." / "Change Legend" | cancel/escape; notice "Choose a new Chosen Champion."; runes re-added | guided-deck.ts | 0.0.10 |
+| Guide Review | Verdict, problem and missing-copy chips, problem list, Save | loading (aria-busy), error, unfinished deck saves without question | DECK-165, SPEC-002 | 0.0.10 |
+| Guide Review | "Deck name" (new), Legend/Champion pictures, Runes "12 of 12" with + (swaps one), zone picture lists, "Optional" | disabled "Full", emptied name falls back, long list | DECK-164 | 0.0.10 |
+| Deck list | Desktop column "Deck" from 64rem, else sheet/dialog with Close: six zones with counts, rows, per-row panel (−/+, Card details, ⋮ move/remove), Deck stats closed | many items, Escape closes panel first, focus to zone heading when row goes, long names | DECK-172 | 0.0.10 |
+| Guide states | Skeleton (sr "Loading the deck editor…"); "Card data not loaded." + Try again; "Rules couldn't be checked." + Try again + Full editor | loading, error, offline | DECK-167 | 0.0.10 |
+| New deck / Edit cards | /decks/new opens the guide; Edit cards opens it only for manual, Standard, unfinished, within limits; else full editor | deep link, 2v2, imported, finished | DECK-152 | 0.0.10 |
+| Full editor | **Back to steps** beside name; ?editor=full | only when the guide can take the draft | DECK-153 | 0.0.10 |
+| New deck draft | Kept in the tab per user: reload/return restores with "Earlier deck kept. Start over" | cleared by Save, Discard, Start over (asks), sign-out/account switch; not for guest or saved decks | DECK-166 | 0.0.10 |
+| Full editor search | 60 at a time, loads by itself near the end; "Show more cards" when keyboard is in the list (focus to first new card); new query back to top | many items, keyboard, offline | SEARCH-083 | 0.0.10 |
+| Full editor | "Test draw" under Deck stats, from the unsaved draft (not in the guide) | see Decks area | DRAW-011 | 0.0.10 |
+| Leave guard | "Discard changes?" Keep editing / Discard changes (alertdialog); Back after step changes | Keep editing keeps history; Back/Forward after leaving | DECK-120, DECK-165 | 0.0.9 (history handling 0.0.10) |
+| Full editor | "Unsaved" at all widths; no verdict for an empty deck; verdict hidden in 2v2; problem-count chip | empty | DECK-120 | 0.0.9 |
+| Full editor | Card details price link chip; price attribution at foot | prices on/off | DECK-150, SPEC-021 | 0.0.9 |
+| Full editor | Save notice "Deck saved."; locked "Deck is locked." / "Can't save card changes. This deck is locked."; conflict "Deck changed in another tab. Overwrite or reload?" | error, two tabs | DECK-119 | 0.0.9 |
+| Import deck | Lede "Paste a deck list or upload a file.", "CSV, .xlsx or text.", placeholder shows the format (no hint under it); "Add a card line first."; ".xls" -> "Use .xlsx or .csv." | empty, error | deck-import-text.ts | 0.0.9 |
+| Import deck | Cancel, Escape, Back and backdrop close at once, also with text (RJ's decision; only Collection's Paste dialog asks "Discard your list?") | with text, empty | DECK-102 | 0.0.9 |
+| Import deck review | "Problems" / "What was not checked" closed toggle; "No Legend. Pick one.", "Pick the Chosen Champion.", "n lines left out: ..." | expanded, long text | deck-review | 0.0.9 |
+| Import deck save | "Deck saved." with no View deck action; "Card data didn't load. Try again.", "200-deck limit reached. Delete one to save.", "Storage full. Nothing saved.", "Sign in again. Nothing saved." | error | DECK-098 | 0.0.9 |
+#### No longer true in the old inventory
+- New deck opens the full editor -> opens the guided builder.
+- "Unsaved changes" -> "Unsaved"; "Discard your changes to <name>?" -> "Discard changes?".
+- "Add at least one card to save." header line -> gone.
+- Zone "No cards yet" -> heading and "0" only. Phone "Start with a Legend or any card." -> not found in the template.
+- "Not in this deck yet." in Card details -> gone.
+- Show more cards as button-only -> loads by itself.
+- "View deck" on the import save notice -> removed.
+- Import Cancel/Escape closes with no confirm -> asks when text is typed.
+- Format hint under the deck list and source/link hints in review -> removed.
+#### How to reach it with test data
+- Guide needs real card data (generated cards have no domain): web/e2e/real-cards.ts buildRealSeed; guided-deck-h1829.e2e.ts uses the 'ninetailed fox' Legend and selectors button[data-step], #guide-heading, button.page-fab, button.mine.
+- Next button: guide-next-h2060.e2e.ts. Endless list: endless-lists-h2060.e2e.ts (large generated set from fixtures.ts, full editor).
+- Back after Save: guide-back-after-save-h1834.e2e.ts. Kept draft needs a faked signed-in user, not guest; sign-out case new-deck-draft-h1829.emu.ts (emulator).
+- Conflict: two tabs. Rules/card-data errors: block the data requests. Prices: injected price cache (see Decks area).
+- No camera or real second account needed.
+#### Riskiest first (max 8)
+- Floating Next over the last card row, the corner buttons and the guide panel; footer docking.
+- Corner versus card press on small tiles (accidental add instead of details), also at large text.
+- Panel auto-open on first add: rows shift under the thumb; outside press closes it.
+- Browser Back through steps, Keep editing, Save, then Back again (history has changed twice: H-1834, H-1970).
+- Kept draft: reload mid-build, Start over, account switch; nothing from another user.
+- Legend change with cards that no longer fit, then Chosen Champion cleared.
+- Deck sheet with 40+ cards: panel, ⋮ move, focus after remove, Card details on top of the sheet.
+- Endless list with keyboard and on a new search (scroll jump, focus, Next still reachable).
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Import deck, review · "Pick the Chosen Champion." | a list with the champion already in the Main Deck; the champion is not in the list; Leave empty. | sweep 2026-12-26 |
+| Guide · info notices | after a step change; after the reason is gone; into the full editor. | sweep 2026-12-26 |
+| Guide · Deck options, Start over and Discard | where the focus goes after Escape, Keep editing and Back. | sweep 2026-12-26 |
+| Guide · card panel | My cards or a filter pressed while it is open. | sweep 2026-12-26 |
+| Full editor, phone · Add cards sheet | foot with "Main Deck 39 / 40", "59 cards" and Done. | sweep 2026-12-26 |
+
 ## Wishlist
 key: wishlist
-status: inventory: built 2026-12-09 @ 758debd
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-09 @ 758debd; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/wishlist`, Add to wishlist (from Decks and the card dialog)
 Specs: [[Wishlist]] (SPEC-016), [[Card Search and Filters]] (SPEC-014)
 Briefs: [[Brief H-708 Wishlist]], [[Direction H-708 Wishlist]], [[Review H-728 Wishlist]]
@@ -568,10 +874,79 @@ Note: the Collection Add menu "Search for a card" (SEARCH-065) is a Collection d
 | Add cards dialog · only `.sheet-body` scrolls at 1440 (the title and Close stay) | scroll, Close reachable | sweep 2026-12-13 |
 | Deck detail notice · info notice "Your wishlist already has every missing card from …" no longer survives a tab switch | check against SYNC-087 (stays until OK) | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: `shared/prices/` (price-chip, card-price + attribution), `shared/endless-list/endless-list.ts`, `shared/add-cards/add-cards-body.ts`, `shared/cards/stand-in-chip.ts` + `stand-in-text.ts`, `core/cards/catalog-stand-ins.ts`; changed: `shared/wishlist/` (tile, details, page-view, add dialog), `pages/wishlist/`, `core/wishlist/wishlist.ts`
+Specs: SPEC-016 Wishlist 0.3.7, SPEC-014 0.12.0 (SEARCH-083), SPEC-021 TCGplayer Prices 0.4.3 (PRICE-060, 066, 071, 090)
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| Add cards dialog | Endless list: 60 results, 60 more before the end; no button or spinner for pointer or touch | 390 sheet and 1440 dialog scroll inside; fast throw to the end; new text/filter/sort goes back to 60 at the top; Add 1 keeps count and scroll position | SEARCH-083 | 0.0.10 |
+| Add cards dialog | "Show more cards" (quiet until focus lands in the list; keyboard / screen reader) | Tab onto a card pauses auto loading and shows the button; Enter adds 60 and focuses card 61; mouse press keeps focus and resumes; 44 px; gone on the last batch | SEARCH-083 (e), (f) | 0.0.10 |
+| Tile | Wanted count as the `×N` tag on the art (from 2 copies); the "Want n" line is gone | want 1 (no tag), 2, 99; with variant ribbon and stand-in chip; accessible name still ", want n" | WISH-005 (H-1843) | 0.0.10 |
+| Tile | Second line only for a specific printing ("OGN-012a Showcase"; "Alt art"/"Overnumbered" words dropped when a ribbon shows) | any vs specific, long label at 390 | WISH-005 | 0.0.10 |
+| Tile | "Stand-in" chip inside the art (top right); name has ", stand-in picture" | hover lift, both themes, 390; follows the Printing select; not on Add cards results | WISH-086 | 0.0.10 |
+| Tile | "Needed for" chip: deck name wraps to 2 lines; very narrow (large text) drops the icon | long name at 390/1440, 200% text | WISH-060 (H-1842) | 0.0.10 |
+| Card details | Stand-in sentence under the art: "Stand-in picture. This printing may look different." | sidebar, phone sheet, tablet dialog; change printing; Previous / Next | WISH-086 | 0.0.10 |
+| Card details | Printing select keeps an entry's own printing that is no longer offered (listed last, never reads "Any printing") | gone stand-in, renamed id, stand-in list off | WISH-012 (H-1774) | 0.0.10 |
+| Card details | Keyword tags and card symbols in rules text, reminders and the Keywords section; symbols in Domain / Type filter options and chips | long text at 390, both themes, screen-reader text | Card Symbols and Keyword Tags spec (not read; open) | 0.0.10 |
+| Filters sheet (page and dialog, phone) | Back closes the sheet; sheet buttons wrap at large text | system Back with the sheet open over Add cards | H-1825, H-1842 | 0.0.10 |
+| Title row | Price chip "Wishlist total: $23.08" (plain, not a link); 390: own line under the title, 1440: beside it | every entry regardless of filters; live on step/remove/Undo; some copies with no price (tooltip "n copies with no price info"); skeleton while first read; prices switched off / no document = nothing; large total | PRICE-066, WISH-004 (a) | 0.0.9 |
+| Page foot | "Prices from TCGplayer, updated <date>" + not-endorsed notice | only with prices shown; not on empty state; 390 above tab bar | PRICE-090 | 0.0.9 |
+| Card details | Price link chip under the printing label (new tab) or muted "No Price Info" | follows Printing select and Previous / Next; 44 px touch; offline | PRICE-060, WISH-033 (i) | 0.0.9 |
+| Add cards results | "Add 1", split into "Add 1" / "Remove 1" from 1 on | re-test with endless list: touch first tap reveals, second adds; Remove at 1 moves focus to Add 1; rapid taps | WISH-023, 025, 028 (unchanged rows) | 0.0.9 |
+| Add cards status | Spoken "<name>: n." / "<name> removed from your wishlist." / "No matches." | (code: "<name>: n." / spec WISH-027: "<name>: n on your wishlist.") | WISH-027 | 0.0.9 |
+| Add cards no match | Count line hidden at 0; "No cards match “x”." + Clear search, or filters message + Clear all | text only, filters, focus after Clear search goes to the box | SEARCH-052, WISH-C2 | 0.0.9 |
+| Count line (page) | Hidden at 0 results, "No matches." spoken only | filtered to nothing | WISH-C1 | 0.0.9 |
+| Page no match | Heading "No matches." with "Clear search" (text only) or "Clear all" (filters) | 390, focus | WISH-081 | 0.0.9 |
+| Sidebar, nothing selected | Blank panel, hidden from screen readers (no hint text) | after ✕; no layout jump | W2 | 0.0.9 |
+| Card details | "Needed for" section absent when no deck needs the card; no "Any printing counts." hint; stepper shows the number only (spoken "Want n") | 1 and 99; merge | WISH-033, WISH-040 | 0.0.9 |
+| Card details | Ban label "Banned" / "Banned from <month day>" | (code: no date on banned, no year on upcoming / spec WISH-033 (a): "Banned since <date>", "Banned from <date>") | C33 | 0.0.9 |
+| Phone sheet Remove | Focus goes to the next tile in shown order (not the first), page does not jump | remove middle and last entry | H-1050 (a), H-1423 | 0.0.9 |
+| Card-data banner | "Card data couldn't load. Your wishlist is safe."; Add cards reason "Card data didn't load." | offline, Try again | WISH-022, 082 | 0.0.9 |
+| Names | Legends show "<champion>, <title>"; Name sort and Add results follow it | long names at 390 | H-1412 | 0.0.9 |
+#### No longer true in the old inventory
+- "Show more cards (60 at a time)" -> loads by itself; the button is the keyboard path.
+- Tile "Want n" / "Want 2 · OGN-012a Showcase" line -> `×N` tag on the art; printing alone on its line.
+- "Removed <card> from your wishlist." -> "Removed <card>."
+- "Added <n> copies of <m> cards to your wishlist." (deck page) -> "Added <m> cards."; nothing to add -> "Already on your wishlist."
+- Blocked reasons "Your wishlist couldn't be read, so cards can't be added right now." -> "Wishlist unreadable."; "Card data couldn't load, so cards can't be added right now." -> "Card data didn't load."
+- "Undid part of it: some cards had changed since." -> "Partly undone."
+- "You can want up to 99 copies." -> "Max 99."; "Your wishlist is full (2,000 cards)." -> "Wishlist full (2,000)."
+- Empty text "Add cards you're looking for, ..." -> "Add cards or a deck's missing cards."
+- "No wishlist cards match these filters." / "No wishlist cards match “x”." -> "No matches."
+- "Select a card to see its details." hint -> blank panel. "Any printing counts." and "None of your decks need this card right now." -> gone.
+- Card-data banner's "Names and images will show once it loads." -> gone.
+- Count-down notice on import: unchanged.
+#### How to reach it with test data
+- `/wishlist` needs a signed-in state. e2e fakes it with `seedStorage` of a sync log plus `blockFirebase` (`web/e2e/fixtures.ts`; `buildSeed({ wishlist: n })` adds entries). No second account needed.
+- Endless list: load the Large test set (about 1,700 cards), Add cards: `web/e2e/endless-lists-h2060.e2e.ts`.
+- Prices: need a `prices/tcgplayer` document. e2e injects invented data as the browser's cached read (`localStorage` key `riftPrices.tcgplayer`) in `web/e2e/prices-h1513.e2e.ts`. On emulators, write the document as admin.
+- Stand-ins: invented list held as the cached read, real card snapshot: `web/e2e/stand-in-label-h1810.e2e.ts` (helpers `stand-in-label.ts`), `stand-ins-h1764.e2e.ts`. The generated test cards have no stand-ins.
+- Overlay, no match, gap: `wishlist-overlay.e2e.ts`, `wishlist-add-dialog-h1049.e2e.ts`, `wishlist-no-match-h1080.e2e.ts`, `wishlist.e2e.ts`.
+- Card pictures are remote; `web/e2e/card-pictures.ts` answers them with stand-in art. No camera needed.
+#### Riskiest first (max 8)
+1. Add cards sheet at 390: endless loading inside the scrolling sheet while tapping Add 1 (scroll position kept, no runaway loading to all 1,700).
+2. Same sheet with keyboard or screen reader: pause, "Show more cards", focus on card 61, new query back to top.
+3. Title row at 390 with the total chip on its own line, the Add cards icon button, long totals and large text.
+4. Tile art stacking at 390 (3 columns, about 112 px): `×N` tag, ribbon, stand-in chip and ban state on one picture.
+5. Phone sheet: price chip and stand-in sentence with Previous / Next and Printing changes.
+6. Remove from the sheet: focus and scroll, notice with Undo over the toolbar.
+7. Gone or renamed printing in the Printing select (code path new, needs a crafted entry).
+8. Filters sheet Back behaviour on top of the Add cards sheet.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Card details · all printings of a card with stand-ins, one after another | price, picture, sentence, total | sweep 2026-12-26 |
+| Card details | Printing changed to one the list already has: entries are combined, "Combined with your other OGN-007b/298 Promo entry." with OK | sweep 2026-12-26 |
+| Add cards · at 99 | overlay shown and hidden, "Max 99." visible or not | sweep 2026-12-26 |
+| Add cards | names at 150 % and 200 % text | sweep 2026-12-26 |
+| Page and Add cards | Sort menu open, phone Back | sweep 2026-12-26 |
+| Tile | "PROMO" and "SGN" ribbons with "Stand-in" and `×N` | sweep 2026-12-26 |
+
 ## Friends and trades
 key: friends
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-25 @ 734941f1 ([[Sweep 2026-12-25]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/friends`, `/friends/trades`, `/friends/trades/new`, `/friends/trades/:tradeId`, `/friends/trades/:tradeId/counter`, `/friends/:uid/collection`, `/friends/:uid/decks`, `/friends/:uid/decks/:deckId`, `/friends/:uid/wishlist`
 Specs: [[Friends and Visibility]] (SPEC-018), [[Trades]] (SPEC-019), [[Accounts and Sync]] (unique usernames, trade notices)
 Briefs: [[Brief H-830 Friends and Trades]], [[Critique Friends and Trades 2026-12-06]], [[Friends Page Build H-832]], [[Friend Pages Build H-860]], [[Trade Screens Build H-834]]
@@ -696,10 +1071,114 @@ Strings live in `FRIENDS_TEXT`, `FRIEND_TEXT`, `TRADE_TEXT` (quoted below). Acco
 | Friend wishlist · rows for cards not in the viewer's card data ("Card no longer in the card data") | unresolved | sweep 2026-12-13 |
 | Friend space for a stranger uid · placeholder "this player" in header and breadcrumb | deep link, signed out | sweep 2026-12-13 |
 
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: `pages/friends/displayed-cards-picker.*`, `shared/friends/` (friend-tile, friend-tile-face, friend-tile-view, friend-queries, displayed-cards, friend-wish-details, friend-wish-dialog), `pages/friend/` (friend-header, friend-skeleton), `pages/trades/trade-line-details.ts`, `core/friends/` (friend-tile-loads, listener-state, profile-cards.service)
+Specs: SPEC-018 Friends and Visibility 0.6.0, SPEC-019 Trades 0.1.31, SPEC-015 Physical Copies and Folders 0.15, SPEC-014 0.12.0 (SEARCH-083)
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| /friends | Friend tiles (3 across at 1440, 1 at 390): up to 3 card pictures or initial, name, counts "3 decks / 306 copies / 7 wanted" or "Nothing shared yet." | 20-char name (2 lines), 0 / 1 / 3 pictures, Battlefield turned, loading (height fixed, fade), failed load (initial, no counts), 50+ friends (only near tiles load, 3 at a time), skeleton | FRND-075 to 077 | 0.0.10 |
+| /friends tile | Name link stretched over the whole tile ("View <name>"); Trade and ⋮ above it; no View button | tap picture/blank area, keyboard order, focus ring on the tile, hover lift | FRND-075 | 0.0.10 |
+| /friends tile | "Trade waiting for you" / "<n> trades waiting for you" chip inside the tile (muted text on phones) | press does not open the friend; 1 vs 2+ targets; long name | FRND-005 (f) | 0.0.10 |
+| /friends header | ⋮ "More actions" > "Your Displayed Cards" (both tabs; gone without username or if the server refuses) | 44 px, keyboard, offline still present, focus returns to ⋮ | FRND-078 | 0.0.10 |
+| Displayed Cards picker | Dialog / tall sheet: title, Close, three numbered places, hint line, search, filters, sort (default Set & number, Collection sorts), count line, Collection tiles in Select look, Cancel, Save | autofocus (desktop search, phone dialog), Escape / backdrop / Back / swipe discard without asking; arrow keys (one Tab stop); endless list past 60 | FRND-079, 083, SEARCH-083 | 0.0.10 |
+| Picker places | Filled place button > Move left / Move right / Remove (off reason shown, `visibility_off` mark) | first/last disabled, focus after move and remove, remove then pick fills the gap, hidden or no longer owned card | FRND-080 | 0.0.10 |
+| Picker tiles and hint | pick / unpick; 3 picked disables the rest ("Remove one to add another."); "Hidden from friends"; "No cards picked: friends see your decks." / "...your initial." | two printings of one card, spoken "Added/Removed <card>." | FRND-079, 080 | 0.0.10 |
+| Picker states | Save "Saving…" (nothing closes it), "Cards saved." notice, "Couldn't save. Try again.", "Couldn't load your cards." + Try again, "You're offline.", "Your collection is empty" (Close only), "No cards with a printing", "Your collection couldn't be read. Nothing was changed.", card-data banner, skeletons | each; offline with vs without saved cards | FRND-081, 082 | 0.0.10 |
+| Friend header | One row: back, name, Refresh (hidden on phones), Trade (icon-only on phones), ⋮ (Refresh, Remove friend); then count line + "Read-only" chip, spinner, section links. No "As of" time | 20-char name at 390, offline (all three disabled, title "You're offline."), loading count placeholder, not-friends | FRND-025, 069 | 0.0.10 |
+| Friend Collection | Shared search bar: text, filters, sort (price sorts when prices on), price range, chips, sticky; no tags group | phone filter sheet and Back, address keeps q/filters/sort (reload, Back), own saved search untouched | FRND-058 | 0.0.10 |
+| Friend Collection | Place rail (from 64rem) / heading button "Location: <place>" opening the places sheet | `?in=` deep link, unknown folder, focus return, no folder actions | FRND-058 (c) | 0.0.10 |
+| Friend Collection | Large collection draws only rows near the view | 1,700 cards: scroll, jump to end, no blank rows, keyboard arrows, Back restores position, per friend | FRND-093 | 0.0.10 |
+| Friend Collection | No match block: "No cards match “x”." / filters text + Clear search / Clear all + "Search Master collection"; empty place "No copies here." / "Nothing in <folder> yet"; price chip on tiles under a price sort (your switch) | each | FRND-074, PRICE-131 | 0.0.10 |
+| Friend Decks | Your Decks toolbar (search, availability chips, Lock, Filters, Sort without "Date added", no Source); "No decks match these filters" + Clear filters / Show locked decks | decks with hidden cards match no legality filter; skeleton | FRND-058 (d), (f) | 0.0.10 |
+| Friend Wishlist | Search bar, filters, sorts (no Deck), no-match "No matches."; tile with `×N` tag, stand-in chip, "n Owned by you", Trade, "All in locked decks" | Owned filter uses the viewer's collection | FRND-055, 058 (e) | 0.0.10 |
+| Friend Wishlist | From 64rem side panel (first entry selected, ✕ "Clear selection", `[` `]`, skip link); below: dialog / sheet with Previous / Next | read-only: price chip, owned line, Trade, card facts, keywords; focus return; row gone after Refresh | FRND-071 | 0.0.10 |
+| Friend deck | Own Deck detail layout, read-only: deck name h1, "Read-only", lock/legality, meter, copies lines, "n cards hidden", full-width Trade on phones, compact stats, section bar, Card / List, panel Card + Missing (≥64rem), Missing "Show" row below | ⋮: Copy deck list, Add to my decks, Refresh (offline note); gone deck "No longer shared."; card press opens details | FRND-073 | 0.0.10 |
+| Friend pages states | Banners "You're offline.", "Couldn't load <name>." + Try again, "Some of <name>'s data couldn't be shown."; framed "Offline.", not-friends, sharing-unreadable; section-shaped skeleton | focus after Try again goes to h1; back online reloads | FRND-067, 074 | 0.0.10 |
+| Trades tab | Trade tiles: name, time, round / closed status chip, Gift / One-sided chip, two sides with up to 3 pictures + "+n" or "Nothing"; Review / View + Cancel trade; whole tile opens | long name, 390, keyboard, skeleton, "Show older trades" under grid | TRADE-111, 111a | 0.0.10 |
+| Trades tab, /friends | No "none yet" before the server answers; load-failed banner after 10 s; framed "Offline."; "No friends yet." with Add friend button | server unreachable while online | TRADE-111, FRND-021 | 0.0.10 |
+| Trade editor and page | Line picture + name is a button opening read-only details (amount "× n", printing, price chip, stand-in sentence); Previous / Next over Sending then Receiving | draft unchanged, focus back to the line (else h1), stepper/Remove stay separate | TRADE-021 | 0.0.10 |
+| Trade lines, pickers | "Stand-in picture" after the printing label | both people | TRADE-020 | 0.0.10 |
+| Trade pickers | Endless list (60 + auto, "Show more cards" for keyboard) | large collection both sides, Add 1 keeps position | SEARCH-083 | 0.0.10 |
+| Trade pickers | "n available" / "Can send n", "n in locked decks" chip, "Locked", ×N badge, Add 1 / Remove 1, Name / Set & number sort, footer Close; empty "You don't have any cards to trade yet." / "<f> has no cards to trade right now." | no "On trade: n" line; no match may also show "Showing 0 of N cards" (code; not run) | TRADE-011, 012 | 0.0.9 |
+| Trade detail | Closed by friend while open: banner "... cancelled this trade." + Back to Trades, status chip updates, buttons gone; counter keeps Show it | live, both accounts | TRADE-115 | 0.0.10 |
+| Friends and trade screens | Buttons and links at least 44 px on touch (picker, review and confirm too); focus to h1 after Send / Accept, to neighbor after removing a line | touch 390, keyboard | FRND-006, TRADE-013 | 0.0.10 |
+| Trade copies | Foil / promo marks travel with traded copies; no trade screen or picker shows or picks them | after accept, check receiver's Collection mark tiles and that nothing is shown in trades | TRADE-091, 092; SPEC-015 COPY-108 | 0.0.9 |
+| Card details (friend) | Price link chip and page-foot attribution | prices off / no document | PRICE-060, 090 | 0.0.9 |
+#### Recheck from the sweep of 2026-12-25
+1. Friend Collection / Decks / Wishlist have your own search, filters, sort.
+2. Friend Decks search "zzz": framed no-match with Clear filters.
+3. Friend Collection search "zzz": framed block with a button.
+4. Friend Collection scrolled 1,400 px: search bar stays at the top.
+5. 20-char name at 390: actions on the title row, right.
+6. First tile starts about level with your own pages (390 and 1440).
+7. Friend deck: deck name is title, section bar, Card / List, panel, one menu.
+8. Failed load and failed Refresh: warning banner, not loose grey text.
+9. Trade button in friend header 44 px tall on touch.
+10. Empty wording kept on purpose ("Nothing shared yet.", "Empty.", "hasn't shared any decks yet."); now in framed blocks.
+11. Offline wording: banner "You're offline.", blocks "Offline." (both still exist; judge).
+12. Offline: Refresh and Remove friend disabled in header and menus.
+13. "n cards hidden" may still be said twice (deck tile, deck header, plus legality line): look.
+14. Count line in the header with "Read-only"; Wishlist says "copies wanted".
+15. Loading: tabs, search and rail frame there at once; nothing jumps down.
+16. Friend Wishlist 1440: side panel like your own.
+17. Server unreachable: never "No friends yet." / "No trades yet".
+18. Friends and trades are tiles with card pictures.
+19. Whole friend tile opens the friend at 390 and 1440.
+20. 44 px touch: Add friend, Copy, Accept, Decline, Cancel request, More, Review, Cancel trade, Add cards, Refresh, stepper, Remove, Review trade, bar buttons.
+21. Focus not lost to body after Send, Counter-offer, Accept, remove line.
+22. No friends / no trades with <name>: framed block (friends has Add friend; filtered trades has no button).
+23. Trade not found, pick a friend, not friends, can't be countered: back link + framed block, one h1.
+24. Review dialog offline: same warning banner as page, but text "Offline." vs page "You're offline.".
+25. Trade card pictures open details.
+26. Tile link and tile buttons name the friend.
+27. Friend cancels while you look: chip updates, no dead buttons.
+#### No longer true in the old inventory
+- Friend row (avatar, name), View link, More "beside View/Trade" -> tile; no View button.
+- "No friends yet. Send a request with their exact username." -> "No friends yet." + Add friend.
+- Add friend errors -> "No one has that username.", "<n> requests waiting. Cancel one first.", "Couldn't send the request. Try again."; crossed -> "<name> already asked: you're friends."; row failures end "Try again."; remove body "You'll stop seeing each other's collections, decks and wishlists."
+- "No trades yet" second line -> heading only. Trade rows -> tiles; "Loading the trade..." -> "Loading…"; "It may have been cancelled." not passed by the template (heading only).
+- Editor lede, the "A trade needs cards on at least one side." help, the max help line, "On trade: n" -> gone; empty column "No cards yet."
+- "Taken from: <list>" -> "From <list>"; review lines "You give nothing." / "You get nothing. This is a gift." -> "Sending nothing back." / "A gift: nothing back."; a one-sided review shows only its non-empty side; decline body "The trade ends."; history "Declined" / "Cancelled".
+- Friend lede "As of <time>" and "You're offline" chip -> removed.
+- Friend Collection "No cards match your search.", "<name> hasn't shared any cards yet." -> see above / "Nothing shared yet."; wishlist empty -> "Empty."; "This deck isn't shared any more" + line -> "No longer shared."
+- "You're no longer friends with <name>." (friend page, editor) -> "You're not friends with <name>."
+- Friend Decks "search only" and Wishlist without search -> full bars. Friend Wishlist "<name> wants n" rows -> wishlist tiles; "Wants n" is in the details.
+- Trade link name on wishlist -> "Trade: offer <card>".
+#### How to reach it with test data
+- Emulators (auth, Firestore, functions), two fresh `@example.test` accounts with usernames, Small test set each, then friends: `web/e2e/friends-two-user.emu.ts`, `trades-two-user.emu.ts` (run `npm run e2e:emulators` in web/).
+- Displayed cards: `displayed-cards-h1892.emu.ts` (Battlefield, hide, move, keyboard past 60).
+- Large friend Collection: `friend-collection-h2060.emu.ts` (B's 1,667-card collection written as admin with B's browser closed).
+- Stand-ins: invented list written as admin, `stand-in-label-h1810.emu.ts`. Prices: a `prices/tcgplayer` document or the cached read as in `prices-h1513.e2e.ts`.
+- Foil / promo in a trade: mark copies on Collection first, accept, read the receiver's Collection. No camera or real cards needed.
+- Server unreachable while online: stop or block the Firestore emulator after sign-in.
+#### Riskiest first (max 8)
+1. Displayed Cards picker at 390: places + sticky search + tiles + footer in one sheet, then save and check the friend's tile.
+2. Friend tiles at 390: stretched link under chip, Trade and ⋮ (wrong target taps), lazy loading with many friends.
+3. Friend Collection large at 390: virtual rows under a sticky bar, place sheet, filters sheet then Back, scroll restore.
+4. Trade editor at 390: line button beside stepper and Remove, details sheet, focus return, sticky bar.
+5. Trade pickers with a large set: endless list with Add 1 / Remove 1.
+6. Friend header at 390 with a 20-char name, offline and loading.
+7. Friend deck page: new layout, Add to my decks and Copy from the ⋮.
+8. Unreachable server and cancel-while-open: states that depend on live listeners.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| `/friends/trades` | Show older trades, last page: where focus goes; open a trade and Back. | sweep 2026-12-26 |
+| Trade banner | after the trade was answered without visiting the Trades list. | sweep 2026-12-26 |
+| Remove friend, Cancel trade | double press on a tile in the second column. | sweep 2026-12-26 |
+| Your Displayed Cards | opened again while the notice of the last save shows. | sweep 2026-12-26 |
+| Trade notice "<name> sent a counter-offer." with View, pressed on another trade's page. |  | sweep 2026-12-26 |
+| Counter-offer | nothing changed: "Same as the trade. Accept or change a card." | sweep 2026-12-26 |
+| A friend's Wishlist at 1440 | side panel: next with `[` and `]`, Clear selection, a filter that hides the selected card, no match. | sweep 2026-12-26 |
+| A friend's locked deck | words in the side panel against the tile. | sweep 2026-12-26 |
+| Card details | where focus goes after Hide from friends. | sweep 2026-12-26 |
+| ⋮ menu items | double press. | sweep 2026-12-26 |
+
 ## App shell and account
 key: shell
-status: inventory: built 2026-12-13 @ 97fa560
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Surfaces: sidebar, breadcrumbs, phone bottom tab bar, account menu (Change username, Theme, Sign out, Delete account and data), sign-in dialog and sign-in trades banner, notices (snack bars) over dialogs, footer (Legal Jibber Jabber)
 Specs: [[Accounts and Sync]] (SPEC-010), [[Wishlist]] (nav icons), [[ADR-0011 Workspace Redesign]]
 Briefs: [[Design Direction]], [[Redesign Option B 2026-12-04]], [[Dialog Conventions]], [[Brief H-733 Motion Fluidity]]
@@ -787,3 +1266,82 @@ Inventory built 2026-12-13 @ 97fa560. Widths: phone <= 40rem (tab bar, header wo
 | Deck detail signed out · "← Decks" back link under the breadcrumb | desktop duplicate | sweep 2026-12-13 |
 | Account menu offline · status line next to "You're offline." | the two must agree | sweep 2026-12-13 |
 | Sign out (plain) · after confirming, no notice; focus lands on `main` | check against SYNC-090 | sweep 2026-12-13 |
+
+### New or changed since 2026-12-13 (inventoried 2026-12-26 @ 6c0b7461)
+Files: new `core/changelog/whats-new-dialog.ts`, `core/prices/price-notice.ts`, `shared/banner.ts` (friend/trade pages), `shared/changelog/whats-new.ts`; changed `app.*`, `core/sync/` (account-menu, account-dialogs, sync-dialogs, sync.service), `shared/notice/`, `shared/page-fab.ts`
+Specs: SPEC-010 0.50.1, SPEC-012 0.4.0, SPEC-021 0.4.3, SPEC-018 0.6.0
+
+| Surface | Element | Scenarios to test | Requirements / source | Since |
+|---|---|---|---|---|
+| Phone tab bar | Friends tab: Decks, Collection, Wishlist, Friends, then account in its own part (divider line) | 390: five equal tabs; active/`aria-current` on `/friends/**` sits on Friends, not the account; pill slides; signed out; keyboard | SYNC-191, FRND-002 | 0.0.10 |
+| Phone tab bar | Friends badge on the tab icon, name "Friends, N waiting for you" | 0 (none), 1, 9+; second account needed; not clipped by the scrolling list | FRND-003 | 0.0.10 |
+| Phone tab bar | Sideways scroll of the four tabs with soft edge fades | 320 and large text: only tabs scroll, account never moves; open page's tab scrolled into view after navigation and resize; keyboard focus scrolls it in; no label cut or wrapped; 44x44; pill slide off while scrolled | SYNC-191 (b)-(f) | 0.0.10 |
+| Phone account tab | Long username ellipsized; account part widens only for large text | 20-character name, no username ("Account"), descenders (g) not clipped; open look only while its menu is open | SYNC-191 (d) | 0.0.10 |
+| Account menu | No Friends item; 3 dividers at every width | 390 and 1440 | SYNC-151, H-1893 | 0.0.10 |
+| Friends page (entry only; picker is Friends area) | ⋮ "More actions" > "Your Displayed Cards" | after Add friend, both tabs, 44 px; no ⋮ without username; focus returns to ⋮ | FRND-078 | 0.0.10 |
+| Notices | Swipe follows the finger | phone touch: drags from first pixel, also during entrance; past 30 % or flick slides out once (no second fade from centre); short drag snaps back fully opaque; swipe starting or ending on OK / action presses nothing; vertical scroll; reduced motion (gone at once) | SYNC-162 (c), H-1901 | 0.0.10 |
+| Notices over dialogs | Dialog scroll position kept when a notice appears | scrolled dialog with focus on last control: no jump | H-1493, H-1509 | 0.0.10 |
+| Page FAB | Label with large text | 390/320 at 200 %: label wraps, button grows upward, collapsed is 56x56 with same name, never covers last row or footer; Add menu x stays 56x56 | COLL-094 (l), H-1943 | 0.0.10 |
+| What's new dialog | Lead line "So much has changed." | with one entry: its title is quiet grey subtext; several entries: normal h3 titles; aria-describedby = lead (+ lone title) | LOG-086 (a), 092, 095 | 0.0.10 |
+| What's new dialog | Feature rows + "Other small things" | only with a dated feature entry (see below); open rows make content scroll with "Oh, cool!" pinned; scroll region becomes a tab stop ("What's new entries") only when overflowing | LOG-027, 028, 091, 092 (d) | 0.0.10 |
+| What's new dialog on load | Title "What's new", one button "Oh, cool!" (focused) | 390 bottom sheet, full-width button; desktop medium; close by button, Escape, backdrop, Back, swipe down, each records seen (no reopen on reload); offline; several missed releases; new account and signed out see none; never stacked with Set a password or another dialog | LOG-080 to 092, SYNC-188 | 0.0.9 |
+| Sign-in dialog | "Sign in": Email address, Password with "Show password" toggle, "Sign in" | intro "Sign in to import your cards and decks. They're saved..."; disabled until @ and password; "Signing in…"; hint "Enter a valid email address." after blur without @; mismatch / "Too many tries..." / connection errors under form with focus; Enter; offline "You're offline." live; phone order: Sign in above the link button; autofill | SYNC-176 to 179 | 0.0.9 |
+| Sign-in dialog | "Email me a sign-in link" (two presses) | first press: becomes filled, password and Forgot hidden, hint "Enter your email, then choose Email me a sign-in link again..."; second sends; "Sign in" goes back to password; Enter sends; bad address | SYNC-177 (d) | 0.0.9 |
+| Sign-in dialog | "Forgot password?" | no email ("Enter your email address, then choose Forgot password? again."), "Sending…", neutral "If an account uses {email}, we sent it a link...", failure | SYNC-180 | 0.0.9 |
+| Sign-in dialog | "New here? Create account" / "Already have an account? Sign in" | title "Create account", hint "At least 8 characters.", "Creating…", email in use, weak password; no link button or Forgot in this mode | SYNC-178 | 0.0.9 |
+| Sign-in dialog | Sent state | "We sent a link to {email}. Open it on this device." / "We sent a new link to {email}." / "Not there? Check spam." / Send again / Use a different email (password cleared); intro hidden | SYNC-006, H-1420 | 0.0.9 |
+| Set a password dialog | Required; read-only email, New password + show toggle, Sign out, Save password | only for an account without password; Escape/backdrop/Back do nothing; under 8 disabled; "Saving…"; offline disables both; "Password saved."; needs-recent state "Email me the link" then "Done"; 390 sheet cannot be swiped away | SYNC-184, 185 | 0.0.9 |
+| Account Information | Password row: "We'll email you a link to set a new password." + "Set a new password" | "Sending…", success and failure notices, offline | SYNC-181 | 0.0.9 |
+| Account Information | Switch "Show TCGplayer prices" (role=switch, on by default) | toggle mouse/keyboard/touch, 44 px; works offline and pushes later; prices vanish/return on pages and Home notice; survives reload; second device | SYNC-187, PRICE-081 | 0.0.9 |
+| Account Information | No line under "Delete account and data"; "Your friends see this name." stays | offline: disabled + "You're offline." | H-1420 S11 | 0.0.9 |
+| Username dialogs | Choose: "Friends find you by this name. It must be unique."; released: "Your username “{old}” is no longer available. Choose a new one."; Change and Add: no line | layout without the line | SYNC-153, 170 | 0.0.9 |
+| Account menu | Email shown without "Signed in as"; offline is one status "Offline. Changes are saved on this device." (no "You're offline.") | pending chip "N changes not synced yet"; long email | SYNC-084, 151 | 0.0.9 |
+| Account menu | "Sync now" gives notice "Synced." | success only when nothing pending and online; none otherwise | sync.service | 0.0.9 |
+| Sign out dialog | Body "Your data stays in your account. Sign in to get it back." | warning "N changes haven't synced yet. They'll be lost if you sign out now." + Sign out anyway / Sync now | SYNC-090 | 0.0.9 |
+| Delete dialog | "Deletes your account and all its data on every device. This can't be undone." / sign-in-first "For your safety, sign out and sign in again, then delete within 5 minutes." | field has no autocapitalize/autocorrect | SYNC-095 | 0.0.9 |
+| Gate panel | "Sign in to track your collection and decks." / "Signed out. Sign in again." / "Loading your account…" / "Couldn't load your account. Try again." | every gated page | SYNC-009, 086 | 0.0.9 |
+| Sync and sign-in notices | "Sign-in didn't finish.", "Signed out. Sign in to sync.", "Account deleted.", "Couldn't sync. Try again.", "Some data couldn't be read." | strings only | sync-engine MESSAGES | 0.0.9 |
+| Finish signing in | text "Confirm your email." | other-device link | SYNC-006 | 0.0.9 |
+| Breadcrumbs | Deck editor last crumb is "Edit" | `/decks/:id/edit`, desktop | H-1451 | 0.0.9 |
+| Trade banner | Hidden (not dismissed) on `/friends/**` | shows again on other pages; View trades, Dismiss | TRADE-110a | 0.0.9 |
+| Sidebar / skip link | "Workspace" eyebrow removed; skip link 44 px | rail and expanded | H-1420 | 0.0.9 |
+
+#### No longer true in the old inventory
+- "There is no password, set-password or Google flow; email link only" -> password + email link; required Set a password; Google still off (`authProviders` = password, email-link).
+- "Send link" form and SIGN_IN_INTRO long text; provider-button row -> password form above (the email-only form remains only for a build without `password`).
+- Tabs "Decks, Collection, Wishlist + account; Friends via account menu" -> Friends is a tab; account menu has no Friends item (old "4 on phone" dividers and account tab active on Friends are wrong).
+- "Signed in as {email}", separate "You're offline." line, the "Workspace" eyebrow -> gone.
+- Sent state, sign-out, delete, username, gate and notice strings in the old rows -> new strings above. Account Information delete line -> gone.
+- Added-by-sweep row "Send again ... We sent a new sign-in link" -> "We sent a new link to {email}."
+
+#### How to reach it with test data
+- Emulators (`npm run e2e:emulators`, `web/e2e/password-sign-in.emu.ts`): accounts `name@example.test` made in Create account. Email links and reset codes come from the Auth emulator's `/emulator/v1/projects/<project>/oobCodes`.
+- Set a password: sign in with an email link using a new address (the account has no password).
+- Delete sign-in-first state: sign in more than 5 minutes earlier.
+- What's new: in emulator Firestore set `users/{uid}.lastSeenRelease` to `0.0.7` and reload; or seed the sync log signed in with `lastSeenRelease` and Firebase blocked (`whats-new-h1507.e2e.ts`, `fixtures.ts`).
+- 0.0.10 is undated, so the real dialog shows at most 0.0.9 (no feature rows). To see features and quiet title, `whats-new-h1980.e2e.ts` (`useChangelog`) rewrites the bundled array in the served script.
+- Price switch: any account; visible prices need a price document in the emulator (not confirmed how to seed for manual runs; `prices-h1513.e2e.ts` caches it in localStorage `riftPrices.tcgplayer`).
+- Friends badge, trade banner: second account with a request or pending trade (`friends-two-user.emu.ts`, `trades-two-user.emu.ts`).
+- Swipe: needs a touch context; `web/e2e/notice-swipe.ts` sends CDP touch events. Large text: `html { font-size: 200% !important; }`.
+
+#### Riskiest first (max 8)
+1. Phone tab bar at 390 and 320, normal and 200 %: new two-part grid, script-driven scroll, fades, badge, pill transition.
+2. Sign-in dialog at 390: one form with two modes; button order swaps by width, focus and errors, keyboard open over the sheet.
+3. Set a password after email-link sign-in: cannot be dismissed, so any stuck state (offline, failed save, Back, swipe) traps the user.
+4. What's new on load: waits for route and other dialogs; check it opens once, never stacked, and records seen on every way of closing.
+5. Notice swipe on a real touch context: entrance cancel, pointer capture, no accidental Undo.
+6. Price switch: offline toggle, reload, and prices plus Home footer notice agree.
+7. FAB with large text against tab bar and footer.
+8. Account menu offline and pending: single status line agrees with the chip.
+
+No code/spec differences confirmed in this area.
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Filters sheet | two filters in a row, a filter after a sort and after a search, on every list that keeps its filters in the address. | sweep 2026-12-26 |
+| Sign-in dialog | 390 with 200 % text. | sweep 2026-12-26 |
+| Notice with Undo | pressed twice with no sheet open (the theme button lies under it). | sweep 2026-12-26 |
+| Set a password | asked again after a reload. | sweep 2026-12-26 |
+| Friend's space, guide's Deck options, full editor's row menu | Back while open. | sweep 2026-12-26 |
+| Tab bar and sidebar | page pressed while offline, then again online. | sweep 2026-12-26 |
