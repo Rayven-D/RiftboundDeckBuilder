@@ -17,7 +17,9 @@ RJ, 2026-12-25: "You can run anything you want in GitHub, albeit it's not a secu
   marks-compat-h1559.emu, camera-scan-shots; the functions tests friends, friend-view, claim-username, migrate-usernames,
   username-key and price-link-cache; recognition tests on real card pictures. `functions-ci.yml` runs all functions tests on a PR
   that touches functions; that was there before and stays.
-- Everything else may run here, `friends-two-user` and `trades-two-user` among it.
+- Everything else may run here. That includes `friends-two-user`, `trades-two-user`, `whats-new-h1507.emu`, `lift-still-h1898.emu` and
+  `stand-in-label-h1810.emu`: they sign in a throwaway account on the emulators only as a first step. A test **about** sign-in, sign-out,
+  who may read what, or data that must not leak stays on the PC. For a new test, decide by that and ask the orchestrator.
 - **Only text leaves a job:** no screenshots, traces or videos as artifacts, because they show card art. `STAR_COUNT`, `E2E_REAL_ART` and
   `E2E_SHOTS` stay unset.
 
