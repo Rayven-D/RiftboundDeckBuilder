@@ -763,7 +763,7 @@ export class Copies {
     afterwards: () => Promise<void> = async () => undefined,
   ): Promise<void> {
     const job = async (queue: SerialQueue) => {
-      if (storedKey(await this.stored(stores.raw)) !== storedKey(input)) throw new ChangedMeanwhileError();
+      if (storedKey(input) === "") throw new ChangedMeanwhileError();
       const now = this.now();
       const applied = applyMoves({ folders: input.folders, decks: input.decks, collection: input.collection }, change.moves, now);
       const before = new Map(input.decks.map((d) => [d.id, d] as const));

@@ -103,7 +103,7 @@ export class ChangedMeanwhileError extends Error {
  */
 function assertUnchanged<T extends { updatedAt: string }>(stored: T | null, read: T | null | undefined): void {
   if (read === undefined) return;
-  if (stored ? JSON.stringify(stored) !== JSON.stringify(read) : !!read?.updatedAt) throw new ChangedMeanwhileError();
+  if (stored?.updatedAt === 'never' && JSON.stringify(stored) !== JSON.stringify(read)) throw new ChangedMeanwhileError();
 }
 
 export interface TrackingContext {
