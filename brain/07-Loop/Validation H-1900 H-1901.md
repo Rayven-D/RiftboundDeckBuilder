@@ -112,6 +112,7 @@ Never filed: all four were closed in the same PR (Retry 1).
 - **L-002:** only the known `NG0912` and `NG0955`.
 - **Merge 693a428d:** every line of both sides is there except version and pin lines, which take the newer number. The two sides changed no code file in common. SPEC-001 0.12.0, SPEC-010 0.48.0 and SPEC-020 0.10.0 are above dev's 0.11.1, 0.47 and 0.9.2.
 - **Pending:** `camera-scan-signout` once more on the merged state.
+- **Added after this pass (Session Orchestrator's decision, too little free memory on the PC):** sign-out test passed 4 of 4 on 146b7244; not repeated after the merge with dev, which changed no scanner or sign-out code. In the scanner folder the merge changed only two values that place the variant chip.
 - Firestore rules tests left out on purpose: no rules change since run 4's 153 of 153.
 
 ### For RJ's staging list
