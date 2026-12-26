@@ -12,7 +12,7 @@ test.beforeAll(async () => {
   seed = await buildRealSeed();
 });
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box { x: number; y: number; width: number; height: number }
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
 /** The tag, its font size, and how far the figures stay inside it at each side. */

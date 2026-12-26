@@ -3,6 +3,11 @@
  * for UNL-113a/219), on the fake camera with the real reader. It is added, then every read of it comes back misread while it lies
  * still: no question may open that could add it again (by a pick or by Skip); a different card laid on it is still added or asked
  * about. With the misread printed on the card from the start it is never added (a question for an unreadable card, as before).
+ * H-1754: the cards print white on dark (`light`), as real cards do, so both filters read them. With the default dark print
+ * GitHub's machines read some codes in one filter only and a name now and then: at 1.4 s a read a card could take longer than the 15 s
+ * waited here, and the alt art was often asked about instead of added, which left nothing to check.
+ * With these cards the reader sometimes loses the small `a` (`UNL 113/219`) in the adaptive filter. The plain print must not end up on
+ * the list for that either (SCAN-025, H-1853, H-1920).
  * `H1607_TRIES` sets the tries per speed (6 by default; the board's measurement used 40).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -14,15 +19,15 @@ const PHONE = { width: 390, height: 844 };
 const KEPT_KEY = 'rift.scan-list.e2e-local-only-user';
 const TRIES = Number(process.env['H1607_TRIES'] ?? 6);
 const YI_ROW = 'UNL-113a/219';
-const YI: FakeCard = { code: 'UNL • 113a/219', name: ['Master Yi', 'TEMPERED'] };
+const YI: FakeCard = { code: 'UNL • 113a/219', name: ['Master Yi', 'TEMPERED'], light: true };
 const MISREAD = { from: '113a/219', to: '132/21' };
 /** Different cards laid on it, in turn. */
 const OTHERS: readonly FakeCard[] = [
-  { code: 'OGN • 247/298', name: ['Daughter of the Void'] },
-  { code: 'VEN • 055/166', name: ['Applied Researchers'] },
-  { code: 'RAD • 080/167', name: ['Bloodscent Swarm'] },
-  { code: 'OGN • 015/298', name: ['Captain Farron'] },
-  { code: 'SFD • 137/221', name: ['Harpoon Squad'] },
+  { code: 'OGN • 247/298', name: ['Daughter of the Void'], light: true },
+  { code: 'VEN • 055/166', name: ['Applied Researchers'], light: true },
+  { code: 'RAD • 080/167', name: ['Bloodscent Swarm'], light: true },
+  { code: 'OGN • 015/298', name: ['Captain Farron'], light: true },
+  { code: 'SFD • 137/221', name: ['Harpoon Squad'], light: true },
 ];
 const rowOf = (c: FakeCard) => c.code!.replace(' • ', '-');
 
@@ -119,6 +124,7 @@ test.describe('H-1607 no question over a card already added and still lying ther
       const got = await lines(page);
       console.log(`H-1607 ${speed}: ${TRIES} tries ${JSON.stringify(n)}; list ${JSON.stringify(got)}; questions ${JSON.stringify(asked)}`);
       expect(got, 'no wrong card, no copy beyond those added').toEqual(want);
+      expect(n.yiAdded, 'the alt art was added at least once, else nothing was checked').toBeGreaterThan(0);
       expect(n.askedOver, 'a question over the added card still lying there').toBe(0);
       expect(n.otherMissed, 'a card laid on it neither added nor asked about').toBe(0);
     });

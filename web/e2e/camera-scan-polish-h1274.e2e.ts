@@ -152,7 +152,9 @@ test.describe('H-1274 SCAN-096: 320 px wide and the Back arrow', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width);
     // A camera note in its place (SCAN-107) keeps clear of Close too.
     await page.evaluate((text) => {
-      type Any = { getComponent(e: Element | null): Record<string, { set(v: string): void }> };
+      interface Any {
+        getComponent(e: Element | null): Record<string, { set(v: string): void }>;
+      }
       const ng = (window as unknown as { ng: Any & { applyChanges(c: unknown): void } }).ng;
       const c = ng.getComponent(document.querySelector('app-scan-screen'));
       c['note'].set(text);

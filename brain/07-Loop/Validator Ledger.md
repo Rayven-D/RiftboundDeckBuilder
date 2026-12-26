@@ -1021,3 +1021,15 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-25 | H-1916 | builder | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1917 | spec-writer | opus, by opus | PASS | try 1 | — | — |
 | 2026-12-25 | H-1768 (step 1, measurement; Accept not fully met) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1781 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-25 | H-1742 | builder | sonnet, by opus | FAIL | try 1 | scope, docs | — |
+| 2026-12-25 | H-1779 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1754 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1756 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1781 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1654 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1657 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1660 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1742 (trial checked in run 7; L-020's text by the bookkeeper) | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1980 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1980 (second validation, after the merges) | builder | sonnet, by opus | PASS | try 1 | — | — |
