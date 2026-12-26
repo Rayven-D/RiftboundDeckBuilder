@@ -390,7 +390,7 @@ for (const width of [1440, 390] as const) {
     await expect(page.locator('li.version')).toHaveCount(2);
     await check('Version history');
     await page.locator('li.version').nth(1).getByRole('button', { name: 'View version 1', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Version 1', exact: true })).toBeVisible();
+    await expect(page.locator(phone ? 'app-version-dialog' : 'aside.panel').getByRole('heading', { name: 'Version 1', exact: true })).toBeVisible(); // in the list too
     await check('Version 1');
 
     await page.goto('/collection');
