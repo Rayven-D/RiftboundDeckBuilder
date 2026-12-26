@@ -81,6 +81,7 @@ async function open(page: Page, path: string, size: { width: number; height: num
 async function pressOk(page: Page): Promise<void> {
   await notice(page).getByRole('button', { name: 'OK', exact: true }).click();
   await expect(notice(page)).toHaveCount(0);
+  await pressPauseOver(page); // SYNC-162 (i): the theme button lies under OK on phones
 }
 
 /** Removes Gust (below 64rem from its sheet or dialog, else from the sidebar); "Removed Gust." with Undo shows for 10 s. */
