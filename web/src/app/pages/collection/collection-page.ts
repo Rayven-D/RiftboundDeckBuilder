@@ -56,6 +56,13 @@ import {
 import { CollectionTile } from '../../shared/collection/collection-tile';
 import { PHONE as SHEET_PHONE, SHEET_HEIGHT, cardDialogConfig } from '../../shared/card-sheet/card-sheet';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
+import {
+  SET_CHECKLIST_TITLE_ID,
+  SetChecklistDialog,
+  SetChecklistDialogData,
+  SetChecklistResult,
+  setChecklistDialogConfig,
+} from '../../shared/set-checklist/set-checklist-dialog';
 import { FULL_SCREEN_DIALOG_PANEL, TALL_SHEET_PANEL } from '../../shared/app-dialog';
 import { DIALOG_MOTION } from '../../shared/motion';
 import { preparedFromList } from '../../shared/import/add-list';
@@ -2180,6 +2187,7 @@ export class CollectionPage {
       // is already open (from the press); the ×, Escape, the scrim and Back return focus to the button.
       if (action === 'paste') return this.openImport();
       if (action === 'search') return void this.openAddSearch();
+      if (action === 'checklist') return void this.openSetChecklist();
       if (action === 'scan') return this.openScan();
       afterNextRender(() => refocusAfterDialog(this.addAnchor(variant) ?? this.fab()?.element()), { injector: this.injector });
     });
@@ -2235,6 +2243,51 @@ export class CollectionPage {
       ...addCardsDialogConfig(phone),
       data,
       ariaLabelledBy: COLLECTION_ADD_TITLE_ID,
+      restoreFocus: false,
+    });
+    ref.afterClosed().subscribe(async (result) => {
+      if (this.destroyed) return;
+      if (result === 'committed') await this.load(false);
+      if (this.destroyed) return;
+      refocus();
+    });
+  }
+
+  /**
+   * COLL-134 (h) / SPEC-014 SEARCH-074 (H-1101): the Set checklist, with the add search's gates, commit (SPEC-003 IMP-086)
+   * and focus return. A write that ends after it is closed lands by `importer.written`; a failed one is told here.
+   */
+  private async openSetChecklist(): Promise<void> {
+    if (this.guest() || this.destroyed) return;
+    if (this.testData()) return this.blockedImport(() => void this.openSetChecklist());
+    const c = await this.cardData.loadSnapshotCatalog();
+    if (this.destroyed) return;
+    const refocus = (): void =>
+      void afterNextRender(
+        () => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element(), emptyButton: this.emptyAdd()?.nativeElement })),
+        { injector: this.injector },
+      );
+    if (c.status === 'error') {
+      this.snackBar.open(COMMIT_TEXT.catalogError, 'OK', noticeOptions('error'));
+      return refocus();
+    }
+    const catalog = c.catalog;
+    const phone = this.breakpoints.isMatched(SHEET_PHONE);
+    const data: SetChecklistDialogData = {
+      catalog,
+      phone,
+      ownedCopies: (printingId) => {
+        const p = catalog.printings[printingId];
+        const card = p ? this.loaded()?.ownership.collection.cards[p.cardKey] : undefined;
+        return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
+      },
+      commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
+      failedAfterClose: (message) => void this.snackBar.open(message, 'OK', noticeOptions('error')),
+    };
+    const ref = this.dialog.open<SetChecklistDialog, SetChecklistDialogData, SetChecklistResult>(SetChecklistDialog, {
+      ...setChecklistDialogConfig(phone),
+      data,
+      ariaLabelledBy: SET_CHECKLIST_TITLE_ID,
       restoreFocus: false,
     });
     ref.afterClosed().subscribe(async (result) => {

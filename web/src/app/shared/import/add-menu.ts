@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterNextRender, inject } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { FLOATING_DIALOG_PANEL } from '../app-dialog';
@@ -21,7 +21,7 @@ import { cameraAvailable } from '../scan/scan-camera';
  * state's button as itself (COLL-132 (b)); the page's own button steps out of sight while the menu is open.
  */
 
-export type AddAction = 'paste' | 'import' | 'search' | 'scan';
+export type AddAction = 'paste' | 'import' | 'search' | 'checklist' | 'scan';
 
 export interface AddMenuItem {
   readonly action: AddAction;
@@ -32,19 +32,20 @@ export interface AddMenuItem {
 }
 
 /**
- * COLL-131 (a) (My Collection 0.41): top to bottom; Scan cards (SPEC-020 SCAN-001, H-1229) is last, nearest the button,
- * and present only where the browser can open a camera (SCAN-002, `addMenuItems`).
+ * COLL-131 (a) (My Collection 0.41): top to bottom; Set checklist (SPEC-014 SEARCH-074, H-1101) is fourth; Scan cards
+ * (SPEC-020 SCAN-001, H-1229) is last, nearest the button, and present only where the browser can open a camera (SCAN-002, `addMenuItems`).
  */
 export const ADD_MENU_ITEMS: readonly AddMenuItem[] = [
   { action: 'paste', label: 'Paste', icon: 'content_paste' },
   { action: 'import', label: 'Import', icon: 'upload' },
   { action: 'search', label: 'Search for a card', icon: 'search' },
+  { action: 'checklist', label: 'Set checklist', icon: 'checklist' },
   { action: 'scan', label: 'Scan cards', icon: 'photo_camera' },
 ];
 
 /**
  * SPEC-020 SCAN-002: the menu's actions for this browser, checked each time the menu opens. Without a secure context
- * and `navigator.mediaDevices.getUserMedia` Scan cards is absent (not disabled): the three-action menu of before.
+ * and `navigator.mediaDevices.getUserMedia` Scan cards is absent (not disabled): the four other actions.
  * Nothing here touches the camera (SCAN-005).
  */
 export function addMenuItems(camera: boolean = cameraAvailable()): readonly AddMenuItem[] {
@@ -68,7 +69,7 @@ export interface AddMenuData {
 
 /**
  * COLL-133 (b): where a key moves focus among the stops (the `pills` pills, then the button), wrapping at the ends;
- * Home and End go to the first and the last pill. Null for any other key. `pills` is 4 with Scan cards, else 3.
+ * Home and End go to the first and the last pill. Null for any other key. `pills` is 5 with Scan cards, else 4.
  */
 export function menuKeyTarget(index: number, key: string, shift = false, pills: number = ADD_MENU_ITEMS.length): number | null {
   const stops = pills + 1;
@@ -97,6 +98,19 @@ export function overlayBox(container: HTMLElement): DOMRect {
   if (box.width > 0 && box.height > 0) return box;
   const doc = container.ownerDocument;
   return new DOMRect(0, 0, doc.documentElement.clientWidth, doc.defaultView?.innerHeight ?? doc.documentElement.clientHeight);
+}
+
+/** The gap between the pills and the button (`--space-3`), and the least room above the pills. */
+const PILLS_GAP = 12;
+const PILLS_TOP = 8;
+
+/**
+ * COLL-131: on a short screen the pills scroll, so none is off screen. The most height the pills may take between the
+ * top of the overlay and the button (`bottom` px up, `button` px tall), or null when they fit.
+ */
+export function pillsMaxHeight(natural: number, overlay: number, bottom: number, button: number): number | null {
+  const room = Math.max(0, Math.floor(overlay - bottom - button - PILLS_GAP - PILLS_TOP));
+  return natural > room ? room : null;
 }
 
 /** The pane's offsets from the overlay's right and bottom edges, so the menu's bottom right is the anchor's. */
@@ -131,7 +145,7 @@ export function addMenuConfig(data: AddMenuData, keyboard: boolean, container: D
   host: { '(window:resize)': 'place()' },
   template: `
     <div class="stack" [class.stack--inline]="data.variant === 'inline'">
-      <ul class="pills" role="menu" id="add-menu" aria-labelledby="add-menu-button">
+      <ul class="pills" [class.pills--scroll]="pillsMax() !== null" [style.max-height.px]="pillsMax()" role="menu" id="add-menu" aria-labelledby="add-menu-button">
         @for (item of items; track item.action; let i = $index) {
           <li role="none" [style.--i]="items.length - 1 - i">
             <button
@@ -189,6 +203,17 @@ export function addMenuConfig(data: AddMenuData, keyboard: boolean, container: D
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    /* A short screen (COLL-131). The padding keeps a focused pill's outline inside; the margin takes it back. */
+    .pills--scroll {
+      box-sizing: content-box;
+      margin: -6px;
+      padding: 6px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .pills--scroll li {
+      flex: none;
     }
     .pills li {
       animation: pill-in var(--dur-fast) var(--ease-out) backwards;
@@ -281,6 +306,9 @@ export class AddMenu {
   protected readonly ref = inject<MatDialogRef<AddMenu, AddAction>>(MatDialogRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly container = inject(OverlayContainer);
+  private readonly injector = inject(Injector);
+  /** COLL-131: the pills' height on a screen too short for them; null when they fit. */
+  protected readonly pillsMax = signal<number | null>(null);
   /** SCAN-002: checked as the menu opens. */
   protected readonly items = addMenuItems();
   protected readonly label = ADD_MENU_LABEL;
@@ -312,6 +340,30 @@ export class AddMenu {
   /** Keeps the menu on its button when the window changes size (COLL-131 (d)). */
   protected place(): void {
     if (!this.data.anchor.isConnected) return;
-    this.ref.updatePosition(anchorOffsets(this.data.anchor.getBoundingClientRect(), overlayBox(this.container.getContainerElement())));
+    const box = overlayBox(this.container.getContainerElement());
+    const at = anchorOffsets(this.data.anchor.getBoundingClientRect(), box);
+    this.ref.updatePosition(at);
+    this.fitPills(box.height, parseFloat(at.bottom));
+  }
+
+  /** The pills' own height comes from the first and last of them (the same while they scroll). */
+  private fitPills(overlay: number, bottom: number): void {
+    const list = this.host.querySelector<HTMLElement>('.pills');
+    const first = list?.firstElementChild as HTMLElement | null | undefined;
+    const last = list?.lastElementChild as HTMLElement | null | undefined;
+    if (!list || !first || !last) return;
+    const twin = this.host.querySelector<HTMLElement>('.twin')?.offsetHeight ?? 0;
+    const max = pillsMaxHeight(last.offsetTop + last.offsetHeight - first.offsetTop, overlay, bottom, twin);
+    const starts = max !== null && this.pillsMax() === null;
+    this.pillsMax.set(max);
+    // The pills nearest the button show first; with focus on a pill (opened by keyboard) that one stays in view.
+    if (starts)
+      afterNextRender(
+        () => {
+          if (list.contains(document.activeElement)) document.activeElement?.scrollIntoView?.({ block: 'nearest' });
+          else list.scrollTop = list.scrollHeight;
+        },
+        { injector: this.injector },
+      );
   }
 }

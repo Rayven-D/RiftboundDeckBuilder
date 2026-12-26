@@ -34,6 +34,97 @@ function setup() {
   return { f, host: f.componentInstance, el, hit: el.querySelector<HTMLButtonElement>('.hit')!, minus: el.querySelector<HTMLButtonElement>('.minus')! };
 }
 
+@Component({
+  imports: [CardCountTile],
+  template: `
+    <app-card-count-tile
+      name="Ion Arc"
+      [number]="number()"
+      [nameShown]="nameShown()"
+      [own]="own()"
+      [said]="said()"
+      [count]="count()"
+      [minusFromOne]="true"
+      [help]="help()"
+      helpId="limit"
+      [ringed]="ringed()"
+      variant="alt-art"
+      addLabel="Add 1 Ion Arc"
+      removeLabel="Remove 1 Ion Arc"
+      [removeDisabled]="locked()"
+      (remove)="locked() || count.set(count() - 1)"
+    />
+  `,
+})
+class ChecklistHost {
+  readonly number = signal('012');
+  readonly nameShown = signal(false);
+  readonly own = signal(0);
+  readonly said = signal<string | null>(null);
+  readonly count = signal(0);
+  readonly help = signal<string | null>(null);
+  readonly ringed = signal(false);
+  readonly locked = signal(false);
+}
+
+describe('CardCountTile in the Set checklist (H-1101, SPEC-014 SEARCH-076, SEARCH-077, SEARCH-079)', () => {
+  function checklist() {
+    const f = TestBed.createComponent(ChecklistHost);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    document.body.append(el);
+    return { f, host: f.componentInstance, el };
+  }
+
+  it('SEARCH-076 (b), (c): the number, "Own 3" only from 1, no name unless asked for; the variant chip above the tag', () => {
+    const { f, host, el } = checklist();
+    expect(el.querySelector('.number')!.textContent).toBe('012');
+    expect(el.querySelector('.name')).toBeNull();
+    expect(el.querySelector('.ribbon')!.textContent).toBe('AA');
+    expect(el.querySelector('.ribbon')!.classList).toContain('ribbon--badge');
+    host.own.set(3);
+    host.said.set('2 on your list');
+    f.detectChanges();
+    expect(el.querySelector('.number')!.textContent).toBe('012, Own 3, 2 on your list');
+    expect(Array.from(el.querySelectorAll('.number .visually-hidden')).every((e) => e.classList.contains('sr-zero'))).toBe(true);
+    host.number.set('OGN 012');
+    host.nameShown.set(true);
+    f.detectChanges();
+    expect([el.querySelector('.no')!.textContent, el.querySelector('.name')!.textContent]).toEqual(['OGN 012', 'Ion Arc']);
+  });
+
+  it('SEARCH-076 (e) / SEARCH-079 (c) AC 33: − only from 1; when it leaves, its focus goes to the card; a − that does nothing keeps its focus', () => {
+    const { f, host, el } = checklist();
+    const minus = () => el.querySelector<HTMLButtonElement>('.minus');
+    expect(minus()).toBeNull();
+    host.count.set(1);
+    host.locked.set(true);
+    f.detectChanges();
+    minus()!.focus();
+    minus()!.click();
+    f.detectChanges();
+    expect(document.activeElement).toBe(minus());
+    host.locked.set(false);
+    f.detectChanges();
+    minus()!.click();
+    f.detectChanges();
+    expect(minus()).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('.hit'));
+  });
+
+  it('SEARCH-076 (f), SEARCH-077 (c): the limit text describes the card button; the ring is on the picture only while asked for', () => {
+    const { f, host, el } = checklist();
+    const hit = el.querySelector('.hit')!;
+    expect([hit.getAttribute('aria-describedby'), el.querySelector('.help'), el.querySelector('.face--ringed')]).toEqual([null, null, null]);
+    host.help.set('Full');
+    host.ringed.set(true);
+    f.detectChanges();
+    expect(hit.getAttribute('aria-describedby')).toBe('limit');
+    expect(el.querySelector('#limit')!.textContent).toBe('Full');
+    expect(el.querySelector('.face--ringed')).not.toBeNull();
+  });
+});
+
 describe('CardCountTile (H-1104)', () => {
   it('OWN-175 (c), (d), (e) / OWN-177 (c) AC 105: the name with its copies, the count tag and one muted line', () => {
     const { el, host, f } = setup();
