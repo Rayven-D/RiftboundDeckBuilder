@@ -2092,7 +2092,8 @@ describe('I own this deck (H-1104)', () => {
   });
 
   it('OWN-174 (c) AC 101: no button while the collection, the folders or the card data can not be read', async () => {
-    for (const s of [{ raw: { [STORAGE_KEYS.collection]: '{not json' } }, { raw: { [STORAGE_KEYS.folders]: '{not json' } }, { catalogError: true }]) {
+    const cases: Setup[] = [{ raw: { [STORAGE_KEYS.collection]: '{not json' } }, { raw: { [STORAGE_KEYS.folders]: '{not json' } }, { catalogError: true }];
+    for (const s of cases) {
       TestBed.resetTestingModule();
       const h = await open(s);
       expect(text(q(h, 'h1'))).toBe('Kennen Tempo');
