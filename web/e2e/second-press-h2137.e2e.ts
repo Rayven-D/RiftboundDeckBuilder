@@ -175,6 +175,20 @@ test('FRND-041 / H-2137 (390): Hide from friends in the deck menu pressed twice 
   await expect(notice(page)).toContainText('Hidden from friends.');
 });
 
+for (const size of [DESKTOP, PHONE])
+  test(`DECK-140 / H-2139 (${size.width}): New deck from this pressed twice in the list makes one deck; a press after the pause makes another`, async ({ page }) => {
+    await openSeeded(page, seed, size, `/decks/${VERSIONS.id}/history`);
+    const decks = await deckCount(page);
+    const at = await middleOf(page.locator('li.version').nth(1).locator('.fork'));
+    await pressBoth(page, at);
+    await expect(notice(page)).toContainText('Deck created.');
+    await pressPauseOver(page);
+    expect(await deckCount(page)).toBe(decks + 1);
+    expect(await under(page, at)).toBe('New deck from this'); // the same button lies there still
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => deckCount(page)).toBe(decks + 2);
+  });
+
 test('OWN-153 / H-2137 (390): the last button of six closing sheets pressed twice, 250 ms apart: the page under them stays and each did its work once', async ({ page }) => {
   test.setTimeout(180_000);
   /** Presses the button twice; the page is as it was, though a tab lies there now. */
