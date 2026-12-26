@@ -131,8 +131,6 @@ li:last-child .tag {
   }
 
   .at {
-    flex-grow: 3;
-
     .tag {
       padding: 0 17px 0 19px;
     }
@@ -146,8 +144,6 @@ li:last-child .tag {
 // Narrower still: marks only, and the tools row names the step.
 @container guide (max-width: 21.74rem) {
   .at {
-    flex-grow: 1;
-
     .tag {
       padding: 0 11px 0 15px;
     }
