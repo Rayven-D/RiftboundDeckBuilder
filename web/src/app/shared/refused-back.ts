@@ -55,7 +55,7 @@ export function watchRefusedBack(navigation: NavigationLike | undefined = global
       const by = (origin ?? 0) - (navigation.currentEntry?.index ?? 0);
       const home = shown(moved.path);
       clear();
-      if (by !== 0 && !home) location.historyGo(by);
+      if (by !== 0 && !home && by > 9999) location.historyGo(by);
     }, 0);
   };
 
