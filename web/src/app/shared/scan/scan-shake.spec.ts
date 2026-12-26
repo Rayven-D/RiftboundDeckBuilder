@@ -46,7 +46,7 @@ const laid = (d: ScanDecider, pic: Picture, t: number) => {
   expect(d.picture(pic, t)).toBe('another');
   still(d, pic, t + 66);
 };
-const zero = (d: ScanDecider, t = ZERO) => {
+const zero = (d: ScanDecider, t: number = ZERO) => {
   d.endPauseIfDue(t);
   return says(d.takeFired());
 };
