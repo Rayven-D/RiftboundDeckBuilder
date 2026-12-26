@@ -56,6 +56,7 @@ export function watchRefusedBack(navigation: NavigationLike | undefined = global
       const home = shown(moved.path);
       clear();
       if (by !== 0 && !home) location.historyGo(by);
+      setTimeout(() => scrollTo(0, 0), 100);
     }, 0);
   };
 
