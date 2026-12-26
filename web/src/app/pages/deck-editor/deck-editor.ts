@@ -1087,7 +1087,6 @@ export class DeckEditor {
    */
   private async leave(target: unknown[]): Promise<void> {
     this.leaving = true;
-    if (this.held()) return; // a second press while the first one still goes back
     if (this.guideDeck() || this.stepsBefore() > 0) {
       this.held.set({ guided: this.guided(), step: this.step() });
       await this.settled(); // a step change may still be running
