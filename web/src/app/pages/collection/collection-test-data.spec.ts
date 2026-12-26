@@ -370,6 +370,25 @@ describe('Collection page: SPEC-013 test data (H-205)', () => {
     expect(await stores.decks.list()).toEqual([]);
   });
 
+  it('SPEC-007 COLL-134 (h) / AC 116 (H-1101) Set checklist with test data asks to remove it first; Cancel opens nothing; Remove test data goes on to the checklist, which says that this test has no card data', async () => {
+    const h = await setup({ preload: 'small' });
+    const choose = async () => {
+      page(h).querySelector<HTMLButtonElement>('app-page-fab button')!.click();
+      await settle(h);
+      document.querySelector<HTMLElement>('app-add-menu [data-action="checklist"]')!.click();
+      await until(h, () => clean(topDialog()?.textContent).includes(TEST_TEXT.addBlocked));
+    };
+    await choose();
+    findButton(topDialog(), 'Cancel')!.click();
+    await until(h, () => dialogs().length === 0);
+    expect((await stores.collection.load())?.catalogVersion).toBe('test-data-150');
+    await choose();
+    findButton(topDialog(), TEST_TEXT.removeButton)!.click();
+    await until(h, () => snack()?.includes("Card data couldn't load"));
+    expect(document.querySelector('app-set-checklist-dialog')).toBeNull();
+    expect((await stores.collection.load())?.catalogVersion).toBe('');
+  });
+
   it('TEST-040 / TEST-080 / AC 32 / AC 13 flag off (production): no Load test data on an empty collection', async () => {
     const h = await setup({ flag: false });
     expect(buttonsIn(page(h).querySelector('app-empty-state'))).toEqual(['Add to your collection']);

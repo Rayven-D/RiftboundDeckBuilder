@@ -31,6 +31,7 @@ import { pageTitle } from '../../core/page-title';
 import {
   computeDeckOwnership,
   computeDeckPool,
+  deckLocksFrom,
   summarizeDeck,
   type CollectionCatalogView,
   type CollectionOwnership,
@@ -47,7 +48,10 @@ import { CollectionImport } from '../../core/import/collection-import';
 import { DECK_SAVE_TEXT, DeckImport, NEW_DECK_ID } from '../../core/import/deck-import';
 import { AppStores } from '../../core/storage/app-stores';
 import { GuestTestData } from '../../core/test-data/guest-test-data';
+import { removeTestData } from '../../core/test-data/test-data-ops';
 import { GuestBanner } from '../collection/guest-banner';
+import { confirmTestData } from '../collection/test-data-dialogs';
+import { TEST_TEXT } from '../../shared/collection/test-data';
 import { KEY_PREFIX } from '../../core/storage/kv-backend';
 import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
 import { refocusAfterDialog } from '../../core/sync/sync.service';
@@ -71,6 +75,9 @@ const DECK_CARDS: ListItems = { selector: '[data-card]', key: (el) => el.getAttr
 import type { NameLockContext } from '../../shared/deck-detail/name-lock-action';
 import { confirmDelete, openRenameDialog, openRuleCheck } from '../../shared/deck-detail/deck-dialogs';
 import { CopyMode, DeckMissing } from '../../shared/deck-detail/deck-missing';
+import { openOwnDeckDialog } from '../../shared/deck-detail/own-deck-dialog';
+import { NOTHING_ABOUT, OWN_DECK_TEXT, type OwnDeckOffer, ownDeckAbout, ownDeckOffer } from '../../shared/deck-detail/own-deck-view';
+import type { OwnDeckOutcome } from '../../shared/import/own-deck';
 import { DeckSkeleton } from '../../shared/deck-detail/deck-skeleton';
 import {
   DETAIL_TEXT,
@@ -165,6 +172,8 @@ interface Loaded {
   /** WISH-055 (H-729): why "Add to wishlist" can't work now (the button is `aria-disabled`), or null. */
   wishlistBlocked: string | null;
   tags: StoredTags | null;
+  /** OWN-174 (H-1104): "I own this deck" as the page's data offers it, or null (nothing to add, or it can't run). */
+  ownOffer: OwnDeckOffer | null;
 }
 
 const PHONE = '(max-width: 39.99rem)';
@@ -339,6 +348,10 @@ export class DeckDetail {
     if (!d || d.readOnly || d.foldersUnreadable || this.locked()) return 0;
     return fillableCopies(d.pool?.places, d.deck.id);
   });
+  /** OWN-174 (c) (H-1104): the button is absent for a guest and whenever IMP-085 doesn't offer the action. */
+  protected readonly ownable = computed(() => !this.guest() && !!this.loaded()?.ownOffer);
+  /** A second press while the test data question or the removal runs does nothing. */
+  private ownBusy = false;
   protected readonly nameExpanded = signal(false);
   /** H-668: the clamped name overflows its two lines (measured on render and resize). */
   protected readonly nameOverflows = signal(false);
@@ -461,6 +474,17 @@ export class DeckDetail {
     else setTimeout(run, 0);
   }
 
+  /** Reads the page again now and resolves on the newest read, also when another one overtook this. */
+  private async reloadNow(): Promise<void> {
+    const id = this.deckId();
+    let seq: number;
+    do {
+      const read = this.load(id, false);
+      seq = this.loadSeq;
+      await read;
+    } while (seq !== this.loadSeq && !this.destroyed && this.deckId() === id);
+  }
+
   /** OWN-072: a new local date while the page is open → ban status and legality on the next focus or visibility. */
   protected checkToday(): void {
     if (this.doc.visibilityState === 'hidden') return;
@@ -581,6 +605,7 @@ export class DeckDetail {
 
     const all = decks.some((d) => d.id === deck.id) ? decks.map((d) => (d.id === deck.id ? deck : d)) : [...decks, deck];
     let ownership: CollectionOwnership;
+    let ownOffer: OwnDeckOffer | null = null;
     if (collectionUnreadable || !catalog) {
       ownership = { status: 'unavailable', locks };
     } else {
@@ -591,6 +616,11 @@ export class DeckDetail {
         catalog,
       };
       ownership = { status: 'ok', input, shared: computeDeckPool({ decks: all, locks, folders, ownership: input, readOnlyDeckIds: readOnly ? new Set([deck.id]) : undefined }) };
+      const places = ownership.shared.places;
+      if (places && folders && locks) {
+        const held = { schemaVersion: 3 as const, updatedAt: '', locks: deckLocksFrom(locks, all) };
+        ownOffer = readOnly ? null : ownDeckOffer({ collection: input.collection, tags: input.tags, folders, decks: all, locks: held, catalog }, places, deck.id);
+      }
     }
     const view = computeDeckOwnership(deck, ownership, catalog, banData, this.today);
     const pool = ownership.status === 'ok' ? ownership.shared : null;
@@ -613,6 +643,7 @@ export class DeckDetail {
       folders,
       foldersUnreadable,
       tags,
+      ownOffer,
       wishlistBlocked: wishlistUnreadable
         ? WISH_TEXT.addMissingUnreadable
         : foldersUnreadable
@@ -662,6 +693,89 @@ export class DeckDetail {
     const d = this.loaded();
     if (!d || d.readOnly || this.locked()) return;
     void this.fillNotices.moveHere(d.deck.id, d.deck.name, card.cardKey, card.name, from);
+  }
+
+  // ---------------------------------------------------------------- "I own this deck" (H-1104: OWN-174 to OWN-177)
+
+  /** The button's press. Over test data it asks to remove that first, then computes the list again (IMP-085 (i)). */
+  protected async ownDeck(): Promise<void> {
+    if (!this.ownable() || this.ownBusy) return;
+    if (this.loaded()?.ownOffer?.testData) {
+      this.ownBusy = true;
+      try {
+        if (!(await this.removeTestDataFirst())) return;
+      } finally {
+        this.ownBusy = false;
+      }
+    }
+    const d = this.loaded();
+    if (this.destroyed || !d) return;
+    // Nothing left to add once the test data is gone: the page shows it.
+    if (!this.ownable() || !d.ownOffer || d.ownOffer.testData) return this.focusMissing(false);
+    const deckId = d.deck.id;
+    const ref = openOwnDeckDialog(this.dialog, {
+      list: d.ownOffer.list,
+      about: () => {
+        const now = this.loaded();
+        const places = now?.pool?.places;
+        return now && places ? ownDeckAbout(now.view, places) : NOTHING_ABOUT;
+      },
+      commit: (list) =>
+        this.collectionImport.commitOwnDeck(deckId, list).catch((): OwnDeckOutcome => ({ status: 'error', message: DETAIL_TEXT.saveFailed })),
+      reload: () => this.reloadNow().catch(() => undefined),
+      endedAfterClose: (out) => void this.ownDeckEnded(out),
+    });
+    ref.afterClosed().subscribe(async (result) => {
+      if (result) await this.reloadNow(); // added or refused: the state the focus goes to
+      if (!this.destroyed) this.focusMissing(result !== 'added');
+    });
+  }
+
+  /** OWN-176 (b): the review was closed while its write ran. A write that went through shows its own notice. */
+  private async ownDeckEnded(out: OwnDeckOutcome): Promise<void> {
+    if (out.status !== 'written') {
+      const message = out.status === 'error' ? out.message : OWN_DECK_TEXT.changed;
+      this.snackBar.open(message, 'OK', noticeOptions('error'));
+      return;
+    }
+    if (this.destroyed) return;
+    await this.reloadNow();
+    // The button that got the focus back is gone now.
+    const active = this.doc.activeElement;
+    if (!this.destroyed && (!active || active === this.doc.body || active.matches('[data-test="own-deck"]'))) this.focusMissing(true);
+  }
+
+  /** OWN-176 (a), (e): focus on the button (`button`, while it is there), else on the Missing heading. */
+  private focusMissing(button: boolean): void {
+    afterNextRender(
+      () => {
+        const own = button ? this.doc.querySelector<HTMLElement>('app-deck-missing [data-test="own-deck"]') : null;
+        const target = own ?? this.doc.querySelector<HTMLElement>('app-deck-missing .missing-title');
+        if (target) target.focus();
+        else refocusAfterDialog(undefined, this.doc);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** IMP-085 (i) / TEST-050: "Remove test data first."; true once it is removed and the page is read again. */
+  private async removeTestDataFirst(): Promise<boolean> {
+    const ok = await confirmTestData(this.dialog, { text: TEST_TEXT.addBlocked, confirm: TEST_TEXT.removeButton });
+    if (this.destroyed) return false;
+    if (!ok) {
+      this.focusMissing(true);
+      return false;
+    }
+    try {
+      await removeTestData(this.stores, () => Date.now());
+    } catch {
+      this.snackBar.open(OWN_DECK_TEXT.removeFailed, 'OK', noticeOptions('error'));
+      this.focusMissing(true);
+      return false;
+    }
+    await this.reloadNow();
+    this.snackBar.open(TEST_TEXT.removed, 'OK', noticeOptions('success'));
+    return !this.destroyed;
   }
 
   // ---------------------------------------------------------------- card dialog (OWN-113)

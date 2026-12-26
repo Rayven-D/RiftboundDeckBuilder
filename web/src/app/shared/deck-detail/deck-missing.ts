@@ -7,6 +7,7 @@ import { Icon } from '../icon';
 import { MetaChip } from '../meta-chip';
 import { playHeight } from '../motion';
 import { DETAIL_TEXT, excludedLine, missingCopies, missingGroups } from './detail-view';
+import { OWN_DECK_TITLE } from './own-deck-title';
 
 /** OWN-052 / OWN-053: the two copy actions. */
 export type CopyMode = 'sections' | 'merged';
@@ -32,13 +33,13 @@ let nextId = 0;
       @if (v.summary.copiesRequired > 0) {
         @if (v.missing.length === 0) {
           <!-- H-466: nothing missing → a plain "Missing" heading, no "· 0 copies". -->
-          <h2 class="missing-title">Missing</h2>
+          <h2 class="missing-title" tabindex="-1">Missing</h2>
           <p class="all"><app-icon name="check_circle" />{{ text.allAvailable }}</p>
         } @else {
           @if (disclosure()) {
             <!-- OWN-161 (H-800): one row with Show / Hide; the block behind it stays hidden (not just clipped). -->
             <div class="missing-row">
-              <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
+              <h2 class="missing-title chip-row" tabindex="-1">Missing<app-meta-chip [text]="totalText()" /></h2>
               <button
                 type="button"
                 class="toggle"
@@ -52,6 +53,7 @@ let nextId = 0;
               </button>
             </div>
             <div class="block" [id]="listId" [hidden]="!open()">
+              <ng-container [ngTemplateOutlet]="own" />
               <ng-container [ngTemplateOutlet]="excludedNote" />
               <ng-container [ngTemplateOutlet]="list" />
               @if (showCopy()) {
@@ -62,11 +64,13 @@ let nextId = 0;
             @if (showCopy() && copyPlacement() === 'heading') {
               <!-- H-669 (RJ 2026-11-26): on desktop the split button sits on the Missing heading row, right-aligned. -->
               <div class="missing-head">
-                <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
+                <h2 class="missing-title chip-row" tabindex="-1">Missing<app-meta-chip [text]="totalText()" /></h2>
+                <ng-container [ngTemplateOutlet]="own" />
                 <ng-container [ngTemplateOutlet]="actions" />
               </div>
             } @else {
-              <h2 class="missing-title chip-row">Missing<app-meta-chip [text]="totalText()" /></h2>
+              <h2 class="missing-title chip-row" tabindex="-1">Missing<app-meta-chip [text]="totalText()" /></h2>
+              <ng-container [ngTemplateOutlet]="own" />
             }
             <ng-container [ngTemplateOutlet]="excludedNote" />
             <ng-container [ngTemplateOutlet]="list" />
@@ -77,6 +81,14 @@ let nextId = 0;
         }
       }
     }
+    <!-- OWN-174 (H-1104): the first control of the area; absent, not disabled, when the action isn't offered. -->
+    <ng-template #own>
+      @if (ownable()) {
+        <button matButton="filled" type="button" class="own" data-test="own-deck" (click)="ownRequested.emit()">
+          <app-icon matButtonIcon name="check_circle" />{{ ownText }}
+        </button>
+      }
+    </ng-template>
     <!-- OWN-050: "n copies excluded from decks" (the copies and cards lines are in the header only, H-1422 E5). -->
     <ng-template #excludedNote>
       @if (showCounts() && excluded(); as x) {
@@ -97,7 +109,7 @@ let nextId = 0;
       @if (fillable() > 0) {
         <!-- OWN-143 / COPY-080 (H-722): free copies of missing cards can go in. -->
         <button matButton="tonal" type="button" class="fill" data-test="fill-free" (click)="fillRequested.emit()">
-          <app-icon name="library_add" />{{ text.fillFree }}
+          <app-icon matButtonIcon name="library_add" />{{ text.fillFree }}
         </button>
       }
     </ng-template>
@@ -106,7 +118,7 @@ let nextId = 0;
       <div class="actions" [class.actions--head]="copyPlacement() === 'heading'">
         <div class="copy">
           <button matButton="outlined" type="button" class="copy-main" (click)="copyRequested.emit('sections')">
-            <app-icon name="content_copy" />Copy missing list
+            <app-icon matButtonIcon name="content_copy" />Copy missing list
           </button>
           <button matIconButton type="button" class="copy-more" aria-label="More copy options" [matMenuTriggerFor]="copyMenu">
             <app-icon name="expand_more" />
@@ -127,7 +139,7 @@ let nextId = 0;
             [aria-disabled]="wishlistBlocked()"
             (click)="wishlistRequested.emit()"
           >
-            <app-icon name="bookmark_add" />Add to wishlist
+            <app-icon matButtonIcon name="bookmark_add" />Add to wishlist
           </button>
         }
       </div>
@@ -154,6 +166,20 @@ let nextId = 0;
     .fill {
       margin: var(--space-3) 0 var(--space-2);
       min-height: 44px;
+    }
+    /* OWN-174 (b): full width on phones and in the desktop panel, its content's width between. */
+    .own {
+      --mat-button-filled-container-height: 44px;
+      margin: 0 0 var(--space-3);
+    }
+    .missing-head .own {
+      flex: 1 0 100%;
+      margin: 0;
+    }
+    @media (max-width: 40rem) {
+      .own {
+        width: 100%;
+      }
     }
     .missing-title {
       margin: 0 0 var(--space-2);
@@ -282,10 +308,6 @@ let nextId = 0;
     .wishlist-add {
       --mat-button-outlined-container-height: 44px;
     }
-    .wishlist-add app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
-    }
     .wishlist-add[aria-disabled='true'] {
       opacity: 0.55;
       cursor: not-allowed;
@@ -318,10 +340,6 @@ let nextId = 0;
       border-bottom-right-radius: 0;
       --mat-button-outlined-container-shape: var(--radius-md) 0 0 var(--radius-md);
     }
-    .copy-main app-icon {
-      margin-inline-end: var(--space-2);
-      font-size: 18px;
-    }
     .copy-more {
       width: 44px;
       height: 44px;
@@ -353,8 +371,12 @@ export class DeckMissing {
   /** WISH-055: the button is `aria-disabled`; its press still reaches the page, which shows the reason. */
   readonly wishlistBlocked = input(false);
   readonly wishlistRequested = output<void>();
+  /** OWN-174 (H-1104): offer "I own this deck" (own Deck detail only). */
+  readonly ownable = input(false);
+  readonly ownRequested = output<void>();
 
   protected readonly text = DETAIL_TEXT;
+  protected readonly ownText = OWN_DECK_TITLE;
   protected readonly listId = `missing-list-${++nextId}`;
   protected readonly excluded = computed(() => excludedLine(this.view()));
   protected readonly totalText = computed(() => {
