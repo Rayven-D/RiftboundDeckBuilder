@@ -4,7 +4,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { displayName } from '../../core/cards/display-names';
 import { ZONE_LABEL } from '../deck-detail/detail-view';
 import { KEYWORD_FILLS } from '../card-text/keyword-colors';
-import { Icon } from '../icon';
 import { PriceAttribution } from '../prices/card-price';
 import { type CardFilters, type CardSearchInput, type SearchItem, buildGroups, cardCountLine, catalogItems, hasFilters, matchItems } from '../search/card-search';
 import { stuckUnderHeader } from '../search/sticky-bar';
@@ -28,6 +27,7 @@ import {
 import { GuideActions, shownName } from './guide-actions';
 import type { GuideCardView, GuideFact } from './guide-card';
 import { GUIDE_STATUS_ID, GuideCards, type GuideCardsContext, type GuideHeading, type GuideStatus } from './guide-cards';
+import { GuideChain, type GuideChainStep } from './guide-chain';
 import { GuideDeckList, openGuideDeck } from './guide-deck-list';
 import type { GuideHost } from './guide-host';
 import { GuideReview } from './guide-review';
@@ -64,7 +64,7 @@ const nameOf = (step: GuideStep) => (step === 'review' ? STEP_NAME.review : ZONE
  */
 @Component({
   selector: 'app-guide',
-  imports: [GuideCards, GuideDeckList, GuideReview, Icon, PageFab, PriceAttribution],
+  imports: [GuideCards, GuideChain, GuideDeckList, GuideReview, PageFab, PriceAttribution],
   templateUrl: './guide-view.html',
   styleUrl: './guide-view.scss',
   host: { '[style.--tag-green]': 'tagGreen', '(focusin)': 'typing.set(isSearch($event.target))', '(focusout)': 'typing.set(false)' },
@@ -98,7 +98,7 @@ export class GuideView implements OnInit {
 
   // ---------------------------------------------------------------- the chain and the tools row (DECK-154)
 
-  protected readonly steps = computed(() => {
+  protected readonly steps = computed((): GuideChainStep<GuideStep>[] => {
     const h = this.host();
     const g = h.rules();
     const d = h.draft();

@@ -7,6 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { TEST_FOLDER_IDS } from '../src/app/shared/collection/test-ids';
 import type { StoredFolders } from '../src/app/shared/storage/records';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 const WIDTHS = [390, 360, 320] as const;
@@ -100,6 +101,7 @@ async function toBottom(page: Page): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await seedStorage(page, seed);
 });
 
@@ -245,7 +247,7 @@ for (const width of WIDTHS) {
     }
   });
 
-  test(`OWN-002 / SPEC-005 AC 106 (H-1943) ${width}: a deck tile's words are beside the art at 100 % and under it at 200 %, each word whole, on Decks and on every tile Home shows`, async ({ page }) => {
+  test(`OWN-002 / SPEC-005 AC 106 (H-1943) ${width}: a deck tile's words are beside the art at 100 % and under it at 200 %, each word whole, on Decks`, async ({ page }) => {
     const tiles = () =>
       page.locator('app-deck-tile').evaluateAll((ts) =>
         ts.map((t) => {
@@ -253,9 +255,9 @@ for (const width of WIDTHS) {
           return { beside: body.left >= art.right && body.top < art.bottom, under: body.top >= art.bottom && body.left <= art.left + 1 };
         }),
       );
-    for (const path of ['/decks', '/']) {
+    for (const path of ['/decks']) {
       await open(page, path, width);
-      if (path === '/decks') await expect(page.locator('app-deck-tile').first()).toBeVisible();
+      await expect(page.locator('app-deck-tile').first()).toBeVisible();
       for (const t of await tiles()) expect.soft(t.beside, `${path}: beside at normal text`).toBe(true);
       await largeText(page);
       const all = page.locator('app-deck-tile');

@@ -1,12 +1,5 @@
 <!-- SPEC-018 FRND-075, FRND-076 (H-1883). Layout: Brief H-1883 §1.2. -->
-<div class="pictures" aria-hidden="true">
-  @for (p of pictures(); track p.printingId) {
-    <app-card-thumb [name]="p.name" [imageUrl]="p.imageUrl" [turned]="p.turned" />
-  } @empty {
-    <span class="letter">{{ initial() }}</span>
-  }
-</div>
-<div class="body">
+<app-friend-tile-face [pictures]="pictures()" [initial]="initial()" [counts]="counts()" [countsId]="countsId">
   <a
     class="name"
     [routerLink]="['/friends', friend().uid, 'collection']"
@@ -14,11 +7,6 @@
     [attr.aria-describedby]="counts().length ? countsId : null"
     ><span class="name-text">{{ friend().username }}</span></a
   >
-  <p class="counts fact-row" [id]="countsId">
-    @for (c of counts(); track $index; let last = $last) {
-      <span>{{ c }}@if (!last) {<span class="visually-hidden sr-zero">, </span>}</span>
-    }
-  </p>
   @if (waiting(); as w) {
     <!-- FRND-005 (f) (H-1125): an outlined chip; on phones muted text. -->
     <a
@@ -54,7 +42,7 @@
       <button mat-menu-item type="button" [disabled]="!online()" (click)="remove.emit()">{{ text.removeFriend }}</button>
     </mat-menu>
   </div>
-</div>
+</app-friend-tile-face>
 @if (error(); as e) {
   <p class="row-error" role="alert"><app-icon name="error" />{{ e }}</p>
 }

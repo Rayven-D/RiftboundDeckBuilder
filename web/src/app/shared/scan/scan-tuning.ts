@@ -176,6 +176,11 @@ export const SCAN_TUNING = {
    */
   picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, resetTiles: 2, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
   /**
+   * SCAN-150, SCAN-186 (0.12.0, H-1919, *default, proposed*): the phone shook when two pictures differ in at most `tiles` tiles once one is
+   * shifted by up to `x` px across and `y` px down. A tile itself tolerates about 1 px more. Simulated only, on drawn cards.
+   */
+  shake: { x: 2, y: 3, tiles: 0 },
+  /**
    * SCAN-156 (H-1600): with no picture of the card to compare with (the guide box just moved), a soft frame with less detail
    * (`detailOf`) than this shows no card. Measured on 50 card images: out of focus by up to 48 px at least 0.46, 64 px 0.37;
    * a plain table 0.01, wood at most 0.32.

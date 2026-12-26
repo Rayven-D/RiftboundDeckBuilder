@@ -350,10 +350,12 @@ for (const size of [{ label: '320', width: 320, height: 640 }, { label: '768', w
           cut: [...document.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth && n.scrollWidth > n.clientWidth + 1).length,
           edges: [Math.abs(Math.round(tags[0].left - col.left)), Math.abs(Math.round(col.right - tags[5].right))],
           narrowest: Math.min(...tags.map((t) => t.width)),
+          shares: [...new Set([...document.querySelectorAll('.chain li')].map((li) => getComputedStyle(li).flexGrow))],
         };
       });
       expect(chain.names.length, id).toBe(chain.rem >= 44 ? 6 : chain.rem >= 21.75 ? 1 : 0);
       expect([chain.cut, chain.edges]).toEqual([0, [0, 0]]);
+      expect(chain.shares, 'the room left over is shared evenly by all six tags').toEqual(['1']);
       if (chain.names.length === 0) expect(chain.narrowest).toBeGreaterThanOrEqual(44);
       if (chain.names.length === 1) expect(chain.narrowest).toBeGreaterThanOrEqual(53.9);
       await shot(page, `guide-${id}-${size.label}-start`);

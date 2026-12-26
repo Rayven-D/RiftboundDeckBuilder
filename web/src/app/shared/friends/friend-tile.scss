@@ -1,171 +1,37 @@
 // SPEC-018 FRND-075 (H-1883), Brief H-1883 §1.2: existing tokens only.
+// The pictures, the counts and their column: friend-tile-face.scss. What Home's example tiles share too: _tile.scss.
 @use './tile' as tile;
 
 :host {
-  @include tile.frame;
-  @include tile.picture-slot;
+  @include tile.friend-tile-frame;
 
-  display: grid;
-  grid-template-columns: calc(var(--thumb-w) + 2 * var(--step)) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-4);
   // As the Decks grid (OWN-084): off-screen tiles are skipped and keep a reserved height.
   content-visibility: auto;
   contain-intrinsic-size: auto 6rem;
   overflow-clip-margin: 3px; // H-1898: the rows kept while raised, below the edge, outside the clip of the line above
-
-  @media (max-width: 40rem) {
-    column-gap: var(--space-3);
-  }
-}
-
-// The first card is on top at the left; each next one peeks out behind it. The slot keeps its width, so names line up.
-.pictures {
-  display: grid;
-  grid-template-columns: var(--step) var(--step) var(--thumb-w);
-  align-self: start;
-  isolation: isolate;
-}
-
-app-card-thumb {
-  grid-row: 1;
-  grid-column: 1;
-  z-index: 3;
-  animation: fade-in var(--dur-fast) var(--ease-out);
-
-  & + & {
-    grid-column: 2;
-    z-index: 2;
-  }
-
-  & + & + & {
-    grid-column: 3;
-    z-index: 1;
-  }
-}
-
-.letter {
-  display: grid;
-  grid-row: 1;
-  grid-column: 1;
-  place-items: center;
-  box-sizing: border-box;
-  width: var(--thumb-w);
-  aspect-ratio: var(--card-aspect-ratio);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-
-  @media (forced-colors: active) {
-    border-color: CanvasText;
-  }
-}
-
-.body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .name {
   @include tile.whole-tile-link;
-
-  color: var(--color-text);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  line-height: 1.3;
-  text-decoration: none;
+  @include tile.friend-name;
 }
 
 .name-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-// One line is kept while the counts load, so the tile keeps its height.
-.counts {
-  gap: 0 var(--space-2);
-  min-height: 1.5em;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.5;
-
-  > span {
-    white-space: nowrap;
-    animation: fade-in var(--dur-fast) var(--ease-out);
-  }
+  @include tile.friend-name-text;
 }
 
 .trade-chip {
   @include tile.above-link;
-
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-1);
-  min-height: 24px;
-  margin-top: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  text-decoration: none;
-
-  app-icon {
-    font-size: 14px;
-  }
-
-  &:hover {
-    background: var(--color-surface-raised);
-  }
-
-  // H-1888: also on a tablet's touch screen.
-  @media (pointer: coarse) {
-    min-height: 44px;
-  }
-
-  // Phones: the same words as muted text; a 44 px tall target (Friends finding 4, H-1423).
-  @media (max-width: 40rem) {
-    min-height: 44px;
-    margin-top: 0;
-    padding: 0;
-    border: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    font-weight: 400;
-
-    &:hover {
-      background: none;
-      text-decoration: underline;
-    }
-  }
+  @include tile.trade-chip;
 }
 
 .actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-2);
+  @include tile.friend-actions;
 }
 
 .trade {
   @include tile.above-link;
-  @include tile.tile-button;
-
-  app-icon {
-    font-size: 18px;
-  }
+  @include tile.trade-button;
 }
 
 .more {

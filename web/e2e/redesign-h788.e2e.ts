@@ -5,6 +5,7 @@
  * Set H788_SHOTS=<dir> to also save screenshots (prefix h788-).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 
 const SHOTS = process.env['H788_SHOTS'];
@@ -18,6 +19,7 @@ test.beforeAll(async () => {
 
 async function open(page: Page, path: string, size = DESKTOP, scheme: 'light' | 'dark' = 'dark'): Promise<void> {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: scheme });
   await seedStorage(page, seed);

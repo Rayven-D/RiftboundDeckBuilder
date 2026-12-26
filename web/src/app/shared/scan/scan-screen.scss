@@ -89,7 +89,6 @@
   align-items: center;
   gap: var(--space-2);
 }
-.strip-text,
 .row-text {
   display: flex;
   flex-direction: column;
@@ -308,33 +307,8 @@
   text-wrap: balance;
 }
 
-// SCAN-116 to SCAN-130 / Brief §13: the card strip. Only "Not right?" takes taps. One height in every state: the text column
-// (20 + 16 px) has room for the price chip under the code (SCAN-130).
-.strip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 420px;
-  height: var(--slot-h);
-  padding: var(--space-1) var(--space-3);
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: var(--radius-lg);
-  background: var(--scan-strip-bg);
-  pointer-events: none;
-
-  @media (forced-colors: active) {
-    border-color: CanvasText;
-  }
-  @media (max-width: 22.5rem) {
-    gap: var(--space-2);
-    padding-inline: var(--space-2);
-  }
-}
-
+// SCAN-116 to SCAN-130: the card strip itself is `app-scan-strip-card` (scan-strip-card.scss); here its entrance, and what only
+// the scan screen puts in it.
 // The same entrance under two names, in turn: a new card starts it again on the same element (SCAN-116 (a)).
 .strip--in {
   animation: strip-in var(--dur-med) var(--ease-enter) backwards;
@@ -355,55 +329,16 @@
   }
 }
 
-.strip-art,
 .row-art {
   flex: none;
 }
-.strip-art {
-  width: 48px; // 67 px tall: the badge at the top and the variant chip at the bottom leave its picture free (SCAN-129 (h))
-}
-.strip-art--wide {
-  width: 56px;
-}
-// SCAN-123 (d): the art's variant chip (AA, ON, ...) sits at the art's bottom edge, clear of the count badge at its top.
-// The 1.5rem takes back the badge height in the chip's own offset (card-art.ts), so large text does not lift it.
-.strip-art {
-  --count-badge-lift: calc(-2px - 1.5rem);
-}
-// SCAN-129 (f): only the landscape picture itself, not the bars above and below it, which are taller than the strip.
-.strip-art--wide {
-  --count-badge-lift: calc(17px - 1.5rem);
-  display: flex;
-  align-items: center;
-  height: 40px;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-}
-
-.strip-text {
-  flex: 1;
-}
 
 .title,
-.strip-name,
-.strip-code,
 .row-name,
 .row-code {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.strip-name {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.strip-code {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 16px;
 }
 
 .not-right {

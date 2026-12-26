@@ -6,8 +6,8 @@ import type { CollectionCatalogView } from '../../core/decks/types';
 import { FriendTileLoads } from '../../core/friends/friend-tile-loads';
 import { FriendViews } from '../../core/friends/friend-view.service';
 import { usernameInitial } from '../account/username';
-import { CardThumb } from '../deck/card-thumb';
 import { Icon } from '../icon';
+import { FriendTileFace } from './friend-tile-face';
 import { tileCounts, tilePictures } from './friend-tile-view';
 import { FRIENDS_TEXT, type FriendRow } from './friends';
 
@@ -30,7 +30,7 @@ let nextId = 0;
   // An attribute on the list's own <li>: the observed, skipped-when-off-screen box is the list item itself.
   // eslint-disable-next-line @angular-eslint/component-selector
   selector: 'li[app-friend-tile]',
-  imports: [CardThumb, Icon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
+  imports: [FriendTileFace, Icon, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, RouterLink],
   templateUrl: './friend-tile.html',
   styleUrl: './friend-tile.scss',
   host: { class: 'lift' },
