@@ -5,7 +5,7 @@ status: done
 ---
 # Validation Board Run 14 2026-12-25
 
-H-1956, H-1970, H-1931, H-1971, H-1846 part (2) · `loop/board-run-14-small-fixes` at ee733a6e · **FAIL: H-1956. PASS: the other four.** H-1845 and H-1846 parts (1), (3) were not validated. **Later: H-1956 PASS on 9a420084 ("Retry 2"); H-1845 FAIL (its own section).**
+H-1956, H-1970, H-1931, H-1971, H-1846 part (2) · `loop/board-run-14-small-fixes` at ee733a6e · **FAIL: H-1956. PASS: the other four.** H-1845 and H-1846 parts (1), (3) were not validated. **Later: H-1956 PASS on 9a420084 ("Retry 2"); H-1845 FAIL, then PASS on d7e33277 ("H-1845, Retry 2").**
 
 ## Verdict
 | Item | Verdict | Why |
@@ -84,3 +84,18 @@ At 3077ded5 (script unchanged since 93bb5a81) · **FAIL** (try 1)
 
 ## Renumbered in the merge with run 13 (2026-12-26)
 Run 13 took SPEC-014 0.11.1, AC 35 and Open question 23 first. For H-1956 these are now **0.11.2, AC 36 and Open question 24**; the text above keeps the old numbers. No wording changed.
+
+## H-1845, Retry 2
+At d7e33277 · **PASS**. The script, its types, its tests and the static server are unchanged since 93bb5a81 (`git diff`).
+
+All from the author's saved output of real runs on the laptop (3f475cd7), each with command line, exit code and what was left:
+
+| Run | Result | Left afterwards |
+|---|---|---|
+| `E2E_START_GB=9999` | "build not started: 4.05 GB memory free, 9999.00 GB needed", exit code 2 after 1 s | no port, temp folder or program |
+| `E2E_START_GB=3.9`, watch at 125 s | Both builds ran, then "test not started: 3.68 GB memory free, 3.90 GB needed", exit code 2. A real shortage, not the planned watch stop | the same: nothing |
+| `E2E_START_GB=3`, watch at 25 s | "stopped: free memory was under 9999.00 GB for 25 s", exit code 2, during the app build; node, esbuild and the build folder were there at 18 s | the same: nothing |
+
+- **Is a watch stop with the emulators running needed? Not for the Accept.** It asks that the script stops and says so with too little memory, and that nothing it started is left. Try 1 asked for one real stop by the watch, and that is shown. The full run shows the emulators gone after a normal end. A forced stop with the emulators up stays untested in a real run; the process list that finds a Java program whose parent has ended has a unit test. [[Browser Tests]] says so openly.
+- The new text in [[Browser Tests]] matches the three outputs, and the start memory is corrected to 4.5 GB.
+- Not run or checked again: tests, builds, H-1956 after the merge.
