@@ -226,10 +226,8 @@ export class DeckToolbar {
   /** OWN-105 (a) phone: the Filters dialog, a tall sheet (OWN-163); Show applies and focus returns to the Filters button. */
   protected openFilters(): void {
     const entries = this.entries();
-    const query = { ...this.query(), text: this.draft() };
-    if (this.debounce !== undefined) void this.apply({}); // H-2177 (b): the waiting text, before the sheet's history entry
     const data: DeckFiltersDialogData = {
-      query,
+      query: this.query(),
       formatName: this.formatName(),
       count: (q) => queryDecks(entries, q).length,
       ownCounts: (q) => ownershipCounts(entries, q),

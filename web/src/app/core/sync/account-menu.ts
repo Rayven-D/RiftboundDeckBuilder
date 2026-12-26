@@ -28,7 +28,6 @@ import { usernameInitial } from '../../shared/account/username';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
 import { MESSAGES } from '../../shared/sync/sync-engine';
-import { OnePress } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
 import { AccountInfoDialog, AccountInfoDialogData, UsernameDialog, UsernameDialogData } from './account-dialogs';
 import {
@@ -81,7 +80,7 @@ let accountMenuSeq = 0;
  */
 @Component({
   selector: 'app-account-menu',
-  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, OnePress, RouterLink],
+  imports: [Icon, MetaChip, MatButton, MatDivider, MatMenu, MatMenuItem, MatMenuTrigger, MatTooltip, RouterLink],
   template: `
     <!-- Header control (40rem and wider; display: none below, SYNC-150 g). -->
     @if (!sync.signedIn()) {
@@ -105,7 +104,6 @@ let accountMenuSeq = 0;
       <button
         type="button"
         class="account-trigger"
-        appOnePress
         [class.rail]="rail()"
         [matTooltip]="accessibleName()"
         matTooltipPosition="right"
@@ -150,7 +148,6 @@ let accountMenuSeq = 0;
         <button
           type="button"
           class="account-tab signed-in"
-          appOnePress
           [matMenuTriggerFor]="menu"
           #tabButton
           #tabTrigger="matMenuTrigger"
