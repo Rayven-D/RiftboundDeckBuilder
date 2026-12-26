@@ -105,7 +105,7 @@ test('H-1898: a friend tile and a trade tile stay still under a pointer on their
   await b.locator('[data-list="incoming"] li', { hasText: A.name }).locator('[data-action="accept"]').click();
 
   const friend = b.locator(`li[data-uid="${uidA}"]`);
-  await expect(friend.locator('.counts')).toContainText(/card/); // the tile has its counts: no more change of height
+  await expect(friend.locator('.counts')).toContainText(/cop(y|ies)/); // the tile has its counts: no more change of height
   await expectStill(b, 'friend tile', friend, friend.locator('a.name'), 2, 1);
 
   // A gift: one of B's cards.
