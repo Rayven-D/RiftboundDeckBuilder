@@ -10,7 +10,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
 /**
  * What an endless list shows (SEARCH-083): the first 60 of `items`, then 60 more per `add()`. `query` gives the parts of
  * the search (text, filters, sort): when one of them changes the list starts again at 60. New items for the same query
- * (a card added, a count) keep what is shown.
+ * (a card added, a count) keep what is shown. The first `atLeast` items are always shown: a host's Tab stop, when a sync
+ * puts cards before it.
  */
 export class EndlessList<T> {
   readonly query: Signal<readonly unknown[]>;
@@ -19,11 +20,12 @@ export class EndlessList<T> {
   readonly more: Signal<boolean>;
   private readonly limit: WritableSignal<number>;
 
-  constructor(items: () => readonly T[], query: () => readonly unknown[]) {
+  constructor(items: () => readonly T[], query: () => readonly unknown[], atLeast: () => number = () => 0) {
     this.query = computed(query, { equal: (a, b) => a.length === b.length && a.every((part, i) => part === b[i]) });
     this.limit = linkedSignal<readonly unknown[], number>({ source: this.query, computation: () => ENDLESS_PAGE });
-    this.shown = computed(() => items().slice(0, this.limit()));
-    this.more = computed(() => items().length > this.limit());
+    const count = computed(() => Math.max(this.limit(), atLeast()));
+    this.shown = computed(() => items().slice(0, count()));
+    this.more = computed(() => items().length > count());
   }
 
   add(): void {

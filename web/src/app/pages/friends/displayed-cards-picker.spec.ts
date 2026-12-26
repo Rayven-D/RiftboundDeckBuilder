@@ -268,6 +268,27 @@ describe('Your Displayed Cards (SPEC-018 FRND-078 to FRND-083, H-1892)', () => {
     expect(stops()).toEqual([tiles()[60]]);
   });
 
+  it('FRND-079, SEARCH-083 (c) / AC 38 a sync that puts a card before the focused last tile keeps that tile listed, focused and the only Tab stop (H-2104)', async () => {
+    const many = Array.from({ length: 70 }, (_, i) => fixtureCard(`Card ${i + 1}`, {}, [{ set: 'OGN', number: String(101 + i) }]));
+    const owned = (cards: FixtureCard[]) => ownAll(cards.map((card) => ({ card, copies: [1] })));
+    catalog = catalogOf(many);
+    await open({ owned: owned(many.slice(1)) });
+    const tiles = () => all('app-collection-tile button.tile');
+    const stops = () => tiles().filter((t) => t.tabIndex === 0);
+    expect(tiles()).toHaveLength(60);
+    const last = tiles()[59];
+    last.focus();
+    await flush();
+    expect(stops()).toEqual([last]);
+
+    await stores.raw.collection.save(owned(many));
+    TestBed.inject(AppStores).written.next();
+    await until(() => tileNames()[0] === 'Select Card 1, OGN-101');
+    expect(tiles()).toContain(last);
+    expect(document.activeElement).toBe(last);
+    expect(stops()).toEqual([last]);
+  });
+
   it('FRND-080 (a), (c), FRND-081 (b), FRND-083 / AC 44 Gust, then Ion Arc: places 1 and 2; Save writes both in order, closes and says "Cards saved."', async () => {
     await open();
     expect(places()).toEqual(['1', '2', '3']);

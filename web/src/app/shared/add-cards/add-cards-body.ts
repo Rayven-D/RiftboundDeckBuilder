@@ -129,12 +129,14 @@ export class AddCardsBody<T = unknown> {
   readonly results = input.required<readonly T[]>();
   readonly trackKey = input.required<(r: T) => string>();
   readonly listLabel = input<string | null>(null);
+  /** The first so many results are always listed: the one with the host's Tab stop, when a sync puts others before it. */
+  readonly atLeast = input(0);
 
   protected readonly resultDef = contentChild(AddCardsResultDef);
   private readonly bar = viewChild<CardSearchBar>('bar');
   protected readonly noMatch = NO_MATCH_FILTERS;
   protected readonly emptyFilters = emptyFilters;
-  protected readonly endless = new EndlessList(() => this.results(), () => [this.text(), this.filters(), this.sort()]);
+  protected readonly endless = new EndlessList(() => this.results(), () => [this.text(), this.filters(), this.sort()], () => this.atLeast());
   /** SEARCH-052 (c): which no-match state shows (Include rules text and a mode with no value are not filters). */
   protected readonly noMatchFiltered = computed(() => hasNoMatchFilters(this.filters()));
 
