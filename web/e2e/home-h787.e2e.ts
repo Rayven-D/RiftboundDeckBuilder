@@ -7,6 +7,7 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 import { standInPictures } from './card-pictures';
 import { STATIC_PAGE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { buildRealSeed } from './real-cards';
 
 const SHOTS = process.env['H787_SHOTS'];
 const DESKTOP = { width: 1440, height: 900 };
@@ -363,7 +364,8 @@ test('HOME-040 / AC 6: Home downloads no card data, signed out or signed in, als
     return (await Promise.all(bodies)).filter((b) => b !== null);
   };
   expect(await cardFiles('/', '#winning-decks'), 'signed out').toEqual([]);
-  await seedStorage(page, seed);
+  // Cards of the real card data: with the generated test cards of `seed` the app never loads the card file.
+  await seedStorage(page, await buildRealSeed());
   expect(await cardFiles('/', '#winning-decks'), 'signed in').toEqual([]);
   const collection = await cardFiles('/collection', 'app-collection-tile');
   console.log('HOME-040 card data on Collection', JSON.stringify(collection));
