@@ -183,7 +183,6 @@
   width: 44px;
   min-height: 44px;
   padding: 0;
-  border-radius: var(--radius-control);
 
   app-icon {
     font-size: 22px;
@@ -462,8 +461,6 @@
 
   .header-actions {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
   }
 
   .site-header {
@@ -652,7 +649,6 @@
       width: auto;
       max-width: 100%;
       height: auto;
-      overflow: hidden;
       clip-path: none;
       font-size: 0.6875rem;
       font-weight: 600;

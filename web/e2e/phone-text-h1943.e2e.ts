@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { TEST_FOLDER_IDS } from '../src/app/shared/collection/test-ids';
 import type { StoredFolders } from '../src/app/shared/storage/records';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, STATIC_PAGE, blockFirebase, buildSeed, dismissNotice, seedStorage, type Seed } from './fixtures';
 
 const WIDTHS = [390, 360, 320] as const;
 const FAB_NAMES = { '/collection': 'Add to your collection', '/decks': 'Add deck' } as const;
@@ -207,7 +207,7 @@ for (const width of WIDTHS) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 
-  test(`SEARCH-053 / SPEC-014 AC 35 (H-1943) ${width}: "Search" reads in full in its field at 200 %; at 100 % the field and its buttons share a line`, async ({ page }) => {
+  test(`SEARCH-053 / SPEC-014 AC 35 (H-1943) ${width}: "Search" reads in full in its field at 200 %, its buttons together, under it at the right where they don't fit beside it; at 100 % the field and its buttons share a line`, async ({ page }) => {
     for (const path of ['/wishlist', '/collection']) {
       await open(page, path, width);
       const row = () =>
@@ -224,7 +224,7 @@ for (const width of WIDTHS) {
             room: box.width - [cs.paddingLeft, cs.paddingRight, cs.borderLeftWidth, cs.borderRightWidth].reduce((sum, v) => sum + parseFloat(v), 0),
             field: { bottom: box.bottom, right: box.right },
             tops: buttons.map((b) => b.top),
-            right: Math.max(...buttons.map((b) => b.right)),
+            last: buttons.at(-1)!.right,
             left: Math.min(...buttons.map((b) => b.left)),
             end: e.getBoundingClientRect().right,
           };
@@ -238,7 +238,9 @@ for (const width of WIDTHS) {
       console.log(`search ${path} ${width}`, JSON.stringify(large));
       expect.soft(large.room, `${path}: room for "Search"`).toBeGreaterThanOrEqual(large.need);
       expect.soft(new Set(large.tops).size, `${path}: the buttons share a line`).toBe(1);
-      expect.soft(Math.abs(large.right - large.end), `${path}: the buttons are at the right`).toBeLessThanOrEqual(1);
+      const under = large.tops.every((t) => t >= large.field.bottom);
+      expect.soft(under || large.left >= large.field.right, `${path}: all under the field or all beside it`).toBe(true);
+      expect.soft(Math.abs(large.last - large.end), `${path}: the last button ends at the row's right edge`).toBeLessThanOrEqual(1);
       expect.soft(await sideways(page), path).toBeLessThanOrEqual(0);
     }
   });
@@ -333,10 +335,13 @@ test('COLL-121 / SPEC-007 AC 118 (H-1944): a longer name gets its own row at 360
 });
 
 // ---- Design Direction, buttons (H-1954)
+/** Places that hold a button H-1954 changed: the same words in two of them are two buttons. */
+const PLACES = ['li.version', 'aside.panel', 'app-version-dialog', '.selection-bar', 'app-place-rail', 'app-place-sheet', 'app-lock-actions'];
+
 /** Each text button on screen with an icon and one line of text: how far the icon's middle is from the text's. */
 const iconOffsets = (page: Page) =>
-  page.evaluate(() => {
-    const out: { text: string; off: number }[] = [];
+  page.evaluate((places) => {
+    const out: { text: string; at: string | undefined; off: number }[] = [];
     for (const b of document.querySelectorAll<HTMLElement>('button.mdc-button, a.mdc-button')) {
       if (!b.offsetHeight || getComputedStyle(b).visibility === 'hidden') continue;
       const icons = [...b.querySelectorAll('app-icon svg')].map((i) => i.getBoundingClientRect()).filter((r) => r.height > 0);
@@ -350,10 +355,10 @@ const iconOffsets = (page: Page) =>
       }
       if (!icons.length || new Set(lines.map((l) => Math.round(l.top))).size !== 1) continue;
       const middle = (r: DOMRect) => (r.top + r.bottom) / 2;
-      for (const i of icons) out.push({ text: b.textContent!.trim(), off: Math.round((middle(i) - middle(lines[0])) * 10) / 10 });
+      for (const i of icons) out.push({ text: b.textContent!.trim(), at: places.find((p) => b.closest(p)), off: Math.round((middle(i) - middle(lines[0])) * 10) / 10 });
     }
     return out;
-  });
+  }, PLACES);
 
 for (const width of [1440, 390] as const) {
   test(`Design Direction, buttons (H-1954) ${width}: every text button's icon is level with its text`, async ({ page }) => {
@@ -363,7 +368,7 @@ for (const width of [1440, 390] as const) {
     const check = async (what: string) => {
       await page.waitForTimeout(500);
       const all = await iconOffsets(page);
-      all.forEach((b) => seen.add(b.text));
+      all.forEach((b) => seen.add(b.at ? `${b.at}: ${b.text}` : b.text));
       expect.soft(all.filter((b) => Math.abs(b.off) > 1), `${what} at ${width}`).toEqual([]);
     };
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -403,30 +408,73 @@ for (const width of [1440, 390] as const) {
     await expect(page.locator('.selection-bar')).toBeVisible();
     await check('Select mode');
 
-    // The card dialogs' Previous and Next (a bar at the bottom on phones).
-    for (const [path, tile, dialog] of [
-      ['/collection', '[data-entry]', 'app-card-dialog'],
-      [`/decks/${OPEN_DECK_ID}`, '[data-card]', 'app-deck-card-dialog'],
-      ['/wishlist', 'app-wishlist-tile button.tile', 'app-wishlist-dialog'],
-    ]) {
+    // A card's details: on phones a sheet with Previous and Next in a bar at its bottom. At 1440 the deck and the Wishlist
+    // show them in their side panel, never in a dialog (OWN-038, OWN-113, WISH-030); Collection has its dialog.
+    for (const [path, tile, dialog, panel] of [
+      ['/collection', '[data-entry]', 'app-card-dialog', null],
+      [`/decks/${OPEN_DECK_ID}`, '[data-card]', 'app-deck-card-dialog', 'aside.panel app-deck-card-content'],
+      ['/wishlist', 'app-wishlist-tile button.tile', 'app-wishlist-dialog', 'aside.sidebar app-wishlist-details'],
+    ] as const) {
       await page.goto(path);
-      await expect(page.locator(tile).first()).toBeVisible();
+      const card = page.locator(tile).nth(1);
+      await expect(card).toBeVisible();
       await dismissNotice(page);
-      await page.locator(tile).nth(1).click();
-      await expect(page.locator(dialog)).toBeVisible();
-      await check(dialog);
+      await card.click();
+      if (panel && !phone) {
+        await expect(card).toHaveAttribute('aria-current', 'true');
+        await expect(page.locator(panel)).toBeVisible();
+        await expect(page.locator(dialog)).toHaveCount(0);
+      } else await expect(page.locator(dialog)).toBeVisible();
+      await check(`a card on ${path}`);
       if (phone) await expect.soft(page.locator(`${dialog} .step-label:visible`), dialog).toHaveCount(2);
     }
-    const want = ['New folder', 'New deck from this', 'Unlock', 'Lock in', ...(phone ? ['Previous', 'Next'] : ['Tags…', 'Remove', 'Select'])];
+
+    // Every changed button there is at this width. Sign in shows its icon only in the rail, without its words: below.
+    const want = [
+      'li.version: New deck from this',
+      'app-lock-actions: Lock in',
+      'app-lock-actions: Unlock',
+      ...(phone
+        ? ['app-version-dialog: New deck from this', 'app-place-sheet: New folder', 'Previous', 'Next']
+        : [
+            'aside.panel: New deck from this',
+            'app-place-rail: New folder',
+            '.selection-bar: Hide from friends',
+            '.selection-bar: Tags…',
+            '.selection-bar: Delete from collection…',
+            'Select',
+          ]),
+    ];
     expect(want.filter((w) => !seen.has(w)), 'buttons looked at').toEqual([]);
   });
+
+  if (width === 1440)
+    test('Design Direction, buttons (H-1954) 1440: signed out, the icon of Sign in is in the middle of its button in the rail', async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(STATIC_PAGE);
+      await page.evaluate(() => localStorage.clear());
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+      const button = page.locator('button.header-account.rail');
+      await expect(button).toHaveAccessibleName('Sign in');
+      await expect(button.locator('app-icon svg')).toBeVisible();
+      await page.waitForTimeout(500);
+      const [b, i] = [(await button.boundingBox())!, (await button.locator('app-icon svg').boundingBox())!];
+      expect.soft(Math.abs(b.x + b.width / 2 - (i.x + i.width / 2)), 'across').toBeLessThanOrEqual(1);
+      expect.soft(Math.abs(b.y + b.height / 2 - (i.y + i.height / 2)), 'down').toBeLessThanOrEqual(1);
+    });
 
   for (const scheme of ['light', 'dark'] as const)
     test(`Design Direction, buttons (H-1954) ${width} ${scheme}: a filled button's label is 4.5:1 or more at rest, with the focus on it and pressed`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/styleguide');
-      const button = page.locator('main .mat-mdc-unelevated-button:not(.danger):not([disabled])', { hasText: 'Import' }).first();
+      // Marked, as the second pass gives this same button the class `danger`.
+      await page
+        .locator('main .mat-mdc-unelevated-button:not(.danger):not([disabled])', { hasText: 'Import' })
+        .first()
+        .evaluate((b) => b.setAttribute('data-measured', ''));
+      const button = page.locator('[data-measured]');
       await expect(button).toBeVisible();
       await dismissNotice(page);
       /** The label against the fill with Material's state layer and, when pressed, its ripple over it, as painted. */
