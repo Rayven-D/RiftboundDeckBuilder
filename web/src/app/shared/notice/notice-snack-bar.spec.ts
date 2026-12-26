@@ -237,7 +237,7 @@ describe('H-680 notice buttons and swipe', () => {
     expect([...seen].sort((a, b) => b - a)).toEqual(seen); // falls (or stays at the floor) with distance
     expect(seen[seen.length - 1]).toBe(0.4);
     el.dispatchEvent(pointer('pointercancel', 500));
-    expect([container()!.style.transform, container()!.style.opacity]).toEqual(['', '']);
+    expect([container()!.style.transform, container()!.style.opacity]).toEqual(['', '1']);
   });
 
   it('SYNC-162 (c) / Brief H-972 AC 9: the slide-out and the snap-back use --dur-fast and --ease-out', async () => {
@@ -300,6 +300,116 @@ describe('H-680 notice buttons and swipe', () => {
     expect(swipeRelease(30, 300, 500)).toBe('snap');
     await swipe(30, 0); // the same 30 px with no wait between the moves and the release: a flick
     await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+  });
+
+  // H-1901 (RJ 2026-12-25): "when the user swipes, the notice should follow the swipe." The browser part (CSS animations)
+  // is in e2e/notice-dialog.e2e.ts; jsdom has no animations, so here `getAnimations` is a stub.
+  describe('H-1901 the notice follows the finger', () => {
+    const cancelled = vi.fn();
+    async function openedWithEntrance(action?: string) {
+      const ref = await opened(snackBar.open('Saved.', action, noticeOptions('info')));
+      vi.spyOn(container()!, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect);
+      cancelled.mockClear();
+      Object.assign(container()!, { getAnimations: () => [{ cancel: cancelled }] });
+      const dismissed = vi.fn();
+      const run = vi.fn();
+      ref.afterDismissed().subscribe(dismissed);
+      ref.onAction().subscribe(run);
+      return { dismissed, run, button: container()!.querySelector<HTMLButtonElement>('button')! };
+    }
+    /** The click a browser makes of a touch (`detail` 1); `button.click()` is a keyboard's or screen reader's (0). */
+    const touchClick = (el: HTMLElement) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    /** A slow drag from `el` by 60 px and back to where it started. */
+    async function thereAndBack(el: HTMLElement): Promise<void> {
+      el.dispatchEvent(pointer('pointerdown', 100));
+      for (const x of [130, 160, 130, 100]) el.dispatchEvent(pointer('pointermove', x));
+      await tick(50);
+      el.dispatchEvent(pointer('pointerup', 100));
+    }
+
+    it('SYNC-162 (c): a swipe cancels the entrance animation once; a tap or a vertical drag leaves it alone', async () => {
+      await openedWithEntrance();
+      const el = notice()!;
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 103));
+      el.dispatchEvent(pointer('pointerup', 103));
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 105, 60));
+      el.dispatchEvent(pointer('pointercancel', 105, 60));
+      expect(cancelled).not.toHaveBeenCalled();
+      expect(container()!.style.opacity).toBe('');
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 130));
+      el.dispatchEvent(pointer('pointermove', 140));
+      expect(cancelled).toHaveBeenCalledTimes(1);
+    });
+
+    it('SYNC-162 (c): after a spring back the notice stays visible (opacity 1) and keeps its exit animation', async () => {
+      const { dismissed, button } = await openedWithEntrance();
+      await swipe(40, 400);
+      expect(container()!.style.opacity).toBe('1');
+      expect(container()!.style.animation).not.toBe('none');
+      expect(dismissed).not.toHaveBeenCalled();
+      button.dispatchEvent(pointer('pointerdown', 0));
+      button.dispatchEvent(pointer('pointerup', 0));
+      touchClick(button);
+      await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: false }));
+    });
+
+    it.each([
+      ['the slide', false],
+      ['reduced motion', true],
+    ])('SYNC-162 (c): a swipe that dismisses plays no exit animation and ends out of sight (%s)', async (_, reduced) => {
+      viewport(true, reduced);
+      const { dismissed } = await openedWithEntrance();
+      const surface = container()!;
+      const el = notice()!;
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 250));
+      await tick(20);
+      el.dispatchEvent(pointer('pointerup', 250));
+      expect([surface.style.animation, surface.style.opacity]).toEqual(['none', '0']);
+      await vi.waitFor(() => expect(dismissed).toHaveBeenCalledTimes(1));
+    });
+
+    it('SYNC-162 (c): another finger lifted or cancelled during the swipe changes nothing', async () => {
+      await openedWithEntrance();
+      const el = notice()!;
+      el.dispatchEvent(pointer('pointerdown', 100));
+      el.dispatchEvent(pointer('pointermove', 140));
+      el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 8, pointerType: 'touch' }));
+      expect(container()!.style.transform).toBe('translateX(40px)');
+      el.dispatchEvent(pointer('pointermove', 150));
+      expect(container()!.style.transform).toBe('translateX(50px)');
+    });
+
+    it.each(['OK', 'Undo'])('SYNC-162 (c) / AC 148: a slow drag from %s and back to the start presses nothing; the next real tap does', async (label) => {
+      const { dismissed, run, button } = await openedWithEntrance(label);
+      await thereAndBack(button);
+      touchClick(button);
+      await tick(20);
+      expect([run.mock.calls.length, dismissed.mock.calls.length]).toEqual([0, 0]);
+      button.dispatchEvent(pointer('pointerdown', 100));
+      button.dispatchEvent(pointer('pointerup', 100));
+      touchClick(button);
+      await vi.waitFor(() => expect(dismissed).toHaveBeenCalledWith({ dismissedByAction: label === 'Undo' }));
+      expect(run).toHaveBeenCalledTimes(label === 'Undo' ? 1 : 0);
+    });
+
+    it('SYNC-162 (c) / AC 148, AC 149: right after a drag back, a keyboard or screen reader click still runs the action', async () => {
+      const { run, button } = await openedWithEntrance('Undo');
+      await thereAndBack(button);
+      button.click();
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    });
+
+    it('SYNC-162 (c): only one click is taken, and none long after the release', async () => {
+      const { run, button } = await openedWithEntrance('Undo');
+      await thereAndBack(button);
+      await tick(350);
+      touchClick(button);
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    });
   });
 });
 

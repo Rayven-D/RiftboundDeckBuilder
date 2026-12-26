@@ -13,6 +13,7 @@ import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
 import { SEEN_RELEASE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { dragsFromButton, expectFollowsBothWays, slowEntrance } from './notice-swipe';
 
 const PHONES = [
   { width: 390, height: 844 },
@@ -269,10 +270,11 @@ const coveredControls = (page: Page): Promise<string[]> =>
       .map((e) => e.getAttribute('aria-label') ?? (e.textContent?.trim() || e.tagName));
   });
 
-/** The longest import notice, on the Collection. */
-async function importNotice(page: Page, width: number): Promise<void> {
+/** The longest import notice, on the Collection; `opening`: while its opening animation, slowed down, still runs. */
+async function importNotice(page: Page, width: number, opening = false): Promise<void> {
   await open(page, '/collection', { width, height: 844 }, await importSeed());
   await pressOk(page);
+  if (opening) await slowEntrance(page);
   await page.locator('app-page-fab button').click();
   await page.getByRole('menuitem', { name: 'Paste' }).click();
   const dialog = page.locator('mat-dialog-container');
@@ -284,7 +286,7 @@ async function importNotice(page: Page, width: number): Promise<void> {
     'Added 42 copies of 3 cards. 10 copies went into 2 decks. 3 cards removed from your wishlist: you have them now.',
   );
   await expect(dialog).toHaveCount(0);
-  await noticeRect(page);
+  if (!opening) await noticeRect(page);
 }
 
 /** A touch swipe to the left over `share` of the notice's width (CDP touch events, as in notice-dialog.e2e.ts). */
@@ -299,6 +301,8 @@ async function swipeAway(page: Page, share: number): Promise<void> {
     await at('touchMove', x - (box.width * share * i) / 8);
     await page.waitForTimeout(40);
   }
+  // H-1901: with the finger still down, the notice is where the finger took it.
+  await expect.poll(async () => Math.abs((await notice(page).boundingBox())!.x - (box.x - box.width * share)), { timeout: 2_000 }).toBeLessThanOrEqual(2);
   await at('touchEnd', x - box.width * share);
   await cdp.detach();
 }
@@ -320,7 +324,7 @@ for (const width of [390, 375, 320]) {
   test.describe('touch', () => {
     test.use({ hasTouch: true });
 
-    test(`SYNC-162 (c) / H-1759 (${width}): a swipe closes the import notice, frees the controls under it and undoes nothing`, async ({ page }) => {
+    test(`SYNC-162 (c) / AC 146 / H-1759, H-1901 (${width}): the import notice follows a swipe and closes, frees the controls under it and undoes nothing`, async ({ page }) => {
       await importNotice(page, width);
       await swipeAway(page, 0.5);
       await expect(notice(page)).toHaveCount(0);
@@ -339,3 +343,56 @@ for (const width of [390, 375, 320]) {
     await expectNotCutOff(page, 'trade notice');
   });
 }
+
+/** AC 146's three notices, each shown the way a user gets it, over the top bar. */
+const DRAGGED: { name: string; show: (page: Page, opening: boolean) => Promise<void> }[] = [
+  {
+    name: '"Test data loaded."',
+    show: async (page, opening) => {
+      await blockFirebase(page.context());
+      await page.setViewportSize(PHONES[0]);
+      await page.goto('/collection'); // signed out: the set goes into memory only
+      await page.locator('app-sign-in-panel').getByRole('button', { name: 'Load test data' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(/Small/).check();
+      if (opening) await slowEntrance(page);
+      await dialog.getByRole('button', { name: 'Load' }).click();
+      await expect(notice(page)).toContainText('Test data loaded.');
+      await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+    },
+  },
+  {
+    name: 'an Undo notice ("Removed Gust.")',
+    show: async (page, opening) => {
+      await open(page, '/wishlist', PHONES[0]);
+      await pressOk(page);
+      if (opening) await slowEntrance(page);
+      await removeGust(page);
+    },
+  },
+  { name: 'the longest import notice', show: (page, opening) => importNotice(page, 390, opening) },
+];
+
+test.describe('touch: the notice follows the finger (H-1905)', () => {
+  test.use({ hasTouch: true });
+
+  for (const { name, show } of DRAGGED) {
+    for (const opening of [true, false]) {
+      test(`SYNC-162 (c) / AC 146 / H-1901 (390): ${name}, dragged ${opening ? 'while it opens' : 'after 2 s'}, is 60 px right, then 60 px left of its place under the finger, and stays open`, async ({ page }) => {
+        await show(page, opening);
+        await expectFollowsBothWays(page, notice(page), opening);
+      });
+    }
+  }
+
+  test('SYNC-162 (c) / AC 148 / H-1901 (390): "Removed Gust." dragged from its Undo, short or past the threshold, undoes nothing: past it the notice follows and closes, and Gust stays removed', async ({ page }) => {
+    await open(page, '/wishlist', PHONES[0]);
+    await pressOk(page);
+    await removeGust(page);
+    await noticeRect(page);
+    await dragsFromButton(page, notice(page), notice(page).getByRole('button', { name: 'Undo' }));
+    await page.waitForTimeout(300);
+    await expect(page.locator('app-wishlist-tile')).toHaveCount(1); // Fury Rune
+    await expect(page.locator('app-wishlist-tile', { hasText: 'Gust' })).toHaveCount(0);
+  });
+});

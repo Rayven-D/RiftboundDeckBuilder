@@ -126,6 +126,30 @@ export const SCAN_TUNING = {
       { hz: 1320, atMs: 90, durMs: 130 },
     ],
   },
+  /** SCAN-183 (H-1900, *default, proposed*): the closer look for a star ends this long after the decision to add, at the latest. */
+  starLookMs: 1500,
+  /**
+   * SCAN-183 (b) (H-1900): how the look tells a star (`star-look.ts`). Lengths are in digit heights. The spot is the code's line and
+   * `pad` around it, `scale` times as large as the code read's band. The print's strength is what `printShare` of the spot
+   * reaches, at least `minContrast` grey levels; `ink` of it is ink, a blank of `space` ends the number and the size.
+   */
+  starLook: {
+    pad: 0.35,
+    scale: 2,
+    printShare: 0.06,
+    minContrast: 30,
+    ink: 0.45,
+    space: 0.36,
+    /** The slash: a full-height line of these slants, inked to this share, with nothing `clear` left of its top and right of its foot. */
+    slash: { from: 0.25, to: 0.7, ink: 0.5, clear: 0.25 },
+    /** How far a side may reach from the middle of the slash. */
+    side: { from: 1.85, to: 2.75 },
+    /** Where the last character before the slash stands, and where its foot begins (0: the top, 1: the foot). */
+    beside: { from: 0.7, to: 0.4, foot: 0.72 },
+    /** The number's side against the size's, and the share of the columns before the slash with ink above and at the foot. */
+    star: { wider: 1.15, widest: 1.6, above: 0.5, below: 0.1 },
+    none: { narrowest: 0.85, wider: 1.1 },
+  },
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */

@@ -6,6 +6,7 @@
  * imported only here, and this module is imported only by the scan screen, so nothing is fetched before Scan cards
  * opens. The trained data is not cached in IndexedDB (`cacheMethod: 'none'`); the browser's HTTP cache keeps it.
  */
+import type { Rect } from './scan-geometry';
 import { SCAN_TUNING } from './scan-tuning';
 
 /** The Tesseract.js version the assets are copied from; the folder is versioned because `*.js` is cached immutably. */
@@ -26,6 +27,8 @@ const NAME_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',.-
 export interface ReadWord {
   readonly text: string;
   readonly confidence: number;
+  /** Where it stands in the picture that was read (SCAN-183: the star is looked for there). */
+  readonly box?: Rect;
 }
 export interface ReadLine {
   readonly text: string;
@@ -51,6 +54,7 @@ export interface OcrWorker {
 interface TesseractWord {
   text: string;
   confidence: number;
+  bbox?: { x0: number; y0: number; x1: number; y1: number };
 }
 interface TesseractLine {
   text: string;
@@ -77,7 +81,7 @@ export function linesOf(data: TesseractData): ReadLine[] {
   if (!lines?.length && data.blocks) lines = data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
   return (lines ?? []).map((l) => ({
     text: l.text,
-    words: (l.words ?? []).map((w) => ({ text: w.text, confidence: w.confidence })),
+    words: (l.words ?? []).map(({ text, confidence, bbox: b }) => ({ text, confidence, ...(b && { box: { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 } }) })),
   }));
 }
 

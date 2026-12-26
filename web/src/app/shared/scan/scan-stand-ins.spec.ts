@@ -84,20 +84,26 @@ describe('SPEC-020 SCAN-177, SCAN-178 (a): Riot first (H-1777)', () => {
     expect(r.kind === 'lock' && [r.lock.printing.name, r.lock.printing.printingId, r.lock.printing.standIn]).toEqual(['Wielder of Water', 'OGN-055/298', false]);
   });
 
-  it('AC 201 / SCAN-178 (a) the missed star: RAD 179/167 read sure locks Riot\'s RAD-179/167 at once', () => {
-    expect(locked(s.decider().handle({ code: s.read('RAD 179/167') }, 1000))).toBe('RAD-179/167');
+  it('AC 201 / SCAN-178 (a), SCAN-183 (d) RAD 179/167 read sure, and no star found by the closer look: Riot\'s RAD-179/167 locks with no question', () => {
+    const d = s.decider();
+    expect(d.handle({ code: s.read('RAD 179/167') }, 1000).kind).toBe('look');
+    expect(locked(d.looked(false, 1100))).toBe('RAD-179/167');
   });
 
-  it('AC 201 / SCAN-178 (a), (c) RAD 176*/167 by both filters with Jarvan IV\'s name locks his RAD-176/167, not a 179* stand-in', () => {
+  it('AC 201 / SCAN-184, SCAN-185 RAD 176*/167 by both filters with Jarvan IV\'s name: nothing is added, the app asks with RAD-176/167 first; no 179* stand-in', () => {
     const d = s.decider();
     d.noteCode(s.read('RAD 176*/167', 'otsu'), 900);
-    expect(locked(d.handle({ code: s.read('RAD 176*/167'), names: [s.name(JARVAN_ID)] }, 1000))).toBe('RAD-176/167');
-    // SCAN-178 (a): "at any distance": the read alone is Riot's too.
+    const r = d.handle({ code: s.read('RAD 176*/167'), names: [s.name(JARVAN_ID)] }, 1000);
+    const p = r.kind === 'picker' ? r.picker : null;
+    expect([p?.best.printingId, p?.reason]).toEqual(['RAD-176/167', 'A * was seen (RAD 176*/167), but the app knows no signed card for it. Tap the right card.']);
+    // SCAN-178 (a): "at any distance": the nearest code is Riot's.
     expect(s.read('RAD 176*/167').snap.printing?.printingId).toBe('RAD-176/167');
   });
 
-  it('AC 202 / SCAN-178 (d) a new `*` twin: the plain code read sure is the plain print, the starred one the stand-in', () => {
-    expect(locked(s.decider().handle({ code: s.read('RAD 171/167') }, 1000))).toBe('RAD-171/167');
+  it('AC 202 / SCAN-178 (d) a new `*` twin: the plain code read sure (no star found, SCAN-183) is the plain print, the starred one the stand-in', () => {
+    const d = s.decider();
+    expect(d.handle({ code: s.read('RAD 171/167') }, 1000).kind).toBe('look');
+    expect(locked(d.looked(false, 1100))).toBe('RAD-171/167');
     expect(locked(s.decider().handle({ code: s.read('RAD 171*/167') }, 1000))).toBe('RAD-171*/167');
     expect(s.scan.byId.get('RAD-171*/167')!.cardKey).toBe(ORIANNA);
   });

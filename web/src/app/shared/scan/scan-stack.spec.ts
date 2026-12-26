@@ -31,7 +31,8 @@ const sure = (c: Card) => codeRead(c.code, 90);
 /** `c` added at `at`, its picture seen; the countdown over when `over`. */
 function locked(c: Card, at = 1000, over = true): ScanDecider {
   const d = decider();
-  expect(lockOf(d.handle(tick(sure(c)), at))).toBe(c.code);
+  const r = d.handle(tick(sure(c)), at);
+  expect(lockOf(r.kind === 'look' ? d.looked(false, at) : r)).toBe(c.code); // SCAN-183: a plain card, no star
   look(d, c.pic, at + 50, 3);
   if (over) d.endPauseIfDue(at + T.pauseMs);
   return d;
@@ -157,7 +158,10 @@ describe('SPEC-020 0.4.1 the countdown and the full scan at its end (SCAN-158)',
       const d = locked({ code: under, name, pic: A.pic }, 0);
       expect(d.handle(tick(null, name), 3200)).toEqual({ kind: 'idle', status: 'looking' });
       expect(d.handle(tick(codeRead(top, 90, 'up', 'adapt')), 3600).kind).toBe('idle');
-      expect(lockOf(d.handle(tick(codeRead(top, 90, 'up', 'otsu')), 4000))).toBe(top);
+      const added = d.handle(tick(codeRead(top, 90, 'up', 'otsu')), 4000);
+      // SCAN-183 (0.10.0): the unsigned one is looked at first; there is no star on it.
+      expect(added.kind).toBe(top.includes('*') ? 'lock' : 'look');
+      expect(lockOf(added.kind === 'look' ? d.looked(false, 4100) : added)).toBe(top);
       // Left there, one filter that sees (or misses) the mark adds nothing.
       const e = locked({ code: under, name, pic: A.pic }, 0);
       for (const t of [3200, 3700, 4200]) expect(e.handle(tick(codeRead(top, 90, 'up', 'adapt'), name), t).kind).toBe('idle');
@@ -934,6 +938,7 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
 
     const on = (r: Decision) => {
       if (r.kind === 'idle') return;
+      if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
       epoch++;
       planner.added(null);
       if (r.kind === 'lock') added.push(r.lock.printing.code);
