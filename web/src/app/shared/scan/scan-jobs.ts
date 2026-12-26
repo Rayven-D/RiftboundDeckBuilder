@@ -60,6 +60,8 @@ export class JobPlanner {
   private step = 0;
   private knownStep = 0;
   private knownFor: Orientation | null = null;
+  /** H-1920: the filter that found something in `knownFor` first: its order stays while the reads there go on. */
+  private knownBin: Binarisation = 'adapt';
   /** H-1753: the name reads handed out since the last code read. */
   private names = 0;
   /** SCAN-150: the reads that last found the last card: its checks read it the same way. */
@@ -86,9 +88,11 @@ export class JobPlanner {
       // was ever read there: its code comes first then.
       this.knownStep = this.knownFor !== null && this.names >= NAMES_IN_A_ROW ? 1 : 0;
       this.knownFor = seen.o;
+      this.knownBin = seen.bin;
     }
     // Two agreeing reads lock only with different filters (SCAN-022). `seen` may be a misread: the other directions follow.
-    const list = [...(seen ? knownJobs(seen.o, other(seen.bin)) : []), ...unknownJobs(pref)];
+    // H-1920: `seen.bin` changes with every read; an order that followed it read one filter twice and left the other one out.
+    const list = [...(seen ? knownJobs(seen.o, other(this.knownBin)) : []), ...unknownJobs(pref)];
     return Array.from({ length: n }, () => {
       const job = list[(seen ? this.knownStep++ : this.step++) % list.length];
       this.names = job.kind === 'name' ? this.names + 1 : 0;
