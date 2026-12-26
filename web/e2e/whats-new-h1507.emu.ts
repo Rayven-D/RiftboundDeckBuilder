@@ -7,7 +7,7 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { environment } from '../src/environments/environment.emulators';
-import { CHANGELOG, WHATS_NEW_HEADING } from './fixtures';
+import { CHANGELOG } from './fixtures';
 
 const PROJECT = environment.firebase.projectId;
 const AUTH = 'http://127.0.0.1:9099';
@@ -29,7 +29,7 @@ test.afterAll(async () => {
   for (const c of contexts) await c.close();
 });
 
-const whatsNew = (page: Page) => page.getByRole('dialog', { name: WHATS_NEW_HEADING });
+const whatsNew = (page: Page) => page.getByRole('dialog', { name: "What's new" });
 
 async function accountDoc(uid: string): Promise<Record<string, { stringValue?: string }>> {
   const r = await fetch(`${FIRESTORE}/users/${uid}`, { headers: ADMIN });

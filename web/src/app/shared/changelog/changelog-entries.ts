@@ -1,15 +1,16 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { Icon } from '../icon';
-import { formatReleaseDate, type ChangelogEntry } from './changelog';
+import { OTHER_SMALL_THINGS, formatReleaseDate, type ChangelogEntry, type ChangelogFeature } from './changelog';
 
 /**
  * SPEC-012 LOG-086 (c) (H-1507): the one entry renderer the `/changelog` page and the What's new dialog share, so a
  * change to one changes both. Each entry: its title (an `<h2>` on the page, an `<h3>` in the dialog under its `<h2>`
- * title, LOG-092 (e)), the date-only meta line (H-1420 H13), its features when it has them, then its bullets. Entries
- * are separated by a rule (LOG-072). Text is bound as text, never as HTML (LOG-022).
+ * title, LOG-092 (e)), the date-only meta line (H-1420 H13), then its features or, without features, its bullets.
+ * Entries are separated by a rule (LOG-072). Text is bound as text, never as HTML (LOG-022).
  *
  * Features (H-1980, LOG-026 to LOG-029): native details/summary, as in Home's top-eight-panel. Closed: headline and
- * short line. Open: headline and all lines. An entry without features keeps the DOM and look it had before.
+ * short line. Open: headline and all lines. The bullets of such an entry are one more row, the last: "Other small
+ * things" (RJ 2026-12-25). An entry without features keeps the DOM and look it had before.
  *
  * An attribute component on the page's own `<ol>`, so the page's DOM is what it was before the renderer was shared.
  */
@@ -21,7 +22,7 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
   host: { class: 'entries' },
   template: `
     @for (entry of entries(); track $index) {
-      <li class="entry" [class.has-features]="!!entry.features">
+      <li class="entry">
         @if (headingLevel() === 3) {
           <h3 class="entry-title" [class.quiet]="!!quietTitleId()" [attr.id]="quietTitleId()">{{ entry.title }}</h3>
         } @else {
@@ -35,7 +36,7 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
             <span>Coming soon</span>
           }
         </p>
-        @if (entry.features; as features) {
+        @if (rows()[$index]; as features) {
           <ul class="features" role="list">
             @for (feature of features; track $index) {
               <li class="feature">
@@ -61,17 +62,13 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
               </li>
             }
           </ul>
-          @if (headingLevel() === 3) {
-            <h4 class="visually-hidden">Also in this release</h4>
-          } @else {
-            <h3 class="visually-hidden">Also in this release</h3>
-          }
+        } @else {
+          <ul class="bullets">
+            @for (bullet of entry.bullets; track $index) {
+              <li>{{ bullet }}</li>
+            }
+          </ul>
         }
-        <ul class="bullets">
-          @for (bullet of entry.bullets; track $index) {
-            <li>{{ bullet }}</li>
-          }
-        </ul>
       </li>
     }
   `,
@@ -100,7 +97,7 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
       line-height: 1.25;
       overflow-wrap: anywhere;
     }
-    /* LOG-095: a lone entry's title in the dialog is subtext under the heading. */
+    /* LOG-095: a lone entry's title in the dialog is quiet subtext. */
     .entry-title.quiet {
       font-size: var(--font-size-md);
       font-weight: 400;
@@ -132,10 +129,6 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
     }
 
     /* ---- Features (LOG-026 to LOG-029) ---- */
-    /* Holds the hidden heading: without it, that would be placed outside the dialog's scrolling content. */
-    .has-features {
-      position: relative;
-    }
     .features,
     .feature-lines {
       margin: 0;
@@ -143,10 +136,9 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
       list-style: none;
     }
     .features {
-      margin-bottom: var(--space-4);
       border-top: 1px solid var(--color-border);
     }
-    .feature {
+    .feature:not(:last-child) {
       border-bottom: 1px solid var(--color-border);
     }
     .feature-summary {
@@ -180,8 +172,7 @@ import { formatReleaseDate, type ChangelogEntry } from './changelog';
       color: var(--color-accent-text);
     }
     .feature-short,
-    .feature-lines li,
-    .has-features .bullets li {
+    .feature-lines li {
       max-width: 60ch;
       font-size: var(--font-size-sm);
       line-height: 1.45;
@@ -238,9 +229,15 @@ export class ChangelogEntries {
   /** 2 on the `/changelog` page (under its `<h1>`), 3 in the What's new dialog (under its `<h2>` title). */
   readonly headingLevel = input<2 | 3>(2);
   /**
-   * LOG-095, the dialog with one entry only: the id for that entry's title (the dialog's description), which then shows
-   * as quiet subtext. Null = normal titles.
+   * LOG-095, the dialog with one entry only: the id for that entry's title (part of the dialog's description), which
+   * then shows as quiet subtext. Null = normal titles.
    */
   readonly quietTitleId = input<string | null>(null);
+  /** Per entry, its rows: the features, then its bullets as the last one. Null for an entry without features. */
+  protected readonly rows = computed(() =>
+    this.entries().map(({ features, bullets }): ChangelogFeature[] | null =>
+      features ? [...features, { title: OTHER_SMALL_THINGS, lines: bullets }] : null,
+    ),
+  );
   protected readonly formatDate = formatReleaseDate;
 }

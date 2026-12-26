@@ -15,10 +15,13 @@ export interface ChangelogEntry {
   version: string;
   date: string | null;
   title: string;
-  /** Shown before the bullets (LOG-026). */
+  /** Rows that open with a tap; the bullets are then one more row, the last (LOG-026). */
   features?: ChangelogFeature[];
   bullets: string[];
 }
+
+/** LOG-026: the headline of the last row, which holds an entry's bullets when it has features (RJ 2026-12-25). */
+export const OTHER_SMALL_THINGS = 'Other small things';
 
 export const TITLE_MAX = 60;
 export const BULLETS_MAX = 5;

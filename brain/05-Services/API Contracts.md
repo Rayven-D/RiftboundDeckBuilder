@@ -1768,8 +1768,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 - **Data:** `web/src/app/core/changelog/changelog.json`, a JSON array of `ChangelogEntry` (`version` `0.0.X`,
   `date` `YYYY-MM-DD` or `null`, `title`, optional `features`, `bullets`), newest first. `features` (LOG-032, H-1980):
   1–8 `ChangelogFeature` (`title` 1–60 characters, optional `short` 1–30 with no full stop, `lines` 1–3 of 1–140), left
-  out when there are none; one bad feature makes the whole entry skipped. Imported at build time (no fetch); the page reads
-  it through the `CHANGELOG_DATA` token (`core/changelog/changelog-data.ts`) so tests can provide other data.
+  out when there are none; one bad feature makes the whole entry skipped. The screen shows the `bullets` of an entry with
+  features as its last row, `OTHER_SMALL_THINGS` in `changelog.ts` (LOG-026); the data does not change for it.
+  Imported at build time (no fetch); the page reads it through the `CHANGELOG_DATA` token (`core/changelog/changelog-data.ts`) so tests can provide other data.
 - **Pure logic:** `web/src/app/shared/changelog/changelog.ts`: `entryErrors` (LOG-031 fields + LOG-022 and LOG-032 limits and
   the hash guard), `showableEntries` (LOG-024: the page shows only entries with no `entryErrors`, in file order),
   `validateChangelog` (LOG-041 whole-file rules and the full stop rule for `short`, used by the data unit test), `formatReleaseDate` (LOG-021).
@@ -1804,9 +1805,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
     `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
   - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
-    dialog; `quietTitleId` only for a lone entry in the dialog, LOG-095) is the one entry renderer; the dialog's heading is
-    `WHATS_NEW_HEADING` in `shared/changelog/whats-new.ts` (LOG-086 (a)); `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
-    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    dialog; `quietTitleId` only for a lone entry in the dialog, LOG-095) is the one entry renderer; the dialog's title is
+    `What's new` and the line under it `WHATS_NEW_LEAD` in `shared/changelog/whats-new.ts` (LOG-086 (a));
+    `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`, panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
     the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
     calls `markReleaseSeen` on `beforeClosed`.
 

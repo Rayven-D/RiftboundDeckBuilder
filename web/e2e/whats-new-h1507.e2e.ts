@@ -19,7 +19,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, WHATS_NEW_HEADING, blockFirebase } from './fixtures';
+import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures';
 
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
@@ -53,7 +53,7 @@ async function seed(page: Page, lastSeen: string | null | undefined, theme: 'lig
   );
 }
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: WHATS_NEW_HEADING });
+const dialog = (page: Page) => page.getByRole('dialog', { name: "What's new" });
 const ok = (page: Page) => dialog(page).getByRole('button', { name: 'Oh, cool!' });
 
 async function storedSeen(page: Page): Promise<{ value: string | null; pending: boolean }> {
@@ -125,13 +125,13 @@ test.beforeEach(async ({ context }) => {
 test.describe('1440 wide', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("AC 14 / LOG-080 older release: one role=dialog named by its heading, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
+  test("AC 14 / LOG-080 older release: one role=dialog named What's new, one entry (h3, date in <time>, bullets), no version, no undated entry, one button Oh, cool! with focus", async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
     const d = dialog(page);
     await expect(d).toHaveAttribute('role', 'dialog');
     await expect(d).toHaveAttribute('aria-modal', 'true');
-    await expect(d.getByRole('heading', { level: 2 })).toHaveText(WHATS_NEW_HEADING);
+    await expect(d.getByRole('heading', { level: 2 })).toHaveText("What's new");
     await expect(d.getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
     await expect(d.locator('time')).toHaveAttribute('datetime', NEWEST.date!);
     await expect(d.locator('ul > li').first()).toBeVisible();

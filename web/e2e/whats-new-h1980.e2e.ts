@@ -1,6 +1,6 @@
 /**
  * H-1980 (SPEC-012 LOG-026 to LOG-029, LOG-086 (a), LOG-092, LOG-095; ACs 26 to 32 and 34 to 37): features in What's new
- * and the dialog's own heading, for what needs a real layout, at 1440, 390 and 320 wide.
+ * and the line under the dialog's title, for what needs a real layout, at 1440, 390 and 320 wide.
  *
  * Data: the dialog never shows an undated entry, so these tests give the app their own entries. `useChangelog` replaces
  * the bundled array in the script that defines it (as `card-symbols-h1792.e2e.ts` does for its art) and every test that
@@ -19,7 +19,7 @@ import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { ChangelogEntry } from '../src/app/shared/changelog/changelog';
 import { FEATURE_DATA, SPEC_WHATS_NEW_DATA } from '../src/app/shared/changelog/testing/whats-new-data';
-import { CHANGELOG, STATIC_PAGE, WHATS_NEW_HEADING, blockFirebase } from './fixtures';
+import { CHANGELOG, STATIC_PAGE, WHATS_NEW_LEAD, blockFirebase } from './fixtures';
 
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-h1980');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
@@ -69,7 +69,8 @@ async function seed(page: Page, theme: Theme, seen?: string): Promise<void> {
   );
 }
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: WHATS_NEW_HEADING });
+const dialog = (page: Page) => page.getByRole('dialog', { name: "What's new", exact: true });
+const lead = (page: Page) => dialog(page).locator('.whats-new-lead');
 const ok = (page: Page) => dialog(page).getByRole('button', { name: 'Oh, cool!' });
 const region = (page: Page) => dialog(page).locator('.mat-mdc-dialog-content');
 const changelogPage = (page: Page) => page.locator('app-changelog-page');
@@ -138,6 +139,13 @@ async function spoken(page: Page, index: number): Promise<{ name: string; expand
   return { name, expanded: nodes[0].properties?.find((p) => p.name === 'expanded')?.value.value };
 }
 
+/** Where an element's text starts, without its padding. */
+const textLeft = (el: Locator) =>
+  el.evaluate((e) => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return range.getBoundingClientRect().left;
+  });
 const top = async (el: Locator) => (await el.boundingBox())!.y;
 /** Each element starts below the end of the one before it. */
 async function expectStacked(els: Locator[]): Promise<void> {
@@ -151,9 +159,9 @@ async function expectStacked(els: Locator[]): Promise<void> {
 const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 /** The texts that are wider than their box; should be empty. */
 const cutOff = (root: Locator) =>
-  root.locator('h2, h3, h4, .feature-short, li').evaluateAll((els) =>
+  root.locator('h2, h3, h4, .whats-new-lead, .feature-short, li').evaluateAll((els) =>
     els
-      .filter((e) => !e.classList.contains('visually-hidden') && e.getClientRects().length > 0 && e.scrollWidth > e.clientWidth + 1)
+      .filter((e) => e.getClientRects().length > 0 && e.scrollWidth > e.clientWidth + 1)
       .map((e) => e.textContent),
   );
 const rowHeights = (root: Locator) => root.locator('summary').evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
@@ -177,21 +185,23 @@ for (const size of [
   test.describe(`${size.width} wide`, () => {
     test.use({ viewport: size });
 
-    test('LOG-026 / LOG-027 / AC 26 / AC 27 page: closed rows show headline and short line only; each opens and closes on its own; a reload closes them; no storage key, same URL', async ({ page }) => {
+    test('LOG-026 / LOG-027 / AC 26 / AC 27 page: closed rows show headline and short line only, Other small things last with the bullets in it; each opens and closes on its own; a reload closes them; no storage key, same URL', async ({ page }) => {
       const p = await openPage(page, FEATURE_DATA);
       const entry = p.locator('li.entry').first();
-      const [f1, f2] = await entry.locator('details').all();
+      const [f1, f2, other] = await entry.locator('details').all();
       const short = f1.getByText('By deck or by set');
-      const bullet = entry.locator('.bullets > li');
+      const bullet = other.locator('.feature-lines > li');
       const keys = () => page.evaluate(() => Object.keys(localStorage).sort());
       const [keysBefore, url] = [await keys(), page.url()];
 
       // AC 26
-      await expectStacked([entry.locator('h2'), entry.locator('time'), f1, f2, bullet]);
+      await expectStacked([entry.locator('h2'), entry.locator('time'), f1, f2, other]);
+      await expect(entry.locator('details')).toHaveCount(3);
+      await expect(other.locator('summary')).toHaveText('Other small things');
+      await expect(entry.locator('.bullets')).toHaveCount(0);
       await expect(short).toBeVisible();
       for (const line of await entry.locator('.feature-lines > li').all()) await expect(line).toBeHidden();
-      await expect(bullet).toBeVisible();
-      await expect(entry.locator('summary app-icon svg')).toHaveCount(2);
+      await expect(entry.locator('summary app-icon svg')).toHaveCount(3);
 
       // AC 27
       await f1.locator('summary').click();
@@ -199,7 +209,7 @@ for (const size of [
       for (const line of await f1.locator('.feature-lines > li').all()) await expect(line).toBeVisible();
       await expect(short).toBeHidden();
       await expect(f2.locator('.feature-lines > li')).toBeHidden();
-      await expect(bullet).toBeVisible();
+      await expect(bullet).toBeHidden();
       await f2.locator('summary').click();
       await expect(f2.getByText('Only line.')).toBeVisible();
       await expect(f1.getByText('First line.')).toBeVisible();
@@ -207,22 +217,29 @@ for (const size of [
       await expect(f1.getByText('First line.')).toBeHidden();
       await expect(short).toBeVisible();
       await expect(f2.getByText('Only line.')).toBeVisible();
+      await other.locator('summary').click();
+      await expect(bullet).toHaveText(['General app improvements and bug fixes']);
+      await expect(bullet).toBeVisible();
+      await expect(f1).not.toHaveAttribute('open');
+      await expect(f2).toHaveAttribute('open');
       expect(await keys()).toEqual(keysBefore);
       expect(page.url()).toBe(url);
       await page.reload();
-      await expect(p.locator('details')).toHaveCount(2);
+      await expect(p.locator('details')).toHaveCount(3);
       await expect(p.locator('details[open]')).toHaveCount(0);
     });
 
     for (const theme of THEMES) {
-      test(`LOG-029 / AC 26 / AC 34 look, ${theme}: headline 16 px at 600; short line, lines and bullets 14 px muted, at most 60ch; the same on the page and in the dialog`, async ({ page }) => {
+      test(`LOG-029 / AC 26 / AC 34 look, ${theme}: headline 16 px at 600; short line, lines and the bullets under Other small things 14 px muted, at most 60ch; the same on the page and in the dialog`, async ({ page }) => {
         const check = async (root: Locator) => {
           expect(await look(root.locator('.feature-title').first())).toEqual({ size: '16px', weight: '600', color: 'text' });
           expect((await look(root.locator('.feature-short').first())).size).toBe('14px');
           expect((await look(root.locator('.feature-short').first())).color).toBe('muted');
           await openAll(page, root);
           await page.mouse.move(0, 0);
-          for (const el of [root.locator('.feature-lines > li').first(), root.locator('.has-features .bullets > li').first()]) {
+          const lines = root.locator('.feature-lines > li');
+          await expect(lines.last()).toHaveText(ENTRY_10.bullets[ENTRY_10.bullets.length - 1]);
+          for (const el of [lines.first(), lines.last()]) {
             const l = await look(el);
             expect([l.size, l.color]).toEqual(['14px', 'muted']);
             const width = await el.evaluate((e) => [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).maxWidth)]);
@@ -243,21 +260,32 @@ for (const size of [
       });
     }
 
-    test("LOG-086 (a) / LOG-095 / LOG-092 (a) / AC 34 one entry: RJ's heading, the entry's title as quiet subtext directly under it, then date, features and bullet", async ({ page }) => {
+    test("LOG-086 (a) / LOG-095 / LOG-092 (a) / AC 34 one entry: What's new, RJ's line under it, the entry's title as quiet subtext, then date, features and Other small things", async ({ page }) => {
       const d = await openDialog(page, FEATURE_DATA, '0.0.1');
-      await expect(d.getByRole('heading', { level: 2 })).toHaveText(WHATS_NEW_HEADING);
-      await expect(d).toHaveAccessibleDescription('Test release');
-      await expectStacked([d.locator('h2'), d.locator('h3'), d.locator('time'), d.locator('details').nth(0), d.locator('details').nth(1), d.locator('.bullets')]);
+      await expect(d.getByRole('heading', { level: 2 })).toHaveText(["What's new"]);
+      await expect(lead(page)).toHaveText([WHATS_NEW_LEAD]);
+      await expect(d).toHaveAccessibleDescription(`${WHATS_NEW_LEAD} Test release`);
+      await expectStacked([d.locator('h2'), lead(page), d.locator('h3'), d.locator('time'), ...(await d.locator('details').all())]);
+      await expect(d.locator('details')).toHaveCount(3);
+      await expect(d.locator('details').last().locator('summary')).toHaveText('Other small things');
+      await expect(d.locator('.bullets')).toHaveCount(0);
       expect(await look(d.locator('h3'))).toEqual({ size: '16px', weight: '400', color: 'muted' });
-      await expect(d.getByRole('heading', { name: "What's new" })).toHaveCount(0);
+      // The line: a paragraph in the normal text colour, smaller than the title, both starting at the same left edge.
+      expect(await look(lead(page))).toEqual({ size: '16px', weight: '600', color: 'text' });
+      expect((await look(d.locator('h2'))).size).toBe('20px');
+      const left = await textLeft(d.locator('h2'));
+      for (const el of [lead(page), d.locator('h3')]) expect(Math.abs((await textLeft(el)) - left)).toBeLessThanOrEqual(1);
+      await expect(d.getByRole('heading', { name: WHATS_NEW_LEAD })).toHaveCount(0);
     });
 
-    test('LOG-086 (a) / LOG-095 / AC 35 several entries: the heading once, each title in its normal look, no description', async ({ page }) => {
+    test('LOG-086 (a) / LOG-095 / AC 35 several entries: the title and the line once, above the first entry, each entry title in its normal look, the line alone as description', async ({ page }) => {
       const d = await openDialog(page, SPEC_WHATS_NEW_DATA, '0.0.4');
-      await expect(d.getByRole('heading', { level: 2 })).toHaveText([WHATS_NEW_HEADING]);
+      await expect(d.getByRole('heading', { level: 2 })).toHaveText(["What's new"]);
+      await expect(lead(page)).toHaveText([WHATS_NEW_LEAD]);
+      await expectStacked([d.locator('h2'), lead(page), d.locator('h3').first()]);
       await expect(d.getByRole('heading', { level: 3 })).toHaveText(['Price lists', 'Sign in with a password', 'Scan your cards']);
       await expect(d.locator('time')).toHaveCount(3);
-      await expect(d).toHaveAccessibleDescription('');
+      await expect(d).toHaveAccessibleDescription(WHATS_NEW_LEAD);
       for (const title of await d.locator('h3').all()) expect(await look(title)).toEqual({ size: '20px', weight: '700', color: 'text' });
     });
 
@@ -274,7 +302,7 @@ for (const size of [
       await expect(d.locator('details, summary, app-icon')).toHaveCount(0);
     });
 
-    test("LOG-086 (a) / LOG-002 / LOG-012 / AC 36 the page as shipped, and with one entry: h1, tab title and footer link stay What's new, and the dialog's heading is nowhere", async ({ page }) => {
+    test("LOG-086 (a) / LOG-002 / LOG-012 / AC 36 the page as shipped, and with one entry: h1, tab title and footer link stay What's new, and the dialog's line is nowhere", async ({ page }) => {
       await seed(page, 'dark');
       for (const data of [null, [ENTRY_10]]) {
         if (data) await openPage(page, data);
@@ -282,7 +310,7 @@ for (const size of [
         await expect(page.getByRole('heading', { level: 1 })).toHaveText("What's new");
         await expect(page).toHaveTitle("What's new | Rift Builder");
         await expect(page.locator('footer a[href="/changelog"]')).toHaveText("What's new");
-        await expect(page.locator('body')).not.toContainText(WHATS_NEW_HEADING);
+        await expect(page.locator('body')).not.toContainText(WHATS_NEW_LEAD);
         for (const title of await changelogPage(page).locator('.entry-title').all()) expect((await look(title)).size).toBe('20px');
       }
     });
@@ -294,15 +322,20 @@ test.describe('screen reader', () => {
 
   test('LOG-028 / LOG-092 (e) / AC 29 heading levels, row names closed and open, and lists, on the page and in the dialog', async ({ page }) => {
     const check = async (root: Locator, level: number) => {
-      await expect(root.getByRole('heading', { level })).toHaveText(['Add cards faster', 'Test your opening hand', 'Also in this release']);
+      await expect(root.getByRole('heading', { level })).toHaveText(['Add cards faster', 'Test your opening hand', 'Other small things']);
       expect(await spoken(page, 0)).toEqual({ name: 'Add cards faster By deck or by set', expanded: false });
       expect(await spoken(page, 1)).toEqual({ name: 'Test your opening hand', expanded: false });
+      expect(await spoken(page, 2)).toEqual({ name: 'Other small things', expanded: false });
       const row = root.locator('summary').first();
       await row.click();
       await rest(page);
       expect(await spoken(page, 0)).toEqual({ name: 'Add cards faster', expanded: true });
       await expect(root.locator('ul.features')).toHaveRole('list');
       await expect(root.locator('ul.feature-lines').first()).toHaveRole('list');
+      await root.locator('summary').last().click();
+      await rest(page);
+      expect(await spoken(page, 2)).toEqual({ name: 'Other small things', expanded: true });
+      await expect(root.locator('ul.feature-lines').last()).toHaveRole('list');
     };
     const p = await openPage(page, FEATURE_DATA.slice(0, 1));
     await expect(p.getByRole('heading', { level: 2 })).toHaveText(['Test release']);
@@ -317,9 +350,9 @@ test.describe('screen reader', () => {
 test.describe('keyboard', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("LOG-092 (b), (d), (g) / LOG-087 / LOG-089 / AC 30 Tab goes over the rows and the button; the region joins only while the content overflows; Enter and Space open a row; Escape on a row closes the dialog", async ({ page }) => {
+  test("LOG-092 (b), (d), (g) / LOG-087 / LOG-089 / AC 30 Tab goes over the rows, Other small things too, and the button; the region joins only while the content overflows; Enter and Space open a row; Escape on a row closes the dialog", async ({ page }) => {
     const d = await openDialog(page, FEATURE_DATA, '0.0.1');
-    const [row1, row2] = await d.locator('summary').all();
+    const [row1, row2, other] = await d.locator('summary').all();
     const details1 = d.locator('details').first();
     const tabThrough = async (stops: Locator[], key: string) => {
       for (const stop of stops) {
@@ -330,8 +363,8 @@ test.describe('keyboard', () => {
 
     // Everything fits: focus starts on the button and the region is no stop.
     await expect(region(page)).not.toHaveAttribute('tabindex');
-    await tabThrough([row1, row2, ok(page), row1], 'Tab');
-    await tabThrough([ok(page), row2, row1], 'Shift+Tab');
+    await tabThrough([row1, row2, other, ok(page), row1], 'Tab');
+    await tabThrough([ok(page), other, row2, row1], 'Shift+Tab');
     await page.keyboard.press('Space');
     await expect(details1).toHaveAttribute('open');
     await expect(row1).toBeFocused();
@@ -342,6 +375,19 @@ test.describe('keyboard', () => {
     await expect(row1).toBeFocused();
     await expect(d).toBeVisible();
     await rest(page);
+
+    // The last row, Other small things, opens and closes with the keyboard too.
+    const bullet = d.getByText('General app improvements and bug fixes');
+    await expect(bullet).toBeHidden();
+    await tabThrough([row2, other], 'Tab');
+    await page.keyboard.press('Enter');
+    await expect(bullet).toBeVisible();
+    await expect(other).toBeFocused();
+    await rest(page);
+    await page.keyboard.press('Space');
+    await expect(bullet).toBeHidden();
+    await rest(page);
+    await tabThrough([row2, row1], 'Shift+Tab');
 
     // A window just tall enough for the closed rows (the dialog's cap is the window less 4rem): opening one overflows.
     const surface = (await page.locator('.mat-mdc-dialog-surface').boundingBox())!;
@@ -354,11 +400,11 @@ test.describe('keyboard', () => {
     await expect(ok(page)).toBeInViewport({ ratio: 1 });
     await expect(row1).toBeFocused();
     await rest(page);
-    await tabThrough([row2, ok(page), region(page), row1], 'Tab');
+    await tabThrough([row2, other, ok(page), region(page), row1], 'Tab');
     await page.keyboard.press('Enter');
     await rest(page);
     await expect(region(page)).not.toHaveAttribute('tabindex');
-    await tabThrough([row2, ok(page), row1], 'Tab');
+    await tabThrough([row2, other, ok(page), row1], 'Tab');
 
     await page.keyboard.press('Escape');
     await expect(d).toHaveCount(0);
@@ -406,7 +452,7 @@ test.describe('320 wide', () => {
         expect(await cutOff(p)).toEqual([]);
         expect(Math.min(...(await rowHeights(p)))).toBeGreaterThanOrEqual(44);
       };
-      expect(await p.locator('summary').count()).toBe(ENTRY_10.features!.length);
+      expect(await p.locator('summary').count()).toBe(ENTRY_10.features!.length + 1); // and Other small things
       await check();
       const row = p.locator('summary').first();
       const box = (await row.boundingBox())!;
@@ -420,37 +466,47 @@ test.describe('320 wide', () => {
       await check();
     });
 
-    test(`LOG-091 / LOG-092 (f) / AC 32 / AC 37 dialog with 0.0.10, ${theme}, all closed and all open: the heading wraps, Oh, cool! stays at the bottom while the content scrolls, no sideways scroll`, async ({ page }) => {
+    test(`LOG-091 / LOG-092 (f) / AC 32 / AC 37 dialog with 0.0.10, ${theme}, all closed and all open: the title and the line are whole, Oh, cool! stays at the bottom while the content scrolls, no sideways scroll`, async ({ page }) => {
       const d = await openDialog(page, DATED_10, '0.0.9', theme);
-      await dialogFits(page, d);
+      await dialogFits(page, d, d.locator('summary').last());
       await openAll(page, d);
-      await dialogFits(page, d);
+      await dialogFits(page, d, d.locator('.feature-lines > li').last());
     });
   }
+});
+
+test.describe('390 x 844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('LOG-091 / LOG-092 (d) dialog with 0.0.10, all rows closed: everything fits, so the content does not scroll and is no tab stop', async ({ page }) => {
+    const d = await openDialog(page, DATED_10, '0.0.9');
+    await expect(d.locator('summary')).toHaveCount(ENTRY_10.features!.length + 1);
+    await expect(d.locator('details[open]')).toHaveCount(0);
+    expect(await region(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(region(page)).not.toHaveAttribute('tabindex');
+    await expect(d.locator('summary').last()).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test.describe('390 wide, 200% text', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('LOG-086 (a) / LOG-092 (f) / AC 37 dialog with 0.0.10: the heading wraps and is not cut off, Oh, cool! is fully visible, the entries scroll to the end, no sideways scroll', async ({ page }) => {
+  test('LOG-086 (a) / LOG-092 (f) / AC 37 dialog with 0.0.10: the title and the line are not cut off, Oh, cool! is fully visible, the entries scroll to the end, no sideways scroll', async ({ page }) => {
     const d = await openDialog(page, DATED_10, '0.0.9', 'dark', 200);
     expect((await look(d.locator('h2'))).size).toBe('40px');
-    await dialogFits(page, d);
+    expect((await look(lead(page))).size).toBe('32px');
+    await dialogFits(page, d, d.locator('summary').last());
     await openAll(page, d);
-    await dialogFits(page, d);
+    await dialogFits(page, d, d.locator('.feature-lines > li').last());
   });
 });
 
-/** The phone sheet with more content than room: heading whole, rows big enough, button in view at both ends of the scroll. */
-async function dialogFits(page: Page, d: Locator): Promise<void> {
-  const heading = d.locator('h2');
-  const lines = await heading.evaluate((h) => {
-    const range = document.createRange();
-    range.selectNodeContents(h);
-    return new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size;
-  });
-  expect(lines).toBeGreaterThan(1);
-  await expect(heading).toBeInViewport({ ratio: 1 });
+/**
+ * The phone sheet with more content than room: title and line whole, rows big enough, button in view at both ends of
+ * the scroll. `end`: the last thing shown.
+ */
+async function dialogFits(page: Page, d: Locator, end: Locator): Promise<void> {
+  await expect(d.locator('h2')).toBeInViewport({ ratio: 1 });
   expect(await cutOff(d)).toEqual([]);
   expect(Math.min(...(await rowHeights(d)))).toBeGreaterThanOrEqual(44);
   expect(await pageWidth(page)).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -462,9 +518,10 @@ async function dialogFits(page: Page, d: Locator): Promise<void> {
   expect(await content.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
   await expect(content).toHaveAttribute('tabindex', '0');
   await content.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-  await expect(d.locator('.bullets > li').last()).toBeInViewport({ ratio: 1 });
+  await expect(end).toBeInViewport({ ratio: 1 });
   await expect(ok(page)).toBeInViewport({ ratio: 1 });
   await content.evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(lead(page)).toBeInViewport({ ratio: 1 });
   await expect(d.locator('h3').first()).toBeInViewport({ ratio: 1 });
   await expect(ok(page)).toBeInViewport({ ratio: 1 });
 }
