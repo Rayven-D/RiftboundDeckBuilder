@@ -32,7 +32,6 @@ import { KEYWORD_INDEX, KeywordList, keywordRowsFor } from './keyword-list';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { keepStepFocus } from '../card-sheet/step-focus';
 import { playEnter } from '../motion';
-import { OnePress } from '../second-press';
 import { HiddenBadge } from '../deck/hidden-badge';
 import { type CardDialogTags, CardTagsSection } from './card-tags';
 import { isTyping } from '../wishlist/wishlist-dialog';
@@ -141,7 +140,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
  */
 @Component({
   selector: 'app-card-dialog',
-  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection, CardPrice, OnePress],
+  imports: [CardArt, StatusLabel, Icon, MetaChip, MatIconButton, MatButton, KeywordList, RouterLink, HiddenBadge, NgTemplateOutlet, CardFactsSection, CardTagsSection, CardPrice],
   template: `
     @if (detail(); as d) {
       <div
@@ -467,7 +466,7 @@ export const CARD_DIALOG_KIND = 'collection-card';
             <p class="muted">Hidden from friends.</p>
           }
           <!-- H-2149: one button that changes its words, so the focus stays on it. -->
-          <button matButton="outlined" type="button" appOnePress (click)="toggleHidden(!cardHidden())">
+          <button matButton="outlined" type="button" (click)="toggleHidden(!cardHidden())">
             <app-icon matButtonIcon [name]="cardHidden() ? 'visibility' : 'visibility_off'" />{{ cardHidden() ? 'Show to friends' : 'Hide from friends' }}
           </button>
         </section>
