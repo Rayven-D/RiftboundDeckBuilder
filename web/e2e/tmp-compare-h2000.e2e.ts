@@ -224,7 +224,10 @@ async function friendTiles(page: Page): Promise<Shots> {
     ];
     tiles.forEach((t, i) => {
       t['views'].cache.set(`friend-${i}`, { view: seen[i], at: Date.now() });
-      t['views'].slot(`friend-${i}`).set({ view: seen[i], loading: false, error: null });
+      const slot = t['views'].slot(`friend-${i}`);
+      slot.set({ view: seen[i], loading: false, error: null });
+      // The page's own call for this friend fails a moment later and would put the empty state back.
+      slot.set = () => undefined;
     });
   });
   await expect(page.locator('li[app-friend-tile]').first()).toContainText('2 decks');
