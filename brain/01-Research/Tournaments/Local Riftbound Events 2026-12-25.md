@@ -29,6 +29,10 @@ sources:
 
 RJ, 2026-12-25: "let's do some research on RIftbound local events. Let's start research on how we can find local riftbound events (nexus nights, skirmishes, prereleases) would it be an API? who knows. let's look into that first"
 
+**RJ's answer, 2026-12-25** (word for word, relayed by the Session Orchestrator; asked about the button, on Home, and about asking Riot): "Not now for both but keep events in memory. Theres no actual API for it? What's the page you're looking at"
+
+**Parked:** both are kept for later, and nobody asks again until RJ brings it up. Then check first whether Riot has an events API by that time ([API list](https://developer.riotgames.com/apis#riftbound-content-v1), [DevRel posts](https://developer.riotgames.com/)).
+
 ## Summary
 **Would it be an API? Not today.** Riot runs the official list itself, at **playriftbound.com/events**, but offers no public API for it: Riot's Riftbound API has one method, and it returns card content only. The website must get its data from somewhere, but that is undocumented and so **not** permission.
 
@@ -37,13 +41,13 @@ RJ, 2026-12-25: "let's do some research on RIftbound local events. Let's start r
 - **Fan sites do show store events.** The ones that name a method read Riot's or UVS's site by program. None shows a permission.
 - **Riot has left a door open.** It says it wants community tools to go on, if they follow its developer rules.
 
-**Recommendation:** (1) a plain **"Find local events" button** that opens the official finder. It needs no API, no key and no location. (2) Meanwhile **RJ asks Riot** for a documented events feed or written permission (draft below). (3) Build no event list of our own until Riot says yes.
+**Recommendation (made before RJ's answer, now parked):** (1) a plain **"Find local events" button** that opens the official finder. It needs no API, no key and no location. (2) Meanwhile **RJ asks Riot** for a documented events feed or written permission (draft below). (3) Build no event list of our own until Riot says yes.
 
 ## Options, ranked
 | Rank | Option | Allowed today? | Coverage | Key / cost | Verdict |
 |---|---|---|---|---|---|
-| **1** | Button to https://playriftbound.com/events | Yes, as far as found: no rule against linking in Riot's Terms of Service | Everything official | none / free | **Do first** (H-2020) |
-| **2** | Ask Riot for an events API or written permission | Needs Riot's yes | Everything official | would be Riot's API key / unknown | **Ask now** (H-2021); expect a long wait |
+| **1** | Button to https://playriftbound.com/events | Yes, as far as found: no rule against linking in Riot's Terms of Service | Everything official | none / free | My first pick; parked (H-2020) |
+| **2** | Ask Riot for an events API or written permission | Needs Riot's yes | Everything official | would be Riot's API key / unknown | My pick alongside it; parked (H-2021). Expect a long wait |
 | 3 | Same button with the place filled in | Works, but the link form is undocumented | Everything official | none / free | Later, if at all: needs coordinates, may break without notice |
 | 4 | TopDeck.gg API | Yes, with a visible credit and link | Very small for local events; some larger ones | free key, needs an account and a server function | Not worth it now; look again if stores move there |
 | 5 | Players or stores enter events in our app | Yes | Starts empty | free | No: needs moderation and goes stale, while Riot's list is complete |
@@ -142,7 +146,7 @@ Only the first was checked in a browser; the rest were read through a summarisin
 
 **Expect a wait.** Riot's [December 2026 update](https://developer.riotgames.com/devrel-update-december-2026.html) names a four-digit backlog of API key requests, with some waits over 12 months. The team is back in January, and new policy pages are being worked on for 2027.
 
-### Draft message to Riot (not sent; RJ decides)
+### Draft message to Riot (not sent; parked)
 > **Subject:** Riftbound store events in a third-party app: is there a supported way?
 >
 > Hello,
@@ -189,4 +193,4 @@ Showing registered players' names would add other people's personal data. Leave 
 - Riot's key requirement is for apps using its assets. No page answers our exact question about event data, so the reading of the terms here is ours, not legal advice.
 
 ## Impacts
-_No spec changes yet._ Follow-ups wait for RJ: H-2020 (button) and H-2021 (message to Riot) on the [[Handoff Board]]. A later feature would touch [[Tournament Deck Catalog]] or [[Home Page]] (where the button goes) and, only if we handle a location, [[Accounts and Sync]] (privacy notice). See also [[Riot Developer Rules]], [[Formats]] and [[Format Catalog]].
+_No spec changes._ Parked by RJ, 2026-12-25: H-2020 (button) and H-2021 (message to Riot) on the [[Handoff Board]]. A later feature would touch [[Tournament Deck Catalog]] or [[Home Page]] (where the button goes) and, only if we handle a location, [[Accounts and Sync]] (privacy notice). See also [[Riot Developer Rules]], [[Formats]] and [[Format Catalog]].
