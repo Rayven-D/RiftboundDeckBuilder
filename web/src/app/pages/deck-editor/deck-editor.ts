@@ -520,7 +520,7 @@ export class DeckEditor {
     // our own entry (H-1970), that entry still has its state, and the router says so with a skip.
     let before = 0;
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
-      if (e instanceof NavigationEnd || e instanceof NavigationSkipped) before = this.stepsBefore();
+      if (e instanceof NavigationEnd) before = this.stepsBefore();
       else if (e instanceof NavigationCancel && before > 0 && this.stepsBefore() === 0) {
         if (this.router.currentNavigation()?.trigger === 'popstate') before = 0;
         else this.location.replaceState(this.location.path(true), '', { ...(this.location.getState() as object | null), [STEPS_BEFORE]: before });
