@@ -125,6 +125,8 @@ RJ's words: "every orchestrator run will do this so i can see what's going on wh
   - `laptop`, shown under "Currently running" as **PC**: `title`, `passed`, `failed`, `running`, `total`, and `next`, its
     queue (list of texts).
   - `github`, shown beside it as **GitHub Actions**: `running` and `queue`, lists of `{text, url}`, each linking to its run.
+    The GitHub tests session keeps `github` and the branches' test counts live (RJ 2026-12-25). Read `board/now` fresh with `db_get` before
+    every write, and keep its numbers.
 - Update it at every change: a result, a new commit, the slot moving, a validation, a PR, a question for RJ. At `start`,
   fill in every active session. When a branch is in `dev`, say so there, and take it off at the next update.
 - Plain words, no file paths, no secrets, no email.
