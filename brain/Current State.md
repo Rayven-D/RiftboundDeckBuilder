@@ -86,7 +86,7 @@ RJ, 2026-12-25 (relayed): "After everything that's running now is done and merge
 ### Everything else
 - **Board run 13, new defaults for large text on phones (*default, proposed*):** [[Your Decks Ownership View]] Open question 48, [[My Collection]] 40, [[Accounts and Sync]] 47, [[Card Search and Filters]] 23.
 - **Board run 14, new defaults (*default, proposed*, no RJ words):** closing a saving search, Keep editing after Back and the no-price count, in SPEC-003, 006, 014, 019 and 021 (for example [[Card Search and Filters]] Open question 24, [[TCGplayer Prices]] 34).
-- **Home with real cards (H-2000):** done, its PR brings these notes; new: H-2005, H-2007, H-2008. SPEC-017 0.3.0 shows seven examples with real cards and the real Top 8 of RC Europe. RJ confirmed the three changed texts (2026-12-25): "use new ones for all". Still unanswered: the green tag in Home's steps bar; the version as built stays until then.
+- **Home with real cards (H-2000):** done, its PR brings these notes; new: H-2005, H-2007, H-2008. SPEC-017 0.3.0 shows seven examples with real cards and the real Top 8 of RC Europe. RJ confirmed the three changed texts (2026-12-25): "use new ones for all". Still unanswered by RJ: how wide the green step in the deck example is at 1440 (A as built, B wide); A stays until then.
 - **What's new, new defaults (*default, proposed*):** [[Changelog]] Open question 26, with the few words on closed rows. RJ has seen them and asked for no change.
 - **H-1852:** a second look before the plain print of a card with an `a` print? Run 5's figures are in the row; run 6 answers it in part.
 - **Board run 2, new defaults (*default, proposed*):** [[My Collection]] Open question 37, [[Trades]] Open question 26, [[Wishlist]] Open question 28.
