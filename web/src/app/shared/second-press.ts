@@ -77,7 +77,7 @@ export function sinceDialogClosing(time: number): number {
   return time - closingAt;
 }
 
-/** `appOnePress` on a button whose press changes the step in its dialog, or takes the button away without a dialog. */
+/** `appOnePress` on a button whose press changes the step in its dialog, takes the button away without a dialog, or turns it into its opposite (Select all). */
 @Directive({ selector: '[appOnePress]', host: { '(click)': 'pressed()' } })
 export class OnePress {
   protected readonly pressed = armSecondPress;

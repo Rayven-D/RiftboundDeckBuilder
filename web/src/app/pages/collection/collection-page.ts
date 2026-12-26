@@ -146,6 +146,7 @@ import { CollectionImport } from '../../core/import/collection-import';
 import { PageFab } from '../../shared/page-fab';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
+import { OnePress } from '../../shared/second-press';
 import type { StoredPrintingCodes } from '../../shared/storage/records';
 import { NOTICE_POSITION, noticeOptions } from '../../shared/sync/notice';
 import { TEST_TEXT, TestSetId, isTestCollection } from '../../shared/collection/test-data';
@@ -332,6 +333,7 @@ interface Loaded {
     EmptyState,
     Icon,
     MetaChip,
+    OnePress,
     PageFab,
     FileDrop,
     CollectionTile,

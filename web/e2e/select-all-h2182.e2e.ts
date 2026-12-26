@@ -240,6 +240,41 @@ for (const size of SIZES) {
     expect(await focused()).toEqual([true, 'Deselect all']);
   });
 
+  test(`COLL-118 / H-2182 (${size.width}): Select all pressed twice selects everything, Deselect all pressed twice nothing; Enter twice still does both`, async ({ page }) => {
+    await open(page, size);
+    await startSelecting(page);
+    const expectAll = async (on: boolean) => {
+      await expect(selectAll(page)).toHaveText(on ? 'Deselect all' : 'Select all');
+      await expect(count(page)).toHaveText(on ? countText(page, TILES, total) : countText(page, 0, 0));
+    };
+    await pressBoth(page, await middleOf(selectAll(page)));
+    await pressPauseOver(page);
+    await expectAll(true);
+    // One more press, after the pause, is a press of its own.
+    await selectAll(page).click();
+    await expectAll(false);
+    await pressPauseOver(page);
+    await selectAll(page).click();
+    await expectAll(true);
+    await pressPauseOver(page);
+    await pressBoth(page, await middleOf(selectAll(page)));
+    await pressPauseOver(page);
+    await expectAll(false);
+
+    // The app counts each Enter: all selected after the first, none after the second.
+    await selectAll(page).focus();
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { __labels: string[] }).__labels = seen;
+      const button = document.querySelector('button.select-all')!;
+      new MutationObserver(() => seen.push(button.textContent!.trim())).observe(button, { subtree: true, childList: true, characterData: true });
+    });
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __labels: string[] }).__labels)).toEqual(['Deselect all', 'Select all']);
+    await expectAll(false);
+  });
+
   test(`COLL-118 (i) / H-2182 (${size.width}): "Delete <c> copies?" for everything opens on Cancel; Enter there writes nothing and keeps the selection; a double press on Delete from collection… doesn't answer it`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, size);
