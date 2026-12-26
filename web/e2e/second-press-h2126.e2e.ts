@@ -211,15 +211,18 @@ for (const size of [DESKTOP, PHONE]) {
     await expect(hide).toBeFocused();
     expect(await hidden()).toBe(false);
     await expect(notice(page)).toHaveCount(0, { timeout: 10_000 }); // it closes by itself after 6 s
-    const at = overlap((await hide.boundingBox())!, [moved], 'Hide from friends and Show to friends');
+    // On phones Show to friends covers part of the place. On desktop the notice moves the dialog down too: the row above lies there.
+    const at = size.width < 640 ? overlap((await hide.boundingBox())!, [moved], 'Hide from friends and Show to friends') : await middleOf(hide);
     await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // so the press has to bring the focus
 
     await pressBoth(page, at);
     await pressPauseOver(page);
     expect(await hidden(), 'hidden after the double press').toBe(true);
     await expect(show).toBeFocused();
-    expect(await under(page, at)).toBe('Show to friends'); // where the second press landed
-    await page.mouse.click(at.x, at.y);
+    await expect(dialogs(page)).toHaveCount(1); // the second press opened nothing either
+    if (size.width < 640) expect(await under(page, at)).toBe('Show to friends'); // where the second press landed
+    if (size.width < 640) await page.mouse.click(at.x, at.y);
+    else await show.click();
     await expect(hide).toBeFocused();
     expect(await hidden()).toBe(false);
   });
