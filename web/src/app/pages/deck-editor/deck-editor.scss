@@ -14,6 +14,15 @@
   white-space: nowrap;
 }
 
+// Brief H-1829 A1: on phones 8 px above the guide's name line (the page's own gap is 24), so the cards start higher.
+// Not under the guest banner, which keeps its distance.
+@media (max-width: 40rem) {
+  :not(app-guest-banner) + app-guide,
+  .loading:has(.skeleton-chain) {
+    margin-top: calc(var(--space-2) - var(--space-5));
+  }
+}
+
 // DECK-171 (H-1829): the guided New deck's name line, projected into app-guide.
 .name-line {
   display: flex;
