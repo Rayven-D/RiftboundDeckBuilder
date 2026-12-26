@@ -7,7 +7,7 @@ Newest first. One short entry per working session.
 
 Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-23]], [[Session Log 2026-12-06 to 2026-12-10]], [[Session Log 2026-12-03 to 2026-12-06]], [[Session Log 2026-12-01 to 2026-12-03]], [[Session Log 2026-11-26 to 2026-11-30]], [[Session Log 2026-11-24 to 2026-11-25]], [[Session Log 2026-11-23 to 2026-11-24]] (archived).
 
-## 2026-12-25: Board run 9, card text and buttons (laptop, `claude/board-run-9-text-buttons-20cc92`)
+## 2026-12-25: Board run 9, card text and buttons (laptop, PR 296, merged as 88159ad1)
 - PASS, closed: H-1492, H-1842, H-1898 on try 1; H-1799 and H-1441 on try 2; H-1221 on try 5 ([[Validation Board run 9 2026-12-25]]).
 - A gear's details show what it gives its unit: its second text right under the card's own, and its Might with a plus. RJ, relayed: "yes both, no extras". Search with rules text and the Keywords list read that text too (*default, proposed*).
 - With text at 200 % buttons grow with their words, and the Collection place name reads in full. Raised cards and the Add button no longer tremble under the pointer.
