@@ -66,6 +66,7 @@ export function watchRefusedBack(navigation: NavigationLike | undefined = global
       if (by === 0 || home) return;
       scroll = { before: start.y, now: scrollY };
       location.historyGo(by);
+      setTimeout(() => scrollTo(0, 0), 100);
     }, 0);
   };
 
