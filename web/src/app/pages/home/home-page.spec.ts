@@ -187,12 +187,12 @@ describe('HomePage (SPEC-017)', () => {
     expect(tile.querySelector('app-lock-band app-count-badge')).not.toBeNull();
   });
 
-  it('HOME-022 / AC 5: band 5 holds two wishlist tiles: Want 2 needed for 2 decks, and Want 1 with no chip', async () => {
+  it('HOME-022 / AC 5: band 5 holds two wishlist tiles: ×2 on the card, needed for 2 decks, and one that wants 1 with no tag and no chip', async () => {
     const el = await render();
     const tiles = Array.from(el.querySelectorAll('#wishlist .panel app-wishlist-tile'));
-    expect(tiles.map((t) => [text(t.querySelector('.name')), text(t.querySelector('.want')), text(t.querySelector('app-needed-for-chip'))])).toEqual([
-      ['Hextech Ray', 'Want 2', 'Needed for 2 decks'],
-      ['Storm Caller', 'Want 1', ''],
+    expect(tiles.map((t) => [text(t.querySelector('.name')), text(t.querySelector('app-count-badge')), text(t.querySelector('app-needed-for-chip'))])).toEqual([
+      ['Hextech Ray', '×2', 'Needed for 2 decks'],
+      ['Storm Caller', '', ''],
     ]);
   });
 

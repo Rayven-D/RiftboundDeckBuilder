@@ -60,7 +60,8 @@ function measure(tile: Locator, artSel: string, overlaySels: Record<string, stri
         });
         return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
       };
-      const [l1, l2] = [lum(cs.color), lum(cs.backgroundColor)].sort((x, y) => y - x);
+      const fill = getComputedStyle(b, '::before').backgroundColor; // the green; the badge's own white is the edge (H-1843)
+      const [l1, l2] = [lum(cs.color), lum(fill)].sort((x, y) => y - x);
       const overlays: Record<string, Box> = {};
       for (const [name, sel] of Object.entries(overlaySels)) {
         const o = el.querySelector<HTMLElement>(sel);
@@ -76,7 +77,7 @@ function measure(tile: Locator, artSel: string, overlaySels: Record<string, stri
           transform: cs.transform,
           contrast: Math.round(((l1 + 0.05) / (l2 + 0.05)) * 10) / 10,
           border: cs.borderTopColor,
-          fill: cs.backgroundColor,
+          fill,
         },
         overlays,
       };
@@ -94,7 +95,7 @@ function expectPlaced(m: Measure, opts: { height: number; lift: number }, label:
   const artHeight = m.art.top - m.art.bottom;
   expect(Math.abs(width - m.badge.right - 4), `${label}: right edge 4 px in`).toBeLessThanOrEqual(1);
   expect(Math.round(m.badge.top - m.badge.bottom), `${label}: height`).toBe(opts.height);
-  expect(m.badge.right - m.badge.left, `${label}: min width`).toBeGreaterThanOrEqual(32 - 0.5);
+  expect(m.badge.right - m.badge.left, `${label}: min width`).toBeGreaterThanOrEqual(36 - 0.5);
   expect(Math.abs(m.badge.bottom - (opts.lift + 4)), `${label}: bottom offset`).toBeLessThanOrEqual(0.6);
   expect(m.badge.left, `${label}: inside the art (left)`).toBeGreaterThanOrEqual(0);
   expect(m.badge.right, `${label}: inside the art (right)`).toBeLessThanOrEqual(width);
@@ -168,8 +169,49 @@ test('COLL-125 (d) / SPEC-007 AC 73: the badge text measures at least 4.5:1 on i
     const m = await measure(t, '.frame', {});
     console.log(`contrast ${scheme}`, m.badge.contrast, m.badge.fill);
     expect(m.badge.contrast).toBeGreaterThanOrEqual(4.5);
-    expect(m.badge.fill).not.toMatch(/rgba\(.*, 0(\.\d+)?\)$/);
+    expect(m.badge.fill).toBe('rgb(11, 131, 107)');
   }
+});
+
+test('COLL-125 (c) / SPEC-007 AC 73 (H-1843): on a 96 px wide card the tag holds its figures up to ×999, at 100 % and 200 % text, and never touches the variant ribbon', async ({ page }) => {
+  for (const [size, zoom] of [[DESKTOP, 100], [DESKTOP, 200], [PHONE, 100], [PHONE, 200]] as const) {
+    await open(page, '/styleguide', size);
+    await page.addStyleTag({ content: `html { font-size: ${zoom}% !important; } .collection-preview .frame { width: 96px !important; }` });
+    await expect(page.locator('.collection-preview .frame app-count-badge .badge').first()).toBeVisible();
+    const seen = await page.locator('.collection-preview .frame:has(app-count-badge .badge)').evaluateAll((els) =>
+      els.map((el) => {
+        const badge = el.querySelector('app-count-badge .badge')!;
+        const [art, b] = [el.getBoundingClientRect(), badge.getBoundingClientRect()];
+        const range = document.createRange();
+        range.selectNodeContents(badge);
+        const t = range.getBoundingClientRect();
+        const ribbon = el.querySelector('.ribbon')?.getBoundingClientRect();
+        return { text: badge.textContent!.trim(), left: b.left - art.left, height: b.height, sides: [t.left - b.left, b.right - t.right], room: b.height - t.height, ribbonGap: ribbon ? b.top - ribbon.bottom : null };
+      }),
+    );
+    console.log(`tag ${size.width} ${zoom} %`, JSON.stringify(seen));
+    expect(seen.map((s) => s.text)).toEqual(expect.arrayContaining(['×2', '×12', '×999']));
+    expect(seen.some((s) => s.ribbonGap !== null)).toBe(true);
+    for (const s of seen) {
+      expect(s.left, s.text).toBeGreaterThanOrEqual(3.5); // 4 px clear, as at the right
+      expect(s.height).toBeCloseTo(((size === PHONE ? 26 : 24) * zoom) / 100, 0);
+      expect(Math.min(...s.sides), `${s.text}: figures clear of the slanted ends`).toBeGreaterThanOrEqual(7);
+      expect(s.room, `${s.text}: figures not taller than the tag`).toBeGreaterThanOrEqual(0);
+      if (s.ribbonGap !== null) expect(s.ribbonGap).toBeCloseTo(4, 0);
+    }
+  }
+});
+
+test('COLL-125 (d) (H-1843): in forced colors the tag is a plain box with a border, and the number shows', async ({ page }) => {
+  await open(page, '/styleguide', DESKTOP);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const badge = page.locator('.collection-preview .frame app-count-badge .badge').first();
+  await expect(badge).toBeVisible();
+  const s = await badge.evaluate((e) => {
+    const c = getComputedStyle(e);
+    return { clip: c.clipPath, border: c.borderTopWidth, before: getComputedStyle(e, '::before').display, differs: c.color !== c.backgroundColor };
+  });
+  expect(s).toEqual({ clip: 'none', border: '1px', before: 'none', differs: true });
 });
 
 test('COLL-125 (b) / SPEC-007 AC 73: on the styleguide sample tiles the badge stacks 4 px above the older two-line lock band, whatever its height', async ({ page }) => {
