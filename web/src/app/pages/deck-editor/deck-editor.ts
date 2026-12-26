@@ -4,7 +4,7 @@ import { openTestDraw } from '../../shared/test-draw/open-test-draw';
 import { computeDeckStats } from '../../core/decks/deck-stats';
 import { FillNotices } from '../../shared/deck/fill-notices';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -27,8 +27,8 @@ import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Router } from '@angular/router';
+import { filter, firstValueFrom, map, takeUntil, timer } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
 import {
@@ -154,6 +154,10 @@ interface Loaded {
 
 const PHONE = '(max-width: 39.99rem)';
 const DESKTOP = '(min-width: 64rem)';
+/** Key in `history.state`: how many addresses of this visit to the editor lie before this one (H-1834). */
+const STEPS_BEFORE = 'guideStepsBefore';
+/** The longest `leave` waits for the browser to go back. */
+const BACK_WAIT_MS = 1000;
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 
 function localToday(): string {
@@ -201,6 +205,7 @@ export class DeckEditor {
   private readonly pageNotices = inject(PageNotices);
   private readonly fillNotices = inject(FillNotices);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly title = inject(Title);
   private readonly doc = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -409,7 +414,9 @@ export class DeckEditor {
     const g = this.rules();
     return !g || guideAllows(g, this.draft());
   });
-  protected readonly guided = computed(() => this.guideDeck() && this.editorParam() !== 'full' && this.guideFits());
+  protected readonly guided = computed(() => this.held()?.guided ?? (this.guideDeck() && this.editorParam() !== 'full' && this.guideFits()));
+  /** What stays on screen while `leave` goes back over the guide's own addresses (H-1834). */
+  private readonly held = signal<{ readonly guided: boolean; readonly step: GuideStep } | null>(null);
   /** DECK-167: which skeleton shows: a new deck, or an address with a step, is the guide's. */
   protected readonly guideLoading = computed(() => this.editorParam() !== 'full' && (this.isNew() || isGuideStep(this.stepParam())));
   /** DECK-153 (d): Back to steps in the full editor. */
@@ -417,6 +424,8 @@ export class DeckEditor {
   /** The step when the address has none that can show: Legend, or the first unfinished one (DECK-151, DECK-152). */
   private readonly openStep = signal<GuideStep>('legend');
   protected readonly step = computed((): GuideStep => {
+    const held = this.held();
+    if (held) return held.step;
     const p = this.stepParam();
     if (isGuideStep(p) && stepOpen(p, this.draft())) return p;
     return stepOpen(this.openStep(), this.draft()) ? this.openStep() : 'legend';
@@ -503,7 +512,18 @@ export class DeckEditor {
     // DECK-153 (d): Back from the full editor with something the guide doesn't allow stays in the full editor, for good.
     effect(() => {
       if (this.phase() !== 'ready' || !this.guideDeck() || this.guided() || this.editorParam() === 'full') return;
+      if (this.leaving) return; // `leave` goes back over the steps
       untracked(() => this.navigate({ editor: 'full' }, true));
+    });
+    // H-1834: a leave the user took back ("Keep editing") makes the router write this address again, without our state.
+    // After a Back it is an earlier address, the first of the guide's from now on.
+    let before = 0;
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationEnd) before = this.stepsBefore();
+      else if (e instanceof NavigationCancel && before > 0 && this.stepsBefore() === 0) {
+        if (this.router.currentNavigation()?.trigger === 'popstate') before = 0;
+        else this.location.replaceState(this.location.path(true), '', { ...(this.location.getState() as object | null), [STEPS_BEFORE]: before });
+      }
     });
     // DECK-166 (b): the first step takes "Earlier deck kept." away.
     effect(() => {
@@ -613,7 +633,7 @@ export class DeckEditor {
         stored = await s.decks.get(id);
       } catch {
         // DECK-091 / DECK-110: a newer record is read-only; its /edit route goes to Deck detail.
-        if (current()) this.leave(['/decks', id]);
+        if (current()) void this.leave(['/decks', id]);
         return;
       }
       if (!stored) {
@@ -621,7 +641,7 @@ export class DeckEditor {
         return;
       }
       if (isReadOnlyDeck(stored)) {
-        if (current()) this.leave(['/decks', id]);
+        if (current()) void this.leave(['/decks', id]);
         return;
       }
     }
@@ -644,7 +664,7 @@ export class DeckEditor {
     if (!current()) return;
     // DECK-123: a locked deck's cards can't be edited; /edit goes to Deck detail with the notice.
     if (stored && storedLockState(locks, stored)?.locked) {
-      this.leave(['/decks', stored.id]);
+      void this.leave(['/decks', stored.id]);
       this.snackBar.open(EDITOR_TEXT.lockedEdit, undefined, noticeOptions('info'));
       return;
     }
@@ -709,7 +729,14 @@ export class DeckEditor {
 
   private navigate(queryParams: { step?: GuideStep; editor?: 'full' }, replaceUrl = false): Promise<boolean> {
     const id = this.deckId();
-    return this.router.navigate(id === null ? ['/decks/new'] : ['/decks', id, 'edit'], { queryParams, replaceUrl });
+    const state = { [STEPS_BEFORE]: this.stepsBefore() + (replaceUrl ? 0 : 1) };
+    return this.router.navigate(id === null ? ['/decks/new'] : ['/decks', id, 'edit'], { queryParams, replaceUrl, state });
+  }
+
+  /** Read from the history entry itself, so a reload keeps it. */
+  private stepsBefore(): number {
+    const n = (this.location.getState() as Record<string, unknown> | null)?.[STEPS_BEFORE];
+    return typeof n === 'number' ? n : 0;
   }
 
   private naming: Promise<void> | null = null;
@@ -1053,9 +1080,40 @@ export class DeckEditor {
     void this.router.navigate(this.backLink());
   }
 
-  private leave(target: unknown[]): void {
+  /**
+   * The page `target` takes the editor's place in the history. The guide's steps are addresses of their own (DECK-165 (c)),
+   * so it first goes back to the first of them: else Back would walk through steps of an empty New deck (H-1834). One
+   * entry for `target` on top, left again at once, drops the later steps: Forward finds the deck too, never a step.
+   */
+  private async leave(target: unknown[]): Promise<void> {
     this.leaving = true;
+    if (this.held()) return; // a second press while the first one still goes back
+    if (this.guideDeck() || this.stepsBefore() > 0) {
+      this.held.set({ guided: this.guided(), step: this.step() });
+      await this.settled(); // a step change may still be running
+      await dialogEntryRemoved();
+      if (this.destroyed) return;
+      const back = this.stepsBefore();
+      if (back > 0 && !(await this.goBack(back))) return;
+      this.location.go(this.router.serializeUrl(this.router.createUrlTree(target)));
+      if (!(await this.goBack(1))) return;
+    }
     void this.router.navigate(target, { replaceUrl: true });
+  }
+
+  /** `n` history entries back, and the router has followed. False when the page is gone. */
+  private async goBack(n: number): Promise<boolean> {
+    const there = firstValueFrom(
+      this.router.events.pipe(
+        filter((e) => e instanceof NavigationEnd || e instanceof NavigationSkipped || e instanceof NavigationCancel || e instanceof NavigationError),
+        takeUntil(timer(BACK_WAIT_MS)),
+      ),
+      { defaultValue: null },
+    );
+    this.location.historyGo(-n);
+    await there;
+    await routeSettled(this.router);
+    return !this.destroyed;
   }
 
   protected async save(): Promise<void> {
@@ -1073,7 +1131,7 @@ export class DeckEditor {
     const stored = this.stored();
     const draft = this.draft();
     if (!hasChanges(stored, draft)) {
-      this.leave(this.backLink()); // DECK-119: no change → close with no write and no notice
+      void this.leave(this.backLink()); // DECK-119: no change → close with no write and no notice
       return;
     }
     if (!this.gate.content()) {
@@ -1129,7 +1187,7 @@ export class DeckEditor {
   /** After a written Save: Deck detail with "Deck saved." (DECK-119, DECK-124), and an immediate sync (DECK-127). */
   private async done(id: string): Promise<void> {
     if (this.isNew()) this.keptStore().clear(); // DECK-166 (c)
-    this.leave(['/decks', id]);
+    await this.leave(['/decks', id]);
     // COPY-030 (a) / DECK-119: auto-fill once for the saved deck, its notice (with Undo when copies moved), then the
     // DECK-127 sync carries the deck and its copies together (COPY-105).
     await this.fillNotices.afterWrite(id, DECK_SAVE_TEXT.saved, undefined, { brief: true });

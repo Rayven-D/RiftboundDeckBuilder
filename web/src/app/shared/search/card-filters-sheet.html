@@ -47,7 +47,9 @@
     </div>
   }
 
-  @if (more) {
+  @if (rulesOnly) {
+    <ng-container *ngTemplateOutlet="rules" />
+  } @else if (more) {
     <button
       type="button"
       class="more-toggle"
@@ -61,24 +63,7 @@
       <div id="filters-sheet-more">
         @for (s of more.sections; track $index) {
           @if (s.kind === 'rules') {
-            <section class="section" role="group" aria-labelledby="filters-sheet-rules">
-              <h3 id="filters-sheet-rules">Rules text</h3>
-              <div class="options">
-                <button
-                  type="button"
-                  class="opt"
-                  role="checkbox"
-                  [class.opt--on]="pending().includeRulesText"
-                  [attr.aria-checked]="pending().includeRulesText"
-                  (click)="toggleRules()"
-                >
-                  @if (pending().includeRulesText) {
-                    <app-icon name="check" />
-                  }
-                  Include rules text
-                </button>
-              </div>
-            </section>
+            <ng-container *ngTemplateOutlet="rules" />
           } @else {
             @let g = s.group;
             <section class="section" role="group" [attr.aria-labelledby]="'filters-sheet-' + g.id">
@@ -103,6 +88,27 @@
     {{ showText() }}
   </button>
 </div>
+
+<ng-template #rules>
+  <section class="section" role="group" aria-labelledby="filters-sheet-rules">
+    <h3 id="filters-sheet-rules">Rules text</h3>
+    <div class="options">
+      <button
+        type="button"
+        class="opt"
+        role="checkbox"
+        [class.opt--on]="pending().includeRulesText"
+        [attr.aria-checked]="pending().includeRulesText"
+        (click)="toggleRules()"
+      >
+        @if (pending().includeRulesText) {
+          <app-icon name="check" />
+        }
+        Include rules text
+      </button>
+    </div>
+  </section>
+</ng-template>
 
 <!-- One group's options as toggle chips; stat rows carry their row label when the section holds two (Cost). -->
 <ng-template #group let-g let-rows="rows">
