@@ -5,6 +5,29 @@ and a dev server built with `--configuration emulators`, so the sweep can sign i
 friends and trade without touching production. Same setup as `npm run e2e:emulators`
 ([[Browser Tests]], `web/e2e/friends-two-user.emu.ts`).
 
+## Quick way: ready-made kit and a finished build (used 2026-12-26)
+Faster than the steps below, and lighter on the PC than `ng serve`. The scripts are in `kit/` beside this file.
+
+1. **Build and servers.** Build once with `--configuration emulators` and serve the files:
+   `node brain/Agents/scripts/static-server.mjs <dist>/browser 4330`. Emulators: Auth, Firestore, Functions,
+   with `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
+2. **Accounts.** `node kit/seed.mjs <repo root> <kit copy>` makes A, B, C and **R** (real cards, some foil and
+   promo), plus invented prices and stand-in cards. Passwords are made at run time and stand only in
+   `accounts.json`. A and B get their test data in the app (`load-large.js`, `load-small.js`).
+3. **Sign in.** `node kit/make.mjs <kit copy>` writes one `signin-<a|b|c|r>.js` per account (it also expects
+   `cam.js`, the bundled `web/e2e/fake-camera.ts`). Each one clears the browser's data first.
+4. **Put the kit copy in `.claude/screenshots/<sweep>/kit/`** (not in git): `browser_run_code_unsafe` only
+   reads files inside the worktree. Never commit `accounts.json` or the `signin-*` files.
+5. `phone.js` sets 390x844 with touch, `desktop.js` undoes it, `swipe.js` is a real finger swipe,
+   `node call.mjs b acceptTrade '{"tradeId":"..."}'` acts as another account without a second browser.
+
+Good to know:
+- **Use R** for adding cards, scanning, the Set checklist and building decks: test data blocks adding, and its cards have no domains.
+- Tests that read the clipboard hang the browser. Look at the notice only, and keep every wait under 10 seconds.
+- Chrome and Firestore grow during a run. Restart the browser below 1.5 GB free memory, stop below 1 GB.
+- After the emulators stop, the Firestore `java` can stay behind and hold port 8080. Stop it only if it is yours (start time, command line).
+- `firebase emulators:export` before a break, `--import` after it: the accounts stay the same.
+
 ## Servers (started and stopped by `/ui-sweep`, never by `ui-tester`)
 `.claude/launch.json` has two entries, both running from the sweep worktree
 `.claude/worktrees/ui-sweep` (detached at `origin/dev`, see SKILL Step 1):
