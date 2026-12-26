@@ -18,7 +18,7 @@ Reports: one `Sweep <date>.md` per run in this folder, area notes in `<date>/`.
 ## Home and public pages
 key: home
 status: inventory: built 2026-12-13 @ 97fa560; changes added 2026-12-26 @ 6c0b7461 (last block of this section, which wins over older rows)
-last swept: 2026-12-13 @ 97fa560 ([[Sweep 2026-12-13]])
+last swept: 2026-12-26 @ a2915d2c, quick ([[Sweep 2026-12-26]])
 Routes: `/`, `/tournaments`, `/changelog`, `/privacy`, unknown route → `/`
 Specs: [[Home Page]] (SPEC-017), [[Tournament Deck Catalog]] (SPEC-004), [[Changelog]] (SPEC-012), [[Privacy Notice Draft]], [[Accounts and Sync]] (signed-out rules)
 Briefs: [[Brief H-786 Home and Redesign]], [[Critique H-202 Changelog]], [[Design Direction]]
@@ -176,6 +176,13 @@ Specs: SPEC-017 0.3.0, SPEC-004 0.9.3 (CAT-080), SPEC-012 0.4.0, Privacy Notice 
 8. Signed-out Open Friends / Add cards / Build a deck from Home: gate and kept parameter.
 
 Open: LOG-071 asks for a centred ~65ch column; code is left-aligned 44rem (code: left / spec: centred). LOG-027 still cites Home's Top 8 as a details example; it no longer is (spec text stale).
+
+### Added by sweep 2026-12-26
+| Element | Scenarios to test | Source |
+|---|---|---|
+| Account menu | Back while it is open, on any page. | sweep 2026-12-26 |
+| Footer links and tab bar | offline, page not opened before. | sweep 2026-12-26 |
+| Sort and ⋮ menus on Decks, deck page, Collection, Friends | Back while open. | sweep 2026-12-26 |
 
 ## Collection
 key: collection
