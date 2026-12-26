@@ -67,3 +67,45 @@ Spec versions, pins, Spec Index, changelog trimming, UI Index.
 SEARCH-079 (f), 390 x 844, CPU slowed 4 times, three runs, limit 100 ms: longest scroll task 94, 50 and 0 ms; tap to
 new count 51, 17 and 16 ms. All within the limit; the first run's scroll is close to it. 36 pictures taken at 390 and
 1440 in both themes, kept outside the repo (real card art).
+
+## Retry 1, at 6b4b5ee7 (base 37bab1bd): FAIL, text only
+
+Read-only check of H-1104, H-1101 and H-1951 to H-1953. By reading, the code matches the specs and the three points of try 1
+are fixed. What fails is wording in two specs (row H-1955); no app code needs to change for it. No build or test was run here.
+
+### Try 1's failures
+- **H-1951, met.** SCAN-001, SCAN-002, ACs 1 and 2 and API Contracts give the pills of COLL-131 (a): five, four without a camera.
+- **H-1952, met by reading.** `ownDeckList` gives the deck's copies to its entries in zone order, as the missing list does, and
+  places a card at its first short entry. The unit test has the deck of the row, with 1 copy and with 0.
+- **H-1953, met by reading.** SEARCH-078 (d) and IMP-086 state both cases (closed before the step; plan changed after the
+  press), OWN-176 (b) states the notice for changed and refused. The tests named for them assert that.
+
+### Checks run (reading, git, scripts)
+- Pre-check: PASS, 1 accepted WARN (Collection Import line 863).
+- Merge: no conflict markers; no requirement ID lost or doubled by it; ACs 29 to 34 (SPEC-014) and 116 (SPEC-007) follow on
+  from dev's; no old number left in specs, UI notes, services or tests for this run's items.
+- Merged code against this run's: `railRows` with unresolved cards, the wishlist count-down over all ids of a printing, the kept
+  guide draft, and the button rule of H-1842 (the least height comes from the same token `.own` sets). No disagreement found.
+  Both writers of the view state keep `checklistSet`.
+- a94726bf: the four icons match Material's `[matButtonIcon]` slot, and the shared rule in styles.scss gives the size and gap
+  the removed rules gave. 1630e279: the hint uses the muted colour.
+- L-007: every new MUST ID (IMP-085, IMP-086, OWN-174 to OWN-177, SEARCH-075 to SEARCH-079, SEARCH-082) is in a test title.
+
+### Failure
+1. **docs (L-001, L-011, L-014), H-1955.** Check: changelog claims, RJ's words and old strings.
+   (a) SPEC-005's 0.54 changelog says OWN-153 names the new button or dialog. Actual: OWN-153 is unchanged and does not name it.
+   (b) SPEC-005 section W says RJ's words settle "only two things", its changelog says "two picks", and Open question 47 sends
+   the printing to an open question. Expected, as IMP-085 and its Open question: three things, with "3)a" (Printing not specified).
+   (c) SPEC-020's Summary still calls Scan cards "a fourth action"; it is the fifth now (SCAN-001, COLL-131 (a)).
+
+### Not proven yet, depends on the round on 43f10817
+Types, lint, build and all units on the merged code; own-deck-h1104 (320 px with 200 % text, the label checks, the icons level with
+their text); set-checklist-h1101, redesign-h788, wishlist, add-menu-h1106, camera-scan-h1229. HEAD differs from it only in `brain/`.
+
+### Notes, not failures
+- button-wrap-h1842 (from run 9) opens the Add menu and Deck detail at 200 % text and is not in that round. It has not run with
+  the fifth pill.
+- The title of the SPEC-020 AC 2 test in camera-scan-h1229 still says "four pills", and a comment in fake-camera.ts "three-pill";
+  the checks themselves expect five.
+- The 36 pictures are from before the icon and hint changes. The new browser test measures the icons of two of the four buttons
+  (I own this deck, Copy missing list).
