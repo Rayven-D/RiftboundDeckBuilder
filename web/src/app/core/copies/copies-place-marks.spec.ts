@@ -468,7 +468,7 @@ describe('COPY-064 / COPY-108 (c): undoing moves whose copies were marked since'
     catalog: ION_CATALOG,
   });
 
-  it('COPY-064: a copy marked foil since goes back too, still foil', () => {
+  it('SPEC-015 AC 48 / COPY-064: a copy marked foil since goes back too, still foil', () => {
     const i = jinxWith(2, 1);
     const back = reversePlaced(i, [toJinx('n', 2)]);
     const after = applyMoves({ folders: i.folders, decks: i.decks, collection: i.collection }, back, AT);

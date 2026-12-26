@@ -122,7 +122,7 @@ for (const [gap, store] of [
   ['the folders', 'locks'],
   ['the locks', 'collection'],
 ] as const) {
-  it(`COPY-105: a sync between an import's writes, after ${gap}: a new folder, a new lock and a changed deck stay, here and on the other device`, async () => {
+  it(`SPEC-015 AC 45 / COPY-105: a sync between an import's writes, after ${gap}: a new folder, a new lock and a changed deck stay, here and on the other device`, async () => {
     const copies = TestBed.inject(Copies);
     const input = (await copies.input(laptop.stores))!;
     const after = { ...input.collection, updatedAt: new Date(at('09:40')).toISOString(), cards: { ...input.collection.cards, [ION]: { quantity: 4, byPrinting: { [P]: 4 } } } };
@@ -142,7 +142,7 @@ for (const [gap, store] of [
   });
 }
 
-it('IMP-049, COPY-105: an Add that fills a deck from a folder: a sync before the collection is saved keeps its folder; the copies are counted once', async () => {
+it('SPEC-015 AC 45 / IMP-049, COPY-105: an Add that fills a deck from a folder: a sync before the collection is saved keeps its folder; the copies are counted once', async () => {
   syncBefore('collection');
   const notes: FillNote[] = [];
   const askFill = async (_step: unknown, note: FillNote) => {
@@ -174,7 +174,7 @@ it('COPY-105: right after a sync brought changes, and after one that sent this d
   expect([await laptop.quantity(ION), await inBinder(laptop), await inJinx(laptop)]).toEqual([5, 0, 4]);
 });
 
-it('IMP-080, IMP-081 (d), COPY-105: the storage is full while a sync waits: the folder and the deck are as before, and the sync brings its changes', async () => {
+it('SPEC-015 AC 45 / IMP-080, IMP-081 (d), COPY-105: the storage is full while a sync waits: the folder and the deck are as before, and the sync brings its changes', async () => {
   syncBefore('collection', 'full');
   const notes: FillNote[] = [];
   const askFill = async (_step: unknown, note: FillNote) => {
@@ -190,7 +190,7 @@ it('IMP-080, IMP-081 (d), COPY-105: the storage is full while a sync waits: the 
   }
 });
 
-it('COPY-105, SYNC-060: a newer version of the filled deck that comes in during the save stays as it was pulled', async () => {
+it('SPEC-015 AC 47 / COPY-105, SYNC-060: a newer version of the filled deck that comes in during the save stays as it was pulled', async () => {
   phone.now = at('09:45');
   await phone.editDeck(JINX, { name: 'Jinx renamed' });
   await phone.engine.flush();

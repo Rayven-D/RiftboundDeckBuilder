@@ -217,7 +217,7 @@ describe('H-960 import fill: SPEC-003 IMP-081 / SPEC-015 COPY-067 through the im
     expect(await deckHas(KENNEN)).toBe(0);
   });
 
-  it('COPY-064 / IMP-075: Undo also takes back a copy marked foil in the deck since the commit', async () => {
+  it('SPEC-015 AC 48 / COPY-064 / IMP-075: Undo also takes back a copy marked foil in the deck since the commit', async () => {
     const importer = await setup({ collection: owned(0), decks: [jinx()] });
     await importer.commit(importOf(2), 'add', asker('fill').hooks);
     const copies = TestBed.inject(Copies);

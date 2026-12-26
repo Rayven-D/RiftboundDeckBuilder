@@ -129,7 +129,7 @@ const press = (label: string) =>
 const snackText = () => document.querySelector('mat-snack-bar-container')?.textContent ?? '';
 
 describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
-  it('IMP-049, IMP-075: copies that arrive while the card data loads stay; planned once, and Undo goes back to them', async () => {
+  it('SPEC-003 AC 91 / IMP-049, IMP-075: copies that arrive while the card data loads stay; planned once, and Undo goes back to them', async () => {
     await stores.raw.collection.save(owned(1));
     const writes = vi.spyOn(copies, 'writeWithCollection');
     const { done } = await whileCardDataLoads(() => importer.commit(importOf(3), 'add'), () => arrive(3));
@@ -140,7 +140,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await ionOwned()).toBe(3);
   });
 
-  it('IMP-049, COPY-105: copies and a folder name that change just before the write stay, also with the same change time; nothing is added twice', async () => {
+  it('SPEC-003 AC 91 / IMP-049, COPY-105: copies and a folder name that change just before the write stay, also with the same change time; nothing is added twice', async () => {
     await stores.raw.collection.save(owned(1));
     const writes = beforeWrite(async () => {
       await arrive(3, T); // a write in the same millisecond, or one that keeps the time
@@ -155,7 +155,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await ionOwned()).toBe(3);
   });
 
-  it('COPY-105: copies that arrive after the decks were written and before the collection is: all of it is planned again, the deck is filled once', async () => {
+  it('SPEC-015 AC 46 / COPY-105: copies that arrive after the decks were written and before the collection is: all of it is planned again, the deck is filled once', async () => {
     await stores.raw.collection.save(owned(1));
     await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
     const save = stores.collection.save.bind(stores.collection);
@@ -171,7 +171,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await jinxHas()).toBe(2);
   });
 
-  it('IMP-081 (e), COPY-105: a deck whose copies change just before the write keeps them; the step shows the new plan first', async () => {
+  it('SPEC-003 AC 93 / IMP-081 (e), COPY-105: a deck whose copies change just before the write keeps them; the step shows the new plan first', async () => {
     await stores.raw.collection.save(owned(1));
     await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
     beforeWrite(async () => {
@@ -185,7 +185,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await jinxHas()).toBe(2);
   });
 
-  it('IMP-080: when it changes before every write, nothing is saved and the usual error comes back', async () => {
+  it('SPEC-003 AC 92 / IMP-049, IMP-080: when it changes before every write, nothing is saved and the usual error comes back', async () => {
     await stores.raw.collection.save(owned(1));
     let n = 1;
     const writes = beforeWrite(() => arrive(++n), Infinity);
@@ -197,7 +197,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(snackText()).toBe('');
   });
 
-  it('IMP-080, COPY-105: the same when the fill takes copies out of a folder: they stay in it, once, and folders that came in stay', async () => {
+  it('SPEC-003 AC 92 / IMP-080, IMP-081 (d), COPY-105: the same when the fill takes copies out of a folder: they stay in it, once, and folders that came in stay', async () => {
     await stores.raw.collection.save(owned(2));
     await stores.raw.folders.save(ionFolders({ [MAIN_BINDER]: { [ION]: { [P]: 2 } } }));
     await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 3));
@@ -261,7 +261,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await folderNames()).toContain('Blue binder');
   });
 
-  it('IMP-073: once everything is written the commit ends without waiting for the card data again', async () => {
+  it('SPEC-003 AC 96 / IMP-049, IMP-073: once everything is written the commit ends without waiting for the card data again', async () => {
     const save = stores.collection.save.bind(stores.collection);
     vi.spyOn(stores.collection, 'save').mockImplementationOnce(async (rec, opts) => {
       await save(rec, opts);
@@ -272,7 +272,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(snackText()).toContain('Added 1 copy of 1 card.');
   });
 
-  it('IMP-081 (d): on the fill step that error shows on the step, and pressing again saves', async () => {
+  it('SPEC-003 AC 93 / IMP-081 (d): on the fill step that error shows on the step, and pressing again saves', async () => {
     await stores.raw.collection.save(owned(1));
     await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
     let n = 1;
@@ -284,7 +284,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
     expect(await jinxHas()).toBe(2);
   });
 
-  it('IMP-085 (f): "I own this deck" keeps a card that arrives just before its write and adds the deck once', async () => {
+  it('SPEC-003 AC 97 / IMP-085 (f): "I own this deck" keeps a card that arrives just before its write and adds the deck once', async () => {
     await stores.decks.create(ionDeck(JINX, 'Jinx Aggro', 2));
     const input = (await copies.input(stores))!;
     const shown = ownDeckList(input, computePlaces(input), JINX);
@@ -297,7 +297,7 @@ describe('An Add keeps what changed meanwhile (IMP-049, COPY-105)', () => {
 });
 
 describe('A Replace never takes away copies its confirmation did not count (IMP-050)', () => {
-  it('IMP-050: copies that arrive just before the write bring the confirmation back; Cancel keeps them', async () => {
+  it('SPEC-003 AC 94 / IMP-049, IMP-050: copies that arrive just before the write bring the confirmation back; Cancel keeps them', async () => {
     await stores.raw.collection.save(owned(3));
     beforeWrite(() => arrive(5));
     const out = importer.commit(importOf(1), 'replace');
@@ -311,7 +311,7 @@ describe('A Replace never takes away copies its confirmation did not count (IMP-
     expect(await ionOwned()).toBe(5);
   });
 
-  it('IMP-050, COPY-105: a folder renamed just before the write keeps its name and nothing is asked again', async () => {
+  it('SPEC-003 AC 94 / IMP-050, COPY-105: a folder renamed just before the write keeps its name and nothing is asked again', async () => {
     await stores.raw.collection.save(owned(3));
     beforeWrite(() => renameMainBinder('Blue binder'));
     const out = importer.commit(importOf(1), 'replace');
@@ -329,7 +329,7 @@ describe('Undo never drops what changed meanwhile without asking (IMP-075 (a), C
     expect(await importer.commit(importOf(2), 'add')).toEqual({ status: 'written' });
   });
 
-  it('IMP-075 (a): copies that arrive while the card data loads: Undo asks first, and Cancel keeps them and the import', async () => {
+  it('SPEC-003 AC 95 / IMP-075 (a): copies that arrive while the card data loads: Undo asks first, and Cancel keeps them and the import', async () => {
     const writes = vi.spyOn(copies, 'writeWithCollection');
     const { done } = await whileCardDataLoads(() => importer.undo(), () => arrive(5));
     await flush();
@@ -340,7 +340,7 @@ describe('Undo never drops what changed meanwhile without asking (IMP-075 (a), C
     expect(await ionOwned()).toBe(5);
   });
 
-  it('IMP-075 (a): copies that arrive just before its write: Undo asks first, and Cancel keeps them and the import', async () => {
+  it('SPEC-003 AC 95 / IMP-075 (a): copies that arrive just before its write: Undo asks first, and Cancel keeps them and the import', async () => {
     beforeWrite(() => arrive(5));
     const done = importer.undo();
     await flush();
@@ -350,7 +350,7 @@ describe('Undo never drops what changed meanwhile without asking (IMP-075 (a), C
     expect(await ionOwned()).toBe(5);
   });
 
-  it('IMP-075: when it changes before every write, nothing is undone and the usual error shows', async () => {
+  it('SPEC-003 AC 95 / IMP-075 (a): when it changes before every write, nothing is undone and the usual error shows', async () => {
     let n = 0;
     const writes = beforeWrite(() => renameMainBinder(`Binder ${++n}`), Infinity);
     await importer.undo();
