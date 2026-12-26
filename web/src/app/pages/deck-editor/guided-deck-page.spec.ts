@@ -494,7 +494,9 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     await settle(h);
     expect([name.getAttribute('aria-checked'), set.getAttribute('aria-checked')]).toEqual(['false', 'true']);
     expect(bar(h).sort()).toBe(bar(h).sorts()[0].value); // not before Show
-    [...dialog()!.querySelectorAll<HTMLElement>('button')].find((x) => text(x).startsWith('Show'))!.click();
+    const show = dialog()!.querySelector<HTMLElement>('.footer .show')!; // not the filter "Showcase"
+    expect(text(show)).toMatch(/^Show \d+ cards$/);
+    show.click();
     await settle(h);
     expect(dialog()).toBeNull();
     // Applied once the sheet's history entry is gone (H-1825).
