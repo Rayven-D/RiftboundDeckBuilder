@@ -93,11 +93,15 @@ for (const size of SIZES) {
     if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
     await page.locator('[data-result="ninetailed fox"] button.card').click();
     await expect(page).toHaveURL(/\/decks\/new\?step=legend$/);
+    const length = await page.evaluate(() => history.length);
     await move(page, -1);
     await keepEditing(page, /\/decks\/new\?step=legend$/);
-    for (const id of ['champion', 'main', 'review']) {
+    for (const [i, id] of ['champion', 'main', 'review'].entries()) {
       await page.locator(`button[data-step="${id}"]`).click();
       await expect(page).toHaveURL(new RegExp(`step=${id}$`));
+      // Each step comes after the one before. Were the entry before the guide overwritten, the first step would take the
+      // place of the old one. On a phone only this shows it: the Add deck sheet leaves a second /decks entry below.
+      expect(await page.evaluate(() => history.length)).toBe(length + i + 1);
     }
     await move(page, -1); // one step back, with no question
     await expect(page).toHaveURL(/step=main$/);
