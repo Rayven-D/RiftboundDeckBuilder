@@ -154,7 +154,8 @@ const underNext = (page: Page, selectors: string[]) =>
     });
   }, selectors);
 
-const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** How far the page is wider than its own box. Not `clientWidth`: that counts the room kept for the scrollbar (see `fit`). */
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.getBoundingClientRect().width);
 const box = async (l: Locator) => (await l.boundingBox())!;
 const wheel = async (page: Page, y: number) => {
   await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
@@ -417,7 +418,7 @@ test('DECK-169 (c) DECK-173 (e) (390) / H-2115: in a window 450 px high Next fol
     const r = await box(b);
     expect(r.x + r.width).toBeLessThanOrEqual(n.x);
   }
-  expect(await sideways(page)).toBeLessThanOrEqual(0); // below 0: the room kept for a scrollbar
+  expect(await sideways(page)).toBe(0);
   await pressInPlace(page, panel.locator('.plus'));
   await expect(panel.locator('.qty')).toHaveText('2');
   await wheel(page, -5000);
