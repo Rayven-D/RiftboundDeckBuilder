@@ -381,7 +381,9 @@ export class ScanDecider {
    * guide box: another card may have been laid there unseen (`unmoved` does not say so).
    */
   private watched = false;
-  /** H-1911: when something last moved or another picture was there; and what that was when the last card was added: it lies there since. */
+  /**
+   * H-1911: when something last moved, or may have moved unseen; and what that was when the last card was added: it lies there since.
+   */
   private stirredAt = -Infinity;
   private laidAt = -Infinity;
   /** SCAN-186 (b): the plain print a read just added, as long as its row is as that read left it. */
@@ -635,10 +637,12 @@ export class ScanDecider {
       else this.stillSince ??= beforeAt;
       if ((this.stillSince === null || now - this.stillSince < h.stillMs) && now - this.movingSince < h.settleMs) return null;
       this.movingSince = null;
-      this.stirredAt = this.stillSince ?? now;
+      this.stirredAt = Math.max(this.stirredAt, this.stillSince ?? now);
       if (!this.pending) this.look(now);
     } else if (step >= jitter + o.otherTiles || this.moveDue) {
       if (this.mayMove(now)) return this.moved(now);
+      // It waits to be acted on, but it did move (H-1915).
+      if (!this.moveDue || step > jitter + 1) this.stir(now);
       this.moveDue = true;
       if (this.held || this.extraFrom !== null) {
         this.look(now);
@@ -689,6 +693,12 @@ export class ScanDecider {
   private stir(now: number): void {
     this.still = false;
     this.stirredAt = now;
+  }
+
+  /** SCAN-186 (H-1915): until `until` the picture isn't compared: another card may be laid there unseen. */
+  private unwatch(until: number): void {
+    this.watched = false;
+    this.stirredAt = Math.max(this.stirredAt, until);
   }
 
   /** SCAN-112 (d): the read just decided was of the frame `pic` shows. */
@@ -754,7 +764,7 @@ export class ScanDecider {
 
   /** SCAN-112 (d), SCAN-115: reads stopped (a hidden page, the camera menu, the review): nothing known of the box stays. */
   interrupted(now: number): void {
-    this.watched = false;
+    this.unwatch(now);
     this.pace.pause();
     this.lastPic = null;
     const nothing = !this.pending && !this.starLook && !this.held && this.extraFrom === null;
@@ -771,7 +781,7 @@ export class ScanDecider {
    * decision and a pending name check are dropped, and reads in flight count for nothing.
    */
   halt(now: number): void {
-    this.watched = false;
+    this.unwatch(now);
     this.stopExtra();
     if (this.phase === 'warming' || this.phase === 'picker') return;
     this.phase = 'scanning';
@@ -872,9 +882,9 @@ export class ScanDecider {
    * 1.5 s no frame counts as movement or as the card leaving.
    */
   guideMoved(now: number): void {
-    this.watched = false;
     this.stopExtra();
     this.gapHoldUntil = now + this.t.layoutSettleMs;
+    this.unwatch(this.gapHoldUntil);
     this.softSince = null;
     this.movingSince = null;
     this.lastPic = null;
@@ -1571,7 +1581,7 @@ export class ScanDecider {
     this.lastLockAt = now;
     this.added([lock.printing], now);
     this.missed = !!draft.byLook;
-    this.watched = true;
+    this.watched = now >= this.gapHoldUntil;
     this.justRead = isPlain(lock.printing.code) ? lock.printing : null;
     return { kind: 'lock', lock };
   }

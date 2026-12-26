@@ -139,6 +139,59 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
     expect(late(1900)).toBe(`${PLAIN} > ${ALT}`);
   });
 
+  /** Four moves of card 1 within 6 s: the next one has to wait (`moveDue`). */
+  const shaken = () => {
+    const d = decider();
+    for (const t of [0, 66, 132]) d.picture(cardPicture(1), t);
+    for (let k = 0; k < 4; k++) {
+      expect(d.picture(cardPicture(1, 5, 4), 300 + k * 400)).toBe('another');
+      for (let i = 1; i < 5; i++) d.picture(cardPicture(1), 300 + k * 400 + i * 66);
+    }
+    return d;
+  };
+  /** Another card's picture that nothing acts on yet. */
+  const unseen = (d: ScanDecider, t: number) => {
+    for (let i = 0; i < 4; i++) expect(d.picture(cardPicture(3), t + i * 66)).toBeNull();
+  };
+
+  it('AC 244 / SCAN-186 (b) (H-1915) the plain print was laid on the alt art where the scan could not act on it: a slow read of the alt art from before that still gives both cards', () => {
+    const watching = () => {
+      const d = decider();
+      for (const t of [1800, 1866, 1932]) d.picture(cardPicture(1), t);
+      return d;
+    };
+    const cases: [string, () => ScanDecider][] = [
+      ['the guide box moved', () => { const d = watching(); d.guideMoved(2000); unseen(d, 2300); return d; }],
+      ['the guide box moved, and a menu', () => { const d = watching(); d.guideMoved(2000); d.interrupted(2100); unseen(d, 2300); return d; }],
+      ['a menu or a hidden page', () => { const d = watching(); d.interrupted(2000); unseen(d, 2300); return d; }],
+      ['the fifth move in 6 s', () => { const d = shaken(); unseen(d, 2300); return d; }],
+    ];
+    for (const [what, lay] of cases) {
+      for (const at of [2700, 3700]) {
+        const d = lay();
+        expect(says(d.handle({ code: codeRead(PLAIN, 90) }, at)), what).toBe(PLAIN);
+        const late = says(d.lateRead(codeRead(ALT, 90, 'up', 'otsu'), at + 200, 1950));
+        d.endPauseIfDue(at + ZERO);
+        expect(late ?? says(d.takeFired()), `${what}, read at ${at}`).toBe(ALT);
+      }
+    }
+  });
+
+  it('SCAN-186 (d) (H-1915) the alt art laid on the plain print just added, while a move waits or the guide box settles: both count', () => {
+    const cases: [string, () => ScanDecider][] = [
+      ['a move waits', shaken],
+      ['the guide box settles', () => { const d = decider(); d.guideMoved(1900); return d; }],
+    ];
+    for (const [what, start] of cases) {
+      const d = start();
+      expect(says(d.handle({ code: codeRead(PLAIN, 90) }, 2000)), what).toBe(PLAIN);
+      unseen(d, 2300);
+      const said = both(d, ALT, 2700);
+      d.endPauseIfDue(2000 + ZERO);
+      expect([...said, says(d.takeFired())].filter(Boolean), what).toEqual([ALT]);
+    }
+  });
+
   // Known and accepted (Open question 54 (f)): the scan can't tell this from the case above, and an extra row shows, a lost card doesn't.
   it('AC 244 / SCAN-186 (b) (H-1911) the phone shakes over one alt art, its next read misses the `a`, then a slow read of a frame from before the shake ends: one extra row', () => {
     const d = decider();
