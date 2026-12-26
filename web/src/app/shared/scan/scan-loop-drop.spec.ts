@@ -3,13 +3,16 @@
  * (`createImageBitmap`, off the main thread) when scanning pauses or a card locks is not handed to the reader. On a loaded
  * machine the cut took long enough for such a read to start after the pause, or beside the lock's name check.
  * H-1757, H-1758 (SCAN-132 (b), SCAN-126 (a), SCAN-112 (h)): what a read already with the reader still counts for when it ends.
+ * H-1919 (SCAN-150): a shake of the phone drops no read.
  */
 import { ScanDecider } from './scan-decider';
+import { cropRect, stripFraction } from './scan-geometry';
 import type { Job } from './scan-jobs';
-import { ScanLoop, type ScanLoopHost } from './scan-loop';
+import { ScanLoop, lookArea, type ScanLoopHost } from './scan-loop';
 import { DROPPED, wrap, type OcrWorker } from './scan-reader';
 import { ScanScreen } from './scan-screen';
 import { SCAN_TUNING } from './scan-tuning';
+import type { Picture } from './scan-watch';
 import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
 
 interface Self {
@@ -261,6 +264,43 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
     cover();
     await answer();
     expect(added).toEqual([B]);
+  });
+
+  /** One look of the loop (`tick`) at a frame that shows `pic` in the guide box. */
+  const look = async (pic: Picture) => {
+    now += 66;
+    const own = loop as unknown as { tick(g: object): Promise<void>; lookCanvas: HTMLCanvasElement };
+    const { r, w, h, k } = lookArea(cropRect(GUIDE, { x: 0, y: 0, w: 1, h: 1 }, 640, 480), cropRect(GUIDE, stripFraction(d.preferredOrientation(), 'code'), 640, 480));
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [px, py] = [Math.floor(((r.x + (x + 0.5) / k - GUIDE.x) / GUIDE.w) * pic.w), Math.floor(((r.y + (y + 0.5) / k - GUIDE.y) / GUIDE.h) * pic.h)];
+        data.fill(px < 0 || py < 0 || px >= pic.w || py >= pic.h ? 30 : pic.g[py * pic.w + px], (y * w + x) * 4, (y * w + x) * 4 + 3);
+      }
+    }
+    own.lookCanvas.getContext = (() => ({ drawImage: () => undefined, getImageData: () => ({ data }) })) as unknown as HTMLCanvasElement['getContext'];
+    await own.tick(GUIDE);
+  };
+
+  it('AC 245 / SCAN-150 (iii) (H-1919) the phone shakes by 2 px across and 3 px down while a card is read: its read counts and the read order goes on; another card laid there drops it and starts the order again', async () => {
+    const own = loop as unknown as { epoch: number; planner: { reset(): void } };
+    const reset = vi.spyOn(own.planner, 'reset');
+    await look(cardPicture(1));
+    await look(cardPicture(1));
+    const start = own.epoch;
+    const answer = read(B);
+    await look(cardPicture(1, 2, 3));
+    await look(cardPicture(1));
+    expect([own.epoch, reset.mock.calls.length]).toEqual([start, 0]);
+    await answer();
+    expect(added).toEqual([B]);
+
+    added = [];
+    countdownOver();
+    reset.mockClear();
+    const dropped = own.epoch;
+    await look(cardPicture(3));
+    expect([own.epoch, reset.mock.calls.length]).toEqual([dropped + 1, 1]);
   });
 
   for (const [what, code] of [

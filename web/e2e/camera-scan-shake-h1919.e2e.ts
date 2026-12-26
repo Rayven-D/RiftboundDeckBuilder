@@ -41,7 +41,7 @@ const line = (e: Entry) =>
   e.m === 'picture' ? `${e.t} MOVE` : e.m === 'noteCode' ? `${e.t} code ${e.read?.o} ${e.read?.bin} (frame ${e.frame}) "${e.read?.raw.replace(/\s+/g, ' ').trim()}"` : e.m === 'noteName' ? `${e.t} name "${e.text?.replace(/\s+/g, ' ').trim()}"` : `${e.t} ${e.m} ${e.lock ?? ''} ${e.rule ?? ''}`;
 
 for (const again of [1, 2])
-  test(`SPEC-020 / SCAN-150 (H-1919) (390, a hand that shakes 3 % of the box, 1.4 s a read, confidence 20), ${again} of 2: ${LAYS} times one alt art, taken away in between: added or asked about, and no other card`, async ({ page }) => {
+  test(`SPEC-020 / AC 254, SCAN-150 (H-1919) (390, a hand that shakes 3 % of the box, 1.4 s a read, confidence 20), ${again} of 2: ${LAYS} times one alt art, taken away in between: added or asked about, and no other card`, async ({ page }) => {
     test.setTimeout(240_000);
     await blockFirebase(page.context());
     await installHeldReader(page, { hold: 'none', readMs: 1400, confidence: 20 });
