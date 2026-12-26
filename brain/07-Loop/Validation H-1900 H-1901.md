@@ -1,11 +1,13 @@
 ---
 tags: [loop, validation]
 updated: 2026-12-25
-status: open
+status: done
 ---
 # Validation H-1900 H-1901
 
-2026-12-25 · H-1900 ([[Camera Card Scan]] 0.10.0, [[Card Data Model]] 0.12.0), H-1901 ([[Accounts and Sync]] 0.48.0) · `loop/board-2026-12-25-run5` at 0bcba7be, base a2833008 · **FAIL, provisional** (4 failures, all proof or spec text, no wrong behaviour proven; more results pending)
+2026-12-25 · H-1900 ([[Camera Card Scan]] 0.10.0, [[Card Data Model]] 0.12.0), H-1901 ([[Accounts and Sync]] 0.48.0) · `loop/board-2026-12-25-run5` at d7f42186, base 528490c8 · **PASS, pending `camera-scan-signout` on the merged state** (see Retry 1)
+
+First check, at 0bcba7be (base a2833008): FAIL, 4 gaps in proof or spec text, all closed in Retry 1. The sections up to Retry 1 are that first check.
 
 Reading-only pass: nothing heavy was run here.
 
@@ -64,9 +66,60 @@ Riot's pictures through a fake camera on the PC, five lays each. Recounted from 
 - **H-1901:** RJ's try on a phone on staging is open (not a failure).
 
 ## Proposed board rows
+Never filed: all four were closed in the same PR (Retry 1).
+
 | ID | P | Owner | From | Item | Accept |
 |---|---|---|---|---|---|
 | H-1903 | P1 | builder | validator | Finish the real-card count (H-1900): the other 28 signed prints and their twins, plus L-027's `a` and `*` placements against the previous build. If a sample is enough, ask spec-writer to say so in AC 231 (*default, proposed*) first | AC 231 passes as written; no new wrong card or second row |
 | H-1904 | P1 | builder | validator | Test SPEC-001 AC 38's second part (H-1900) | A test named for AC 38 asserts folder, deck, wishlist, foil mark, tag and picture for `RAD-176*/167`, and passes |
 | H-1905 | P1 | builder | validator | Test the missing cases of SPEC-010 ACs 146 and 148 (H-1901) | Each case in the failure row has a passing browser test that measures the drawn box |
 | H-1906 | P3 | spec-writer | validator | SPEC-020: SCAN-183 (g) covers movement; section V and Open question 53 (g) say what was measured | Spec and build agree |
+
+## Retry 1
+
+2026-12-25 · d7f42186, base origin/dev 528490c8 · **PASS, pending `camera-scan-signout` on the merged state**. Reading only: nothing heavy was run here.
+
+### The four gaps
+| Gap | Result |
+|---|---|
+| H-1903 | **Closed.** AC 231 is met as written: all 45 signed prints and all 45 twins, five lays each. L-027's 300 lays per build is met on the new build only (below) |
+| H-1904 | **Closed.** The AC 38 test in `stand-ins-kept.spec.ts` checks folder, deck, wishlist, foil mark, tag, counts and picture under the old id, that Aphelios is unchanged, and that nothing stored is rewritten |
+| H-1905 | **Closed.** The three notices are each dragged while opening and after 2 s, 60 px right then left, measured on the drawn box. Drags from Undo, OK and Open, short and past the threshold, press nothing. AC 148 now names Open: no notice has View deck since H-1422 |
+| H-1906 | **Closed.** SCAN-183 (g), AC 229 and Open question 53 (f) say any movement ends the look, as `ScanDecider.moved`, `picture` and `handleSoft` do. Section V's numbers match the lines |
+
+### Real cards, recounted from the raw lines
+| Set of lays | Build | Lays | Star | Plain | Asked | Wrong card | Nothing |
+|---|---|---|---|---|---|---|---|
+| Signed, all 45 | new | 225 | 160 | 7 | 33 | 0 | 25 |
+| Signed, first 17 | previous | 85 | 55 | 9 | 15 | 0 | 6 |
+| Unsigned twins, all 45 | new | 230 | 0 | 167 | 50 | 0 | 13 |
+
+| Alternate arts, 20 prints, three ways | Lays | Right | Base print | Asked | Nothing | Second rows |
+|---|---|---|---|---|---|---|
+| New | 60 | 51 | 3 | 5 | 1 | 0 |
+| Previous | 60 | 50 | 4 | 5 | 1 | 1 |
+
+- **VEN-197\*** (4 star, 1 nothing) was laid alone; its raw lines were added to the summary after this pass, by the builder session, and match the totals.
+- **False stars:** 0 in 230. **Missed stars:** 7; five are VEN-195\*, whose picture shows no star. The others are SFD-225\* moved and OGN-310\* darker.
+- **Alternate arts:** the same result on both builds in 59 of 60 lays. RAD-020a still was wrong on the previous build only.
+- **L-027's 300 lays of `a` and `*` prints, with the 24 side-by-side pairs:** new 309, previous 169. The previous build is short, as agreed with the orchestrator. I judge it enough to pass: the same-card comparisons show no new wrong card and fewer missed stars (1 against 6 without VEN-195\*).
+- **What that leaves open:** 28 signed prints were never laid on the previous build, so whether their 19 questions and 19 "nothing" are old is not proven. The first 17 gave almost the same on both (14 and 15 questions, 6 and 6 nothing).
+- Second rows were watched for 3 s after a signed card and 1.5 s after the others, so a later one would be missed.
+
+### Test results
+- **Reused, GitHub run 51871375836 on 693a428d (its test copy differs only in workflow files), recounted from the saved results:** types, lint, build; unit 5,018 of 5,018, speed 2 of 2; main browser set 515 passed, 1 skipped; `notice-dialog` 17 of 17 in each of 3 tries; `camera-scan-star-h1900` 7 passed, 1 skipped (the count) in each of 3; AC 61 168 of 168. One failure, the known H-1779. d7f42186 changes the brain only.
+- **Reused, the PC on 146b7244:** functions 228 passed, 1 skipped (the full price pull, which needs a cache); `camera-scan-signout` 4, `displayed-cards-h1892` 5, password sign-in 16.
+- **L-002:** only the known `NG0912` and `NG0955`.
+- **Merge 693a428d:** every line of both sides is there except version and pin lines, which take the newer number. The two sides changed no code file in common. SPEC-001 0.12.0, SPEC-010 0.48.0 and SPEC-020 0.10.0 are above dev's 0.11.1, 0.47 and 0.9.2.
+- **Pending:** `camera-scan-signout` once more on the merged state.
+- Firestore rules tests left out on purpose: no rules change since run 4's 153 of 153.
+
+### For RJ's staging list
+- **Speed, open doubt.** Side by side (new against previous, mean): normal cards 1.16 s against 1.23 s, signed cards 1.49 s against 1.86 s. Dark unsigned twins: +0.45 s in 30 pairs, +0.45 s in 10 (probe), -0.14 s in 25 with the pages swapped; together 0.22 s slower in 65 pairs. The same build differs from itself by 0.49 s, so a small slowdown is neither shown nor ruled out. In the first count, runs about 40 minutes apart, signed cards took 0.2 to 0.8 s longer (median). The probe's numbers come from the summary.
+- **Two old faults, on both builds, in board run 6 under H-1853:** VEN-192 dark followed by a wrong VEN-190 (previous 2 of 8, new 1 of 8), and OGN-308 bright added as OGN-303 (1 of 2 on each).
+- **Not live:** the Jarvan IV correction needs a functions deploy with RJ's OK.
+- **Not tested:** a signed card held in the hand, where movement ends the look; glare; a dark room; a real phone; Safari on an iPhone; physical and foil cards.
+- **H-1901:** RJ's try on a phone on staging is still open.
+
+### Note, not a failure
+- Section V names the VEN-190 fault but not OGN-308 added as OGN-303, which was seen only in the side-by-side test. Its "6 second looks in all" covers the counts; the side-by-side test did not record looks.
