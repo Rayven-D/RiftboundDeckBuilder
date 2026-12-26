@@ -108,13 +108,15 @@ test('H-1898: a friend tile and a trade tile stay still under a pointer on their
   await expect(friend.locator('.counts')).toContainText(/cop(y|ies)/); // the tile has its counts: no more change of height
   await expectStill(b, 'friend tile', friend, friend.locator('a.name'), 2, 1);
 
-  // A gift: one of B's cards.
+  // A gift: one of B's cards that isn't locked in a deck.
   await spa(b, `/friends/trades/new?with=${uidA}`);
   await b.getByRole('button', { name: 'Add your cards' }).click();
   const picker = b.getByRole('dialog');
-  await picker.getByRole('button', { name: /^Add / }).first().click();
+  await picker.locator('button[data-add]:not([aria-disabled="true"])').first().click();
   await expect(b.locator('.column').first().locator('.line')).toHaveCount(1);
   await picker.getByRole('button', { name: 'Close' }).first().click();
+  await expect(picker).toBeHidden();
+  await b.getByRole('checkbox', { name: `${A.name} sends nothing` }).check();
   await b.getByRole('button', { name: 'Review trade' }).click();
   await b.getByRole('dialog').getByRole('button', { name: 'Send trade' }).click();
   await expect(b.getByRole('dialog')).toBeHidden();
