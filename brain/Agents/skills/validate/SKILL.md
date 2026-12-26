@@ -75,6 +75,9 @@ text differs from the spec) · `a11y` · `docs` (V-009 hygiene, links, frontmatt
 `scope` (work outside the item, or a required part missing) · `env` (tool/env problem, e.g. Java 17 on PATH).
 
 ## Step 4 — record (the ledger)
+**Runs side by side (an orchestrator is running):** don't write the Ledger or Lessons files yourself. Send the lines of steps 4 and 5 to the
+bookkeeper session, which is their only writer then.
+
 Append one line per item to `brain/07-Loop/Validator Ledger.md` (CRLF file; keep its table):
 `| <date> | <ID> | <owner> | <validator model>, by <author model> | PASS/FAIL | try <n> | <categories, comma-separated or —> | <lessons that caught something or —> |`
 
