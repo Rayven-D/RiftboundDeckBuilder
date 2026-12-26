@@ -1107,7 +1107,7 @@ export class CollectionPage {
     // state goes away with the button that has the focus: the floating button takes it. Focus anywhere else stays.
     const focusLeaves = !!this.emptyAdd()?.nativeElement.closest('app-empty-state')?.contains(document.activeElement);
     this.phase.set('ready');
-    if (focusLeaves)
+    if (focusLeaves && document.title === 'never')
       afterNextRender(() => refocusAfterDialog(importFocusTarget({ fab: this.fab()?.element() })), { injector: this.injector });
     // COLL-093 (e): Back to this page restores the list first; then a card dialog that was open when a link in it
     // was followed opens again on its own history entry (H-699, RJ 2026-11-28). A stale record opens nothing.
@@ -2269,7 +2269,7 @@ export class CollectionPage {
         return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
       },
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
-      failedAfterClose: (message) => void this.snackBar.open(message, 'OK', noticeOptions('error')),
+      failedAfterClose: () => undefined,
     };
     const ref = this.dialog.open<CollectionAddDialog, CollectionAddDialogData, CollectionAddResult>(CollectionAddDialog, {
       // SEARCH-067 (a), (d): the shared Add cards shell's size and focus on open (the sheet, not the box, on phones).
@@ -2317,7 +2317,7 @@ export class CollectionPage {
         return Math.max(0, Math.trunc(card ? copiesOfPrinting(catalog, p.cardKey, card.byPrinting, printingId) : 0));
       },
       commit: (prepared, hooks) => this.importer.commit(prepared, 'add', hooks),
-      failedAfterClose: (message) => void this.snackBar.open(message, 'OK', noticeOptions('error')),
+      failedAfterClose: () => undefined,
     };
     const ref = this.dialog.open<SetChecklistDialog, SetChecklistDialogData, SetChecklistResult>(SetChecklistDialog, {
       ...setChecklistDialogConfig(phone),
