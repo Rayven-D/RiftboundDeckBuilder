@@ -7,7 +7,7 @@
  * second, empty browser. Lines starting with MEASURE print times and nothing is asserted on them.
  */
 import { isDeepStrictEqual } from 'node:util';
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page, type Request, type Route } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredSharing } from '../src/app/shared/storage/records';
 import { environment } from '../src/environments/environment.emulators';
@@ -246,7 +246,7 @@ const ACTIONS: Action[] = [
     hides: false,
   },
 ];
-const [, MOVE] = ACTIONS;
+const [, MOVE, DELETE] = ACTIONS;
 
 // ---- what the server must hold ----
 type Counts = Record<string, Record<string, number>>;
@@ -446,3 +446,67 @@ test('H-2182 / COPY-023 / COPY-035: Undo after a Move with every card selected g
   await expectShown(page, undone);
   await expectShown(await device(browser, u), undone);
 });
+
+/**
+ * Delete sends the open deck, the collection and the folders one after another, each once the one before has been answered. This
+ * cuts the connection as the collection is about to go, so the deck has arrived and the collection has not.
+ */
+async function cutAtTheCollection(page: Page): Promise<{ done: () => boolean; restore: () => Promise<void> }> {
+  const context = page.context();
+  const channel = /Firestore\/Write\/channel/;
+  let cut = false;
+  const handler = async (route: Route) => {
+    if (cut || !decodeURIComponent(route.request().postData() ?? '').includes('/state/collection"')) return route.continue();
+    cut = true;
+    await context.setOffline(true);
+    await route.abort('internetdisconnected');
+  };
+  await context.route(channel, handler);
+  return {
+    done: () => cut,
+    restore: async () => {
+      await context.unroute(channel, handler);
+      await context.setOffline(false);
+    },
+  };
+}
+
+for (const closed of [false, true])
+  test(`H-2182 / SYNC-040 / SYNC-084: the connection cut while Delete with every card selected is being sent: it is finished here and says so; ${closed ? 'the page closed meanwhile and opened again online' : 'back online, with nothing pressed, the page'} sends the rest`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const u = await newAccount(closed ? 'cc' : 'c');
+    const { page, before } = await ready(browser, u);
+    const button = await upToLastPress(page, DELETE);
+    const connection = await cutAtTheCollection(page);
+    await button.click();
+    await noticed(page);
+    await expect.poll(connection.done, { timeout: 120_000 }).toBe(true);
+
+    const between = await docsOf(u.uid);
+    const how = closed ? 'page closed offline' : 'page kept open';
+    console.log(`STATE ${how}, connection cut: ${DELETE.changes.map((k) => `${k} ${between[k].written === before[k].written ? 'as before' : 'has arrived'}`).join(', ')}`);
+    await expectShown(page, DELETE);
+    await page.getByRole('button', { name: /^Account/ }).first().click();
+    const status = page.getByRole('menu').locator('[role="status"]');
+    await expect(status).toContainText('Offline. Changes are saved on this device.');
+    await expect(status).toContainText(/\d changes? not synced yet/);
+    console.log(`STATE ${how}, status: "${(await status.innerText()).replace(/\s+/g, ' ').trim()}"; ${await unsent(page)} changes waiting`);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+
+    let now = page;
+    if (closed) {
+      now = await page.context().newPage();
+      await page.close();
+    }
+    const from = Date.now();
+    await connection.restore();
+    if (closed) await now.goto('/collection');
+    await expect.poll(() => unsent(now), { timeout: 180_000, intervals: [250] }).toBe(0);
+    console.log(`MEASURE 1440 px, ${TILES} tiles, ${how}: online to nothing left to send ${Date.now() - from} ms`);
+    expectServer(await docsOf(u.uid), before, DELETE);
+
+    await synced(now);
+    await expectShown(now, DELETE);
+    await expectShown(await device(browser, u), DELETE);
+  });
