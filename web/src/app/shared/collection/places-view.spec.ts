@@ -97,7 +97,7 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
     expect(rows[4].label).toBe('Showcase, 1 copy, not used for decks');
   });
 
-  it('COLL-112 / COLL-010 (H-1465): copies of a card the card data doesn’t have are in no count, so the places add up to Master', () => {
+  it('SPEC-007 AC 115 / COLL-112 / COLL-010 (H-1465): copies of a card the card data doesn’t have are in no count, so the places add up to Master', () => {
     const input: PlacesInput = {
       ...SEC_L(),
       collection: { ...ownedIon(4), cards: { ...ownedIon(4).cards, 'new card': { quantity: 9, byPrinting: { 'NEW-001': 9 } } } },

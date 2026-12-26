@@ -325,7 +325,7 @@ describe('SPEC-019 planTradeAccept (TRADE-090…098, AC 7)', () => {
     expect(free.writes['b'].wishlist['w_ionarc']).toMatchObject({ want: 2, fromDecks: { [JINX]: 2 }, updatedAt: free.stamp });
   });
 
-  describe('TRADE-094 with an old and a new id of one printing (CARD-088, H-1770, H-1851)', () => {
+  describe('SPEC-019 AC 38 / TRADE-094 with an old and a new id of one printing (CARD-088, H-1770, H-1851)', () => {
     const [OLD, NEW] = ['OGN-R01', 'OGN-R09'];
     const entry = { set: 'OGN', number: 'R09', name: 'Ion Arc (R09)', cardKey: ION, id: 900001 };
     const ids = (enabled = true) =>

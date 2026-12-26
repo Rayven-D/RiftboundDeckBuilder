@@ -426,7 +426,7 @@ describe('TRADE-090…097 accept moves the copies atomically for both users (AC 
     for (const ariPlace of ['f_trade1', 'f_mainbd', JINX, 'Jinx Aggro']) expect(JSON.stringify(bReceipt)).not.toContain(ariPlace);
   });
 
-  describe('TRADE-094 old and new ids of one printing (CARD-088, H-1770, H-1851)', () => {
+  describe('AC 38 / TRADE-094 old and new ids of one printing (CARD-088, H-1770, H-1851)', () => {
     // A card of the bundled snapshot: the server knows the card from there and the ids from `prices/standins`.
     const FURY = 'fury rune';
     const [OLD, NEW] = ['SFD-R01', 'SFD-R09'];
