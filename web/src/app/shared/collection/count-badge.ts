@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { Icon } from '../icon';
 import { copiesText } from './collection-view';
 
 /**
@@ -18,11 +19,15 @@ import { copiesText } from './collection-view';
  * `middle` puts it at the middle right for Wishlist Add cards (SPEC-016 WISH-024, RJ 2026-12-09: "Put it on the middle
  * right"), vertically centred on the art at the same right inset, where it shows from 1 (`from` 1). Centred with
  * `top: 0; bottom: 0; margin: auto`, not a transform, so the bump still plays in place.
+ * `plus` (SPEC-005 OWN-175 (d), H-1104) shows a + on slate instead of ×0, in the same tag and place.
  */
 @Component({
   selector: 'app-count-badge',
+  imports: [Icon],
   template: `
-    @if (count() >= from()) {
+    @if (plus() && count() === 0) {
+      <span class="badge slate" [class.bump]="bump()" aria-hidden="true"><app-icon name="add" /></span>
+    } @else if (count() >= from()) {
       <span class="badge" [class.bump]="bump()" [class.middle]="middle()" [class.top-left]="topLeft()" aria-hidden="true">{{ text() }}@if (note()) {<small>{{ note() }}</small>}</span>
       @if (announce()) {
         <span class="visually-hidden">{{ spoken() }}</span>
@@ -69,6 +74,13 @@ import { copiesText } from './collection-view';
       z-index: -1;
       background: #0b836b;
       clip-path: inherit;
+    }
+    .badge.slate::before {
+      background: #1d2126;
+    }
+    .badge.slate app-icon {
+      margin: 0 -1px;
+      font-size: 16px;
     }
     small {
       font-family: var(--font-sans);
@@ -145,6 +157,8 @@ export class CountBadge {
   readonly topLeft = input(false);
   /** A short word after the number in the same tag, smaller ("×3 Max", the new deck builder). */
   readonly note = input('');
+  /** At 0, a slate + (pressing the card adds one) instead of nothing ("I own this deck", the set checklist). */
+  readonly plus = input(false);
   protected readonly text = computed(() => `×${this.count().toLocaleString('en-US')}`);
   protected readonly spoken = computed(() => copiesText(this.count()));
 }

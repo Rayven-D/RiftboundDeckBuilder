@@ -15,7 +15,7 @@ import type { DeckBand } from './places-view';
 
 @Component({
   imports: [CountBadge],
-  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" [topLeft]="topLeft()" [note]="note()" /></div>`,
+  template: `<div class="art"><app-count-badge [count]="count()" [from]="from()" [bump]="bump()" [middle]="middle()" [topLeft]="topLeft()" [note]="note()" [plus]="plus()" /></div>`,
 })
 class BadgeHost {
   readonly count = signal(3);
@@ -24,6 +24,7 @@ class BadgeHost {
   readonly middle = signal(false);
   readonly topLeft = signal(false);
   readonly note = signal('');
+  readonly plus = signal(false);
 }
 
 const TILE: TileModel = {
@@ -96,6 +97,23 @@ describe('CountBadge (COLL-125)', () => {
     f.componentInstance.count.set(1);
     f.detectChanges();
     expect(el.querySelector('.badge')).toBeNull();
+  });
+
+  it('SPEC-005 OWN-175 (d): `plus` shows a slate + at 0 and ×N as before above it', () => {
+    const f = TestBed.createComponent(BadgeHost);
+    f.componentInstance.from.set(1);
+    f.componentInstance.plus.set(true);
+    f.componentInstance.count.set(0);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.badge')!.classList).toContain('slate');
+    expect(el.querySelector('.badge app-icon')).not.toBeNull();
+    expect(el.querySelector('.badge')!.getAttribute('aria-hidden')).toBe('true');
+    f.componentInstance.count.set(2);
+    f.detectChanges();
+    expect(el.querySelectorAll('.badge')).toHaveLength(1);
+    expect(el.querySelector('.badge')!.classList).not.toContain('slate');
+    expect(el.querySelector('.badge')!.textContent!.trim()).toBe('×2');
   });
 
   it('WISH-024: Wishlist Add cards shows the badge from 1 (`from` 1), none at 0, at the middle right (`middle`, RJ "Put it on the middle right")', () => {

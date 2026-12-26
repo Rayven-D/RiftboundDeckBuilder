@@ -89,3 +89,9 @@ Fix options: name this case in the accepted limit and narrow AC 81, or keep the 
 ### Open (never counted as passed)
 - The last round on `0b759820` (run 51887825236 was still running) covers everything above on the merged state.
 - `new-deck-draft-h1829.emu.ts` has not run on the PC.
+
+## Results after pass 2 (added by the author, from the test runs)
+- **GitHub, merged state `0b759820`** (outside `brain/` and `CLAUDE.md` the same as `ae2b358f`): run 51887825236: types, lint, build, 5136 of 5136 unit tests, 87 browser tests in 10 files. Run 51887959983: 62 browser tests in 8 more files, 1 skipped on purpose (a screenshot test). The type check of the browser tests is red for one line that was already in `dev` (`e2e/notice-swipe.ts`, `animationName`); run 7 fixes it.
+- **On the PC, `37bab1bd`:** `new-deck-draft-h1829.emu.ts` passed, 1 of 1, on the emulators, against a finished build with the emulators configuration, not `ng serve`. A first try with `ng serve` was stopped for lack of memory and has no result.
+- **Time from Save until the guide is gone** (H-1834; GitHub, development build, before the merge): 390: 229, 195, 332 ms, then 196, 180, 196 ms; 1440: 222, 213, 210 ms. No other step showed and the page did not scroll.
+- **H-1970** is filed with the run's notes on the Handoff Board.

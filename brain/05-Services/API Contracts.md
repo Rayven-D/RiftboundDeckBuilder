@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.116
+version: 1.117
 ---
 # API Contracts
 
@@ -1391,6 +1391,22 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   `AppStores.majorAction()`; restore = `save({ ...snapshot, updatedAt: next }, { replace: true })`
   then `clearPrevious()`. Error strings: `COMMIT_TEXT`.
 
+## "I own this deck" and Set checklist (SPEC-003 0.45 IMP-085, IMP-086; SPEC-005 0.54 OWN-174 to OWN-177; SPEC-014 0.11.0 SEARCH-075 to SEARCH-079, SEARCH-082; SPEC-015 0.15 COPY-067 (l); H-1104, H-1101; v1.116)
+No endpoint, document or rules change. Both end in the import commit, its deck fill and its Undo; there is no second way
+to write copies.
+- **`CollectionImport.commitOwnDeck(deckId, shown: OwnDeckList) → Promise<OwnDeckOutcome>`:** one import Add that fills
+  `deckId` only, with no fill step. The list is computed again from the state it writes over: when it differs from
+  `shown`, or the deck can't take copies, nothing is written and the outcome says why.
+- **Pure** (`shared/import/own-deck.ts`): `ownDeckList(input, places, deckId)`, `ownDeckRefusal`, `setOwnDeckCount`,
+  `carryOwnDeckCounts`, `sameOwnDeckList`, `ownDeckTotals`, `preparedFromOwnDeck` (copies with no printing),
+  `planOwnDeckFill` (every other deck counts as read-only for this one plan).
+- **Screens:** `openOwnDeckDialog` (`shared/deck-detail/own-deck-dialog.ts`), opened by Deck detail;
+  `SetChecklistDialog` (`shared/set-checklist/`), opened by Collection with `SetChecklistDialogData`; it commits through
+  `CollectionImport.commit` with `askFill`.
+- **Shared tile** `app-card-count-tile` (`shared/add-cards/`): presentational; the host keeps the number and its limits.
+  `app-count-badge` gains `plus` (a + at 0; off by default).
+- **Stored view state:** `checklistSet?: string`, the set shown last; `StoredViewState` stays **schemaVersion 2**.
+
 ## Deck Import save (SPEC-006 DECK-001…098; H-253)
 Not an endpoint. "Import deck" on `/decks` reuses the H-158 dialog seam (folds in H-273): `ImportDialogData.deckCommitter`
 is an `ImportCommitter<PreparedDeck, DeckSaveRequest>`. Writes go through the **tracked** `stores.decks.create()` only
@@ -2085,8 +2101,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `rift.` prefix so sign-out keeps it. **Sounds (SCAN-042, RJ 2026-12-11):** `Chime.play('confirmed')` on a confident
   lock = C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 70, 140 ms; `Chime.play('choose')` when the picker opens = 880 Hz then
   1320 Hz at 90 ms. Sine, 10 ms attack, exponential decay, gain 0.1. A pick from the picker plays nothing more.
-- **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
-  `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
+- **Add menu:** `AddAction` adds `'scan'` and `'checklist'` (H-1101); `addMenuItems(camera = cameraAvailable())` returns
+  five pills when `navigator.mediaDevices.getUserMedia` exists, else four (COLL-131 (a)).
 - **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
   `ScannedRow { printingId, name, label, count, foil?, promo?, word? }`. Opens on the review (Add only), lists "Scanned cards", and closes with
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
@@ -2139,6 +2155,7 @@ Oldest first; the 3 newest entries stay here.
 - v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 - v1.114 (2026-12-25, H-1892): new document `users/{uid}/profile/cards` with rules; `FriendView` gains optional `profileCards`; `deleteSocialData` deletes the document. New section "Displayed cards". Deploy order: the two functions first, then the rules (SYNC-192 (h)).
 - v1.115 (2026-12-25, H-1829): the guided New deck (`?step=`, `?editor=full`), the kept draft of a new deck in session storage, and the options the guide uses in Card details, the search bar and the Filters sheet. No change to stored or synced data.
-- v1.116 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
 
 History: [[API Contracts changelog]]
+- v1.116 (2026-12-25, H-1104, H-1101): no endpoint, document or rules change. New section ""I own this deck" and Set checklist": `CollectionImport.commitOwnDeck`, `own-deck.ts`, the two dialogs, `app-card-count-tile`, `plus` on the count tag, and `checklistSet` in the stored view state. The Add menu has five pills, four without a camera.
+- v1.117 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
