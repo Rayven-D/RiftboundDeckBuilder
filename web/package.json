@@ -13,6 +13,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/test.mjs",
     "lint": "ng lint",
+    "types:e2e": "tsc -p e2e/tsconfig.json",
     "e2e": "playwright test",
     "e2e:emulators": "node scripts/e2e-emulators.mjs",
     "test:rules": "firebase --config ../firebase.json emulators:exec --only firestore,auth --project demo-rift-builder \"npx vitest run --config rules-tests/vitest.config.mts\""

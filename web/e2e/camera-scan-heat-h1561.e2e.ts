@@ -66,7 +66,7 @@ async function installRecorder(page: Page): Promise<void> {
       rec[k].push({ t: performance.now(), v });
     };
     setInterval(() => {
-      let lines: { p: string; n: number }[] = [];
+      let lines: { p: string; n: number }[];
       try {
         lines = (JSON.parse(sessionStorage.getItem(key) ?? '{}') as { lines?: { p: string; n: number }[] }).lines ?? [];
       } catch {

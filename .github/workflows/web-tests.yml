@@ -1,6 +1,6 @@
 name: Web lint and unit tests
 
-# H-1745: lint and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
+# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
 # The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
 on:
   pull_request:
@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --prefix web
       - run: npm run lint --prefix web
-      # Also when lint fails, so one run shows both.
+      # Also when an earlier step fails, so one run shows them all.
+      - run: npm run types:e2e --prefix web
+        if: ${{ !cancelled() }}
       - run: npm test --prefix web
         if: ${{ !cancelled() }}
