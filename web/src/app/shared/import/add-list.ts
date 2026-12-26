@@ -119,7 +119,7 @@ export function listToImport(list: readonly (AddListLine & { readonly foil?: tru
     if (!p || count < 1) continue;
     const c = (cards[p.cardKey] ??= { quantity: 0, byPrinting: {} });
     c.quantity += count;
-    c.byPrinting[p.printingId] = (c.byPrinting[p.printingId] ?? 0) + count;
+    c.byPrinting[catalog.cards[p.cardKey].defaultPrintingId] = (c.byPrinting[catalog.cards[p.cardKey].defaultPrintingId] ?? 0) + count;
     // SPEC-003 IMP-084 (c) (H-1641, H-1765): a scan's marked row adds its copies with its marks (IMP-083 (f)).
     const mark = markOf(!!l.foil, !!l.promo);
     if (mark) {

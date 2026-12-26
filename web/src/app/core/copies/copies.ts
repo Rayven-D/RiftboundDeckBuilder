@@ -357,7 +357,7 @@ class Ledger {
     }
     if (!counts || !marks) return;
     add(counts, k, ck, n);
-    addMarkTo(marks, k, ck, x, n, get(counts, k, ck));
+    addMarkTo(marks, k, ck, x, 0, get(counts, k, ck));
     this.touch(place);
   }
 
