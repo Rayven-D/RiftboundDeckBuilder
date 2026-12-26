@@ -276,3 +276,45 @@ for (const size of SIZES)
       await compare(browser, 'Tournaments', { size, scheme, pictures: 'blocked' }, 'h1 { letter-spacing: 1px !important; }', tournaments);
     });
   }
+
+// ---- Home's own steps bar, before and after 6c603135: "before" is the same build with the removed rule put back.
+const BEFORE = '@container guide (min-width: 21.75rem) and (max-width: 43.99rem) { .ex-chain li.at { flex-grow: 3 !important; } }';
+for (const width of [320, 360, 390, 430, 768, 1024, 1440])
+  for (const scheme of ['light', 'dark'] as const)
+    test(`Home steps bar ${width} ${scheme}`, async ({ browser }) => {
+      const { context, page } = await start(browser, NEW, { size: { width, height: 900 } as unknown as Size, scheme, pictures: 'blocked' });
+      await page.goto('/');
+      const bar = page.locator('.ex-chain');
+      await expect(bar).toBeVisible();
+      await bar.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready);
+      const measure = () =>
+        bar.evaluate((nav) => {
+          const box = nav.getBoundingClientRect();
+          const tags = [...nav.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+          const names = [...nav.querySelectorAll<HTMLElement>('.step-name')].filter((n) => n.offsetWidth);
+          return {
+            panel: Math.round(nav.closest('.panel')!.clientWidth),
+            tags: tags.map((t) => Math.round(t.width * 10) / 10),
+            names: names.map((n) => n.textContent),
+            // Room between the name and its tag's box, left and right.
+            room: names.map((n) => [n.getBoundingClientRect().left - n.closest('button')!.getBoundingClientRect().left, n.closest('button')!.getBoundingClientRect().right - n.getBoundingClientRect().right].map(Math.round)),
+            cut: names.filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').length,
+            outside: Math.round(Math.max(box.left - tags[0].left, tags[5].right - box.right)),
+          };
+        });
+      const [after, afterShot] = [await measure(), await shot(bar)];
+      const again = await shot(bar);
+      const style = await page.addStyleTag({ content: BEFORE });
+      const [before, beforeShot] = [await measure(), await shot(bar)];
+      await style.evaluate((e) => ((e as HTMLStyleElement).textContent = '.ex-chain .step-name, .ex-chain .number { letter-spacing: 2px !important; }'));
+      const control = await shot(bar);
+      const [d, noise, c] = [await diff(page, beforeShot, afterShot), await diff(page, afterShot, again), await diff(page, afterShot, control)];
+      console.log(`HOMEBAR | ${width} ${scheme} | differ ${d.pixels} of ${d.of} (${d.box}, most ${d.most}) | noise ${noise.pixels} | control ${c.pixels} | before ${JSON.stringify(before)} | after ${JSON.stringify(after)}`);
+      expect(noise.pixels).toBe(0);
+      expect(c.pixels).toBeGreaterThan(0);
+      expect.soft(after.outside).toBeLessThanOrEqual(0);
+      expect.soft(after.cut).toBe(0);
+      for (const [l, r] of after.room) expect.soft(Math.min(l, r)).toBeGreaterThanOrEqual(10);
+      await context.close();
+    });
