@@ -4,7 +4,7 @@ id: SPEC-005
 version: 0.55.2
 status: review
 depends_on: [SPEC-001, SPEC-002, SPEC-004, SPEC-006, SPEC-007, SPEC-011, SPEC-014, SPEC-015, SPEC-016, SPEC-021, SPEC-022]
-pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-004 0.9.3, SPEC-006 0.45.1, SPEC-007 0.60.2, SPEC-010 0.50.2, SPEC-011 0.6.0, SPEC-014 0.12.1, SPEC-015 0.16, SPEC-016 0.3.7, SPEC-021 0.4.4, SPEC-022 0.2.1"
+pins: "SPEC-001 0.12.2, SPEC-002 0.8.13, SPEC-004 0.9.3, SPEC-006 0.45.1, SPEC-007 0.60.3, SPEC-010 0.50.2, SPEC-011 0.6.0, SPEC-014 0.12.2, SPEC-015 0.16, SPEC-016 0.3.7, SPEC-021 0.4.4, SPEC-022 0.2.1"
 research: ["[[Ban List]]", "[[Deck Construction Rules]]", "[[Physical Copies Across Decks]]", "[[Card Data & Images]]", "[[2026-11 RC Europe - 1 - ASC Evansrhim - Kennen]]", "[[2026-11 RC Europe - 5 - CTCG DZiden - Kai'Sa]]"]
 decisions: ["[[ADR-0003 Tournament Results Only]]", "[[ADR-0005 MVP Product Defaults]]", "[[ADR-0006 Two Imports - Collection and Decks]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]", "[[ADR-0016 TCGplayer Prices via TCGCSV]]", "[[ADR-0018 Riot Icons and Keyword Colors]]"]
 ui: ["[[Decks]]", "[[Decks Components]]", "[[Direction H-708 Wishlist]]"]
