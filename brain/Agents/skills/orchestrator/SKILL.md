@@ -25,17 +25,18 @@ beside this file). Update it at every milestone, not only at the end: if this se
 
 ## 2. Who does what, when
 
-### Three standing top-level sessions (RJ 2026-12-25)
+### Four standing top-level sessions (RJ 2026-12-25)
 RJ's words: "i do like this setup, multiple top level sessions, one as the bookkeeper, one monitoring the github actions, and
 the orchestrator. maybe we can put this on the orcehstrator skill to make these top level sessions?"
 
 | Session | Name | Does | Never |
 |---|---|---|---|
-| **Orchestrator** (you) | `orchestrator` | Plans, briefs, reads app changes, hands out the PC slot, decides the merge order, asks RJ, updates the status page | Big work of its own |
+| **Orchestrator** (you) | `orchestrator` | Plans, briefs, reads app changes, orders tests, sets the order of the PC queue, decides the merge order, asks RJ, updates the status page | Big work of its own |
 | **Bookkeeper** | `bookkeeper` | Role: `.claude/agents/bookkeeper.md`. The only writer of the Handoff Board, Current State, Session Log, Ledger and Lessons. Reserves board IDs. Adds each run's notes to its branch just before the PR | Tests, app code |
 | **GitHub tests** | `github-tests` | Role: `.claude/agents/github-tester.md`. Leak check, then pushes a `ci/*` branch and starts the round. Watches it and reports the first failure at once | Start a round without your order; anything that must stay on the PC (sign-in, rules, real keys, real card pictures) |
+| **PC tests** | `pc-tests` | Role: `.claude/agents/pc-tester.md`. The counterpart (RJ 2026-12-25: "Can we make the PC agent the counterpart to the GitHub actions agent?"). Keeps the PC's one slot and its queue, watches the memory, runs what must stay on the PC, updates the PC part of the status page | Anything GitHub may run; a second heavy job beside the first |
 
-- At `start` and `takeover`, look for these two with `list_sessions` (also by what they do: titles differ) and **reuse them**. If one
+- At `start` and `takeover`, look for these three with `list_sessions` (also by what they do: titles differ) and **reuse them**. If one
   is missing, start it with `start_session` in a turn RJ began, then `detach_session` it at once, so it is top level.
 - A detached session sends you no automatic notes. Its brief must say: report to the orchestrator by message, with your id.
 - They outlive single runs and orchestrators: never archive them with a run, and pass their ids on in `Handover.md`.
@@ -63,7 +64,7 @@ Name them in each brief. A session leads its run and sends the parts to these ag
 ### Rules
 - **Side by side:** research, specs, writing code, reviews, on separate branches and files.
 - **One at a time (the slot):** unit runs, builds, type checks, lint, `npm ci`, dev servers, emulators, Playwright.
-  Only you hand out the slot, with a clear `GO`. The session answers `DONE` with numbers and says what it stopped.
+  Only the PC tests session hands out the slot, with a clear `GO`; you give it the orders and their order. Without that session, you do. The session answers `DONE` with numbers and says what it stopped.
 - **Camera and other timing tests run alone.** Not even a type check beside them.
 - **Order in the slot (RJ 2026-12-24):** failed and new tests first, then the changed files' tests, then full runs.
 - **A failure (RJ 2026-12-24):** if the fix takes more than a minute or two, the session gives the slot back and fixes
@@ -77,6 +78,7 @@ Name them in each brief. A session leads its run and sends the parts to these ag
   topic, into `dev`. Validation goes through `/validate`.
 
 ## 3. Memory
+The PC tests session does this; you do it only when that session is missing.
 - Before each heavy job, check free RAM and free commit. A dev server needs about 3 GB, server plus browser about 4 GB.
   Under 3.5 GB of free commit, don't start one. Unit runs use 2 workers.
 - During heavy jobs, run one Monitor for low memory (under 0.5 GB, or under 1 GB for 2 minutes) and one for the test log
@@ -125,7 +127,7 @@ RJ's words: "every orchestrator run will do this so i can see what's going on wh
   - `laptop`, shown under "Currently running" as **PC**: `title`, `passed`, `failed`, `running`, `total`, and `next`, its
     queue (list of texts).
   - `github`, shown beside it as **GitHub Actions**: `running` and `queue`, lists of `{text, url}`, each linking to its run.
-    The GitHub tests session keeps `github` and the branches' test counts live (RJ 2026-12-25). Read `board/now` fresh with `db_get` before
+    The GitHub tests session keeps `github` and the branches' test counts live, the PC tests session `laptop` (RJ 2026-12-25). Read `board/now` fresh with `db_get` before
     every write, and keep its numbers.
 - Update it at every change: a result, a new commit, the slot moving, a validation, a PR, a question for RJ. At `start`,
   fill in every active session. When a branch is in `dev`, say so there, and take it off at the next update.
