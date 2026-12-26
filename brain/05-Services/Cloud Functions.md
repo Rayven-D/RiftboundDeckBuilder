@@ -110,7 +110,12 @@ The table above was written for the release with marks and prices. For the stand
   - Prices linked: 1,394. No name match: UNL-T01 to T08, VEN-T01 to T06. Name mismatch: OGN-271 to 274/298, SFD-T01 to T03.
   - The Riot data session's own look at the run is still to come.
 
+### Deploy of 2026-12-26 (H-1894, H-1840, H-1930)
+- By the Session Orchestrator from dev 0d668820, with RJ's OK: `getFriendView`, `deleteSocialData`, `syncTcgPrices` and `acceptTrade` at 05:30 UTC, then the Firestore rules at 05:31 UTC. Indexes unchanged, no other function touched.
+- Checked: all four deploys succeeded, and the three callables answer 401 signed out. Still open is what the three board rows name.
+
 ## Gotchas
+- **"User code failed to load ... Timeout after 10000" on a deploy:** the PC is busy, not the code (it loads in under 1 s). Put `FUNCTIONS_DISCOVERY_TIMEOUT=60` in front of the deploy command (Git Bash). Seen 2026-12-26; it ended before the upload, so nothing had changed.
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
 - The emulator warns when the global Node differs from 22 and runs on the host Node; fine for tests.
 - Call `initializeApp()` once, in `index.ts`; use `getFirestore()` from `firebase-admin/firestore` elsewhere.
