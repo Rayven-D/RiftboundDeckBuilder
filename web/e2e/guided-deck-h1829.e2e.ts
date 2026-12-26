@@ -567,6 +567,44 @@ test('DECK-171 DECK-120 (1440) / H-2112: browser Back on the question of Discard
 });
 
 for (const size of SIZES)
+  test(`DECK-171 (c) (${size.label}) / H-2116: Rename deck moves nothing, with and without "Unsaved", whose words the field's focus ring doesn't touch`, async ({ page }) => {
+    await open(page, size);
+    /** The name line's height, and where what follows it starts. */
+    const places = () =>
+      page.evaluate(() => {
+        const top = (s: string) => Math.round(document.querySelector(s)!.getBoundingClientRect().top + scrollY);
+        return [Math.round(document.querySelector('.name-line')!.getBoundingClientRect().height), top('nav.chain'), top('[data-result]'), document.querySelector('aside.deck-panel') ? top('aside.deck-panel') : null];
+      });
+    for (const unsaved of [false, true]) {
+      if (unsaved) await chooseLegend(page);
+      await expect(page.locator('.name-line .unsaved')).toHaveCount(unsaved ? 1 : 0);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await still(page);
+      const before = await places();
+      await deckOption(page, 'Rename deck');
+      const field = page.locator('#deck-name-field');
+      await expect(field).toBeFocused();
+      await still(page);
+      expect(await places(), `Unsaved: ${unsaved}`).toEqual(before);
+      if (unsaved) {
+        await expect(page.locator('.name-line .unsaved')).toBeVisible();
+        const gap = await field.evaluate((f) => {
+          const s = getComputedStyle(f);
+          const ring = s.outlineStyle === 'none' ? 0 : Number.parseFloat(s.outlineWidth) + Number.parseFloat(s.outlineOffset);
+          const [a, b] = [f, document.querySelector('.name-line .unsaved')!].map((e) => e.getBoundingClientRect());
+          return { ring, clear: Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom) - ring };
+        });
+        expect(gap.ring).toBeGreaterThan(0);
+        expect(gap.clear).toBeGreaterThanOrEqual(2);
+        expect((await field.boundingBox())!.width).toBeGreaterThan(100);
+        await shot(page, `guide-rename-${size.label}`);
+      }
+      await page.keyboard.press('Escape');
+      await expect(field).toHaveCount(0);
+    }
+  });
+
+for (const size of SIZES)
   test(`DECK-169 (a) (${size.label}) / H-2114: the panel's point stays under its card when My cards or Show all cards moves the card to another column`, async ({ page }) => {
     await open(page, size, 80); // enough own cards that some stand elsewhere among all cards
     await chooseLegend(page);
