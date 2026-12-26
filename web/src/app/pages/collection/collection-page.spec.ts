@@ -2021,7 +2021,7 @@ describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 115;
     });
   });
 
-  it('SEARCH-075 (b) / AC 28: the set picked is kept in the view state beside the search, opens next time, and is gone once this device is cleared (sign-out, SYNC-091)', async () => {
+  it('SEARCH-075 (b) / AC 29: the set picked is kept in the view state beside the search, opens next time, and is gone once this device is cleared (sign-out, SYNC-091)', async () => {
     const two = {
       ...catalog,
       sets: [...catalog.sets, { ...catalog.sets[0], code: 'RAD', name: 'Radiance', setOrder: 2 }],

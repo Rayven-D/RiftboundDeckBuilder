@@ -32,7 +32,7 @@ export interface AddMenuItem {
 }
 
 /**
- * COLL-131 (a) (My Collection 0.41): top to bottom; Set checklist (SPEC-014 SEARCH-074, H-1101) is fourth; Scan cards
+ * COLL-131 (a) (My Collection 0.41): top to bottom; Set checklist (SPEC-014 SEARCH-082, H-1101) is fourth; Scan cards
  * (SPEC-020 SCAN-001, H-1229) is last, nearest the button, and present only where the browser can open a camera (SCAN-002, `addMenuItems`).
  */
 export const ADD_MENU_ITEMS: readonly AddMenuItem[] = [

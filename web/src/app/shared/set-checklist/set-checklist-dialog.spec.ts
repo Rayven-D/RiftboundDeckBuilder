@@ -48,7 +48,7 @@ async function settle(ms = 0): Promise<void> {
   TestBed.tick();
 }
 
-describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33; SPEC-003 IMP-086)', () => {
+describe('H-1101 Set checklist (SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082, ACs 29 to 34; SPEC-003 IMP-086)', () => {
   let dialog: MatDialog;
   /** What the page keeps between two openings. */
   let lastSet: string | null = null;
@@ -125,14 +125,14 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     await settle(50);
     return labels;
   }
-  /** Ion Arc x 2 in Origins, then Zap x 1 in Radiance (AC 31's list). */
+  /** Ion Arc x 2 in Origins, then Zap x 1 in Radiance (AC 32's list). */
   async function threeCopies(): Promise<void> {
     await press(hit(ION), 2);
     await pickSet('Radiance');
     await press(hit(RAD1));
   }
 
-  it('SEARCH-074 (a), (c), (d) / SEARCH-079 (a): titled "Set checklist"; no search bar, sort, filters, count line or Show more; the grid is a list named after the set', async () => {
+  it('SEARCH-082 (a), (c), (d) / SEARCH-079 (a): titled "Set checklist"; no search bar, sort, filters, count line or Show more; the grid is a list named after the set', async () => {
     await open();
     expect(text($('h2'))).toBe('Set checklist');
     expect($$('app-card-search, .sort-select, .filter-button, app-add-cards-body, app-add-cards-tile')).toHaveLength(0);
@@ -140,7 +140,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(root()!.querySelector('.sheet-body .bar, .sheet-body .foot-row')).toBeNull(); // only the grid scrolls
   });
 
-  it('SEARCH-075 (a), (b), (c) / AC 28: opens on Radiance; the menu has Radiance 1 and Origins 6; Origins shows six printings; opened again it shows Origins', async () => {
+  it('SEARCH-075 (a), (b), (c) / AC 29: opens on Radiance; the menu has Radiance 1 and Origins 6; Origins shows six printings; opened again it shows Origins', async () => {
     const first = await open();
     expect(grid()).toEqual(['001']);
     expect(await pickSet('Origins')).toEqual(['Radiance 1', 'Origins 6']);
@@ -155,7 +155,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect($('.set-grid')!.getAttribute('aria-label')).toBe('Origins');
   });
 
-  it('SEARCH-075 (b), (c) / AC 28: with the stand-in list off Origins has 5; an unknown remembered set opens the newest', async () => {
+  it('SEARCH-075 (b), (c) / AC 29: with the stand-in list off Origins has 5; an unknown remembered set opens the newest', async () => {
     const o = await open({ standIns: false, set: 'OGN' });
     expect(grid()).toEqual(['007', '007a', '012', '131', 'T01']);
     o.ref.close();
@@ -164,7 +164,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect($('.set-grid')!.getAttribute('aria-label')).toBe('Radiance');
   });
 
-  it('SEARCH-076 (b) to (e), (g) / AC 29: 012 shows "Own 3", + and no −; two taps ×2, still "Own 3", no other tile rebuilt, nothing written; − twice back to +', async () => {
+  it('SEARCH-076 (b) to (e), (g) / AC 30: 012 shows "Own 3", + and no −; two taps ×2, still "Own 3", no other tile rebuilt, nothing written; − twice back to +', async () => {
     const o = await open({ set: 'OGN' });
     expect(text(tile(ION).querySelector('.no'))).toBe('012');
     expect(text(tile(ION).querySelector('.own'))).toContain('Own 3');
@@ -195,7 +195,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(tag(ION)).toBe('×2');
   });
 
-  it('SEARCH-076 (f) / AC 29: at 99 the card is aria-disabled with the limit on it and announced; − takes it to 98', async () => {
+  it('SEARCH-076 (f) / AC 30: at 99 the card is aria-disabled with the limit on it and announced; − takes it to 98', async () => {
     await open({ set: 'OGN' });
     await press(hit(ION), 99);
     expect(tag(ION)).toBe('×99');
@@ -223,7 +223,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(setChecklistDialogConfig(true).autoFocus).toBe('dialog');
   });
 
-  it('SEARCH-077 (b), (c), (d) / AC 30: "7" rings 007 alone after 150 ms, nothing before; Enter adds it and selects the text; every form finds its card', async () => {
+  it('SEARCH-077 (b), (c), (d) / AC 31: "7" rings 007 alone after 150 ms, nothing before; Enter adds it and selects the text; every form finds its card', async () => {
     await open({ set: 'OGN' });
     await type('7', 100);
     expect(ringed()).toEqual([]);
@@ -250,7 +250,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect($('.miss')).toBeNull();
   });
 
-  it('SEARCH-077 (e) / AC 30: "1" is no card in this set: the line, no ring, Enter adds nothing and selects the text', async () => {
+  it('SEARCH-077 (e) / AC 31: "1" is no card in this set: the line, no ring, Enter adds nothing and selects the text', async () => {
     await open({ set: 'OGN' });
     await type('7');
     await type('1');
@@ -263,7 +263,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(status()).toBe('No card 1 in this set.');
   });
 
-  it('SEARCH-077 (d) / AC 30: "131" and Enter inside 150 ms adds 131; "12", Enter adds the next; at 99 Enter adds nothing and says the limit', async () => {
+  it('SEARCH-077 (d) / AC 31: "131" and Enter inside 150 ms adds 131; "12", Enter adds the next; at 99 Enter adds nothing and says the limit', async () => {
     await open({ set: 'OGN' });
     await type('131', 20);
     await enter();
@@ -303,7 +303,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(tag(ION)).toBe('×2');
   });
 
-  it('SEARCH-078 (a), (b) / AC 31: the list over both sets, in order, with "OGN 012" and the name; tiles at 0 stay with + and Add is disabled; Hide list shows Radiance again', async () => {
+  it('SEARCH-078 (a), (b) / AC 32: the list over both sets, in order, with "OGN 012" and the name; tiles at 0 stay with + and Add is disabled; Hide list shows Radiance again', async () => {
     await open({ set: 'OGN' });
     expect(foot()).toEqual(['Tap a card to add it.']);
     expect($$('.foot-row button')).toHaveLength(0);
@@ -340,7 +340,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(text(document.activeElement)).toBe('Show list');
   });
 
-  it('SEARCH-079 (a), (b), (c) / AC 33: the names with what is owned; two buttons side by side; the count announced; − leaving puts focus on its card', async () => {
+  it('SEARCH-079 (a), (b), (c) / AC 34: the names with what is owned; two buttons side by side; the count announced; − leaving puts focus on its card', async () => {
     await open({ set: 'OGN' });
     expect(hit(ION).getAttribute('aria-label')).toBe('Add 1 Ion Arc, OGN 012, you own 3');
     await press(hit(ION));
@@ -435,7 +435,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     ['✕', () => press($('.close-button'))],
     ['the backdrop', () => press(Array.from(document.querySelectorAll<HTMLElement>('.cdk-overlay-backdrop')).at(-1))],
   ] as const) {
-    it(`SEARCH-078 (d) / AC 32: ${how} closes at once while the write runs, with no question; the write still ends, and only a failure is passed to the page`, async () => {
+    it(`SEARCH-078 (d) / AC 33: ${how} closes at once while the write runs, with no question; the write still ends, and only a failure is passed to the page`, async () => {
       for (const out of [{ status: 'written' }, { status: 'error', message: "Couldn't save." }] as const) {
         let done!: (o: CommitOutcome) => void;
         const o = await open({ set: 'OGN', commit: () => new Promise<CommitOutcome>((r) => (done = r)) });
@@ -525,7 +525,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(o.failed).not.toHaveBeenCalled();
   });
 
-  it('SEARCH-078 (f) / AC 32: an empty list closes at once; else "Discard your list?" with the totals: Keep adding keeps every count, Discard closes with nothing written', async () => {
+  it('SEARCH-078 (f) / AC 33: an empty list closes at once; else "Discard your list?" with the totals: Keep adding keeps every count, Discard closes with nothing written', async () => {
     let o = await open({ set: 'OGN' });
     await escape();
     expect(o.closed).toHaveBeenCalledWith(undefined);
@@ -546,7 +546,7 @@ describe('H-1101 Set checklist (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33;
     expect(o.calls).toEqual([]);
   });
 
-  it('SEARCH-078 (f), (g) / AC 32: Discard on the fill step answers the commit with "cancel"; opened again the list is empty', async () => {
+  it('SEARCH-078 (f), (g) / AC 33: Discard on the fill step answers the commit with "cancel"; opened again the list is empty', async () => {
     const answers: FillAnswer[] = [];
     const o = await open({
       set: 'OGN',

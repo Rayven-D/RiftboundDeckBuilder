@@ -55,7 +55,7 @@ interface Spot {
 }
 
 /**
- * SPEC-014 SEARCH-074 to SEARCH-079 (H-1101, Brief H-1101 direction A): the Set checklist. One Riot set at a time, every
+ * SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082 (H-1101, Brief H-1101 direction A): the Set checklist. One Riot set at a time, every
  * printing as a picture with its number; a tap adds a copy to a list over all sets, − takes one off, and the No. box goes
  * to a number (Enter adds it). Nothing is written until **Add `<c>` copies**, which commits the list as an Add through the
  * import commit (SPEC-003 IMP-086) with its fill step, notice and Undo. Closing asks only while the list holds copies and
@@ -270,7 +270,7 @@ export class SetChecklistDialog {
     return out;
   });
 
-  /** SEARCH-074: the list over all sets; it lives only while the checklist is open. */
+  /** SEARCH-082: the list over all sets; it lives only while the checklist is open. */
   private readonly list = signal<AddList>([]);
   protected readonly counts = computed(() => new Map(this.list().map((l) => [l.printingId, l.count] as const)));
   protected readonly totals = computed(() => listTotals(this.list()));

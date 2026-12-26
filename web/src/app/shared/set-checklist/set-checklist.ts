@@ -1,5 +1,5 @@
 /**
- * SPEC-014 SEARCH-074 to SEARCH-079 (H-1101): the pure parts of the Set checklist: which sets there are and in what
+ * SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082 (H-1101): the pure parts of the Set checklist: which sets there are and in what
  * order, each set's printings, the No. box's reading and the texts. No Angular.
  */
 import { displayName } from '../../core/cards/display-names';

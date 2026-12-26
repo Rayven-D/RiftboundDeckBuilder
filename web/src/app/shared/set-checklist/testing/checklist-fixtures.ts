@@ -1,4 +1,4 @@
-/** Tests only (H-1101): the catalog of SPEC-014 ACs 28 to 33. Card names are real; which number each has is the ACs' own. */
+/** Tests only (H-1101): the catalog of SPEC-014 ACs 29 to 34. Card names are real; which number each has is the ACs' own. */
 import type { CardSet, CollectionCatalogView, Printing } from '../../../core/decks/types';
 import { catalogOf, fixtureCard } from '../../search/search-fixtures';
 

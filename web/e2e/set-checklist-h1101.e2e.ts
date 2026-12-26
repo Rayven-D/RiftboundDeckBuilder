@@ -1,5 +1,5 @@
 /**
- * H-1101 the Set checklist in a real browser at 390 and 1440 (SPEC-014 SEARCH-074 to SEARCH-079, ACs 28 to 33; SPEC-007
+ * H-1101 the Set checklist in a real browser at 390 and 1440 (SPEC-014 SEARCH-075 to SEARCH-079 and SEARCH-082, ACs 29 to 34; SPEC-007
  * COLL-131, COLL-134 (h), AC 115; SPEC-003 IMP-086): the entry, a tap and −, the No. box, the list over two sets, the
  * write with its notice and Undo, the discard question, how many pictures load, sideways scroll and speed. Real card
  * data (`real-cards.ts`); the picture host is blocked (the requests are only counted) and no screenshot is saved.
@@ -89,7 +89,7 @@ async function pickSet(page: Page, set: ChecklistSet): Promise<void> {
 for (const size of [DESKTOP, PHONE]) {
   const at = `(${size.width})`;
   test.describe(`H-1101 Set checklist ${at}`, () => {
-    test(`SEARCH-075, SEARCH-076 / AC 28, AC 29 ${at}: opens on the newest set; Origins has every printing once; a tap adds, − takes off, nothing is written; opened again it shows Origins`, async ({ page }) => {
+    test(`SEARCH-075, SEARCH-076 / AC 29, AC 30 ${at}: opens on the newest set; Origins has every printing once; a tap adds, − takes off, nothing is written; opened again it shows Origins`, async ({ page }) => {
       await open(page, size);
       await expect(dlg(page).getByRole('list', { name: newest.name, exact: true })).toBeVisible();
       const before = await stored(page);
@@ -120,7 +120,7 @@ for (const size of [DESKTOP, PHONE]) {
       await expect(dlg(page).getByRole('list', { name: 'Origins', exact: true })).toBeVisible();
     });
 
-    test(`SEARCH-077 / AC 30 ${at}: "131" and Enter adds one and its row is at the top; no tile moves for the ring; a number that isn't there says so`, async ({ page }) => {
+    test(`SEARCH-077 / AC 31 ${at}: "131" and Enter adds one and its row is at the top; no tile moves for the ring; a number that isn't there says so`, async ({ page }) => {
       await open(page, size, 'OGN');
       if (size === DESKTOP) await expect(box(page)).toBeFocused();
       else await expect(box(page)).not.toBeFocused();
@@ -152,7 +152,7 @@ for (const size of [DESKTOP, PHONE]) {
       expect(Math.abs((await fromTop(page, next)) - top)).toBeLessThanOrEqual(2);
     });
 
-    test(`SEARCH-078 / AC 31, IMP-086 ${at}: two sets on one list; Show list and back to the same place; Add writes both with the notice, and Undo takes them back`, async ({ page }) => {
+    test(`SEARCH-078 / AC 32, IMP-086 ${at}: two sets on one list; Show list and back to the same place; Add writes both with the notice, and Undo takes them back`, async ({ page }) => {
       await open(page, size, 'OGN');
       const before = await stored(page);
       const ogn = card(origins, '131');
@@ -190,7 +190,7 @@ for (const size of [DESKTOP, PHONE]) {
       expect(copies(await stored(page), other)).toBe(copies(before, other));
     });
 
-    test(`SEARCH-078 (f) / AC 32 ${at}: Escape, Close, Back and the backdrop ask "Discard your list?"; Keep adding keeps it; Discard writes nothing; no sideways scroll`, async ({ page }) => {
+    test(`SEARCH-078 (f) / AC 33 ${at}: Escape, Close, Back and the backdrop ask "Discard your list?"; Keep adding keeps it; Discard writes nothing; no sideways scroll`, async ({ page }) => {
       await open(page, size, 'OGN');
       const before = await stored(page);
       await add(tile(page, origins.tiles[0])).click();
@@ -248,7 +248,7 @@ for (const width of [390, 320]) {
   });
 }
 
-test('SEARCH-078 (f) / AC 32 (390): a swipe down on the head asks while the list has a copy, and closes an empty list at once', async ({ page }) => {
+test('SEARCH-078 (f) / AC 33 (390): a swipe down on the head asks while the list has a copy, and closes an empty list at once', async ({ page }) => {
   await open(page, PHONE, 'OGN');
   await dismissNotice(page); // it can lie over the head
   const swipe = async () => {
@@ -272,7 +272,7 @@ test('SEARCH-078 (f) / AC 32 (390): a swipe down on the head asks while the list
   await expect(dlg(page)).toHaveCount(0);
 });
 
-test('SEARCH-079 (e) / AC 33 (390): Origins asks for at most 80 pictures before the first scroll, and changing set asks for no more than its first rows', async ({ page }) => {
+test('SEARCH-079 (e) / AC 34 (390): Origins asks for at most 80 pictures before the first scroll, and changing set asks for no more than its first rows', async ({ page }) => {
   const urls = (s: ChecklistSet) => new Set(s.tiles.map((t) => t.imageUrl));
   const count = (seen: Set<string>, s: ChecklistSet) => [...seen].filter((u) => urls(s).has(u)).length;
   const seen = await open(page, PHONE, 'OGN');
@@ -314,11 +314,11 @@ test('COLL-131 / AC 74 (844 x 390): on a short screen the Add menu scrolls, so e
 });
 
 /**
- * SEARCH-079 (f) / AC 33. Noise from other work on the machine only adds time, so each number is the best of three runs.
+ * SEARCH-079 (f) / AC 34. Noise from other work on the machine only adds time, so each number is the best of three runs.
  * The spec's 100 ms is for a PC with the CPU slowed 4 times; a shared GitHub runner is slower to begin with, so there
  * the limit is three times as high and still catches a grid that is built again on a tap or while it scrolls.
  */
-test('SEARCH-079 (f) / AC 33 (390, CPU slowed 4 times): scrolling Origins from top to bottom has no long task, and a tap shows its count at once', async ({ page }) => {
+test('SEARCH-079 (f) / AC 34 (390, CPU slowed 4 times): scrolling Origins from top to bottom has no long task, and a tap shows its count at once', async ({ page }) => {
   test.setTimeout(120_000);
   const limit = process.env['CI'] ? 300 : 100;
   await open(page, PHONE, 'OGN');

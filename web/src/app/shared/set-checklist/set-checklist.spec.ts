@@ -6,7 +6,7 @@ import { ION, RAD1, checklistCatalog } from './testing/checklist-fixtures';
 const lines = (code: string, catalog = checklistCatalog()) => buildChecklist(catalog).sets.find((s) => s.code === code)!.tiles.map((t) => t.number);
 
 describe('H-1101 Set checklist: sets, order, No. box, texts (SPEC-014 SEARCH-075 to SEARCH-079)', () => {
-  it('SEARCH-075 (a), (c), (d) / AC 28: Radiance then Origins (newest first, not setOrder), no special set; Origins has its six printings once each, in number order', () => {
+  it('SEARCH-075 (a), (c), (d) / AC 29: Radiance then Origins (newest first, not setOrder), no special set; Origins has its six printings once each, in number order', () => {
     const list = buildChecklist(checklistCatalog());
     expect(list.sets.map((s) => [s.name, s.tiles.length])).toEqual([
       ['Radiance', 1],
@@ -18,7 +18,7 @@ describe('H-1101 Set checklist: sets, order, No. box, texts (SPEC-014 SEARCH-075
     expect((list.rank.get(ION) ?? 9) < (list.rank.get(RAD1) ?? 0)).toBe(true);
   });
 
-  it('SEARCH-075 (c) / AC 28: with the stand-in list off Origins has five; a gone stand-in and an id kept for stored copies are never listed', () => {
+  it('SEARCH-075 (c) / AC 29: with the stand-in list off Origins has five; a gone stand-in and an id kept for stored copies are never listed', () => {
     expect(lines('OGN', checklistCatalog(false))).toEqual(['007', '007a', '012', '131', 'T01']);
     const catalog = checklistCatalog();
     const key = Object.keys(catalog.printings).find((k) => k.endsWith('OGN-007b')) ?? 'none';
@@ -41,7 +41,7 @@ describe('H-1101 Set checklist: sets, order, No. box, texts (SPEC-014 SEARCH-075
     expect(['007/298', '007a/298', '301*/298', 'T01', 'SP1/006'].map(tileNumber)).toEqual(['007', '007a', '301*', 'T01', 'SP1']);
   });
 
-  it('SEARCH-077 (b), (c) / AC 30: letters must match, digits are a number, a suffix counts only when typed; the first in grid order wins', () => {
+  it('SEARCH-077 (b), (c) / AC 31: letters must match, digits are a number, a suffix counts only when typed; the first in grid order wins', () => {
     const tiles = buildChecklist(checklistCatalog()).sets[1].tiles;
     const hit = (text: string) => findNumber(tiles, text)?.number ?? null;
     expect(['7', '007', '0007', '7/298', ' 0-0 7 '].map(hit)).toEqual(['007', '007', '007', '007', '007']);

@@ -8,6 +8,8 @@ verdict: FAIL
 
 ## Try 1, at a7199c80 (base 693a428d): FAIL
 
+Numbers below are as read. Since then, to stay clear of H-1829 in dev: SEARCH-074 is SEARCH-082, SPEC-014 ACs 28 to 33 are 29 to 34.
+
 Read-only check (no room on the PC for builds or tests). Behaviour and Accept hold on what was run: only the missing
 copies are added and the deck is filled; the checklist only adds; each saves once with one Undo. Three spec
 conformance points fail (rows H-1951 to H-1953).

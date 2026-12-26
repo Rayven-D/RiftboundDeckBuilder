@@ -2279,7 +2279,7 @@ export class CollectionPage {
   }
 
   /**
-   * COLL-134 (h) / SPEC-014 SEARCH-074 (H-1101): the Set checklist, with the add search's gates, commit (SPEC-003 IMP-086)
+   * COLL-134 (h) / SPEC-014 SEARCH-082 (H-1101): the Set checklist, with the add search's gates, commit (SPEC-003 IMP-086)
    * and focus return. A write that ends after it is closed lands by `importer.written`; a failed one is told here.
    */
   private async openSetChecklist(): Promise<void> {

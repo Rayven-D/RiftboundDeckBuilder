@@ -93,7 +93,7 @@ describe('CardCountTile in the Set checklist (H-1101, SPEC-014 SEARCH-076, SEARC
     expect([el.querySelector('.no')!.textContent, el.querySelector('.name')!.textContent]).toEqual(['OGN 012', 'Ion Arc']);
   });
 
-  it('SEARCH-076 (e) / SEARCH-079 (c) AC 33: − only from 1; when it leaves, its focus goes to the card; a − that does nothing keeps its focus', () => {
+  it('SEARCH-076 (e) / SEARCH-079 (c) AC 34: − only from 1; when it leaves, its focus goes to the card; a − that does nothing keeps its focus', () => {
     const { f, host, el } = checklist();
     const minus = () => el.querySelector<HTMLButtonElement>('.minus');
     expect(minus()).toBeNull();
