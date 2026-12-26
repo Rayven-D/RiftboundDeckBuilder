@@ -1,5 +1,6 @@
 import { EMPTY_SNAPSHOT_AT, type StoredCollection, type StoredViewState, type UserDeck } from '../../shared/storage/records';
 import { SHORT_TAG_ID, newTagId } from '../../shared/storage/tag-id';
+import { STAND_IN_CACHE_KEY } from '../../shared/prices/stand-in-cache';
 import { MemoryBackend } from './kv-backend';
 import {
   DeckStoreError,
@@ -237,5 +238,15 @@ describe('browser stores (SPEC-003/006/007/008 as mapped by SPEC-010)', () => {
     backend.set('other-app', '1');
     clearLocalData(backend);
     expect(backend.keys()).toEqual(['other-app']);
+  });
+
+  it('SYNC-091 / SYNC-096 clearLocalData keeps the public stand-in list without its retry list', () => {
+    const list = { readAt: 5, doc: { schemaVersion: 1 } };
+    backend.set(STAND_IN_CACHE_KEY, JSON.stringify({ ...list, tried: { 'SFD-R77': 4 } }));
+    clearLocalData(backend);
+    expect(JSON.parse(backend.get(STAND_IN_CACHE_KEY)!)).toEqual(list);
+    backend.set(STAND_IN_CACHE_KEY, '{not json');
+    clearLocalData(backend);
+    expect(backend.keys()).toEqual([]);
   });
 });
