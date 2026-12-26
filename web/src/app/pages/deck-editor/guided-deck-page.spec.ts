@@ -8,6 +8,7 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of } from 'rxjs';
@@ -872,6 +873,53 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(snack()).toBe('Choose a new Chosen Champion.');
     expect(polite(h)).toBe(`${shown(BODY_ORDER)} is now the Legend.`); // DECK-168 (g): Next only with the first one
     expect(qa(h, '[data-row^="champion|"]')).toEqual([]);
+  });
+
+  it('DECK-155 (b) SYNC-087 / H-2110 "Choose a Legend first." closes as soon as a Legend is chosen', async () => {
+    const h = await setup('/decks/new');
+    await click(h, step(h, 'main'));
+    expect(snack()).toBe('Choose a Legend first.');
+    await click(h, art(h, AHRI));
+    expect([snack(), current(h)]).toEqual([null, ['legend']]);
+  });
+
+  it('DECK-159 SYNC-087 / H-2110 the limit notice closes when a copy is taken out, on a step change and in the full editor; a newer notice stays', async () => {
+    const [a] = PLAIN;
+    const deck = saved((d) => ({ ...champion(d), main: [{ cardKey: a, name: card(a).name, qty: R.copyLimit! }] }));
+    const h = await setup(`${EDIT}?step=main`, { decks: [deck], owned: { [a]: 3 } });
+    const refuse = async () => {
+      await click(h, art(h, a));
+      expect(snack()).toBe('3 copies is the limit.');
+    };
+    await refuse();
+    await click(h, corner(h, a));
+    expect(snack()).toBe('3 copies is the limit.'); // its reason still holds
+    await click(h, inPanel(h, '.minus'));
+    expect(snack()).toBeNull();
+    await click(h, inPanel(h, '.plus'));
+    await refuse();
+    await click(h, step(h, 'sideboard'));
+    expect(snack()).toBeNull();
+    await click(h, step(h, 'main'));
+    await refuse();
+    await menu(h, 'Full editor');
+    expect([q(h, 'app-guide'), snack()]).toEqual([null, null]);
+    await click(h, q(h, 'button.switch-editor'));
+    await refuse();
+    TestBed.inject(MatSnackBar).open('Card removed.', 'Undo');
+    await settle(h);
+    await click(h, step(h, 'sideboard'));
+    expect([current(h), snack()]).toEqual([['sideboard'], 'Card removed.']);
+  });
+
+  it('DECK-163 SYNC-087 / H-2110 "Choose a new Chosen Champion." does not follow to the next step or into the full editor', async () => {
+    for (const leave of [(h: H) => next(h), (h: H) => menu(h, 'Full editor')]) {
+      const h = await setup(`${EDIT}?step=legend`, { decks: [saved(champion)] });
+      await click(h, art(h, BODY_ORDER));
+      expect(snack()).toBe('Choose a new Chosen Champion.');
+      await leave(h);
+      expect(snack()).toBeNull();
+    }
   });
 
   it('DECK-152 AC 72 which one opens: the guide at the first unfinished step, or the full editor', async () => {

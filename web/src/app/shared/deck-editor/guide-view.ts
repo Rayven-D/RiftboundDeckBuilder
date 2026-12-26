@@ -338,7 +338,7 @@ export class GuideView implements OnInit {
   protected open(step: GuideStep): void {
     if (!this.ready() || step === this.step()) return;
     if (stepOpen(step, this.host().draft())) this.host().go(step);
-    else this.host().notice(GUIDE_TEXT.chooseLegend);
+    else this.host().notice(GUIDE_TEXT.chooseLegend, () => this.host().draft().legend === null);
   }
 
   /** The Deck button in the page's name line. */

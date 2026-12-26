@@ -50,7 +50,7 @@ export class GuideActions {
     else if (zone === 'main' || zone === 'sideboard' || zone === 'battlefields') next = guideAdd(g, d, card, zone);
     if (next) return this.put(next, zone, cardKey);
     const block = addBlock(g, d, cardKey, zone);
-    if (block) this.host.notice(block.text);
+    if (block) this.host.notice(block.text, () => addBlock(g, this.host.draft(), cardKey, zone)?.text === block.text);
   }
 
   dec(zone: DeckZone, cardKey: string): void {
@@ -103,7 +103,9 @@ export class GuideActions {
     this.host.change(change.deck);
     this.host.queries.clear();
     this.host.say(EDITOR_TEXT.nowLegend(name) + (first ? ' Next: Champion.' : ''));
-    if (change.cards === 0 && change.championGone) this.host.notice(GUIDE_TEXT.chooseChampion);
+    if (change.cards === 0 && change.championGone) {
+      this.host.notice(GUIDE_TEXT.chooseChampion, () => this.host.draft().legend !== null && this.host.draft().champion === null);
+    }
   }
 
   chooseChampion(cardKey: string): void {

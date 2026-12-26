@@ -454,6 +454,9 @@ export class DeckEditor {
     };
   });
 
+  /** The guide's last notice, the step it answers a press on, and whether its reason still holds (SYNC-087). */
+  private readonly guideNotice = signal<{ readonly close: () => void; readonly step: GuideStep; readonly holds: () => boolean } | null>(null);
+
   protected readonly guideHost: GuideHost = {
     draft: this.draft,
     catalog: computed(() => this.loaded()?.catalog ?? null),
@@ -487,7 +490,10 @@ export class DeckEditor {
       clearTimeout(this.sayTimer);
       this.sayTimer = setTimeout(() => this.announce(text), this.sayMs);
     },
-    notice: (text) => void this.pageNotices.info(this.snackBar, text),
+    notice: (text, holds) => {
+      const ref = this.pageNotices.info(this.snackBar, text);
+      this.guideNotice.set({ close: () => ref?.dismiss(), step: this.step(), holds });
+    },
     cardData: (k) => this.detailsOf(k),
   };
 
@@ -543,6 +549,15 @@ export class DeckEditor {
         if (this.leaving) return;
         if (totalCopies(draft) > 0) this.keptStore().save(draft, typed);
         else this.keptStore().clear();
+      });
+    });
+    // SYNC-087: a guide notice goes with its step or its reason; `close` never touches a newer notice.
+    effect(() => {
+      const n = this.guideNotice();
+      if (!n || (this.guided() && this.step() === n.step && n.holds())) return;
+      untracked(() => {
+        this.guideNotice.set(null);
+        n.close();
       });
     });
     // DECK-117: re-run legality about 150 ms after the last change.
