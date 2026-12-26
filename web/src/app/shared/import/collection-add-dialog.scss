@@ -95,7 +95,7 @@
 
   // H-2125: on phones always on their own row, so the buttons of short and long names line up.
   @media #{sheet.$phone} {
-    flex-basis: 100%;
+    
   }
 }
 

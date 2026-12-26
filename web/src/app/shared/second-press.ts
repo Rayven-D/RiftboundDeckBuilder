@@ -24,8 +24,8 @@ export function ignoreSecondPress(press: MouseEvent): void {
     e.preventDefault();
     e.stopImmediatePropagation();
   };
-  window.addEventListener('mousedown', swallow, true);
-  window.addEventListener('click', swallow, true);
+  
+  
   const timer = setTimeout(() => stop?.(), LISTEN_MS);
   stop = () => {
     clearTimeout(timer);

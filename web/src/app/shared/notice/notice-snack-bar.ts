@@ -104,7 +104,7 @@ export class NoticeSnackBar implements TextOnlySnackBar {
 
   constructor() {
     // In the capture phase, so before the buttons' own click listeners.
-    this.host.addEventListener('click', (e) => this.swallowEarlyClick(e), true);
+    
     this.host.addEventListener('click', (e) => this.swallowSwipeClick(e), true);
     this.snackBarRef.afterDismissed().subscribe(({ dismissedByAction }) => {
       const doc = this.host.ownerDocument;
