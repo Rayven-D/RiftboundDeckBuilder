@@ -95,6 +95,8 @@ Name them in each brief. A session leads its run and sends the parts to these ag
   the question and its choices.
 - Ping RJ's phone only when you need them: a decision, a PR to merge, a failure that changes the plan, or something
   you promised to send.
+- Only you send RJ notifications, on the phone and in Windows (RJ 2026-12-25: "can you stop that and only you can send me windows
+  notifs"). The other sessions send none.
 - Check before you say "done": look at the commit, the log or the page. Say what isn't tested.
 - Show RJ visual work as a page or picture, and look at it yourself at 390 px first.
 
