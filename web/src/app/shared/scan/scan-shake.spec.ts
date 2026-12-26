@@ -1,5 +1,5 @@
 /**
- * SPEC-020 0.12.0 (H-1919, H-1914, H-1918), AC 245 to AC 253: a phone that shakes while a card is being read, a late read one character off a
+ * SPEC-020 0.12.0 (H-1919, H-1914, H-1918), AC 245 to AC 253, AC 255, AC 256: a phone that shakes while a card is being read, a late read one character off a
  * card of the pile, and a card laid on one that was added while something moved. The loop's part: `scan-loop-drop.spec.ts`; the browser's
  * (AC 254): `e2e/camera-scan-shake-h1919.e2e.ts`.
  */
@@ -119,7 +119,7 @@ describe('SPEC-020 SCAN-150 a shake while a card is being read (H-1919)', () => 
     for (let i = 0; i < 4; i++) expect(d.picture(i % 2 ? CARD : SHAKEN, 500 + i * 100)).toBeNull();
   };
 
-  it('AC 245 / SCAN-150 (iii) four shakes, then a larger one: it waits its turn and drops nothing, and a second agreeing read still adds the card', () => {
+  it('AC 255 / SCAN-150 (iii) four shakes, then a larger one: it waits its turn and drops nothing, and a second agreeing read still adds the card', () => {
     const d = reading();
     shakes(d);
     expect(d.picture(cardPicture(1, 6, 0), 900)).toBeNull();
@@ -127,7 +127,7 @@ describe('SPEC-020 SCAN-150 a shake while a card is being read (H-1919)', () => 
     expect(read(d, ALT, 1700, 20, 'otsu')).toBe(ALT);
   });
 
-  it('SCAN-150 (iii) another card laid after four shakes waits its turn, but both cards end on the list', () => {
+  it('AC 255 / SCAN-150 (iii) another card laid after four shakes waits its turn, but both cards end on the list', () => {
     const d = decider();
     still(d, CARD, 0);
     shakes(d);
@@ -388,13 +388,13 @@ describe('SPEC-020 SCAN-186 a card added while something moves (H-1918)', () => 
     return d;
   };
 
-  it('SCAN-186 (d), SCAN-150 the plain print in view, its `a` print laid as the fifth movement in 6 s, which waits, and then the late read of the plain one: both cards are on the list', () => {
+  it('AC 256 / SCAN-186 (d), SCAN-150 the plain print in view, its `a` print laid as the fifth movement in 6 s, which waits, and then the late read of the plain one: both cards are on the list', () => {
     const d = waited(2200, CARD);
     expect(both(d, ALT, 6900)).toEqual([null, null]); // the countdown
     expect(zero(d, 6420 + ZERO)).toBe(ALT);
   });
 
-  it('SCAN-186 (b), SCAN-150 the `a` print laid as that fifth movement, and a late read of its own frame misses the `a`: the row is put right, one card', () => {
+  it('AC 256 / SCAN-186 (b), SCAN-150 the `a` print laid as that fifth movement, and a late read of its own frame misses the `a`: the row is put right, one card', () => {
     const d = waited(2600, LAID);
     expect(both(d, ALT, 6900)).toEqual([null, `${PLAIN} > ${ALT}`]);
     expect(zero(d, 6420 + ZERO)).toBeNull();
