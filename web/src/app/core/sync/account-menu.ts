@@ -12,13 +12,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDivider } from '@angular/material/divider';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { NavigationError, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FriendsService } from '../friends/friends.service';
 import { TradesService } from '../trades/trades.service'; // H-880
@@ -40,6 +41,9 @@ import { AccountTab } from './account-tab';
 import { AUTH_PROVIDERS } from './auth-providers';
 import { SyncService, refocusAfterDialog } from './sync.service';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
+
+/** H-2147: how Chrome, Firefox and Safari say that a page's code couldn't be fetched. */
+const CODE_NOT_LOADED = /dynamically imported module|importing a module script/i;
 
 /** A gap larger than this is a real layout choice (a push to stay on screen), not the scrollbar-gutter mismatch. */
 const MAX_EDGE_CORRECTION = 32;
@@ -448,6 +452,13 @@ export class AccountMenu {
     media?.addEventListener?.('change', onMedia);
     void this.friendsService;
     void this.tradesService; // H-880
+    // H-2147: offline, a page that was never opened can't load its code, so a press on its tab says why nothing opens.
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        if (!(e instanceof NavigationError) || navigator.onLine || !CODE_NOT_LOADED.test(String(e.error))) return;
+        this.sync.notify(MESSAGES.offline, 'error');
+      });
     const tab = inject(AccountTab);
     afterNextRender(() => tab.template.set(this.tabTemplate()));
     inject(DestroyRef).onDestroy(() => {
