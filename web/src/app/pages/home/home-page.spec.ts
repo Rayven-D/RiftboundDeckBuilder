@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -465,6 +465,14 @@ describe('HomePage (SPEC-017)', () => {
       getItem.mockRestore();
       setItem.mockRestore();
       fetchSpy.mockRestore();
+    }
+  });
+
+  it('HOME-040 / AC 6: no file of Home imports card data, a store, Firebase or a whole screen', () => {
+    const dir = resolve(process.cwd(), 'src/app/pages/home');
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))) {
+      const imports = Array.from(readFileSync(resolve(dir, file), 'utf8').matchAll(/^import (?!type)[^;]*? from '([^']+)'/gm), (m) => m[1]);
+      expect(imports.filter((i) => /cards\.json|card-data|-stores?$|firebase|scan-screen|guide-view|guided-deck|friend-tile$|legality/.test(i)), file).toEqual([]);
     }
   });
 

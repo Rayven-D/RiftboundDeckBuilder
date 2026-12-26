@@ -264,7 +264,7 @@
 /* The placeholders' names fit the small cards. */
 :is(.ex-guide, .ex-tiles, .ex-wishes) ::ng-deep .art .placeholder {
   padding: var(--space-1);
-  font-size: min(0.75rem, 3.75vw);
+  font-size: min(0.75rem, 3.4vw);
 }
 
 .ex-stage ::ng-deep .art .placeholder {
@@ -296,13 +296,13 @@
 
 /* Narrower than in the guide: at 390 px the open step's name still fits, at 320 px all six marks do. */
 .ex-chain {
-  --tag-min: 46px;
+  --tag-min: 44px;
 }
 
 .ex-guide {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 6px; // each card 96px or more at 375px (HOME-063)
 }
 
 /* H-1943: the energy levels keep to their bars with large text. */
@@ -349,6 +349,10 @@
 .ex-tiles {
   display: grid;
   gap: var(--space-4);
+}
+
+.ex-rail {
+  --mat-button-text-label-text-size: var(--font-size-sm); // "New folder", as the rows' names
 }
 
 /* H-1943: with large text (or at 320 px) the tiles go under the rail, so no place name is covered or cut. */
@@ -446,8 +450,16 @@
   }
 }
 
-/* H-1943: large text on a phone: "Trade" keeps inside its tile. */
+/* H-1943: large text on a phone: the names and "Trade" keep to one line, inside their tile. */
 @container (max-width: 14rem) {
+  .ex-rail {
+    --space-3: 6px;
+  }
+
+  .ex-friend {
+    --step: 8px;
+  }
+
   .ex-friend .trade {
     padding-inline: var(--space-2);
   }
