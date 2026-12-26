@@ -45,7 +45,7 @@ describe('CARD-088: the server and the browser agree on which ids are one printi
           if (ids.sameAs(cardKey, id) !== sameAsId(view, cardKey, id)) wrong.push(`${cardKey} ${id}: ${ids.sameAs(cardKey, id)}`);
           // Another card owns copies under the plain id, or none does.
           for (const other of [null, SHARED, R01]) {
-            const cardsOwned = other ? { 'some other card': { quantity: 1, byPrinting: { [other]: 1 } } } : {};
+            const cardsOwned: StoredCollection['cards'] = other ? { 'some other card': { quantity: 1, byPrinting: { [other]: 1 } } } : {};
             const collection: StoredCollection = { schemaVersion: 1, updatedAt: T0, catalogVersion: '', cards: cardsOwned };
             const web = tagTargets({ collection, catalog: view }, cardKey, id);
             const server = ids.tagIds(cardKey, id, (x) => x === other).map((x) => `p:${x}`);
