@@ -533,6 +533,37 @@ test('DECK-173 (e) AC 91 (390): when the browser itself scrolls to hold the card
   }
 });
 
+test('DECK-173 (e) AC 91 (390) / H-2078: when the browser does so before its own frame, because something asked for the layout, Next stays unfolded, before and after the step is complete; the user scrolling on folds it', async ({ page }) => {
+  await open(page, PHONE);
+  await chooseLegend(page);
+  await go(page, 'battlefields');
+  await allCards(page);
+  for (const complete of [false, true]) {
+    if (complete) {
+      await wheel(page, -5000);
+      for (let i = 0; i < 3; i++) await art(items(page).nth(i)).click();
+      await expect(tag(page, 'battlefields')).toHaveAttribute('aria-label', /complete$/);
+    }
+    await wheel(page, 700);
+    await wheel(page, -100);
+    await expect(next(page)).not.toHaveClass(/collapsed/);
+    const y = () => page.evaluate(() => scrollY);
+    const before = await y();
+    // Content that appears above what is on screen.
+    await page.evaluate(() => {
+      const block = document.createElement('div');
+      block.style.height = '60px';
+      document.querySelector('.main-col')!.before(block);
+      return document.documentElement.scrollHeight; // the layout runs now, so the scroll event comes before the ResizeObserver
+    });
+    await expect.poll(y, { message: 'the browser scrolled along' }).toBeGreaterThan(before + 40);
+    await still(page);
+    await expect(next(page)).not.toHaveClass(/collapsed/);
+    await wheel(page, 100);
+    await expect(next(page)).toHaveClass(/collapsed/);
+  }
+});
+
 for (const size of SIZES)
   test(`DECK-173 (f) DECK-168 (a), (f) AC 93 (${size.label}): Tab goes name line, Next, chain, tools, cards; Skip to Next before the cards moves back to Next, and Enter opens the next step`, async ({ page }) => {
     await open(page, size);
