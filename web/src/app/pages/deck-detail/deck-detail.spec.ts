@@ -1572,7 +1572,7 @@ describe('Deck detail (H-254)', () => {
       const order = Array.from(head.children).map((c) => c.tagName.toLowerCase() + '.' + c.className.split(' ')[0]);
       expect(order).toEqual(['h2.missing-title', 'div.actions']);
       expect(Array.from(head.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy missing list', 'More copy options', 'Add missing cards to wishlist']);
-      const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title'))[0].style;
+      const st = cssRules((s) => s.includes('.missing-head') && !s.includes('.missing-title') && !s.includes('.own'))[0].style;
       expect([st.getPropertyValue('display'), st.getPropertyValue('justify-content')]).toEqual(['flex', 'space-between']);
       expect(qa(h, '.tabpanel .copy-main')).toHaveLength(1);
       TestBed.resetTestingModule();
@@ -2053,7 +2053,8 @@ describe('I own this deck (H-1104)', () => {
     const area = q(h, '.tabpanel app-deck-missing')!;
     expect(text(button(h))).toBe('I own this deck');
     expect(area.querySelector('button')).toBe(button(h));
-    expect(Array.from(area.querySelector('.missing-head')!.children).map((c) => c.className.split(' ')[0])).toEqual(['missing-title', 'own', 'actions']);
+    expect(['missing-title', 'own', 'actions'].map((c, i) => area.querySelector('.missing-head')!.children[i].classList.contains(c))).toEqual([true, true, true]);
+    expect(area.querySelector('.missing-head')!.children).toHaveLength(3);
     expect(area.querySelectorAll('.mat-mdc-unelevated-button')).toHaveLength(1);
     await openMore(h);
     expect(menuItems().map(text).some((t) => t.includes('own this deck'))).toBe(false);
