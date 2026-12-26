@@ -1,37 +1,54 @@
-name: Web lint and unit tests
-
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-2000: compares the four shared parts of dev 2d81c06a with the Home branch 3111fc3e. FILL IN the branch name only.
+name: Branch checks
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
-
+  push:
+    branches: ['ci/home-steps']
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
-
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
-
+env:
+  NG_CLI_ANALYTICS: 'false'
 jobs:
-  web:
+  compare:
+    name: Four parts, old against new
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: { path: new }
+      - uses: actions/checkout@v4
+        with: { ref: 2d81c06a91de689b8075627656808d9d33962c3a, path: old }
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
-        if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+          cache-dependency-path: new/web/package-lock.json
+      - run: npm ci --prefix old/web
+      - run: npm ci --prefix new/web
+      - run: bash ../.github/scripts/setup-browser.sh
+        working-directory: new/web
+      - name: Sizes
+        run: |
+          for b in old new; do
+            npm run build --prefix $b/web > build-$b.log 2>&1 || { tail -40 build-$b.log; exit 1; }
+            node new/.github/scripts/tmp-home-size.mjs $b "$(dirname "$(find $b/web/dist -name index.html | head -1)")"
+          done
+      # CI off, as in the normal rounds: with it on Angular packs the dev files without their names, and the tests' block on
+      # Firebase (by name) misses them: the app then hears that nobody is signed in.
+      - name: Two dev servers
+        env:
+          CI: ''
+        run: |
+          (cd old/web && nohup npx ng serve --port 4311 > ../../serve-old.log 2>&1 &)
+          (cd new/web && nohup npx ng serve --port 4312 > ../../serve-new.log 2>&1 &)
+          for p in 4311 4312; do timeout 240 bash -c "until curl -sf http://localhost:$p/favicon.svg > /dev/null; do sleep 2; done" || { tail -40 serve-*.log; exit 1; }; done
+      - name: Compare
+        working-directory: new/web
+        run: npx playwright test e2e/tmp-compare-h2000.e2e.ts -g "Home steps bar" --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+          E2E_BASE_URL: http://localhost:4312
+          COMPARE_OLD: http://localhost:4311
+          COMPARE_NEW: http://localhost:4312
