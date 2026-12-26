@@ -35,10 +35,24 @@ const listIn = (scope: Locator, scroller: Locator, items: string, countId: strin
 
 let large: Seed;
 let real: Seed;
+/** As `real`, with about 30 owned cards for the guide's Main Deck: more than fit on the screen, fewer than 60. */
+let owned: Seed;
 test.beforeAll(async () => {
   large = await buildSeed();
   real = await buildRealSeed();
+  owned = await buildRealSeed({ units: 120 });
 });
+
+/** New deck with its Legend chosen, on the Main Deck step. */
+async function openMainDeck(page: Page, seed: Seed): Promise<void> {
+  page.on('dialog', (d) => void d.accept());
+  await seedStorage(page, seed);
+  await page.goto('/decks/new');
+  await expect(page.locator('#guide-heading')).toContainText('Legend');
+  await page.locator('[data-result="ninetailed fox"] button.card').click();
+  await page.locator('button[data-step="main"]').click();
+  await expect(page.locator('#guide-heading')).toContainText('Main Deck');
+}
 
 const PLACES: { name: string; open: (page: Page, size: Size) => Promise<List>; details?: string; add?: string }[] = [
   {
@@ -69,13 +83,7 @@ const PLACES: { name: string; open: (page: Page, size: Size) => Promise<List>; d
     name: 'guide, Main Deck',
     details: 'button.corner',
     open: async (page) => {
-      page.on('dialog', (d) => void d.accept());
-      await seedStorage(page, real);
-      await page.goto('/decks/new');
-      await expect(page.locator('#guide-heading')).toContainText('Legend');
-      await page.locator('[data-result="ninetailed fox"] button.card').click();
-      await page.locator('button[data-step="main"]').click();
-      await expect(page.locator('#guide-heading')).toContainText('Main Deck');
+      await openMainDeck(page, real);
       // All cards. Here, not on the Legend step: with no Legend owned the switch is off for good there (DECK-160 (b)).
       const mine = page.locator('button.mine');
       if ((await mine.getAttribute('aria-pressed')) === 'true') await mine.click();
@@ -85,12 +93,16 @@ const PLACES: { name: string; open: (page: Page, size: Size) => Promise<List>; d
   },
 ];
 
-async function start(page: Page, size: Size, place: (typeof PLACES)[number]): Promise<List> {
+async function prepare(page: Page, size: Size): Promise<void> {
   test.setTimeout(120_000);
   await blockFirebase(page.context());
   await page.context().route(/rgpub\.io/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: PICTURE }));
   await page.setViewportSize(size);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+async function start(page: Page, size: Size, place: (typeof PLACES)[number]): Promise<List> {
+  await prepare(page, size);
   const list = await place.open(page, size);
   await expect(list.items).toHaveCount(60);
   await dismissNotice(page);
@@ -306,3 +318,45 @@ test('SEARCH-083 (c) / AC 38 (390): My cards on or off in the guide starts at th
   const bar = (await list.bar.boundingBox())!;
   expect(await topOf(list.items.first())).toBeLessThanOrEqual(bar.y + bar.height + 120);
 });
+
+for (const size of SIZES) {
+  test(`DECK-160 (d), SEARCH-083 (c) (${size.label}): Show all cards at the end of My cards puts focus on the My cards switch, in view with its ring and clear of the step chain (H-2102)`, async ({ page }) => {
+    await prepare(page, size);
+    await openMainDeck(page, owned);
+    const mine = page.locator('button.mine');
+    await expect(mine).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('app-guide-cards li[data-result]').first()).toBeVisible();
+    await dismissNotice(page);
+    const all = page.getByRole('button', { name: 'Show all cards' });
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await all.focus();
+    await expect(mine).not.toBeInViewport(); // the list is longer than the screen
+    await page.keyboard.press('Enter');
+    await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    await expect(all).toHaveCount(0);
+    await expect(mine).toBeFocused();
+    await page.waitForTimeout(300); // the browser has scrolled
+    const at = await mine.evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const css = getComputedStyle(b);
+      const ring = Number.parseFloat(css.outlineWidth) + Number.parseFloat(css.outlineOffset);
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      const points = [[x, r.top + 3], [x, y], [x, r.bottom - 3], [r.left + 3, y], [r.right - 3, y]];
+      return {
+        keyboard: b.matches(':focus-visible'),
+        style: css.outlineStyle,
+        hit: points.map(([px, py]) => b.contains(document.elementFromPoint(px, py))),
+        top: r.top - ring,
+        bottom: r.bottom + ring,
+        chain: document.querySelector('nav.chain')!.getBoundingClientRect().bottom,
+        height: innerHeight,
+      };
+    });
+    expect(at.keyboard).toBe(true);
+    expect(at.style).not.toBe('none');
+    expect(at.hit, 'nothing lies over the switch').toEqual([true, true, true, true, true]);
+    expect(at.top, 'the ring starts below the chain').toBeGreaterThanOrEqual(at.chain);
+    expect(at.bottom).toBeLessThanOrEqual(at.height);
+    await expect(page.locator('app-guide-cards li[data-result]').first()).toBeInViewport(); // the list's top
+  });
+}
