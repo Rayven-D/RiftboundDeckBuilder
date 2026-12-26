@@ -23,3 +23,18 @@ export const SPEC_WHATS_NEW_DATA: ChangelogEntry[] = [
 ];
 
 export const testEntry = entry;
+
+/** SPEC-012 test entry T of ACs 25 to 37 (H-1980): one feature with a short line, one without. */
+export const FEATURE_ENTRY = {
+  version: '0.0.2',
+  date: '2026-12-20',
+  title: 'Test release',
+  features: [
+    { title: 'Add cards faster', short: 'By deck or by set', lines: ['First line.', 'Second line.'] },
+    { title: 'Test your opening hand', lines: ['Only line.'] },
+  ],
+  bullets: ['General app improvements and bug fixes'],
+} satisfies ChangelogEntry;
+
+/** T above the first release, so an account on `0.0.1` gets T alone in the dialog. */
+export const FEATURE_DATA: ChangelogEntry[] = [FEATURE_ENTRY, entry('0.0.1', '2026-11-27', 'Accounts are here')];

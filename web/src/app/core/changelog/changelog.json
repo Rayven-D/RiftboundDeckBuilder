@@ -1,5 +1,69 @@
 [
   {
+    "version": "0.0.10",
+    "date": null,
+    "title": "Guided decks, a smarter scanner and more",
+    "features": [
+      {
+        "title": "Build a deck step by step",
+        "short": "From Legend to finished deck",
+        "lines": [
+          "New deck guides you from your Legend to a finished deck.",
+          "You only see cards that fit, your own first. Runes are added for you.",
+          "Not done yet? Save it and pick up where you left off."
+        ]
+      },
+      {
+        "title": "Add cards faster",
+        "short": "By deck or by set",
+        "lines": [
+          "I own this deck, on a deck's page, adds just the copies you're missing.",
+          "Set checklist, in the Add menu, shows a set in number order. Tap a card to add it."
+        ]
+      },
+      {
+        "title": "A smarter scanner",
+        "short": "Signed, foil and promo cards",
+        "lines": [
+          "It looks for the * on signed cards, and lets you mark foil and promo copies.",
+          "Same card again? The extra copy is added by itself, unless you tap Pause."
+        ]
+      },
+      {
+        "title": "A new look for Friends",
+        "short": "Card tiles and search",
+        "lines": [
+          "Friends now show as tiles with card pictures. Choose yours in Your Displayed Cards.",
+          "Search, filter and sort a friend's Collection, Decks and Wishlist."
+        ]
+      },
+      {
+        "title": "Test your opening hand",
+        "lines": [
+          "Test draw deals 4 random cards from your Main Deck, with one mulligan per hand."
+        ]
+      },
+      {
+        "title": "More in your Collection",
+        "short": "Prices, foils and promos",
+        "lines": [
+          "Sort and filter by price, and mark foil and promo copies in a card's details.",
+          "Some cards that were missing can now be added, with a stand-in picture."
+        ]
+      },
+      {
+        "title": "Keywords and icons in card text",
+        "lines": [
+          "Keywords are now colored tags, and costs show as the icons you know from the cards."
+        ]
+      }
+    ],
+    "bullets": [
+      "The privacy notice now covers your displayed cards and unsaved new decks.",
+      "General app improvements and bug fixes"
+    ]
+  },
+  {
     "version": "0.0.9",
     "date": "2026-12-23",
     "title": "TCGplayer prices",
