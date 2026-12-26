@@ -300,6 +300,8 @@ describe("A friend's deck page (FRND-073, H-1886)", () => {
     tiles(e)[0].click();
     await settle();
     const step = (name: string) => dialogEl()!.querySelector<HTMLButtonElement>(`.step-bar button[aria-label="${name}"]`)!;
+    // The style sheet hides the bar at jsdom's width, and jsdom puts no focus on what is hidden.
+    dialogEl()!.querySelector<HTMLElement>('.step-bar')!.style.display = 'flex';
     for (const [name, other] of [
       ['Next card', 'Previous card'],
       ['Previous card', 'Next card'],
