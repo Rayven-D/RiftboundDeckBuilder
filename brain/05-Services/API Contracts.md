@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.114
+version: 1.115
 ---
 # API Contracts
 
@@ -1563,6 +1563,20 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
 
 ## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
 Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Guided New deck (H-1829, SPEC-006 P2):** the same two routes take `?step=legend|champion|main|battlefields|sideboard|review`
+  (the guide's step; an unknown one, or one that needs a Legend, gives the default step) and `?editor=full` (the full
+  editor). `DeckEditor` owns the one draft and shows `app-guide` (`shared/deck-editor/guide-view.ts`) through the
+  `GuideHost` interface, or the full editor. Pure rules: `shared/deck-editor/guided-deck.ts` (`guideRules(data, catalog,
+  asOf)` runs the SPEC-002 evaluator once over all cards; `fitsZone`, `addBlock`, `guideAdd`, `guideAllows`,
+  `opensInGuide`, `firstUnfinishedStep`, `setLegend`, `setChampion`, `runeUp`, `runeDown`, `missingInDeck`).
+  `core/legality/rules.ts` now exports `fits` and `isChampionUnit` for it.
+- **Kept draft of a new deck (DECK-166, SYNC-091):** session storage `rift.new-deck.<uid>` =
+  `{ v: 1, name: string | null, zones: { legend, champion, main, battlefields, runes, sideboard: [cardKey, qty][] } }`
+  (`shared/deck-editor/kept-draft.ts`). Never synced. A value that isn't exactly this, or has a card the card data
+  doesn't know, is ignored whole. Removed on Save, Discard, Start over, sign-out and device clear.
+- **Shared parts with an option for the guide:** `EditorCardData.block` (Card details), `app-card-search [tools]` (the guide's
+  tools row, SEARCH-074) and `sort` in the Filters sheet's data and result (its Sort section, title "Filter and sort") are
+  optional; without them each part is as before.
 - **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
   card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
   DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
@@ -2117,5 +2131,6 @@ Oldest first; the 3 newest entries stay here.
 - v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
 - v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
 - v1.114 (2026-12-25, H-1892): new document `users/{uid}/profile/cards` with rules; `FriendView` gains optional `profileCards`; `deleteSocialData` deletes the document. New section "Displayed cards". Deploy order: the two functions first, then the rules (SYNC-192 (h)).
+- v1.115 (2026-12-25, H-1829): the guided New deck (`?step=`, `?editor=full`), the kept draft of a new deck in session storage, and the options the guide uses in Card details, the search bar and the Filters sheet. No change to stored or synced data.
 
 History: [[API Contracts changelog]]

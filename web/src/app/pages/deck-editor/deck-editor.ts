@@ -1,4 +1,4 @@
-import { type NamedCard, displayName } from '../../core/cards/display-names';
+import { displayName } from '../../core/cards/display-names';
 import { DeckStatsSection } from '../../shared/deck-stats/deck-stats';
 import { openTestDraw } from '../../shared/test-draw/open-test-draw';
 import { computeDeckStats } from '../../core/decks/deck-stats';
@@ -22,11 +22,13 @@ import {
   PendingTasks,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { MatIconButton } from '@angular/material/button';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { CardData } from '../../core/cards/card-data';
 import { pageTitle } from '../../core/page-title';
 import {
@@ -53,6 +55,8 @@ import { DeckStoreError, STORAGE_KEYS } from '../../core/storage/local-stores';
 import { ignoredNotice } from '../../shared/collection/collection-view';
 import { SignInGate } from '../../core/sync/sign-in-gate';
 import { DETAIL_TEXT, ZONE_LABEL, isReadOnlyDeck } from '../../shared/deck-detail/detail-view';
+import { dialogEntryRemoved } from '../../shared/dialog-history';
+import { routeSettled, routeTransitionDone, routeTransitionRunning } from '../../shared/route-transition';
 import { askConflict, confirmDiscard } from '../../shared/deck-editor/editor-dialogs';
 import {
   DECK_FORMATS,
@@ -78,11 +82,27 @@ import {
   zonesOf,
 } from '../../shared/deck-editor/editor-draft';
 import { editorLegality, verdictLine } from '../../shared/deck-editor/editor-legality';
+import { sortEditorItems } from '../../shared/deck-editor/editor-sort';
+import { type GuideHost, type GuideOwned, GuideQueries } from '../../shared/deck-editor/guide-host';
+import { GuideView } from '../../shared/deck-editor/guide-view';
+import {
+  GUIDE_TEXT,
+  type GuideStep,
+  firstUnfinishedStep,
+  guideAllows,
+  guideRules,
+  isGuideStep,
+  mayOpenInGuide,
+  opensInGuide,
+  stepOpen,
+} from '../../shared/deck-editor/guided-deck';
+import { KeptDraftStore } from '../../shared/deck-editor/kept-draft';
+import { sessionStore } from '../../shared/scan/scan-list';
 import { deckRulesOf, zoneTarget } from '../../shared/deck-detail/format-legality';
 import type { EditorResultView } from '../../shared/deck-editor/editor-result';
 import { EditorRow, RowMove } from '../../shared/deck-editor/editor-row';
 import { EditorSearch, EditorSearchContext } from '../../shared/deck-editor/editor-search';
-import { type EditorTray, openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/editor-sheets';
+import { type EditorCardData, type EditorTray, openEditorCard, openEditorSearchSheet } from '../../shared/deck-editor/editor-sheets';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
@@ -110,6 +130,9 @@ import { printingLabelOf } from '../../core/wishlist/wishlist';
 /** DECK-117: the legality re-run waits this long after the last draft change. Replaceable in tests. */
 export const EDITOR_DEBOUNCE_MS = new InjectionToken<number>('EDITOR_DEBOUNCE_MS', { providedIn: 'root', factory: () => 150 });
 
+/** DECK-168: the guide's polite line comes this long after the last change. Replaceable in tests. */
+export const GUIDE_SAY_MS = new InjectionToken<number>('GUIDE_SAY_MS', { providedIn: 'root', factory: () => 1000 });
+
 type Phase = 'loading' | 'ready' | 'not-found';
 type TabletTab = 'find' | 'deck';
 
@@ -119,6 +142,8 @@ interface Loaded {
   catalog: CollectionCatalogView | null;
   legality: LegalityData | null;
   collection: StoredCollection | null;
+  /** The collection and tags could be read (an empty account's collection is null too). */
+  readable: boolean;
   pool: SharedPool | null;
   ownedForDecks: (k: string) => number;
   /** SEARCH-036: the account's tags; null = not loaded (Your tags hidden). */
@@ -145,10 +170,14 @@ function localToday(): string {
  * Not in this item: SPEC-015 copy auto-fill on Save (H-722), version history and fork (H-712; the 2v2 rules and
  * zone targets came with H-720). The deck stats (DECK-145, H-730) sit under the legality block as a closed
  * disclosure (Brief H-731 §5.2).
+ *
+ * The guided New deck (SPEC-006 P2, H-1829) is the other view of the same page: this component stays the owner of the
+ * draft, loading, Save, the leave guard and conflicts, and shows either `app-guide` (through `guideHost`) or the full
+ * editor below the shared name row.
  */
 @Component({
   selector: 'app-deck-editor',
-  imports: [BackLink, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatSelect, MatOption, DeckStatsSection, PriceAttribution],
+  imports: [BackLink, GuideView, NgTemplateOutlet, EditorRow, EditorSearch, EmptyState, Icon, MetaChip, GuestBanner, MatIconButton, MatMenu, MatMenuItem, MatMenuTrigger, MatSelect, MatOption, DeckStatsSection, PriceAttribution],
   templateUrl: './deck-editor.html',
   styleUrl: './deck-editor.scss',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -158,6 +187,9 @@ export class DeckEditor {
   private readonly pendingTasks = inject(PendingTasks);
   /** The deck id; null = New deck (`/decks/new`). */
   readonly deckId = input<string | null>(null);
+  /** `?step=`, the guide's step, and `?editor=full` (DECK-153). */
+  readonly stepParam = input<string | undefined>(undefined);
+  readonly editorParam = input<string | undefined>(undefined);
 
   private readonly app = inject(AppStores);
   protected readonly guest = this.app.guest;
@@ -174,9 +206,11 @@ export class DeckEditor {
   private readonly injector = inject(Injector);
   private readonly newId = inject(NEW_DECK_ID);
   private readonly debounceMs = inject(EDITOR_DEBOUNCE_MS);
+  private readonly sayMs = inject(GUIDE_SAY_MS);
   private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly text = EDITOR_TEXT;
+  protected readonly keptText = GUIDE_TEXT;
   protected readonly zoneLabel = ZONE_LABEL;
   protected readonly zones = ZONE_ORDER;
   protected readonly formats = DECK_FORMATS;
@@ -252,7 +286,8 @@ export class DeckEditor {
   });
   /** SPEC-023 DRAW-011: Test draw, from the draft as it is now (unsaved changes included). */
   protected testDraw(e: Event): void {
-    void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, e.currentTarget as HTMLElement);
+    const from = e.currentTarget as HTMLElement;
+    this.whenSettled(() => void openTestDraw(this.dialog, { main: this.draft().main, catalog: this.loaded()?.catalog ?? null }, from));
   }
   protected readonly verdictLabel = computed(() => this.legality()?.label ?? '');
   protected readonly verdictText = computed(() => {
@@ -308,14 +343,7 @@ export class DeckEditor {
     const ids = new Set(matchItems(i, this.groups(), { ...this.searchFilters(), text: this.searchText() }));
     const items = i.items.filter((it) => ids.has(it.id));
     const cat = this.loaded()!.catalog!;
-    const setKey = (k: string) => {
-      const p = cat.printings[cat.cards[k].defaultPrintingId];
-      return p ? `${p.setCode}\n${p.collectorNumber.padStart(6, '0')}` : '￿';
-    };
-    const byName = (a: { card: NamedCard }, b: { card: NamedCard }) => displayName(a.card).localeCompare(displayName(b.card));
-    return this.searchSort() === 'set'
-      ? items.sort((a, b) => setKey(a.id).localeCompare(setKey(b.id)) || byName(a, b))
-      : items.sort(byName);
+    return sortEditorItems(items, cat, this.searchSort());
   });
   private readonly results = computed((): EditorResultView[] => {
     const l = this.loaded();
@@ -369,10 +397,132 @@ export class DeckEditor {
     return { label: ZONE_LABEL.main, count: main?.target ? `${n} / ${main.target}` : `${n}`, total: `${t} ${t === 1 ? 'card' : 'cards'}` };
   });
 
+  // ---- the guided New deck (SPEC-006 P2, H-1829)
+
+  private readonly rules = computed(() => guideRules(this.loaded()?.legality ?? null, this.loaded()?.catalog ?? null, this.today));
+  /** DECK-152: this deck opens in the guide; decided when the page opens, not again when the deck is finished. */
+  private readonly guideDeck = signal(false);
+  /** A saved deck was let in before the rules were loaded, so it is still to be decided (DECK-167). */
+  private undecided = false;
+  /** DECK-153 (d): the draft holds only what the guide allows; unknown rules don't stand in the way. */
+  private readonly guideFits = computed(() => {
+    const g = this.rules();
+    return !g || guideAllows(g, this.draft());
+  });
+  protected readonly guided = computed(() => this.guideDeck() && this.editorParam() !== 'full' && this.guideFits());
+  /** DECK-167: which skeleton shows: a new deck, or an address with a step, is the guide's. */
+  protected readonly guideLoading = computed(() => this.editorParam() !== 'full' && (this.isNew() || isGuideStep(this.stepParam())));
+  /** DECK-153 (d): Back to steps in the full editor. */
+  protected readonly canSwitch = computed(() => this.guideDeck() && this.guideFits());
+  /** The step when the address has none that can show: Legend, or the first unfinished one (DECK-151, DECK-152). */
+  private readonly openStep = signal<GuideStep>('legend');
+  protected readonly step = computed((): GuideStep => {
+    const p = this.stepParam();
+    if (isGuideStep(p) && stepOpen(p, this.draft())) return p;
+    return stepOpen(this.openStep(), this.draft()) ? this.openStep() : 'legend';
+  });
+  /** The step the user left for the full editor (DECK-153 (d)). */
+  private leftStep: GuideStep | null = null;
+  private sayTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** DECK-166: "Earlier deck kept." with the draft it is about; it goes with the first change or step. */
+  private readonly keptFrom = signal<{ readonly draft: UserDeck; readonly typed: string | null; readonly step: GuideStep } | null>(null);
+  protected readonly kept = computed(() => {
+    const k = this.keptFrom();
+    return k !== null && k.draft === this.draft() && k.typed === this.typedName();
+  });
+  /** The kept draft was looked for (it needs the card data); before that nothing may overwrite it. */
+  private readonly keptRead = signal(false);
+  /** The account whose draft this is: the one signed in when the page loaded. */
+  private keptUid: string | null = null;
+
+  private readonly ownership = computed((): GuideOwned | null => {
+    const l = this.loaded();
+    if (!l?.readable) return null;
+    return {
+      owned: (k) => l.collection?.cards[k]?.quantity ?? 0,
+      free: (k) => freeCopies(l.pool, this.draft().id, k, l.ownedForDecks(k)),
+    };
+  });
+
+  protected readonly guideHost: GuideHost = {
+    draft: this.draft,
+    catalog: computed(() => this.loaded()?.catalog ?? null),
+    rules: this.rules,
+    ownership: this.ownership,
+    tags: computed(() => ({ tags: this.loaded()?.tags ?? null, ownedTargets: this.loaded()?.ownedTargets ?? null })),
+    step: this.step,
+    isNew: this.isNew,
+    phone: this.isPhone,
+    desktop: this.isDesktop,
+    saving: this.saving,
+    name: this.name,
+    kept: this.kept,
+    legality: this.legality,
+    stats: this.deckStats,
+    queries: new GuideQueries(),
+    change: (deck) => {
+      this.draft.set(deck);
+      void this.nameStep(); // so a reload comes back to it (DECK-166 (b))
+    },
+    rename: (name) => this.typedName.set(name.trim() || null),
+    go: (step) => void this.moveOn(this.nameStep().then(() => this.destroyed || this.navigate({ step }))),
+    fullEditor: () => this.pressSwitch(),
+    save: () => void this.save(),
+    startOver: () => void this.startOver(),
+    retryCatalog: () => void this.retryCatalog(),
+    retryRules: () => void this.retryRules(),
+    settled: () => this.settled(),
+    mayOpen: () => this.mayOpen(),
+    say: (text) => {
+      clearTimeout(this.sayTimer);
+      this.sayTimer = setTimeout(() => this.announce(text), this.sayMs);
+    },
+    notice: (text) => void this.pageNotices.info(this.snackBar, text),
+    cardData: (k) => this.detailsOf(k),
+  };
+
   constructor() {
     effect(() => {
       const id = this.deckId();
       untracked(() => void this.load(id));
+    });
+    // DECK-153 (a), DECK-166 (b): an address with no step (New deck pressed again, Back) opens at the default one.
+    effect(() => {
+      const none = !isGuideStep(this.stepParam());
+      untracked(() => {
+        if (none && this.phase() === 'ready') this.openStep.set(this.defaultStep());
+      });
+    });
+    // DECK-153 (a): an address with a step that can't show gets the shown one, so a Legend chosen there jumps nowhere.
+    effect(() => {
+      const p = this.stepParam();
+      if (this.phase() !== 'ready' || !this.guided() || !this.rules() || (this.isNew() && !this.keptRead())) return;
+      if (isGuideStep(p) && p !== this.step()) untracked(() => void this.nameStep());
+    });
+    // DECK-153 (d): Back from the full editor with something the guide doesn't allow stays in the full editor, for good.
+    effect(() => {
+      if (this.phase() !== 'ready' || !this.guideDeck() || this.guided() || this.editorParam() === 'full') return;
+      untracked(() => this.navigate({ editor: 'full' }, true));
+    });
+    // DECK-166 (b): the first step takes "Earlier deck kept." away.
+    effect(() => {
+      const step = this.step();
+      untracked(() => {
+        const k = this.keptFrom();
+        if (k && k.step !== step) this.keptFrom.set(null);
+      });
+    });
+    // DECK-166 (a): a new deck's draft is kept after every change, in either view.
+    effect(() => {
+      const draft = this.draft();
+      const typed = this.typedName();
+      if (this.phase() !== 'ready' || !this.isNew() || !this.keptRead()) return;
+      untracked(() => {
+        if (this.leaving) return;
+        if (totalCopies(draft) > 0) this.keptStore().save(draft, typed);
+        else this.keptStore().clear();
+      });
     });
     // DECK-117: re-run legality about 150 ms after the last change.
     effect((onCleanup) => {
@@ -386,7 +536,8 @@ export class DeckEditor {
       onCleanup(() => clearTimeout(t));
     });
     effect(() => {
-      if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? 'New deck' : `Edit ${this.name()}`));
+      this.router.currentNavigation(); // a step change puts the route's own title back when it ends
+      if (this.phase() === 'ready') this.title.setTitle(pageTitle(this.isNew() ? this.name() : `Edit ${this.name()}`));
     });
     // SPEC-007 0.28 COLL-129 (c), (d) / SEARCH-036 (j) (H-1029): a tag edit on Collection (another tab, or a pull) reaches
     // the open editor: the Your tags options follow, and a deleted tag leaves the selection with the COLL-062 notice.
@@ -413,6 +564,7 @@ export class DeckEditor {
     inject(DestroyRef).onDestroy(() => {
       removeEventListener('storage', onStorage);
       this.destroyed = true;
+      clearTimeout(this.sayTimer);
       this.sheetRef?.close();
     });
   }
@@ -441,6 +593,7 @@ export class DeckEditor {
     const ownedTargets = cur.ownedTargets && ownedTargetsOf(ownershipInput(cur.collection, cur.tags, c.catalog));
     const ownedForDecks = ownedForDecksOf({ collection: cur.collection, tags: cur.tags ?? EMPTY_TAGS, catalog: c.catalog });
     this.loaded.set({ ...cur, catalog: c.catalog, ownedTargets, ownedForDecks });
+    this.settleGuide();
     void this.refreshTags(); // one that was reading meanwhile gave way to this
   }
 
@@ -517,6 +670,7 @@ export class DeckEditor {
       catalog,
       legality,
       collection: collectionUnreadable ? null : collection,
+      readable: !collectionUnreadable,
       pool,
       ownedForDecks: ownedForDecksOf({ collection: collectionUnreadable ? null : collection, tags: tags ?? EMPTY_TAGS, catalog }),
       tags: collectionUnreadable ? null : tags,
@@ -525,7 +679,161 @@ export class DeckEditor {
     this.draft.set(stored ? structuredClone(stored) : newDraft(catalog?.catalogVersion ?? ''));
     this.typedName.set(null);
     this.checkedDraft.set(null);
+    this.keptFrom.set(null);
+    this.keptRead.set(false);
+    this.keptUid = this.signedInUid();
+    if (id === null) this.restoreKept();
+    this.decideGuide();
+    this.openStep.set(this.defaultStep());
+    if (this.kept()) this.keptFrom.update((k) => k && { ...k, step: this.step() });
     this.phase.set('ready');
+  }
+
+  // ---------------------------------------------------------------- the guided New deck (SPEC-006 P2)
+
+  /** DECK-152 (a), DECK-151: which of the two this deck opens in. */
+  private decideGuide(): void {
+    const stored = this.stored();
+    const may = stored === null || mayOpenInGuide(stored);
+    const g = may ? this.rules() : null;
+    this.undecided = may && !g && stored !== null;
+    // A new deck is the guide's unless a kept draft from the full editor holds something the guide doesn't allow; that
+    // is `guideFits`, so it can come back once the draft fits (DECK-153 (d)).
+    this.guideDeck.set(may && (stored === null || !g || opensInGuide(g, stored)));
+  }
+
+  private defaultStep(): GuideStep {
+    const g = this.guideDeck() ? this.rules() : null;
+    return g ? firstUnfinishedStep(g, this.draft()) : 'legend';
+  }
+
+  private navigate(queryParams: { step?: GuideStep; editor?: 'full' }, replaceUrl = false): Promise<boolean> {
+    const id = this.deckId();
+    return this.router.navigate(id === null ? ['/decks/new'] : ['/decks', id, 'edit'], { queryParams, replaceUrl });
+  }
+
+  private naming: Promise<void> | null = null;
+
+  /**
+   * DECK-165 (c): the address names the step on screen before anything goes on top of it, so Back finds that step again.
+   * A dialog has a history entry of its own: written while one is open, the step would replace that entry instead.
+   */
+  private nameStep(): Promise<void> {
+    if (!this.naming && this.stepParam() === this.step()) return Promise.resolve();
+    return (this.naming ??= (async () => {
+      try {
+        do {
+          if (this.dialog.openDialogs.length > 0) await firstValueFrom(this.dialog.afterAllClosed);
+          await dialogEntryRemoved();
+        } while (this.dialog.openDialogs.length > 0);
+        if (this.destroyed || this.leaving || !this.guided() || this.stepParam() === this.step()) return;
+        await this.navigate({ step: this.step() }, true);
+      } finally {
+        this.naming = null;
+      }
+    })());
+  }
+
+  /**
+   * Before the guide opens a dialog: a step change, and the step still to be written to the address, have finished with
+   * their transition (a dialog opened during one crashes Chromium, shared/route-transition.ts). From inside a dialog the
+   * address waits for that dialog, so only a running navigation counts. False when the page is gone.
+   */
+  private async settled(): Promise<boolean> {
+    if (this.dialog.openDialogs.length === 0) await (this.moving ?? this.naming);
+    await routeSettled(this.router);
+    return !this.destroyed;
+  }
+
+  /** A step change or a switch that was pressed; from that press on, a dialog waits for it (`settled`). */
+  private moving: Promise<unknown> | null = null;
+
+  private moveOn(move: Promise<unknown>): void {
+    const m = move.finally(() => {
+      if (this.moving === m) this.moving = null;
+    });
+    this.moving = m;
+  }
+
+  protected pressSwitch(): void {
+    this.moveOn(this.switchEditor());
+  }
+
+  /** DECK-153 (c), (d): the other view with the same draft; focus goes to what switches back. */
+  private async switchEditor(): Promise<void> {
+    const full = this.guided();
+    if (full) {
+      this.leftStep = this.step();
+      await this.nameStep();
+      if (this.destroyed) return;
+    }
+    await this.navigate(full ? { editor: 'full' } : { step: this.leftStep && stepOpen(this.leftStep, this.draft()) ? this.leftStep : this.defaultStep() }).then((ok) => {
+      if (ok && !this.destroyed) this.focusAfter(full ? '.switch-editor' : '.deck-options');
+    });
+  }
+
+  private focusAfter(selector: string): void {
+    afterNextRender(() => this.doc.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  /** DECK-166 (b): asks, then an empty new deck at Legend. */
+  protected async startOver(): Promise<void> {
+    if (!(await this.settled()) || this.dialog.openDialogs.length > 0) return;
+    if (!(await confirmDiscard(this.dialog)) || this.destroyed) return;
+    this.keptStore().clear();
+    this.keptFrom.set(null);
+    this.leftStep = null;
+    this.guideHost.queries.reset();
+    this.typedName.set(null);
+    this.draft.set(newDraft(this.loaded()?.catalog?.catalogVersion ?? ''));
+    this.openStep.set('legend');
+    await this.navigate({ step: 'legend' }, true);
+    if (!this.destroyed) this.focusAfter('#guide-heading');
+  }
+
+  private async retryRules(): Promise<void> {
+    const legality = await Promise.resolve()
+      .then(() => this.cardData.loadLegalityData())
+      .catch(() => null);
+    const cur = this.loaded();
+    if (!legality || !cur || this.destroyed) return;
+    this.loaded.set({ ...cur, legality });
+    this.settleGuide();
+  }
+
+  /** The rules or the card data came after the page opened: what they were needed for is decided now. */
+  private settleGuide(): void {
+    if (this.isNew() && !this.keptRead()) this.restoreKept();
+    if (this.undecided) this.decideGuide();
+    if (!isGuideStep(this.stepParam())) this.openStep.set(this.defaultStep());
+    if (this.kept()) this.keptFrom.update((k) => k && { ...k, step: this.step() });
+  }
+
+  /** DECK-166 (a), (f): per signed-in user; test data (guest) keeps nothing. */
+  private keptStore(): KeptDraftStore {
+    // Another tab may have signed out or switched account while this deck is on screen: it is never kept for them.
+    const uid = this.signedInUid();
+    return new KeptDraftStore(sessionStore(), this.guest() || uid !== this.keptUid ? null : uid);
+  }
+
+  private signedInUid(): string | null {
+    return this.app.account.log.peek()?.uid ?? null;
+  }
+
+  /** DECK-166 (b): the kept draft becomes the draft. It needs the card data, to give the cards their names. */
+  private restoreKept(): void {
+    const cat = this.loaded()?.catalog;
+    if (!cat) return;
+    this.keptRead.set(true);
+    if (totalCopies(this.draft()) > 0) return;
+    const kept = this.keptStore().load((k, zone) => {
+      const card = cat.cards[k];
+      return card && allowedZones(card).includes(zone) ? card.name : null;
+    });
+    if (!kept) return;
+    this.draft.set({ ...this.draft(), ...kept.zones });
+    this.typedName.set(kept.name);
+    this.keptFrom.set({ draft: this.draft(), typed: kept.name, step: this.step() });
   }
 
   protected async retryCatalog(): Promise<void> {
@@ -594,7 +902,14 @@ export class DeckEditor {
 
   protected startRename(): void {
     this.renaming.set(true);
-    afterNextRender(() => this.nameField()?.nativeElement.select(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        const field = this.nameField()?.nativeElement;
+        field?.focus(); // `select` alone doesn't move the focus in every browser
+        field?.select();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected commitRename(value: string): void {
@@ -605,13 +920,11 @@ export class DeckEditor {
   }
 
   protected onRenameKey(e: KeyboardEvent, value: string): void {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      this.commitRename(value);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      this.renaming.set(false);
-    }
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    if (e.key === 'Enter') this.commitRename(value);
+    else this.renaming.set(false);
+    if (this.guided()) this.focusAfter('.deck-options'); // DECK-171 (c)
   }
 
   // ---------------------------------------------------------------- problems (DECK-117)
@@ -646,15 +959,36 @@ export class DeckEditor {
 
   // ---------------------------------------------------------------- overlays
 
+  private opening = false;
+
+  /** Waits as `settled`, for the guide and the full editor together; false for a second press meanwhile. */
+  private async mayOpen(): Promise<boolean> {
+    if (this.opening) return false;
+    this.opening = true;
+    return this.settled().finally(() => (this.opening = false));
+  }
+
+  /** The full editor's dialogs: at once, except right after Full editor was pressed (see `settled`). */
+  private whenSettled(open: () => void): void {
+    if (!this.moving && this.router.currentNavigation() === null && !routeTransitionRunning()) return open();
+    void this.mayOpen().then((may) => may && open());
+  }
+
   protected openSheet(): void {
-    if (this.sheetRef) return;
-    this.sheetRef = openEditorSearchSheet(this.dialog, { ctx: this.searchCtx, tray: this.tray });
-    this.sheetRef.afterClosed().subscribe(() => (this.sheetRef = null));
+    this.whenSettled(() => {
+      if (this.sheetRef) return;
+      this.sheetRef = openEditorSearchSheet(this.dialog, { ctx: this.searchCtx, tray: this.tray });
+      this.sheetRef.afterClosed().subscribe(() => (this.sheetRef = null));
+    });
   }
 
   protected openDetails(cardKey: string): void {
+    this.whenSettled(() => openEditorCard(this.dialog, this.isPhone(), this.detailsOf(cardKey)));
+  }
+
+  private detailsOf(cardKey: string): EditorCardData {
     const card = () => this.cardOf(cardKey);
-    openEditorCard(this.dialog, this.isPhone(), {
+    return {
       cardKey,
       card,
       name: () => {
@@ -686,16 +1020,26 @@ export class DeckEditor {
           this.announce(EDITOR_TEXT.nowLegend(c ? displayName(c) : cardKey));
         }
       },
-    });
+    };
   }
 
   // ---------------------------------------------------------------- Save / Discard / leaving (DECK-119, DECK-120)
 
+  /** Counts the leaves asked for, so that only the latest one opens the question. */
+  private leaves = 0;
+
   /** The route guard (DECK-120): true = leave. With changes, asks first. */
   async canLeave(): Promise<boolean> {
     if (this.leaving || !this.changed()) return true;
+    const leave = ++this.leaves;
+    await routeTransitionDone(); // a dialog opened during a step's transition crashes Chromium (shared/route-transition.ts)
+    if (leave !== this.leaves) return false; // a newer Back or link took this one's place and asks itself
+    if (this.leaving || !this.changed()) return true; // saved or undone meanwhile: nothing left to ask about
     const ok = await confirmDiscard(this.dialog);
-    if (ok) this.leaving = true;
+    if (ok) {
+      this.leaving = true;
+      if (this.isNew()) this.keptStore().clear(); // DECK-166 (c)
+    }
     return ok;
   }
 
@@ -765,6 +1109,7 @@ export class DeckEditor {
         return;
       }
       // DECK-094: changed in another tab since the draft started.
+      if (!(await this.settled())) return;
       const choice = await askConflict(this.dialog);
       if (choice === 'overwrite') {
         const again = await this.stores.decks.get(stored.id);
@@ -783,6 +1128,7 @@ export class DeckEditor {
 
   /** After a written Save: Deck detail with "Deck saved." (DECK-119, DECK-124), and an immediate sync (DECK-127). */
   private async done(id: string): Promise<void> {
+    if (this.isNew()) this.keptStore().clear(); // DECK-166 (c)
     this.leave(['/decks', id]);
     // COPY-030 (a) / DECK-119: auto-fill once for the saved deck, its notice (with Undo when copies moved), then the
     // DECK-127 sync carries the deck and its copies together (COPY-105).

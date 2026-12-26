@@ -24,7 +24,7 @@ const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
 const SCAN_MARKER = '[set on release: date dev → main ships camera scan]';
 /** SPEC-021 / SYNC-187 (H-1622): privacy notice 0.12 (the price lines) shipped with the 2026-12-23 release. */
 const PRICES_MARKER = '[set on release: date dev → main ships prices]';
-/** The text changed since the last release (H-1892), so "Last updated" waits for the next one's date. */
+/** The text changed since the last release (H-1892, H-1829), so "Last updated" waits for the next one's date. */
 const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
 const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships the next release\]/;
 /** The notice text with both release-day markers, as it was before a release step. */
@@ -88,7 +88,7 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-174 (c) / SYNC-101 / AC 66 / H-1622 / H-1892 effective stays 2026-11-25; "Last updated" waits for the next release, so check 2 fails until it is dated, and any older marker fails it too', () => {
+  it('SYNC-174 (c) / SYNC-101 / AC 66 / H-1622 / H-1892 / H-1829 effective stays 2026-11-25; "Last updated" waits for the next release, so check 2 fails until it is dated, and any older marker fails it too', () => {
     expect(notice()).toMatch(SHIPPED_LINE);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: false, message: RELEASE_MESSAGE });
     expect(checkPrivacyRelease(notice().replace(NEXT_MARKER, '2026-12-31'))).toEqual({ ok: true });

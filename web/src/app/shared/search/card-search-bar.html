@@ -1,24 +1,36 @@
 <div class="toolbar" [class.toolbar--stuck]="stuck()" [class.toolbar--phone]="phone()">
-  <div class="row row--field">
-    <div class="search">
-      <app-icon name="search" class="search-icon" />
-      <input
-        #field
-        type="search"
-        [placeholder]="label()"
-        [attr.aria-label]="label()"
-        autocomplete="off"
-        [value]="draft()"
-        [disabled]="disabled()"
-        (input)="onInput(field.value)"
-        (keydown)="onFieldKey($event)"
-      />
-      @if (draft()) {
-        <button type="button" class="clear" aria-label="Clear search" (click)="clear()">
-          <app-icon name="close" />
+  @if (tools()) {
+    <!-- SEARCH-074 (f), (g): the guided New deck's tools row: its heading, search, its My cards switch, Filter and sort. -->
+    <div class="row row--tools">
+      <ng-content select="[searchLead]" />
+      @if (phone()) {
+        <button type="button" class="icon-button search-button" aria-label="Search" [attr.aria-expanded]="fieldOpen()" (click)="toggleField()">
+          <app-icon name="search" />
         </button>
+      } @else {
+        <ng-container *ngTemplateOutlet="nameField" />
       }
+      <ng-content select="[searchSwitch]" />
+      <button
+        type="button"
+        class="icon-button filters-button"
+        [attr.aria-label]="filtersLabel()"
+        aria-haspopup="dialog"
+        [disabled]="disabled()"
+        (click)="openSheet()"
+      >
+        <app-icon name="filter_list" /><span class="words" aria-hidden="true">Filter and sort</span>
+        @if (activeFilters() > 0) {
+          <span class="badge" aria-hidden="true">{{ activeFilters() }}</span>
+        }
+      </button>
     </div>
+    @if (phone() && fieldOpen()) {
+      <div class="row"><ng-container *ngTemplateOutlet="nameField" /></div>
+    }
+  } @else {
+  <div class="row row--field">
+    <ng-container *ngTemplateOutlet="nameField" />
     @if (phone()) {
       <!-- SEARCH-053: one Filters button at 40rem and below, named "Filters, <n> active" when n > 0. -->
       <button
@@ -76,8 +88,9 @@
       </div>
     }
   </div>
+  }
 
-  @if (!phone()) {
+  @if (!phone() && !tools()) {
     <!-- Brief A2 row 2: one button per group with data (SEARCH-004); each opens a menu that applies at once. -->
     <div class="row row--groups" role="group" aria-label="Filters">
       @for (b of buttons(); track b.id) {
@@ -294,6 +307,28 @@
   }
 
   @if (countText() !== null) {
-    <p class="count-line" [id]="countId()" role="status" aria-live="polite">{{ countText() }}</p>
+    <p class="count-line" [class.count-line--quiet]="tools() && !searching()" [id]="countId()" role="status" aria-live="polite">{{ countText() }}</p>
   }
 </div>
+
+<ng-template #nameField>
+  <div class="search">
+    <app-icon name="search" class="search-icon" />
+    <input
+      #field
+      type="search"
+      [placeholder]="label()"
+      [attr.aria-label]="label()"
+      autocomplete="off"
+      [value]="draft()"
+      [disabled]="disabled()"
+      (input)="onInput(field.value)"
+      (keydown)="onFieldKey($event)"
+    />
+    @if (draft()) {
+      <button type="button" class="clear" aria-label="Clear search" (click)="clear()">
+        <app-icon name="close" />
+      </button>
+    }
+  </div>
+</ng-template>

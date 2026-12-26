@@ -66,14 +66,15 @@ describe('H-671 notices at the top on every width', () => {
     expect(stripComments(styles)).not.toContain('mat-mdc-snack-bar-handset');
   });
 
-  it('SYNC-161 (i) (H-1460) on phones with no dialog open the notice lies over the top bar: top safe-area inset + space-1, nothing else changed; the scan view keeps its own place', () => {
+  it('SYNC-161 (i), (j) (H-1460, H-1829) on phones, and in the guided New deck on every width, with no dialog open the notice lies over the top bar: top safe-area inset + space-1, nothing else changed; the scan view keeps its own place', () => {
     const css = stripComments(styles).replace(/\s+/g, ' ');
     expect(css).toContain(
       `@media (max-width: 40rem) { html:not(:has(.mdc-dialog--open)) ${SELECTOR} { margin-top: calc(env(safe-area-inset-top) + var(--space-1)); } }`,
     );
     expect(css).toContain(`html:has(.scan-screen-panel) ${SELECTOR} { margin-top: calc(56px + 48px + env(safe-area-inset-top) + var(--space-2)); }`);
-    // The usual place, the phone place and the scan view's: no other rule moves a notice.
-    expect(css.split(`${SELECTOR} {`)).toHaveLength(4);
+    expect(css).toContain(`html:has(app-guide):not(:has(.mdc-dialog--open)) ${SELECTOR} { margin-top: calc(env(safe-area-inset-top) + var(--space-1)); }`);
+    // The usual place, the phone place, the scan view's and the guided New deck's: no other rule moves a notice.
+    expect(css.split(`${SELECTOR} {`)).toHaveLength(5);
   });
 
   it('H-671 no bottom lift is left: not over the phone tab bar (H-101), not above the floating button (H-176 / H-245)', () => {
