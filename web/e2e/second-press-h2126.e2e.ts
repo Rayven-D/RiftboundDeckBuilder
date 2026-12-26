@@ -195,7 +195,7 @@ test('FRND-042 / H-2132 (390): Hide from friends in the folder menu pressed twic
 });
 
 for (const size of [DESKTOP, PHONE]) {
-  test(`FRND-043 / H-2184 (${size.width}): Hide from friends pressed twice in a card's details hides the card and it stays hidden; a press after the pause shows it, and Enter twice does both`, async ({ page }) => {
+  test(`FRND-043 / SPEC-018 AC 51 / H-2184 (${size.width}): Hide from friends pressed twice in a card's details hides the card and it stays hidden; a press after the pause shows it, and Enter twice does both`, async ({ page }) => {
     await openWater(page, size);
     const hide = card(page).getByRole('button', { name: 'Hide from friends', exact: true });
     const show = card(page).getByRole('button', { name: 'Show to friends', exact: true });

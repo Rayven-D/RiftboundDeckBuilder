@@ -4,7 +4,7 @@ id: SPEC-019
 version: 0.1.34
 status: draft
 depends_on: [SPEC-001, SPEC-003, SPEC-005, SPEC-007, SPEC-010, SPEC-014, SPEC-015, SPEC-016, SPEC-018, SPEC-021]
-pins: "SPEC-001 0.12.2, SPEC-003 0.49, SPEC-005 0.60, SPEC-007 0.62.1, SPEC-010 0.56.0, SPEC-014 0.16.0, SPEC-015 0.17, SPEC-016 0.3.12, SPEC-018 0.12.0, SPEC-021 0.4.4"
+pins: "SPEC-001 0.12.2, SPEC-003 0.49, SPEC-005 0.61, SPEC-007 0.63, SPEC-010 0.56.0, SPEC-014 0.16.0, SPEC-015 0.17, SPEC-016 0.3.12, SPEC-018 0.13.0, SPEC-021 0.4.4"
 research: []
 brief: "[[Brief H-830 Friends and Trades]]"
 decisions: ["ADR-0012 Cloud Functions and cross-user data (being written in H-829)", "[[ADR-0007 Firebase Accounts and Firestore]]", "[[ADR-0010 Deck Building, Physical Copies, Folders and Wishlist]]"]

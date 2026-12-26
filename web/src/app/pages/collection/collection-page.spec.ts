@@ -1249,7 +1249,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       await settle(h, 200);
     }
 
-    it('COLL-118 / H-2182: Select all selects every tile of the place, also the ones not drawn; Deselect all selects none; it is one button named by its text', async () => {
+    it('COLL-118 / SPEC-007 AC 119 / H-2182: Select all selects every tile of the place, also the ones not drawn; Deselect all selects none; it is one button named by its text', async () => {
       const sample = big();
       const h = await setup('/collection', { sample });
       expect(all(h)).toBeNull(); // only in Select mode
@@ -1270,7 +1270,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(button.textContent?.trim()).toBe('Select all');
     });
 
-    it('COLL-118 (a) / H-2182: Select all takes only what the search and a filter show, and adds nothing when they are gone', async () => {
+    it('COLL-118 (a) / SPEC-007 AC 120 / H-2182: Select all takes only what the search and a filter show, and adds nothing when they are gone', async () => {
       const sample = big();
       const h = await setup('/collection?q=gambit', { sample });
       const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
@@ -1292,7 +1292,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(count(f)).toBe(fields);
     });
 
-    it('COLL-118 (a) / H-2182: a search after Select all deselects what it hides', async () => {
+    it('COLL-118 (a) / SPEC-007 AC 120 / H-2182: a search after Select all deselects what it hides', async () => {
       const sample = big();
       const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
       const h = await setup('/collection', { sample });
@@ -1306,7 +1306,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(count(h)).toBe(gambits);
     });
 
-    it('COLL-118 / H-2182: with one tile pressed off it reads Select all again; the press that completes the selection makes it Deselect all', async () => {
+    it('COLL-118 / SPEC-007 AC 119 / H-2182: with one tile pressed off it reads Select all again; the press that completes the selection makes it Deselect all', async () => {
       const h = await setup('/collection', { sample: big() });
       await startSelecting(h, 0);
       await press(h, all(h));
@@ -1319,7 +1319,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(count(h)).toBe(600);
     });
 
-    it('COLL-118 (c) / H-2182: Done and Cancel after Select all leave Select mode with nothing selected', async () => {
+    it('COLL-118 (c) / SPEC-007 AC 120 / H-2182: Done and Cancel after Select all leave Select mode with nothing selected', async () => {
       const h = await setup('/collection', { sample: big() });
       for (const leave of [() => selectButton(h)!, () => barButton(h, 'Cancel')!]) {
         await startSelecting(h, 0);
@@ -1332,7 +1332,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       }
     });
 
-    it('COLL-118 / H-2182: with no match it stays Select all, not disabled, and a press selects nothing', async () => {
+    it('COLL-118 / SPEC-007 AC 120 / H-2182: with no match it stays Select all, not disabled, and a press selects nothing', async () => {
       const h = await setup('/collection?q=zhonya', { sample: big() });
       await startSelecting(h, 0);
       expect([all(h).textContent?.trim(), all(h).disabled, all(h).getAttribute('aria-disabled')]).toEqual(['Select all', false, null]);
@@ -1340,7 +1340,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect([count(h), all(h).textContent?.trim()]).toEqual([0, 'Select all']);
     });
 
-    it('COLL-118 (k) / H-2182: from 40rem it is beside Done under Sort by, before it; on phones in the selection bar between the count and the actions', async () => {
+    it('COLL-118 (k) / SPEC-007 AC 119 / H-2182: from 40rem it is beside Done under Sort by, before it; on phones in the selection bar between the count and the actions', async () => {
       const h = await setup('/collection', { desktop: true });
       await startSelecting(h, 0);
       expect(Array.from(el(h).querySelectorAll('.groups-end button')).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Done']);

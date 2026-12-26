@@ -190,7 +190,7 @@ async function expectMoved(page: Page): Promise<void> {
 const moved = () => free - sum(only(start, (k) => k.startsWith(BOX)));
 
 for (const size of SIZES) {
-  test(`COLL-118 (k) / H-2182 (${size.width}): Select all is ${size.width < 640 ? "at the right end of the selection bar's first row" : 'beside Done'}, 44 px high, named by its text`, async ({ page }) => {
+  test(`COLL-118 (k) / SPEC-007 AC 119 / H-2182 (${size.width}): Select all is ${size.width < 640 ? "at the right end of the selection bar's first row" : 'beside Done'}, 44 px high, named by its text`, async ({ page }) => {
     await open(page, size);
     await expect(selectAll(page)).toHaveCount(0);
     await startSelecting(page);
@@ -214,7 +214,7 @@ for (const size of SIZES) {
     }
   });
 
-  test(`COLL-118 / H-2182 (${size.width}): pressed, it selects every card, also those drawn later; focus stays on it while its text changes`, async ({ page }) => {
+  test(`COLL-118 / SPEC-007 AC 119 / H-2182 (${size.width}): pressed, it selects every card, also those drawn later; focus stays on it while its text changes`, async ({ page }) => {
     await open(page, size);
     await startSelecting(page);
     const button = (await selectAll(page).elementHandle())!;
@@ -242,7 +242,7 @@ for (const size of SIZES) {
     expect(await focused()).toEqual([true, 'Deselect all']);
   });
 
-  test(`COLL-118 / H-2182 (${size.width}): Select all pressed twice selects everything, Deselect all pressed twice nothing; Enter twice still does both`, async ({ page }) => {
+  test(`COLL-118 / SPEC-007 AC 121 / H-2182 (${size.width}): Select all pressed twice selects everything, Deselect all pressed twice nothing; Enter twice still does both`, async ({ page }) => {
     await open(page, size);
     await startSelecting(page);
     const expectAll = async (on: boolean) => {
@@ -276,7 +276,7 @@ for (const size of SIZES) {
     await expectAll(false);
   });
 
-  test(`COLL-118 (i) / H-2182 (${size.width}): "Delete <c> copies?" for everything opens on Cancel; Enter there writes nothing and keeps the selection; a double press on Delete from collection… doesn't answer it`, async ({ page }) => {
+  test(`COLL-118 (i) / SPEC-007 AC 121 / H-2182 (${size.width}): "Delete <c> copies?" for everything opens on Cancel; Enter there writes nothing and keeps the selection; a double press on Delete from collection… doesn't answer it`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, size);
     await selectEverything(page);
@@ -297,7 +297,7 @@ for (const size of SIZES) {
     expect(await writes(page)).toEqual(NO_WRITES);
   });
 
-  test(`FRND-047 / H-2182 (${size.width}): Hide from friends with every card selected hides each card once and moves no copy`, async ({ page }) => {
+  test(`FRND-047 / SPEC-018 AC 51 / H-2182 (${size.width}): Hide from friends with every card selected hides each card once and moves no copy`, async ({ page }) => {
     test.setTimeout(180_000);
     await open(page, size);
     await selectEverything(page);
@@ -314,7 +314,7 @@ for (const size of SIZES) {
     await expect(count(page)).toHaveText(countText(page, TILES, total));
   });
 
-  test(`FRND-047 / H-2182 / H-2184 (${size.width}): Hide from friends pressed twice with every card selected hides them; the second press doesn't show them again, one after the pause does`, async ({ page }) => {
+  test(`FRND-047 / SPEC-018 AC 51 / H-2182 / H-2184 (${size.width}): Hide from friends pressed twice with every card selected hides them; the second press doesn't show them again, one after the pause does`, async ({ page }) => {
     test.setTimeout(180_000);
     await open(page, size);
     await selectEverything(page);
@@ -333,7 +333,7 @@ for (const size of SIZES) {
     expect(await writes(page)).toEqual({ ...NO_WRITES, sharing: 2 });
   });
 
-  test(`COPY-024 / H-2182 (${size.width}): Move to… a folder with every card selected takes every copy there but the locked decks'`, async ({ page }) => {
+  test(`COPY-024 / SPEC-007 AC 121 / H-2182 (${size.width}): Move to… a folder with every card selected takes every copy there but the locked decks'`, async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, size);
     await selectEverything(page);
@@ -357,7 +357,7 @@ for (const size of SIZES) {
     await expectMoved(page);
   });
 
-  test(`COPY-023 / COPY-035 / H-2182 (${size.width}): Undo after a Move with every card selected puts every copy back where it was`, async ({ page }) => {
+  test(`COPY-023 / COPY-035 / SPEC-007 AC 121 / H-2182 (${size.width}): Undo after a Move with every card selected puts every copy back where it was`, async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, size);
     await selectEverything(page);
@@ -380,7 +380,7 @@ for (const size of SIZES) {
     await expect(page.locator('mat-snack-bar-container')).toHaveCount(0); // no "Partly undone."
   });
 
-  test(`COPY-024 (b) / H-2182 (${size.width}): Delete from collection… with every card selected leaves exactly the locked decks' copies`, async ({ page }) => {
+  test(`COPY-024 (b) / SPEC-007 AC 121 / H-2182 (${size.width}): Delete from collection… with every card selected leaves exactly the locked decks' copies`, async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, size);
     await selectEverything(page);
@@ -428,7 +428,7 @@ for (const size of SIZES) {
 
 for (const width of [390, 320])
   for (const text of ['100%', '200%'])
-    test(`COLL-118 (e) / H-2182 (${width}, ${text} text): the selection bar with Select all fits: nothing scrolls sideways, is cut or lies over another`, async ({ page }) => {
+    test(`COLL-118 (e) / SPEC-007 AC 119 / H-2182 (${width}, ${text} text): the selection bar with Select all fits: nothing scrolls sideways, is cut or lies over another`, async ({ page }) => {
       await open(page, { width, height: 844 });
       await startSelecting(page);
       await page.addStyleTag({ content: `html { font-size: ${text} !important; }` });
