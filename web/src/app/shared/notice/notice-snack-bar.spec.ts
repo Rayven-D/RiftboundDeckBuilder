@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { noticeOptions } from '../sync/notice';
-import { NOTICE_OK, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
+import { NOTICE_OK, NOTICE_SETTLE_MS, injectNotices, markCommitNotice, openAfterCommitNotice } from './notice-snack-bar';
 import { SWIPE_SLOP_PX, swipeAxis, swipeRelease } from './swipe';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -410,6 +410,35 @@ describe('H-680 notice buttons and swipe', () => {
       touchClick(button);
       await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe("H-2124 an add's notice with Undo takes no pointer press for its first 600 ms (SPEC-003 IMP-073, SPEC-010 SYNC-162)", () => {
+  /** A press on Undo `ms` after the notice was made; `detail` 0 is Enter, Space or a screen reader. Returns whether it undid. */
+  const undoes = async (marked: boolean, ms: number, detail = 1): Promise<boolean> => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const ref = await opened(snackBar.open('Added 1 copy of 1 card.', 'Undo'));
+    now.mockRestore();
+    if (marked) markCommitNotice(ref);
+    const undo = vi.fn();
+    ref.onAction().subscribe(undo);
+    const button = notice()!.querySelector('button')!;
+    expect(button.disabled || button.getAttribute('aria-disabled') === 'true').toBe(false);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+    Object.defineProperty(click, 'timeStamp', { value: 1000 + ms });
+    button.dispatchEvent(click);
+    await tick(20);
+    return undo.mock.calls.length === 1;
+  };
+
+  it.each([
+    ['a press at once', true, 0, 1, false],
+    ['a press at the end of the 600 ms', true, NOTICE_SETTLE_MS, 1, false],
+    ['a press after them', true, NOTICE_SETTLE_MS + 1, 1, true],
+    ['Enter at once', true, 0, 0, true],
+    ['a press at once on any other notice with Undo', false, 0, 1, true],
+  ])('H-2124 / IMP-073 %s: Undo runs %s', async (_what, marked, ms, detail, runs) => {
+    expect(await undoes(marked, ms, detail)).toBe(runs);
   });
 });
 

@@ -12,7 +12,7 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
-import { SEEN_RELEASE, blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { dragsFromButton, expectFollowsBothWays, slowEntrance } from './notice-swipe';
 
 const PHONES = [
@@ -317,6 +317,7 @@ for (const width of [390, 375, 320]) {
     for (const free of [page.getByRole('searchbox', { name: 'Search', exact: true }), page.getByRole('button', { name: 'Filters', exact: true }), page.getByRole('button', { name: 'Sort by' })]) await expect(free).toBeVisible();
     const covered = await coveredControls(page);
     expect(covered.filter((name) => !['Location: Master collection', 'Select cards', 'Tags', 'Export CSV'].includes(name))).toEqual([]);
+    await noticeSettled(page);
     await notice(page).getByRole('button', { name: 'Undo' }).click();
     await expect(notice(page).filter({ hasText: 'Import undone.' })).toBeVisible();
     await expect(notice(page)).toHaveCount(1); // the import notice has left

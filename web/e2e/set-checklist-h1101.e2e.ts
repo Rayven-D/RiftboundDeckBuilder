@@ -12,7 +12,7 @@ import { catalogFromSnapshot, type CardSnapshotFile } from '../src/app/core/card
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { buildChecklist, findNumber, type ChecklistSet, type ChecklistTile } from '../src/app/shared/set-checklist/set-checklist';
 import type { StoredCollection, StoredViewState } from '../src/app/shared/storage/records';
-import { blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, dismissNotice, noticeSettled, seedStorage, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -185,6 +185,7 @@ for (const size of [DESKTOP, PHONE]) {
       const copies = (cards: StoredCollection['cards'], t: ChecklistTile) => cards[t.cardKey]?.byPrinting[t.printingId] ?? 0;
       expect(copies(after, ogn) - copies(before, ogn)).toBe(2);
       expect(copies(after, other) - copies(before, other)).toBe(1);
+      await noticeSettled(page);
       await notice.getByRole('button', { name: 'Undo' }).click();
       await expect.poll(async () => copies(await stored(page), ogn)).toBe(copies(before, ogn));
       expect(copies(await stored(page), other)).toBe(copies(before, other));

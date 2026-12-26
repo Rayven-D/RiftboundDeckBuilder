@@ -1,7 +1,8 @@
 /**
  * H-2122, H-2123 (sweep 2026-12-26, Collection Add 1 and 2): a real double press on a final Add button, 130 ms apart in the same
  * place, is one press. It answers no "Fill your decks?", skips no scanner review (IMP-084 (a)) and lands on no tab under a sheet
- * that has closed. Real card snapshot, Firebase blocked. Time, distance and keyboard: second-press.spec.ts.
+ * that has closed. H-2124 (finding 3): a press on the sheet's X just after Add does not undo it.
+ * Real card snapshot, Firebase blocked. Time, distance and keyboard: second-press.spec.ts, notice-snack-bar.spec.ts.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -12,7 +13,7 @@ import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection, UserDeck } from '../src/app/shared/storage/records';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { installFakeCamera } from './fake-camera';
-import { SEEN_RELEASE, blockFirebase, dismissNotice, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { SEEN_RELEASE, blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -228,6 +229,30 @@ test('SEARCH-065 / H-2123 (390): Search for a card, Add pressed twice for a card
   const add = await middleOf(search(page).locator('.commit'));
   await pressBoth(page, add);
   await staysOnCollection(page, search(page), add);
+});
+
+test('SPEC-003 IMP-073 / SEARCH-078 (d) / H-2124 (390): Add and then a press where the X was: the add stays; after the pause the same press undoes it', async ({ page }) => {
+  await openChecklist(page, PHONE, KAISA);
+  const add = await middleOf(checklist(page).locator('.commit'));
+  const x = await middleOf(checklist(page).getByRole('button', { name: 'Close', exact: true }));
+  await pressBoth(page, add, x, 300);
+  await expect(checklist(page)).toHaveCount(0);
+  await expect(notice(page)).toContainText('Added 1 copy of 1 card.');
+  await noticeSettled(page);
+  await expect(notice(page)).toContainText('Added 1 copy of 1 card.');
+  expect(await owned(page, KAISA.key)).toBe(1);
+  expect(await under(page, x)).toBe('Undo'); // where that press landed
+  await page.mouse.click(x.x, x.y);
+  await expect(notice(page).filter({ hasText: 'Import undone.' })).toBeVisible();
+  await expect.poll(() => owned(page, KAISA.key)).toBe(0);
+});
+
+test('SPEC-003 IMP-073 / H-2124 (390): Enter on Undo works at once', async ({ page }) => {
+  await openChecklist(page, PHONE, KAISA);
+  await checklist(page).locator('.commit').click();
+  await notice(page).getByRole('button', { name: 'Undo' }).press('Enter');
+  await expect(notice(page).filter({ hasText: 'Import undone.' })).toBeVisible();
+  await expect.poll(() => owned(page, KAISA.key)).toBe(0);
 });
 
 test.describe('touch', () => {

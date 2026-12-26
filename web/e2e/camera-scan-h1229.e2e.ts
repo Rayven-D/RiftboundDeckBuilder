@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, noticeSettled, seedStorage, type Seed } from './fixtures';
 import { SCAN_TEXT } from '../src/app/shared/scan/scan-text';
 import { buildRealSeed } from './real-cards';
 import { camState, holdExtraCopy, installFakeCamera, installHeldReader, NEVER, readerState, releaseReader, removeCameraApi, SAME_CARD, setExtraCopy, showCard, type FakeCamState } from './fake-camera';
@@ -517,6 +517,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(after!.cards['kaisa survivor'].byPrinting['OGN-039a/298']).toBe((had['OGN-039a/298'] ?? 0) + 1);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
     expect((await camState(page)).live).toBe(0);
+    await noticeSettled(page);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await stored(page))!.cards['kaisa survivor']?.quantity ?? 0).toBe(before!.cards['kaisa survivor']?.quantity ?? 0);
   });
