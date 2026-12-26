@@ -167,6 +167,10 @@ for (const size of SIZES) {
     await next(page).click();
     await expect(heading(page)).toContainText('Review');
     await expect(page.locator('app-guide .verdict')).toContainText('Legal in Standard');
+    // The Sideboard is empty, and nothing says that something is missing.
+    await expect(page.locator('app-guide-review .problems')).toHaveCount(0);
+    await expect(page.locator('app-guide-review [data-part="sideboard"] h3')).toHaveText(/^\s*Sideboard\s+Optional\s*$/);
+    await expect(step(page, 'sideboard')).toHaveClass(/tag--done/);
     await expect(page.getByText('Guided deck')).toHaveCount(0);
     await noSidewaysScroll(page);
     // Review ends where the chain ends, once the step has slid in.

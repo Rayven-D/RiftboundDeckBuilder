@@ -11,7 +11,7 @@ import type { RowMove } from './editor-row';
 import { type GuideActions, shownName } from './guide-actions';
 import type { GuideHost } from './guide-host';
 import { GuidePanel, type GuidePanelMenu } from './guide-panel';
-import { GUIDE_TEXT, addBlock, guideMoves, mainCount, missingOf } from './guided-deck';
+import { GUIDE_TEXT, addBlock, guideMoves, mainCount, missingOf, zoneCountText } from './guided-deck';
 
 /**
  * `app-guide-deck-list` (SPEC-006 DECK-172, H-1829; Brief A8): the deck so far in the guided New deck, all six zones.
@@ -178,9 +178,10 @@ export class GuideDeckList {
     return ZONE_ORDER.map((zone) => {
       const n = zone === 'main' ? mainCount(d) : zoneCount(d, zone);
       const single = zone === 'legend' || zone === 'champion';
+      const target = size[zone];
       return {
         zone,
-        count: size[zone] ? `${n} of ${size[zone]}` : `${n}`,
+        count: target ? zoneCountText(zone, n, target) : `${n}`,
         rows: zoneEntries(d, zone).map((e) => {
           const card = cat?.cards[e.cardKey];
           const name = shownName(card, e.name);

@@ -9,7 +9,7 @@ import { MetaChip } from '../meta-chip';
 import { DomainSwatch } from '../search/domain-swatch';
 import { LIMITS } from '../storage/records';
 import { entryOf, zoneCount } from './editor-draft';
-import { addBlock, mainCount, missingInDeck, runesOf } from './guided-deck';
+import { addBlock, mainCount, missingInDeck, runesOf, zoneCountText } from './guided-deck';
 import type { GuideActions } from './guide-actions';
 import type { GuideHost } from './guide-host';
 
@@ -124,7 +124,7 @@ export class GuideReview {
     return (['main', 'battlefields', 'sideboard'] as const).map((zone) => ({
       zone,
       label: ZONE_LABEL[zone],
-      count: `${zone === 'main' ? mainCount(d) : zoneCount(d, zone)} of ${of[zone] ?? 0}`,
+      count: zoneCountText(zone, zone === 'main' ? mainCount(d) : zoneCount(d, zone), of[zone] ?? 0),
       cards: this.cards(zone),
     }));
   });

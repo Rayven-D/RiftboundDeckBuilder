@@ -207,6 +207,9 @@ export function stepCount(g: GuideRules, d: DraftZones, step: CardStep): { reado
   }
 }
 
+/** A zone's count beside its heading on Review and in the deck list; an empty Sideboard is "Optional" (DECK-164, DECK-172). */
+export const zoneCountText = (zone: DeckZone, count: number, target: number): string => (zone === 'sideboard' && count === 0 ? 'Optional' : `${count} of ${target}`);
+
 /** DECK-152 (d): the step to open at. Only runes short, or nothing short: Review. */
 export function firstUnfinishedStep(g: GuideRules, d: DraftZones): GuideStep {
   return (['legend', 'champion', 'main', 'battlefields'] as const).find((s) => !stepCount(g, d, s).complete) ?? 'review';

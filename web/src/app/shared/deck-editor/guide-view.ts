@@ -17,6 +17,7 @@ import {
   type CardStep,
   type GuideStep,
   addBlock,
+  firstUnfinishedStep,
   fitsZone,
   missingOf,
   runesLine,
@@ -104,9 +105,9 @@ export class GuideView implements OnInit {
     const ready = this.complete();
     return GUIDE_STEPS.map((id, i) => {
       const n = g && id !== 'review' ? stepCount(g, d, id) : null;
-      // An empty Sideboard is never unfinished, but it has nothing to tick off yet.
-      const done = !!n?.complete && n.count > 0;
-      const state = !n ? '' : done && id !== 'sideboard' ? ', complete' : `, ${n.count} of ${n.target}`;
+      // An empty Sideboard is optional: it gets its check once the steps before it are complete, but stays "Next" right after Battlefields.
+      const done = !!n?.complete && (n.count > 0 || (firstUnfinishedStep(g!, d) === 'review' && i !== at + 1));
+      const state = !n ? '' : id === 'sideboard' && n.count === 0 ? ', optional' : done && id !== 'sideboard' ? ', complete' : `, ${n.count} of ${n.target}`;
       const off = !g || !stepOpen(id, d);
       const current = i === at;
       const look = off ? 'off' : current ? 'current' : done ? 'done' : ready && i === at + 1 ? 'next' : 'todo';

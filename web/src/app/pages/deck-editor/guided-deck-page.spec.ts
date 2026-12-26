@@ -438,9 +438,13 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     expect(q(h, '.forward')!.classList.contains('button--outlined')).toBe(false);
     expect([count(h, a), facts(h, a)]).toEqual(['', ['1 in Main Deck', 'Own 3']]);
     expect(art(h, a).getAttribute('aria-label')).toBe(`Add ${shown(a)} to Sideboard, 1 in deck, own 3`);
+    // The deck isn't finished yet, so nothing is ticked off.
+    expect([step(h, 'sideboard').getAttribute('aria-label'), step(h, 'sideboard').querySelector('.number') !== null]).toEqual(['Step 5, Sideboard, optional', true]);
     await click(h, art(h, a));
     expect(count(h, a)).toBe('×1');
     expect(art(h, a).getAttribute('aria-label')).toBe(`Add one ${shown(a)}, 2 in deck, own 3`);
+    expect(step(h, 'sideboard').getAttribute('aria-label')).toBe(`Step 5, Sideboard, 1 of ${R.sideboardMax}`);
+    expect(text(q(h, 'app-guide-deck-list h3[data-zone="sideboard"]'))).toBe(`Sideboard 1 of ${R.sideboardMax}`);
   });
 
   it('DECK-160 SEARCH-074 AC 76 AC 28 starts on My cards with Show all cards last; the choice holds for the next steps; no Owned or Ban status filter', async () => {
@@ -576,15 +580,21 @@ describe('The guided New deck (SPEC-006 P2, H-1829)', () => {
     const h = await setup(EDIT, { decks: [{ ...deck, battlefields: deck.battlefields.slice(0, -1) }] });
     expect(current(h)).toEqual(['battlefields']);
     await click(h, art(h, last));
-    // DECK-152 (e): finishing it doesn't leave the guide.
+    // An empty Sideboard is never something missing: "Next" after Battlefields, then done.
+    const side = () => [step(h, 'sideboard').getAttribute('aria-label'), step(h, 'sideboard').className.match(/tag--(\w+)/)![1]];
+    expect([deck.sideboard, side()]).toEqual([[], ['Step 5, Sideboard, optional', 'next']]);
+    // DECK-152 (e): finishing it doesn't leave the guide. Review opens straight from Battlefields.
     await click(h, step(h, 'review'));
     expect(text(q(h, '.verdict'))).toBe('Legal in Standard');
+    expect(q(h, '.problems')).toBeNull();
+    expect(side()).toEqual(['Step 5, Sideboard, optional', 'done']);
+    expect(text(q(h, 'app-guide-deck-list h3[data-zone="sideboard"]'))).toBe('Sideboard Optional');
     expect(q(h, '#guide-deck-name')).toBeNull(); // a saved deck is renamed on Deck detail
     expect([text(q(h, '#guide-heading')), q(h, '.forward')]).toEqual(['Review', null]);
     const total = 1 + R.mainDeckSize + R.battlefieldCount + R.runeDeckSize;
     expect(text(q(h, '.missing'))).toBe(`${total} copies missing`);
     const part = (id: string) => q(h, `[data-part="${id}"]`)!;
-    expect(['main', 'battlefields', 'sideboard', 'runes'].map((id) => text(part(id).querySelector('h3')))).toEqual(['Main Deck 40 of 40', 'Battlefields 3 of 3', 'Sideboard 0 of 10', 'Runes 12 of 12']);
+    expect(['main', 'battlefields', 'sideboard', 'runes'].map((id) => text(part(id).querySelector('h3')))).toEqual(['Main Deck 40 of 40', 'Battlefields 3 of 3', 'Sideboard Optional', 'Runes 12 of 12']);
     expect([part('main').querySelectorAll('li').length, part('battlefields').querySelectorAll('li').length]).toEqual([deck.main.length, R.battlefieldCount]);
     expect([part('main').querySelector('app-count-badge') !== null, part('battlefields').querySelector('app-count-badge'), part('main').querySelector('button')]).toEqual([true, null, null]);
     const rune = (k: string) => q(h, `[data-rune="${k}"]`)!;

@@ -45,7 +45,7 @@ Two layers with the same shape, the edge color and 1.5 px inside it the fill, on
 | To come | `--color-border-strong` | `--color-surface` | `--color-text-muted` | number |
 | Not possible yet (no Legend) | none | `--color-chip-bg` | `--color-text-muted`, weight 500 | number |
 
-- **Tag green** is `#0b836b` with white text (4.69:1) in both themes: use the token the count tag gets, not `--color-accent`. "Done" follows today's rules (DECK-154): an empty Sideboard has no check. A following step that is already done keeps the "Done" look.
+- **Tag green** is `#0b836b` with white text (4.69:1) in both themes: use the token the count tag gets, not `--color-accent`. "Done" follows today's rules (DECK-154): an empty Sideboard has a check only once the four steps before it are complete (right after Battlefields it looks like Next). A following step that is already done keeps the "Done" look.
 - Hover: fill `--color-surface-raised` (not on the current one). Pressed: down 1 px. No change of size.
 
 **Names and widths.** Decide by the chain's own width (container query), not the window's:
@@ -150,7 +150,7 @@ Order: `h2`, search, My cards, filter button. It wraps when it must.
   3. The problems, open, one per line, and what was not checked. This is also where an unfinished deck says what is short. Save stays possible: an unfinished or not legal deck saves without a question, as today. While saving: `aria-disabled` and `aria-busy`. After a failed Save: today's notice, everything stays.
   4. **Deck name** (new decks only), today's field.
   5. Legend and Champion as small pictures, Runes beside them.
-  6. Main Deck, Battlefields, Sideboard: heading with "40 of 40" and small pictures (52 px wide, battlefields 72 px) with a small `×3` and the card's name as alt text. An empty zone shows its heading and count only.
+  6. Main Deck, Battlefields, Sideboard: heading with "40 of 40" and small pictures (52 px wide, battlefields 72 px) with a small `×3` and the card's name as alt text. An empty zone shows its heading and count only; an empty Sideboard a muted "Optional" instead of "0 of 10", also in the deck list (RJ: "Remember the sideboard is also optional. They don't have to add card to jt"; the wording *default, proposed*).
   - No Edit buttons: the chain goes to every step. The pictures are not buttons.
 - **Runes on Review:** one line per rune: color dot (`app-domain-swatch`), number, name, one **+**. It is today's `inc('runes', key)`:
   - Below 12 runes, + adds one.
