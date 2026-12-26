@@ -114,12 +114,30 @@ describe('SPEC-020 SCAN-150 a shake while a card is being read (H-1919)', () => 
     expect(read(d, ALT, 1700, 20, 'otsu')).toBe(ALT);
   });
 
-  it('AC 245 / SCAN-150 (iii) shakes are none of the 4 moves in 6 s: a card laid after six of them starts the reads again at once', () => {
+  /** Four shakes within the limits, from 500 on: the 4 moves in 6 s are used up. */
+  const shakes = (d: ScanDecider) => {
+    for (let i = 0; i < 4; i++) expect(d.picture(i % 2 ? CARD : SHAKEN, 500 + i * 100)).toBeNull();
+  };
+
+  it('AC 245 / SCAN-150 (iii) four shakes, then a larger one: it waits its turn and drops nothing, and a second agreeing read still adds the card', () => {
     const d = reading();
-    for (let i = 0; i < 6; i++) expect(d.picture(i % 2 ? CARD : SHAKEN, 500 + i * 100)).toBeNull();
-    still(d, CARD, 1100, 5);
-    laid(d, LAID, 1500);
+    shakes(d);
+    expect(d.picture(cardPicture(1, 6, 0), 900)).toBeNull();
     expect(d.readsAllowed()).toBe(true);
+    expect(read(d, ALT, 1700, 20, 'otsu')).toBe(ALT);
+  });
+
+  it('SCAN-150 (iii) another card laid after four shakes waits its turn, but both cards end on the list', () => {
+    const d = decider();
+    still(d, CARD, 0);
+    shakes(d);
+    expect(d.picture(LAID, 900)).toBeNull();
+    // The read of the first card, its frame from before that.
+    expect(read(d, PILED, 1000)).toBe(PILED);
+    still(d, LAID, 1066);
+    expect(zero(d, 1000 + ZERO)).toBeNull();
+    expect(read(d, OTHER, 4500)).toBe(OTHER);
+    expect(d.picture(LAID, 6600)).toBe('another');
   });
 
   it('AC 245 / SCAN-150 (iii), SCAN-113 (c) a shake does not end the rest after 10 s without a result', () => {
@@ -214,7 +232,8 @@ describe('SPEC-020 SCAN-150 a shake while a card is being read (H-1919)', () => 
   it('SCAN-150, SCAN-111 a different card laid straight on another while the phone shakes counts as laid, and is added', () => {
     const d = added(PILED);
     zero(d);
-    for (let i = 0; i < 6; i++) expect(d.picture(cardPicture(1, i % 3, -(i % 4)), 3300 + i * 66)).toBeNull();
+    // Three shakes (the first picture is the card as it lay): one of the 4 moves is free.
+    for (let i = 0; i < 4; i++) expect(d.picture(cardPicture(1, i % 3, -i), 3300 + i * 66)).toBeNull();
     expect(d.picture(cardPicture(3, -1, 2), 3700)).toBe('another');
     for (let i = 1; i < 20; i++) d.picture(cardPicture(3, i % 3, -(i % 4)), 3700 + i * 66);
     expect(d.readsAllowed()).toBe(true);
@@ -323,7 +342,7 @@ describe('SPEC-020 SCAN-186 a card added while something moves (H-1918)', () => 
     const d = decider();
     still(d, CARD, 0);
     expect(d.picture(hand(CARD), 1000)).toBe('another');
-    expect(says(d.lateRead(codeRead(PLAIN, 90), 1050, 500))).toBe(PLAIN);
+    expect(says(d.lateRead(codeRead(PLAIN, 90), 1050, 500, CARD))).toBe(PLAIN);
     return d;
   };
   const end = 1050 + ZERO;
@@ -335,21 +354,54 @@ describe('SPEC-020 SCAN-186 a card added while something moves (H-1918)', () => 
     expect(zero(d, end)).toBe(ALT);
   });
 
-  it('AC 253 / SCAN-186 (b) the movement ends with the drawing from right before it, shifted by a shake: the row is put right', () => {
+  it('AC 253 / SCAN-186 (b) the movement ends with the drawing it was read from, shifted by a shake: the row is put right', () => {
     const d = addedMoving();
     still(d, SHAKEN, 1100, 5);
     expect(both(d, ALT, 1500)).toEqual([null, `${PLAIN} > ${ALT}`]);
     expect(zero(d, end)).toBeNull();
   });
 
-  it('SCAN-186 (d), SCAN-150 the movement had to wait its turn (the fifth in 6 s): the picture from before the wait counts, so both cards are on the list', () => {
+  it.each([
+    ['only a hand passed: the row is put right', LAID, [null, `${PLAIN} > ${ALT}`], null],
+    ['its `a` print was laid on it: both cards are on the list', CARD, [null, null], ALT],
+  ] as const)('SCAN-186 (b), (d) a decision that waited for zero is added while something moves; %s', (_, end, reads, last) => {
+    const d = added(OTHER);
+    laid(d, LAID, 500);
+    expect(read(d, PLAIN, 1000)).toBeNull(); // it waits
+    still(d, LAID, 1050, 5);
+    d.picture(hand(LAID), ZERO - 60);
+    expect(zero(d)).toBe(PLAIN);
+    still(d, end, ZERO + 60, 5);
+    expect(both(d, ALT, ZERO + 500)).toEqual(reads);
+    expect(zero(d, 2 * ZERO)).toBe(last);
+  });
+
+  /** `LAID` is the fifth movement within 6 s and waits; it is acted on at 6400. A late read without the `a`, of a frame that shows `pic`, ends then. */
+  const waited = (frameAt: number, pic: Picture | null) => {
     const d = decider();
     still(d, CARD, 0);
     for (let k = 0; k < 4; k++) laid(d, k % 2 ? CARD : LAID, 300 + k * 400);
-    still(d, LAID, 2300, 4); // the `a` print, laid while the plain one is being read
+    for (let i = 0; i < 4; i++) expect(d.picture(LAID, 2300 + i * 66)).toBeNull();
     expect(d.picture(LAID, 6400)).toBe('another');
-    expect(says(d.lateRead(codeRead(PLAIN, 90), 6420, 2200))).toBe(PLAIN);
+    expect(says(d.lateRead(codeRead(PLAIN, 90), 6420, frameAt, pic))).toBe(PLAIN);
     still(d, LAID, 6466, 5);
+    return d;
+  };
+
+  it('SCAN-186 (d), SCAN-150 the plain print in view, its `a` print laid as the fifth movement in 6 s, which waits, and then the late read of the plain one: both cards are on the list', () => {
+    const d = waited(2200, CARD);
+    expect(both(d, ALT, 6900)).toEqual([null, null]); // the countdown
+    expect(zero(d, 6420 + ZERO)).toBe(ALT);
+  });
+
+  it('SCAN-186 (b), SCAN-150 the `a` print laid as that fifth movement, and a late read of its own frame misses the `a`: the row is put right, one card', () => {
+    const d = waited(2600, LAID);
+    expect(both(d, ALT, 6900)).toEqual([null, `${PLAIN} > ${ALT}`]);
+    expect(zero(d, 6420 + ZERO)).toBeNull();
+  });
+
+  it('SCAN-186 (d) a late read whose picture is not known: it counts as moved', () => {
+    const d = waited(2600, null);
     expect(both(d, ALT, 6900)).toEqual([null, null]);
     expect(zero(d, 6420 + ZERO)).toBe(ALT);
   });
@@ -364,8 +416,8 @@ describe('SPEC-020 SCAN-186 a card added while something moves (H-1918)', () => 
     for (const [what, stop] of cases) {
       const d = addedMoving();
       stop(d);
-      const own = d as unknown as { movingSince: number | null; movedFrom: Picture | null; addedMoving: boolean };
-      expect([own.movingSince, own.movedFrom, own.addedMoving], what).toEqual([null, null, false]);
+      const own = d as unknown as { movingSince: number | null; addedMoving: object | null };
+      expect([own.movingSince, own.addedMoving], what).toEqual([null, null]);
     }
   });
 });

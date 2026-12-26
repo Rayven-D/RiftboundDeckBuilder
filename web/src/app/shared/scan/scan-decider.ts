@@ -37,7 +37,7 @@
  *
  * 0.12.0 (H-1919, H-1914, H-1918): a phone that shakes while a card is being read moved nothing: the reads and what they found go on
  * (`shaken`). A late read one character off a pile card adds nothing while nothing moved (`misreadOf`). A card added while something
- * moves lies unmoved only when the picture ends as it was before (`addedMoving`).
+ * moves lies unmoved only when the picture ends as in the frame it was read from (`addedMoving`).
  */
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
@@ -277,7 +277,13 @@ interface Recent {
 }
 
 /** A lock before its moment and its evidence are set. */
-type LockDraft = Omit<Lock, 'at' | 'evidence'> & { readonly evidence?: LockEvidence; /** SCAN-183: the closer look found its star. */ readonly byLook?: boolean };
+type LockDraft = Omit<Lock, 'at' | 'evidence'> & {
+  readonly evidence?: LockEvidence;
+  /** SCAN-183: the closer look found its star. */
+  readonly byLook?: boolean;
+  /** SCAN-186 (H-1918): a late read's: the picture of its frame. It stays in here. */
+  readonly pic?: Picture | null;
+};
 
 /** SCAN-183: a plain print a lock rule is about to add, while the loop looks once more at the spot after its number. */
 export interface StarLook {
@@ -367,14 +373,13 @@ export class ScanDecider {
   private lastPic: Picture | null = null;
   private lastPicAt = -Infinity;
   private movingSince: number | null = null;
-  /** SCAN-186 (H-1918): the picture right before that movement (or before the one that waits), and whether a card was added during it. */
-  private movedFrom: Picture | null = null;
-  private addedMoving = false;
+  /** SCAN-186 (H-1918): a card was added during that movement: the picture of the frame it was read from (null: not known). */
+  private addedMoving: { readonly pic: Picture | null } | null = null;
   /** Since when the picture has stood still. */
   private stillSince: number | null = null;
   /** Tiles changed from frame to frame lately: what a hand holding the phone does by itself. */
   private steps: number[] = [];
-  /** When movement started the reads again, lately; and one that had to wait (never dropped). */
+  /** When movement started the reads again, or the phone shook, lately; and a movement that had to wait (never dropped). */
   private moves: number[] = [];
   private moveDue = false;
   /** SCAN-112 (c), (d): a lock or picker reached in the pause, its picture, and the decision it fired. */
@@ -657,15 +662,15 @@ export class ScanDecider {
       const end = this.stillSince ?? now;
       this.stirredAt = Math.max(this.stirredAt, end);
       this.disturbed(this.movingSince, end);
-      // SCAN-186 (d) (H-1918): a card was added meanwhile, and another picture lies there now: a card was laid on it.
-      if (this.addedMoving && !(this.movedFrom && onlyShifted(this.movedFrom, pic))) this.still = false;
+      // SCAN-186 (d) (H-1918): a card was added meanwhile, and the picture is not the one it was read from: a card was laid on it.
+      const from = this.addedMoving?.pic;
+      if (this.addedMoving && !(from && onlyShifted(from, pic))) this.still = false;
       this.endMovement();
       if (!this.pending) this.look(now);
     } else if (before && step >= jitter + o.otherTiles && this.mayShake() && onlyShifted(before, pic)) {
       this.shaken(now);
       return null;
     } else if (step >= jitter + o.otherTiles || this.moveDue) {
-      if (!this.moveDue) this.movedFrom = before;
       if (this.mayMove(now)) return this.moved(now);
       // It waits to be acted on, but it did move (H-1915).
       if (!this.moveDue || step > jitter + 1) this.stir(now);
@@ -711,7 +716,7 @@ export class ScanDecider {
     this.moveDue = false;
     this.stir(now);
     this.movingSince = now;
-    this.addedMoving = false;
+    this.addedMoving = null;
     this.stillSince = null;
     if (!this.pending) this.look(now);
     return 'another';
@@ -720,8 +725,7 @@ export class ScanDecider {
   /** The movement is over, or nothing is known of it any more. */
   private endMovement(): void {
     this.movingSince = null;
-    this.movedFrom = null;
-    this.addedMoving = false;
+    this.addedMoving = null;
   }
 
   /** SCAN-150 (i) (H-1919): a card is being read; nothing is held, waiting, looked at or counting down, and no movement waits its turn. */
@@ -731,9 +735,11 @@ export class ScanDecider {
 
   /**
    * SCAN-150 (iii), (iv) (H-1919): the phone shook: the reads that run and what was read go on. The last card no longer lies unmoved
-   * (SCAN-186): its twin may have been laid on it. The rest goes on too, from a new picture (SCAN-113).
+   * (SCAN-186): its twin may have been laid on it. The rest goes on too, from a new picture (SCAN-113). It takes one of the
+   * `movesMax` moves while one is free: else every larger shake between the small ones would drop the reads.
    */
   private shaken(now: number): void {
+    if (this.mayMove(now)) this.moves.push(now);
     this.still = false;
     this.stirredAt = now;
     this.restRef = null;
@@ -931,8 +937,10 @@ export class ScanDecider {
     const pending = this.pending;
     this.pending = null;
     if (this.starLook) return true; // SCAN-183 (f): it is added when the look ends
+    const ref = this.pendingRef;
     this.pendingRef = null;
-    if (pending?.kind === 'lock') this.fired = this.lock(pending.lock, now);
+    // SCAN-186: a decision that waited is compared with the picture it waited on.
+    if (pending?.kind === 'lock') this.fired = this.lock({ ...pending.lock, pic: pending.lock.pic ?? ref }, now);
     else if (pending) this.fired = this.picker(pending.picker);
     else {
       this.look(now, true);
@@ -1247,9 +1255,9 @@ export class ScanDecider {
    * while a slow read ran). If it is sure (SCAN-021) its card is added, unless it is the last card added or in this pile (the
    * loop also asks the list) or that card misread (`misreadOf`); the frame is gone, so no name check. Else, and while a decision
    * waits, it counts for nothing.
-   * `frameAt`: when its frame was taken.
+   * `frameAt`: when its frame was taken; `pic`: what the frame shows (SCAN-186).
    */
-  lateRead(late: CodeRead, now: number, frameAt = now): Decision | null {
+  lateRead(late: CodeRead, now: number, frameAt = now, pic: Picture | null = null): Decision | null {
     if (!this.readsCount() || this.pending || this.starLook) return null;
     const read = this.weigh(late, now);
     const p = read.snap.printing;
@@ -1259,7 +1267,7 @@ export class ScanDecider {
     if (this.misreadOf(p, frameAt)) return null;
     // H-1911: a frame from before the last card was laid there shows another card: that row is not put right by it (SCAN-186 (b)).
     if (frameAt < this.laidAt) this.justRead = null;
-    return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false, frameAt }, read, now, true);
+    return this.add({ printing: p, rule: 'exact code', orient: read.orient, snapTop: read.snap.top, nameCheck: false, frameAt, pic }, read, now, true);
   }
 
   /**
@@ -1658,7 +1666,8 @@ export class ScanDecider {
     if (corrected) return corrected;
     const l = { ...draft, evidence: draft.evidence ?? this.evidenceOf(draft, now) };
     if (this.phase === 'paused') return this.wait({ kind: 'lock', lock: l });
-    const lock: Lock = { ...l, at: now };
+    const { pic = null, ...rest } = l;
+    const lock: Lock = { ...rest, at: now };
     this.addToPile(lock.printing);
     this.readAt.set(lock.printing.printingId, lock.frameAt ?? now);
     this.lastOrient = lock.orient;
@@ -1666,7 +1675,7 @@ export class ScanDecider {
     this.added([lock.printing], now);
     this.missed = !!draft.byLook;
     this.watched = now >= this.gapHoldUntil;
-    this.addedMoving = this.movingSince !== null;
+    this.addedMoving = this.movingSince === null ? null : { pic };
     this.justRead = isPlain(lock.printing.code) ? lock.printing : null;
     return { kind: 'lock', lock };
   }
@@ -1687,7 +1696,7 @@ export class ScanDecider {
     this.remembered = true;
     this.laidAt = this.stirredAt;
     this.still = true;
-    this.addedMoving = false;
+    this.addedMoving = null;
     this.phase = 'paused';
     this.pauseUntil = now + this.t.pauseMs;
     this.noticeFrom = this.pauseUntil;

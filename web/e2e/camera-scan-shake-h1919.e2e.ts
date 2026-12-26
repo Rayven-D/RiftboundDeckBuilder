@@ -1,5 +1,5 @@
 /**
- * H-1919 (SPEC-020 SCAN-150): a hand that shakes by 3 % of the guide box, 1.4 s a read and a reader that is never sure. Every shake used to
+ * H-1919 (SPEC-020 SCAN-150): a hand that shakes by 3 % of the guide box (and once by 5 %, H-2032), 1.4 s a read and a reader that is never sure. Every shake used to
  * count as a card being laid, which dropped the reads that ran, so the card was often never added. The card is the one of
  * `camera-scan-lost-a-h1920`. `SHAKE_TRACE=1` prints the reads and movements of each lay.
  */
@@ -40,12 +40,16 @@ const trace = (page: Page, from: number) =>
 const line = (e: Entry) =>
   e.m === 'picture' ? `${e.t} MOVE` : e.m === 'noteCode' ? `${e.t} code ${e.read?.o} ${e.read?.bin} (frame ${e.frame}) "${e.read?.raw.replace(/\s+/g, ' ').trim()}"` : e.m === 'noteName' ? `${e.t} name "${e.text?.replace(/\s+/g, ' ').trim()}"` : `${e.t} ${e.m} ${e.lock ?? ''} ${e.rule ?? ''}`;
 
-for (const again of [1, 2])
-  test(`SPEC-020 / AC 254, SCAN-150 (H-1919) (390, a hand that shakes 3 % of the box, 1.4 s a read, confidence 20), ${again} of 2: ${LAYS} times one alt art, taken away in between: added or asked about, and no other card`, async ({ page }) => {
+for (const { shake, again, least } of [
+  { shake: 3, again: '1 of 2', least: LAYS - 1 },
+  { shake: 3, again: '2 of 2', least: LAYS - 1 },
+  { shake: 5, again: '1 of 1', least: LAYS / 2 },
+])
+  test(`SPEC-020 / AC 254, SCAN-150 (H-1919) (390, a hand that shakes ${shake} % of the box, 1.4 s a read, confidence 20), ${again}: ${LAYS} times one alt art, taken away in between: added or asked about, and no other card`, async ({ page }) => {
     test.setTimeout(240_000);
     await blockFirebase(page.context());
     await installHeldReader(page, { hold: 'none', readMs: 1400, confidence: 20 });
-    await installFakeCamera(page, { fixed: true, shake: 0.03 });
+    await installFakeCamera(page, { fixed: true, shake: shake / 100 });
     await holdExtraCopy(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -70,13 +74,13 @@ for (const again of [1, 2])
         now = await rows(page);
       }
       if (settled()) done++;
-      if (TRACE) console.log(`H-1919 lay ${again}.${i + 1}: ${asked ? 'asked' : JSON.stringify(now)}\n${(await trace(page, from)).map((e) => line(e as Entry)).join('\n')}`);
+      if (TRACE) console.log(`H-1919 lay ${shake} % ${again} no. ${i + 1}: ${asked ? 'asked' : JSON.stringify(now)}\n${(await trace(page, from)).map((e) => line(e as Entry)).join('\n')}`);
       if (asked) await sheet(page).getByRole('button', { name: 'Skip' }).click();
       await lay(page, null);
       await page.waitForTimeout(2500);
       was = await rows(page);
     }
-    console.log(`H-1919 ${again}: ${done} of ${LAYS} added or asked about; list ${JSON.stringify(was)}`);
+    console.log(`H-1919 ${shake} %, ${again}: ${done} of ${LAYS} added or asked about; list ${JSON.stringify(was)}`);
     expect(Object.keys(was).filter((p) => p !== YI_ROW && p !== PLAIN_ROW), 'no other card').toEqual([]);
-    expect(done).toBeGreaterThanOrEqual(LAYS - 1);
+    expect(done).toBeGreaterThanOrEqual(least);
   });

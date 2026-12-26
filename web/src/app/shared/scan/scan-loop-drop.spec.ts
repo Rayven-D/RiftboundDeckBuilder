@@ -160,7 +160,7 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
   });
 
   /** A full scan's read of `code` starts now; the returned call lets the reader answer it, surely. */
-  const read = (code: string): (() => Promise<void>) => {
+  const read = (code: string, pic: Picture | null = null): (() => Promise<void>) => {
     let answer: () => void = () => undefined;
     const waits = new Promise<void>((r) => (answer = r));
     const ocr: OcrWorker = {
@@ -169,7 +169,7 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
       terminate: async () => undefined,
     };
     const slot = { ocr, canvas: document.createElement('canvas'), busy: false, epoch: null, since: 0 };
-    const done = (loop as unknown as { readCard(j: Job, s: object, g: object, pic: null): Promise<void> }).readCard(JOB, slot, GUIDE, null);
+    const done = (loop as unknown as { readCard(j: Job, s: object, g: object, pic: Picture | null): Promise<void> }).readCard(JOB, slot, GUIDE, pic);
     return () => {
       now += 100;
       answer();
@@ -237,6 +237,19 @@ describe('H-1757 a full scan\'s code read that ends after "Scan anyway" (SCAN-13
     cover();
     await answer();
     expect(added).toEqual([B]);
+  });
+
+  it('SCAN-112 (h), SCAN-186 (H-1918) the late read comes with the picture of its frame; the lock it gives has none', async () => {
+    await removed();
+    const lateRead = vi.spyOn(d, 'lateRead');
+    const pic = cardPicture(1);
+    const answer = read(B, pic);
+    cover();
+    await answer();
+    expect(added).toEqual([B]);
+    expect(lateRead.mock.calls[0][3]).toBe(pic);
+    const r = lateRead.mock.results[0].value as ReturnType<ScanDecider['lateRead']>;
+    expect(r?.kind === 'lock' && !('pic' in r.lock)).toBe(true);
   });
 
   it('SCAN-112 (h), SCAN-132 (b): so is one whose read started after a press', async () => {
