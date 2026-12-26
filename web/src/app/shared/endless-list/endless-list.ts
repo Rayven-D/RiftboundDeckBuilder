@@ -100,6 +100,7 @@ export class EndlessEnd {
 
   constructor() {
     this.addNearEnd();
+    addEventListener('popstate', () => this.state()['limit'].set(60));
     this.pauseForKeyboard();
     this.leaveAnchoring();
     let first = true;
