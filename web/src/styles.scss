@@ -137,6 +137,13 @@ html {
       outlined-label-text-color: var(--color-text),
       outlined-outline-color: var(--color-border),
       text-label-text-color: var(--color-accent-text),
+      /* H-1954: a filled button's label stays at 4.5:1 or more with the focus on it and while pressed. The label color laid
+         over the fill is 8 %, as on hover: light 4.68, dark 5.20 (Material's 12 % gave 4.33 in light); .danger 6.05 / 6.66.
+         The ripple on top of it moves the fill on to its hover color, away from the label's (light 5.65, dark 6.14);
+         Material's made it 3.53 in light. */
+      filled-focus-state-layer-opacity: 0.08,
+      filled-pressed-state-layer-opacity: 0.08,
+      filled-ripple-color: color-mix(in srgb, var(--color-accent-hover) 40%, transparent),
     )
   );
 }
@@ -268,8 +275,8 @@ html {
   --color-variant-promo-text: #ffffff;
   --color-missing: #9aa3ad;
   --color-focus: #2dd4bf;
-  /* Danger (H-102). Fill #f09595 on bg 7.44; label #3b0a0a on the fill 7.65 (6.68 under the 8% hover
-     layer, 6.17 under the 12% focus/pressed layer). Danger text on surface 6.51. */
+  /* Danger (H-102). Fill #f09595 on bg 7.44; label #3b0a0a on the fill 7.65 (6.66 under the 8% hover,
+     focus and pressed layer, 5.43 with the ripple on it). Danger text on surface 6.51. */
   --color-danger: #f09595;
   --color-danger-contrast: #3b0a0a;
   --color-warning: #ef9f27;
@@ -453,7 +460,7 @@ html {
   --color-variant-promo-text: #ffffff;
   --color-missing: #56606b;
   --color-focus: #0f766e;
-  /* Light danger: fill #a32d2d on bg 6.53; white label on it 7.07 (hover 6.06, focus 5.58);
+  /* Light danger: fill #a32d2d on bg 6.53; white label on it 7.07 (hover, focus 6.05, pressed with the ripple 4.79);
      danger text on surface 7.07. */
   --color-danger: #a32d2d;
   --color-danger-contrast: #ffffff;
@@ -609,20 +616,23 @@ html:has(app-guide):not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.ma
  * rest. (2) H-671: snack bars open at the top now, so they need no clearance above the button any more.
  */
 html.has-fab {
-  --fab-clearance: calc(var(--space-5) + var(--fab-size) + var(--space-3));
+  --fab-room: var(--fab-size);
+  --fab-clearance: calc(var(--space-5) + var(--fab-room) + var(--space-3));
 
   scroll-padding-bottom: var(--fab-clearance);
 
   @media (max-width: 40rem) {
+    /* COLL-094 (l), H-1943: at large text its label takes up to three lines (128px at 200 %; 56px at normal text). */
+    --fab-room: max(var(--fab-size), 4.5rem - 16px);
     --fab-clearance: calc(
-      var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom) + var(--space-4) + var(--fab-size) +
+      var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom) + var(--space-4) + var(--fab-room) +
         var(--space-3)
     );
   }
 }
 
 html.has-fab .site-main {
-  padding-bottom: calc(var(--fab-size) + 2 * var(--space-4));
+  padding-bottom: calc(var(--fab-room) + 2 * var(--space-4));
 }
 
 body {

@@ -114,6 +114,8 @@ const ROW_STYLES = `
     margin-top: var(--space-1);
     /* H-778: the button is already 44px tall; Material's 48px touch-target span stuck out 2px below it and gave the rail a scrollbar. */
     --mat-button-text-touch-target-display: none;
+    /* H-1954: the padding stays 12px with the icon in Material's slot, so the icon lines up with the rows'. */
+    --mat-button-text-with-icon-horizontal-padding: 12px;
   }
   .limit {
     margin: 0;
@@ -190,7 +192,7 @@ const ROW_STYLES = `
           [attr.aria-describedby]="atLimit() ? 'folder-limit' : null"
           (click)="!atLimit() && newFolder.emit()"
         >
-          <app-icon name="add" />New folder
+          <app-icon matButtonIcon name="add" />New folder
         </button>
         @if (atLimit()) {
           <p class="limit" id="folder-limit">{{ text.limit }}</p>
@@ -365,7 +367,7 @@ export type PlaceSheetResult = PlaceSel | 'new';
           [attr.aria-disabled]="data.atLimit ? 'true' : null"
           (click)="!data.atLimit && ref.close('new')"
         >
-          <app-icon name="add" />New folder
+          <app-icon matButtonIcon name="add" />New folder
         </button>
         @if (data.atLimit) {
           <p class="limit">{{ text.limit }}</p>

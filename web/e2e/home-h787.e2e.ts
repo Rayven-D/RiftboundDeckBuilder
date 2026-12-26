@@ -4,7 +4,7 @@
  * Signed out = empty localStorage; signed in = the Large test set (fixtures.ts, SPEC-013). Firebase is blocked in both.
  * Measured values are logged. Set H787_SHOTS=<dir> to also save screenshots (prefix h787-).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Response } from '@playwright/test';
 import { standInPictures } from './card-pictures';
 import { STATIC_PAGE, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
 
@@ -338,6 +338,36 @@ test('HOME-040 / AC 6: signed in with a large collection, Home adds no Firestore
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('app-home-page > section')).toHaveCount(9);
   await page.context().setOffline(false);
+});
+
+test('HOME-040 / AC 6: Home downloads no card data, signed out or signed in, also when scrolled to the end; Collection does, so a download would be seen', async ({ page }) => {
+  await blockFirebase(page.context());
+  await standInPictures(page.context());
+  await page.setViewportSize(DESKTOP);
+  /** The scripts and data files with many cards in them that one fresh load of `path` asks for, whatever they are called. */
+  const cardFiles = async (path: string, ready: string) => {
+    const bodies: Promise<string | null>[] = [];
+    const onResponse = (r: Response) => {
+      if (!['script', 'fetch', 'xhr'].includes(r.request().resourceType())) return;
+      bodies.push(r.text().then((t) => ((t.match(/card_image/g)?.length ?? 0) > 50 ? new URL(r.url()).pathname : null), () => null));
+    };
+    page.on('response', onResponse);
+    await page.goto(path);
+    await expect(page.locator(ready).first()).toBeVisible();
+    for (const y of [900, 1800, 2700, 99999]) {
+      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+      await page.waitForTimeout(300);
+    }
+    await page.waitForLoadState('networkidle');
+    page.off('response', onResponse);
+    return (await Promise.all(bodies)).filter((b) => b !== null);
+  };
+  expect(await cardFiles('/', '#winning-decks'), 'signed out').toEqual([]);
+  await seedStorage(page, seed);
+  expect(await cardFiles('/', '#winning-decks'), 'signed in').toEqual([]);
+  const collection = await cardFiles('/collection', 'app-collection-tile');
+  console.log('HOME-040 card data on Collection', JSON.stringify(collection));
+  expect(collection.length, 'the control: Collection loads the cards').toBeGreaterThan(0);
 });
 
 test('HOME-070 / AC 11: with reduced motion, a signed-out first visit shows the final state at once (no running animation, everything opaque)', async ({ page }) => {
