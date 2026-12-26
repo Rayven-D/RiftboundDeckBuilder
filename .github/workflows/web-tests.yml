@@ -1,26 +1,52 @@
-name: Web lint and unit tests
+# Template for a test round on GitHub (used by github-tests.js). It starts nothing from here: only a filled-in copy that is
+# pushed to a ci/ branch runs. Fill in a copy outside the repo:
+#   1. NAME: the name of the test copy, the same one you give to `push`.
+#   2. Every FILL-IN: the test files. One row is one machine; put short files together in one row.
+#   3. Delete the jobs the round doesn't need.
+# Then: node github-tests.js push <commit> <NAME> --workflow <copy> --add <this folder>/setup-browser.sh --add <this folder>/trace-text.mjs
+name: Branch checks
 
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/next-scroll-friend-after']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
+  browser:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'collection-focus-h2060', files: 'e2e/collection-focus-h2060.e2e.ts', extra: '' }
+          - { name: 'collection-scroll', files: 'e2e/collection-scroll.e2e.ts', extra: '' }
+          - { name: 'collection-places', files: 'e2e/collection-places.e2e.ts', extra: '' }
+          - { name: 'collection-price-h1733', files: 'e2e/collection-price-h1733.e2e.ts', extra: '' }
+          - { name: 'collection-sweep-h1421', files: 'e2e/collection-sweep-h1421.e2e.ts', extra: '' }
+          - { name: 'card-search', files: 'e2e/card-search.e2e.ts', extra: '' }
+          - { name: 'card-details-h1471', files: 'e2e/card-details-h1471.e2e.ts', extra: '' }
+          - { name: 'count-badge-h1200', files: 'e2e/count-badge-h1200.e2e.ts', extra: '' }
+          - { name: 'prices-h1513', files: 'e2e/prices-h1513.e2e.ts', extra: '' }
+          - { name: 'bulk-tags', files: 'e2e/bulk-tags.e2e.ts', extra: '' }
+          - { name: 'user-tags-filter', files: 'e2e/user-tags-filter.e2e.ts', extra: '' }
+          - { name: 'fab-footer', files: 'e2e/fab-footer.e2e.ts', extra: '' }
+          - { name: 'lift-still-h1898', files: 'e2e/lift-still-h1898.e2e.ts', extra: '' }
+          - { name: 'redesign-h789', files: 'e2e/redesign-h789.e2e.ts', extra: '' }
+          - { name: 'stand-in-label-h1810', files: 'e2e/stand-in-label-h1810.e2e.ts', extra: '' }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +54,59 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
-        if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+      - run: npm ci
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npx playwright test ${{ matrix.files }} ${{ matrix.extra }} --workers=1 --retries=0 --reporter=list
+        env:
+          CI: ''
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
+
+
+  emulators:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'emu friend-collection', file: 'friend-collection-h2060', extra: "" }
+          - { name: 'emu friends-two-user', file: 'friends-two-user', extra: "" }
+          - { name: 'emu stand-in-label', file: 'stand-in-label-h1810', extra: "" }
+          - { name: 'Speed after take 1', file: 'tmp-friend-collection-speed', extra: "" }
+          - { name: 'Speed after take 2', file: 'tmp-friend-collection-speed', extra: "" }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix ../functions
+      # Pinned as in functions-ci.yml: newer firebase-tools need a newer Java.
+      - run: npm install -g firebase-tools@15.37.0
+      - run: bash ../.github/scripts/setup-browser.sh
+      - run: npm run build --prefix ../functions
+      - name: No card picture is loaded from Riot's server
+        run: |
+          echo "0.0.0.0 map.rgpub.io" | sudo tee -a /etc/hosts
+          ! curl -sS -m 10 -o /dev/null https://map.rgpub.io/
+      - run: firebase --config ../firebase.json emulators:exec --only auth,firestore,functions --project demo-rift-builder "npx playwright test --config playwright.emulators.config.ts ${{ matrix.file }} ${{ matrix.extra }}"
+        env:
+          CI: ''
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
