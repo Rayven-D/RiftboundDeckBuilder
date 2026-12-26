@@ -184,3 +184,52 @@ for (const size of SIZES) {
     });
   });
 }
+
+for (const width of [390, 320]) {
+  test(`OWN-175, OWN-177 (${width}, 200 % text): names wrap whole, both buttons can be pressed, nothing is wider than the page`, async ({ page }) => {
+    await open(page, { width, height: 844 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+    expect(await sideways(page.locator('html'))).toBeLessThanOrEqual(0);
+    await own(page).click();
+    await expect(dlg(page).locator('.own-deck-confirm')).toBeFocused();
+    expect(await sideways(page.locator('html'))).toBeLessThanOrEqual(0);
+    expect(await sideways(dlg(page).locator('mat-dialog-content'))).toBeLessThanOrEqual(0);
+    for (const name of await dlg(page).locator('app-card-count-tile .name').all()) {
+      const cut = await name.evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { whiteSpace: s.whiteSpace, overflow: s.overflow, over: e.scrollWidth - e.clientWidth };
+      });
+      expect(cut).toEqual({ whiteSpace: 'normal', overflow: 'visible', over: 0 });
+    }
+    // A trial click passes only when the button can be scrolled to and nothing lies over it.
+    for (const sel of ['.own-deck-cancel', '.own-deck-confirm']) {
+      const button = dlg(page).locator(sel);
+      await button.click({ trial: true });
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+    }
+    await tile(page, second).getByRole('button', { name: `Remove 1 ${second.name}`, exact: true }).click();
+    await expect(dlg(page).locator('.own-deck-confirm')).toHaveText('Add 3 copies');
+  });
+}
+
+test('OWN-176 (e) AC 103 (390): a swipe down on the handle closes, writes nothing and returns focus to the button', async ({ page }) => {
+  await open(page, { width: 390, height: 844 });
+  const before = await stored(page);
+  await own(page).click();
+  await expect(dlg(page).locator('.own-deck-confirm')).toBeFocused();
+  await dismissNotice(page); // it can lie over the handle
+  const handle = (await page.locator('.dialog-sheet-handle').boundingBox())!;
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x, y + i * 40);
+  await page.mouse.up();
+  await expect(page.locator('mat-dialog-container')).toHaveCount(0);
+  await expect(own(page)).toBeFocused();
+  expect(await stored(page)).toEqual(before);
+});
