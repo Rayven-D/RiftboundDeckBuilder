@@ -153,7 +153,7 @@ describe('SPEC-023 TestDrawDialog', () => {
     expect(dialog.openDialogs).toHaveLength(0);
   });
 
-  it('DRAW-016 its code can not load: an error notice says so, nothing opens, and the next press opens it; no notice once the page is left', async () => {
+  it('AC 9 / DRAW-016 its code can not load: an error notice says so, nothing opens, and the next press asks for it again; no notice once the page is left', async () => {
     const [dialog, notices] = [TestBed.inject(MatDialog), TestBed.inject(MatSnackBar)];
     const shown = vi.spyOn(notices, 'open');
     const data: TestDrawData = { main: main(10), catalog: null };
