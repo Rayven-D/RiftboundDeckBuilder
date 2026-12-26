@@ -131,22 +131,22 @@
             </div>
           }
           <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
-          <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2" (animationend)="onStripAnimationEnd($event)">
-            @for (a of [s]; track a.p.printingId) {
-              <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
-                <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" [mark]="s.mark" decorative eager />
-              </span>
-            }
-            <!-- SCAN-130: room for one more line under the code. -->
-            <span class="strip-text">
-              <span class="strip-name">{{ s.p.name }}</span>
-              <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
-              <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
-              <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price, its name ends ", foil"; promo changes no
-                   price (SCAN-176 (c)). -->
-              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" />
-            </span>
-            <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
+          <div
+            app-scan-strip-card
+            class="strip"
+            [class.strip--in]="entrance() === 1"
+            [class.strip--in-again]="entrance() === 2"
+            [card]="s.p"
+            [count]="s.count"
+            [mark]="s.mark"
+            [bump]="bump()"
+            (bumped)="bump.set(false)"
+            (animationend)="onStripAnimationEnd($event)"
+          >
+            <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
+            <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price, its name ends ", foil"; promo changes no
+                 price (SCAN-176 (c)). -->
+            <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" />
             <span class="not-right-box">
               <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
               <!-- SCAN-181 (a) (H-1777; RJ: "Yes show label"): the button's name says it too. -->

@@ -1,0 +1,71 @@
+// SPEC-018 FRND-075, FRND-076 (H-1883), Brief H-1883 §1.2. The sizes (--thumb-w, --step) and the two columns are the host's.
+:host {
+  display: contents;
+}
+
+// The first card is on top at the left; each next one peeks out behind it. The slot keeps its width, so names line up.
+.pictures {
+  display: grid;
+  grid-template-columns: var(--step) var(--step) var(--thumb-w);
+  align-self: start;
+  isolation: isolate;
+}
+
+app-card-thumb {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 3;
+  animation: fade-in var(--dur-fast) var(--ease-out);
+
+  & + & {
+    grid-column: 2;
+    z-index: 2;
+  }
+
+  & + & + & {
+    grid-column: 3;
+    z-index: 1;
+  }
+}
+
+.letter {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--thumb-w);
+  aspect-ratio: var(--card-aspect-ratio);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// One line is kept while the counts load, so the tile keeps its height.
+.counts {
+  gap: 0 var(--space-2);
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+
+  > span {
+    white-space: nowrap;
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+}
