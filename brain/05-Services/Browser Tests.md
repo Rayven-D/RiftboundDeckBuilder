@@ -99,7 +99,7 @@ For flows that need real accounts and the server (friends, trades), there is a s
   - **Measured on the laptop** (2026-12-25, board run 11, started from a Node script, one run each): with `ng serve` this test took free memory
     from 4.78 GB down to 0.39 GB and was stopped. Against a finished build it passed: 5.06 GB down to 2.83 GB; the build itself
     5.43 GB down to 3.24 GB, in 91 s.
-  - **Full run of this command** (2026-12-25, board run 14, laptop, one run, started with `E2E_START_GB=4.2` and 4.4 GB free): passed in
+  - **Full run of this command** (2026-12-25, board run 14, laptop, one run, started with `E2E_START_GB=4.2` and 4.5 GB free): passed in
     187 s. Lowest free memory 2.41 GB in the app build (91 s) and 2.42 GB in the test (81 s). All ports free afterwards.
   - For the plain `*.e2e.ts` files (not this command) add `--named-chunks` to the build: they block Firebase by the word in its file name.
 - **Page crashes are app bugs until shown otherwise (H-1322, 2026-12-14).** "Page crashed" on a 390 px email-link sign-in
