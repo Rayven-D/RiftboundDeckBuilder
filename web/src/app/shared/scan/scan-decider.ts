@@ -930,8 +930,11 @@ export class ScanDecider {
     const reading: Decision = { kind: 'idle', status: 'reading' };
     const same = this.phase === 'scanning' ? this.sameCard(now) : null;
     if (same) return this.hold(now, same.pic);
-    // Only one filter sees another print of the last card: no name can tell. The app asks.
     const twin = this.twin;
+    // SCAN-186 (b): one filter often never sees a small `a`; the other one's word, given twice, is enough for the card lying there.
+    const fixed = twin && twin.reads > 1 ? this.corrected(twin.p) : null;
+    if (fixed) return fixed;
+    // Only one filter sees another print of the last card: no name can tell. The app asks.
     if (twin && twin.reads > 1 && (twin.filters.size < 2 || this.inPile(twin.p)) && this.noLockMs(now) >= this.t.namePickerMs) return this.picker(this.partialPicker(twin.read, now, twin.p));
 
     const starred = code && this.unknownStar(code, now);

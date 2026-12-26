@@ -1193,9 +1193,11 @@ describe('H-1607 a question over a card already added and still lying there (SCA
   });
 
   it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip on a question that opened over the unmoved last card leaves that card the last one: lying there, it is not added again', () => {
-    // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first.
+    // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first. A menu was
+    // open in between, so the scan can't be sure it is the same card, else the row would be put right without asking (SCAN-186 (b)).
     const plain = { code: 'UNL-113/219', name: 'Master Yi\nTEMPERED', pic: YI.pic };
     const d = locked(plain, 1000);
+    d.interrupted(4050);
     let asked = null;
     for (let t = 4100; t < 12_000 && !asked; t += 500) {
       d.picture(plain.pic, t);

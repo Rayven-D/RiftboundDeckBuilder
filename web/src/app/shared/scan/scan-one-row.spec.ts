@@ -101,6 +101,23 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
     }
   });
 
+  it('AC 235 / SCAN-186 (b) only one filter ever reads the `a`, twice, the other never: the row is put right and nothing is asked; read once, the plain print stays', () => {
+    const d = added(PLAIN);
+    zero(d);
+    const seen: (string | null)[] = [];
+    const read = (code: string, bin: Binarisation, t: number) => {
+      d.noteName(nameRead('Master Yi\nTEMPERED'), t - 100);
+      seen.push(says(d.handle({ code: codeRead(code, 20, 'up', bin) }, t)));
+    };
+    read(PLAIN, 'adapt', 3500);
+    read(ALT, 'otsu', 5000);
+    read(PLAIN, 'adapt', 6500);
+    expect(seen).toEqual([null, null, null]);
+    read(ALT, 'otsu', 8000);
+    for (let t = 9500; t < 20_000; t += 1500) read(t % 1000 ? PLAIN : ALT, t % 1000 ? 'adapt' : 'otsu', t);
+    expect(seen.filter(Boolean)).toEqual([`${PLAIN} > ${ALT}`]);
+  });
+
   it('AC 235 / SCAN-186 (b) a late sure read with the `a` puts it right too; the name check of the plain print, still running, asks nothing', () => {
     const d = decider();
     const r = d.handle({ code: codeRead(PLAIN, 90) }, 0);
@@ -127,7 +144,7 @@ describe('SPEC-020 SCAN-186 one card gives one row (H-1853)', () => {
 
   it('AC 236 / SCAN-186 (c), SCAN-151 VEN-192 lying there, its code once misread as VEN-190: its own name (0.71 like that card\'s) adds nothing; VEN-190\'s name does', () => {
     const own = nameRead('Curator of the Sands');
-    expect(own.matches.find((m) => m.card.name === 'Butcher of the Sands')?.score).toBeGreaterThanOrEqual(SCAN_TUNING.nameEvidence);
+    expect(own.matches.find((m) => m.card.name.endsWith('Butcher of the Sands'))?.score).toBeGreaterThanOrEqual(SCAN_TUNING.nameEvidence);
     const read = (name: string) => {
       const d = added('VEN-192/166');
       zero(d);
