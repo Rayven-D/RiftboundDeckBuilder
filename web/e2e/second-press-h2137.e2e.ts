@@ -8,7 +8,7 @@ import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredDeckLocks, StoredWishlist, UserDeck } from '../src/app/shared/storage/records';
 import { FREE, LOCKED, MISSING, READY, VERSIONS, deckCount, deckSeed, openSeeded, readStored, showMissing } from './deck-seeds';
 import { middleOf, overlap, pressBoth, under, type Box, type Spot } from './double-press';
-import { OPEN_DECK_ID, buildSeed, noticeSettled, pressPauseOver } from './fixtures';
+import { noticeSettled, pressPauseOver } from './fixtures';
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -43,7 +43,9 @@ async function openMenuItem(page: Page, name: string): Promise<Locator> {
 }
 
 test('DECK-082 / H-2137 (1440x900): Delete in the deck menu pressed twice where the question\'s Delete will be: the question stands and the deck stays; a press after the pause deletes it', async ({ page }) => {
-  await openSeeded(page, await buildSeed(), DESKTOP, `/decks/${OPEN_DECK_ID}`);
+  // Its Deck stats stand at the right, so the menu opens above the middle of the window.
+  await openSeeded(page, seed, DESKTOP, `/decks/${READY.id}`);
+  await expect(page.locator('app-deck-stats-compact')).toBeVisible();
   const decks = await deckCount(page);
   let item = await openMenuItem(page, 'Delete');
   const mine = (await item.boundingBox())!;
@@ -62,7 +64,7 @@ test('DECK-082 / H-2137 (1440x900): Delete in the deck menu pressed twice where 
   await pressBoth(page, at);
   await pressPauseOver(page);
   expect(await deckCount(page), 'decks after the double press').toBe(decks);
-  await expect(page).toHaveURL(new RegExp(`/decks/${OPEN_DECK_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/decks/${READY.id}$`));
   await expect(answer).toBeVisible();
   expect(await under(page, at)).toBe('Delete'); // where the second press landed
   await page.mouse.click(at.x, at.y);
@@ -149,6 +151,7 @@ test('OWN-143 / H-2137 (390): Fill with free copies pressed twice fills once and
   await fill.press('Enter');
   await expect(fill).toHaveCount(0);
   await still(page);
+  await expect(page.locator('app-deck-body [data-card]')).toHaveCount(18);
   const cards = await boxes(page.locator('app-deck-body [data-card]'));
   expect(await middle()).toEqual(mine);
   const at = overlap(mine, cards, 'Fill with free copies and the cards');
@@ -158,11 +161,13 @@ test('OWN-143 / H-2137 (390): Fill with free copies pressed twice fills once and
   await pressPauseOver(page);
   expect(await control(page, at)).toBe('a card');
   await expect(dialogs(page)).toHaveCount(0);
-  await expect(notice(page)).toContainText('Moved 18 copies into E2E Free.');
+  await expect(notice(page)).toContainText('Moved 36 copies into E2E Free.');
 });
 
 test('FRND-041 / H-2137 (390): Hide from friends in the deck menu pressed twice hides the deck once and presses nothing under the menu', async ({ page }) => {
   await openSeeded(page, seed, PHONE, `/decks/${MISSING.id}`);
+  await expect(page.locator('main .edit-cards')).toBeVisible();
+  await still(page);
   const beneath = await boxes(page.locator('main .edit-cards, main app-deck-stats-compact button, main [data-test="missing-toggle"], main [data-card]'));
   const hide = await openMenuItem(page, 'Hide from friends');
   const at = overlap((await hide.boundingBox())!, beneath, 'Hide from friends and the page');
@@ -200,8 +205,8 @@ test('OWN-153 / H-2137 (390): the last button of six closing sheets pressed twic
     await pressBoth(page, at, at, 250);
     await expect(dialogs(page), name).toHaveCount(0);
     await pressPauseOver(page);
-    expect(await under(page, at), name).toBe('the tab bar');
     expect(page.url(), name).toBe(url);
+    expect(await under(page, at), name).toBe('the tab bar');
     await expect(dialogs(page), name).toHaveCount(0);
     await expect(page.getByRole('menu'), name).toHaveCount(0);
   };
