@@ -1,5 +1,6 @@
 /** SPEC-012 Changelog: the data test over changelog.json (LOG-041, AC 7) and the pure entry rules. */
 import changelog from '../../core/changelog/changelog.json';
+import { FEATURE_ENTRY } from './testing/whats-new-data';
 import {
   type ChangelogEntry,
   entryErrors,
@@ -28,8 +29,72 @@ describe('SPEC-012 changelog.json (LOG-041 data test)', () => {
     expect(validateChangelog(changelog.map((e, i) => (i === 0 ? { ...e, date: null } : e)))).toEqual([]);
   });
 
-  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 the file ships the 0.0.9 release (2026-12-23) on top, word for word, then the 0.0.8 release (2026-12-18), then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
-    expect(changelog).toEqual([
+  it('LOG-061 / LOG-062 / AC 33 entry 0.0.10 is on top, word for word: 7 features, 2 bullets, undated or dated by the release step', () => {
+    const { date, ...pinned } = changelog.find((e) => e.version === '0.0.10')!;
+    // `null` until the release step fills it (LOG-042); this test must pass on both sides of that day.
+    expect(date === null || isIsoDate(date)).toBe(true);
+    expect(changelog.at(-10)!.version).toBe('0.0.10');
+    expect(pinned).toEqual({
+      version: '0.0.10',
+      title: 'Guided decks, a smarter scanner and more',
+      features: [
+        {
+          title: 'Build a deck step by step',
+          short: 'From Legend to finished deck',
+          lines: [
+            'New deck guides you from your Legend to a finished deck.',
+            'You only see cards that fit, your own first. Runes are added for you.',
+            'Not done yet? Save it and pick up where you left off.',
+          ],
+        },
+        {
+          title: 'Add cards faster',
+          short: 'By deck or by set',
+          lines: [
+            "I own this deck, on a deck's page, adds just the copies you're missing.",
+            'Set checklist, in the Add menu, shows a set in number order. Tap a card to add it.',
+          ],
+        },
+        {
+          title: 'A smarter scanner',
+          short: 'Signed, foil and promo cards',
+          lines: [
+            'It looks for the * on signed cards, and lets you mark foil and promo copies.',
+            'Same card again? The extra copy is added by itself, unless you tap Pause.',
+          ],
+        },
+        {
+          title: 'A new look for Friends',
+          short: 'Card tiles and search',
+          lines: [
+            'Friends now show as tiles with card pictures. Choose yours in Your Displayed Cards.',
+            "Search, filter and sort a friend's Collection, Decks and Wishlist.",
+          ],
+        },
+        {
+          title: 'Test your opening hand',
+          lines: ['Test draw deals 4 random cards from your Main Deck, with one mulligan per hand.'],
+        },
+        {
+          title: 'More in your Collection',
+          short: 'Prices, foils and promos',
+          lines: [
+            "Sort and filter by price, and mark foil and promo copies in a card's details.",
+            'Some cards that were missing can now be added, with a stand-in picture.',
+          ],
+        },
+        {
+          title: 'Keywords and icons in card text',
+          lines: ['Keywords are now colored tags, and costs show as the icons you know from the cards.'],
+        },
+      ],
+      bullets: ['The privacy notice now covers your displayed cards and unsaved new decks.', 'General app improvements and bug fixes'],
+    });
+    expect(JSON.stringify(pinned)).not.toMatch(/alternate art|Promo tick/i);
+  });
+
+  it('LOG-055 / LOG-056 / LOG-059 / AC 11 / AC 13 / AC 33 below 0.0.10 the file keeps the 0.0.9 release (2026-12-23) unchanged, word for word, then the 0.0.8 release (2026-12-18), then the 0.0.7 release (2026-12-15), the 0.0.6 release (2026-12-13), the 0.0.5 release (2026-12-13), the 0.0.4 release (2026-12-10), the dated release 0.0.3 above the Decks release 0.0.2 (2026-11-26) and the sign-in release 0.0.1 (2026-11-25)', () => {
+    expect(changelog.slice(-9)).toEqual([
       {
         version: '0.0.9',
         date: '2026-12-23',
@@ -165,6 +230,65 @@ describe('SPEC-012 validateChangelog (LOG-041, AC 7)', () => {
     ['a date that increases going down', [v('0.0.2', '2026-11-27'), v('0.0.1', '2026-11-28')]],
   ])('LOG-041 / AC 7 reports %s as an error', (_label, data) => {
     expect(validateChangelog(data).length).toBeGreaterThan(0);
+  });
+});
+
+describe('SPEC-012 features in the data (LOG-032, H-1980)', () => {
+  const below = entry({ version: '0.0.1' });
+  const [F1, F2] = FEATURE_ENTRY.features;
+  /** T with other features; the values are whatever a hand-edited file could hold. */
+  const withFeatures = (features: unknown) => ({ ...FEATURE_ENTRY, features });
+  const withF1 = (over: Record<string, unknown>) => withFeatures([{ ...F1, ...over }, F2]);
+
+  it.each<[string, unknown]>([
+    ['T itself', FEATURE_ENTRY],
+    ['no features key', entry({ version: '0.0.2' })],
+    ['no features key and 5 bullets', entry({ version: '0.0.2', bullets: ['a', 'b', 'c', 'd', 'e'] })],
+    ['1 feature', withFeatures([F2])],
+    ['8 features', withFeatures(Array(8).fill(F1))],
+    ['3 lines', withF1({ lines: ['a', 'b', 'c'] })],
+    ['a 60-character headline', withF1({ title: 'x'.repeat(60) })],
+    ['a 30-character short line', withF1({ short: 'x'.repeat(30) })],
+    ['a 140-character line', withF1({ lines: ['x'.repeat(140)] })],
+  ])('LOG-032 / LOG-041 / AC 25 %s is valid for the data test and the page', (_label, e) => {
+    expect(validateChangelog([e, below])).toEqual([]);
+    expect(showableEntries([e, below])).toEqual([e, below]);
+  });
+
+  it.each<[string, unknown]>([
+    ['features null', withFeatures(null)],
+    ['features []', withFeatures([])],
+    ['features "x"', withFeatures('x')],
+    ['9 features', withFeatures(Array(9).fill(F1))],
+    ['a feature that is a string', withFeatures([F1, 'x'])],
+    ['a feature that is null', withFeatures([null])],
+    ['a feature that is an array', withFeatures([[]])],
+    ['a missing headline', withFeatures([{ lines: F1.lines }])],
+    ['a headline of spaces', withF1({ title: '   ' })],
+    ['a 61-character headline', withF1({ title: 'x'.repeat(61) })],
+    ['an empty short line', withF1({ short: '' })],
+    ['a short line of spaces', withF1({ short: '  ' })],
+    ['a null short line', withF1({ short: null })],
+    ['a 31-character short line', withF1({ short: 'x'.repeat(31) })],
+    ['missing lines', withFeatures([{ title: F1.title }])],
+    ['lines []', withF1({ lines: [] })],
+    ['lines that are a string', withF1({ lines: 'First line.' })],
+    ['4 lines', withF1({ lines: ['a', 'b', 'c', 'd'] })],
+    ['an empty line', withF1({ lines: ['a', ''] })],
+    ['a 141-character line', withF1({ lines: ['x'.repeat(141)] })],
+    ['a hash in a headline', withF1({ title: 'Fixed in a1b2c3d4e5' })],
+    ['a hash in a short line', withF1({ short: 'In a1b2c3d4e5' })],
+    ['a hash in a line', withF1({ lines: ['Fixed in a1b2c3d4e5.'] })],
+    ['features with no bullets', { ...FEATURE_ENTRY, bullets: [] }],
+  ])('LOG-024 / LOG-032 / AC 25 %s: the data test reports it and the page skips the whole entry, not the others', (_label, e) => {
+    expect(validateChangelog([e, below]).length).toBeGreaterThan(0);
+    expect(showableEntries([e, below])).toEqual([below]);
+  });
+
+  it('LOG-041 (f) / LOG-024 / AC 25 a short line ending with a full stop: only the data test reports it, the page still shows the entry', () => {
+    const e = withF1({ short: 'By deck.' });
+    expect(validateChangelog([e, below])).toEqual(['entry 1: feature 1 short ends with a full stop']);
+    expect(showableEntries([e, below])).toEqual([e, below]);
   });
 });
 

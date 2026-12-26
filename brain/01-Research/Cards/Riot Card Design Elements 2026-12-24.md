@@ -227,9 +227,9 @@ only a part. That it works is not permission.
 Checked by drawing the crops and the background treatment outside a browser. The test page itself had not been opened in a browser when this was written.
 
 ## SVG copies (made 2026-12-24)
-SVG copies of all six runes, seven card types, Might and any-rune Power exist **only on RJ's laptop**, in the git-ignored
-folder `.claude/mockups/riot-svg/` of this branch's worktree. The cleaned set goes into the
-app as one file (RJ's release decision); raw wiki files, crops and mockups stay out of git, and no shape data goes into the brain. They were traced from the API's card images, not from the files on Riot's site.
+SVG copies of all six runes, seven card types, Might and any-rune Power were made first. **The cleaned set is in the app:** 16 symbols
+in `web/src/app/shared/card-text/symbol-art.ts` (RJ's release decision). The working files are only on RJ's laptop, in the main checkout's git-ignored
+folder `.claude/orchestrator/kept/icons-session/mockups/riot-svg/` (seen there 2026-12-25, with `clean/` and `wiki-source/`; not needed to run or change the app). Raw wiki files, crops and mockups stay out of git, and no shape data goes into the brain. They were traced from the API's card images, not from the files on Riot's site.
 
 - **How close (script, against the card pixels):** 94 to 99.7% overlap. At 48 px, 95% of each outline is within 0.2 px of
   the card's edge; the largest single gap is 0.5 px (the cloak points on Unit). By eye, enlarged, none differs visibly.
