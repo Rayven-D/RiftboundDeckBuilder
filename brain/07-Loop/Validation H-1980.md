@@ -47,3 +47,28 @@ After the merge of `dev` (`228bb5a2`) and board run 7 (`2bb518f8`), by reading: 
 - **LOG-063 and releases:** `0.0.10` is undated, so `check:changelog-release` fails on any release that carries this change. The release skill's `prep` step dates every `null` entry and does not mention LOG-063. `I own this deck` and `Set checklist` were also not on `origin/dev` when checked.
 - SPEC-012 (RJ's words and Open question 26) says "13 sentences"; there are 13 lines, holding more sentences.
 - The features list also has a rule above its first row; LOG-029 names only rules between rows.
+
+## Second validation
+
+**Verdict: PASS (2026-12-25), on condition that test round 2 on GitHub is green for `067c33ce`.** By reading only; no build, test, server or browser was run. No browser, unit, emulator, lint or type result is claimed for `067c33ce`. Earlier green rounds were on older commits (51887358005 on `7fc8a6f3`; 51889883967 on `1ec076d3`: `whats-new-h1980`, types, lint and build only). Pre-check: pass, 2 open warnings (no board row on this branch; LOG-063 is a release condition with no test).
+
+| Check | Result (by reading) |
+|---|---|
+| Phone sheet rule (`2d84d253`; LOG-091, AC 37) | Holds. It is more specific than Material's `65vh` rule and only the What's new dialog has that panel class. The button rules from the merge leave `Oh, cool!` at 44 px or more, and feature rows are not Material buttons |
+| Added browser checks (`a4710079`, `2d84d253`, `1ec076d3`) | Rule check and tap check prove their titles. `1ec076d3` only adds pictures. Gap in note 1 |
+| Merges `80f10156`, `d8de402a` | The first had no hand edits; the only hand-resolved file of the second is the Handoff Board. Its rows are dev's set, with run 7's 8 rows equal to run 7's |
+| SPEC-012 0.4.0, API Contracts 1.118, Spec Index, archived 0.2.1 line | Agree with each other and the code. LOG-063's "since PR 299" holds |
+| Every sentence of `0.0.10` against the merged code | All hold |
+| New code and tests against run 7's type and lint rules | Nothing found |
+
+### Failures
+None.
+
+### Round 2 on GitHub (added by the session, 2026-12-25)
+Green on `067c33ce`, so the condition is met: types, `types:e2e`, lint, build and 5322 unit tests (run 51895157926); 759 browser and emulator tests, 1 skipped (run 51895187951). With a date in the entry, on a test copy: `check:changelog-release`, 5322 unit tests, `whats-new-h1980` 24, `whats-new-h1507` 21 and `shell-home-h1420` 12 (run 51895216631). The camera files other than `camera-scan-h1229` were left to board run 7's round. After it, notes 1 and 3 were closed: three more checks in the 390 x 844 test (not run yet) and one clause in Open question 26 (i).
+
+### Notes (not failures)
+1. The 390 x 844 check with `Other small things` open asserts that its lines are in view and the content does not scroll, but not that `Oh, cool!` is still in view or that the sheet's surface does not scroll (AC 37, "the whole dialog fits").
+2. Not checked in a browser: the dialog opened on a wide screen and then narrowed to 40rem or less (a phone turned upright). It is not a sheet then, and with the new rule only the overlay's own height limits it.
+3. Open question 26 (i) says the dialog fits with every row closed; LOG-091 and AC 37 also say with only `Other small things` open.
+4. Text that depends on things outside the code: the stand-in cards and the Promo box need the published stand-in list; price sort and filter show only while `Show TCGplayer prices` is on; Your Displayed Cards needs H-1894 (LOG-063).

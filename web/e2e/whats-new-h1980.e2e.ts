@@ -507,6 +507,9 @@ test.describe('390 x 844', () => {
     // The sheet grows with the open row: all of its text is in view, with nothing to scroll.
     for (const line of await last.locator('.feature-lines > li').all()) await expect(line).toBeInViewport({ ratio: 1 });
     expect(await region(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await page.locator('.mat-mdc-dialog-surface').evaluate((s) => s.scrollHeight - s.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(d.locator('h2')).toBeInViewport({ ratio: 1 });
+    await expect(ok(page)).toBeInViewport({ ratio: 1 });
     await last.locator('summary').tap();
     await expect(last).not.toHaveAttribute('open');
     await expect(d).toBeVisible();
