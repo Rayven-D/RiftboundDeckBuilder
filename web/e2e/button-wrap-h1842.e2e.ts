@@ -43,6 +43,27 @@ const overruns = (page: Page) =>
     return [...out];
   });
 
+/** Text in a button that is broken into letters: more than two lines for each of its words, cut off or not. */
+const broken = (page: Page) =>
+  page.evaluate(() => {
+    const out = new Set<string>();
+    for (const b of document.querySelectorAll<HTMLElement>('button, a.button, a.mdc-button')) {
+      if (!b.offsetHeight || getComputedStyle(b).visibility === 'hidden') continue;
+      const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.textContent!.trim();
+        const holder = n.parentElement!;
+        // A box of 1 px is text for screen readers only.
+        if (!text || holder.closest('.visually-hidden, svg') || holder.offsetWidth === 1) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const lines = [...range.getClientRects()].filter((r) => r.width > 0).length;
+        if (lines > 2 * text.split(/\s+/).length) out.add(`${holder.className || holder.tagName} "${text.slice(0, 40)}": ${lines} lines in ${holder.offsetWidth} px`);
+      }
+    }
+    return [...out];
+  });
+
 const PAGES: [string, string][] = [
   ['Home', '/'],
   ['Collection', '/collection'],
@@ -79,6 +100,12 @@ for (const width of [390, 360, 320]) {
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
       await page.waitForTimeout(300);
       expect.soft(await overruns(page), `${name} at ${width}`).toEqual([]);
+      expect.soft(await broken(page), `${name} at ${width}: broken into letters`).toEqual([]);
+      if (path === '/collection') {
+        const cut = await page.locator('.place-switcher-name').evaluate((e) => e.scrollHeight - e.clientHeight);
+        expect.soft(cut, `the whole place name at ${width}`).toBeLessThanOrEqual(1);
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `Collection at ${width}: no sideways scroll`).toBeLessThanOrEqual(0);
+      }
     }
     // Signed out, as the row was seen: Home's "Add to your collection" takes two lines and the button holds them.
     await page.goto(STATIC_PAGE);
@@ -87,6 +114,7 @@ for (const width of [390, 360, 320]) {
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await page.waitForTimeout(300);
     expect.soft(await overruns(page), `Home, signed out, at ${width}`).toEqual([]);
+    expect.soft(await broken(page), `Home, signed out, at ${width}: broken into letters`).toEqual([]);
     const add = page.locator('.hero-actions a').first();
     const lines = await add.locator('.mdc-button__label').evaluate((l) => l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight));
     console.log(`Home at ${width}: ${Math.round(lines)} lines, ${(await add.boundingBox())!.height} px tall`);

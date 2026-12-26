@@ -77,6 +77,15 @@ const CHIP_LEAD = 'Needed for ';
         overflow-wrap: break-word;
       }
     }
+    /* H-1842: narrower than any tile at normal text: large text needs the whole width for the name. */
+    @container (max-width: 6.5rem) {
+      .chip {
+        padding-inline: 2px;
+      }
+      app-icon {
+        display: none;
+      }
+    }
     @media (forced-colors: active) {
       .chip {
         border-color: CanvasText;

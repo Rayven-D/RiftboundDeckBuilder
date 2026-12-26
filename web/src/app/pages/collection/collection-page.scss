@@ -489,7 +489,10 @@ cdk-virtual-scroll-viewport {
 // place's icon and a chevron, 44 px), Export CSV (and a place's Select / ⋮) at the right; the count line 2 px under it.
 .place-switcher {
   display: inline-flex;
-  flex: 0 1 auto;
+  // H-1842: the room it asks for beside the tools is 100px at normal text (it takes what is free) and grows faster than
+  // the text (300px at 200 %), so with large text the tools go under it and the name isn't broken into letters.
+  flex: 1 1 calc(10em - 100px);
+  max-width: max-content;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -543,10 +546,6 @@ cdk-virtual-scroll-viewport {
 .head--switcher {
   margin-bottom: var(--space-3);
 
-  .page-title-row {
-    flex-wrap: nowrap;
-  }
-
   .count-line {
     margin-top: 2px;
   }
@@ -556,6 +555,7 @@ cdk-virtual-scroll-viewport {
   display: flex;
   flex: none;
   align-items: center;
+  margin-inline-start: auto;
   margin-inline-end: calc(-1 * var(--space-2));
 }
 
