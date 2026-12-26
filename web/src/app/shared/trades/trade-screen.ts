@@ -460,8 +460,8 @@ export function pickSearchItems(
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
     // By the card's own reading of the stored id: none for `u`, never another card's (CARD-088 (4), H-1770).
-    const p = catalog ? printingOf(catalog, r.cardKey, r.copyKey) : undefined;
-    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] };
+    const p = catalog ? printingOf(catalog, card.cardKey, r.copyKey) : undefined;
+    return { id: pickId(r), card, printings: p ? [p] : [] };
   });
 }
 
