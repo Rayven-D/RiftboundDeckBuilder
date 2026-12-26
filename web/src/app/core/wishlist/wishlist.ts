@@ -455,7 +455,8 @@ export function addMissingNotice(result: AddMissingResult): { kind: 'success' | 
  * of k, oldest first, take up to their `want` from arrived copies of their own printing, and (2) the Any entry takes the
  * rest up to its `want`; a deck-linked Any entry counts only copies whose copy key is not excluded from decks
  * (COPY-040). Each arrived copy satisfies at most one entry. An entry at 0 leaves; otherwise WISH-043 caps `fromDecks`.
- * With a catalog, an entry whose card is no longer in it is never matched (WISH-082 (b)).
+ * With a catalog, an entry whose card is no longer in it is never matched (WISH-082 (b)), and copies under any id of a
+ * printing are copies of that printing (SPEC-001 CARD-088, H-1770).
  */
 export function applyArrivals(
   wishlist: StoredWishlist,
@@ -509,9 +510,16 @@ export function applyArrivals(
       }
     };
     for (const e of list.filter((x) => !x.anyPrinting).sort(olderFirst)) {
-      const avail = arrived.get(e.printingId) ?? 0;
-      const take = Math.min(e.want, avail);
-      if (take > 0) arrived.set(e.printingId, avail - take);
+      let take = 0;
+      // CARD-088 (H-1770): its own id first, then the printing's other ids.
+      const want = sameAsId(catalog, k, e.printingId);
+      const others = takeOrder(catalog, k, arrived.keys()).filter((ck) => ck !== e.printingId && sameAsId(catalog, k, ck) === want);
+      for (const ck of [e.printingId, ...others]) {
+        const t = Math.min(arrived.get(ck) ?? 0, e.want - take);
+        if (t < 1) continue;
+        arrived.set(ck, arrived.get(ck)! - t);
+        take += t;
+      }
       settle(e, take);
     }
     const any = list.find((x) => x.anyPrinting);

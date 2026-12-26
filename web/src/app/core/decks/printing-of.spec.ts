@@ -130,4 +130,10 @@ describe('CARD-088 (4): an id that is only another card’s reads as a missing p
     expect(row(APHELIOS)).toEqual([]);
     expect(row(JARVAN)).toEqual([SHARED]);
   });
+
+  it('CARD-087 (d), TRADE-012 (H-1770): with the list, that row is searched by its own printing', () => {
+    const row = (cardKey: string) => pickSearchItems([{ cardKey, copyKey: SHARED, name: cardKey }], TAKEN_LIST)[0].printings;
+    expect(row(APHELIOS)).toMatchObject([{ cardKey: APHELIOS, collectorNumber: '179*/167' }]);
+    expect(row(JARVAN)).toMatchObject([{ cardKey: JARVAN, printingId: SHARED }]);
+  });
 });
