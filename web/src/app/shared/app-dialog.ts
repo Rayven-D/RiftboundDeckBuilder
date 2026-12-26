@@ -83,7 +83,7 @@ export class AppDialog extends MatDialog {
         SHEET_BACKDROP,
       ];
     }
-    armSecondPress();
+    void armSecondPress;
     const ref = super.open<T, D, R>(component, cfg);
     ref.beforeClosed().subscribe(dialogClosing);
     // The dialog took Back itself in its constructor (closeOnBack, CardSheet).
