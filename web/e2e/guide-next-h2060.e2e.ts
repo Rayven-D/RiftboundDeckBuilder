@@ -65,14 +65,19 @@ async function open(page: Page, size: { width: number; height: number }, data = 
   await page.goto('/decks/new');
   await expect(heading(page)).toContainText('Legend');
   await expect(items(page).first()).toBeVisible();
+  await page.waitForTimeout(700); // the page's styles, its own thin scrollbar with them, are there
+  await dismissNotice(page);
   const bar = await page.evaluate(() => innerWidth - document.documentElement.clientWidth);
   if (bar > 0) await page.setViewportSize({ width: size.width + bar, height: size.height });
-  await dismissNotice(page);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(size.width);
 }
 
+/** Next has arrived too: until then it is drawn smaller. */
 async function chooseLegend(page: Page): Promise<void> {
   await art(chosen(page)).click();
   await expect(art(chosen(page))).toHaveAttribute('aria-pressed', 'true');
+  await still(page);
 }
 
 async function go(page: Page, id: string): Promise<void> {
@@ -173,7 +178,11 @@ for (const size of SIZES)
         const footer = (await box(page.locator('.site-footer'))).y;
         const bottom = Math.min(size.width === 390 ? 844 - 65 - 16 : 900 - 24, footer - 16);
         expect(Math.abs(b.y + b.height - bottom), id).toBeLessThanOrEqual(1);
-        if (size.width === 390) expect(Math.abs(b.x + b.width - (390 - 16)), id).toBeLessThanOrEqual(1);
+        if (size.width === 390) {
+          expect(Math.abs(b.x + b.width - (390 - 16)), id).toBeLessThanOrEqual(1);
+          const column = await page.locator('.main-col').evaluate((e) => e.getBoundingClientRect().right);
+          expect(Math.abs(b.x + b.width - column), `${id}: the cards column's edge`).toBeLessThanOrEqual(1);
+        }
         await shot(page, `next-${id}-${size.label}-${colorScheme}`);
         if (id === 'champion') {
           // Turning filled changes the colours, never the size.
@@ -300,6 +309,9 @@ for (const size of SIZES)
     await check(middle, 'by itself');
     await shot(page, `next-panel-${size.label}`);
     await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    // Escape is the keyboard's, with focus back on the tag, so the list waits (SEARCH-083 (e)) until the wheel turns.
+    await wheel(page, 200);
     // Opened by the count tag, on the last card.
     await toEnd(page);
     const last = page.locator(`[data-result="${await items(page).last().getAttribute('data-result')}"]`);
@@ -376,7 +388,7 @@ test('DECK-173 (b), (e) AC 90 (390): with a Legend owned, the "Runes added" line
   await allCards(page);
   await toEnd(page);
   const last = page.locator(`[data-result="${await items(page).last().getAttribute('data-result')}"]`);
-  const line = page.locator('app-guide .line');
+  const line = page.locator('app-guide .line:has(#guide-status)'); // not the price line's
   await expect(line).toHaveCount(0);
   const place = () => last.evaluate((e) => ({ inPage: e.getBoundingClientRect().top + scrollY, scrollY }));
   const before = await place();
@@ -509,6 +521,45 @@ for (const width of [320, 390])
     const key = (await items(page).last().getAttribute('data-result'))!;
     expect(await underNext(page, [`[data-result="${key}"] button.corner`, '.site-footer'])).toEqual([]);
   });
+
+for (const width of [320, 390])
+  for (const text of ['100%', '200%'])
+    test(`DECK-173 (g) ${text === '100%' ? 'AC 90' : 'AC 92'} (${width}, ${text} text): with Tab through the cards what has focus always stops clear of Next, folded or with its words, and above the tab bar`, async ({ page }) => {
+      test.setTimeout(150_000);
+      if (text !== '100%') await page.addInitScript((t) => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = t)), text);
+      await open(page, { width, height: 844 });
+      await chooseLegend(page);
+      await go(page, 'main');
+      await allCards(page);
+      await still(page);
+      const full = await next(page).evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      });
+      expect(full.right - full.left).toBeGreaterThan(150);
+      for (const state of ['folded', 'words'] as const) {
+        await art(items(page).nth(39)).focus();
+        await still(page);
+        await wheel(page, state === 'folded' ? 60 : -60);
+        if (state === 'folded') await expect(next(page)).toHaveClass(/collapsed/);
+        else await expect(next(page)).not.toHaveClass(/collapsed/);
+        for (let i = 1; i <= 24; i++) {
+          await page.keyboard.press('Tab');
+          await still(page);
+          // Against Next as it is now and with all its words: Tab scrolls down, which folds it, and any scroll up brings them back.
+          const at = await page.evaluate((words) => {
+            const e = document.activeElement!;
+            const r = e.getBoundingClientRect();
+            const now = document.querySelector('.page-fab')!.getBoundingClientRect();
+            const under = [now, words].map((n) => r.left < n.right && n.left < r.right && r.top < n.bottom && n.top < r.bottom);
+            return { card: !!e.closest('li[data-result]'), under, bottom: r.bottom, tabs: document.querySelector('nav.tab-bar')!.getBoundingClientRect().top };
+          }, full);
+          expect(at.card, `${state}, Tab ${i}`).toBe(true);
+          expect(at.under, `${state}, Tab ${i}`).toEqual([false, false]);
+          expect(at.bottom, `${state}, Tab ${i}`).toBeLessThanOrEqual(at.tabs);
+        }
+      }
+    });
 
 for (const size of SIZES)
   test(`DECK-173 (d) (${size.label}): with reduced motion Next doesn't animate in; in forced colours it has a 1 px edge in both states`, async ({ page }) => {
