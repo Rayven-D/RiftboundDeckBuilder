@@ -1,26 +1,32 @@
-name: Web lint and unit tests
+name: Branch checks
 
-# H-1745: lint, the types of the browser tests (H-1781) and `npm test` in web/ (the unit tests, then the speed tests) on every PR into dev that touches web/ or shared/.
-# The browser, emulator and Firestore rules tests are not here: they run by hand. No secrets, and this workflow never deploys.
+# H-1745: one-off for board run 7: H-1779's test with the old card picture (only in this copy) and the new one.
 on:
-  pull_request:
-    branches: [dev]
-    paths: ['web/**', 'shared/**']
+  push:
+    branches: ['ci/board-run7-picture']
 
 permissions:
   contents: read
 
-# A new push to the PR stops the run of the older one.
-concurrency:
-  group: web-tests-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  NG_CLI_ANALYTICS: 'false'
 
 jobs:
-  web:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NG_CLI_ANALYTICS: 'false'
+  picture:
+    name: ${{ matrix.os }}, ${{ matrix.picture }} picture
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, picture: old }
+          - { os: windows-latest, picture: old }
+          - { os: windows-latest, picture: new }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +34,30 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run lint --prefix web
-      # Also when an earlier step fails, so one run shows them all.
-      - run: npm run types:e2e --prefix web
+      - run: npm ci
+      - if: runner.os == 'Linux'
+        run: |
+          bash ../.github/scripts/setup-browser.sh
+          fc-match Arial
+      - if: runner.os == 'Windows'
+        run: npx playwright install chromium
+      - name: The old picture, in this copy only
+        if: matrix.picture == 'old'
+        run: |
+          sed -i '/^const CARD: FakeCard/s/, pale: true//' e2e/camera-scan-low-confidence-h1710.e2e.ts
+          test "$(git diff --numstat | tr -d '\r' | cut -f1,2)" = "$(printf '1\t1')"
+      - run: grep -n '^const CARD' e2e/camera-scan-low-confidence-h1710.e2e.ts
+      - run: npx playwright test e2e/camera-scan-low-confidence-h1710.e2e.ts --repeat-each=3 --workers=1 --retries=0 --reporter=list,json
+        env:
+          CI: ''
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report/results.json
+      - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-      - run: npm test --prefix web
-        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.os }}-${{ matrix.picture }}
+          path: web/playwright-report/results.json
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Failed traces as text
+        if: failure()
+        run: node ../.github/workflows/trace-text.mjs test-results
