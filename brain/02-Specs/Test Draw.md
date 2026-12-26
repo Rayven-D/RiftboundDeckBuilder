@@ -4,7 +4,7 @@ id: SPEC-023
 version: 0.1.3
 status: draft
 depends_on: [SPEC-001, SPEC-005, SPEC-006]
-pins: "SPEC-001 0.12.2, SPEC-005 0.58, SPEC-006 0.46"
+pins: "SPEC-001 0.12.2, SPEC-005 0.59, SPEC-006 0.46"
 research: ["[[Rules Overview]]", "[[Deck Construction Rules]]"]
 decisions: []
 ui: ["[[Dialog Conventions]]", "[[Design Direction]]"]
