@@ -280,8 +280,8 @@ async function oldTabMoves(page: Page, uid: string, pushed: boolean): Promise<vo
   f.placements[B] = { gust: { [GUST]: 4 } };
   f.updatedAt = new Date(at).toISOString();
   const keys = [`${A}|gust`, `${B}|gust`];
-  l.placements![keys[0]] = { t: at, h: hashPlacement({ [GUST]: 1 }) };
-  l.placements![keys[1]] = { t: at, h: hashPlacement({ [GUST]: 4 }) };
+  l.placements![keys[0]] = { t: at, deleted: false, h: hashPlacement({ [GUST]: 1 }) };
+  l.placements![keys[1]] = { t: at, deleted: false, h: hashPlacement({ [GUST]: 4 }) };
   l.recordUpdatedAt.folders = f.updatedAt;
   l.pending.placements = pushed ? [] : keys;
   if (pushed) await oldFolderPush(uid, at, 1, 4);

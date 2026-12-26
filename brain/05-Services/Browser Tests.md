@@ -1,6 +1,6 @@
 ---
 tags: [services, testing, playwright]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 # Browser Tests
 
@@ -21,10 +21,25 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
 - Playwright starts its own `ng serve --port 4310` (dev build) and stops it at the end (`reuseExistingServer: false`;
   sessions use 4200). If 4310 is busy (another worktree's run) Playwright refuses to start: wait, or run on
   another port with `E2E_PORT=4311 npm run e2e` (PowerShell: `$env:E2E_PORT=4311; npm run e2e`).
+- **Sharing one server (H-1742):** with `E2E_BASE_URL=http://localhost:4310` the tests use a server that already runs. Two runs may
+  then go side by side in one checkout, but only with files of **group A**, never the same file in both, each run with its own
+  `--output`, on a PC with about 6 GB free. Every other file runs alone.
+  - **Group A**, the 13 files without a clock, frame measuring or a fixed wait: card-tag-search, collection-places,
+    decks-copy-h1422, decks-copy-h1450, footer-riot-h1187, guest-test-data, home-hero-spacing, import-export-shapes-h1163,
+    import-format-line-h1149, import-marks-h1168, list-scroll-back, user-tags-filter, wishlist-no-match-h1080.
+  - Decided by the Session Orchestrator on 2026-12-25 (not by RJ), after the trial in GitHub run 51875553293 (64e04a99): 408 of 408
+    passed, 15 % faster together. On GitHub nothing changes. Numbers and the other groups:
+    [[Proposal Splitting Browser Test Runs 2026-12-24]].
 - First build takes about 20 to 40 s; the five tests about 40 s. One worker, Chromium only, no retries.
 - Output: `web/test-results/` (trace of a failed test, open with `npx playwright show-trace <zip>`); git-ignored, as is `web/playwright-report/`.
-- Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`), `ng lint`
-  (only `src/**`) and `npm run build` (`tsconfig.app.json`, `src/**`) never pick them up.
+- Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`) and
+  `npm run build` (`tsconfig.app.json`, `src/**`) never pick them up.
+- **Lint and types (H-1781):** `npm run lint` covers `e2e/**/*.ts` too, and `npm run types:e2e` checks their types with
+  `e2e/tsconfig.json` (the project's path settings, which Playwright reads from there as well). Both run on every PR into `dev`
+  that touches `web/` or `shared/`. An object shape is an `interface`, not a `type`.
+- **Fake cards (`fake-camera.ts`):** the default card prints dark on light. For the card of H-1779, Windows reads that
+  in the Otsu filter only and GitHub's Linux machines in both; other codes can differ. A test that depends on which filter reads the card uses `light` (white on dark, as most
+  real cards: both filters) or `pale` (white on light grey: the adaptive filter only).
 
 ## Test data and the sign-in gate (why it works this way)
 - **No real Firebase, no sign-in.** The dev build points at the Auth / Firestore emulators (127.0.0.1:9099 / 8080),
