@@ -12,7 +12,7 @@ import {
   TextOnlySnackBar,
 } from '@angular/material/snack-bar';
 import { tokenTransition } from '../motion';
-import { sinceDialogClosing } from '../second-press';
+import { OnePress, sinceDialogClosing } from '../second-press';
 import { NOTICE_POSITION } from '../sync/notice';
 import { SwipeAxis, swipeAxis, swipeRelease } from './swipe';
 
@@ -49,7 +49,7 @@ export interface NoticeData {
  */
 @Component({
   selector: 'app-notice',
-  imports: [MatButton, MatSnackBarLabel, MatSnackBarActions, MatSnackBarAction],
+  imports: [MatButton, MatSnackBarLabel, MatSnackBarActions, MatSnackBarAction, OnePress],
   host: {
     // `mat-mdc-simple-snack-bar`: Material's own layout rules for its text-only notice (label, actions) still apply.
     class: 'app-notice mat-mdc-simple-snack-bar',
@@ -63,9 +63,9 @@ export interface NoticeData {
     <div matSnackBarLabel>{{ data.message }}</div>
     <div matSnackBarActions>
       @if (data.extra; as x) {
-        <button matButton matSnackBarAction type="button" class="notice-button notice-extra" (click)="pressExtra()">{{ x.label }}</button>
+        <button matButton matSnackBarAction type="button" class="notice-button notice-extra" appOnePress (click)="pressExtra()">{{ x.label }}</button>
       }
-      <button matButton matSnackBarAction type="button" class="notice-button" (click)="press()">{{ label }}</button>
+      <button matButton matSnackBarAction type="button" class="notice-button" appOnePress (click)="press()">{{ label }}</button>
     </div>
   `,
   styles: `

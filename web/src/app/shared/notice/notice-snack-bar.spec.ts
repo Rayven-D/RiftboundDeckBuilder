@@ -105,6 +105,44 @@ describe('H-680 notice buttons and swipe', () => {
     await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1));
   });
 
+  describe('SYNC-162: what lies under a notice, pressed in the same place right after its button', () => {
+    let below: HTMLButtonElement;
+    let pressed = 0;
+    const press = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: 340, clientY: 30 }));
+    const forget = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    beforeEach(() => {
+      forget();
+      pressed = 0;
+      below = document.createElement('button');
+      below.addEventListener('click', () => pressed++);
+      document.body.appendChild(below);
+    });
+    afterEach(() => {
+      forget();
+      below.remove();
+    });
+
+    it('Undo takes the first press; the second one does nothing there', async () => {
+      const ref = await opened(snackBar.open('Removed Alpha', 'Undo'));
+      let undone = 0;
+      ref.onAction().subscribe(() => undone++);
+      press(notice()!.querySelector('button')!);
+      press(below);
+      await vi.waitFor(() => expect(undone).toBe(1));
+      expect(pressed).toBe(0);
+    });
+
+    it('a press the notice itself swallows (H-2124) counts as none: the next one arrives', async () => {
+      const ref = await opened(snackBar.open('Added Alpha', 'Undo'));
+      markCommitNotice(ref);
+      let undone = 0;
+      ref.onAction().subscribe(() => undone++);
+      press(notice()!.querySelector('button')!);
+      press(below);
+      expect([undone, pressed]).toEqual([0, 1]);
+    });
+  });
+
   it('H-680 OK gives focus back to where it was (a dialog keeps its focus)', async () => {
     const input = document.createElement('input');
     document.body.appendChild(input);
