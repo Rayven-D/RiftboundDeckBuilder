@@ -26,7 +26,7 @@ function onPress(e: MouseEvent): void {
     last = { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY };
     // H-2151: an item closes its menu, and the page lies under it. The card filters stay open for one press after another.
     const item = e.target instanceof Element ? e.target.closest('.mat-mdc-menu-item') : null;
-    if (item && !item.closest('.search-menu')) armed = last;
+    if (item) armed = last;
   }
 }
 
