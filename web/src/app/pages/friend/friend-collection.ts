@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -35,7 +35,6 @@ import {
   buildCollectionView,
   cardDetail,
   distinctCards,
-  gridMove,
   isPriceSort,
   showingLine,
 } from '../../shared/collection/collection-view';
@@ -57,6 +56,7 @@ import {
   type PlaceNames,
   type PlaceSel,
 } from '../../shared/collection/places-view';
+import { TileRows, TileRowsTile } from '../../shared/collection/tile-rows';
 import { NO_PRICE_RANGE, type PriceRange } from '../../shared/collection/price-filter';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIEND_COLLECTION_QUERY } from '../../shared/friends/friend-queries';
@@ -68,6 +68,7 @@ import {
   type FriendView,
 } from '../../shared/friends/friend-view';
 import { Icon } from '../../shared/icon';
+import { type ListItems, restoreListScroll, saveListScrollOnLeave, takeListScroll } from '../../shared/list-scroll';
 import type { CopyPrice } from '../../shared/prices/prices';
 import { AddressState } from '../../shared/search/address-state';
 import { type CardFilters, buildGroups, filterRecord, hasFilters, hasNoMatchFilters, parseFilterParams } from '../../shared/search/card-search';
@@ -78,6 +79,9 @@ import { showFriendCount } from './friend-header';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 const EMPTY_CODES: StoredPrintingCodes = { schemaVersion: 1, updatedAt: '', codes: {} };
+
+/** FRND-093 (e): the tiles, for the scroll position a browser Back restores. */
+const TILES: ListItems = { selector: '[data-entry]', key: (el) => el.getAttribute('data-entry') };
 
 function localToday(): string {
   const d = new Date();
@@ -93,10 +97,11 @@ function localToday(): string {
  * for this card (SPEC-019).
  * FRND-058 (b), (c), (f) (H-1880): the search bar, filters, sorts, place switcher and no-match block of your own
  * Collection, without tags. The query is in the address only: your own saved search is never read or written here.
+ * FRND-093 (H-2060): the tiles are drawn by `app-tile-rows`, as on your own Collection: only the rows near the view.
  */
 @Component({
   selector: 'app-friend-collection',
-  imports: [CardSearchBar, CollectionTile, EmptyState, Icon, PlaceRail],
+  imports: [CardSearchBar, CollectionTile, EmptyState, Icon, PlaceRail, TileRows, TileRowsTile],
   template: `
     @if (!catalog()) {
       <p class="muted" role="status">Loading…</p>
@@ -152,21 +157,22 @@ function localToday(): string {
               }
             </app-empty-state>
           } @else {
-            <div class="grid" role="list" [attr.aria-label]="placeLabel()" aria-describedby="count-line" (keydown)="onGridKey($event)" (focusin)="onGridFocus($event)">
-              @for (t of tiles(); track t.entryId; let i = $index) {
+            <!-- FRND-093 (b): the gap is 16 px at every width above the phone's, so never the tablet size. -->
+            <app-tile-rows [tiles]="tiles()" [label]="placeLabel()" describedBy="count-line" [size]="phone() ? 'phone' : 'desktop'">
+              <ng-template appTileRowsTile let-t let-i="index" let-focusable="focusable" let-eager="eager">
                 <app-collection-tile
                   [tile]="t"
                   [card]="cardOf(t.cardKey)"
                   [band]="bandOf(t.entryId)"
-                  [eager]="i < 6"
+                  [eager]="eager"
                   [setSize]="tiles().length"
                   [posInSet]="i + 1"
-                  [focusable]="i === activeIndex()"
+                  [focusable]="focusable"
                   [price]="chipPrice(t.entryId)"
                   (open)="openCard(t.entryId)"
                 />
-              }
-            </div>
+              </ng-template>
+            </app-tile-rows>
           }
         </div>
       </div>
@@ -183,7 +189,7 @@ export class FriendCollection {
   readonly name = input.required<string>();
 
   private readonly dialog = inject(MatDialog);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly appStores = inject(AppStores);
   protected readonly text = FRIEND_TEXT;
@@ -205,17 +211,28 @@ export class FriendCollection {
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   protected readonly stuck = stuckUnderHeader(this.sentinel);
   private readonly placeSwitcher = viewChild<ElementRef<HTMLElement>>('placeSwitcher');
-  /** The grid's one Tab stop (PRICE-131 (c)). */
-  protected readonly activeIndex = signal(0);
+  private readonly tileRows = viewChild(TileRows);
   /** The viewer's own collection, for "You own N of this card" (never sent anywhere, FRND-056). */
   private readonly mine = signal<StoredCollection | null>(null);
 
   constructor() {
     showFriendCount(() => (this.total() > 0 ? { section: 'collection', id: 'count-line', text: this.countLine() } : null));
     this.prices.want(); // PRICE-112: the price filter, the price sorts and the card details
+    // Another place is another list: its Tab stop is its first tile.
     effect(() => {
-      const n = this.tiles().length;
-      if (untracked(this.activeIndex) >= n) this.activeIndex.set(0);
+      this.rawPlace();
+      untracked(() => this.firstTabStop());
+    });
+    // FRND-093 (e) / COLL-093 (e): one position per friend. The page is reused from friend to friend, so the path is
+    // read when it is left, and a saved position is taken once for each friend.
+    const path = () => `/friends/${this.uid()}/collection`;
+    saveListScrollOnLeave(this.router, path, () => this.tiles().length > 0, TILES);
+    effect(() => {
+      const list = path();
+      untracked(() => {
+        const pos = takeListScroll(this.router, list);
+        if (pos) afterNextRender(() => void restoreListScroll(pos, TILES), { injector: this.injector });
+      });
     });
     void this.appStores.stores.collection.load().then(
       (c) => this.mine.set(c),
@@ -334,6 +351,7 @@ export class FriendCollection {
   protected change(patch: Partial<CardQuery<CollectionSort>>): void {
     const run = () => {
       this.address.update(patch);
+      this.firstTabStop();
       showListFromTop(this.sentinel());
     };
     if (this.phone()) void this.address.afterDialog(run);
@@ -374,30 +392,9 @@ export class FriendCollection {
     });
   }
 
-  /** The grid is one Tab stop with arrow keys between tiles, as your own Collection's; a price chip counts as its tile. */
-  protected onGridKey(e: KeyboardEvent): void {
-    const index = this.tileIndex(e.target);
-    if (index < 0) return;
-    const items = Array.from(this.host.querySelectorAll<HTMLElement>('app-collection-tile'));
-    const top = items[0]?.offsetTop;
-    const second = items.findIndex((x) => x.offsetTop !== top);
-    const next = gridMove(e.key, e.ctrlKey || e.metaKey, index, items.length, second < 0 ? items.length : second);
-    if (next === null) return;
-    e.preventDefault();
-    this.activeIndex.set(next);
-    const tile = items[next]?.querySelector<HTMLElement>('[data-entry]');
-    tile?.focus();
-    tile?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  protected onGridFocus(e: FocusEvent): void {
-    const i = this.tileIndex(e.target);
-    if (i >= 0) this.activeIndex.set(i);
-  }
-
-  private tileIndex(target: EventTarget | null): number {
-    const id = (target as HTMLElement | null)?.closest('app-collection-tile')?.querySelector<HTMLElement>('[data-entry]')?.dataset['entry'];
-    return id === undefined ? -1 : this.tiles().findIndex((t) => t.entryId === id);
+  /** A new list starts with its first tile as the Tab stop: the old one may be in a row that is not drawn. */
+  private firstTabStop(): void {
+    this.tileRows()?.activeIndex.set(0);
   }
 
   /** FRND-054 / FRND-058: the read-only card dialog (brief §5.2): no Move, Remove, Delete or Hide. */
@@ -462,10 +459,7 @@ export class FriendCollection {
       const ts = this.tiles();
       const shown = r?.entryId ?? ref.componentInstance?.entryId() ?? entryId;
       const target = ts.find((t) => t.entryId === shown) ?? ts.find((t) => t.entryId === entryId) ?? ts[0];
-      if (!target) return;
-      const el = this.host.querySelector<HTMLElement>(`[data-entry="${CSS.escape(target.entryId)}"]`);
-      el?.scrollIntoView?.({ block: 'nearest' });
-      el?.focus();
+      if (target) this.tileRows()?.focusTile(target.entryId);
     });
   }
 }

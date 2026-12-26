@@ -30,4 +30,15 @@ describe('keepingFocus (H-1776)', () => {
     TestBed.tick();
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('PRICE-145 (H-2060): a tile that is drawn anew in another row passes its focus to the new one with the same entry', () => {
+    first.dataset['entry'] = 'p:SFD-R01/221';
+    const anew = first.cloneNode(true) as HTMLButtonElement;
+    keepingFocus(TestBed.inject(Injector), () => {
+      first.remove();
+      list.append(anew);
+    });
+    TestBed.tick();
+    expect(document.activeElement).toBe(anew);
+  });
 });

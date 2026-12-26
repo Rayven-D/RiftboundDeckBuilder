@@ -74,7 +74,7 @@ export class TileRowsTile {
         (focusin)="onGridFocus($event)"
       >
         <div
-          *cdkVirtualFor="let row of rows(); let r = index; templateCacheSize: 0"
+          *cdkVirtualFor="let row of rows(); let r = index; trackBy: byRow; templateCacheSize: 0"
           class="grid-row"
           [style.height.px]="rowHeight()"
           [style.top.px]="r * rowHeight()"
@@ -149,6 +149,8 @@ export class TileRows {
   protected readonly cols = computed(() => this.layout().cols);
   protected readonly rowHeight = computed(() => rowHeightFor(this.width(), this.cols(), this.gap()));
   protected readonly rows = computed(() => chunkRows(this.tiles(), this.cols()));
+  /** A row keeps its element when the list changes, so a tile that stays in it does too, with its focus (PRICE-145). */
+  protected readonly byRow = (r: number): number => r;
   /**
    * Rows in the first screen load their images eagerly: any of them can be the LCP image (NG0913,
    * H-095 fix 9). Rows further down stay lazy (COLL-067).
