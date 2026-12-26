@@ -35,7 +35,7 @@ import type { BrowserStores } from '../storage/browser-stores';
 import { removeTestDecks } from '../test-data/test-data-ops';
 import { isTestDeck, withoutTestFolders } from '../../shared/collection/test-data';
 import { Copies } from '../copies/copies.service';
-import { addedCardKeys, applyMoves, computePlaces, importFillMoves, planImportFill, planRemoval, planUndo, reverseMoves } from '../copies';
+import { addedCardKeys, applyMoves, computePlaces, importFillMoves, planImportFill, planRemoval, planUndo, reversePlaced } from '../copies';
 import type { CopyMove, ImportFillPlan, PlacesInput, RemovalChoice, RemovalPlan } from '../copies';
 import {
   CommitPlaces,
@@ -417,8 +417,8 @@ export class CollectionImport implements ImportCommitter {
     let placesChange: { moves: readonly CopyMove[]; unlock?: readonly string[]; relock?: CommitPlaces['unlocked'] } = {
       moves: [],
     };
-    if (samePlaces && commit.places) {
-      placesChange = { moves: reverseMoves(commit.places.moves), relock: commit.places.unlocked };
+    if (input && samePlaces && commit.places) {
+      placesChange = { moves: reversePlaced(input, commit.places.moves), relock: commit.places.unlocked };
     } else if (undoInput && plan) {
       const w = removalWrite(undoInput, plan, choice);
       placesChange = { moves: [...fillBack, ...w.moves], unlock: w.unlockedDeckIds };

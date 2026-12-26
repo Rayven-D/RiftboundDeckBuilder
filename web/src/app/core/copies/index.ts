@@ -20,7 +20,7 @@ export {
   folderPlace,
   ownedCopies,
   planUndo,
-  reverseMoves,
+  reversePlaced,
   samePlace,
   takeOrder,
 } from './copies';
