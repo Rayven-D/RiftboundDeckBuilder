@@ -1,11 +1,11 @@
 ---
 tags: [loop, validation]
 updated: 2026-12-25
-status: open
+status: done
 ---
 # Validation Board Run 8 2026-12-25
 
-H-1770, H-1850, H-1851, H-1899, H-1465 · `claude/board-run-8-copies-trades-887c38` at 57f4ac97, compared with 693a428d (another run's branch, not under test) · **FAIL: two small gaps, one in a spec line (H-1851), one in a test (H-1465). No fault found in the code's behaviour.**
+H-1770, H-1850, H-1851, H-1899, H-1465 · `claude/board-run-8-copies-trades-887c38`, compared with 693a428d (another run's branch, not under test) · **PASS for all five at 5d81876e, after Retry 1.** The first check, at 57f4ac97, failed on a spec line (H-1851) and a missing test (H-1465); the sections up to Retry 1 describe that check.
 
 ## Verdict
 | Item | Verdict | Why |
@@ -51,3 +51,19 @@ H-1770, H-1850, H-1851, H-1899, H-1465 · `claude/board-run-8-copies-trades-887c
 - **A damaged list:** the server drops the whole list for one bad entry or a missing `was`; the app skips that entry (CARD-092). CARD-088's "the same answer as the app" holds only for a sound list. The price job writes sound lists.
 - **Rail names on your own Collection:** the count now leaves out unresolved cards, but PRICE-071 still counts them, so a name can read "Card Inbox, 0 copies, total $0.00, 4 copies with no price info". Master already did this; Card Inbox, In decks and folders are new. The Delete folder question also still counts them, which is right: those copies do move.
 - **SPEC-018 Open question 26:** "about 60 and 260" is 12 reads a tile for 5 friends and 13 for 20. At 13 it is 65 and 260. The decision stays the same.
+
+## Retry 1
+At 5d81876e, compared with 57f4ac97. **H-1851 PASS, H-1465 PASS, overall PASS** (H-1770, H-1850 and H-1899 keep their PASS). "Not proven" above still holds.
+
+- **H-1851:** CARD-094 (a) now says the tag also counts when a trade is accepted, points to TRADE-094 and says it is live after the H-1930 deploy. A search of every live note outside `07-Loop` finds none that still calls the gap open. CARD-088 and TRADE-094 now say what the server does with a damaged list, as the code does.
+- **H-1465:** one test per page reads the counts shown in the place rail. Both would fail if the page stopped passing `unresolved` (worked out by reading, not tried):
+
+| Test | Expects | Without `unresolved` |
+|---|---|---|
+| `collection-page.spec.ts` (Master, Card Inbox, In decks, Main binder, Showcase) | 4, 0, 1, 2, 1 | 4, 4, 3, 5, 1 |
+| `friend-space.spec.ts` (Master, Card Inbox, In decks, Main binder) | 6, 1, 4, 1 | 6, 2, 6, 4 |
+
+  The friend's test runs at desktop width; the phone's Place select is given the same rows (by reading).
+- **Reused, GitHub run 51879453375** (a test copy of 5d81876e that differs only in `.github/`; logs read): app and test types, functions build, lint, 5040 unit tests in 318 files, 2 speed tests; both new tests passed by name. `NG0912` and `NG0955` as before, no unhandled error.
+- **Still valid from before:** the web build at 57f4ac97 (since then only two test files and notes changed) and functions 162 of 162 at 024638d5 (since then one test name in `functions/`, nothing in `shared/` or `data/`).
+- SPEC-018 Open question 26 now says 65 and 260. The rail name note is board row H-1931.
