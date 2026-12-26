@@ -139,8 +139,8 @@ for (const size of [DESKTOP, PHONE]) {
       await expect(tag(tile(page, next))).toHaveText('×1');
       await expect.poll(async () => Math.abs(await fromTop(page, next))).toBeLessThanOrEqual(2);
       // The ring takes no room.
-      const width = await tile(page, next).evaluate((li) => [li.offsetWidth, li.offsetHeight]);
-      const beside = await tile(page, origins.tiles[origins.tiles.indexOf(next) + 1]).evaluate((li) => [li.offsetWidth]);
+      const width = await tile(page, next).evaluate((li: HTMLElement) => [li.offsetWidth, li.offsetHeight]);
+      const beside = await tile(page, origins.tiles[origins.tiles.indexOf(next) + 1]).evaluate((li: HTMLElement) => [li.offsetWidth]);
       expect(Math.abs(width[0] - beside[0])).toBeLessThanOrEqual(1);
       const top = await fromTop(page, next);
       await page.keyboard.type('999');
