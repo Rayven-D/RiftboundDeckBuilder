@@ -60,7 +60,8 @@ What the second press did (130 and 250 ms apart unless noted):
 ## Recheck from the sweep of 2026-12-25
 - **Fixed (seen now):** 1 (Collection and Wishlist; Decks has the same bar), 3, 4, 5, 7, 9, 10, 12, 14, 18, 19, 20, 25, 26.
 - **Fixed as far as looked at:** 21 (Send, Counter-offer and Accept put focus on the heading; removing a line not checked with a single press), 22 (no friends; the filtered trades list not looked at), 23 (trade not found, no friend chosen, not friends; "can't be countered" not seen).
-- **Unchanged, to judge:** 11 (banner "You're offline.", block "Offline."), 13 ("1 card hidden" and "Legality not shown: 1 card hidden" stand under each other on the deck tile; the deck page says it twice too).
+- **Unchanged on purpose:** 11 (banner "You're offline.", block "Offline."): RJ decided to keep the words and unify only the look (H-1891 (a)).
+- **Still so, no open row:** 13 (row H-2148; H-1886 named it but did not change it; "1 card hidden" and "Legality not shown: 1 card hidden" stand under each other on the deck tile; the deck page says it twice too).
 - **Not looked at yet:** 2, 6, 8, 15, 16, 17, 24, 27.
 
 ## Checked and fine
@@ -114,3 +115,10 @@ What was sent to the orchestrator. Which ones are fixed before 0.0.10 and which 
 | H-2145 | F3 | 3, older trades: Back loses the place |
 | H-2146 | F4 | 4, older trades: focus after the last page |
 | H-2147 | F6 | 6, offline: a tab not opened yet does nothing (App shell) |
+| H-2148 | recheck | 13 of 2026-12-25, "card hidden" said twice |
+
+Row for the board (the bookkeeper files it):
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-2148 | P3 | spec-writer | todo |  | ui-sweep 2026-12-26 | A friend's deck with a hidden card says it twice, on the tile and on the deck page: "1 card hidden" and "Legality not shown: 1 card hidden". FRND-053 (b) keeps both lines (default, proposed; the legality line itself is RJ's, H-915). Default, proposed: drop the separate count line when the legality line shows. Then a builder row | FRND-053 says it; at 390 and 1440 the number of hidden cards stands once on the tile and once on the deck page | 0 | [[07-Loop/UI Sweep/2026-12-26/Friends]] |
