@@ -6,10 +6,12 @@
 import { ScanDecider, snapOnTop, type CodeRead, type Decision, type Lock, type Tick } from './scan-decider';
 import { JobPlanner, type Job } from './scan-jobs';
 import { ScanLoop } from './scan-loop';
+import { addScanned } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import type { Picture } from './scan-watch';
 import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+import { screenRules } from './testing/scan-screen-rules';
 
 const T = SCAN_TUNING;
 const H = T.held;
@@ -425,13 +427,52 @@ describe('SPEC-020 0.4.1 the codes of the pile count only with their own name (S
       expect(r.kind).not.toBe('lock');
       if (r.kind === 'picker') {
         asked = t;
-        expect([r.picker.mode, r.picker.best.code]).toEqual(['confirm', A.code]);
+        expect([r.picker.mode, r.picker.best.code]).toEqual(['partial', A.code]);
+        expect(r.picker.reason).toBe("The name didn't match (name not found)");
       }
     }
     expect(asked).toBeGreaterThanOrEqual(26_000);
     expect(asked).toBeLessThan(27_000);
     expect(d.phase).toBe('picker');
   });
+
+  const D = { code: 'OGN-055/298', name: 'Wielder of Water', pic: cardPicture(3) };
+  const answers: [string, Card | null, [string, number][], string][] = [
+    ['A adds one', A, [[B.code, 1], [A.code, 2]], A.code],
+    ['Skip changes nothing', null, [[B.code, 1], [A.code, 1]], B.code],
+    ['another card, C, adds that one and takes no A', C, [[C.code, 1], [B.code, 1], [A.code, 1]], C.code],
+  ];
+  for (const [what, choice, rows, onStrip] of answers) {
+    it(`AC 152 / SCAN-152, SCAN-053 (H-2100) A, B, A where A's name is never read, answered: ${what}; the card still lying there is not added or asked about again, the next one is added`, () => {
+      const d = locked(A);
+      next(d, B, 10_000);
+      look(d, A.pic, 20_000, 4);
+      let t = 20_400;
+      let request = pickerOf(d.handle(tick(sure(A)), t));
+      while (!request && t < 30_000) request = pickerOf(d.handle(tick(sure(A)), (t += 400)));
+      const [a, b] = [printing(A.code), printing(B.code)];
+      const screen = screenRules(d, addScanned(addScanned([], a), b), [a.printingId, b.printingId]);
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(t);
+      try {
+        screen.pick(request!, choice && printing(choice.code));
+      } finally {
+        clock.mockRestore();
+      }
+      expect(screen.list().map((l) => [l.printingId, l.count])).toEqual(rows.map(([code, n]) => [printing(code).printingId, n]));
+      expect(screen.strip()?.p.code).toBe(onStrip);
+      if (choice) expect(screen.announcement()).toContain(`Now ${choice === A ? 2 : 1}.`);
+
+      expect(d.endPauseIfDue(t + T.pauseMs)).toBe(true);
+      expect(d.takeFired()).toBeNull();
+      const end = t + T.pauseMs + 20_000;
+      for (t += T.pauseMs + 400; t < end; t += 400) {
+        d.picture(A.pic, t - 100);
+        expect(d.handle(tick(sure(A)), t).kind).toBe('idle');
+        if (choice) expect(d.handle(tick(sure(choice)), t + 200).kind).toBe('idle');
+      }
+      next(d, D, t + 1000);
+    });
+  }
 
   it('AC 152 / SCAN-152 no question while a name is read (the new card has its own), or while the reads of that code are unsure', () => {
     const weakName = { ...nameRead(C.name), matches: nameRead(C.name).matches.slice(0, 1).map((m) => ({ ...m, score: 0.75 })) };

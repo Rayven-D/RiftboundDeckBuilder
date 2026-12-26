@@ -1127,12 +1127,13 @@ export class ScanDecider {
   /**
    * SCAN-152: a code of the pile without its name: perhaps a lower card's edge, so it never locks. Read surely 3 times, and no
    * name and no lock for 6 s: the app asks (the same card may be on top again). Not while the last card's own code is read too:
-   * that one lies on top, and its code alone neither takes it back nor makes it new.
+   * that one lies on top, and its code alone neither takes it back nor makes it new. No lock added anything, so only a choice adds
+   * a copy (H-2100).
    */
   private pileCode(read: CodeRead, p: ScanPrinting, now: number): Decision {
     if (this.sawLower(read, p) && !this.nameRead(now) && this.ownCodeAt < this.lookFrom && this.noLockMs(now) >= this.t.namePickerMs) {
       const options = optionList(p, [nearestOf(read.snap.top)], this.printingsOf);
-      return this.picker({ mode: 'confirm', best: p, options, reason: PICKER_REASONS.confirmNone });
+      return this.picker({ mode: 'partial', best: p, options, reason: PICKER_REASONS.confirmNone });
     }
     return { kind: 'idle', status: 'looking' };
   }
