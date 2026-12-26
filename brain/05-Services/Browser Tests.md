@@ -1,6 +1,6 @@
 ---
 tags: [services, testing, playwright]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 # Browser Tests
 
@@ -23,8 +23,14 @@ scrolling and real `storage` events between tabs. Built in H-440 / H-431.
   another port with `E2E_PORT=4311 npm run e2e` (PowerShell: `$env:E2E_PORT=4311; npm run e2e`).
 - First build takes about 20 to 40 s; the five tests about 40 s. One worker, Chromium only, no retries.
 - Output: `web/test-results/` (trace of a failed test, open with `npx playwright show-trace <zip>`); git-ignored, as is `web/playwright-report/`.
-- Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`), `ng lint`
-  (only `src/**`) and `npm run build` (`tsconfig.app.json`, `src/**`) never pick them up.
+- Tests are named by requirement ID. Files are `e2e/*.e2e.ts` so `ng test` (only `src/**/*.spec.ts`) and
+  `npm run build` (`tsconfig.app.json`, `src/**`) never pick them up.
+- **Lint and types (H-1781):** `npm run lint` covers `e2e/**/*.ts` too, and `npm run types:e2e` checks their types with
+  `e2e/tsconfig.json` (the project's path settings, which Playwright reads from there as well). Both run on every PR into `dev`
+  that touches `web/` or `shared/`. An object shape is an `interface`, not a `type`.
+- **Fake cards (`fake-camera.ts`):** the default card prints dark on light. Windows reads that in the Otsu filter only, GitHub's Linux
+  machines in both filters (H-1779). A test that depends on which filter reads the card uses `light` (white on dark, as most
+  real cards: both filters) or `pale` (white on light grey: the adaptive filter only).
 
 ## Test data and the sign-in gate (why it works this way)
 - **No real Firebase, no sign-in.** The dev build points at the Auth / Firestore emulators (127.0.0.1:9099 / 8080),
