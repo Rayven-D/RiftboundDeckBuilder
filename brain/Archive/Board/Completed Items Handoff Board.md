@@ -653,3 +653,9 @@ Moved 2026-12-24 (specs of `loop/board-2026-12-24`):
 | ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
 |---|---|---|---|---|---|---|---|---|---|
 | H-1742 | P3 | builder | done | none | Session Orchestrator 2026-12-24 | **Proposal: run some browser tests side by side.** Sorted by reading only: 13 of 72 files show no timing and could be split; the camera and timing files stay alone. **Trial done (board run 7, 2026-12-25, GitHub run 51875553293, 64e04a99):** 408 of 408 passed; side by side 340 s, one after the other 401 s (15 % faster), but each half about 65 % slower. Decided by the Session Orchestrator: GitHub stays as it is; on a PC with enough memory the 13 files may share a server (`E2E_BASE_URL`). L-020 has its new sentence (in dev d2a5f977). | The trial in the note passes, L-020 is changed for those 13 files only, and two runs can share one server with separate outputs | 1 | [[Proposal Splitting Browser Test Runs 2026-12-24]] |
+
+## Moved 2026-12-25
+
+| ID | Pri | Owner | Status | Depends | From | Request | Accept | Tries | Link |
+|---|---|---|---|---|---|---|---|---|---|
+| H-1980 | P2 | builder | done | none | RJ 2026-12-25 (relayed by the Session Orchestrator) | **What's new entry for 0.0.10, with more detail for the big features.** Rows that open (`features`), the last row "Other small things", the dialog's line "So much has changed.", and on phones a sheet that grows with an opened row. | SPEC-012 0.4.0, its H-1980 acceptance checks; the older entries look as before; the 0.0.10 text matches the app | 0 | [[Changelog]] [[Validation H-1980]] |
