@@ -12,7 +12,8 @@ Older entries: [[Session Log 2026-12-23 to 2026-12-24]], [[Session Log 2026-12-2
 - RJ (relayed): "The one thing I don't like is the prices on the collection list link to the tcg. Only the price in the card details dialog will link to tcgplayer" (H-2195). Privacy sentence, RJ: "A"; What's new, RJ: "Nah keep it the way it is".
 - RJ (relayed): "When bulk moving, if some decks contain the cards you're moving, allow a button to move all but the ones in decks alongside the current options of all or cancel" (H-2196).
 - RJ, on the new button (relayed): "Can it say "skip cards in decks" instead?"
-- Commits: 39ac79df specs, d8c46967 H-2195, e21dde96 H-2196, 75549685 privacy sentence, 97f2cdda dates (all 2026-12-26). SPEC-007 0.65, SPEC-015 0.18, SPEC-018 0.13.2, SPEC-020 0.13.0, SPEC-021 0.5.0, privacy notice 0.16.
+- RJ, on the buttons (relayed): "And cancel will be on the far left side to be  spaciously different"
+- Commits: 39ac79df specs, d8c46967 H-2195, e21dde96 H-2196, 75549685 privacy sentence, 97f2cdda dates, then 80b6543f Escape fix, 4bb26e63 test, 1bb995c1 label and layout (all 2026-12-26). SPEC-007 0.65, SPEC-015 0.18, SPEC-018 0.13.2, SPEC-020 0.13.0, SPEC-021 0.5.0, privacy notice 0.16.
 - GitHub full round, PC list, validator: *pending*. Not on `main`.
 
 ## 2026-12-26: Release 0.0.10 review, fixes and UI sweep (laptop, `loop/release-0.0.10-sweep`)
