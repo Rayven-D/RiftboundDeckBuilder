@@ -99,6 +99,20 @@ export async function blockFirebase(context: BrowserContext): Promise<void> {
   );
 }
 
+/**
+ * SPEC-021 PRICE-052 (H-2195): only the price in a card's details leads to TCGplayer. Notes every new page and every
+ * request to TCGplayer from now on; the list stays empty where a press on a price must not go there.
+ */
+export function watchTcgplayer(context: BrowserContext): string[] {
+  const seen: string[] = [];
+  context.on('page', () => seen.push('a new page'));
+  context.on('request', (r) => {
+    const { hostname } = new URL(r.url());
+    if (/(^|\.)tcgplayer\.com$/.test(hostname)) seen.push(r.url());
+  });
+  return seen;
+}
+
 const isLocal = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
 /** A same-origin static file: no app code runs there, so a page on it reads and writes localStorage like a second tab. */

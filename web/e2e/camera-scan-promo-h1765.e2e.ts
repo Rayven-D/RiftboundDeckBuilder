@@ -68,7 +68,7 @@ test('SPEC-020 AC 209 / SCAN-175, SCAN-176 (b), SPEC-003 IMP-084 (390): a copy m
   await box(page, 'Promo').check();
   await expect(live(page)).toHaveText(new RegExp(`^Promo\\. Wielder of Water, ${W}, now 1 promo`));
   await expect(strip(page).locator('app-card-art .ribbon')).toHaveText('PROMO');
-  await expect(strip(page).locator('app-card-price a')).toHaveText('$1.50'); // SCAN-176 (c): the Foil price
+  await expect(strip(page).locator('app-card-price .chip')).toHaveText('$1.50'); // SCAN-176 (c): the Foil price
   await expect.poll(() => kept(page), { timeout: 15_000 }).toHaveLength(4);
   await expect(screen(page).locator('.tray-row .toggle-text')).toHaveText('4 copies of 1 card');
   await showList(page);

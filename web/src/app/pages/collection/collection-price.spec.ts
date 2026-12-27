@@ -270,59 +270,44 @@ describe('CollectionPage price sorts (H-1733, COLL-141)', () => {
     }
   });
 
-  it('COLL-141 SPEC-007 AC 98: amount chips are links and the tile name has no price; the token’s chip is no link and its name ends “, no price info”', async () => {
+  it('COLL-141 (e) SPEC-007 AC 98 / PRICE-131: every chip is plain text, hidden from screen readers; the tile’s own name ends with the price, “, no price info” for the token', async () => {
     const h = await setup('/collection?sort=price-asc');
-    for (const id of [BASE, FOIL, ALT, RUSH_T]) {
-      expect(chip(h, id)!.tagName).toBe('A');
-      expect(tile(h, id).getAttribute('aria-label')).not.toMatch(/\$|price/);
+    expect(el(h).querySelector('app-collection-tile a')).toBeNull();
+    for (const id of [BASE, FOIL, ALT, RUSH_T, TOKEN_T]) {
+      expect(chip(h, id)!.tagName, id).toBe('SPAN');
+      expect(chip(h, id)!.closest('app-price-chip')!.getAttribute('aria-hidden'), id).toBe('true');
+      expect(chip(h, id)!.querySelector('app-icon'), id).toBeNull();
+      expect(chip(h, id)!.classList.contains('chip--muted'), id).toBe(id === TOKEN_T); // "No Price Info"
     }
-    expect(chip(h, TOKEN_T)!.tagName).not.toBe('A');
-    expect(chip(h, TOKEN_T)!.closest('app-price-chip')!.getAttribute('aria-hidden')).toBe('true');
-    expect(tile(h, TOKEN_T).getAttribute('aria-label')).toMatch(/, no price info$/);
+    const end = (id: string) => tile(h, id).getAttribute('aria-label')!.match(/, (price .+|no price info)$/)?.[1];
+    expect([BASE, FOIL, ALT, RUSH_T, TOKEN_T].map(end)).toEqual(['price $0.40', 'price $1.10', 'price $2.50', 'price $5.57', 'no price info']);
   });
 
-  it('SPEC-021 AC 11 / PRICE-131: the tile chip is a sibling of the button, to the product page, in a new tab, with the dialog chip’s name', async () => {
+  it('PRICE-052 PRICE-053 SPEC-021 AC 11: no TCGplayer link on the page; the card details have the one link, to the product page in a new tab', async () => {
     const h = await setup('/collection?sort=price-asc');
-    const a = chip(h, FOIL) as HTMLAnchorElement;
+    expect(document.querySelector('a[href*="tcgplayer.com"]')).toBeNull();
+    tile(h, FOIL).click();
+    await settle(h);
+    const links = document.querySelectorAll<HTMLAnchorElement>('a[href*="tcgplayer.com"]');
+    expect(links).toHaveLength(1);
+    const a = q<HTMLAnchorElement>('mat-dialog-container app-price-chip a');
+    expect(links[0]).toBe(a);
     expect(a.getAttribute('href')).toBe('https://www.tcgplayer.com/product/900012');
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toContain('noopener');
     expect(a.getAttribute('rel')).toContain('noreferrer');
     expect(a.getAttribute('aria-label')).toBe('Ion Arc, OGN-012, foil: $1.10 on TCGplayer, opens in a new tab');
-    expect(a.closest('button')).toBeNull();
-    for (const link of el(h).querySelectorAll('a[href*="tcgplayer.com"]')) expect(link.closest('app-price-chip')).not.toBeNull();
-    const name = a.getAttribute('aria-label');
-    tile(h, FOIL).click();
-    await settle(h);
-    const inDialog = q('mat-dialog-container app-price-chip a');
-    expect(inDialog.getAttribute('aria-label')).toBe(name);
   });
 
-  it('PRICE-131 SPEC-021 AC 37: pressing the chip opens no card dialog, pressing its tile does', async () => {
+  it('PRICE-131 SPEC-021 AC 37: the price takes no press and no Tab stop: a press on it reaches the tile, and the grid is one Tab stop', async () => {
     const h = await setup('/collection?sort=price-asc');
-    const a = chip(h, BASE)!;
-    a.addEventListener('click', (e) => e.preventDefault()); // jsdom cannot open the new tab
-    a.click();
-    await settle(h);
-    expect(document.querySelector('mat-dialog-container')).toBeNull();
-    tile(h, BASE).click();
-    await settle(h);
-    expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+    for (const id of order(h)) expect(getComputedStyle(chip(h, id)!.closest('app-price-chip')!).pointerEvents, id).toBe('none');
+    const grid = el(h).querySelector<HTMLElement>('.grid-host')!;
+    const stops = Array.from(grid.querySelectorAll<HTMLElement>('a, button, input, [tabindex]')).filter((e) => e.tabIndex >= 0);
+    expect(stops).toEqual([tile(h, BASE)]);
   });
 
-  it('PRICE-131 SPEC-021 AC 37: one extra Tab stop, the current tile’s chip; an arrow key on the chip moves to the next tile', async () => {
-    const h = await setup('/collection?sort=price-asc');
-    const stops = () => order(h).map((id) => chip(h, id)!.getAttribute('tabindex'));
-    expect(stops().slice(0, 4)).toEqual([null, '-1', '-1', '-1']);
-    const a = chip(h, BASE)!;
-    a.focus();
-    a.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await settle(h);
-    expect(document.activeElement).toBe(tile(h, FOIL));
-    expect(stops().slice(0, 2)).toEqual(['-1', null]);
-  });
-
-  it('COLL-141 SPEC-007 AC 98 / SPEC-021 AC 37: in Select mode no chip is a link or focusable, the tile name ends “, price $0.40”', async () => {
+  it('COLL-141 SPEC-007 AC 98 / SPEC-021 AC 37: in Select mode the chip stays plain and the tile name ends “, price $0.40”', async () => {
     const h = await setup('/collection?sort=price-asc');
     el(h).querySelector<HTMLButtonElement>('.select-button')!.click();
     await settle(h);
@@ -331,7 +316,7 @@ describe('CollectionPage price sorts (H-1733, COLL-141)', () => {
     expect(chip(h, BASE)!.textContent).toContain('$0.40');
     expect(tile(h, BASE).getAttribute('aria-label')).toMatch(/, price \$0\.40$/);
     expect(tile(h, TOKEN_T).getAttribute('aria-label')).toMatch(/, no price info$/);
-    expect(el(h).querySelector('.tile-price--plain')).not.toBeNull(); // a press on it is a press on the tile
+    expect(getComputedStyle(chip(h, BASE)!.closest('app-price-chip')!).pointerEvents).toBe('none'); // a press on it is a press on the tile
     tile(h, BASE).click();
     await settle(h);
     expect(document.querySelector('mat-dialog-container')).toBeNull();
@@ -704,16 +689,14 @@ describe('H-1733 faults the browser tests found', () => {
     expect(order(h)).toEqual([RUSH_T, ALT, FOIL]);
   });
 
-  it('PRICE-131: an arrow key moves the Tab stop, tile and price link, at once, before the next render', async () => {
+  it('PRICE-131: an arrow key moves the Tab stop at once, before the next render', async () => {
     const h = await setup('/collection?sort=price-asc');
-    const tabindex = (id: string) => chip(h, id)!.getAttribute('tabindex');
     tile(h, BASE).focus();
     await settle(h);
-    expect([tabindex(BASE), tabindex(FOIL)]).toEqual([null, '-1']);
+    expect([tile(h, BASE).tabIndex, tile(h, FOIL).tabIndex]).toEqual([0, -1]);
     tile(h, BASE).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(tile(h, FOIL)); // nothing awaited: a Tab may follow at once
     expect([tile(h, BASE).tabIndex, tile(h, FOIL).tabIndex]).toEqual([-1, 0]);
-    expect([tabindex(BASE), tabindex(FOIL)]).toEqual(['-1', null]);
   });
 
   it('COLL-142 (a): a tap on the bare track needs no click event; a swipe or a cancelled press changes nothing', async () => {

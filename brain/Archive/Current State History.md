@@ -7,6 +7,33 @@ superseded_by: "[[Current State]]"
 ---
 # Current State History
 
+## Moved 2026-12-26 (H-2195 and H-2196 notes)
+
+### Before the next release (0.0.10): the one list
+RJ, 2026-12-25 (relayed): "After everything that's running now is done and merged, let's get a release planned with what's new notes". No OK for `main` yet. The order is *default, proposed*.
+1. **In `dev` (6c0b7461):** board runs 12 to 14, the Home page and the Next button with endless lists (PRs 305 to 310).
+2. **Release fixes and UI sweep, one PR into `dev`** (local `loop/release-0.0.10-sweep`; these notes go with it). RJ, 2026-12-26 (relayed): "After the board is merged, run a code reviewer on everything in dev and the validator. There's a lot in dev that's new for the release. Let's update the what's new if needed too. Afterwards, let's run a quick ui-sweep against the entire application. After, let's fix what it found using defaults". Fixes: what the review, the validation and the sweep found ([[Sweep 2026-12-26]]; fixed rows are in the board archive), the 2v2 ban wave, the What's new entry, and Select all in the Collection (H-2182). The 61 choices the build made stay *default, proposed* in the specs.
+   - **Passed on b10ba97f:** the retest by hand (every fix; [[07-Loop/UI Sweep/2026-12-26/Retest]]) and the sign-in files on the PC, 93 tests plus timing 10 of 10. **Validation: PASS on b10ba97f** (try 3, [[Validation Release 0.0.10]]); first in 0.0.11: H-2191 (by keyboard, a question can open twice and a second Delete removes a second copy). After the merge: `node brain/Agents/scripts/sync-agents.js --install` (the ui-sweep skill changed).
+3. **Server parts:** live. Server hardening too since 2026-12-26 15:16 UTC (H-2170). Still to check: a saved pick on a friend's tile and its deletion with the account (H-1894); an accepted trade (H-1930); the price run of 2026-12-26, 21:00 UTC went well (no errors; 1,394 linked, 7 name mismatches, 14 no match, 117 stand-ins with 117 codes; `prices/tcgplayer` `enabled` afterwards); still to read once signed in: the `prices/standins` switch and the signed Jarvan IV as `RAD-176*/167` (H-1840).
+4. **Staging** is at dev 0d668820 (2026-12-26 05:21 UTC, until 2027-01-24). One more push once step 2 is in `dev` (RJ: yes, "Answer: a", relayed). RJ tries on a phone:
+   - Scanner: its speed, most of all in the dark; a signed card held in the hand (moving it during the closer look adds the unsigned card); a card with a small "a" in its code lies still and no second question opens (H-1607); the low-confidence picker (SCAN-052 (e)).
+   - Swiping a notice; the Decks list stays still when "Add deck" closes (H-1831); Your Displayed Cards (H-1894).
+   - After the next push (run 13): in Collection, open a folder with a longer name, its name reads in full; with the largest text size, the Add button, the deck tiles, "Search" and the footer links read in full (Chrome on Android has its own text size under Settings, Accessibility).
+   - After the next push (run 14): in Search for a card, add some and close it right after pressing Add, they show up once; open a deck from Decks, change something, go Back, "Keep editing", Back again and leave, you land on Decks (tested in Chromium only, so an iPhone is the most useful check).
+   - After the next push (run 12): scan 10 cards one-handed with a light, natural shake, each is added without holding still on purpose; lay cards quickly on each other while the hand shakes, each counts and none twice; a plain card with its `a` print right on it gives two rows, an alt art alone one; with a strong shake cards are missed, but no wrong card appears. No real phone or card was used in any test.
+   - After the next push (Home): Home shows real cards and the Top 8, on the phone in both themes; the steps bar reads in full. The pictures and tests used no real phone.
+   - After the next push (Next button): in New deck, pick a Legend and go through the steps with Next; tap the guide's search field, Next gets smaller and does not cover it; scroll the Main Deck step, Search for a card and a trade's card search to the end, more cards keep coming; in a friend's large Collection scroll far down, open a card, swipe a few times and close, you are at that card; open their Decks and go Back, you are where you were. Only Chromium was tested, so an iPhone is the most useful check.
+   - Stand-in cards and the full Promo row, not seen yet; a browser may take up to 24 hours to load the new list.
+   - After the next push (release fixes): Select all with a big collection on a real phone; a filter chosen in Filters after a search; search Jarvan IV, the signed one shows `176*`.
+4. **What must be true for the What's new entry** (SPEC-012 LOG-063; `/release prep` dates it without checking this). If one doesn't hold, its sentence changes, and that needs RJ, who approved the text ("yes", relayed).
+   - Your Displayed Cards is live (server part: yes, step 2). If not: the Friends line "Choose yours in Your Displayed Cards." and the line about the privacy notice.
+   - The card icons are on (`RIOT_SYMBOLS_ON`, ADR-0018; on in `dev`). If not: "Keywords and icons in card text".
+   - Prices are on in production (`enabled` in `prices/tcgplayer`: yes on 2026-12-25, look again before the release). If not: "Sort and filter by price".
+   - The entry now also covers what runs 12 to 14, Home and the Next button bring (H-2071); RJ said yes to the three texts for Home, shaky hands and endless lists ("Answer: a", relayed). RJ, 2026-12-26 (relayed): "the fixes for the ui sweep will also go into this release as "appearance improvements and bug fixes"".
+5. **Riot's ban list:** updated with the 2v2 wave (H-2072); the dates of that wave are placeholders.
+6. **Both dates,** set by `/release prep` on RJ's word: the What's new entry's date and the privacy notice's "Last updated". Production can't deploy without them (PR 291).
+7. **`dev` → `main`,** only by RJ, then `/release after`. The clean start comes after the release.
+
 ## Moved 2026-12-26 (release 0.0.10 notes)
 
 ### Before the next release (0.0.10): the one list

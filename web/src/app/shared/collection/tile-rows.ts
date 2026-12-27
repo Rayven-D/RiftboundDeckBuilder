@@ -182,7 +182,7 @@ export class TileRows {
     }
   }
 
-  /** The tile's button of the list item `el` is in: also from its price chip, a sibling of the button (PRICE-131). */
+  /** The tile's button of the list item `el` is in. */
   private tileButton(el: EventTarget | null): HTMLElement | null {
     return (el as HTMLElement).closest('app-collection-tile')?.querySelector<HTMLElement>('[data-entry]') ?? null;
   }
@@ -232,7 +232,7 @@ export class TileRows {
     const visibleBottom = scrollY + innerHeight - bottomPad;
     if (top < visibleTop) scrollTo({ top: top - header - toolbar });
     else if (top + h > visibleBottom) scrollTo({ top: top + h - innerHeight + bottomPad });
-    // The Tab stop moves in the same step as the focus: a Tab pressed before the next render would skip the tile's price link.
+    // The Tab stop moves in the same step as the focus: a Tab pressed before the next render would start from the old one.
     this.changes.detectChanges();
     let tries = 0;
     const attempt = () => {

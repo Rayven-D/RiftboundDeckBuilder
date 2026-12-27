@@ -143,10 +143,10 @@
             (bumped)="bump.set(false)"
             (animationend)="onStripAnimationEnd($event)"
           >
-            <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
-            <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price, its name ends ", foil"; promo changes no
-                 price (SCAN-176 (c)). -->
-            <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" />
+            <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's price on its own line, plain text (H-2195). -->
+            <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price; promo changes no price
+                 (SCAN-176 (c)). -->
+            <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" [link]="false" />
             <span class="not-right-box">
               <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
               <!-- SCAN-181 (a) (H-1777; RJ: "Yes show label"): the button's name says it too. -->
@@ -256,8 +256,9 @@
                   }
                 </span>
               </button>
-              <!-- SCAN-108 (b), (f) (H-1610): the row's printing's link chip, drawn as the third line of its text; next in the Tab order. -->
-              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label + words.markSuffix(row.mark)" [printingId]="row.printingId" [mark]="row.mark" />
+              <!-- SCAN-108 (b), (f) (H-1610): the row's printing's price, plain text (H-2195), drawn as the third line of its
+                   text; a press on it presses Change printing, which lies under it. -->
+              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label + words.markSuffix(row.mark)" [printingId]="row.printingId" [mark]="row.mark" [link]="false" />
               <button
                 type="button"
                 class="step fewer"

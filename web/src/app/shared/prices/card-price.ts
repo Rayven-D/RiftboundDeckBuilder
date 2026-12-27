@@ -5,17 +5,18 @@ import { PriceChip } from './price-chip';
 import { TCGPLAYER_NOTICE, attributionLine, chipText, copyPrice, linkChipName } from './prices';
 
 /**
- * SPEC-021 PRICE-060 / PRICE-061 (H-1513, Brief H-1511 §2): a single card's price link chip for a host's printing
- * heading block. Asks for the price document on first show (PRICE-112); renders nothing while prices are not shown
- * (PRICE-081, PRICE-100, PRICE-101) and the skeleton while the first read runs. `mark` is a Collection mark tile's kind
- * (PRICE-031); decks, the Wishlist, the scan and a friend's pages pass none (PRICE-033).
+ * SPEC-021 PRICE-060 / PRICE-061 (H-1513, Brief H-1511 §2): a single card's price chip: a link to TCGplayer in every card
+ * details view (the host's printing heading block), plain text in the scan strip and list (`link` false). Asks for the
+ * price document on first show (PRICE-112); renders nothing while prices are not shown (PRICE-081, PRICE-100, PRICE-101)
+ * and the skeleton while the first read runs. `mark` is the kind of a Collection mark tile or a marked scan row
+ * (PRICE-031, SCAN-164); decks, the Wishlist and a friend's pages pass none (PRICE-033).
  */
 @Component({
   selector: 'app-card-price',
   imports: [PriceChip],
   template: `
     @if (prices.shown()) {
-      <app-price-chip kind="link" [text]="text()" [productId]="price().productId" [label]="name()" />
+      <app-price-chip [kind]="link() ? 'link' : 'plain'" [text]="text()" [productId]="price().productId" [label]="name()" [muted]="price().cents === null" />
     } @else if (prices.pending()) {
       <app-price-chip text="" [loading]="true" />
     }
@@ -41,6 +42,8 @@ export class CardPrice {
   /** The printing priced (`u` copies: the default printing, PRICE-032). */
   readonly printingId = input.required<string | null>();
   readonly mark = input<PlaceMark | null>(null);
+  /** False: only the text, no link and no name of its own (the scan screen, SCAN-108). */
+  readonly link = input(true);
 
   constructor() {
     this.prices.want();

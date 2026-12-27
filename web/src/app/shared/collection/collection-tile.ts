@@ -14,14 +14,13 @@ import { LockBand } from './lock-band';
 import { Icon } from '../icon';
 import { type DeckBand, deckBandText } from './places-view';
 import { PriceChip } from '../prices/price-chip';
-import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices/prices';
+import { type CopyPrice, chipText } from '../prices/prices';
 
 /**
  * One Collection tile = one entry (brief §4; Collection Components §5): image only, always full
  * color, `×N` badge for this printing (bottom right, stacked above the band: COLL-125), card-level lock band. The host is the list item; the
  * button inside carries the accessible name and opens the card dialog. With a `price` (a price sort, PRICE-131) the
- * price chip lies over the bottom left of the art as the button's **sibling**: a link to TCGplayer is never inside a
- * button.
+ * price lies over the bottom left of the art as plain text; a press on it is a press on the tile, whose name says it.
  */
 @Component({
   selector: 'app-collection-tile',
@@ -105,19 +104,8 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
       </div>
     </button>
     @if (price(); as p) {
-      <!-- PRICE-131 (a), (e): a link (no product: plain, muted); in Select mode plain, and a press selects the tile. -->
-      <app-price-chip
-        class="tile-price"
-        [class.tile-price--plain]="!linked()"
-        [class.tile-price--none]="p.cents === null"
-        [attr.aria-hidden]="linked() ? null : 'true'"
-        [kind]="selecting() && p.productId !== null ? 'plain' : 'link'"
-        [icon]="false"
-        [text]="priceText()"
-        [productId]="p.productId"
-        [label]="priceName()"
-        [tabStop]="focusable()"
-      />
+      <!-- PRICE-131 (H-2195; RJ: "Keep the prices shown, just don't have it linked"): the link is in the card details only. -->
+      <app-price-chip class="tile-price" aria-hidden="true" [icon]="false" [text]="chipText(p)" [muted]="p.cents === null" />
     }
     </div>
   `,
@@ -134,43 +122,24 @@ import { type CopyPrice, NO_PRICE_INFO, chipText, linkChipName } from '../prices
     .box:has(> .tile:active) {
       transform: translateY(1px) scale(0.98);
     }
-    /* Pressing the chip moves nothing: the tile stays raised. */
-    @media (hover: hover) and (pointer: fine) {
-      .box:has(> .tile-price:active):hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lift);
-      }
-    }
-    /* Brief H-1733 §4: 20 px, at the bottom left of the art, 4 px in, on the count badge's fill. */
+    /* Brief H-1733 §4: 20 px, at the bottom left of the art, 4 px in, on the count badge's fill. It takes no presses: a
+       press on it is a press on the tile. */
     .tile-price {
       --price-chip-height: 20px;
       --price-chip-size: var(--font-size-xs);
       --price-chip-pad: 6px;
       --price-chip-bg: var(--color-surface-raised);
-      --price-chip-hover-bg: color-mix(in srgb, var(--color-text) 8%, var(--color-surface-raised));
-      --price-chip-active-bg: color-mix(in srgb, var(--color-text) 16%, var(--color-surface-raised));
-      --price-chip-trail-size: 12px;
-      /* 44 px up from the art's bottom edge, from its left edge to 4 px past the chip. */
-      --price-chip-hit: -21px -5px -5px;
       position: absolute;
       bottom: 4px;
       left: 4px;
       z-index: 3;
       max-width: calc(100% - 2 * var(--space-1));
-    }
-    /* A plain chip takes no presses: a press on it is a press on the tile. */
-    .tile-price--plain {
       pointer-events: none;
     }
     @media (max-width: 40rem) {
       .tile-price {
         --price-chip-size: 0.6875rem;
         --price-chip-pad: 5px;
-        --price-chip-trail-size: 10px;
-      }
-      /* "No Price Info" fits the narrowest tile without its icon. */
-      .tile-price--none {
-        --price-chip-icon: none;
       }
     }
     .tile {
@@ -279,22 +248,11 @@ export class CollectionTile {
   readonly price = input<CopyPrice | null>(null);
 
   protected readonly hiddenMark = computed(() => this.hiddenFromFriends() && (!this.selecting() || this.disabled()));
-  /** The chip is a link: the tile has a TCGplayer product and Select mode is off. */
-  protected readonly linked = computed(() => !this.selecting() && this.price()?.productId != null);
-  protected readonly priceText = computed(() => {
-    const p = this.price();
-    return p ? chipText(p) : NO_PRICE_INFO;
-  });
-  /** PRICE-053: the same name as this tile's dialog chip. */
-  protected readonly priceName = computed(() => {
-    const p = this.price();
-    const t = this.tile();
-    return p ? linkChipName(t.name, t.printingLabel + markNameSuffix(t.mark), p) : null;
-  });
-  /** COLL-141 (e): where the chip is not a link, the tile's own name says the price (the chip is hidden). */
+  protected readonly chipText = chipText;
+  /** COLL-141 (e): the tile's own name says the price (the chip is hidden from screen readers). */
   private readonly priceSuffix = computed(() => {
     const p = this.price();
-    if (!p || this.linked()) return '';
+    if (!p) return '';
     return p.cents === null ? ', no price info' : `, price ${chipText(p)}`;
   });
 

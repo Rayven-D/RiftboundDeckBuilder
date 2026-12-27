@@ -153,14 +153,14 @@ for (const [label, size] of [['390', { width: 390, height: 844 }], ['1440', { wi
     await expect(box(page)).toBeChecked();
     await expect(live(page)).toHaveText(new RegExp(`^Foil\\. Wielder of Water, ${W.replace('/', '\\/')}, now 1 foil\\.`));
     await expect(strip(page).locator('app-card-art .ribbon')).toHaveText('FOIL');
-    await expect(strip(page).locator('app-card-price a')).toHaveText('$1.50'); // SCAN-164: the Foil price
+    await expect(strip(page).locator('app-card-price .chip')).toHaveText('$1.50'); // SCAN-164: the Foil price
     await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual([{ p: W, n: 1, f: 1 }]);
     await showList(page, desktop);
     if (!desktop) await expect(tab(page)).toHaveCount(0); // AC 174: the open list covers the strip: no tab
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first().locator('app-card-art .ribbon')).toHaveText('FOIL');
     await expect(rows(page).first().getByRole('button', { name: 'Remove Wielder of Water, foil' })).toBeVisible();
-    await expect(rows(page).first().locator('app-card-price a')).toHaveText('$1.50');
+    await expect(rows(page).first().locator('app-card-price .chip')).toHaveText('$1.50');
     await page.screenshot({ path: test.info().outputPath(`list-foil-row-${label}.png`) });
     if (!desktop) await screen(page).locator('.tray-row .toggle').click();
     await expect(tab(page)).toBeVisible();
@@ -311,7 +311,7 @@ for (const size of [
 
 const KAISA_P = 'OGN-247/298';
 /** The chip of the strip and of the list row of `code` (foil or not). */
-const stripChip = (page: Page) => strip(page).locator('app-card-price a');
+const stripChip = (page: Page) => strip(page).locator('app-card-price .chip');
 const rowOf = (page: Page, code: string, foil: boolean) =>
   rows(page).filter({ hasText: code }).filter(foil ? { has: page.locator('app-card-art .ribbon', { hasText: 'FOIL' }) } : { hasNot: page.locator('app-card-art .ribbon', { hasText: 'FOIL' }) });
 
@@ -322,23 +322,23 @@ test('SCAN-164 / SPEC-021 0.2.8 PRICE-033, PRICE-061 (1440): a scan\'s unmarked 
   await lock(page, WIELDER, W);
   // PRICE-061: the unmarked row is price(p), the Normal price.
   await expect(stripChip(page)).toHaveText('$0.25');
-  await expect(rowOf(page, W, false).locator('app-card-price a')).toHaveText('$0.25');
-  // SCAN-164: checked, the strip's and the row's chips are the Foil price; the chip's name says ", foil".
+  await expect(rowOf(page, W, false).locator('app-card-price .chip')).toHaveText('$0.25');
+  // SCAN-164: checked, the strip's and the row's chips are the Foil price, plain text (SCAN-108).
   await box(page).check();
   await expect(stripChip(page)).toHaveText('$1.50');
-  await expect(stripChip(page)).toHaveAccessibleName(`Wielder of Water, ${W}, foil: $1.50 on TCGplayer, opens in a new tab`);
-  await expect(rowOf(page, W, true).locator('app-card-price a')).toHaveText('$1.50');
+  await expect(screen(page).locator('a')).toHaveCount(0);
+  await expect(rowOf(page, W, true).locator('app-card-price .chip')).toHaveText('$1.50');
   // SCAN-164: it updates when the tab is unchecked again.
   await box(page).uncheck();
   await expect(stripChip(page)).toHaveText('$0.25');
-  await expect(rowOf(page, W, false).locator('app-card-price a')).toHaveText('$0.25');
+  await expect(rowOf(page, W, false).locator('app-card-price .chip')).toHaveText('$0.25');
   await expect(rowOf(page, W, true)).toHaveCount(0);
   // PRICE-031 fallback: a foil row of a product with no Foil price shows its Normal price.
   await lock(page, KAISA, KAISA_P);
   await expect(stripChip(page)).toHaveText('$0.30');
   await box(page).check();
   await expect(stripChip(page)).toHaveText('$0.30');
-  await expect(rowOf(page, KAISA_P, true).locator('app-card-price a')).toHaveText('$0.30');
+  await expect(rowOf(page, KAISA_P, true).locator('app-card-price .chip')).toHaveText('$0.30');
 });
 
 test('SCAN-166 / SPEC-020 (1440): no promo box, no per-row foil toggle in the list, and no foil control in the "Not right?" sheet, Change printing or the picker', async ({ page }) => {
@@ -471,7 +471,7 @@ for (const [label, opts] of [
     test.setTimeout(150_000);
     await openScan(page, { width: 390, height: 844 }, 'dark', opts);
     await lock(page, JINX, 'OGN-030a/298');
-    await expect(strip(page).locator('app-card-price a')).toHaveCount(0); // prices are not shown
+    await expect(strip(page).locator('app-card-price .chip')).toHaveCount(0); // prices are not shown
     await page.waitForTimeout(400);
     await expect(tab(page)).toHaveCount(0);
     await lock(page, WIELDER, W);

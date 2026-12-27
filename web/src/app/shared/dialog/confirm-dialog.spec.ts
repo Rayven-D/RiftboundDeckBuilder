@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDialog } from '../app-dialog';
 import { resetDialogHistory } from '../dialog-history';
-import { confirmDialog, openConfirmDialog, type ConfirmDialogData } from './confirm-dialog';
+import { chooseDialog, confirmDialog, openConfirmDialog, type ChoiceDialogData, type ConfirmDialogData } from './confirm-dialog';
 
 /** RJ 2026-12-01: the app's one yes / no question (shared/dialog/confirm-dialog.ts). */
 @Component({ template: '' })
@@ -120,5 +120,68 @@ describe('ConfirmDialog (RJ 2026-12-01)', () => {
     TestBed.tick();
     button('cancel').click();
     expect(await no).toBe(false);
+  });
+
+  describe('a second action (COLL-118 (h), H-2196)', () => {
+    const MOVE: ChoiceDialogData = { title: 'Move them?', other: 'Skip cards in decks', confirm: 'Move all' };
+    const actions = () => [...container().querySelectorAll<HTMLButtonElement>('.mat-mdc-dialog-actions button')];
+    const ask = (data: ChoiceDialogData) => {
+      const answer = chooseDialog(dialog, data);
+      TestBed.tick();
+      return answer;
+    };
+
+    it('stands between the way out and the action, outlined; the three stack on phones, are 44px high, and focus starts on the way out', async () => {
+      void ask(MOVE);
+      expect(actions().map((b) => [b.textContent?.trim(), b.getAttribute('matbutton')])).toEqual([['Cancel', ''], ['Skip cards in decks', 'outlined'], ['Move all', 'filled']]);
+      expect(actions().map((b) => getComputedStyle(b).minHeight)).toEqual(['44px', '44px', '44px']);
+      expect(container().querySelector('.app-dialog-actions--stack')).not.toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('cancel')), { timeout: 2000 });
+    });
+
+    it("resolves 'other' for it, true for the action, false for the way out and when dismissed", async () => {
+      for (const [press, result] of [['other', 'other'], ['confirm', true], ['cancel', false]] as const) {
+        const answer = ask(MOVE);
+        button(press).click();
+        expect(await answer).toBe(result);
+      }
+      const dismissed = ask(MOVE);
+      dialog.closeAll();
+      expect(await dismissed).toBe(false);
+    });
+
+    it('without one a question is as it was: two buttons in a row, no class or height of its own', () => {
+      void ask({ ...MOVE, other: undefined });
+      const chosen = actions().map((b) => b.className);
+      const check = () => {
+        expect(actions()).toHaveLength(2);
+        expect(container().querySelector('.other, .of-three, .app-dialog-actions--stack')).toBeNull();
+        expect(actions().map((b) => getComputedStyle(b).minHeight)).not.toContain('44px');
+      };
+      check();
+      dialog.closeAll();
+      TestBed.tick();
+      openConfirmDialog(dialog, { title: 'Move them?', confirm: 'Move all' });
+      TestBed.tick();
+      check();
+      expect(actions().map((b) => b.className)).toEqual(chosen);
+    });
+
+    it('COLL-118 (h) (7): a double press on it answers once, and its second half reaches nothing under the closed dialog', async () => {
+      const under = vi.fn();
+      document.body.addEventListener('click', under);
+      document.body.addEventListener('mousedown', under);
+      const press = (target: Element, type: string) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 700, clientY: 500, detail: 1 }));
+      const answer = ask(MOVE);
+      press(button('other'), 'click');
+      expect(await answer).toBe('other');
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      under.mockClear();
+      press(document.body, 'mousedown');
+      press(document.body, 'click');
+      expect(under).not.toHaveBeenCalled();
+      document.body.removeEventListener('click', under);
+      document.body.removeEventListener('mousedown', under);
+    });
   });
 });

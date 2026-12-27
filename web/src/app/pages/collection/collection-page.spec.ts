@@ -21,7 +21,7 @@ import { makeCatalog, makeCollection } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
-import { JINX, MAIN_BINDER, SHOWCASE, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { ION, JINX, KENNEN, MAIN_BINDER, SHOWCASE, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { spokenText } from '../../shared/spoken-text';
 import { trackRouteTransition } from '../../shared/route-transition';
 import { CARD_DIALOG_KIND } from '../../shared/collection/card-dialog';
@@ -1163,6 +1163,57 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(inSelect.defaultPrevented).toBe(true);
   });
 
+  it('COLL-118 (c) / H-2190: an Escape that something else has used keeps the selection; an unused one ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    tiles(h)[0].addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in an open filter menu closes only the menu and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    const type = el(h).querySelector<HTMLButtonElement>('.filter-button[data-group="cat"]')!;
+    type.click();
+    await settle(h);
+    pressEscape(document.querySelector<HTMLElement>('.mat-mdc-menu-panel')!);
+    await settle(h);
+    expect(document.querySelector('.mat-mdc-menu-panel')).toBeNull();
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    pressEscape(type);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in the search box clears its text, then leaves the box, and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    const name = tiles(h)[0].getAttribute('aria-label')!.split(', ')[0];
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.focus();
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    await startSelecting(h, 1);
+    input.focus();
+    pressEscape(input);
+    await settle(h, 200);
+    expect(input.value).toBe('');
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(input);
+    await settle(h);
+    expect(document.activeElement).not.toBe(input);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(document.body);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
   it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
     const h = await setup('/collection?in=none', { desktop: true });
     await startSelecting(h, 2);
@@ -1458,6 +1509,232 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     await settle(h, 20);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
+  });
+
+  describe('Skip cards in decks in the question of Move to… (COLL-118 (h), COPY-024 (a), H-2196)', () => {
+    const P = 'p-ion-arc';
+    const DECKS = 'Some decks contain these cards you are about to move. Proceed?';
+    const LOCKED = 'Some cards are in locked decks and will be ignored.';
+    interface State {
+      /** Copies of Ion Arc; the ones in no folder or deck are in Card Inbox. */
+      own: number;
+      binder?: number;
+      jinx?: number;
+      kennen?: number;
+      /** Kennen Tempo is locked unless this says so. */
+      unlocked?: boolean;
+      /** Copies of Gust, all in Main binder. */
+      gust?: number;
+      unknown?: boolean;
+      /** This kind: 1 copy in Card Inbox and all in Jinx Aggro. */
+      mark?: 'f' | 'p' | 'fp';
+    }
+
+    async function open(url: string, s: State) {
+      const ck = s.unknown ? 'u' : P;
+      const ion = (n = 0): CopyCounts => (n ? { [ION]: { [ck]: n } } : {});
+      const decks = [ionDeck(JINX, 'Jinx Aggro', 2, ion(s.jinx)), ionDeck(KENNEN, 'Kennen Tempo', 2, ion(s.kennen))];
+      if (s.mark) decks[0].copyMarks = { [ION]: { [ck]: { [s.mark]: s.jinx } } };
+      return setup(url, {
+        sample: {
+          catalog: makeCatalog(['Ion Arc', 'Gust']),
+          collection: {
+            schemaVersion: 1,
+            updatedAt: '2026-12-26T10:00:00.000Z',
+            catalogVersion: '',
+            cards: {
+              [ION]: { quantity: s.own, byPrinting: s.unknown ? {} : { [P]: s.own }, ...(s.mark ? { marks: { [ck]: { [s.mark]: 1 + s.jinx! } } } : {}) },
+              ...(s.gust ? { gust: { quantity: s.gust, byPrinting: { 'p-gust': s.gust } } } : {}),
+            },
+          },
+          decks,
+          locks: s.unlocked ? [] : [{ deckId: KENNEN, lockedAt: '2026-12-25T10:00:00.000Z' }],
+        },
+        placements: { [MAIN_BINDER]: { ...ion(s.binder), ...(s.gust ? { gust: { 'p-gust': s.gust } } : {}) } },
+      });
+    }
+
+    /** Copies per place: [Card Inbox, Main binder, Showcase, Jinx Aggro, Kennen Tempo]. */
+    async function held(card = ION) {
+      const sum = (c?: CopyCounts) => Object.values(c?.[card] ?? {}).reduce((t, n) => t + n, 0);
+      const folders = (await stores.folders.load())!.placements;
+      const deck = async (id: string) => sum((await stores.decks.get(id))!.copies);
+      const placed = [sum(folders[MAIN_BINDER]), sum(folders[SHOWCASE]), await deck(JINX), await deck(KENNEN)];
+      return [(await stores.collection.load())!.cards[card].quantity - placed.reduce((t, n) => t + n, 0), ...placed];
+    }
+
+    const dialog = () => document.querySelector<HTMLElement>('mat-dialog-container');
+    const buttons = () => Array.from(dialog()?.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button') ?? []);
+    const labels = () => buttons().map((b) => b.textContent?.trim());
+    async function answer(h: RouterTestingHarness, label: string) {
+      buttons().find((b) => b.textContent?.trim() === label)!.click();
+      await settle(h, 20);
+    }
+
+    /** Selects the tiles, then `moveSelected`. */
+    async function move(h: RouterTestingHarness, to: string, numbers: Record<string, number> = {}, pick: (name: string) => boolean = () => true) {
+      selectButton(h)!.click();
+      await settle(h);
+      for (const t of tiles(h).filter((x) => pick(x.getAttribute('aria-label')!))) t.click();
+      await settle(h);
+      await moveSelected(h, to, numbers);
+    }
+
+    /** Move to… `to`, with the numbers that differ from all copies; the question may follow. */
+    async function moveSelected(h: RouterTestingHarness, to: string, numbers: Record<string, number> = {}) {
+      barButton(h, 'Move to…')!.click();
+      await settle(h);
+      for (const [name, n] of Object.entries(numbers)) {
+        const row = Array.from(dialog()!.querySelectorAll<HTMLElement>('.items li')).find((li) => li.textContent?.includes(name))!;
+        while (Number(row.querySelector('.num')!.textContent) > n) {
+          row.querySelector<HTMLButtonElement>('button[aria-label="Fewer copies"]')!.click();
+          await settle(h);
+        }
+      }
+      const radio = Array.from(dialog()!.querySelectorAll<HTMLLabelElement>('label.dest'))
+        .find((l) => l.querySelector('.dest-name')?.textContent?.trim().startsWith(to))!
+        .querySelector<HTMLInputElement>('input')!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle(h);
+      buttons().at(-1)!.click();
+      await settle(h, 10);
+    }
+
+    it('COLL-118 (h) (1), (3) / COPY-024 (a) / SPEC-007 AC 56 / H-2196: with copies in Card Inbox, a folder and a deck it asks Cancel, Skip cards in decks, Move all; Skip cards in decks moves those outside decks, says how many, ends Select mode, and Undo puts them back', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      const deck = await stores.decks.get(JINX);
+      const before = await held();
+      expect(before).toEqual([1, 2, 0, 1, 0]);
+      await move(h, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(dialog()!.querySelector('.confirm-note')).toBeNull();
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      expect(await held()).toEqual(before); // nothing before the answer
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 3, 1, 0]);
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+      expect(snackText()).toBe('Moved 3 Ion Arc to Showcase.');
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+      document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+      await settle(h, 20);
+      expect(await held()).toEqual(before);
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+    });
+
+    it('COLL-118 (h) (2) / SPEC-007 AC 56 / H-2196: Move all moves the deck copies too', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      await move(h, 'Card Inbox');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Move all');
+      expect(await held()).toEqual([4, 0, 0, 0, 0]);
+      expect(snackText()).toBe('Moved 3 Ion Arc to Card Inbox.');
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+    });
+
+    it('COLL-118 (h) (3) / SPEC-007 AC 56 / H-2196: the lowered numbers stay the limit and copies outside decks count first; with two cards the notice counts both', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 2, gust: 2 });
+      await move(h, 'Showcase', { 'Ion Arc': 3, Gust: 1 });
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 2, 2, 0]); // 3 asked, 2 outside decks
+      expect(await held('gust')).toEqual([0, 1, 1, 0, 0]);
+      expect(snackText()).toBe('Moved 3 copies to Showcase.');
+    });
+
+    it('COLL-118 (h) (5) / COPY-024 (a) / H-2196: with a deck as To, Skip cards in decks gives it only what it needs, from outside decks', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1, unlocked: true });
+      const kennen = await stores.decks.get(KENNEN);
+      await move(h, 'Jinx Aggro');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 1, 0, 2, 1]);
+      expect(await stores.decks.get(KENNEN)).toEqual(kennen);
+      expect(snackText()).toBe('Moved 1 Ion Arc to Jinx Aggro.');
+    });
+
+    it('COLL-118 (h) (5) / SPEC-007 AC 56 / H-2196: a number that needs no deck copy asks nothing', async () => {
+      const h = await open('/collection', { own: 3, binder: 2, jinx: 1 });
+      await move(h, 'Card Inbox', { 'Ion Arc': 2 });
+      expect(dialog()).toBeNull();
+      expect(await held()).toEqual([2, 0, 0, 1, 0]);
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+    });
+
+    it('COLL-118 (h) (4) / SPEC-007 AC 56 / H-2196: without copies outside decks (In decks), or with those already in the chosen place, it stays Cancel, Move', async () => {
+      const d = await open('/collection?in=decks', { own: 4, binder: 2, jinx: 2 });
+      await move(d, 'Card Inbox');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(labels()).toEqual(['Cancel', 'Move']);
+      await answer(d, 'Move');
+      expect(await held()).toEqual([2, 2, 0, 0, 0]);
+      TestBed.inject(MatSnackBar).dismiss();
+      TestBed.resetTestingModule();
+
+      const m = await open('/collection', { own: 3, binder: 2, jinx: 1 });
+      await move(m, 'Main binder');
+      expect(labels()).toEqual(['Cancel', 'Move']);
+      await answer(m, 'Move');
+      expect(await held()).toEqual([0, 3, 0, 0, 0]);
+    });
+
+    it('COLL-118 (h) (1), (4) / COPY-024 (a) / H-2196: with locked copies too the note stays and Skip cards in decks leaves both decks alone; with only locked ones the question is the locked sentence with Cancel, Move', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1 });
+      await move(h, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(dialog()!.querySelector('.confirm-note')?.textContent).toBe(LOCKED);
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 2, 1, 1]);
+      TestBed.inject(MatSnackBar).dismiss();
+      TestBed.resetTestingModule();
+
+      const l = await open('/collection', { own: 3, binder: 2, kennen: 1 });
+      await move(l, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(LOCKED);
+      expect(labels()).toEqual(['Cancel', 'Move']);
+    });
+
+    it.each(['f', 'p', 'fp'] as const)('COLL-118 (h) (6) / COPY-108 (c) / H-2196: Skip cards in decks moves only the marked copies outside decks (%s)', async (mark) => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, mark });
+      const deck = await stores.decks.get(JINX);
+      await move(h, 'Showcase', {}, (name) => /foil|promo/.test(name));
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 2, 1, 1, 0]);
+      expect((await stores.folders.load())!.placementMarks).toEqual({ [SHOWCASE]: { [ION]: { [P]: { [mark]: 1 } } } });
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+    });
+
+    it('COLL-118 (h) (6) / H-2196: copies with no printing recorded follow the same rules', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, unknown: true });
+      await move(h, 'Showcase');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 3, 1, 0]);
+      expect((await stores.folders.load())!.placements[SHOWCASE]).toEqual({ [ION]: { u: 3 } });
+    });
+
+    it('COLL-118 (h) (7) / SPEC-007 AC 56 / H-2196: Cancel and Escape move nothing and keep the selection', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      const saves = [vi.spyOn(stores.folders, 'save'), vi.spyOn(stores.decks, 'update')];
+      await move(h, 'Showcase');
+      await answer(h, 'Cancel');
+      for (const leave of ['Cancel', 'Escape']) {
+        if (leave === 'Escape') {
+          await moveSelected(h, 'Showcase');
+          expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+          pressEscape(dialog()!);
+          await settle(h, 20);
+        }
+        expect(dialog(), leave).toBeNull();
+        expect(text(h, '.selection-count'), leave).toBe('1 card selected, 4 copies');
+        expect(tiles(h)[0].getAttribute('aria-checked'), leave).toBe('true');
+      }
+      expect(saves.map((s) => s.mock.calls.length)).toEqual([0, 0]);
+      expect(await held()).toEqual([1, 2, 0, 1, 0]);
+      expect(snackText()).toBeNull();
+    });
   });
 
   it('SPEC-007 COLL-113 (H-1211, idea B): a folder tab reads "Main binder | Collection | Rift Builder", Master reads "Collection | Rift Builder", and the count line has chips, no dot', async () => {

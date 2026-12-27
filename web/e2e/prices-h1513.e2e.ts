@@ -226,7 +226,7 @@ for (const [label, size] of [
   ['1440', { width: 1440, height: 900 }],
   ['390', { width: 390, height: 844 }],
 ] as const) {
-  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
+  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show "$5.57" as plain text; the attribution is at the foot of the list`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await blockFirebase(context);
     await standInPictures(context);
@@ -244,10 +244,10 @@ for (const [label, size] of [
     await expect(screen.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
     await showCard(page, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
     const strip = screen.locator('.strip');
-    await expect(strip.locator('app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
-    await expect(strip.locator('app-card-price a')).toHaveAttribute('href', 'https://www.tcgplayer.com/product/900247');
+    await expect(strip.locator('app-card-price .chip')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+    await expect(screen.locator('a')).toHaveCount(0);
     // SCAN-108 (f): the chip stays inside the card view and leaves the name readable.
-    const [s, c, n] = [(await strip.boundingBox())!, (await strip.locator('app-card-price a').boundingBox())!, (await strip.locator('.strip-name').boundingBox())!];
+    const [s, c, n] = [(await strip.boundingBox())!, (await strip.locator('app-card-price .chip').boundingBox())!, (await strip.locator('.strip-name').boundingBox())!];
     expect(c.x + c.width).toBeLessThanOrEqual(s.x + s.width);
     expect(n.width).toBeGreaterThan(150);
     expect(c.y).toBeGreaterThan(n.y + n.height - 1);
@@ -256,7 +256,8 @@ for (const [label, size] of [
     const toggle = screen.locator('.toggle');
     if (await toggle.count()) await toggle.click();
     const row = screen.locator('.row').first();
-    await expect(row.locator('app-card-price a')).toHaveText(/\$5\.57/);
+    await expect(row.locator('app-card-price .chip')).toHaveText(/\$5\.57/);
+    await expect(screen.locator('a')).toHaveCount(0);
     const [r, name, del] = [(await row.boundingBox())!, (await row.locator('.row-name').boundingBox())!, (await row.locator('.remove').boundingBox())!];
     expect(del.x + del.width).toBeLessThanOrEqual(Math.min(size.width, r.x + r.width + 1));
     expect(name.width).toBeGreaterThan(100); // the chip sits under the text, so the name keeps its room

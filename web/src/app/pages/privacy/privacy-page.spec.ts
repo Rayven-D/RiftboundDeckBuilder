@@ -7,13 +7,12 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; the text changed since the last release (H-1892, H-1829), so "Last updated" waits for the next one's date. */
-const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
+/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-26 release date (0.0.10). */
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = `Last updated ${NEXT_MARKER}`;
+const UPDATED = 'Last updated December 26, 2026';
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated \[set on release: date dev → main ships the next release\]/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-26/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -48,18 +47,19 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style); "Last updated" shows the release marker as written (the release step dates it)', async () => {
+  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style); "Last updated" is the release date 2026-12-26 as "December 26, 2026", with no release marker left', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('November 25, 2026')).toHaveLength(2); // effective date
-    expect(text(el).split('[set on release')).toHaveLength(2); // only the last-updated marker
+    expect(text(el).split('December 26, 2026')).toHaveLength(2); // last-updated date
+    expect(text(el)).not.toContain('[set on release');
     expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
   });
 
-  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12, and 0.15 for the browser, word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copies of the public lists of extra cards and of prices', async () => {
+  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12, 0.15 for the browser and 0.16 for the price link, word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copies of the public lists of extra cards and of prices', async () => {
     const all = text(await render());
     expect(all).toContain('your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;');
-    expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
+    expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. The price in a card's details is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
     expect(all).toContain('Your browser also keeps a copy of a public list of extra cards and, when prices are shown, of the public price list (no personal data in either) in its local storage on this device; both stay when you sign out.');
     expect(all).not.toContain('When prices are shown, your browser also keeps');
     expect(all).not.toContain('it stays when you sign out');

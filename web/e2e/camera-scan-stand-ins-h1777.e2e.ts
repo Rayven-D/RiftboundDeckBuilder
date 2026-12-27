@@ -102,7 +102,7 @@ for (const width of [390, 360, 320])
       await openScan(page, seed, { width, height: width === 320 ? 568 : 844 }, { pricesOff: chip === null });
       await lock(page, card, code);
       if (chip) await expect(strip(page).locator('app-card-price')).toContainText(chip);
-      else await expect(strip(page).locator('app-card-price a')).toHaveCount(0);
+      else await expect(strip(page).locator('app-card-price .chip')).toHaveCount(0);
       await settled(page);
       const label = strip(page).locator('.strip-stand-in');
       const parts = { strip: strip(page), name: strip(page).locator('.strip-name'), code: strip(page).locator('.strip-code'), price: strip(page).locator('.strip-price'), button: strip(page).locator('.not-right'), guide: guide(page) };

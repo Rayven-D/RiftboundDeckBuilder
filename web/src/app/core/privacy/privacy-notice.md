@@ -2,7 +2,7 @@
 
 Effective 2026-11-25
 
-Last updated [set on release: date dev → main ships the next release]
+Last updated 2026-12-26
 
 ## Who we are
 
@@ -54,7 +54,7 @@ We use your data to give you the service you ask for, and, for security logs, be
 
 ## Who receives it
 
-Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.
+Google (Firebase), our hosting and database provider, handles the data for us, including the request logs above. Some features (usernames, friends, what your friends can see, and trades) run on Google's servers for us; they read and write your data only to do what you or your friend asked. Your friends see the parts of your data described in "Who can read it". Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. The price in a card's details is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server, map.rgpub.io, not from us. When your browser fetches them, that server sees your IP address and your browser's user agent, as any web server does. Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.
 
 ## Where it is stored
 
