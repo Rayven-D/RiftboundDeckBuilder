@@ -17,7 +17,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-004 | [[Tournament Deck Catalog]] | 0.9.3 | draft | [[Tournament Results]], [[ADR-0003 Tournament Results Only]] |
 | SPEC-005 | [[Your Decks Ownership View]] | 0.61 | review | [[Physical Copies Across Decks]], [[Decks]], [[Decks Components]] |
 | SPEC-006 | [[Deck Import]] | 0.46 | review | [[Collection Import Formats]], [[Deck Construction Rules]], [[Physical Copies Across Decks]], [[Decks]] |
-| SPEC-007 | [[My Collection]] | 0.64 | review | [[Physical Copies Across Decks]], [[Collection]] |
+| SPEC-007 | [[My Collection]] | 0.65 | review | [[Physical Copies Across Decks]], [[Collection]] |
 | SPEC-008 | [[Shared Cards and Lock-in]] | 0.9.1 | superseded by [[Physical Copies and Folders]] | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Decks]] |
 | SPEC-009 | [[Runes Assumed Owned]] | 0.3.1 | withdrawn | none (no game rules) |
 | SPEC-010 | [[Accounts and Sync]] | 0.56.0 | review | [[ADR-0007 Firebase Accounts and Firestore]], [[ADR-0006 Two Imports - Collection and Decks]], [[Brief H-175]], [[Firestore Data Shape]], [[Privacy Notice Requirements]], [[Privacy Notice Draft]] |
@@ -25,7 +25,7 @@ Owner: **spec-writer**. Status: `draft` · `review` · `approved` · `blocked` �
 | SPEC-012 | [[Changelog]] | 0.5.1 | draft | none (no game rules) |
 | SPEC-013 | [[Test Data]] | 0.5.0 | review | [[Firestore Data Shape]], [[Collection Test Data]] |
 | SPEC-014 | [[Card Search and Filters]] | 0.16.0 | draft | [[Card Data & Images]], [[Deck Construction Rules]], [[Card Keywords]], [[Sets]], [[Format Catalog]] |
-| SPEC-015 | [[Physical Copies and Folders]] | 0.17 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
+| SPEC-015 | [[Physical Copies and Folders]] | 0.18 | draft | [[Physical Copies Across Decks]], [[Deck Construction Rules]], [[Firestore Data Shape]] |
 | SPEC-016 | [[Wishlist]] | 0.3.12 | draft | [[Firestore Data Shape]], [[Card Data & Images]] |
 | SPEC-017 | [[Home Page]] | 0.3.1 | draft | [[UI Redesign Review 2026-12-01]], [[Brief H-2000 Home Real Cards]], [[Tournament Results]] |
 | SPEC-018 | [[Friends and Visibility]] | 0.13.2 | draft | [[Firestore Data Shape]] |

@@ -206,8 +206,8 @@ import { SHARING_TEXT, SHARING_UNDO_MS, Sharing, type SharingResult } from '../.
 import { distinctCardKeys, hiddenSets, isCardHidden, isFolderHidden } from '@shared/sharing';
 import type { StoredSharing } from '../../shared/storage/records';
 import { closeWith } from '../../shared/dialog/close-with';
-import { confirmDialog } from '../../shared/dialog/confirm-dialog';
-import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves } from './collection-select';
+import { chooseDialog, confirmDialog } from '../../shared/dialog/confirm-dialog';
+import { COLLECTION_SELECT_TEXT, removeManyText, spreadMoves, spreadOutsideDecks } from './collection-select';
 import { TagsDialog, type TagsDialogData } from '../../shared/collection/tags-dialog';
 import { BulkTagsDialog, type BulkTagsDialogData } from '../../shared/collection/bulk-tags-dialog';
 import type { CardDialogTags, CardTagResult } from '../../shared/collection/card-tags';
@@ -2023,7 +2023,8 @@ export class CollectionPage {
   /**
    * COPY-024 Select's Move to…, in every place (RJ 2026-12-10): pick the place and how many of each printing; the copies
    * come from wherever the tile counts them (`selectionSources`), Card Inbox and folders before decks. When any would
-   * leave a deck, "Some decks contain these cards you are about to move. Proceed?" asks first.
+   * leave a deck, "Some decks contain these cards you are about to move. Proceed?" asks first; when copies outside decks
+   * would move too, it also offers Skip decks, which moves only those (H-2196).
    */
   protected openMoveMany(): void {
     if (this.moveReason()) return;
@@ -2058,18 +2059,21 @@ export class CollectionPage {
     }));
     ref.afterClosed().subscribe(async (picked) => {
       if (!picked?.length) return;
-      const moves = spreadMoves(picked, sources);
+      let moves = spreadMoves(picked, sources);
       if (!moves.length) return;
       // RJ 2026-12-10: copies in a locked deck stay; when the selection has some, the confirmation says so.
       const fromDecks = moves.some((m) => m.from.kind === 'deck');
       const locked = this.selectionSources(true).length > 0;
       if (fromDecks || locked) {
-        const ok = await confirmDialog(this.dialog, {
+        const skip = fromDecks ? spreadOutsideDecks(picked, sources) : [];
+        const answer = await chooseDialog(this.dialog, {
           title: fromDecks ? COLLECTION_SELECT_TEXT.moveFromDecks : COLLECTION_SELECT_TEXT.lockedIgnored,
           note: fromDecks && locked ? COLLECTION_SELECT_TEXT.lockedIgnored : undefined,
-          confirm: COLLECTION_SELECT_TEXT.moveFromDecksConfirm,
+          other: skip.length ? COLLECTION_SELECT_TEXT.skipDecks : undefined,
+          confirm: skip.length ? COLLECTION_SELECT_TEXT.moveAll : COLLECTION_SELECT_TEXT.moveFromDecksConfirm,
         });
-        if (!ok) return;
+        if (!answer) return;
+        if (answer === 'other') moves = skip;
       }
       await this.runMove(moves, items.length === 1 ? (this.view()?.cards.get(items[0].cardKey)?.name ?? null) : null);
       this.endSelecting();
