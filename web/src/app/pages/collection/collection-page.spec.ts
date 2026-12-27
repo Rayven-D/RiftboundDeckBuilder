@@ -1163,6 +1163,57 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(inSelect.defaultPrevented).toBe(true);
   });
 
+  it('COLL-118 (c) / H-2190: an Escape that something else has used keeps the selection; an unused one ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    tiles(h)[0].addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in an open filter menu closes only the menu and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    const type = el(h).querySelector<HTMLButtonElement>('.filter-button[data-group="cat"]')!;
+    type.click();
+    await settle(h);
+    pressEscape(document.querySelector<HTMLElement>('.mat-mdc-menu-panel')!);
+    await settle(h);
+    expect(document.querySelector('.mat-mdc-menu-panel')).toBeNull();
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    pressEscape(type);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in the search box clears its text, then leaves the box, and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    const name = tiles(h)[0].getAttribute('aria-label')!.split(', ')[0];
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.focus();
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    await startSelecting(h, 1);
+    input.focus();
+    pressEscape(input);
+    await settle(h, 200);
+    expect(input.value).toBe('');
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(input);
+    await settle(h);
+    expect(document.activeElement).not.toBe(input);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(document.body);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
   it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
     const h = await setup('/collection?in=none', { desktop: true });
     await startSelecting(h, 2);

@@ -2,9 +2,9 @@
  * H-2196 (RJ: "When bulk moving, if some decks contain the cards you're moving, allow a button to move all but the ones in
  * decks alongside the current options of all or cancel"): Cancel, Skip decks and Move all in the question of Select mode's
  * Move to… at 1440 and 390. Invented cards with drawn pictures, Firebase blocked. Set E2E_SHOTS to a folder to keep
- * screenshots of the question.
+ * screenshots of the question. Also H-2190: one Escape closes what is open and not Select mode with it.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
@@ -14,6 +14,7 @@ import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { standInPictures } from './card-pictures';
 import { middleOf, pressBoth } from './double-press';
 import { SEEN_RELEASE, blockFirebase, dismissNotice, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
+import { PRICES } from './scan-stand-ins';
 import { BINDER, BOX, LOCKED_A, LOCKED_B, OPEN, placesNow, stateOf, type Places } from './select-all-seed';
 
 const SHOTS = process.env['E2E_SHOTS'];
@@ -119,12 +120,19 @@ const isPhone = (page: Page) => page.viewportSize()!.width < 640;
 const selected = (page: Page) => (isPhone(page) ? '3 selected, 9 copies' : '3 cards selected, 9 copies');
 const deckRecords = async (page: Page) => Object.fromEntries((await stateOf(page)).decks.map((d) => [d.id, d]));
 
-async function open(page: Page, size: { width: number; height: number }, colorScheme: 'light' | 'dark' = 'dark'): Promise<void> {
+interface Look {
+  colorScheme?: 'light' | 'dark';
+  reducedMotion?: 'reduce' | 'no-preference';
+  /** Prices are on, so the toolbar has the Price filter. */
+  prices?: boolean;
+}
+async function open(page: Page, size: { width: number; height: number }, { colorScheme = 'dark', reducedMotion = 'reduce', prices = false }: Look = {}): Promise<void> {
   await blockFirebase(page.context());
   await standInPictures(page.context());
   await page.setViewportSize(size);
-  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
+  await page.emulateMedia({ reducedMotion, colorScheme });
   await seedStorage(page, seed);
+  if (prices) await page.evaluate((cached) => localStorage.setItem('riftPrices.tcgplayer', cached), JSON.stringify({ readAt: Date.now(), doc: PRICES }));
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile')).toHaveCount(4, { timeout: 20_000 });
   await expect(notice(page)).toContainText("Couldn't sync."); // Firebase is blocked
@@ -250,20 +258,70 @@ for (const size of SIZES) {
   });
 }
 
+for (const reducedMotion of ['reduce', 'no-preference'] as const)
+  test(`COLL-118 (c) / H-2190 (1440, motion ${reducedMotion}): Escape in the Type menu, Sort, the Price panel and the question of Move to… closes only that and keeps the selection; a second Escape ends Select mode`, async ({ page }) => {
+    await open(page, SIZES[0], { reducedMotion, prices: true });
+    const toolbar = page.locator('app-card-search');
+    const type = toolbar.locator('.filter-button[data-group="cat"]');
+    const sort = toolbar.getByRole('combobox', { name: 'Sort by' });
+    const price = toolbar.locator('.price-button');
+    const menu = page.locator('.mat-mdc-menu-panel');
+    const options = page.getByRole('listbox');
+    const panel = page.locator('.price-panel');
+    /** Escape closes `opened` and gives `back` the focus; the same three cards stay selected until the next Escape. */
+    const twice = async (what: string, opened: Locator, back: Locator) => {
+      await page.keyboard.press('Escape');
+      await expect(opened, what).toHaveCount(0);
+      await expect(back, what).toBeFocused();
+      await expect(count(page), what).toHaveText(selected(page));
+      for (const c of [A, B, C]) await expect(tile(page, c), what).toHaveAttribute('aria-checked', 'true');
+      await expect(tile(page, D), what).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press('Escape');
+      await expect(bar(page), what).toHaveCount(0);
+      await expect(page.locator('app-collection-tile button.tile[aria-checked]'), what).toHaveCount(0);
+    };
+
+    await select(page);
+    await type.press('Enter');
+    await expect(menu.locator(':focus')).toHaveCount(1);
+    await twice('Type', menu, type);
+
+    await select(page);
+    await sort.press('Enter');
+    await expect(options).toBeVisible();
+    await twice('Sort by', options, sort);
+
+    await select(page);
+    await price.press('Enter');
+    await expect(panel).toBeFocused();
+    await twice('Price', panel, price);
+
+    await select(page);
+    await ask(page);
+    await twice('the question', dialogs(page), bar(page).getByRole('button', { name: 'Move to…', exact: true }));
+    expect(await placesNow(page)).toEqual(START);
+  });
+
+/** How far the page can scroll sideways. */
+const pageSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const setText = (page: Page, text: string) => page.evaluate((s) => document.documentElement.style.setProperty('font-size', s, 'important'), text);
+
 for (const width of [320, 390, 1440])
   test(`COLL-118 (h) / SPEC-007 AC 56 / H-2196 (${width}): at 100 % and 200 % text the three buttons are 44 px high with whole labels, in order, and nothing scrolls sideways or lies over another`, async ({ page }) => {
     await open(page, { width, height: 844 });
     await select(page);
     await ask(page);
+    const withQuestion: Record<string, number> = {};
     for (const text of ['100%', '200%']) {
-      await page.evaluate((s) => document.documentElement.style.setProperty('font-size', s, 'important'), text);
+      await setText(page, text);
+      for (const name of ['Cancel', 'Skip decks', 'Move all']) await expect(press(page, name)).toHaveCSS('font-size', text === '200%' ? '28px' : '14px');
       const m = await dialogs(page).evaluate((dialog) => {
         const box = (e: Element | Range) => {
           const { left, right, top, bottom } = e.getBoundingClientRect();
           return { left, right, top, bottom };
         };
         return {
-          sideways: [document.documentElement, dialog, ...dialog.querySelectorAll('.mat-mdc-dialog-surface, mat-dialog-content, mat-dialog-actions')].map((e) => e.scrollWidth - e.clientWidth),
+          sideways: [dialog, ...dialog.querySelectorAll('.mat-mdc-dialog-surface, mat-dialog-content, mat-dialog-actions')].map((e) => e.scrollWidth - e.clientWidth),
           buttons: [...dialog.querySelectorAll<HTMLElement>('mat-dialog-actions button')].map((b) => {
             const range = document.createRange();
             range.selectNodeContents(b.querySelector('.mdc-button__label')!); // not Material's touch target, 48 px high
@@ -271,6 +329,7 @@ for (const width of [320, 390, 1440])
           }),
         };
       });
+      withQuestion[text] = await pageSideways(page);
       console.log(`MEASURE ${width} px, ${text} text: ${JSON.stringify(m)}`);
       expect(m.buttons).toHaveLength(3);
       expect(Math.max(...m.sideways), `${text}: sideways scroll`).toBeLessThanOrEqual(0);
@@ -288,6 +347,17 @@ for (const width of [320, 390, 1440])
         if (next) expect(next.top >= b.bottom - 0.5 || (next.left >= b.right - 0.5 && Math.abs(next.top - b.top) < 2), `${text}: button ${i + 1} after ${i}`).toBe(true);
       }
       if (text === '200%') expect(m.buttons[0].font, 'the text did grow').toBeGreaterThan(20);
+      if (width < 640) expect(withQuestion[text], `${text}: the page's sideways scroll`).toBeLessThanOrEqual(0);
+    }
+    // At 1440 the page itself is wider than the window with large text; the question adds nothing to that.
+    await press(page, 'Cancel').click();
+    await expect(dialogs(page)).toHaveCount(0);
+    for (const text of ['200%', '100%']) {
+      await setText(page, text);
+      await expect(page.locator('html')).toHaveCSS('font-size', text === '200%' ? '32px' : '16px');
+      const without = await pageSideways(page);
+      console.log(`MEASURE ${width} px, ${text} text: the page scrolls ${withQuestion[text]} px sideways with the question, ${without} px without it`);
+      expect(withQuestion[text], `${text}: sideways scroll of the page with the question`).toBeLessThanOrEqual(without);
     }
   });
 
@@ -295,7 +365,7 @@ if (SHOTS)
   for (const size of SIZES)
     for (const scheme of ['light', 'dark'] as const)
       test(`H-2196 (${size.width}, ${scheme}): a picture of the question`, async ({ page }) => {
-        await open(page, size, scheme);
+        await open(page, size, { colorScheme: scheme });
         await select(page);
         await ask(page);
         await page.screenshot({ path: `${SHOTS}/H-2196-skip-decks-${size.width}-${scheme}.png` });

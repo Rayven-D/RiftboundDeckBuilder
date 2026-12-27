@@ -1304,7 +1304,9 @@ export class CollectionPage {
   }
 
   protected onDocumentKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && this.selecting() && this.dialog.openDialogs.length === 0) {
+    // H-2190: an Escape that closed a dialog, menu or list, or cleared the search, is used up (`defaultPrevented`). Without
+    // animations a dialog is already gone from `openDialogs` here.
+    if (e.key === 'Escape' && !e.defaultPrevented && this.selecting() && this.dialog.openDialogs.length === 0) {
       this.selecting.set(false);
       this.selected.set(new Set());
       return;
