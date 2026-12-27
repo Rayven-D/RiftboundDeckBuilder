@@ -24,9 +24,9 @@ const FRIENDS_MARKER = '[set on release: date dev → main ships friends]';
 const SCAN_MARKER = '[set on release: date dev → main ships camera scan]';
 /** SPEC-021 / SYNC-187 (H-1622): privacy notice 0.12 (the price lines) shipped with the 2026-12-23 release. */
 const PRICES_MARKER = '[set on release: date dev → main ships prices]';
-/** The marker "Last updated" held until the 2026-12-26 release (0.0.10) dated it. */
+/** The marker "Last updated" held until the 2026-12-27 release (0.0.10) dated it. */
 const NEXT_MARKER = '[set on release: date dev → main ships the next release]';
-const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-26/;
+const SHIPPED_LINE = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-27/;
 /** The notice text with both release-day markers, as it was before a release step. */
 const unreleased = () => {
   const text = notice();
@@ -88,10 +88,10 @@ describe('SPEC-010 SYNC-101 check 2: the release-day date is filled (release ste
     });
   });
 
-  it('SYNC-174 (c) / SYNC-101 / AC 66 / H-1622 / H-1892 / H-1829 effective stays 2026-11-25; "Last updated" is the release date 2026-12-26, so check 2 passes; any marker put back fails it', () => {
+  it('SYNC-174 (c) / SYNC-101 / AC 66 / H-1622 / H-1892 / H-1829 effective stays 2026-11-25; "Last updated" is the release date 2026-12-27, so check 2 passes; any marker put back fails it', () => {
     expect(notice()).toMatch(SHIPPED_LINE);
     expect(checkPrivacyRelease(notice())).toEqual({ ok: true });
-    const marked = (m: string) => notice().replace('Last updated 2026-12-26', `Last updated ${m}`);
+    const marked = (m: string) => notice().replace('Last updated 2026-12-27', `Last updated ${m}`);
     expect(checkPrivacyRelease(marked(NEXT_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
     expect(checkPrivacyRelease(marked(PRICES_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
     expect(checkPrivacyRelease(marked(SCAN_MARKER))).toEqual({ ok: false, message: RELEASE_MESSAGE });
