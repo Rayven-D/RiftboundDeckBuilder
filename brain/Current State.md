@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -22,7 +22,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | Area | State |
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, at 0.0.9 (released 2026-12-23). |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, at 0.0.10 (released 2026-12-27). |
 | Staging | The `sync-test` preview channel is staging (RJ 2026-12-14), the only preview channel kept: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app. Deploy `dev` from an up-to-date `origin/dev` with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. **This batch (RJ 2026-12-24, relayed by the Session Orchestrator):** "After everything is done in these sessions and everything is merged into dev, we'll do one big push into staging to run the tests." So no staging deploy per PR. |
 | Friends and trades | In production: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
@@ -44,7 +44,7 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
 | SPEC-010 [[Accounts and Sync]] | 0.56.0 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
 | SPEC-011 [[Keyword Explanations]] | 0.6.0 `review` | Keywords on own deck card details; Definitions from Riot reminder text (ADR-0008); object keywords borrow by object phrase (*default, proposed*) |
-| SPEC-012 [[Changelog]] | 0.5.1 draft | Public What's new page; What's new dialog on load for signed-in users; big features open for more; entry 0.0.10 dated 2026-12-27 (on the branch, not on `main`) |
+| SPEC-012 [[Changelog]] | 0.5.1 draft | Public What's new page; What's new dialog on load for signed-in users; big features open for more; entry 0.0.10 dated 2026-12-27 (released) |
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
 | SPEC-014 [[Card Search and Filters]] | 0.16.0 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
 | SPEC-015 [[Physical Copies and Folders]] | 0.18 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
@@ -58,20 +58,12 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 | SPEC-023 [[Test Draw]] | 0.1.3 draft | A dialog on Deck detail and in the deck editor that draws 4 random Main Deck cards; one mulligan of up to 2; nothing is saved |
 
 ## Waiting on RJ
-### Before the next release (0.0.10): the one list
-RJ, 2026-12-25 (relayed): "After everything that's running now is done and merged, let's get a release planned with what's new notes". No OK for `main` yet. The order is *default, proposed*.
-1. **In `dev` (6d9c31f3):** board runs 12 to 14, Home, the Next button with endless lists, and the release fixes with the UI sweep (PRs 305 to 311). Validation PASS on b10ba97f ([[Validation Release 0.0.10]]). Staging was updated from this.
-2. **Phone test on staging: passed.** RJ, 2026-12-26 (relayed): "Everything looks good", with one change: prices on the collection list no longer link to TCGplayer, only card details do (H-2195). Also added: a bulk move can skip the copies in decks (H-2196).
-3. **One PR into `dev`** (`loop/H-2195-price-links`, code 1bb995c1): H-2195, H-2196, the privacy notice's new sentence (RJ: "A", relayed), both dates (2026-12-27, the release day, RJ: "today": What's new 0.0.10 and the notice's "Last updated") and these notes. The What's new text stays, RJ: "Nah keep it the way it is" (relayed). Only RJ merges it.
-   - **Validator: PASS** for H-2195, H-2196 and H-2190 on 1bb995c1 ([[Validation H-2195 H-2196]]). GitHub full round (52046335772): 1,490 passed, 2 failed, 7 not run, 9 skipped (the usual); both reds are proven test faults (H-2198, H-2199). PC: all green.
-4. **Server parts:** live, hardening too (H-2170). Still to check, the phone test named none of them: a saved pick on a friend's tile and its deletion with the account (H-1894); an accepted trade (H-1930); once signed in, the `prices/standins` switch and the signed Jarvan IV as `RAD-176*/167` (H-1840).
-5. **What must be true for the What's new entry** (SPEC-012 LOG-063; `/release prep` dates it without checking this). If one doesn't hold, its sentence changes, and that needs RJ, who approved the text ("yes", relayed).
-   - Your Displayed Cards is live (server part: yes, step 2). If not: the Friends line "Choose yours in Your Displayed Cards." and the line about the privacy notice.
-   - The card icons are on (`RIOT_SYMBOLS_ON`, ADR-0018; on in `dev`). If not: "Keywords and icons in card text".
-   - Prices are on in production (`enabled` in `prices/tcgplayer`: yes on 2026-12-25, look again before the release). If not: "Sort and filter by price".
-   - The entry now also covers what runs 12 to 14, Home and the Next button bring (H-2071); RJ said yes to the three texts for Home, shaky hands and endless lists ("Answer: a", relayed). RJ, 2026-12-26 (relayed): "the fixes for the ui sweep will also go into this release as "appearance improvements and bug fixes"".
-6. **Riot's ban list:** updated with the 2v2 wave (H-2072); the dates of that wave are placeholders.
-7. **`dev` → `main`,** only by RJ, then `/release after`. The clean start comes after the release. First in 0.0.11: H-2191 (by keyboard, a question can open twice and a second Delete removes a second copy).
+### Release 0.0.10: live since 2026-12-27
+- PR 314, merged by RJ 2026-12-27 12:56 UTC; `main` bdaab7df, same files as `dev` 0dd4ed0d; `origin/dev` still exists. Website deploy run 52111910289: success.
+- Checked on the live site by the Session Orchestrator, signed out, not on a phone: version `web-prod-bdaab7d`, /changelog "December 27, 2026", /privacy "Last updated December 27, 2026", Home with its card pictures.
+- No server deploy was needed (rules and functions no different from `dev`).
+- **Still to check, not checked by RJ:** a saved pick on a friend's tile and its deletion with the account (H-1894); an accepted trade (H-1930); once signed in, the `prices/standins` switch and the signed Jarvan IV as `RAD-176*/167` (H-1840).
+- **Next:** the clean start (RJ archives every session); first in 0.0.11: H-2191 (by keyboard, a question can open twice and a second Delete removes a second copy).
 
 **Answered by RJ, 2026-12-26** (relayed; "Answer: a" to each, built that way): the green Main Deck step in Home's deck example is narrow, like the real New deck page; a friend's Collection stays fast, although "find in page" finds only the cards near the view ([[Friends and Visibility]] Open question 27).
 
@@ -112,7 +104,7 @@ RJ, 2026-12-25 (relayed): "After everything that's running now is done and merge
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Next:** finish release step 2 above, then staging, then the release. **After the release RJ archives every session and starts new ones** (RJ 2026-12-25, relayed): whatever a later session needs is written in `brain/`, not only in a session or a notes folder. **Still open from earlier runs:** run 6's promo tick is built and switched off (`promoTick`) until RJ has promo cards for a phone check (H-1768); H-1607 waits for RJ's try with real cards; H-1950 waits for RJ (keep an unfinished set checklist when the tab closes, needs a privacy line); H-1221 waits for its desktop branch.
+**Next:** 0.0.11, H-2191 first. **Now that 0.0.10 is out RJ archives every session and starts new ones** (RJ 2026-12-25, relayed): whatever a later session needs is written in `brain/`, not only in a session or a notes folder. **Still open from earlier runs:** run 6's promo tick is built and switched off (`promoTick`) until RJ has promo cards for a phone check (H-1768); H-1607 waits for RJ's try with real cards; H-1950 waits for RJ (keep an unfinished set checklist when the tab closes, needs a privacy line); H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.
