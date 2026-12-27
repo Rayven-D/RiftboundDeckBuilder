@@ -478,6 +478,18 @@ test('2b. FRND-071 / ACs 26 to 28: card details on a friend\'s collection, deck 
 
     // AC 27: the friend's deck list still opens the deck; a card of the deck opens its read-only details.
     await spa(a, `/friends/${uidB}/decks`);
+    // MEASURE only: which deck is first, and when each of B's decks was last changed.
+    await expect(a.locator('app-deck-tile a').first()).toBeVisible();
+    const order = await a.locator('app-deck-tile').evaluateAll((ts) => ts.map((x) => (/Generated (Locked [AB]|Open)/.exec(x.textContent ?? '') ?? ['?'])[0]));
+    const saved = await b.evaluate(() =>
+      Object.keys(localStorage)
+        .map((k) => localStorage.getItem(k) ?? '')
+        .filter((v) => v.startsWith('{') && /"name":"Generated (Locked [AB]|Open)"/.test(v))
+        .map((v) => JSON.parse(v) as { id?: string; name?: string; createdAt?: string; updatedAt?: string })
+        .filter((d) => d.id && d.name)
+        .map((d) => [d.name, d.createdAt, d.updatedAt].join(' | ')),
+    );
+    console.log(`MEASURE ${size.width}: order ${order.join(', ')}; ${saved.sort().join('; ')}`);
     await a.locator('app-deck-tile a').first().click();
     await expect(a).toHaveURL(new RegExp(`/friends/${uidB}/decks/[^/]+$`));
     const deckUrl = a.url();
