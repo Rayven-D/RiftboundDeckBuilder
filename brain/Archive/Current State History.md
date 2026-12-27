@@ -7,6 +7,23 @@ superseded_by: "[[Current State]]"
 ---
 # Current State History
 
+## Moved 2026-12-27 (release 0.0.10 record)
+
+### Before the next release (0.0.10): the one list
+RJ, 2026-12-25 (relayed): "After everything that's running now is done and merged, let's get a release planned with what's new notes". No OK for `main` yet. The order is *default, proposed*.
+1. **In `dev` (6d9c31f3):** board runs 12 to 14, Home, the Next button with endless lists, and the release fixes with the UI sweep (PRs 305 to 311). Validation PASS on b10ba97f ([[Validation Release 0.0.10]]). Staging was updated from this.
+2. **Phone test on staging: passed.** RJ, 2026-12-26 (relayed): "Everything looks good", with one change: prices on the collection list no longer link to TCGplayer, only card details do (H-2195). Also added: a bulk move can skip the copies in decks (H-2196).
+3. **One PR into `dev`** (`loop/H-2195-price-links`, code 1bb995c1): H-2195, H-2196, the privacy notice's new sentence (RJ: "A", relayed), both dates (2026-12-27, the release day, RJ: "today": What's new 0.0.10 and the notice's "Last updated") and these notes. The What's new text stays, RJ: "Nah keep it the way it is" (relayed). Only RJ merges it.
+   - **Validator: PASS** for H-2195, H-2196 and H-2190 on 1bb995c1 ([[Validation H-2195 H-2196]]). GitHub full round (52046335772): 1,490 passed, 2 failed, 7 not run, 9 skipped (the usual); both reds are proven test faults (H-2198, H-2199). PC: all green.
+4. **Server parts:** live, hardening too (H-2170). Still to check, the phone test named none of them: a saved pick on a friend's tile and its deletion with the account (H-1894); an accepted trade (H-1930); once signed in, the `prices/standins` switch and the signed Jarvan IV as `RAD-176*/167` (H-1840).
+5. **What must be true for the What's new entry** (SPEC-012 LOG-063; `/release prep` dates it without checking this). If one doesn't hold, its sentence changes, and that needs RJ, who approved the text ("yes", relayed).
+   - Your Displayed Cards is live (server part: yes, step 2). If not: the Friends line "Choose yours in Your Displayed Cards." and the line about the privacy notice.
+   - The card icons are on (`RIOT_SYMBOLS_ON`, ADR-0018; on in `dev`). If not: "Keywords and icons in card text".
+   - Prices are on in production (`enabled` in `prices/tcgplayer`: yes on 2026-12-25, look again before the release). If not: "Sort and filter by price".
+   - The entry now also covers what runs 12 to 14, Home and the Next button bring (H-2071); RJ said yes to the three texts for Home, shaky hands and endless lists ("Answer: a", relayed). RJ, 2026-12-26 (relayed): "the fixes for the ui sweep will also go into this release as "appearance improvements and bug fixes"".
+6. **Riot's ban list:** updated with the 2v2 wave (H-2072); the dates of that wave are placeholders.
+7. **`dev` → `main`,** only by RJ, then `/release after`. The clean start comes after the release. First in 0.0.11: H-2191 (by keyboard, a question can open twice and a second Delete removes a second copy).
+
 ## Moved 2026-12-26 (H-2195 and H-2196 notes)
 
 ### Before the next release (0.0.10): the one list
