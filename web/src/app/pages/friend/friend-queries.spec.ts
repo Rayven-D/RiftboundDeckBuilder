@@ -211,6 +211,8 @@ describe('A friend\'s search, filters and sorts (SPEC-018 FRND-058)', () => {
       await act(h, () => searchBarIn(el(h)).sort.set('price-asc'));
       expect(cardNames(h)).toEqual([nameOf(kB), nameOf(kC), nameOf(kA)]);
       expect(el(h).querySelectorAll('app-price-chip')).toHaveLength(3);
+      expect(document.querySelector('a[href*="tcgplayer.com"]')).toBeNull(); // plain text here too
+      expect([...el(h).querySelectorAll('button.tile')].map((b) => b.getAttribute('aria-label')!.match(/, price .+$/)?.[0])).toEqual([', price $1.00', ', price $2.00', ', price $3.00']);
       await act(h, () => searchBarIn(el(h)).priceChange.emit({ min: null, max: 100, noPrice: false }));
       expect(cardNames(h)).toEqual([nameOf(kB)]);
       expect(address()).toContain('priceMax=1');

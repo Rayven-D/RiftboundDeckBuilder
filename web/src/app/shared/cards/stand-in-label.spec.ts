@@ -92,7 +92,7 @@ describe('Collection tile: the "Stand-in" chip (COLL-145)', () => {
     expect(t.el.querySelector('app-count-badge .badge')!.textContent).toBe('×2');
     expect(t.el.querySelector('app-price-chip')!.textContent).toContain('$12.34');
     expect(t.el.querySelector('.hidden-dot')).not.toBeNull();
-    expect(t.name()).toBe('Fury Rune, OGN-007b/298 Promo, stand-in picture, 2 copies, hidden from friends');
+    expect(t.name()).toBe('Fury Rune, OGN-007b/298 Promo, stand-in picture, 2 copies, hidden from friends, price $12.34');
     t.set({ selecting: true });
     expect(t.chipText()).toBe('Stand-in');
     expect(t.el.querySelector('.check')).not.toBeNull();

@@ -64,3 +64,22 @@ describe('Collection tile: disabled and describedBy (H-1892)', () => {
     expect(button.classList).not.toContain('tile--disabled');
   });
 });
+
+describe('Collection tile: the price (COLL-141 (e), PRICE-131)', () => {
+  it.each([
+    ['a price', { cents: 110, productId: 900012 }, '$1.10', ', price $1.10', false],
+    ['a product with no price', { cents: null, productId: 900012 }, 'No Price Info', ', no price info', true],
+    ['no product', { cents: null, productId: null }, 'No Price Info', ', no price info', true],
+  ])('%s: plain text over the button, the same outside and in Select mode; the tile name says it', (_, price, text, end, muted) => {
+    for (const selecting of [false, true]) {
+      const { el, button } = render({ price, selecting });
+      const chip = el.querySelector('app-price-chip')!;
+      expect(chip.textContent).toBe(text);
+      expect(chip.querySelector('.chip')!.classList.contains('chip--muted')).toBe(muted);
+      expect(chip.getAttribute('aria-hidden')).toBe('true');
+      expect(getComputedStyle(chip).pointerEvents).toBe('none');
+      expect(el.querySelector('a')).toBeNull();
+      expect(button.getAttribute('aria-label')!.endsWith(end)).toBe(true);
+    }
+  });
+});

@@ -3,6 +3,7 @@
  * price sorts, price range filter and the price on tiles in a real browser on the real card snapshot, at 1440 and 390.
  * The price document is INVENTED test data (made-up prices and product ids 9000xx; the repo is public) injected as this
  * browser's cached read, so no Firestore read happens. Firebase is blocked and tcgplayer.com is answered locally.
+ * The card pictures are drawings, not Riot's. Set E2E_SHOTS to a folder to keep screenshots of the price-sorted Collection.
  * Data, the spec's example on real cards: Jinx OGN-030/298 ×5 (1 foil-marked; n 0.40, f 1.10) and its alt art
  * OGN-030a/298 ×1 (f 2.50), OGN-055/298 ×2 (n 5.57), token UNL-T01 ×4 (no price). 12 copies of 3 cards, 5 tiles.
  */
@@ -12,7 +13,11 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { SEEN_RELEASE, blockFirebase, dismissNotice, seedStorage, type Seed } from './fixtures';
+import { standInPictures } from './card-pictures';
+import { SEEN_RELEASE, blockFirebase, dismissNotice, seedStorage, watchTcgplayer, type Seed } from './fixtures';
+import { closeDialog } from './stand-in-label';
+
+const SHOTS = process.env['E2E_SHOTS'];
 
 const T = '2026-12-14T12:00:00.000Z';
 const PRICE_KEY = 'riftPrices.tcgplayer';
@@ -76,6 +81,7 @@ const real = (errors: string[]) => errors.filter((e) => !/ERR_FAILED|net::|block
 
 async function start(page: Page, context: BrowserContext, cache = priceCache()): Promise<void> {
   await blockFirebase(context);
+  await standInPictures(context);
   await context.route(/tcgplayer\.com/, (r) => r.fulfill({ contentType: 'text/html', body: '<title>product</title>' }));
   await seedStorage(page, seed);
   await page.evaluate(([k, v]) => localStorage.setItem(k, v), [PRICE_KEY, cache] as const);
@@ -84,6 +90,14 @@ async function start(page: Page, context: BrowserContext, cache = priceCache()):
 const tile = (page: Page, id: string) => page.locator(`button.tile[data-entry="${id}"]`);
 const chip = (page: Page, id: string) =>
   page.locator('app-collection-tile', { has: tile(page, id) }).locator('app-price-chip .chip');
+/** The middle of the tile's price, where a press lands on the tile's own button. */
+async function priceCentre(page: Page, id: string): Promise<[number, number]> {
+  await chip(page, id).scrollIntoViewIfNeeded();
+  const c = (await chip(page, id).boundingBox())!;
+  const at: [number, number] = [c.x + c.width / 2, c.y + c.height / 2];
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest<HTMLElement>('button.tile')?.dataset['entry'], at)).toBe(id);
+  return at;
+}
 const order = (page: Page) =>
   page.locator('button.tile').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['entry']!));
 /**
@@ -125,7 +139,6 @@ async function chipsFit(page: Page): Promise<void> {
     if (await badge.count()) expect(meet(c, (await badge.boundingBox())!), id).toBe(false);
     for (const ribbon of await tile(page, id).locator('.ribbon').all())
       expect(meet(c, (await ribbon.boundingBox())!), id).toBe(false);
-    // Measured on the content: `scrollWidth` also counts the larger touch area (PRICE-055), which is meant to stick out.
     const fits = await chip(page, id).evaluate((e) => {
       const range = document.createRange();
       range.selectNodeContents(e);
@@ -175,14 +188,14 @@ for (const [label, size, scheme] of [
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     });
 
-    test(`COLL-141 PRICE-130 PRICE-131 SPEC-007 AC 98, SPEC-021 AC 11, 31, 37 (${label}): the price sorts and the chips on tiles`, async ({ page, context }) => {
+    test(`COLL-141 PRICE-130 PRICE-131 SPEC-007 AC 98, SPEC-021 AC 11, 31, 37 (${label}): the price sorts and the plain prices on tiles`, async ({ page, context }) => {
       await start(page, context);
       const errors = watchErrors(page);
       const firestore: string[] = [];
       page.on('request', (r) => /firestore\.googleapis\.com|:8080\//.test(r.url()) && firestore.push(r.url()));
       await page.goto('/collection');
       await ready(page);
-      // AC 31: no price and no TCGplayer link on tiles outside the price sorts.
+      // AC 31: no price on tiles outside the price sorts.
       await orderStays(page, SET_ORDER);
       await expect(page.locator('app-collection-tile app-price-chip')).toHaveCount(0);
       await expect(page.locator('app-collection-tile', { hasText: '$' })).toHaveCount(0);
@@ -201,69 +214,61 @@ for (const [label, size, scheme] of [
       await expect(chip(page, T_TOKEN)).toContainText('No Price Info');
       expect((await tile(page, T_BASE).boundingBox())!.height).toBe(plainTile!.height); // the chip takes no layout space
 
-      // AC 11 / AC 37: a sibling link of the button, with PRICE-052's attributes.
-      const link = chip(page, T_FOIL);
-      await expect(link).toHaveAttribute('href', 'https://www.tcgplayer.com/product/900030');
-      await expect(link).toHaveAttribute('target', '_blank');
-      await expect(link).toHaveAttribute('rel', /noopener.*noreferrer|noreferrer.*noopener/);
-      await expect(link).toHaveAttribute('aria-label', /: \$1\.10 on TCGplayer, opens in a new tab$/);
-      await expect(page.locator('button a, button app-price-chip')).toHaveCount(0);
-      await expect(chip(page, T_TOKEN)).not.toHaveAttribute('href', /.*/);
-      await expect(tile(page, T_TOKEN)).toHaveAttribute('aria-label', /, no price info$/);
+      // COLL-141 (e), PRICE-131: plain text beside the button, not a link; the tile's own name says the price.
+      await expect(page.locator('app-collection-tile a, button app-price-chip')).toHaveCount(0);
+      await expect(page.locator('app-collection-tile app-price-chip[aria-hidden="true"]')).toHaveCount(5);
+      await expect(page.locator('a[href*="tcgplayer.com"]')).toHaveCount(0);
+      for (const [id, end] of [[T_BASE, /, price \$0\.40$/], [T_FOIL, /, price \$1\.10$/], [T_ALT, /, price \$2\.50$/], [T_RUSH, /, price \$5\.57$/], [T_TOKEN, /, no price info$/]] as const)
+        await expect(tile(page, id)).toHaveAccessibleName(end);
 
       await chipsFit(page);
       await page.screenshot({ path: test.info().outputPath('tiles-price-asc.png') });
 
-      if (phone) {
-        // PRICE-055: 44 × 44 px to touch, inside its own tile.
-        const c = (await chip(page, T_BASE).boundingBox())!;
-        const hits = await page.evaluate(
-          ([cx, bottom, left]) =>
-            [
-              [cx, bottom - 39],
-              [cx, bottom + 3],
-              [left - 3, bottom - 10],
-              [left + 39, bottom - 10],
-            ].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('app-price-chip a')),
-          [c.x + c.width / 2, c.y + c.height, c.x] as const,
-        );
-        expect(hits).toEqual([true, true, true, true]);
+      // Blocked Firebase always raises "Couldn't sync."; dismiss it, so it covers no tile.
+      await expect(page.locator('mat-snack-bar-container')).toBeVisible({ timeout: 20_000 });
+      await dismissNotice(page);
+      if (SHOTS) {
+        await page.waitForTimeout(800); // the notice's exit, and the pictures in view
+        await page.screenshot({ path: `${SHOTS}/H-2195-price-asc-${size.width}.png` });
       }
 
-      // Pressing the chip opens the product page in a new tab and no dialog; the rest of the tile opens the dialog.
-      const popup = context.waitForEvent('page');
-      await link.click();
-      const product = await popup;
-      expect(product.url()).toBe('https://www.tcgplayer.com/product/900030');
-      await product.close();
-      await page.bringToFront();
-      await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-      await tile(page, T_FOIL).click({ position: { x: 20, y: 20 } });
-      await expect(page.locator('mat-dialog-container app-card-price a')).toHaveText(/\$1\.10/);
-      await page.keyboard.press('Escape');
-      await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-      await expect(tile(page, T_FOIL)).toBeFocused();
+      // PRICE-131, COLL-141 (e): a press on the price, by mouse and by finger, opens the card details and nothing else.
+      const left = watchTcgplayer(context);
+      const dialog = page.locator('mat-dialog-container');
+      const press = { mouse: (x: number, y: number) => page.mouse.click(x, y), finger: (x: number, y: number) => page.touchscreen.tap(x, y) };
+      for (const [by, id, amount] of [['mouse', T_FOIL, '1.10'], ['finger', T_ALT, '2.50']] as const) {
+        await press[by](...(await priceCentre(page, id)));
+        const link = dialog.locator('app-card-price a');
+        await expect(link, by).toContainText(`$${amount}`);
+        // PRICE-052, PRICE-053 / AC 11: the price in the card details is still the link.
+        await expect(link).toHaveAttribute('href', `https://www.tcgplayer.com/product/${id === T_FOIL ? 900030 : 900031}`);
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', /noopener.*noreferrer|noreferrer.*noopener/);
+        await expect(link).toHaveAccessibleName(new RegExp(`: \\$${amount.replace('.', '\\.')} on TCGplayer, opens in a new tab$`));
+        await closeDialog(page);
+        await expect(tile(page, id)).toBeFocused();
+      }
+      expect(left).toEqual([]);
+      expect(context.pages()).toHaveLength(1);
 
-      // One extra Tab stop: the current tile, its chip, then out of the grid.
-      await page.keyboard.press('Tab');
-      await expect(chip(page, T_FOIL)).toBeFocused();
+      // No extra Tab stop: the arrow keys move between tiles, and Tab leaves the grid.
       await page.keyboard.press('ArrowRight');
-      await expect(tile(page, T_ALT)).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(chip(page, T_ALT)).toBeFocused();
+      await expect(tile(page, T_RUSH)).toBeFocused();
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('app-collection-tile'))).toBe(false);
 
-      // Blocked Firebase always raises "Couldn't sync."; dismiss it before going on.
-      await expect(page.locator('mat-snack-bar-container')).toBeVisible();
-      await dismissNotice(page);
-      // Select mode: no chip is a link; a press on one toggles its tile.
+      // Select mode (AC 98, AC 37): a press on the price ticks its tile, by mouse and by finger.
       await page.locator('.select-button').first().click();
-      await expect(page.locator('app-collection-tile a')).toHaveCount(0);
-      await expect(tile(page, T_BASE)).toHaveAttribute('aria-label', /, price \$0\.40$/);
-      const plain = (await chip(page, T_BASE).boundingBox())!;
-      await page.mouse.click(plain.x + plain.width / 2, plain.y + plain.height / 2);
-      await expect(tile(page, T_BASE)).toHaveAttribute('aria-checked', 'true');
+      await expect(tile(page, T_BASE)).toHaveAttribute('role', 'checkbox');
+      await expect(tile(page, T_BASE)).toHaveAccessibleName(/^Select .*, price \$0\.40$/);
+      for (const [by, id] of [['mouse', T_BASE], ['finger', T_ALT]] as const) {
+        await expect(tile(page, id)).toHaveAttribute('aria-checked', 'false');
+        await press[by](...(await priceCentre(page, id)));
+        await expect(tile(page, id), by).toHaveAttribute('aria-checked', 'true');
+      }
+      await expect(dialog).toHaveCount(0);
+      expect(left).toEqual([]);
+      expect(context.pages()).toHaveLength(1);
       await page.locator('.select-button').first().click();
 
       await sortBy(page, 'Name', phone);
