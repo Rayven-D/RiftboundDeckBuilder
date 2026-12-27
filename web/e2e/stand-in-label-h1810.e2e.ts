@@ -215,8 +215,30 @@ test('SPEC-007 COLL-145, AC 111 (360 and 320): three tiles across, the chip stil
   await page.locator('.select-button').first().click();
   await expect(button(page, PROMO)).toHaveAttribute('role', 'checkbox');
   for (const width of [360, 320]) {
+    // MEASURE only: the chip and the check at each step of the resize, read inside the page.
+    await tile(page, PROMO).evaluate((host) => {
+      const log: string[] = ((window as unknown as { steps: string[] }).steps = []);
+      const read = (when: string) => {
+        const [chip, check] = [host.querySelector('app-stand-in-chip')!, host.querySelector('.check')!];
+        const [c, k, style] = [chip.getBoundingClientRect(), check.getBoundingClientRect(), getComputedStyle(chip)];
+        log.push(`${when}: window ${innerWidth}, tile ${host.getBoundingClientRect().width.toFixed(1)}, chip ${style.fontSize} pad ${style.paddingLeft} wide ${c.width.toFixed(1)}, gap to the check ${(c.left - k.right).toFixed(1)}`);
+      };
+      read('before');
+      let frame = 0;
+      const next = () => {
+        read(`frame ${++frame}`);
+        if (frame < 6) requestAnimationFrame(next);
+      };
+      window.addEventListener('resize', () => {
+        read('resize');
+        requestAnimationFrame(next);
+      }, { once: true });
+      new ResizeObserver(() => read('tile resized')).observe(host);
+    });
     await page.setViewportSize({ width, height: 780 });
     await expect.poll(async () => (await tile(page, PROMO).boundingBox())!.width).toBeLessThan(width / 3);
+    await page.waitForTimeout(300);
+    for (const line of await page.evaluate(() => (window as unknown as { steps: string[] }).steps)) console.log(`MEASURE ${width}: ${line}`);
     await chipFits(tile(page, PROMO), ['.ribbon', 'app-count-badge .badge', '.check', 'app-price-chip .chip'], `${width}`);
     await tile(page, PROMO).screenshot({ path: test.info().outputPath(`tile-select-${width}.png`) });
   }
