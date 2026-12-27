@@ -2026,7 +2026,7 @@ export class CollectionPage {
    * COPY-024 Select's Move to…, in every place (RJ 2026-12-10): pick the place and how many of each printing; the copies
    * come from wherever the tile counts them (`selectionSources`), Card Inbox and folders before decks. When any would
    * leave a deck, "Some decks contain these cards you are about to move. Proceed?" asks first; when copies outside decks
-   * would move too, it also offers Skip decks, which moves only those (H-2196).
+   * would move too, it also offers Skip cards in decks, which moves only those (H-2196).
    */
   protected openMoveMany(): void {
     if (this.moveReason()) return;

@@ -1,6 +1,6 @@
 /**
  * H-2196 (RJ: "When bulk moving, if some decks contain the cards you're moving, allow a button to move all but the ones in
- * decks alongside the current options of all or cancel"): Cancel, Skip decks and Move all in the question of Select mode's
+ * decks alongside the current options of all or cancel"): Cancel, Skip cards in decks and Move all in the question of Select mode's
  * Move to… at 1440 and 390. Invented cards with drawn pictures, Firebase blocked. Set E2E_SHOTS to a folder to keep
  * screenshots of the question. Also H-2190: one Escape closes what is open and not Select mode with it.
  */
@@ -44,7 +44,7 @@ const START: Places = {
   [at('inbox', D)]: 2,
   [at(LOCKED_B, D)]: 1,
 };
-/** All of A and C and one B to Generated Box: Skip decks leaves both decks' copies, Move all only the locked one. */
+/** All of A and C and one B to Generated Box: Skip cards in decks leaves both decks' copies, Move all only the locked one. */
 const SKIPPED: Places = {
   [at(BOX, A)]: 3,
   [at(OPEN, A)]: 1,
@@ -167,7 +167,7 @@ async function ask(page: Page): Promise<void> {
 }
 
 for (const size of SIZES) {
-  test(`COLL-118 (h) / SPEC-007 AC 56 / H-2196 (${size.width}): the question has Cancel, Skip decks and Move all in this order, also for Tab, with focus on Cancel; Cancel, Escape and Back move nothing and keep the selection`, async ({ page }) => {
+  test(`COLL-118 (h) / SPEC-007 AC 56 / H-2196 (${size.width}): the question has Cancel, Skip cards in decks and Move all in this order, also for Tab, with focus on Cancel; Cancel, Escape and Back move nothing and keep the selection`, async ({ page }) => {
     await open(page, size);
     expect(await placesNow(page)).toEqual(START);
     await select(page);
@@ -175,10 +175,10 @@ for (const size of SIZES) {
     for (const leave of ['Cancel', 'Escape', 'Back']) {
       await ask(page);
       await expect(question(page)).toContainText('Some cards are in locked decks and will be ignored.');
-      await expect(buttons(page)).toHaveText(['Cancel', 'Skip decks', 'Move all']);
+      await expect(buttons(page)).toHaveText(['Cancel', 'Skip cards in decks', 'Move all']);
       if (leave === 'Cancel') {
         await page.keyboard.press('Tab');
-        await expect(press(page, 'Skip decks')).toBeFocused();
+        await expect(press(page, 'Skip cards in decks')).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(press(page, 'Move all')).toBeFocused();
         await press(page, 'Cancel').click();
@@ -194,12 +194,12 @@ for (const size of SIZES) {
     await expect(page).toHaveURL(/\/collection$/);
   });
 
-  test(`COLL-118 (h) / COPY-024 (a) / SPEC-007 AC 56 / H-2196 (${size.width}): Skip decks moves only the copies outside decks and counts them, leaves every deck as it was and ends Select mode; Undo puts the copies back`, async ({ page }) => {
+  test(`COLL-118 (h) / COPY-024 (a) / SPEC-007 AC 56 / H-2196 (${size.width}): Skip cards in decks moves only the copies outside decks and counts them, leaves every deck as it was and ends Select mode; Undo puts the copies back`, async ({ page }) => {
     await open(page, size);
     const decks = await deckRecords(page);
     await select(page);
     await ask(page);
-    await press(page, 'Skip decks').click();
+    await press(page, 'Skip cards in decks').click();
     await expect(notice(page)).toContainText('Moved 5 copies to Generated Box.');
     await expect(bar(page)).toHaveCount(0);
     await expect(dialogs(page)).toHaveCount(0);
@@ -212,7 +212,7 @@ for (const size of SIZES) {
     expect(await deckRecords(page)).toEqual(decks);
   });
 
-  test(`COLL-118 (h) / SPEC-007 AC 56 / H-2196 (${size.width}): Skip decks pressed twice moves once, with one notice, and opens nothing under the closed question; In decks still shows every deck copy`, async ({ page }) => {
+  test(`COLL-118 (h) / SPEC-007 AC 56 / H-2196 (${size.width}): Skip cards in decks pressed twice moves once, with one notice, and opens nothing under the closed question; In decks still shows every deck copy`, async ({ page }) => {
     await open(page, size);
     const decks = await deckRecords(page);
     await select(page);
@@ -228,7 +228,7 @@ for (const size of SIZES) {
       };
       new MutationObserver(() => document.querySelectorAll('mat-snack-bar-container').forEach((n) => w.__notices.add(n))).observe(document.body, { childList: true, subtree: true });
     }, STORAGE_KEYS.folders);
-    await pressBoth(page, await middleOf(press(page, 'Skip decks')));
+    await pressBoth(page, await middleOf(press(page, 'Skip cards in decks')));
     await expect(notice(page)).toContainText('Moved 5 copies to Generated Box.');
     await pressPauseOver(page); // time enough for the second press to do something
     await expect(dialogs(page)).toHaveCount(0);
@@ -314,14 +314,17 @@ for (const width of [320, 390, 1440])
     const withQuestion: Record<string, number> = {};
     for (const text of ['100%', '200%']) {
       await setText(page, text);
-      for (const name of ['Cancel', 'Skip decks', 'Move all']) await expect(press(page, name)).toHaveCSS('font-size', text === '200%' ? '28px' : '14px');
+      for (const name of ['Cancel', 'Skip cards in decks', 'Move all']) await expect(press(page, name)).toHaveCSS('font-size', text === '200%' ? '28px' : '14px');
       const m = await dialogs(page).evaluate((dialog) => {
         const box = (e: Element | Range) => {
           const { left, right, top, bottom } = e.getBoundingClientRect();
           return { left, right, top, bottom };
         };
+        const bar = dialog.querySelector('mat-dialog-actions')!;
+        const [edge, style] = [box(bar), getComputedStyle(bar)];
         return {
           sideways: [dialog, ...dialog.querySelectorAll('.mat-mdc-dialog-surface, mat-dialog-content, mat-dialog-actions')].map((e) => e.scrollWidth - e.clientWidth),
+          inner: { left: edge.left + parseFloat(style.paddingLeft), right: edge.right - parseFloat(style.paddingRight) },
           buttons: [...dialog.querySelectorAll<HTMLElement>('mat-dialog-actions button')].map((b) => {
             const range = document.createRange();
             range.selectNodeContents(b.querySelector('.mdc-button__label')!); // not Material's touch target, 48 px high
@@ -330,7 +333,9 @@ for (const width of [320, 390, 1440])
         };
       });
       withQuestion[text] = await pageSideways(page);
-      console.log(`MEASURE ${width} px, ${text} text: ${JSON.stringify(m)}`);
+      // Between one button and the next: across in a row, down in the stack.
+      const gaps = m.buttons.slice(1).map((b, i) => Math.max(b.left - m.buttons[i].right, b.top - m.buttons[i].bottom));
+      console.log(`MEASURE ${width} px, ${text} text: gaps ${gaps.join(' and ')} px; ${JSON.stringify(m)}`);
       expect(m.buttons).toHaveLength(3);
       expect(Math.max(...m.sideways), `${text}: sideways scroll`).toBeLessThanOrEqual(0);
       for (const [i, b] of m.buttons.entries()) {
@@ -345,6 +350,16 @@ for (const width of [320, 390, 1440])
         const next = m.buttons[i + 1];
         // The next one is below, or to the right in the same row: never over this one, never before it.
         if (next) expect(next.top >= b.bottom - 0.5 || (next.left >= b.right - 0.5 && Math.abs(next.top - b.top) < 2), `${text}: button ${i + 1} after ${i}`).toBe(true);
+      }
+      if (width === 1440) expect(Math.abs(m.buttons[0].left - m.inner.left), `${text}: Cancel at the far left`).toBeLessThanOrEqual(1);
+      if (width === 1440 && text === '100%') {
+        expect(new Set(m.buttons.map((b) => Math.round(b.top))).size, 'the three buttons are in one row').toBe(1);
+        expect(Math.abs(m.buttons[2].right - m.inner.right), 'Move all at the far right').toBeLessThanOrEqual(1);
+        expect(gaps[0], 'Cancel stands apart').toBeGreaterThanOrEqual(3 * gaps[1]);
+      }
+      if (width < 640) {
+        expect(gaps[0], `${text}: Cancel stands apart`).toBeGreaterThanOrEqual(20);
+        expect(gaps[0], `${text}: Cancel stands apart`).toBeGreaterThanOrEqual(2 * gaps[1]);
       }
       if (text === '200%') expect(m.buttons[0].font, 'the text did grow').toBeGreaterThan(20);
       if (width < 640) expect(withQuestion[text], `${text}: the page's sideways scroll`).toBeLessThanOrEqual(0);

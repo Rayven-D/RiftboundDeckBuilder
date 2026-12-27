@@ -1511,7 +1511,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
   });
 
-  describe('Skip decks in the question of Move to… (COLL-118 (h), COPY-024 (a), H-2196)', () => {
+  describe('Skip cards in decks in the question of Move to… (COLL-118 (h), COPY-024 (a), H-2196)', () => {
     const P = 'p-ion-arc';
     const DECKS = 'Some decks contain these cards you are about to move. Proceed?';
     const LOCKED = 'Some cards are in locked decks and will be ignored.';
@@ -1601,7 +1601,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       await settle(h, 10);
     }
 
-    it('COLL-118 (h) (1), (3) / COPY-024 (a) / SPEC-007 AC 56 / H-2196: with copies in Card Inbox, a folder and a deck it asks Cancel, Skip decks, Move all; Skip decks moves those outside decks, says how many, ends Select mode, and Undo puts them back', async () => {
+    it('COLL-118 (h) (1), (3) / COPY-024 (a) / SPEC-007 AC 56 / H-2196: with copies in Card Inbox, a folder and a deck it asks Cancel, Skip cards in decks, Move all; Skip cards in decks moves those outside decks, says how many, ends Select mode, and Undo puts them back', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
       const deck = await stores.decks.get(JINX);
       const before = await held();
@@ -1609,9 +1609,9 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       await move(h, 'Showcase');
       expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
       expect(dialog()!.querySelector('.confirm-note')).toBeNull();
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
       expect(await held()).toEqual(before); // nothing before the answer
-      await answer(h, 'Skip decks');
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 0, 3, 1, 0]);
       expect(await stores.decks.get(JINX)).toEqual(deck);
       expect(snackText()).toBe('Moved 3 Ion Arc to Showcase.');
@@ -1625,7 +1625,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     it('COLL-118 (h) (2) / SPEC-007 AC 56 / H-2196: Move all moves the deck copies too', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
       await move(h, 'Card Inbox');
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
       await answer(h, 'Move all');
       expect(await held()).toEqual([4, 0, 0, 0, 0]);
       expect(snackText()).toBe('Moved 3 Ion Arc to Card Inbox.');
@@ -1635,19 +1635,19 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     it('COLL-118 (h) (3) / SPEC-007 AC 56 / H-2196: the lowered numbers stay the limit and copies outside decks count first; with two cards the notice counts both', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 2, gust: 2 });
       await move(h, 'Showcase', { 'Ion Arc': 3, Gust: 1 });
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
-      await answer(h, 'Skip decks');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 0, 2, 2, 0]); // 3 asked, 2 outside decks
       expect(await held('gust')).toEqual([0, 1, 1, 0, 0]);
       expect(snackText()).toBe('Moved 3 copies to Showcase.');
     });
 
-    it('COLL-118 (h) (5) / COPY-024 (a) / H-2196: with a deck as To, Skip decks gives it only what it needs, from outside decks', async () => {
+    it('COLL-118 (h) (5) / COPY-024 (a) / H-2196: with a deck as To, Skip cards in decks gives it only what it needs, from outside decks', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1, unlocked: true });
       const kennen = await stores.decks.get(KENNEN);
       await move(h, 'Jinx Aggro');
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
-      await answer(h, 'Skip decks');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 1, 0, 2, 1]);
       expect(await stores.decks.get(KENNEN)).toEqual(kennen);
       expect(snackText()).toBe('Moved 1 Ion Arc to Jinx Aggro.');
@@ -1678,13 +1678,13 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(await held()).toEqual([0, 3, 0, 0, 0]);
     });
 
-    it('COLL-118 (h) (1), (4) / COPY-024 (a) / H-2196: with locked copies too the note stays and Skip decks leaves both decks alone; with only locked ones the question is the locked sentence with Cancel, Move', async () => {
+    it('COLL-118 (h) (1), (4) / COPY-024 (a) / H-2196: with locked copies too the note stays and Skip cards in decks leaves both decks alone; with only locked ones the question is the locked sentence with Cancel, Move', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1 });
       await move(h, 'Showcase');
       expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
       expect(dialog()!.querySelector('.confirm-note')?.textContent).toBe(LOCKED);
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
-      await answer(h, 'Skip decks');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 0, 2, 1, 1]);
       TestBed.inject(MatSnackBar).dismiss();
       TestBed.resetTestingModule();
@@ -1695,12 +1695,12 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       expect(labels()).toEqual(['Cancel', 'Move']);
     });
 
-    it.each(['f', 'p', 'fp'] as const)('COLL-118 (h) (6) / COPY-108 (c) / H-2196: Skip decks moves only the marked copies outside decks (%s)', async (mark) => {
+    it.each(['f', 'p', 'fp'] as const)('COLL-118 (h) (6) / COPY-108 (c) / H-2196: Skip cards in decks moves only the marked copies outside decks (%s)', async (mark) => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1, mark });
       const deck = await stores.decks.get(JINX);
       await move(h, 'Showcase', {}, (name) => /foil|promo/.test(name));
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
-      await answer(h, 'Skip decks');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 2, 1, 1, 0]);
       expect((await stores.folders.load())!.placementMarks).toEqual({ [SHOWCASE]: { [ION]: { [P]: { [mark]: 1 } } } });
       expect(await stores.decks.get(JINX)).toEqual(deck);
@@ -1709,8 +1709,8 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     it('COLL-118 (h) (6) / H-2196: copies with no printing recorded follow the same rules', async () => {
       const h = await open('/collection', { own: 4, binder: 2, jinx: 1, unknown: true });
       await move(h, 'Showcase');
-      expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
-      await answer(h, 'Skip decks');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
       expect(await held()).toEqual([0, 0, 3, 1, 0]);
       expect((await stores.folders.load())!.placements[SHOWCASE]).toEqual({ [ION]: { u: 3 } });
     });
@@ -1723,7 +1723,7 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
       for (const leave of ['Cancel', 'Escape']) {
         if (leave === 'Escape') {
           await moveSelected(h, 'Showcase');
-          expect(labels()).toEqual(['Cancel', 'Skip decks', 'Move all']);
+          expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
           pressEscape(dialog()!);
           await settle(h, 20);
         }
