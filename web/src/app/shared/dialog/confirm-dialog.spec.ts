@@ -123,7 +123,7 @@ describe('ConfirmDialog (RJ 2026-12-01)', () => {
   });
 
   describe('a second action (COLL-118 (h), H-2196)', () => {
-    const MOVE: ChoiceDialogData = { title: 'Move them?', other: 'Skip decks', confirm: 'Move all' };
+    const MOVE: ChoiceDialogData = { title: 'Move them?', other: 'Skip cards in decks', confirm: 'Move all' };
     const actions = () => [...container().querySelectorAll<HTMLButtonElement>('.mat-mdc-dialog-actions button')];
     const ask = (data: ChoiceDialogData) => {
       const answer = chooseDialog(dialog, data);
@@ -133,7 +133,7 @@ describe('ConfirmDialog (RJ 2026-12-01)', () => {
 
     it('stands between the way out and the action, outlined; the three stack on phones, are 44px high, and focus starts on the way out', async () => {
       void ask(MOVE);
-      expect(actions().map((b) => [b.textContent?.trim(), b.getAttribute('matbutton')])).toEqual([['Cancel', ''], ['Skip decks', 'outlined'], ['Move all', 'filled']]);
+      expect(actions().map((b) => [b.textContent?.trim(), b.getAttribute('matbutton')])).toEqual([['Cancel', ''], ['Skip cards in decks', 'outlined'], ['Move all', 'filled']]);
       expect(actions().map((b) => getComputedStyle(b).minHeight)).toEqual(['44px', '44px', '44px']);
       expect(container().querySelector('.app-dialog-actions--stack')).not.toBeNull();
       await vi.waitFor(() => expect(document.activeElement).toBe(button('cancel')), { timeout: 2000 });

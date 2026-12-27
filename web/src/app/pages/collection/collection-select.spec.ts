@@ -24,7 +24,7 @@ describe('RJ 2026-12-10 spreadMoves (Select mode Move to… in every place)', ()
   });
 });
 
-describe('COLL-118 (h) (3) / COPY-024 (a) / H-2196: spreadOutsideDecks (Skip decks)', () => {
+describe('COLL-118 (h) (3) / COPY-024 (a) / H-2196: spreadOutsideDecks (Skip cards in decks)', () => {
   const sources = [src(1, NONE), src(2, folder('a')), src(2, deck('d')), src(1, deck('e'))];
   const pick = (count: number, to: CopyMove['to']): CopyMove[] => [{ cardKey: 'k', copyKey: 'p', count, from: NONE, to }];
   const taken = (picked: CopyMove[], from: readonly CopyMove[] = sources) => spreadOutsideDecks(picked, from).map((m) => [m.from, m.count]);

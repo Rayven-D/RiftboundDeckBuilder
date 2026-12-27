@@ -5,7 +5,7 @@
  * `camera-scan-prices-h1541.e2e.ts` (AC 141). Prices are invented.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockFirebase, pressPauseOver, seedStorage, watchTcgplayer, type Seed } from './fixtures';
+import { blockFirebase, noticeSettled, pressPauseOver, seedStorage, watchTcgplayer, type Seed } from './fixtures';
 import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
@@ -166,6 +166,7 @@ test('SCAN-108 (a) / SPEC-020 AC 140 (b) (1440): the strip\'s chip follows "Not 
   await expect(chip(page)).toHaveText('$1,234.50');
   await row(page, 'OGN-265/298').locator('.remove').click();
   await expect(chip(page)).toHaveText('$5.57');
+  await noticeSettled(page); // the Change printing dialog closed just before
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(chip(page)).toHaveText('$1,234.50');
 });

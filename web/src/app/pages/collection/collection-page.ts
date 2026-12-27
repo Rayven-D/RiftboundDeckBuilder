@@ -1304,7 +1304,9 @@ export class CollectionPage {
   }
 
   protected onDocumentKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && this.selecting() && this.dialog.openDialogs.length === 0) {
+    // H-2190: an Escape that closed a dialog, menu or list, or cleared the search, is used up (`defaultPrevented`). Without
+    // animations a dialog is already gone from `openDialogs` here.
+    if (e.key === 'Escape' && !e.defaultPrevented && this.selecting() && this.dialog.openDialogs.length === 0) {
       this.selecting.set(false);
       this.selected.set(new Set());
       return;
@@ -2024,7 +2026,7 @@ export class CollectionPage {
    * COPY-024 Select's Move to…, in every place (RJ 2026-12-10): pick the place and how many of each printing; the copies
    * come from wherever the tile counts them (`selectionSources`), Card Inbox and folders before decks. When any would
    * leave a deck, "Some decks contain these cards you are about to move. Proceed?" asks first; when copies outside decks
-   * would move too, it also offers Skip decks, which moves only those (H-2196).
+   * would move too, it also offers Skip cards in decks, which moves only those (H-2196).
    */
   protected openMoveMany(): void {
     if (this.moveReason()) return;

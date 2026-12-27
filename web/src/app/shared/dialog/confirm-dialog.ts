@@ -24,7 +24,7 @@ export interface ConfirmDialogData {
 
 /** A question that may have a second action (`chooseDialog`). */
 export interface ChoiceDialogData extends ConfirmDialogData {
-  /** The second action's label ("Skip decks"): an outlined button between the way out and the action. */
+  /** The second action's label ("Skip cards in decks"): an outlined button between the way out and the action. */
   readonly other?: string;
 }
 
@@ -32,7 +32,8 @@ export interface ChoiceDialogData extends ConfirmDialogData {
  * RJ 2026-12-01: the app's one yes / no question ([[Dialog Conventions]] *default, proposed*). `role="alertdialog"`, the
  * small size, the way out first as a text button and the action last, filled (danger when it deletes or discards).
  * Closes with `true` for the action, `false` for the way out, and nothing for Escape, Back or the backdrop.
- * H-2196: with a second action (`'other'`) the three buttons stack on phones and each is at least 44px high.
+ * H-2196: with a second action (`'other'`) the three buttons stack on phones and each is at least 44px high. The way out
+ * stands apart (RJ 2026-12-26): at the far left of the row, with a wider gap (*default, proposed*) in the stack.
  */
 @Component({
   selector: 'app-confirm-dialog',
@@ -68,6 +69,15 @@ export interface ChoiceDialogData extends ConfirmDialogData {
     }
     .of-three {
       min-height: 44px;
+    }
+    .cancel.of-three {
+      margin-inline-end: auto;
+    }
+    @media (max-width: 40rem) {
+      /* With the stack's own gap (--space-2) 24px. The class twice: the shell takes the margins off stacked buttons. */
+      .cancel.of-three.mat-mdc-button-base.mat-mdc-button-base {
+        margin: 0 0 var(--space-4);
+      }
     }
   `,
 })

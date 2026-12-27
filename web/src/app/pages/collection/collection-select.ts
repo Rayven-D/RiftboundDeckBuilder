@@ -21,7 +21,7 @@ export const COLLECTION_SELECT_TEXT = {
   moveFromDecks: 'Some decks contain these cards you are about to move. Proceed?',
   moveFromDecksConfirm: 'Move',
   /** H-2196: the same question when copies outside decks would move too (the wording *default, proposed*). */
-  skipDecks: 'Skip decks',
+  skipDecks: 'Skip cards in decks',
   moveAll: 'Move all',
   /** RJ 2026-12-10: some selected copies are in locked decks, which keep them (RJ's words). */
   lockedIgnored: 'Some cards are in locked decks and will be ignored.',
@@ -71,7 +71,7 @@ export function spreadMoves(picked: readonly CopyMove[], sources: readonly CopyM
 }
 
 /**
- * COLL-118 (h) (H-2196), Skip decks: the same picks from Card Inbox and folders only. A line's number stays its limit, so one
+ * COLL-118 (h) (H-2196), Skip cards in decks: the same picks from Card Inbox and folders only. A line's number stays its limit, so one
  * with fewer copies outside decks moves those. Empty when nothing outside decks would move.
  */
 export function spreadOutsideDecks(picked: readonly CopyMove[], sources: readonly CopyMove[]): CopyMove[] {
