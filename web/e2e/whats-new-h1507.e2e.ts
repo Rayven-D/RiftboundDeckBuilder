@@ -20,7 +20,7 @@ import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { standInPictures } from './card-pictures';
-import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures';
+import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase, dismissNotice } from './fixtures';
 
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
@@ -379,6 +379,11 @@ test.describe('390 wide', () => {
   test('AC 18 (v) / LOG-088 at 390 a swipe down on the handle closes it and records the release; a reload opens no dialog', async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
+    // The blocked Firebase raises "Couldn't sync." at the top. On phones it lies over a tall sheet (SYNC-161 (h)), here over its
+    // handle, so it is closed first, as a user would.
+    await expect(page.locator('mat-snack-bar-container')).toContainText("Couldn't sync.");
+    await dismissNotice(page);
+    await expect(dialog(page)).toBeVisible();
     await settled(page);
     const handle = (await page.locator('.dialog-sheet-handle').boundingBox())!;
     const x = handle.x + handle.width / 2;
