@@ -211,7 +211,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
   });
 
   describe('SYNC-150 (g) phone account tab (AC 81, H-246)', () => {
-    /** The app shell's part: the tab bar's fourth column renders the template the account menu hands over. */
+    /** The app shell's part: the tab bar's account part renders the template the account menu hands over. */
     @Component({
       imports: [AccountMenu, NgTemplateOutlet],
       template: `<app-account-menu /><nav class="tab-bar"><ul><li class="tab-account">
@@ -349,8 +349,8 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
     });
   });
 
-  // ---- H-832 (SPEC-018 FRND-002 (b), FRND-003; SPEC-010 SYNC-151 v0.27) ----
-  describe('FRND-002 (b) / FRND-003 phone account tab and menu (H-832)', () => {
+  // ---- H-1893 (SPEC-010 SYNC-191; SPEC-018 FRND-002 (b), FRND-003): Friends is a phone tab of its own (app.spec.ts) ----
+  describe('SYNC-191 (g, h, i) the phone account tab and menu carry nothing of Friends', () => {
     /** As the SYNC-150 (g) block's shell: the account menu plus the tab bar's account column. */
     @Component({
       imports: [AccountMenu, NgTemplateOutlet],
@@ -391,7 +391,7 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
     }
     afterEach(() => vi.unstubAllGlobals());
 
-    it('FRND-002 (b) / SYNC-151 / AC 7 at 390: [status] / [Friends 3] / [Sync now] / [...] / [Sign out], exactly 4 dividers; the tab avatar carries 3 and is named "Account: RJ Smith, 3 waiting in Friends"', async () => {
+    it('SYNC-191 (h, i) / SYNC-151 / AC 72 / AC 140 at 390 with 3 waiting: the account tab has no badge and is named "Account: RJ Smith"; its menu has no Friends item and exactly 3 dividers', async () => {
       phoneWidth(true);
       const fixture = setupPhone();
       await render(fixture);
@@ -401,28 +401,20 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       badge.trades.set(1);
       await render(fixture);
       const tab = tabIn(fixture);
-      expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith, 3 waiting in Friends');
-      expect(text(tab.querySelector('.tab-badge .attention-badge'))).toBe('3');
+      expect(tab.getAttribute('aria-label')).toBe('Account: RJ Smith');
+      expect(tab.querySelector('.attention-badge')).toBeNull();
       tab.click();
       await render(fixture);
       const content = document.querySelector('.mat-mdc-menu-content')!;
-      const items = Array.from(content.querySelectorAll('[mat-menu-item]'));
-      expect(items.map((i) => text(i.querySelector('.friends-label') ?? i))).toEqual([
-        'Friends, 3 waiting for you', // the hidden text in flow inside the label (H-1219)
+      expect(Array.from(content.querySelectorAll('[mat-menu-item]')).map((i) => text(i))).toEqual([
         'Sync now',
         'Account Information',
         'Privacy notice',
         "What's new",
         'Sign out',
       ]);
-      const friends = items[0] as HTMLAnchorElement;
-      expect(friends.getAttribute('href')).toBe('/friends');
-      expect(text(friends.querySelector('.visually-hidden'))).toBe(', 3 waiting for you');
-      expect(text(friends.querySelector('.attention-badge'))).toBe('3');
-      expect(content.querySelectorAll('mat-divider')).toHaveLength(4);
-      // its own group: a divider right before and right after it
-      expect(friends.previousElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
-      expect(friends.nextElementSibling?.tagName.toLowerCase()).toBe('mat-divider');
+      expect(content.querySelector('.attention-badge')).toBeNull();
+      expect(content.querySelectorAll('mat-divider')).toHaveLength(3);
     });
 
     it('FRND-002 (b) / AC 7 at 1440 the account menu has no Friends item and 3 dividers', async () => {
@@ -436,26 +428,17 @@ describe('Header account control, menu and Account Information (SPEC-010 SYNC-15
       expect(content.querySelectorAll('mat-divider')).toHaveLength(3);
     });
 
-    it('FRND-003 (c) with 0 waiting the tab name and avatar are unchanged (no badge element)', async () => {
+    it('SYNC-191 (g) / AC 142 under /friends the account tab has no active look and no aria-current', async () => {
       phoneWidth(true);
       const fixture = setupPhone();
       await render(fixture);
-      expect(tabIn(fixture).getAttribute('aria-label')).toBe('Account: RJ Smith');
-      expect(tabIn(fixture).querySelector('.attention-badge')).toBeNull();
-    });
-
-    it('FRND-002 (b) / AC 7 under /friends the account tab has the active look and aria-current="page"', async () => {
-      phoneWidth(true);
-      const fixture = setupPhone();
-      await render(fixture);
-      expect(tabIn(fixture).hasAttribute('aria-current')).toBe(false);
       await TestBed.inject(Router).navigateByUrl('/friends');
       await render(fixture);
-      expect(tabIn(fixture).getAttribute('aria-current')).toBe('page');
-      expect(tabIn(fixture).classList).toContain('open');
+      expect(tabIn(fixture).hasAttribute('aria-current')).toBe(false);
+      expect(tabIn(fixture).classList).not.toContain('open');
     });
   });
-  // ---- end H-832 ----
+  // ---- end H-1893 ----
 
   describe('SYNC-151 / H-189 N3 the menu lines up with its button', () => {
     it('SYNC-151 menuEdgeCorrection: a small leftward gap (the 15 px scrollbar gutter) is closed; none, rightward or large gaps are left', () => {

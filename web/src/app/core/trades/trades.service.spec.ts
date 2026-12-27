@@ -8,6 +8,7 @@ import type {
   TradesRemote,
   Unsubscribe,
 } from '../../shared/trades/trades';
+import { FriendViews } from '../friends/friend-view.service';
 import { FriendsBadge } from '../friends/friends-badge';
 import { FriendsService } from '../friends/friends.service';
 import { SignInGate } from '../sync/sign-in-gate';
@@ -19,16 +20,16 @@ const settle = () => new Promise((r) => setTimeout(r));
 let log: string[] = [];
 
 class FakeTradesRemote implements TradesRemote {
-  readonly listeners: { uid: string; next: (rows: TradeRow[]) => void }[] = [];
+  readonly listeners: { uid: string; next: (rows: TradeRow[], fromServer: boolean) => void }[] = [];
   readonly calls: { name: string; input: unknown }[] = [];
   readonly stored = new Map<string, TradeRow>();
-  watchOpen(uid: string, next: (rows: TradeRow[]) => void): Unsubscribe {
+  watchOpen(uid: string, next: (rows: TradeRow[], fromServer: boolean) => void): Unsubscribe {
     const l = { uid, next };
     this.listeners.push(l);
     return () => this.listeners.splice(this.listeners.indexOf(l), 1);
   }
-  emit(rows: TradeRow[]): void {
-    for (const l of this.listeners) l.next(rows);
+  emit(rows: TradeRow[], fromServer = true): void {
+    for (const l of this.listeners) l.next(rows, fromServer);
   }
   async getTrade(id: string) {
     return this.stored.get(id) ?? null;
@@ -143,6 +144,18 @@ describe('TradesService (SPEC-019, H-880)', () => {
     expect(service.loaded()).toBe(true);
   });
 
+  it('TRADE-110a / TRADE-111 (H-1882) an empty answer from the cache is not the first result; the server’s is', async () => {
+    const { service } = setup();
+    TestBed.tick();
+    await settle();
+    remote.emit([], false);
+    expect([service.loaded(), service.answered()]).toEqual([false, false]);
+    remote.emit([row('t1', 'uA')], false);
+    expect([service.loaded(), service.answered()]).toEqual([true, false]);
+    remote.emit([]);
+    expect([service.open().length, service.answered()]).toEqual([0, true]);
+  });
+
   it('TRADE-110 the count drops only when a trade stops awaiting me', async () => {
     const { badge } = setup();
     TestBed.tick();
@@ -232,6 +245,21 @@ describe('TradesService (SPEC-019, H-880)', () => {
     remote.emit([]);
     await settle();
     expect(syncs).toBe(1);
+  });
+
+  it('FRND-069 / TRADE-103 the friend accepts my trade: their cached view is dropped, also offline; a declined trade drops nothing', async () => {
+    const { sync } = setup();
+    TestBed.tick();
+    await settle();
+    const drop = vi.spyOn(TestBed.inject(FriendViews), 'drop');
+    remote.emit([row('t1', 'uB'), row('t2', 'uC', 'uC')]);
+    remote.stored.set('t1', row('t1', 'uB', 'uB', 'accepted'));
+    remote.stored.set('t2', row('t2', 'uC', 'uC', 'declined'));
+    sync.online.set(false);
+    remote.emit([]);
+    await settle();
+    expect(drop.mock.calls).toEqual([['uB']]);
+    expect(syncs).toBe(0);
   });
 
   it('TRADE-103 a trade this device accepted is not synced twice', async () => {

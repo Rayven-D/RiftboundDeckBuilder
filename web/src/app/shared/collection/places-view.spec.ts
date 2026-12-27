@@ -97,6 +97,22 @@ describe('H-723 Collection places view (SPEC-007 COLL-112…117, SPEC-015 COPY-0
     expect(rows[4].label).toBe('Showcase, 1 copy, not used for decks');
   });
 
+  it('SPEC-007 AC 115 / COLL-112 / COLL-010 (H-1465): copies of a card the card data doesn’t have are in no count, so the places add up to Master', () => {
+    const input: PlacesInput = {
+      ...SEC_L(),
+      collection: { ...ownedIon(4), cards: { ...ownedIon(4).cards, 'new card': { quantity: 9, byPrinting: { 'NEW-001': 9 } } } },
+      folders: ionFolders({ [MAIN_BINDER]: { [ION]: { 'OGN-012': 2 }, 'new card': { 'NEW-001': 3 } }, [SHOWCASE]: { [ION]: { 'OGN-012a': 1 } } }),
+      decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [ION]: { 'OGN-012': 1 }, 'new card': { 'NEW-001': 2 } }), ionDeck(KENNEN, 'Kennen Tempo', 2)],
+    };
+    const places = computePlaces(input);
+    expect(places.byCard['new card'].rows.map((r) => r.count).sort()).toEqual([2, 3, 4]);
+    const counts = (rows: ReturnType<typeof railRows>) => rows.map((r) => r.count);
+    const rows = railRows(4, places, input.folders.folders, undefined, [{ cardKey: 'new card', quantity: 9 }]);
+    expect(counts(rows)).toEqual([4, 0, 1, 2, 1]);
+    expect(rows[3].label).toBe('Main binder, 2 copies');
+    expect(counts(railRows(4, places, input.folders.folders, undefined, [{ cardKey: 'not here', quantity: 1 }]))).toEqual([4, 4, 3, 5, 1]);
+  });
+
   it("FRND-042 (H-833): a hidden folder's rail row is marked and its name says 'hidden from friends'", () => {
     const input = SEC_L();
     const rows = railRows(4, computePlaces(input), input.folders.folders, new Set([MAIN_BINDER]));

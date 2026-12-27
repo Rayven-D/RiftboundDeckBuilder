@@ -1,12 +1,12 @@
 /**
- * H-1588, H-1610 (SPEC-020 0.6.0 SCAN-108 (a) to (f), SCAN-130; ACs 81, 105, 140): the price chip is the scan strip's third
+ * H-1588, H-1610 (SPEC-020 0.6.0 SCAN-108 (a) to (f), SCAN-130; ACs 81, 105, 140): the price chip, plain text (H-2195), is the scan strip's third
  * line at the strip's one height (about 80 px), and the third line of a list row's text inside the row's 64 px. What fits,
  * what a press does, and which printing's price shows. When the prices are read, and when they come and go, is
  * `camera-scan-prices-h1541.e2e.ts` (AC 141). Prices are invented.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
+import { blockFirebase, noticeSettled, pressPauseOver, seedStorage, watchTcgplayer, type Seed } from './fixtures';
+import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const JINX: FakeCard = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
@@ -21,7 +21,7 @@ const DOC = {
   currency: 'USD',
   buildAt: '2026-12-14T20:06:31+0000',
   syncedAt: '2026-12-14T21:00:00.000Z',
-  // Kai'Sa has no match (a plain chip); the Battlefield is linked but has no price (a link chip "No Price Info").
+  // Kai'Sa has no match in the document; the Battlefield has a product but no price. Both read "No Price Info".
   p: { 'OGN-030a/298': { id: 900030, n: 5.57 }, 'OGN-030/298': { id: 900031, n: 0.4 }, 'OGN-265/298': { id: 900265, n: 1234.5 }, 'OGN-275/298': { id: 900275 } },
   stats: { linked: 4, nameMismatch: [], noMatch: [], unlinkedProducts: 0, requests: 1 },
 };
@@ -35,7 +35,20 @@ test.beforeAll(async () => {
 const screen = (page: Page) => page.locator('app-scan-screen');
 const strip = (page: Page) => screen(page).locator('.strip');
 const chip = (page: Page) => strip(page).locator('app-price-chip .chip');
-const link = (page: Page) => strip(page).locator('app-card-price a');
+/** What a press at the middle of the strip's price meets: never the strip itself (SCAN-118 (c)), but the camera view under it. */
+const underChip = (page: Page) =>
+  chip(page).evaluate((e) => {
+    const c = e.getBoundingClientRect();
+    const at = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
+    return { strip: !!at?.closest('.strip'), tap: !!at?.matches('.tap') };
+  });
+/** No link, and a screen reader meets the price once, as text. */
+async function plainText(part: Locator, price: string): Promise<void> {
+  await expect(part.locator('a')).toHaveCount(0);
+  const read = await part.ariaSnapshot();
+  expect(read.split(price).length - 1, read).toBe(1);
+  expect(read).not.toContain('TCGplayer');
+}
 const pill = (page: Page) => screen(page).locator('.pill');
 const row = (page: Page, code: string) => screen(page).locator('.row').filter({ has: page.locator('.row-code', { hasText: new RegExp(`^${code}( |$)`) }) });
 const list = (page: Page) =>
@@ -53,6 +66,7 @@ async function openScan(page: Page, size: { width: number; height: number }, pri
   await page.context().route('https://www.tcgplayer.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>TCGplayer</title>' }));
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
@@ -97,26 +111,23 @@ for (const size of [{ width: 320, height: 640 }, { width: 360, height: 740 }, { 
       await fits(page, what);
       const now = await places(page);
       for (const part of ['guide', 'slot'] as const) for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(now[part][k] - at[part][k]), `${what}: ${part} ${k}`).toBeLessThanOrEqual(1);
-      await expect(chip(page).locator('app-icon:visible'), `${what}: icons`).toHaveCount(size.width <= 360 || what === 'no match' ? 0 : 2);
+      await expect(chip(page).locator('app-icon:visible'), `${what}: icons`).toHaveCount(size.width <= 360 ? 0 : 1);
     };
     await lock(page, JINX, 'OGN-030a/298');
-    await expect(link(page)).toHaveText('$5.57');
-    await expect(link(page)).toHaveAttribute('href', 'https://www.tcgplayer.com/product/900030');
-    await expect(link(page)).toHaveAttribute('target', '_blank');
-    await expect(link(page)).toHaveAccessibleName('Jinx, Demolitionist, OGN-030a/298 Alt Art: $5.57 on TCGplayer, opens in a new tab');
+    await expect(chip(page)).toHaveText('$5.57');
+    await plainText(strip(page), '$5.57');
+    expect(await underChip(page)).toEqual({ strip: false, tap: true });
     const code = await box(strip(page).locator('.strip-code'));
     expect((await box(chip(page))).y - (code.y + code.height)).toBeCloseTo(4, 0); // SCAN-108 (a)
     await still('$5.57');
     await lock(page, VIKTOR, 'OGN-265/298');
-    await expect(link(page)).toHaveText('$1,234.50');
+    await expect(chip(page)).toHaveText('$1,234.50');
     await still('$1,234.50');
     await lock(page, KAISA, 'OGN-247/298');
     await expect(chip(page)).toHaveText('No Price Info');
-    await expect(link(page)).toHaveCount(0);
-    if (size.width > 360) await expect(chip(page).locator('app-icon:visible')).toHaveCount(1); // the plain chip has the one
-    await fits(page, 'No Price Info, no match');
+    await still('No Price Info, no match');
     await lock(page, ALTAR, 'OGN-275/298');
-    await expect(link(page)).toHaveText('No Price Info');
+    await expect(chip(page)).toHaveText('No Price Info');
     await still('a Battlefield, No Price Info');
     await page.evaluate(() => {
       const s = document.querySelector('app-scan-screen .strip')!;
@@ -125,7 +136,7 @@ for (const size of [{ width: 320, height: 640 }, { width: 360, height: 740 }, { 
     });
     await still('a long name, ×99, No Price Info');
     if (size.width === 1440) {
-      await expect(row(page, 'OGN-030a/298').locator('app-card-price a')).toHaveText('$5.57');
+      await expect(row(page, 'OGN-030a/298').locator('app-card-price .chip')).toHaveText('$5.57');
       await expect(row(page, 'OGN-247/298').locator('app-price-chip')).toHaveText('No Price Info');
       await expect(screen(page).locator('app-price-attribution')).toContainText('Prices from TCGplayer, updated');
     }
@@ -136,27 +147,28 @@ test('SCAN-108 (a) / SPEC-020 AC 140 (b) (1440): the strip\'s chip follows "Not 
   test.setTimeout(150_000);
   await openScan(page, { width: 1440, height: 900 });
   await lock(page, JINX, 'OGN-030a/298');
-  await expect(link(page)).toHaveText('$5.57');
+  await expect(chip(page)).toHaveText('$5.57');
   await screen(page).locator('.not-right').click();
+  await pressPauseOver(page);
   await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'Jinx, Demolitionist, OGN-030/298', exact: true }).click();
   await expect(strip(page).locator('.strip-code')).toHaveText('OGN-030/298');
-  await expect(link(page)).toHaveText('$0.40');
-  await expect(link(page)).toHaveAttribute('href', 'https://www.tcgplayer.com/product/900031');
-  await expect(row(page, 'OGN-030/298').locator('app-card-price a')).toHaveText('$0.40');
+  await expect(chip(page)).toHaveText('$0.40');
+  await expect(row(page, 'OGN-030/298').locator('app-card-price .chip')).toHaveText('$0.40');
   // Change printing on its row, back to the alt art.
   await row(page, 'OGN-030/298').locator('.row-change').click();
   const change = page.getByRole('dialog', { name: 'Change printing' });
   await change.getByRole('button', { name: /OGN-030a\/298/ }).first().click();
   await expect(change).toHaveCount(0);
-  await expect(link(page)).toHaveText('$5.57');
-  await expect(row(page, 'OGN-030a/298').locator('app-card-price a')).toHaveText('$5.57');
+  await expect(chip(page)).toHaveText('$5.57');
+  await expect(row(page, 'OGN-030a/298').locator('app-card-price .chip')).toHaveText('$5.57');
   // The newest row removed: the strip falls back; Undo brings it and its price back.
   await lock(page, VIKTOR, 'OGN-265/298');
-  await expect(link(page)).toHaveText('$1,234.50');
+  await expect(chip(page)).toHaveText('$1,234.50');
   await row(page, 'OGN-265/298').locator('.remove').click();
-  await expect(link(page)).toHaveText('$5.57');
+  await expect(chip(page)).toHaveText('$5.57');
+  await noticeSettled(page); // the Change printing dialog closed just before
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(link(page)).toHaveText('$1,234.50');
+  await expect(chip(page)).toHaveText('$1,234.50');
 });
 
 test('SCAN-108 (f), (h) / SPEC-020 AC 140 (e), AC 141 (f) (390): with no prices shown there is no chip and no empty third line; the strip, the slot and the guide box are where they are with prices', async ({ page }) => {
@@ -179,48 +191,36 @@ for (const size of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
   test.describe('on a touch screen', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: size });
 
-    test(`SCAN-108 (d), (f), SCAN-118 (c), SCAN-126 (f) / SPEC-020 AC 140 (c), (d) (${size.width}): a real tap on the strip's chip opens TCGplayer in a new tab, also while paused, and the scan is still paused after; its hit area is 44 px high inside the strip and leaves "Not right?" alone`, async ({ page }) => {
+    test(`SCAN-108 (d), (f), SCAN-118 (c), SCAN-126 (f) / SPEC-020 AC 140 (c), (d) (${size.width}): a real tap on the strip's price goes through the strip: no new tab, nothing asked of TCGplayer, the scan goes on, or stays paused, and the list is the same`, async ({ page }) => {
       test.setTimeout(120_000);
       await openScan(page, size);
       await lock(page, JINX, 'OGN-030a/298');
-      await expect(link(page)).toHaveText('$5.57');
-      const hit = await page.evaluate(() => {
-        const s = document.querySelector('app-scan-screen .strip')!.getBoundingClientRect();
-        const a = document.querySelector('app-scan-screen .strip app-card-price a')!;
-        const c = a.getBoundingClientRect();
-        const over = (x: number, y: number) => a.contains(document.elementFromPoint(x, y));
-        let high = 0;
-        for (let y = s.top - 30; y <= s.bottom + 30; y++) if (over(c.left + c.width / 2, y)) high++;
-        const n = document.querySelector('app-scan-screen .strip .not-right')!.getBoundingClientRect();
-        let onButton = 0;
-        for (let x = n.left + 1; x < n.right; x += 2) for (let y = n.top + 1; y < n.bottom; y += 2) if (over(x, y)) onButton++;
-        return { high, onButton, above: over(c.left + c.width / 2, s.top - 2), below: over(c.left + c.width / 2, s.bottom + 2) };
-      });
-      expect(hit.high).toBeGreaterThanOrEqual(44);
-      expect({ ...hit, high: 0 }).toEqual({ high: 0, onButton: 0, above: false, below: false });
+      await expect(chip(page)).toHaveText('$5.57');
+      const left = watchTcgplayer(page.context());
+      const before = await list(page);
       const tap = async () => {
-        const c = await box(link(page));
-        const [tab] = await Promise.all([page.context().waitForEvent('page'), page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2)]);
-        await tab.waitForURL('https://www.tcgplayer.com/product/900030');
-        await tab.close();
-        await page.bringToFront();
+        expect(await underChip(page)).toEqual({ strip: false, tap: true });
+        const c = await box(chip(page));
+        await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
       };
-      await tap();
       const pause = screen(page).locator('.pause');
-      if ((await pause.getAttribute('aria-label')) !== 'Pause scanning') throw new Error('the scan was paused by the tap');
+      await tap();
+      await expect(pause).toHaveAccessibleName('Pause scanning');
       await pause.click();
       await expect(pill(page)).toHaveText('Scanning paused');
-      await expect(link(page)).toHaveText('$5.57');
-      const before = await list(page);
+      await expect(chip(page)).toHaveText('$5.57');
       await tap();
+      await page.waitForTimeout(500); // nothing is to come of it
       await expect(pill(page)).toHaveText('Scanning paused');
       await expect(pause).toHaveAccessibleName('Resume scanning');
       expect(await list(page)).toEqual(before);
+      expect(left).toEqual([]);
+      expect(page.context().pages()).toHaveLength(1);
     });
   });
 }
 
-/** One-line names and codes: "$1,234.50" first, then a landscape Battlefield ("No Price Info", a link), "No Price Info" (no match), "$0.40". */
+/** One-line names and codes: "$1,234.50" first, then a landscape Battlefield ("No Price Info", a product with no price), "No Price Info" (no match), "$0.40". */
 const ROWS = ['OGN-265/298', 'OGN-275/298', 'OGN-247/298', 'OGN-030/298', 'OGN-280/298', 'OGN-281/298', 'OGN-277/298', 'OGN-288/298', 'OGN-015/298', 'OGN-012/298', 'OGN-001/298', 'OGN-002/298'];
 const openList = async (page: Page) => {
   const toggle = screen(page).locator('.toggle');
@@ -236,7 +236,7 @@ const openList = async (page: Page) => {
 
 for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height: 640, rows: 1.5 }, { width: 320, height: 640, rows: 1.5 }, { width: 844, height: 390, rows: 1.5 }, { width: 1440, height: 900, rows: 0 }]) {
   for (const prices of [true, false])
-    test(`SCAN-108 (b), (e), (f), (h), SCAN-157 (b) / SPEC-020 AC 140 (${prices ? 'a' : 'e'}), (f), AC 159, SPEC-021 AC 18, AC 21, AC 22 (${size.width} x ${size.height}, prices ${prices ? 'on' : 'off'}): 12 rows of one height; ${prices ? 'each chip is whole under its code and touches nothing, and the attribution ends the list' : 'no chip, no attribution, no empty line'}; the guide box is not covered and has not moved`, async ({ page }) => {
+    test(`SCAN-108 (b), (e), (f), (h), SCAN-157 (b) / SPEC-020 AC 140 (${prices ? 'a' : 'e'}), (f), AC 159, SPEC-021 AC 18, AC 21, AC 22 (${size.width} x ${size.height}, prices ${prices ? 'on' : 'off'}): 12 rows, ${size.width === 1440 ? 'one line 64 px and a wrapped name taller' : 'all one height'}; ${prices ? 'each chip is whole under its code and touches nothing, and the attribution ends the list' : 'no chip, no attribution, no empty line'}; the guide box is not covered and has not moved`, async ({ page }) => {
       test.setTimeout(120_000);
       const desktop = size.width === 1440;
       await openScan(page, size, prices, ROWS);
@@ -250,6 +250,7 @@ for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height
       expect(await box(screen(page).locator('.guide'))).toEqual(guide);
       expect(overlaps(guide, tray)).toBe(false);
       console.log(`AC 140 (f) ${size.width}x${size.height} prices ${prices ? 'on' : 'off'}: rows ${Math.min(...tall)} to ${Math.max(...tall)}, ${(shown.height / 64).toFixed(2)} shown, box ends ${guide.y + guide.height}, list from ${tray.y}`);
+      if (desktop) for (const h of tall) expect(h).toBeGreaterThanOrEqual(63); // SCAN-108 (h): a wrapped name takes a line more
       if (!desktop) {
         for (const h of tall) expect(Math.abs(h - 64)).toBeLessThanOrEqual(1);
         expect(shown.height / 64).toBeGreaterThanOrEqual(size.rows - 0.11);
@@ -267,6 +268,14 @@ for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height
         const c = r.locator('app-price-chip .chip');
         await expect(c).toHaveText(text);
         await expect(c.locator('app-icon:visible')).toHaveCount(0);
+        await plainText(r, text);
+        // Every corner of the price lies over the Change printing button, which takes the press.
+        await r.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+        const under = await c.evaluate((e) => {
+          const b = e.getBoundingClientRect();
+          return [[b.left + 1, b.top + 1], [b.right - 1, b.top + 1], [b.left + 1, b.bottom - 1], [b.right - 1, b.bottom - 1], [b.left + b.width / 2, b.top + b.height / 2]].map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.row-change'));
+        });
+        expect(under, `${code}: Change printing under the price`).toEqual([true, true, true, true, true]);
         const room = await r.evaluate((e) => e.querySelector('.fewer')!.getBoundingClientRect().left - e.querySelector('.row-text')!.getBoundingClientRect().left);
         const at = await box(c);
         console.log(`  ${size.width} ${code} "${text}": chip ${at.width.toFixed(1)} px, ${room.toFixed(1)} px up to the minus`);
@@ -277,10 +286,21 @@ for (const size of [{ width: 390, height: 844, rows: 2.2 }, { width: 360, height
         expect(at.y).toBeGreaterThanOrEqual(codeBox.y + codeBox.height);
         expect(at.y + at.height).toBeLessThanOrEqual(whole.y + whole.height);
       }
-      // Tab order: Change printing, the chip, then −.
+      // A mouse press on the price is a press on Change printing.
+      const left = watchTcgplayer(page.context());
+      const priced = row(page, 'OGN-030/298');
+      const change = page.getByRole('dialog', { name: 'Change printing' });
+      await priced.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      const mid = await box(priced.locator('app-card-price .chip'));
+      await page.mouse.click(mid.x + mid.width / 2, mid.y + mid.height / 2);
+      await expect(change).toBeVisible();
+      await expect(change).toContainText('OGN-030/298');
+      await page.keyboard.press('Escape');
+      await expect(change).toHaveCount(0);
+      expect(left).toEqual([]);
+      expect(page.context().pages()).toHaveLength(1);
+      // Tab order: Change printing, then −.
       await row(page, 'OGN-030/298').locator('.row-change').focus();
-      await page.keyboard.press('Tab');
-      await expect(row(page, 'OGN-030/298').locator('app-card-price a')).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(row(page, 'OGN-030/298').locator('.fewer')).toBeFocused();
       // Scrolled to the end: the last row, then both lines whole; the last row's buttons work.
@@ -307,46 +327,27 @@ for (const size of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
   test.describe('a list row on a touch screen', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: size });
 
-    test(`SCAN-108 (d), (f), SCAN-061 / SPEC-020 AC 140 (f) (${size.width}): real taps: the row's chip opens TCGplayer, the art and the name open Change printing, −, + and Remove work; the chip's hit area is at least 44 x 44 px, inside its row, off the art and the buttons`, async ({ page }) => {
+    test(`SCAN-108 (d), (f), SCAN-061 / SPEC-020 AC 140 (f) (${size.width}): real taps: the row's price, art and name open Change printing, −, + and Remove work; no tap opens a new tab or asks TCGplayer`, async ({ page }) => {
       test.setTimeout(120_000);
       await openScan(page, size, true, ROWS);
       await openList(page);
-      for (const [code, id] of [['OGN-265/298', 900265], ['OGN-275/298', 900275], ['OGN-030/298', 900031]] as const) {
+      const left = watchTcgplayer(page.context());
+      const change = page.getByRole('dialog', { name: 'Change printing' });
+      for (const code of ['OGN-265/298', 'OGN-275/298', 'OGN-030/298']) {
         const r = row(page, code);
         await r.evaluate((e) => e.scrollIntoView({ block: 'start' }));
-        const hit = await r.evaluate((e) => {
-          const a = e.querySelector('app-card-price a')!;
-          const over = (x: number, y: number) => a.contains(document.elementFromPoint(x, y));
-          const c = a.getBoundingClientRect();
-          const b = e.getBoundingClientRect();
-          const on = (q: string) => {
-            const n = e.querySelector(q)!.getBoundingClientRect();
-            let hits = 0;
-            for (let x = n.left + 0.5; x < n.right; x++) for (let y = n.top + 0.5; y < n.bottom; y++) if (over(x, y)) hits++;
-            return hits;
-          };
-          let [high, wide] = [0, 0];
-          for (let y = b.top + 0.25; y < b.bottom; y += 0.5) if (over(c.left + c.width / 2, y)) high += 0.5;
-          for (let x = b.left + 0.25; x < b.right; x += 0.5) if (over(x, c.top + c.height / 2)) wide += 0.5;
-          const name = e.querySelector('.row-name')!.getBoundingClientRect();
-          return { high, wide, outside: over(c.left + 5, b.top - 1) || over(c.left + 5, b.bottom + 1), art: on('.row-art'), fewer: on('.fewer'), more: on('.more'), remove: on('.remove'), name: over(name.left + 5, name.top + name.height / 2) };
-        });
-        console.log(`  ${size.width} ${code}: hit area ${hit.wide} x ${hit.high} px`);
-        expect(hit.high).toBeGreaterThanOrEqual(44);
-        expect(hit.wide).toBeGreaterThanOrEqual(44);
-        expect({ ...hit, high: 0, wide: 0 }).toEqual({ high: 0, wide: 0, outside: false, art: 0, fewer: 0, more: 0, remove: 0, name: false });
-        const c = await box(r.locator('app-card-price a'));
-        const [tab] = await Promise.all([page.context().waitForEvent('page'), page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2)]);
-        await tab.waitForURL(`https://www.tcgplayer.com/product/${id}`);
-        await tab.close();
-        await page.bringToFront();
+        const c = await box(r.locator('app-card-price .chip'));
+        await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2);
+        await expect(change, code).toBeVisible();
+        await expect(change, code).toContainText(code); // this row's card
+        await page.keyboard.press('Escape');
+        await expect(change).toHaveCount(0);
       }
       const r = row(page, 'OGN-030/298');
       const tap = async (q: string) => {
         const b = await box(r.locator(q));
         await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
       };
-      const change = page.getByRole('dialog', { name: 'Change printing' });
       for (const q of ['.row-art', '.row-name']) {
         await tap(q);
         await expect(change).toBeVisible();
@@ -359,6 +360,8 @@ for (const size of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
       await expect(r.locator('.count')).toHaveText('2');
       await tap('.remove');
       await expect(r).toHaveCount(0);
+      expect(left).toEqual([]);
+      expect(page.context().pages()).toHaveLength(1);
     });
   });
 }

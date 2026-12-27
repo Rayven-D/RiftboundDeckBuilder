@@ -16,6 +16,7 @@ import {
   bulkRemoveOptions,
   bulkSuggestions,
   bulkTitle,
+  type OwnedTargets,
   createOption,
   labelError,
   normalizeTagLabel,
@@ -28,6 +29,8 @@ export interface BulkTagsDialogData {
   readonly tags: Signal<StoredTags>;
   /** COLL-027 (c): one tag target per selected tile (the tiles' entry ids). */
   readonly targets: readonly TagTarget[];
+  /** The owned entries, so that tags under another id of a printing count too (CARD-088). */
+  owned?(): OwnedTargets;
   /** The copies the selected tiles count (the line under the title). */
   readonly copies: number;
   /**
@@ -441,7 +444,7 @@ export class BulkTagsDialog {
     if ('label' in p) return { label: p.label, excluded: false, k: 0, on: bulkOnLine(0, this.n) };
     const tag = this.stored().tags.find((t) => t.id === p.id);
     if (!tag) return null;
-    const k = bulkCount(this.stored(), this.targets, tag.id);
+    const k = bulkCount(this.stored(), this.targets, tag.id, this.data.owned?.());
     return { label: tag.label, excluded: tag.excludeFromDecks, k, on: bulkOnLine(k, this.n) };
   });
 
@@ -451,7 +454,7 @@ export class BulkTagsDialog {
   }
 
   protected readonly removeOptions = computed(() =>
-    bulkRemoveOptions(this.stored(), this.targets).map((o) => ({ ...o, on: bulkOnOption(o.k, this.n) })),
+    bulkRemoveOptions(this.stored(), this.targets, this.data.owned?.()).map((o) => ({ ...o, on: bulkOnOption(o.k, this.n) })),
   );
 
   protected readonly primary = computed(() => bulkPrimary(this.mode(), this.n));

@@ -1,8 +1,9 @@
 import { Component, ElementRef, computed, effect, input, signal, untracked, viewChild } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { Icon } from '../icon';
+import { tagTargetOf } from './collection-view';
 import type { StoredTags, TagId, TagTarget } from '../storage/records';
-import { TAG_TEXT, addedStatus, createOption, normalizeTagLabel, removedStatus, tagKeyOf, tagSuggestions, tagsOn } from './tag-edit';
+import { type OwnedTargets, TAG_TEXT, addedStatus, createOption, normalizeTagLabel, removedStatus, tagKeyOf, tagSuggestions, tagsOn } from './tag-edit';
 
 /** The outcome of one card-dialog tag edit: the label, or an inline error (null = the page showed the save notice). */
 export type CardTagResult = { ok: true; label: string } | { ok: false; error: string | null };
@@ -11,6 +12,8 @@ export type CardTagResult = { ok: true; label: string } | { ok: false; error: st
 export interface CardDialogTags {
   /** The stored tags; null while the tag store can't be read or saved (COLL-128 (f): the section is hidden). */
   tags(): StoredTags | null;
+  /** The owned entries, so that tags under another id of the printing show too (CARD-088). */
+  owned?(): OwnedTargets;
   /** COLL-128 (c): put a tag on the target: an existing one by id, or typed text (reused by key, else created). */
   add(target: TagTarget, pick: { id: TagId } | { text: string }): Promise<CardTagResult>;
   /** COLL-128 (b): take it off. */
@@ -264,8 +267,8 @@ let seq = 0;
   `,
 })
 export class CardTagsSection {
-  /** The clicked entry's tag target (the entry id: `p:<printingId>` or `u:<cardKey>`). */
-  readonly target = input.required<TagTarget>();
+  /** The clicked entry's tag target (`p:<printingId>` or `u:<cardKey>`), from its tile id. */
+  readonly target = input.required<TagTarget, string>({ transform: tagTargetOf });
   readonly api = input.required<CardDialogTags>();
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
 
@@ -288,14 +291,14 @@ export class CardTagsSection {
   private readonly stored = computed(() => this.api().tags());
   protected readonly chips = computed(() => {
     const s = this.stored();
-    return s ? tagsOn(s, this.target()) : [];
+    return s ? tagsOn(s, this.target(), this.api().owned?.()) : [];
   });
   /** COLL-128 (c): tags not on the target by key prefix, then "Create “…”" when the text matches no tag. */
   protected readonly options = computed((): Option[] => {
     const s = this.stored();
     if (!s) return [];
     const text = this.typed();
-    const out: Option[] = tagSuggestions(s, this.target(), text).map((t) => ({ id: `${this.ids.list}-${t.id}`, label: t.label, tagId: t.id }));
+    const out: Option[] = tagSuggestions(s, this.target(), text, this.api().owned?.()).map((t) => ({ id: `${this.ids.list}-${t.id}`, label: t.label, tagId: t.id }));
     const label = normalizeTagLabel(text);
     if (label && !s.tags.some((t) => t.key === tagKeyOf(label))) out.push({ id: `${this.ids.list}-create`, label: createOption(label), tagId: null });
     return out;

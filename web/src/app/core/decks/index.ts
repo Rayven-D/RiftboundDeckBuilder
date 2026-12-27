@@ -5,6 +5,7 @@
  */
 export * from './types';
 export { cachedDeckOwnership, deckOwnership } from './deck-ownership';
+export { codedPrintings, printingOf } from './printing-of';
 export { banStatus } from './ban-status';
 export { tileOwnership } from './tile-ownership';
 export type { OwnershipState, TileOwnership } from './tile-ownership';

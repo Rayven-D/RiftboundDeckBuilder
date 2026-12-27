@@ -22,6 +22,7 @@ export function addCardsDialogConfig(phone: boolean): MatDialogConfig {
  * the 64rem x 90vh dialog, at 40rem and below the OWN-163 tall sheet with the H-698 chrome (handle, title row, Close
  * 44 x 44, the head as the drag zone, the divider only while the body is scrolled). Only the body scrolls; an optional
  * footer bar (`[addCardsFoot]`, `footer` set) does not. Close goes through the host's `CardSheet` (its close rule).
+ * `[addCardsTop]` (H-1892) is a host's own part between the head and the body that doesn't scroll and has its own divider.
  * The body is the host's `app-add-cards-body` (and Collection's fill step), projected.
  */
 @Component({
@@ -29,7 +30,7 @@ export function addCardsDialogConfig(phone: boolean): MatDialogConfig {
   imports: [Icon, MatIconButton],
   host: { '[class.add-cards-shell--foot]': 'footer()' },
   template: `
-    <div class="head" [class.head--scrolled]="sheet().scrolled()" (pointerdown)="sheet().onPointerDown($event)">
+    <div class="head" [class.head--scrolled]="sheet().scrolled() && !top()" (pointerdown)="sheet().onPointerDown($event)">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="head-row">
         <h2 class="title" [id]="headingId()">{{ heading() }}</h2>
@@ -40,6 +41,7 @@ export function addCardsDialogConfig(phone: boolean): MatDialogConfig {
         </div>
       </div>
     </div>
+    <ng-content select="[addCardsTop]" />
     <div class="sheet-body" (scroll)="sheet().onBodyScroll($event)">
       <ng-content />
     </div>
@@ -58,6 +60,8 @@ export class AddCardsShell {
   readonly sheet = input.required<CardSheet>();
   /** The host has a footer bar (Collection's list footer). */
   readonly footer = input(false);
+  /** The host shows an `[addCardsTop]` part, whose divider replaces the head's (Your Displayed Cards, H-1892). */
+  readonly top = input(false);
 
   protected closeClicked(): void {
     const sheet = this.sheet();

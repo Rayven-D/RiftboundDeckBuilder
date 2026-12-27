@@ -8,6 +8,7 @@
  */
 import { displayName } from '../../core/cards/display-names';
 import type { FriendDeckView, FriendView, FriendWishlistEntry } from '@shared/friend-view';
+import { copiesOfPrinting, sameAsId } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { PlacesView } from '../../core/copies/types';
 import { initialHistory } from '../deck-history/history-shape';
@@ -50,8 +51,6 @@ export const FRIEND_TEXT = {
   trade: 'Trade',
   tradeWith: (name: string) => `Trade with ${name}`,
   asOf: (time: string) => `As of ${time}`,
-  /** H-1212 (idea B): a chip after "As of …". */
-  offlineChip: "You're offline",
   partial: (name: string) => `Some of ${name}'s data couldn't be shown.`,
   /**
    * F8 / Friends finding 5 (H-1423): a stranger or a removed friend gets the heading only, "You're not friends with
@@ -68,12 +67,8 @@ export const FRIEND_TEXT = {
   offline: "You're offline.",
   offlineNothing: 'Offline.',
   unknownName: 'this player',
-  // Collection (brief §5.2). F9 (H-1423): the name is in the title, so the count line is just the numbers.
-  countLine: (copies: number, cards: number) =>
-    `${copies.toLocaleString('en-US')} ${copies === 1 ? 'copy' : 'copies'} of ${cards.toLocaleString('en-US')} ${cards === 1 ? 'card' : 'cards'}`,
+  // Collection (brief §5.2)
   emptyCollection: 'Nothing shared yet.', // F8b
-  search: 'Search',
-  noMatch: 'No cards match your search.',
   // F10 (H-1423): the friend's name once per dialog (its title), not three times.
   whereHeading: 'Where they are',
   ownsAll: (n: number) => `${n} across all printings`,
@@ -212,27 +207,39 @@ export function friendViewToStores(view: FriendView): FriendStores {
 
 /**
  * FRND-056: X for one entry of a friend's wishlist, from the viewer's own collection: every copy of the card for an
- * Any printing entry, that printing's copies for a specific one (locked decks included).
+ * Any printing entry, that printing's copies for a specific one (locked decks included). With `catalog`, copies under an
+ * old and a new id of the printing add up (CARD-088).
  */
-export function ownedByYou(entry: Pick<FriendWishlistEntry, 'cardKey' | 'printingId' | 'anyPrinting'>, mine: StoredCollection | null): number {
+export function ownedByYou(
+  entry: Pick<FriendWishlistEntry, 'cardKey' | 'printingId' | 'anyPrinting'>,
+  mine: StoredCollection | null,
+  catalog: CollectionCatalogView | null = null,
+): number {
   const c = mine?.cards[entry.cardKey];
   if (!c) return 0;
-  return entry.anyPrinting ? c.quantity : (c.byPrinting[entry.printingId] ?? 0);
+  return entry.anyPrinting ? c.quantity : copiesOfPrinting(catalog, entry.cardKey, c.byPrinting, entry.printingId);
 }
 
 /**
  * Copies of a card the owner of `places` could send (brief §5.2, §5.5; SPEC-019's send rule: not in a locked deck),
- * in the take order (Card Inbox, folders, unlocked decks: the engine's row order). `copyKey` limits it to one printing.
+ * in the take order (Card Inbox, folders, unlocked decks: the engine's row order). `copyKey` limits it to one printing;
+ * with `catalog`, copies under another id of that printing count too (SPEC-001 CARD-088, H-1811), else that id only.
  * `first` is the copy key of the first sendable row (the Trade pre-fill's printing for an Any entry, brief §5.5).
  */
-export function sendable(places: PlacesView | null, cardKey: CardKey, copyKey: CopyKey | null = null): { count: number; first: CopyKey | null; owned: number } {
+export function sendable(
+  places: PlacesView | null,
+  cardKey: CardKey,
+  copyKey: CopyKey | null = null,
+  catalog: CollectionCatalogView | null = null,
+): { count: number; first: CopyKey | null; owned: number } {
   const cp = places?.byCard[cardKey];
   if (!cp) return { count: 0, first: null, owned: 0 };
+  const want = copyKey === null ? null : sameAsId(catalog, cardKey, copyKey);
   let count = 0;
   let owned = 0;
   let first: CopyKey | null = null;
   for (const r of cp.rows) {
-    if (copyKey !== null && r.copyKey !== copyKey) continue;
+    if (want !== null && sameAsId(catalog, cardKey, r.copyKey) !== want) continue;
     owned += r.count;
     const locked = r.place.kind === 'deck' && !!places!.byDeck[r.place.deckId]?.locked;
     if (locked) continue;

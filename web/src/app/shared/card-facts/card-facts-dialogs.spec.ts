@@ -3,14 +3,18 @@
  * one SPEC-005 OWN-014a Card block: the Deck detail card content (OWN-112 (g)), the deck editor card sheet (SPEC-006
  * DECK-149), the Wishlist details (SPEC-016 WISH-033 (g)) and the Collection card dialog (SPEC-007 COLL-103 (i)).
  */
+import { type Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import type { CollectionCatalogView, PlayableCard, Printing } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
+import { CARD_SYMBOLS, RIOT_SYMBOLS } from '../card-text/card-symbols';
+import { TEST_ART, TEST_SYMBOLS } from '../card-text/card-text-fixtures';
 import { CardDialog, type CardDialogData } from '../collection/card-dialog';
 import type { CardDetail } from '../collection/collection-view';
+import { KEYWORD_INDEX } from '../collection/keyword-list';
 import { DeckCardContent } from '../deck-detail/deck-card-content';
 import { detailDeck, detailView } from '../deck-detail/detail-fixtures';
 import { EditorCardDialog, type EditorCardData } from '../deck-editor/editor-sheets';
@@ -31,7 +35,6 @@ function playable(f: CardFactsInput, name = 'Test Card'): PlayableCard {
   return {
     cardKey: 'test card',
     name,
-    type: 'Spell',
     championTag: null,
     isSignature: null,
     isPreview: null,
@@ -171,6 +174,44 @@ function expectClean(el: HTMLElement): void {
   expect(block).not.toMatch(/\bbody\b/);
 }
 
+const symbolsOff: Provider = { provide: RIOT_SYMBOLS, useValue: false };
+const symbolsOn: Provider = { provide: CARD_SYMBOLS, useValue: signal(TEST_SYMBOLS) };
+const renderers = [renderDeckView, renderEditor, renderWishlist, renderCollection];
+
+describe('SPEC-022 symbols in Card facts, every card dialog (H-1794)', () => {
+  /** A token, so the symbol shows only when the dialog passes the stored `type` (SYM-022). */
+  const token = factsCard({ category: 'token', type: 'unit', domains: ['fury', 'calm'], stats: { energy: 12, power: 1, might: 5 }, text: 'Pay [1].' });
+  const lines = ['Card Type: Token', 'Domain: Fury, Calm', 'Energy: 12 | Power: 1 Fury / Calm', 'Might: 5'];
+
+  it('A11 / SYM-021 / SYM-022: symbols on: every dialog draws the same symbols and reads and copies the same words, the energy once', () => {
+    for (const render of renderers) {
+      TestBed.configureTestingModule({ providers: [symbolsOn] });
+      const el = render(token);
+      const facts = [...el.querySelectorAll('app-card-facts .fact')];
+      expect(facts.map((f) => f.textContent), render.name).toEqual(lines);
+      const drawn = facts.map((f) => [...f.querySelectorAll('svg')].map((s) => s.querySelector('.disc')?.getAttribute('fill') ?? s.getAttribute('viewBox')));
+      const [fury, calm] = [TEST_ART.fury.disc, TEST_ART.calm.disc];
+      expect(drawn, render.name).toEqual([[TEST_ART.unit.viewBox], [fury, calm], ['0 0 24 24', fury, calm], [TEST_ART.might.viewBox]]);
+      // SYM-013: silent, and only the energy number is hidden text (the circle draws it).
+      expect(facts.flatMap((f) => [...f.querySelectorAll('svg')]).every((s) => s.getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(facts.flatMap((f) => [...f.querySelectorAll('.sr-zero')]).map(text)).toEqual(['12']);
+      expect(text(el.querySelector('app-card-facts .rules'))).toBe('Pay 1 energy.');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('A10 / A14: symbols off: every dialog shows plain lines and token text, nothing drawn or hidden', () => {
+    for (const render of renderers) {
+      TestBed.configureTestingModule({ providers: [symbolsOff] });
+      const block = render(token).querySelector('app-card-facts')!;
+      expect([...block.querySelectorAll('.fact')].map((f) => f.innerHTML), render.name).toEqual(lines);
+      expect(text(block.querySelector('.rules'))).toBe('Pay [1].');
+      expect(block.querySelector('app-card-symbol, .sr-zero')).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+});
+
 describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
   it('OWN-112 (g) / OWN-014a / AC 90: the Deck detail card dialog shows the Card block, one Label: value line each, then the rules text', () => {
     const el = renderDeckView(BODY_SPELL);
@@ -232,14 +273,41 @@ describe('H-980 Card facts in every card dialog (OWN-014a)', () => {
     for (const r of results) expect(r).toEqual(BODY_LINES);
   });
 
-  it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (Deck detail, deck editor) shows no Keywords section', () => {
-    const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
-    for (const render of [renderDeckView, renderEditor]) {
-      const el = render(tank);
-      expect(factLines(el)).toContain('[Tank] (I must be assigned combat damage first.)');
-      expect(el.querySelector('app-keyword-list')).toBeNull();
-      expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
+  it('OWN-014b / AC 90a (H-1799): every card dialog shows a gear\'s Might as "+3" and its second text as its own line under the rules text, keywords as tags', () => {
+    const gear = factsCard({ category: 'gear', stats: { might: 3, mightBonus: 3 }, text: 'Attach this.', effect: '[Tank] (I must be assigned combat damage first.)' });
+    for (const render of renderers) {
+      const el = render(gear);
+      expect(factLines(el).slice(-3), render.name).toEqual(['Might: +3', 'Attach this.', 'Tank (I must be assigned combat damage first.)']);
+      expect(el.querySelectorAll('app-card-facts .rules')[1].querySelector('app-keyword-tag'), render.name).not.toBeNull();
       TestBed.resetTestingModule();
     }
+  });
+
+  it('SPEC-007 COLL-143 (a) / AC 105 (H-1765): the deck view, deck editor and Wishlist details have no Foil copies or Promo copies row, for a printing on the promo list', () => {
+    const doc = { schemaVersion: 1, enabled: true, s: {}, was: {}, promo: ['OGN-001', 'OGN-012'] };
+    localStorage.setItem('riftPrices.standins', JSON.stringify({ readAt: Date.now(), doc }));
+    try {
+      for (const render of [renderDeckView, renderEditor, renderWishlist]) {
+        const el = render(BODY_SPELL);
+        expect(factLines(el)).toEqual(BODY_LINES); // the details are there
+        expect(el.querySelector('.mark-row')).toBeNull();
+        expect(text(el)).not.toMatch(/Promo copies|Foil copies/);
+        TestBed.resetTestingModule();
+      }
+    } finally {
+      localStorage.removeItem('riftPrices.standins');
+    }
+  });
+
+  it('SPEC-011 AC 23 / KW-057: a host that does not say "keywords per SPEC-011" (the deck editor) shows no Keywords section', async () => {
+    const tank = factsCard({ category: 'unit', text: '[Tank] (I must be assigned combat damage first.)' });
+    const el = renderEditor(tank);
+    expect(factLines(el)).toContain('Tank (I must be assigned combat damage first.)'); // SYM-040: a tag, no brackets
+    // Checked with the keyword index loaded: before that no host shows the section (H-1492).
+    const index = TestBed.inject(KEYWORD_INDEX);
+    await vi.waitFor(() => expect(index().entries.length).toBeGreaterThan(0));
+    TestBed.tick();
+    expect(el.querySelector('app-keyword-list')).toBeNull();
+    expect([...el.querySelectorAll('h3')].map(text)).not.toContain('Keywords');
   });
 });

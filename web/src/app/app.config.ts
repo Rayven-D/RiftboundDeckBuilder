@@ -1,8 +1,9 @@
-import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
   withInMemoryScrolling,
+  withPreloading,
   Router,
   ViewTransitionInfo,
   withComponentInputBinding,
@@ -10,6 +11,8 @@ import {
 } from '@angular/router';
 import { routes } from './app.routes';
 import { dialogReopenPending } from './shared/dialog-history';
+import { PreloadPages } from './shared/preload-pages';
+import { watchRefusedBack } from './shared/refused-back';
 import { trackRouteTransition } from './shared/route-transition';
 import { skipIfStalled } from './shared/stalled-transition';
 import { MatDialog } from '@angular/material/dialog';
@@ -37,6 +40,9 @@ function currentRouter(): Router | null {
  * Route changes cross-fade with a slight rise of <main> (styles.scss), except on the first load.
  * A normal transition is never skipped: skipping makes Angular log an AbortError in dev builds (H-095 fix 1). Only one
  * that keeps the page frozen is (H-799, shared/stalled-transition.ts).
+ * H-1830: a second navigation during the fade (a quick Back or Forward) makes the browser skip the first transition, and
+ * Angular's router logs that as "AbortError: Transition was skipped" in dev builds only. Nothing is wrong then: the page
+ * is already the new one. The browser tests leave out exactly that line (e2e/console-errors.ts).
  * Under reduced motion the global CSS sets every view-transition animation to none, so the change
  * is instant. A navigation that stays on the same route (only the query changes) gets the
  * `vt-instant` class on <html> for the length of the transition, which does the same.
@@ -66,10 +72,13 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // H-1187: the footer's /privacy#who-we-are link scrolls to the heading (the offset under the header is set in App).
       withInMemoryScrolling({ anchorScrolling: 'enabled' }),
+      withPreloading(PreloadPages), // H-2160: only the routes marked `preload`
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: routeViewTransition,
       }),
     ),
+    // H-1970: "Keep editing" after a browser Back keeps the history as it was.
+    provideAppInitializer(() => watchRefusedBack()),
   ],
 };

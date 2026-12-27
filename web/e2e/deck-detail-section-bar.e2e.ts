@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { OPEN_DECK_ID, blockFirebase, buildSeed, scrollSettled, seedStorage, type Seed } from './fixtures';
 
 const ZONES = ['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard'] as const;
-/** `LAND_GAP` in deck-detail.ts: a jump lands the heading this far below the sticky bars. */
+/** `LAND_GAP` in deck-body.ts: a jump lands the heading this far below the sticky bars. */
 const LAND_GAP = 12;
 const WIDTHS = [
   { name: 'desktop 1440', width: 1440, height: 900 },

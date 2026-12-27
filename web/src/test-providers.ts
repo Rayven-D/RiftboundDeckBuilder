@@ -5,6 +5,11 @@
  */
 import type { Provider } from '@angular/core';
 import { PRICE_READER } from './app/core/prices/price-notice';
+import { STAND_IN_READER } from './app/core/prices/stand-in-reader';
 
-const providers: Provider[] = [{ provide: PRICE_READER, useValue: async () => null }];
+const providers: Provider[] = [
+  { provide: PRICE_READER, useValue: async () => null },
+  // H-1765: the same for the stand-in list, which a Collection card dialog asks for (PRICE-145).
+  { provide: STAND_IN_READER, useValue: async () => null },
+];
 export default providers;

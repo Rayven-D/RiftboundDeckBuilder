@@ -1,0 +1,109 @@
+// FRND-025 (d) (H-1885): the loading layouts of a friend's pages. The grids and the rail are friend-sections.scss's.
+
+.loading-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.rail-frame,
+.panel-frame {
+  display: none;
+}
+
+.rail-frame {
+  min-height: 16rem;
+}
+
+.panel-frame {
+  min-height: 12rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+// The place switcher's row on phones and tablets; beside the rail, the place heading's line.
+.heading-space {
+  height: 44px;
+}
+
+@media (min-width: 64rem) {
+  .loading-layout--rail {
+    grid-template-columns: 14rem minmax(0, 1fr);
+
+    // The bar's edges end at its column, as in the loaded page.
+    app-card-search {
+      margin-inline-start: calc(-1 * var(--space-5));
+    }
+  }
+
+  .loading-layout--panel {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+
+    app-card-search {
+      margin-inline-end: 0;
+      --search-gutter-end: 0px;
+    }
+  }
+
+  .rail-frame,
+  .panel-frame {
+    display: block;
+  }
+
+  .heading-space {
+    height: 1.5rem;
+  }
+}
+
+// The loaded Wishlist has two columns on phones and a gap above its grid.
+.wish-space {
+  margin-top: var(--space-4);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+
+.card-block {
+  aspect-ratio: var(--card-aspect-ratio);
+}
+
+.deck-block {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+
+  @media (max-width: 40rem) {
+    grid-template-columns: 4.5rem 1fr;
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+}
+
+.bars {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+
+  span {
+    width: 60%;
+    height: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+  }
+
+  span:nth-child(2) {
+    width: 40%;
+  }
+
+  span:nth-child(3) {
+    width: 70%;
+  }
+}

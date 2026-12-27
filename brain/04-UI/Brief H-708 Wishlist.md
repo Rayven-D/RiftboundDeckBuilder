@@ -179,7 +179,7 @@ Tablet / phone: under the missing list
 - Focus stays on the button after the click. Never moves the page.
 
 ## 6. Automatic update (WISH-070…077)
-- The import commit's own notice (SPEC-003, keeps its Undo) gains one sentence: " 3 cards removed: you have them now." ("1 card removed: you have it now."; updated H-1423, 2026-12-13; was "left your wishlist"). Count-downs are silent. **No separate wishlist notice** (spec; the Direction draft had one).
+- The import commit's own notice (SPEC-003, keeps its Undo) gains one sentence: " 3 cards removed from your wishlist: you have them now." ("1 card removed from your wishlist: you have it now."; updated H-1759, 2026-12-25). Count-downs are silent. **No separate wishlist notice** (spec; the Direction draft had one).
 - Page open while entries change: it updates in place, keeps scroll; a leaving tile fades over `--dur-fast`; under reduced motion it disappears at once. Tiles after it do not animate their reflow (kept calm, *default, proposed*).
 - The import's Undo restores the entries; they reappear without animation.
 
@@ -192,7 +192,7 @@ Tablet / phone: under the missing list
 | Tile | "Want 2"; "Want 2 · OGN-012a Showcase"; "Needed for Jinx Aggro"; "Needed for 2 decks" |
 | Details | "Want"; "Printing"; "Any printing"; "Needed for"; "Jinx Aggro · needs 2"; "You own 1"; "You don't own any yet"; "Remove from wishlist" (updated H-1423, 2026-12-13: "None of your decks need this card right now." and "Select a card to see its details." are removed; the stepper value is "2") |
 | Deck detail | "Add to wishlist"; aria "Add missing cards to wishlist" |
-| Notices (updated H-1423, 2026-12-13) | "Added 11 copies of 7 cards." (Deck detail: "Added 7 cards."); "Already on your wishlist."; "Removed Ion Arc."; "Combined with your other OGN-012a Showcase entry."; "That card left your wishlist."; "3 cards removed: you have them now."; "Max 99."; "Wishlist full (2,000)." |
+| Notices (updated H-1423, 2026-12-13) | "Added 11 copies of 7 cards." (Deck detail: "Added 7 cards."); "Already on your wishlist."; "Removed Ion Arc."; "Combined with your other OGN-012a Showcase entry."; "That card left your wishlist."; "3 cards removed from your wishlist: you have them now." (updated H-1759, 2026-12-25); "Max 99."; "Wishlist full (2,000)." |
 | States (updated H-1423, 2026-12-13) | "Your wishlist is empty"; "Add cards or a deck's missing cards."; "No matches."; "Your wishlist couldn't be read." (the banner; the disabled-button reason is "Wishlist unreadable.") |
 
 American spelling throughout. Reading level: short, plain, no jargon.

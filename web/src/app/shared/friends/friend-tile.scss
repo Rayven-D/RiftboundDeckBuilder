@@ -1,0 +1,45 @@
+// SPEC-018 FRND-075 (H-1883), Brief H-1883 §1.2: existing tokens only.
+// The pictures, the counts and their column: friend-tile-face.scss. What Home's example tiles share too: _tile.scss.
+@use './tile' as tile;
+
+:host {
+  @include tile.friend-tile-frame;
+
+  // As the Decks grid (OWN-084): off-screen tiles are skipped and keep a reserved height.
+  content-visibility: auto;
+  contain-intrinsic-size: auto 6rem;
+  overflow-clip-margin: 3px; // H-1898: the rows kept while raised, below the edge, outside the clip of the line above
+}
+
+.name {
+  @include tile.whole-tile-link;
+  @include tile.friend-name;
+}
+
+.name-text {
+  @include tile.friend-name-text;
+}
+
+.trade-chip {
+  @include tile.above-link;
+  @include tile.trade-chip;
+}
+
+.actions {
+  @include tile.friend-actions;
+}
+
+.trade {
+  @include tile.above-link;
+  @include tile.trade-button;
+}
+
+.more {
+  @include tile.above-link;
+}
+
+.row-error {
+  @include tile.row-error;
+
+  grid-column: 1 / -1;
+}

@@ -744,6 +744,130 @@ describe('H-183 string.size() unit', () => {
 /** Recorded by the H-183 probe above against the Firestore emulator (H-176, 2026-11-25; re-run on lastClientVersion in H-213): UTF-16 units. Production is unverified. */
 const SIZE_UNIT = 'UTF-16 units';
 
+describe('SYNC-192 / SPEC-010 AC 144 picked cards users/{uid}/profile/cards (H-1892)', () => {
+  const CARDS = 'users/uA/profile/cards';
+  const pick = (n: number, over: Record<string, unknown> = {}) => ({ cardKey: `card ${n}`, printingId: `OGN-00${n}`, ...over });
+  const cardsDoc = (cards: unknown = [pick(1)], over: Record<string, unknown> = {}) => ({ ...meta(), cards, ...over });
+  const store = (data: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (ctx) => setDoc(ref(ctx.firestore() as unknown as Firestore, CARDS), data));
+  const stored = () => store({ ...cardsDoc(), syncedAt: T });
+  /** Refused as a create and as an update. */
+  async function refused(data: Record<string, unknown>, what: string): Promise<void> {
+    await env.clearFirestore();
+    await seed();
+    await expect(assertFails(setDoc(ref(db('uA'), CARDS), data)), `create: ${what}`).resolves.toBeDefined();
+    await stored();
+    await expect(assertFails(setDoc(ref(db('uA'), CARDS), data)), `update: ${what}`).resolves.toBeDefined();
+  }
+
+  it('AC 144 the owner gets it, also when it does not exist, and creates and updates it with 0 to 3 cards', async () => {
+    const a = db('uA');
+    await assertSucceeds(getDoc(ref(a, CARDS)));
+    for (const cards of [[], [pick(1)], [pick(1), pick(2)], [pick(1), pick(2), pick(3)]]) {
+      await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(ref(ctx.firestore() as unknown as Firestore, CARDS)));
+      await assertSucceeds(setDoc(ref(a, CARDS), cardsDoc(cards)));
+      await assertSucceeds(setDoc(ref(a, CARDS), cardsDoc(cards)));
+    }
+    await assertSucceeds(getDoc(ref(a, CARDS)));
+  });
+
+  it('AC 144 the longest ids pass: 200 and 40 characters', async () => {
+    const longest = pick(1, { cardKey: 'x'.repeat(200), printingId: 'x'.repeat(40) });
+    await assertSucceeds(setDoc(ref(db('uA'), CARDS), cardsDoc([longest, longest, longest])));
+  });
+
+  it('AC 144 four cards, or cards that are not a list, are denied', async () => {
+    await refused(cardsDoc([pick(1), pick(2), pick(3), pick(4)]), 'four');
+    for (const cards of [null, 'card 1', 1, {}, { 0: pick(1) }]) await refused(cardsDoc(cards), JSON.stringify(cards));
+  });
+
+  it('AC 144 a bad entry is denied in each of the three places', async () => {
+    const bad: unknown[] = [
+      null,
+      'card 1',
+      7,
+      {},
+      { cardKey: 'card 1' },
+      { printingId: 'OGN-001' },
+      pick(1, { note: 'x' }),
+      pick(1, { cardKey: '' }),
+      pick(1, { cardKey: 'x'.repeat(201) }),
+      pick(1, { cardKey: 7 }),
+      pick(1, { cardKey: null }),
+      pick(1, { printingId: '' }),
+      pick(1, { printingId: 'x'.repeat(41) }),
+      pick(1, { printingId: 12 }),
+      pick(1, { printingId: ['OGN-001'] }),
+    ];
+    const a = db('uA');
+    for (const entry of bad) {
+      for (const place of [0, 1, 2]) {
+        const cards: unknown[] = [pick(1), pick(2), pick(3)];
+        cards[place] = entry;
+        await expect(assertFails(setDoc(ref(a, CARDS), cardsDoc(cards))), `${place}: ${JSON.stringify(entry)}`).resolves.toBeDefined();
+      }
+      await refused(cardsDoc([entry]), JSON.stringify(entry));
+    }
+  }, 60_000);
+
+  it('AC 144 an extra or missing document key, schemaVersion 2, a wrong updatedAt or a client-set syncedAt is denied', async () => {
+    await refused(cardsDoc([pick(1)], { note: 'x' }), 'extra key');
+    for (const key of ['schemaVersion', 'updatedAt', 'syncedAt', 'cards']) {
+      const d: Record<string, unknown> = cardsDoc();
+      delete d[key];
+      await refused(d, `no ${key}`);
+    }
+    await refused(cardsDoc([pick(1)], { schemaVersion: 2 }), 'schemaVersion 2');
+    await refused(cardsDoc([pick(1)], { updatedAt: 'now' }), 'updatedAt');
+    await refused(cardsDoc([pick(1)], { syncedAt: T }), 'syncedAt');
+    // An update of single fields is checked as the whole document.
+    await assertFails(updateDoc(ref(db('uA'), CARDS), { note: 'x', syncedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref(db('uA'), CARDS), { cards: [], syncedAt: serverTimestamp() }));
+  });
+
+  it('AC 144 the owner can not delete or list it, nor use another document under profile', async () => {
+    await stored();
+    const a = db('uA');
+    await assertFails(deleteDoc(ref(a, CARDS)));
+    await assertFails(getDocs(collection(a, 'users/uA/profile')));
+    await assertFails(getDoc(ref(a, 'users/uA/profile/other')));
+    await assertFails(setDoc(ref(a, 'users/uA/profile/other'), cardsDoc()));
+  });
+
+  it('AC 144 another user, friend or not, and a signed-out client can not get, list, create, update or delete it', async () => {
+    for (const friend of [false, true]) {
+      if (friend) {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+          const f = ctx.firestore() as unknown as Firestore;
+          await setDoc(ref(f, 'users/uA/friends/uB'), { username: 'Bo', since: T });
+          await setDoc(ref(f, 'users/uB/friends/uA'), { username: 'Al', since: T });
+        });
+      }
+      for (const uid of ['uB', null]) {
+        const f = db(uid);
+        await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(ref(ctx.firestore() as unknown as Firestore, CARDS)));
+        await assertFails(setDoc(ref(f, CARDS), cardsDoc()));
+        await stored();
+        await assertFails(getDoc(ref(f, CARDS)));
+        await assertFails(getDocs(collection(f, 'users/uA/profile')));
+        await assertFails(setDoc(ref(f, CARDS), cardsDoc()));
+        await assertFails(updateDoc(ref(f, CARDS), { cards: [], syncedAt: serverTimestamp() }));
+        await assertFails(deleteDoc(ref(f, CARDS)));
+      }
+    }
+  });
+
+  it('AC 144 / SYNC-113 it can not be created while the account does not exist; in one batch with the account it can', async () => {
+    await env.clearFirestore();
+    const a = db('uA');
+    await assertFails(setDoc(ref(a, CARDS), cardsDoc()));
+    const batch = writeBatch(a);
+    batch.set(ref(a, 'users/uA'), account());
+    batch.set(ref(a, CARDS), cardsDoc());
+    await assertSucceeds(batch.commit());
+  });
+});
+
 describe('SYNC-113 creates need the account document', () => {
   beforeEach(async () => {
     await env.clearFirestore();

@@ -119,7 +119,7 @@ Go through the tables and mark **Keep?** with "keep", "cut", or your own wording
 | ID | Where | Current text | Proposed | Note | Keep? |
 |---|---|---|---|---|---|
 | K1 | Card dialog and Wishlist details, under every keyword | "Source: reminder text on Confront, as of Dec 7, 2026" | **Remove** | RJ's example; 3 lines per card at 390 | |
-| K2 | Card dialog and Wishlist details, "Card" block | "Card Type: Unit" / "Domain: Fury" / "Energy: 6" / "Might: 6" (test data: "Domain: Unknown") | "Unit · Fury · 6 energy · 6 might" on one line; hide "Unknown" | labels repeat on every card || reverted by RJ 2026-12-14 ("Revert the card details to what it was previously, where it had different rows for each and energy and power was split with \|"): labelled rows restored |
+| K2 | Card dialog and Wishlist details, "Card" block | "Card Type: Unit" / "Domain: Fury" / "Energy: 6" / "Might: 6" (test data: "Domain: Unknown") | "Unit · Fury · 6 energy · 6 might" on one line; hide "Unknown" | labels repeat on every card | reverted by RJ 2026-12-14 ("Revert the card details to what it was previously, where it had different rows for each and energy and power was split with \|"): labelled rows restored |
 | COLL-C3 | Card dialog Tags, no tags | "No tags yet." (under "Tags", label "Add a tag") | **Remove** | the empty field says it | |
 | COLL-C4 | Card dialog, card with an exclude tag | "1 not counted in your decks" + chip "Excluded from decks" + Where row "Not used for decks: tagged Trade binder" | **Remove** "1 not counted in your decks" | three lines say one thing | |
 | C30 | Card dialog Friends section | "Hides every printing of {name} from friends." / "Friends don't see any printing of {name}." | **Remove** the first; "Hidden from friends." for the second | button label says it | |
@@ -169,7 +169,7 @@ Go through the tables and mark **Keep?** with "keep", "cut", or your own wording
 | K5 | Card panel, empty states | "No other deck uses this card." | **Remove** | hide empty sections | |
 | DECK-C6 | Card panel and card sheet, "This deck" block | "In this deck: 1 of 1" (under "Legend, 1 of 1 available") | **Remove** | count is right above | |
 | DECK-C7 | Card panel, "Your printings" | "Counts toward this deck" | **Remove** |  | |
-| DECK-C8 | Card panel, "Card" block | "Card Type: Legend" (type already in the line above) | **Remove** | or the whole block when Domain is Unknown || reverted by RJ 2026-12-14 ("Revert the card details to what it was previously, where it had different rows for each and energy and power was split with \|"): labelled rows restored |
+| DECK-C8 | Card panel, "Card" block | "Card Type: Legend" (type already in the line above) | **Remove** | or the whole block when Domain is Unknown | reverted by RJ 2026-12-14 ("Revert the card details to what it was previously, where it had different rows for each and energy and power was split with \|"): labelled rows restored |
 | DECK-C9 | Card sheet, phone | "2 more are in Generated Locked B" / "2 more are in Generated Locked A" plus the "4 owned but not available" list | Keep only the "owned but not available" list | same fact twice | |
 | DECK-C5 | `/decks/:id` lock notice | "Can't lock. Missing 11 cards." | "Can't lock. Missing 11 copies." | 11 = copies; spec OWN-116 says "cards" | |
 | D16 | Lock dialog and notices | "Its cards and copies stay as they are until you unlock it." / "{deck} is unlocked. You can change its cards and copies again." | "Cards and copies stay put until you unlock." / "{deck} unlocked." |  | |

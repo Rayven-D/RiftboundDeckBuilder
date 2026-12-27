@@ -7,9 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WISH_MAX_ENTRIES, addCard, emptyWishlist, removeOneCard, wantedCopies } from '../../core/wishlist/wishlist';
 import type { StoredWishlist } from '../storage/records';
 import { AppDialog } from '../app-dialog';
+import { withStandIns } from '../cards/stand-ins';
+import { FURY, REAL, listDoc } from '../cards/testing/stand-in-fixtures';
 import { resetDialogHistory } from '../dialog-history';
 import { generateLargeSample } from '../collection/sample-data';
 import { WishlistAddDialog, type WishlistAddDialogData, wishAddStatus } from './wishlist-add-dialog';
+import { emptyFilters } from '../search/card-search';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../search/testing/no-match';
 
 @Component({ template: '' })
@@ -360,6 +363,21 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
     expect(wishAddStatus('Ion Arc', 0)).toBe('Ion Arc removed from your wishlist.');
   });
 
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    await open(fakePage().data);
+    const bar = searchBarIn(container());
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await settle(200);
+    const clear = container().querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(container(), 'Clear all');
+    await settle(200);
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(container().querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
+  });
+
   it('SPEC-014 AC 24 / SEARCH-052 (b), (c) (H-1080): `zzzz` with only Include rules text, Fits with no domain or Has all with no keyword shows "No cards match “zzzz”." with Clear search and no Clear all; the setting stays after Clear search', async () => {
     await open(fakePage().data);
     for (const c of NOT_FILTERS) {
@@ -374,5 +392,14 @@ describe('Wishlist Add cards overlay (SPEC-016 WISH-021…028, Note H-977, H-978
       expect(searchBarIn(container()).filters(), c.name).toEqual(c.filters);
       expect(noMatchState(container()).buttons, c.name).toEqual([]);
     }
+  });
+
+  it('WISH-086, SEARCH-073, CARD-086 (a) / AC 35, SPEC-014 AC 27: the Fury Rune result shows the default printing: no chip and no stand-in line', async () => {
+    const { view } = withStandIns(REAL, listDoc());
+    await open({ ...fakePage().data, catalog: { ...view, cards: { [FURY]: view.cards[FURY] } } });
+    const li = resultOf('Fury Rune');
+    expect(li.querySelector('img')!.getAttribute('src')).toBe(REAL.printings[REAL.cards[FURY].defaultPrintingId].art.thumbnailUrl);
+    expect(li.querySelector('app-stand-in-chip')).toBeNull();
+    expect(container().textContent).not.toContain('Stand-in');
   });
 });

@@ -6,11 +6,11 @@ import committedSnapshot from '../../../../../data/cards.json';
 import { catalogFromSnapshot, type CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { banStatus, computeDeckOwnership } from '../../core/decks';
 import { deckFormats, deckRulesOf, formatChip, formatLegality, zoneTarget } from './format-legality';
-import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, FORMAT_TODAY, YI, deckOf, formatInput } from './format-fixtures';
+import { FORMAT_CATALOG, FORMAT_DATA, FORMAT_DECK, FORMAT_FOF_2V2_BANNED, FORMAT_TODAY, YI, deckOf, formatInput } from './format-fixtures';
 import { banText } from './detail-view';
 
 describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
-  it('SPEC-005 AC 65 OWN-149 / OWN-150: a Standard deck with Fight or Flight: chip "2v2: legal" and a Banned chip; in 2v2: no ban chip, chip "Standard: not legal"', () => {
+  it('SPEC-005 AC 65 OWN-149 / OWN-150: as of 2026-11-28 a Standard deck with Fight or Flight: chip "2v2: legal" and a Banned chip; in 2v2: no ban chip, chip "Standard: not legal"', () => {
     const std = deckFormats(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, 'standard', FORMAT_TODAY);
     expect(std.main.name).toBe('Standard');
     expect(std.main.verdict).toBe('illegal');
@@ -28,6 +28,13 @@ describe('Deck formats (SPEC-005 OWN-149…151, SPEC-002 LEGAL-F08)', () => {
     expect(two.main.label).toBe('Legal in 2v2');
     expect(two.chips.map((c) => c.text)).toEqual(['Standard: not legal']);
     expect(banOf('2v2')).toBeNull();
+  });
+
+  it('SPEC-002 AC 36 / LEGAL-F05 (b): as of 2026-12-26 the same deck has chip "2v2: not legal"; its 2v2 Rule check says Fight or Flight is banned, with no date', () => {
+    const [chip] = deckFormats(FORMAT_DATA, FORMAT_CATALOG, FORMAT_DECK, 'standard', FORMAT_FOF_2V2_BANNED).chips;
+    expect(chip).toMatchObject({ text: '2v2: not legal', verdict: 'illegal', buttonLabel: '2v2: not legal. Open rule check for 2v2' });
+    expect(chip.ruleCheck!.banned).toEqual([{ text: 'Fight or Flight, banned', zone: 'Main Deck', upcoming: false }]);
+    expect(chip.ruleCheck!.failed).toEqual(['Fight or Flight is banned.']);
   });
 
   it('SPEC-005 AC 66 OWN-149 (c) / OWN-151: the failing chip opens "Rule check: Standard" with Fight or Flight, its zone and ban date; the main Rule check is "Rule check: 2v2"; a legal chip is plain text', () => {

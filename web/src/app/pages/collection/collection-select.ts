@@ -6,6 +6,9 @@ import type { CopyMove, PlaceRef } from '../../core/copies/types';
 export const COLLECTION_SELECT_TEXT = {
   select: 'Select',
   done: 'Done',
+  /** H-2182 (RJ: "select all"; the wording *default, proposed*). */
+  selectAll: 'Select all',
+  deselectAll: 'Deselect all',
   cancel: 'Cancel',
   moveTo: 'Move to…',
   /** UI sweep 2026-12-13 finding 12: one verb (Delete) for copies leaving the collection; "…" as it asks first. */
@@ -17,6 +20,9 @@ export const COLLECTION_SELECT_TEXT = {
   /** RJ 2026-12-10: moving copies out of a deck asks first (RJ's words). */
   moveFromDecks: 'Some decks contain these cards you are about to move. Proceed?',
   moveFromDecksConfirm: 'Move',
+  /** H-2196: the same question when copies outside decks would move too (the wording *default, proposed*). */
+  skipDecks: 'Skip cards in decks',
+  moveAll: 'Move all',
   /** RJ 2026-12-10: some selected copies are in locked decks, which keep them (RJ's words). */
   lockedIgnored: 'Some cards are in locked decks and will be ignored.',
 } as const;
@@ -62,4 +68,13 @@ export function spreadMoves(picked: readonly CopyMove[], sources: readonly CopyM
     }
   }
   return out;
+}
+
+/**
+ * COLL-118 (h) (H-2196), Skip cards in decks: the same picks from Card Inbox and folders only. A line's number stays its limit, so one
+ * with fewer copies outside decks moves those. Empty when nothing outside decks would move.
+ */
+export function spreadOutsideDecks(picked: readonly CopyMove[], sources: readonly CopyMove[]): CopyMove[] {
+  const outside = sources.filter((s) => s.from.kind !== 'deck');
+  return spreadMoves(picked, outside);
 }

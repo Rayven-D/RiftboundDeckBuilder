@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Icon } from '../../shared/icon';
-import { TRADE_TEXT } from '../../shared/trades/trade-screen';
+import { TRADE_BANNER_TEXT } from '../../shared/trades/trade-banner-text';
 
 export interface TradeBannerData {
   readonly text: string;
@@ -121,7 +121,7 @@ export class TradeBannerView {
     const path = (this.url() ?? '').split(/[?#]/)[0];
     return path === '/friends' || path.startsWith('/friends/') ? null : this.banner.current();
   });
-  protected readonly text = TRADE_TEXT;
+  protected readonly text = TRADE_BANNER_TEXT;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private from: HTMLElement | null = null;
 

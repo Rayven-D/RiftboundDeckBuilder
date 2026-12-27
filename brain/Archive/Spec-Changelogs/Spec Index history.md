@@ -13,6 +13,7 @@ Split into three notes on 2026-12-13 so each is cheap to open; the original word
 
 | Note | Rows |
 |---|---|
+| [[Spec Index history 2026-12-24]] | all rows but SPEC-020, as they stood on 2026-12-24 |
 | [[Spec Index history SPEC-001 to SPEC-006]] | SPEC-001 to SPEC-006 |
 | [[Spec Index history SPEC-007 to SPEC-013]] | SPEC-007 to SPEC-013 |
 | [[Spec Index history SPEC-014 to SPEC-019]] | SPEC-014 to SPEC-019 |

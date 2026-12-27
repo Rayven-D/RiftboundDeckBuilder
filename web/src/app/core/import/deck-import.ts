@@ -43,7 +43,7 @@ export const DECK_SAVE_TEXT = {
  * resolves the list against the card catalog (nothing is written, DECK-003); Save writes one new deck through the
  * tracked `stores.decks` (account cache, stamped for sync, DECK-090, SYNC-031) and nothing else (DECK-002). A failed
  * write returns the error and the dialog stays open (DECK-092, DECK-093, DECK-098). After a written save the
- * snack bar "Deck saved." offers View deck (DECK-098); the page stays where it is.
+ * snack bar reads "Deck saved.", with Undo only when copies moved (DECK-098); the page stays where it is.
  */
 @Injectable({ providedIn: 'root' })
 export class DeckImport implements DeckImportCommitter {

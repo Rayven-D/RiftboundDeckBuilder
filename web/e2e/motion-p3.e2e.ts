@@ -11,7 +11,7 @@
  * `window.scrollTo` (init script). Test data: fixtures.ts.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, scrollSettled, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, scrollSettled, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 
 const VIEWPORTS = [
@@ -83,15 +83,6 @@ async function setup(page: Page, vp: (typeof VIEWPORTS)[number], reduce: boolean
   await seedStorage(page, seed);
 }
 
-/** A notice at the top (the sync notice of the blocked Firebase) would cover the sticky bars. */
-async function dismissNotices(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) {
-    await ok.first().click();
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  }
-}
-
 for (const vp of VIEWPORTS) {
   for (const m of MOTION) {
     test(`H-733 check 14 / S12 (${vp.name}, ${m.name}): a Collection sort fades the grid only, over --dur-fast / --ease-out; none when reduced`, async ({ page }) => {
@@ -135,7 +126,7 @@ for (const vp of VIEWPORTS) {
       const notes = page.locator('#deck-description');
       const toggle = page.locator('button[aria-controls="deck-description"]');
       await expect(toggle).toHaveText('Show more');
-      await dismissNotices(page);
+      await dismissNotice(page);
       await page.waitForTimeout(300);
       const h1 = page.locator('h1').first();
       const topBefore = (await h1.boundingBox())!.y;
@@ -187,7 +178,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(`/decks/${OPEN_DECK_ID}`);
       await expect(page.locator('.section-nav a[data-zone]')).toHaveCount(6);
       await page.waitForTimeout(400);
-      await dismissNotices(page);
+      await dismissNotice(page);
 
       // Heading offsets (page y) and the viewport: pick the farthest section from the top.
       const geo = await page.evaluate(() => ({

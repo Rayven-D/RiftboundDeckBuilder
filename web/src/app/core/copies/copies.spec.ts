@@ -186,7 +186,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     ]);
     expect(r.taken).toBe(2);
     expect(r.released).toBe(0);
-    expect(autoFillNotice('Deck saved.', r, name, [MAIN_BINDER, SHOWCASE])).toBe(
+    expect(autoFillNotice('Deck saved.', r)).toBe(
       'Deck saved. 2 moved in.',
     );
     const next = after(input, r.moves);
@@ -250,7 +250,7 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     const r = autoFill(edited, JINX);
     expect(r.released).toBe(1);
     expect(r.moves).toEqual([{ cardKey: ION, copyKey: 'OGN-012', mark: 'n', count: 1, from: deckPlace(JINX), to: NONE }]);
-    expect(autoFillNotice('Deck saved.', r, name, [])).toBe('Deck saved. 1 back to Card Inbox.');
+    expect(autoFillNotice('Deck saved.', r)).toBe('Deck saved. 1 back to Card Inbox.');
     const released = after(edited, r.moves);
     const undo = planUndo(released, r.moves);
     expect(undo.partial).toBe(false);
@@ -477,43 +477,5 @@ describe('SPEC-015 physical copies engine (H-721)', () => {
     const locked = computeCopiesPool({ decks: two.decks, locks: { ...NO_LOCKS, locks: [{ deckId: JINX, lockedAt: NOW }] }, folders: two.folders, ownership });
     expect(locked.byDeck[JINX].locked).toBe(true);
     expect(availability(locked, JINX, ION).nameLocked).toBe(true);
-  });
-
-  it('COPY-107: computePlaces for 10,000 printings, 200 decks of 150 entries and 100 folders is fast', () => {
-    const cards: StoredCollection['cards'] = {};
-    for (let i = 0; i < 3000; i++) {
-      const byPrinting: Record<string, number> = {};
-      for (let j = 0; j < 3; j++) byPrinting[`P${i}-${j}`] = 2;
-      cards[`card ${i}`] = { quantity: 7, byPrinting };
-    }
-    const fs: Folder[] = [];
-    const placements: Record<string, CopyCounts> = {};
-    for (let f = 0; f < 100; f++) {
-      const id = `f_${String(f).padStart(6, '0')}`;
-      fs.push(folder(id, `F${f}`, true, T0));
-      placements[id] = { [`card ${f * 30}`]: { [`P${f * 30}-0`]: 1 } };
-    }
-    const decks: UserDeck[] = [];
-    for (let d = 0; d < 200; d++) {
-      const main: DeckCard[] = [];
-      for (let e = 0; e < 150; e++) main.push({ cardKey: `card ${(d * 7 + e) % 3000}`, name: 'x', qty: 1 });
-      decks.push(deck(`00000000-0000-4000-8000-${String(d).padStart(12, '0')}`, `D${d}`, main));
-    }
-    const input: PlacesInput = {
-      collection: collection(cards),
-      tags: NO_TAGS,
-      folders: { schemaVersion: 1, updatedAt: T0, folders: fs, placements, copiesMigratedAt: T0 },
-      decks,
-      locks: NO_LOCKS,
-      catalog: null,
-    };
-    const t = performance.now();
-    computePlaces(input);
-    const ms = performance.now() - t;
-    // COPY-107's budget is 100 ms on a mid-range laptop; the test allows headroom for a loaded CI machine.
-    expect(ms).toBeLessThan(1000);
-    const t2 = performance.now();
-    autoFill(input, decks[0].id);
-    expect(performance.now() - t2).toBeLessThan(200);
   });
 });

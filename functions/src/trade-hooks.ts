@@ -8,7 +8,6 @@ import {
   type Firestore,
   type QueryDocumentSnapshot,
   type Transaction,
-  type WriteBatch,
 } from 'firebase-admin/firestore';
 import { TRADE_RETENTION_MS, type CancelReason, type TradeDoc, type TradeHistoryEntry } from '../../shared/trades';
 
@@ -51,56 +50,57 @@ export function cancelTradesInTx(tx: Transaction, open: readonly QueryDocumentSn
   for (const d of open) tx.update(d.ref, cancelFields(d.data() as TradeDoc, 'unfriended', now));
 }
 
-/** Deletes or updates in batches of at most 400 operations. */
-async function commitAll(db: Firestore, ops: ((b: WriteBatch) => void)[]): Promise<void> {
-  for (let i = 0; i < ops.length; i += 400) {
-    const batch = db.batch();
-    for (const op of ops.slice(i, i + 400)) op(batch);
-    await batch.commit();
-  }
+/** Runs `task` for every item, at most 10 at a time. */
+async function forEachOf<T>(items: readonly T[], task: (item: T) => Promise<unknown>): Promise<void> {
+  for (let i = 0; i < items.length; i += 10) await Promise.all(items.slice(i, i + 10).map(task));
 }
 
-/**
- * FRND-090 / SYNC-173 / TRADE-131: account deletion. Cancels the user's open trades (`accountDeleted`), deletes the
- * user's `tradeReceipts`, and in every trade that names the user removes their uid from `parties`, `initiator`,
- * `proposer`, `awaiting` and every `history[].by` (replaced by `'deleted'`), and sets their `partyNames` entry to
- * null. A trade with no party left is deleted. Idempotent: a second call finds nothing left to change.
- */
-export async function cancelOpenTradesOf(uid: string): Promise<{ trades: number; receipts: number }> {
-  const db = getFirestore();
-  const now = Date.now();
-  const [named, receipts] = await Promise.all([
-    db.collection('trades').where('parties', 'array-contains', uid).get(),
-    db.collection('users').doc(uid).collection('tradeReceipts').get(),
-  ]);
-  const ops: ((b: WriteBatch) => void)[] = [];
-  for (const d of named.docs) {
-    const trade = d.data() as TradeDoc;
-    const parties = (trade.parties ?? []).filter((p) => p !== uid);
-    const ref: DocumentReference = d.ref;
+/** TRADE-131 for one trade: cancels it when it is still open and takes `uid` out of it. Skips one that no longer names them. */
+async function leaveTrade(db: Firestore, ref: DocumentReference, uid: string, now: number): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    // Read again here: the other party may have accepted it, or left it too, since the list was read.
+    const trade = (await tx.get(ref)).data() as TradeDoc | undefined;
+    if (!trade?.parties?.includes(uid)) return;
+    const parties = trade.parties.filter((p) => p !== uid);
     if (!parties.length) {
-      ops.push((b) => b.delete(ref));
-      continue;
+      tx.delete(ref);
+      return;
     }
     const closed = trade.status === 'pending' ? cancelFields(trade, 'accountDeleted', now) : {};
     const history = ((closed['history'] as TradeHistoryEntry[] | undefined) ?? trade.history ?? []).map((h) =>
       h.by === uid ? { ...h, by: 'deleted' } : h,
     );
     const anon = (v: string | null) => (v === uid ? 'deleted' : v);
-    ops.push((b) =>
-      b.update(ref, {
-        ...closed,
-        parties,
-        initiator: anon(trade.initiator),
-        proposer: anon(trade.proposer),
-        awaiting: trade.status === 'pending' ? null : trade.awaiting === uid ? null : trade.awaiting,
-        history,
-        [`partyNames.${uid}`]: null,
-        ...(trade.status === 'pending' ? {} : { updatedAt: FieldValue.serverTimestamp() }),
-      }),
-    );
+    tx.update(ref, {
+      ...closed,
+      parties,
+      initiator: anon(trade.initiator),
+      proposer: anon(trade.proposer),
+      awaiting: trade.status === 'pending' ? null : trade.awaiting === uid ? null : trade.awaiting,
+      history,
+      [`partyNames.${uid}`]: null,
+      ...(trade.status === 'pending' ? {} : { updatedAt: FieldValue.serverTimestamp() }),
+    });
+  });
+}
+
+/**
+ * FRND-090 / SYNC-173 / TRADE-131: account deletion. Cancels the user's open trades (`accountDeleted`), deletes the
+ * user's `tradeReceipts`, and in every trade that names the user removes their uid from `parties`, `initiator`,
+ * `proposer`, `awaiting` and every `history[].by` (replaced by `'deleted'`), and sets their `partyNames` entry to
+ * null. A trade with no party left is deleted. Each trade has its own transaction. Idempotent: a second call finds
+ * nothing left to change.
+ */
+export async function cancelOpenTradesOf(uid: string): Promise<{ trades: number; receipts: number }> {
+  const db = getFirestore();
+  const now = Date.now();
+  const named = await db.collection('trades').where('parties', 'array-contains', uid).get();
+  await forEachOf(named.docs, (d) => leaveTrade(db, d.ref, uid, now));
+  const receipts = await db.collection('users').doc(uid).collection('tradeReceipts').get();
+  for (let i = 0; i < receipts.docs.length; i += 400) {
+    const batch = db.batch();
+    for (const r of receipts.docs.slice(i, i + 400)) batch.delete(r.ref);
+    await batch.commit();
   }
-  for (const r of receipts.docs) ops.push((b) => b.delete(r.ref));
-  await commitAll(db, ops);
   return { trades: named.size, receipts: receipts.size };
 }

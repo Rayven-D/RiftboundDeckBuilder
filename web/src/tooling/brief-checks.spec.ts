@@ -121,6 +121,8 @@ describe('Brief H-733 checks (motion)', () => {
     expect(s).toContain('--move-enter: 8px');
     expect(s).toMatch(/\.mat-snack-bar-container-enter \{ animation: notice-in var\(--dur-med\) var\(--ease-enter\) both/);
     expect(s).toMatch(/\.mat-snack-bar-container-exit \{ animation: notice-out var\(--dur-fast\) var\(--ease-out\) both/);
+    // H-1902: one class more than Material's own rules, which are added later (e2e/notice-dialog.e2e.ts sees them play).
+    for (const state of ['enter', 'exit']) expect(s).toContain(`.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-${state} {`);
     expect(s).toMatch(/@keyframes notice-in \{ from \{ opacity: 0; transform: translateY\(calc\(-1 \* var\(--move-enter\)\)\)/);
     expect(s).toContain('--dur-fast: 120ms');
     expect(s).toContain('--dur-med: 220ms');
@@ -138,10 +140,9 @@ describe('Brief H-733 checks (motion)', () => {
     expect(flat(read('app/pages/collection/collection-page.scss'))).not.toMatch(/animation:/);
   });
 
-  it('H-733 check 15: disclosures animate their height over --dur-med / --ease-out (Top 8 details, notes, phone name)', () => {
+  it('H-733 check 15: disclosures animate their height over --dur-med / --ease-out (notes, phone name); the Top 8 panel is always open and still (H-1981)', () => {
     const top8 = flat(read('app/pages/home/top-eight-panel.scss'));
-    expect(top8).toContain('interpolate-size: allow-keywords');
-    expect(top8).toContain('block-size var(--dur-med) var(--ease-out)');
+    expect(top8).not.toMatch(/details|interpolate-size|transition|animation/);
     const motion = read('app/shared/motion.ts');
     expect(motion).toContain('export function playHeight');
     expect(motion).toMatch(/--dur-med/);
@@ -173,7 +174,7 @@ describe('Brief H-733 checks (motion)', () => {
     expect(longJumpStart(300, 900, 800)).toBeNull();
     expect(longJumpStart(0, 1201, 800)).toBe(401);
     expect(longJumpStart(0, 5000, 0)).toBeNull();
-    const detail = read('app/pages/deck-detail/deck-detail.ts');
+    const detail = read('app/shared/deck-detail/deck-body.ts');
     expect(detail).toContain('longJumpStart(this.scrollY(), top, win.innerHeight)');
     expect(detail).toContain("if (pre !== null && !reduce) win.scrollTo({ top: pre, behavior: 'instant' })");
   });

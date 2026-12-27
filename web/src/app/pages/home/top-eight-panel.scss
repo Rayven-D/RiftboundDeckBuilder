@@ -1,105 +1,48 @@
 :host {
-  display: block;
-}
-
-/* ---- Event (top level) ---- */
-.event + .event {
-  border-top: 1px solid var(--color-border);
-}
-
-.event-summary {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-  list-style: none;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  &:hover .event-name {
-    color: var(--color-accent-text);
-  }
 }
 
-.event-text {
+.event {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-2);
-  min-width: 0;
+  margin: 0;
 }
 
 .event-name {
   font-weight: 600;
 }
 
-.event-when {
+.event-when,
+.source {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
-.event-chevron {
-  font-size: 20px;
-  color: var(--color-text-muted);
-  transition: transform var(--dur-med) var(--ease-out);
+.source {
+  margin: 0;
 }
 
-/*
- * Smooth open / close where the browser supports animating details content to its auto height
- * (::details-content + interpolate-size); elsewhere it opens natively, at once.
- */
-.event {
-  interpolate-size: allow-keywords;
-
-  &::details-content {
-    block-size: 0;
-    overflow: hidden;
-    transition:
-      block-size var(--dur-med) var(--ease-out),
-      content-visibility var(--dur-med) allow-discrete;
-  }
-
-  &[open]::details-content {
-    block-size: auto;
-  }
-}
-
-.event[open] .event-chevron {
-  transform: rotate(90deg);
-}
-
-/* ---- Top 8 entries: full Legend cards, scaled to fit 8 across so the panel stays about as tall as
-   the Ownership panel ---- */
 .top8 {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-3);
+  padding: 0;
   list-style: none;
-}
-
-.entry {
-  min-width: 0;
 }
 
 .art-wrap {
   position: relative;
   display: block;
-  /* Frame for the hover zoom (styles.scss .zoom-art): the art scales inside it. */
-  overflow: hidden;
-  border-radius: var(--radius-sm);
 }
 
-.legend-art {
-  display: block;
-  width: 100%;
-  aspect-ratio: 63 / 88;
-  border-radius: var(--radius-sm);
+/* The placeholder's name fits its small card. */
+.art-wrap ::ng-deep .placeholder {
+  padding: 2px;
+  font-size: min(0.75rem, 3vw);
 }
 
 .placing {
@@ -118,38 +61,24 @@
   font-size: var(--font-size-xs);
 }
 
-.who {
-  display: grid;
-  min-width: 0;
+.legend {
+  display: block;
   margin-top: var(--space-1);
-}
-
-.player {
-  overflow: hidden;
   font-size: var(--font-size-sm);
   font-weight: 600;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.legend {
-  overflow: hidden;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Narrow panels: the eight placings wrap into two rows of four, all visible at once. The panel body is inert, so it
- * can't be scrolled; nothing may sit off to the side (H-1420 Home finding 2). */
-@media (max-width: 52rem) {
-  .event-text {
-    display: grid;
-  }
-
+/* Two rows of four, all in view (H-1420 Home finding 2). In rem, so large text gets there sooner. */
+@container (max-width: 34rem) {
   .top8 {
     grid-template-columns: repeat(4, minmax(0, 5.75rem));
-    gap: var(--space-2);
-    padding-bottom: var(--space-4);
+    justify-content: center;
+    gap: var(--space-3) var(--space-2);
+  }
+
+  /* H-1943: "Kennen" fits a quarter of a 320 px screen's panel. */
+  .legend {
+    font-size: min(0.875rem, 4vw);
   }
 }

@@ -5,6 +5,7 @@
  * padding) on each side at phone widths. Measured values are logged; set HERO_SHOTS=<dir> to save screenshots.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { STATIC_PAGE, blockFirebase } from './fixtures';
 
 const SHOTS = process.env['HERO_SHOTS'];
@@ -13,6 +14,7 @@ const GAP = 32;
 
 async function open(page: Page, size: { width: number; height: number }, scheme: 'light' | 'dark'): Promise<void> {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   await page.goto(STATIC_PAGE);

@@ -12,7 +12,7 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
 const flat = (s: string) => strip(s).replace(/\s+/g, ' ');
 const styles = flat(read('styles.scss'));
 const editorSheets = strip(read('app/shared/deck-editor/editor-sheets.ts'));
-const decksPage = strip(read('app/pages/decks/decks-page.ts'));
+const deckToolbar = strip(read('app/shared/deck/deck-toolbar.ts'));
 const collectionPage = strip(read('app/pages/collection/collection-page.ts'));
 
 /** The body of the first `selector {` block in the flattened stylesheet (one level of nesting is enough here). */
@@ -56,10 +56,10 @@ describe('SPEC-005 OWN-163 one phone sheet height (H-1300)', () => {
   });
 
   it('OWN-163 (a), OWN-105 (a) / AC 92: Decks Filters is --sheet-height tall, no 100svh', () => {
-    const open = decksPage.slice(decksPage.indexOf('protected openFilters'), decksPage.indexOf('protected onDocumentKey'));
+    const open = deckToolbar.slice(deckToolbar.indexOf('protected openFilters'));
     expect(open).toContain('height: SHEET_HEIGHT');
     expect(open).toContain('maxHeight: SHEET_HEIGHT');
-    expect(decksPage).not.toContain('100svh');
+    expect(deckToolbar).not.toContain('100svh');
   });
 
   it('OWN-163 (a, f), OWN-153 (f), DECK-103, COLL-094 (k) / AC 92: both import dialogs are --sheet-height tall sheets, not edge to edge', () => {
@@ -94,6 +94,6 @@ describe('SPEC-005 OWN-163 one phone sheet height (H-1300)', () => {
   it('OWN-163 (a) / AC 92 notch: every tall sheet height includes the top safe-area inset through the one token', () => {
     // A 47 px inset moves every tall top to 47 + 12 px together, because every tall sheet reads the same value.
     expect(block(':root')).toContain('env(safe-area-inset-top)');
-    for (const src of [editorSheets, decksPage, collectionPage]) expect(src).not.toMatch(/100svh['"; ]/);
+    for (const src of [editorSheets, deckToolbar, collectionPage]) expect(src).not.toMatch(/100svh['"; ]/);
   });
 });

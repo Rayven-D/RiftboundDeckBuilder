@@ -1,21 +1,37 @@
-// SPEC-019 TRADE-111 (H-834), brief H-830 §4.5: the Trades rows on the Friends page's panel look.
+// SPEC-019 TRADE-111, TRADE-111a (H-1883), Brief H-1883 §1.5: the trade tiles, on the Friends page's tile grid.
+@use '../../shared/friends/tile' as tile;
 
-.trade-row .who .name {
+.tile {
+  @include tile.frame;
+
+  --thumb-w: 36px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  white-space: normal;
+  gap: var(--space-3);
 }
 
-// TRADE-111 v0.1.19 (H-1212): name and chip wrap together; the time keeps the top right.
-.name-group {
+.name {
   min-width: 0;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .who-name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.open {
+  @include tile.whole-tile-link;
 }
 
 .row-time {
@@ -29,69 +45,96 @@ time {
   font-weight: 500;
 }
 
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
+.chips {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.side {
+  min-width: 0;
+}
+
+.side-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.one-sided-tag {
-  display: inline-flex;
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  color: var(--color-text);
+}
+
+// The card data is still loading.
+.thumb-box {
+  width: var(--thumb-w);
+  aspect-ratio: var(--card-aspect-ratio);
+  border-radius: var(--radius-sm);
+  outline: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+}
+
+.more-copies {
+  margin-left: var(--space-1);
+  color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+// As the trade page's "Nothing", as tall as a picture.
+.nothing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 50px;
+  margin: 0;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 
   app-icon {
-    color: var(--color-accent-text);
+    flex: none;
+    font-size: 20px;
   }
 }
 
-.history-row {
-  padding: 0;
-}
+.actions {
+  justify-content: flex-start;
+  margin-top: auto;
+  padding-top: var(--space-3);
 
-.row-link {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
-  color: inherit;
-  text-decoration: none;
-
-  &:hover {
-    background: var(--color-surface-raised);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus, var(--color-accent));
-    outline-offset: -2px;
+  .button {
+    @include tile.tile-button;
   }
 }
 
-.cancel-trade[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
+.cancel-trade {
+  @include tile.above-link;
+
+  &[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.row-error {
+  margin-top: var(--space-2);
 }
 
 .show-older {
   margin-top: var(--space-3);
-}
-
-// Phones: rows stack (name line, summary line, then the actions).
-@media (max-width: 40rem) {
-  .trade-row .actions {
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
 }
 
 // TRADE-111 v0.1.13 (H-1125): "Showing trades with {friend}" and Show all trades above the groups.

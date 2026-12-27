@@ -1,3 +1,5 @@
+import { tagIdsOn, tagTargets } from '../../core/decks/tag-targets';
+import type { CollectionCatalogView } from '../../core/decks/types';
 import { LIMITS, type StoredCollection, type StoredTags, type Tag, type TagId, type TagTarget } from '../storage/records';
 import { type RandomInt, cryptoRandomInt, newTagId } from '../storage/tag-id';
 
@@ -6,6 +8,8 @@ import { type RandomInt, cryptoRandomInt, newTagId } from '../storage/tag-id';
  * Collection tag editor. COLL-021 / COLL-022 name rules, COLL-023 rename, COLL-025 delete, COLL-026 assign, COLL-080 /
  * COLL-084 the exclude flag and its counts, COLL-127 / COLL-128 wording. No Angular and no storage here: every edit takes
  * a `StoredTags` and returns the next one (or an error), and the page writes it through `TagStore.save` (COLL-129 (a)).
+ * With `owned` given, a target also has the tags stored under the other ids of its printing (CARD-088, H-1775): a tag is
+ * put on the target itself and taken off all of them.
  */
 
 /** COLL-127 / COLL-128 / COLL-129 wording (*default, proposed*). */
@@ -158,13 +162,32 @@ export function deleteTag(stored: StoredTags, id: TagId, now: string): TagEdit {
 /** COLL-128 (c) / AC 65: the 20-tag limit text for this target (`u:` copies with no printing chosen, else a printing). */
 const perTargetError = (target: TagTarget) => (target.startsWith('u:') ? TAG_TEXT.perTargetUnassigned : TAG_TEXT.perTarget);
 
+/** CARD-088: the stored targets a target's tags are read from: itself first. Itself alone when two cards share it (CARD-087 (d)). */
+function sameTargets(target: TagTarget, owned?: OwnedTargets): readonly TagTarget[] {
+  const own = owned?.get(target)?.filter((e) => e.targets[0] === target) ?? [];
+  return own.length === 1 ? own[0].targets : [target];
+}
+const idsOn = (stored: StoredTags, target: TagTarget, owned?: OwnedTargets): readonly TagId[] => tagIdsOn(stored, sameTargets(target, owned));
+
+/** Takes the tag off each of `targets` in `assignments` (a draft); a target left with no tag loses its entry. Returns those that had it. */
+function takeOff(assignments: Record<TagTarget, TagId[]>, targets: readonly TagTarget[], id: TagId): TagTarget[] {
+  const had = targets.filter((t) => assignments[t]?.includes(id));
+  for (const t of had) {
+    const kept = assignments[t].filter((x) => x !== id);
+    if (kept.length) assignments[t] = kept;
+    else delete assignments[t];
+  }
+  return had;
+}
+
 /** COLL-128 (c): put an existing tag on one target (a no-op error-free result when it is already there). */
-export function assignTag(stored: StoredTags, target: TagTarget, id: TagId, now: string): TagEdit {
+export function assignTag(stored: StoredTags, target: TagTarget, id: TagId, now: string, owned?: OwnedTargets): TagEdit {
   const tag = stored.tags.find((t) => t.id === id);
   if (!tag) return { ok: false, error: TAG_TEXT.saveFailed };
+  const on = idsOn(stored, target, owned);
+  if (on.includes(id)) return { ok: true, tag, tags: stored };
+  if (on.length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
   const cur = stored.assignments[target] ?? [];
-  if (cur.includes(id)) return { ok: true, tag, tags: stored };
-  if (cur.length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
   return { ok: true, tag, tags: next(stored, now, { assignments: { ...stored.assignments, [target]: [...cur, id] } }) };
 }
 
@@ -179,58 +202,92 @@ export function addTagByLabel(
   now: string,
   random: RandomInt = cryptoRandomInt,
   taken: ReadonlySet<string> = new Set(),
+  owned?: OwnedTargets,
 ): TagEdit {
   const existing = findByKey(stored, tagKeyOf(text));
-  if (existing) return assignTag(stored, target, existing.id, now);
+  if (existing) return assignTag(stored, target, existing.id, now, owned);
   const err = labelError(text);
   if (err) return { ok: false, error: err };
-  if ((stored.assignments[target] ?? []).length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
+  if (idsOn(stored, target, owned).length >= LIMITS.maxTagsPerTarget) return { ok: false, error: perTargetError(target) };
   const made = createTag(stored, text, false, now, random, taken);
   if (!made.ok) return made;
-  return assignTag(made.tags, target, made.tag.id, now);
+  return assignTag(made.tags, target, made.tag.id, now, owned);
 }
 
 /** COLL-128 (b): take a tag off one target. */
-export function unassignTag(stored: StoredTags, target: TagTarget, id: TagId, now: string): TagEdit {
+export function unassignTag(stored: StoredTags, target: TagTarget, id: TagId, now: string, owned?: OwnedTargets): TagEdit {
   const tag = stored.tags.find((t) => t.id === id);
   if (!tag) return { ok: false, error: TAG_TEXT.saveFailed };
-  const cur = stored.assignments[target] ?? [];
-  if (!cur.includes(id)) return { ok: true, tag, tags: stored };
   const assignments = { ...stored.assignments };
-  const kept = cur.filter((x) => x !== id);
-  if (kept.length) assignments[target] = kept;
-  else delete assignments[target];
+  if (!takeOff(assignments, sameTargets(target, owned), id).length) return { ok: true, tag, tags: stored };
   return { ok: true, tag, tags: next(stored, now, { assignments }) };
 }
 
 /** COLL-128 (b): the tags on one target, in tag-key order (ids of unknown tags are left out). */
-export function tagsOn(stored: StoredTags, target: TagTarget): Tag[] {
-  const ids = new Set(stored.assignments[target] ?? []);
+export function tagsOn(stored: StoredTags, target: TagTarget, owned?: OwnedTargets): Tag[] {
+  const ids = new Set(idsOn(stored, target, owned));
   return sortedTags(stored.tags.filter((t) => ids.has(t.id)));
 }
 
 /** COLL-128 (c): the type-ahead options: tags not on the target whose key starts with the typed text's key. */
-export function tagSuggestions(stored: StoredTags, target: TagTarget, text: string): Tag[] {
-  const on = new Set(stored.assignments[target] ?? []);
+export function tagSuggestions(stored: StoredTags, target: TagTarget, text: string, owned?: OwnedTargets): Tag[] {
+  const on = new Set(idsOn(stored, target, owned));
   const q = tagKeyOf(text);
   return sortedTags(stored.tags.filter((t) => !on.has(t.id) && t.key.startsWith(q)));
 }
 
 // ---------------------------------------------------------------- counts
 
-/** The owned entries by tag target: `p:<printingId>` (count ≥ 1) and `u:<cardKey>` (unassigned copies ≥ 1). */
-export function ownedTargets(collection: StoredCollection | null): Map<TagTarget, { cardKey: string; count: number }> {
-  const out = new Map<TagTarget, { cardKey: string; count: number }>();
-  for (const [cardKey, rec] of Object.entries(collection?.cards ?? {})) {
+/** One owned entry: a card's copies under one printing id (count ≥ 1), or its unassigned copies (≥ 1). */
+export interface OwnedEntry {
+  readonly cardKey: string;
+  readonly count: number;
+  /**
+   * Its tag targets: its own (`p:<printingId>` or `u:<cardKey>`) first, then the printing's other ids (CARD-088), without
+   * one another card owns copies under: an edit never touches that card's tags.
+   */
+  readonly targets: readonly TagTarget[];
+}
+/** Per stored tag target, the owned entries that carry its tags: more than one where ids of one printing, or two cards, meet. */
+export type OwnedTargets = ReadonlyMap<TagTarget, readonly OwnedEntry[]>;
+
+/** The owned entries by tag target. Without the catalog, each entry has only its own target. */
+export function ownedTargets(collection: StoredCollection | null, catalog: CollectionCatalogView | null = null): OwnedTargets {
+  const out = new Map<TagTarget, OwnedEntry[]>();
+  if (!collection) return out;
+  const source = { collection, catalog };
+  const add = (cardKey: string, printingId: string | null, count: number) => {
+    const entry = { cardKey, count, targets: tagTargets(source, cardKey, printingId) };
+    for (const t of entry.targets) {
+      const list = out.get(t);
+      if (list) list.push(entry);
+      else out.set(t, [entry]);
+    }
+  };
+  for (const [cardKey, rec] of Object.entries(collection.cards)) {
     let assigned = 0;
     for (const [pid, n] of Object.entries(rec.byPrinting)) {
-      if (n > 0) out.set(`p:${pid}`, { cardKey, count: n });
+      if (n > 0) add(cardKey, pid, n);
       assigned += Math.max(0, n);
     }
     const unassigned = rec.quantity - assigned;
-    if (unassigned > 0) out.set(`u:${cardKey}`, { cardKey, count: unassigned });
+    if (unassigned > 0) add(cardKey, null, unassigned);
   }
   return out;
+}
+
+/** The owned entries carrying tags of any of `targets`, each once. */
+const entriesOn = (owned: OwnedTargets, targets: readonly TagTarget[]): Set<OwnedEntry> => new Set(targets.flatMap((t) => owned.get(t) ?? []));
+
+/** The distinct cards and the copies of `entries`. */
+function usageSum(entries: Iterable<OwnedEntry>): TagUsage {
+  const cards = new Set<string>();
+  let copies = 0;
+  for (const e of entries) {
+    cards.add(e.cardKey);
+    copies += e.count;
+  }
+  return { cards: cards.size, copies };
 }
 
 export interface TagUsage {
@@ -240,37 +297,23 @@ export interface TagUsage {
   readonly copies: number;
 }
 
-function usageOf(
-  stored: StoredTags,
-  owned: ReadonlyMap<TagTarget, { cardKey: string; count: number }>,
-  id: TagId,
-  onlyExcludedBy: boolean,
-): TagUsage {
-  const excluded = new Set(stored.tags.filter((t) => t.excludeFromDecks && t.id !== id).map((t) => t.id));
-  const cards = new Set<string>();
-  let copies = 0;
-  for (const [target, ids] of Object.entries(stored.assignments)) {
-    if (!ids.includes(id)) continue;
-    const e = owned.get(target);
-    if (!e) continue;
-    if (onlyExcludedBy && ids.some((x) => excluded.has(x))) continue;
-    cards.add(e.cardKey);
-    copies += e.count;
-  }
-  return { cards: cards.size, copies };
-}
+/** The owned entries carrying the tag, each once, whichever of its targets the tag is stored on. */
+const entriesWith = (stored: StoredTags, owned: OwnedTargets, id: TagId): OwnedEntry[] => [
+  ...entriesOn(owned, Object.keys(stored.assignments).filter((t) => stored.assignments[t].includes(id))),
+];
 
 /** COLL-127 (b) / (e): the owned cards and copies carrying the tag. */
-export function tagUsage(stored: StoredTags, owned: ReadonlyMap<TagTarget, { cardKey: string; count: number }>, id: TagId): TagUsage {
-  return usageOf(stored, owned, id, false);
+export function tagUsage(stored: StoredTags, owned: OwnedTargets, id: TagId): TagUsage {
+  return usageSum(entriesWith(stored, owned, id));
 }
 
 /**
  * COLL-127 (d) / (e), COLL-084: the copies whose Decks count the tag's flag decides: entries carrying this tag and no
  * other excluded tag (`c'`), and their cards (`k`).
  */
-export function flagEffect(stored: StoredTags, owned: ReadonlyMap<TagTarget, { cardKey: string; count: number }>, id: TagId): TagUsage {
-  return usageOf(stored, owned, id, true);
+export function flagEffect(stored: StoredTags, owned: OwnedTargets, id: TagId): TagUsage {
+  const others = new Set(stored.tags.filter((t) => t.excludeFromDecks && t.id !== id).map((t) => t.id));
+  return usageSum(entriesWith(stored, owned, id).filter((e) => !tagIdsOn(stored, e.targets).some((x) => others.has(x))));
 }
 
 /** COLL-127 (d): the confirmation body, or null when flipping changes no Decks count (it applies at once). */
@@ -336,6 +379,8 @@ export interface BulkDone {
   readonly unchanged: readonly TagTarget[];
   /** Add only: already at 20 tags, skipped (l). */
   readonly skipped: readonly TagTarget[];
+  /** The stored targets written: `changed`, or in Remove those of their printings that had the tag (CARD-088). */
+  readonly written: readonly TagTarget[];
 }
 export type BulkEdit = BulkDone | { ok: false; error: string };
 
@@ -354,8 +399,8 @@ export const bulkOnOption = (k: number, n: number): string => `on ${k.toLocaleSt
 const uniqueTargets = (targets: readonly TagTarget[]): TagTarget[] => [...new Set(targets)];
 
 /** COLL-027 (d): how many of the targets carry the tag (k). */
-export function bulkCount(stored: StoredTags, targets: readonly TagTarget[], id: TagId): number {
-  return uniqueTargets(targets).filter((t) => (stored.assignments[t] ?? []).includes(id)).length;
+export function bulkCount(stored: StoredTags, targets: readonly TagTarget[], id: TagId, owned?: OwnedTargets): number {
+  return uniqueTargets(targets).filter((t) => idsOn(stored, t, owned).includes(id)).length;
 }
 
 /** COLL-027 (d) Add: **all** the user's tags whose key starts with the typed text (not only tags missing somewhere). */
@@ -365,9 +410,9 @@ export function bulkSuggestions(stored: StoredTags, text: string): Tag[] {
 }
 
 /** COLL-027 (d) Remove: one option per tag carried by at least one target, in tag-key order, with its k. */
-export function bulkRemoveOptions(stored: StoredTags, targets: readonly TagTarget[]): { tag: Tag; k: number }[] {
+export function bulkRemoveOptions(stored: StoredTags, targets: readonly TagTarget[], owned?: OwnedTargets): { tag: Tag; k: number }[] {
   return sortedTags(stored.tags)
-    .map((tag) => ({ tag, k: bulkCount(stored, targets, tag.id) }))
+    .map((tag) => ({ tag, k: bulkCount(stored, targets, tag.id, owned) }))
     .filter((o) => o.k > 0);
 }
 
@@ -385,29 +430,25 @@ export function bulkTag(
   now: string,
   random: RandomInt = cryptoRandomInt,
   taken: ReadonlySet<string> = new Set(),
+  owned?: OwnedTargets,
 ): BulkEdit {
   const list = uniqueTargets(targets);
   let tag: Tag | null = 'id' in pick ? (stored.tags.find((t) => t.id === pick.id) ?? null) : findByKey(stored, tagKeyOf(pick.text));
   if ('id' in pick && !tag) return { ok: false, error: BULK_TAG_TEXT.gone };
-  const has = (t: TagTarget) => !!tag && (stored.assignments[t] ?? []).includes(tag.id);
+  const has = (t: TagTarget) => !!tag && idsOn(stored, t, owned).includes(tag.id);
 
   if (mode === 'remove') {
     if (!tag) return { ok: false, error: BULK_TAG_TEXT.noneHas };
     const changed = list.filter(has);
     if (!changed.length) return { ok: false, error: BULK_TAG_TEXT.noneHas };
-    const id = tag.id;
     const assignments = { ...stored.assignments };
-    for (const t of changed) {
-      const kept = assignments[t].filter((x) => x !== id);
-      if (kept.length) assignments[t] = kept;
-      else delete assignments[t];
-    }
-    return { ok: true, mode, tag, created: false, changed, unchanged: list.filter((t) => !has(t)), skipped: [], tags: next(stored, now, { assignments }) };
+    const written = takeOff(assignments, uniqueTargets(changed.flatMap((t) => sameTargets(t, owned))), tag.id);
+    return { ok: true, mode, tag, created: false, changed, unchanged: list.filter((t) => !has(t)), skipped: [], written, tags: next(stored, now, { assignments }) };
   }
 
   const unchanged = list.filter(has);
   const rest = list.filter((t) => !has(t));
-  const skipped = rest.filter((t) => (stored.assignments[t] ?? []).length >= LIMITS.maxTagsPerTarget);
+  const skipped = rest.filter((t) => idsOn(stored, t, owned).length >= LIMITS.maxTagsPerTarget);
   const changed = rest.filter((t) => !skipped.includes(t));
   if (!changed.length) {
     const error = !skipped.length ? BULK_TAG_TEXT.allHave : unchanged.length ? BULK_TAG_TEXT.hasOrFull : BULK_TAG_TEXT.allFull;
@@ -425,7 +466,7 @@ export function bulkTag(
   const id = tag.id;
   const assignments = { ...base.assignments };
   for (const t of changed) assignments[t] = [...(assignments[t] ?? []), id];
-  return { ok: true, mode, tag, created, changed, unchanged, skipped, tags: next(base, now, { assignments }) };
+  return { ok: true, mode, tag, created, changed, unchanged, skipped, written: changed, tags: next(base, now, { assignments }) };
 }
 
 /**
@@ -440,7 +481,7 @@ export function bulkUndo(current: StoredTags, done: BulkDone, now: string): TagE
   const id = tag.id;
   const assignments = { ...current.assignments };
   let touched = false;
-  for (const t of done.changed) {
+  for (const t of done.written) {
     const cur = assignments[t] ?? [];
     if (done.mode === 'add') {
       if (!cur.includes(id)) continue;
@@ -460,25 +501,19 @@ export function bulkUndo(current: StoredTags, done: BulkDone, now: string): TagE
 }
 
 /**
- * COLL-027 (f): the copies whose Decks count the change alters: the changed targets that carry no **other** excluded
- * tag (`c'`), and their cards (`k'`). Zero for a tag that isn't excluded.
+ * COLL-027 (f): the copies whose Decks count the change alters: the owned entries on the written targets
+ * that weren't excluded before and are after, or the reverse (`c'`), and their cards (`k'`). Zero for a tag that isn't
+ * excluded.
  */
 export function bulkFlagEffect(
   before: StoredTags,
-  owned: ReadonlyMap<TagTarget, { cardKey: string; count: number }>,
+  owned: OwnedTargets,
   done: BulkDone,
 ): TagUsage {
   if (!done.tag.excludeFromDecks) return { cards: 0, copies: 0 };
-  const excluded = new Set(before.tags.filter((t) => t.excludeFromDecks && t.id !== done.tag.id).map((t) => t.id));
-  const keys = new Set<string>();
-  let copies = 0;
-  for (const target of done.changed) {
-    const e = owned.get(target);
-    if (!e || (before.assignments[target] ?? []).some((x) => excluded.has(x))) continue;
-    keys.add(e.cardKey);
-    copies += e.count;
-  }
-  return { cards: keys.size, copies };
+  const flagged = new Set(before.tags.filter((t) => t.excludeFromDecks).map((t) => t.id));
+  const excluded = (tags: StoredTags, e: OwnedEntry) => tagIdsOn(tags, e.targets).some((x) => flagged.has(x));
+  return usageSum([...entriesOn(owned, done.written)].filter((e) => excluded(before, e) !== excluded(done.tags, e)));
 }
 
 /** COLL-027 (f): the confirmation (COLL-127 (d) wording), or null when no Decks count changes (`c'` = 0). */

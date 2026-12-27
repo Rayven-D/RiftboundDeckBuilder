@@ -2,7 +2,7 @@
  * SPEC-011 0.3.0 Keywords section in the Collection card dialog (KW-050…058, COLL-107) and the Wishlist details
  * (KW-057, WISH-033 (g)), on real cards from the committed snapshot `data/cards.json`.
  */
-import { signal } from '@angular/core';
+import { type Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
@@ -13,6 +13,8 @@ import type { CardSnapshotFile } from '../../core/cards/card-snapshot';
 import { EMPTY_REMINDER_INDEX, ReminderIndex, buildReminderIndex } from '../../core/cards/keywords';
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
+import { CARD_SYMBOLS, RIOT_SYMBOLS } from '../card-text/card-symbols';
+import { TEST_SYMBOLS } from '../card-text/card-text-fixtures';
 import { WishlistDetails } from '../wishlist/wishlist-details';
 import { CardDialog, CardDialogData } from './card-dialog';
 import { CardDetail } from './collection-view';
@@ -58,6 +60,7 @@ function setup(card: PlayableCard, opts: { index?: ReminderIndex; snapshot?: () 
       provideRouter([]),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: dialogRef() },
+      { provide: RIOT_SYMBOLS, useValue: false },
       ...(opts.index ? [{ provide: KEYWORD_INDEX, useValue: signal(opts.index) }] : []),
       ...(opts.snapshot ? [{ provide: CARD_SNAPSHOT, useValue: opts.snapshot }] : []),
     ],
@@ -73,7 +76,7 @@ const rows = (el: HTMLElement) =>
   [...el.querySelectorAll('app-keyword-list li')].map((li) => [text(li.querySelector('.chip')), text(li.querySelector('.definition'))]);
 
 describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () => {
-  it('AC 1 / KW-050 / KW-051: Blazing Scorcher shows the chip and the reminder as visible text, no source line', () => {
+  it('AC 1 / KW-050 / KW-051: Blazing Scorcher shows the tag and the reminder as visible text, no source line', () => {
     const el = render(real('Blazing Scorcher'));
     expect(headings(el)).toContain('Keywords');
     expect(rows(el)).toEqual([
@@ -81,14 +84,14 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
     ]);
   });
 
-  it('AC 20 / KW-055 / K1: chip, then reminder (no source line); nothing in the list is focusable', () => {
+  it('AC 20 / KW-055 / K1: tag, then reminder (no source line); nothing in the list is focusable', () => {
     const el = render(real('Blazing Scorcher'));
     const li = el.querySelector('app-keyword-list li')!;
     expect([...li.children].map((c) => c.className)).toEqual(['chip', 'definition']);
     expect(el.querySelector('app-keyword-list')!.querySelectorAll('button, a, input, [tabindex]').length).toBe(0);
   });
 
-  it('AC 24 / KW-058: the symbol tokens [1][C] appear in the reminder exactly as in the rules text line of the same dialog', () => {
+  it('AC 24 / KW-058: with the symbols off, [1][C] reads the same in the reminder and in the rules text line of the same dialog', () => {
     const el = render(real('Blazing Scorcher'));
     expect(text(el.querySelector('app-card-facts .rules'))).toContain('[1][C]');
     expect(text(el.querySelector('app-keyword-list .definition'))).toContain('You may pay [1][C] as');
@@ -97,8 +100,25 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
   it('AC 4 / KW-050: Akshan, Mischievous shows the Weaponmaster row with another card as the source', () => {
     const entry = realIndex.entries.find((e) => e.keywordId === 'weaponmaster')!;
     expect(rows(render(real('Akshan, Mischievous')))).toEqual([
-      ['Weaponmaster', entry.template],
+      ['Weaponmaster', entry.template.replace('[Equip]', 'Equip')], // SYM-009: a keyword in a reminder is a tag too
     ]);
+  });
+
+  it('SYM-040 / SYM-043: the label is a tag with a plain end and its keyword color; the rules text shows the same keyword as a tag', () => {
+    const el = render(real('Blazing Scorcher'));
+    const label = el.querySelector<HTMLElement>('.chip > app-keyword-tag')!;
+    expect([...label.classList]).toEqual([]);
+    expect(label.style.backgroundColor).not.toBe('');
+    const inRules = el.querySelector<HTMLElement>('.rules app-keyword-tag')!;
+    expect(text(inRules)).toBe('Accelerate');
+    expect(inRules.style.backgroundColor).toBe(label.style.backgroundColor);
+
+    // Reaction is pointed in Honeyfruit's rules text, plain as a label.
+    TestBed.resetTestingModule();
+    const fruit = render(real('Honeyfruit'));
+    const reaction = (place: string) => [...fruit.querySelectorAll(`${place} app-keyword-tag`)].find((t) => text(t) === 'Reaction')!;
+    expect(reaction('.rules').classList).toContain('point');
+    expect([...reaction('.chip').classList]).toEqual([]);
   });
 
   it('AC 6 / KW-052: Akali, Deadly Weapon shows only Empower; no Empowered row and RJ’s sentence nowhere', () => {
@@ -149,7 +169,7 @@ describe('SPEC-011 card dialog Keywords section (KW-050…058, COLL-107)', () =>
   });
 });
 
-function renderWishlist(card: PlayableCard): HTMLElement {
+function renderWishlist(card: PlayableCard, providers: Provider[] = []): HTMLElement {
   const printingId = card.printingIds[0];
   const catalog: CollectionCatalogView = {
     catalogVersion: 't',
@@ -179,7 +199,7 @@ function renderWishlist(card: PlayableCard): HTMLElement {
     places: null,
     ban: { status: 'not-banned' },
   };
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: KEYWORD_INDEX, useValue: signal(realIndex) }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: KEYWORD_INDEX, useValue: signal(realIndex) }, ...providers] });
   const fixture = TestBed.createComponent(WishlistDetails);
   fixture.componentRef.setInput('view', view);
   fixture.componentRef.setInput('catalog', catalog);
@@ -197,6 +217,14 @@ describe('SPEC-011 KW-057 Wishlist details (WISH-033 (g))', () => {
     const list = el.querySelector('app-keyword-list')!;
     expect(facts.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(text(list.closest('section')!.querySelector('h3'))).toBe('Keywords');
+  });
+
+  it('SYM-004 / SYM-009: with symbols on, [1][C] reads the same in the rules text and the reminder, by the open card', () => {
+    const symbols = { provide: CARD_SYMBOLS, useValue: signal(TEST_SYMBOLS) };
+    const el = renderWishlist({ ...real('Blazing Scorcher'), domains: ['calm'] }, [symbols]);
+    for (const place of ['.rules', '.definition']) {
+      expect(text(el.querySelector(place)), place).toContain('You may pay 1 energy, 1 Calm Power as');
+    }
   });
 
   it('KW-053: no Keywords section in the Wishlist details for a card with none', () => {

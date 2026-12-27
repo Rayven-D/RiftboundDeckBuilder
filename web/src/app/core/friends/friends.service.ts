@@ -15,6 +15,7 @@ import { SignInGate } from '../sync/sign-in-gate';
 import { SyncService } from '../sync/sync.service';
 import { FriendsBadge } from './friends-badge';
 import { FriendViews } from './friend-view.service';
+import { ListenerState } from './listener-state';
 
 /** The outcome of a row action, for the page's focus and inline error (brief §4.2). */
 export type RowActionResult = 'ok' | 'gone' | 'offline' | 'failed';
@@ -26,6 +27,7 @@ export type RowActionResult = 'ok' | 'gone' | 'offline' | 'failed';
  * - FRND-015: while the gate is open and the user has a username, two listeners: incoming and outgoing requests.
  *   They stop on sign-out, on losing the username and when the gate closes; offline they keep the last state.
  * - FRND-021: the friends-list listener runs only while a page asks for it (`watchList`).
+ * - H-1882: an empty answer from the local cache never counts as "none"; only the server's does (`ListenerState`).
  * - FRND-010…014, FRND-022: every change is a callable; the notices are the spec's.
  */
 @Injectable({ providedIn: 'root' })
@@ -40,12 +42,17 @@ export class FriendsService {
   readonly incoming = signal<FriendRequestRow[]>([]);
   readonly outgoing = signal<FriendRequestRow[]>([]);
   readonly friends = signal<FriendRow[]>([]);
-  /** Both request listeners have reported once. */
-  readonly requestsLoaded = signal(false);
-  /** The friends-list listener has reported once. */
-  readonly listLoaded = signal(false);
-  /** A listener failed (brief §9 "Couldn't load your friends."); Try again restarts them. */
-  readonly loadFailed = signal(false);
+  private readonly incomingState = new ListenerState(this.sync.online);
+  private readonly outgoingState = new ListenerState(this.sync.online);
+  private readonly listState = new ListenerState(this.sync.online);
+  /** Both request listeners have something to show (rows, or the server's answer). */
+  readonly requestsLoaded = computed(() => this.incomingState.loaded() && this.outgoingState.loaded());
+  /** The friends list has something to show (rows, or the server's answer). */
+  readonly listLoaded = this.listState.loaded.asReadonly();
+  /** H-1882: the server has answered for the friends list; an empty list means "none yet" only then. */
+  readonly listAnswered = this.listState.answered.asReadonly();
+  /** A listener failed or the server didn't answer in time (brief §9 "Couldn't load your friends."); Try again restarts them. */
+  readonly loadFailed = computed(() => this.incomingState.failed() || this.outgoingState.failed() || this.listState.failed());
   /**
    * SPEC-019 / FRND-022 hook for H-834: the number of open trades with each friend (uid → count), for the Remove
    * friend dialog's extra line. Empty until trades exist.
@@ -58,63 +65,85 @@ export class FriendsService {
   private readonly activeUid = computed(() =>
     this.gate.open() && this.hasUsername() ? this.sync.uid() : null,
   );
+  /** Try again is running for at least one listener. */
+  readonly retrying = computed(() => this.incomingState.retrying() || this.outgoingState.retrying() || this.listState.retrying());
   private readonly listUsers = signal(0);
+  /** FRND-021: the uid the friends-list listener runs for: only while a page shows the list. */
+  private readonly listUid = computed(() => (this.listUsers() > 0 ? this.activeUid() : null));
   private readonly retries = signal(0);
 
   constructor() {
+    // The uid each listener last started for: the same one again is Try again, another one starts from nothing.
+    let requestsFor: string | null = null;
+    let listFor: string | null = null;
     effect((onCleanup) => {
       const uid = this.activeUid();
       this.retries();
       this.badge.active.set(!!uid);
-      if (!uid) return this.clearRequests();
-      let ins = false;
-      let outs = false;
-      const loaded = () => this.requestsLoaded.set(ins && outs);
+      const again = uid === requestsFor;
+      requestsFor = uid;
+      if (!again) this.clearRequests();
+      if (!uid) return;
+      for (const s of [this.incomingState, this.outgoingState]) {
+        if (again) s.restart();
+        else s.start();
+      }
       onCleanup(
-        this.listen((remote) => [
-          remote.watchIncoming(
-            uid,
-            (rows) => {
-              ins = true;
-              this.incoming.set(sortRequests(rows));
-              this.badge.requests.set(rows.length);
-              loaded();
-            },
-            () => this.loadFailed.set(true),
-          ),
-          remote.watchOutgoing(
-            uid,
-            (rows) => {
-              outs = true;
-              this.outgoing.set(sortRequests(rows));
-              loaded();
-            },
-            () => this.loadFailed.set(true),
-          ),
-        ]),
+        this.listen(
+          (remote) => [
+            remote.watchIncoming(
+              uid,
+              (rows, fromServer) => {
+                if (!this.incomingState.accept(rows.length, fromServer)) return;
+                this.incoming.set(sortRequests(rows));
+                this.badge.requests.set(rows.length);
+              },
+              () => this.incomingState.fail(),
+            ),
+            remote.watchOutgoing(
+              uid,
+              (rows, fromServer) => {
+                if (this.outgoingState.accept(rows.length, fromServer)) this.outgoing.set(sortRequests(rows));
+              },
+              () => this.outgoingState.fail(),
+            ),
+          ],
+          () => {
+            this.incomingState.fail();
+            this.outgoingState.fail();
+          },
+        ),
       );
     });
     effect((onCleanup) => {
-      const uid = this.listUsers() > 0 ? this.activeUid() : null;
+      const uid = this.listUid();
       this.retries();
-      if (!uid) {
+      const again = uid === listFor;
+      listFor = uid;
+      if (!again) {
         this.friends.set([]);
-        this.listLoaded.set(false);
-        return;
+        this.listState.stop();
       }
+      if (!uid) return;
+      if (again) this.listState.restart();
+      else this.listState.start();
       onCleanup(
-        this.listen((remote) => [
-          remote.watchFriends(
-            uid,
-            (rows) => {
-              this.friends.set(sortFriends(rows));
-              this.listLoaded.set(true);
-              // H-939 FRND-023 / FRND-091: an edge gone (either side's removal, a deletion) drops that friend's view.
-              this.injector.get(FriendViews).keepOnly(new Set(rows.map((r) => r.uid)));
-            },
-            () => this.loadFailed.set(true),
-          ),
-        ]),
+        this.listen(
+          (remote) => [
+            remote.watchFriends(
+              uid,
+              (rows, fromServer) => {
+                if (!this.listState.accept(rows.length, fromServer)) return;
+                this.friends.set(sortFriends(rows));
+                // H-939 FRND-023 / FRND-091: an edge gone (either side's removal, a deletion) drops that friend's view.
+                // Only the server's list says so: the cache can hold part of it (H-1882).
+                if (fromServer) this.injector.get(FriendViews).keepOnly(new Set(rows.map((r) => r.uid)));
+              },
+              () => this.listState.fail(),
+            ),
+          ],
+          () => this.listState.fail(),
+        ),
       );
     });
   }
@@ -130,9 +159,9 @@ export class FriendsService {
     };
   }
 
-  /** Brief §9: Try again after a failed load restarts every listener. */
+  /** Brief §9: Try again after a failed load restarts every listener; what already shows stays until they answer. */
   retry(): void {
-    this.loadFailed.set(false);
+    if (this.retrying()) return;
     this.retries.update((n) => n + 1);
   }
 
@@ -213,16 +242,13 @@ export class FriendsService {
     return this.sync.friendsRemote().catch(() => null);
   }
 
-  /** Starts listeners once the adapters are there; the returned cleanup stops them (also if they start later). */
-  private listen(start: (remote: FriendsRemote) => Unsubscribe[]): () => void {
+  /** Starts listeners once the adapters are there (`failed` when they can't load); the returned cleanup stops them (also if they start later). */
+  private listen(start: (remote: FriendsRemote) => Unsubscribe[], failed: () => void): () => void {
     let stopped = false;
     let stops: Unsubscribe[] = [];
     void this.remote().then((remote) => {
       if (stopped) return;
-      if (!remote) {
-        this.loadFailed.set(true);
-        return;
-      }
+      if (!remote) return failed();
       stops = start(remote);
     });
     return () => {
@@ -235,7 +261,8 @@ export class FriendsService {
   private clearRequests(): void {
     this.incoming.set([]);
     this.outgoing.set([]);
-    this.requestsLoaded.set(false);
+    this.incomingState.stop();
+    this.outgoingState.stop();
     this.badge.requests.set(0);
   }
 }

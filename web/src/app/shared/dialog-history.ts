@@ -2,6 +2,7 @@ import { DestroyRef, Signal, inject, signal } from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import { NavigationStart, Router } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { forgetPress } from './second-press';
 
 /**
  * H-699 (Brief H-698 S7, RJ decision B1): the browser / system Back closes an open dialog and stays on the page.
@@ -20,6 +21,9 @@ import { filter, take } from 'rxjs';
  * small record (dialog kind and the card shown). Back from the new page lands on that entry: the page is rebuilt by
  * the router, reads the record with `takeDialogReopen` and opens the dialog again with `adopt` (no second entry).
  * The next Back closes it as usual; Forward from it closes it and the router goes to the linked page.
+ *
+ * Stacked dialogs (H-1755): a dialog that closes while its entry lies under another one's can't take it off yet. The
+ * entry is noted in `ended` and goes as soon as the one above it has gone.
  *
  * The dialog must be opened with `closeOnNavigation: false`: Material's own close-on-popstate would close it a second
  * time without a result. Use from the dialog component's constructor (injection context). One helper per dialog; if
@@ -83,6 +87,8 @@ interface Entry {
 
 /** Open dialogs with an entry on the history stack, oldest first. */
 const stack: Entry[] = [];
+/** H-1755: entries (by token) that stayed on the stack because another entry lay on top when their dialog closed. */
+const ended = new Set<unknown>();
 /** `history.back()` calls made here whose popstate has not arrived yet. */
 let cleanups = 0;
 /**
@@ -95,6 +101,11 @@ let cleanups = 0;
 let heldRestoration: ScrollRestoration | null = null;
 /** Pushes waiting for those popstates (a push before them would land in the wrong place). */
 let waiting: (() => void)[] = [];
+/**
+ * H-2129: a reload keeps the entry of a dialog that was open, with its token. A dialog opened after it gets another one, else
+ * the Back that takes the new entry off lands on the old one and reads as "still open".
+ */
+const LOAD = `d${Date.now().toString(36)}-`;
 let seq = 0;
 let listening = false;
 
@@ -113,7 +124,7 @@ function onPopState(): void {
 function handlePopState(): void {
   if (cleanups > 0) {
     cleanups--;
-    if (cleanups === 0) {
+    if (cleanups === 0 && !dropEnded()) {
       const run = waiting;
       waiting = [];
       run.forEach((f) => f());
@@ -127,8 +138,19 @@ function handlePopState(): void {
   ) {
     stack.pop();
     // Back to this page (same URL) or a move to another page (Forward from a reopened dialog: the router follows).
-    top.onBack(globalThis.location?.href !== top.href);
+    const leaving = globalThis.location?.href !== top.href;
+    if (!leaving) dropEnded(); // first, so a dialog opened by `onBack` waits for it
+    forgetPress(); // only here: after our own `history.back()` a press's second half still does nothing
+    top.onBack(leaving);
   }
+}
+
+/** Takes the current entry off when its dialog closed earlier; its popstate then looks at the next one. */
+function dropEnded(): boolean {
+  if (!ended.has(currentState()?.[MARKER])) return false;
+  cleanups++;
+  globalThis.history.back();
+  return true;
 }
 
 function listen(): void {
@@ -137,9 +159,22 @@ function listen(): void {
   addEventListener('popstate', onPopState);
 }
 
+/**
+ * H-1822: call it from a dialog's `afterClosed` before writing to the address bar. Resolves once the closed dialog's
+ * entry is off the stack and the router has seen that. An address written earlier is lost: `history.back()` lands on the
+ * page's old address and the router goes there with a navigation of its own, which also ends a running view transition.
+ */
+export async function dialogEntryRemoved(): Promise<void> {
+  const task = () => new Promise<void>((r) => setTimeout(r, 0));
+  await task(); // `release` runs in a task of its own after `afterClosed`
+  if (cleanups > 0) await new Promise<void>((r) => waiting.push(r));
+  await task(); // the router handles the popstate in a task of its own
+}
+
 /** Test hook: forget all state (each test starts with a fresh history in jsdom only if it says so). */
 export function resetDialogHistory(): void {
   stack.length = 0;
+  ended.clear();
   cleanups = 0;
   heldRestoration = null;
   waiting = [];
@@ -195,10 +230,12 @@ export function trackDialogBack(
   listen();
   // Reopened from its entry: use that entry (it is current) instead of pushing a second one.
   const adopt = opts.adopt && currentState()?.[MARKER] === opts.adopt ? opts.adopt : null;
-  const token = adopt ?? `d${++seq}`;
+  const token = adopt ?? `${LOAD}${++seq}`;
   let closed = false;
   /** A router navigation started while open: the entry is the navigation's to replace, never ours to remove. */
   let navigated = false;
+  /** That navigation started with another entry on top of this one: no page ever replaces or reopens it. */
+  let covered = false;
   const entry: Entry = {
     token,
     href: globalThis.location?.href ?? '',
@@ -220,6 +257,7 @@ export function trackDialogBack(
     pushed.set(true);
   };
   if (adopt) {
+    ended.delete(token);
     stack.push(entry);
     pushed.set(true);
   } else if (cleanups > 0) waiting.push(push);
@@ -234,6 +272,7 @@ export function trackDialogBack(
       navigated = true;
       // A link in the dialog: the URL has not changed yet, so the dialog's entry is still current. Keep the record.
       const state = currentState();
+      covered = state?.[MARKER] !== token;
       if (!opts.reopen || !pushed() || state?.[MARKER] !== token) return;
       const info = opts.reopen();
       if (info)
@@ -254,9 +293,12 @@ export function trackDialogBack(
     stack.splice(i, 1);
     pushed.set(false);
     // A link in the dialog: the entry stays (Back from the new page reopens the dialog). Otherwise take the entry off
-    // again, but only while it is still the current one (the user may have gone elsewhere meanwhile).
-    if (navigated) return;
-    if ((history.state as Record<string, unknown> | null)?.[MARKER] !== token) return;
+    // again, now if it is the current one, else once the entries above it have gone (H-1755).
+    if (navigated && !covered) return;
+    if (navigated || currentState()?.[MARKER] !== token) {
+      ended.add(token);
+      return;
+    }
     cleanups++;
     history.back();
   };

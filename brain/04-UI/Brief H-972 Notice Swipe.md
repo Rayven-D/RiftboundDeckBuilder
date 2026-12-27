@@ -38,14 +38,14 @@ The drag still follows the finger (it is the user's own movement, not an animati
 
 ## 4. Phone notice over an open dialog or sheet (H-971) - *default, proposed*
 - **The sheet does not move or resize.** On phones the dialog pane gets no `--notice-clear` (0 px): its top, height and max-height are the same with and without a notice. Above 40rem the H-936 room-making stays exactly as built.
-- **Where the notice sits on phones: top, the same place as with no dialog** (header height + top safe area + `--space-2`, SYNC-161 (a), (f)), still raised above the dialog (`raiseNotices`, unchanged). Not at the bottom: RJ chose top at every width, and the bottom of a sheet is where its actions and the tab bar are.
+- **Where the notice sits on phones: top, just below the height of the top bar** (header height + top safe area + `--space-2`, SYNC-161 (f), (i) (2); since H-1460 a notice with no dialog open lies higher, over the top bar), still raised above the dialog (`raiseNotices`, unchanged). Not at the bottom: RJ chose top at every width, and the bottom of a sheet is where its actions and the tab bar are.
 - **What it covers:** at 390 the card sheet's top is about 12 px down and its header row (grab handle, title, Close 44 px) ends about where the notice starts (about 64 px), so in the common case it covers only the top of the card art. It takes pointer events only inside its own box.
 - **Reaching a covered control:** swipe the notice away or press OK; Back and Escape still close the sheet (OWN-153). Most notices also close on their own timer.
 - **Spec conflict for `spec-writer`:** SYNC-161 (c) says a notice "must never cover the dialog's controls" (H-901, *default, proposed*, not RJ's words). RJ's 2026-12-09 words win on phones: SYNC-161 (c) needs "above 40rem" on that sentence and a phone line (the notice overlays; the sheet keeps its box). SYNC-162 (c) "touch devices" should read "phones (below 40rem)".
 
 ## 5. Acceptance criteria
 1. At 390, with a dialog or sheet open, the dialog pane's bounding box (top, left, width, height) is identical with and without a notice (e2e, card sheet from `/collection`).
-2. At 390, the notice's top is the same with and without an open dialog, and it is above the dialog (hit test at the notice's centre returns the notice).
+2. At 390 with a dialog open, the notice's top is 64 px (SYNC-161 (i) (2); with no dialog open it lies over the top bar, H-1460), and it is above the dialog (hit test at the notice's centre returns the notice).
 3. At 1440 (and 1024) with a dialog open, SYNC-161 (c) still holds: no dialog control's box intersects the notice's box.
 4. At 390, a touch drag of 40 % of the notice's width to the left closes it, and to the right closes it; no action runs (a notice with Undo leaves the change in place).
 5. At 390, a slow touch drag of 15 % releases into a spring back: the notice stays open, transform returns to none, opacity to 1.

@@ -1,0 +1,57 @@
+// Home's panels (SPEC-017 HOME-040, HOME-041), shared by the page and the Top 8 figure, which Tournaments shows too.
+
+/// The frame: a picture, so no hover effect. A container, so what is inside follows the panel's width.
+@mixin frame {
+  container-type: inline-size;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+}
+
+/// The caption. The text alternative follows it in flow (.sr-zero, H-1219), in sentence case; the caption is inline so
+/// Chrome reads no space before the alternative's ".".
+@mixin bar {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  /* Redesign B round 6 (RB-12): the .eyebrow type (sans 11px / 700, 0.08em), not the old mono label. */
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent-text);
+
+  > .panel-caption {
+    display: inline;
+  }
+
+  > .sr-zero {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}
+
+/// The inert part. H-1943: on phones large text and gaps stop growing where the example still fits (as the hero's fan,
+/// H-1841): it is a picture with a text alternative. At normal text size the rem values win from 320 px up.
+@mixin body {
+  padding: var(--space-4);
+  pointer-events: none;
+  user-select: none;
+
+  @media (max-width: 40rem) {
+    --font-size-xs: min(0.75rem, 4.25vw);
+    --font-size-sm: min(0.875rem, 5vw);
+    --font-size-md: min(1rem, 5.75vw);
+    --space-1: min(0.25rem, 1.25vw);
+    --space-2: min(0.5rem, 2.5vw);
+    --space-3: min(0.75rem, 3.75vw);
+    --space-4: min(1rem, 5vw);
+    --space-5: min(1.5rem, 7.5vw);
+
+    padding: var(--space-3);
+    font-size: var(--font-size-md);
+  }
+}

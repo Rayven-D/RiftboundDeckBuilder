@@ -6,10 +6,12 @@
  *
  * Wording is *default, proposed* (SEARCH-065, Open question 16 (d), (f), (g)).
  */
+import { printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import { countLine, printingCode, variantLabel } from '../collection/collection-view';
 import type { CardKey, CollectionCard, PrintingId } from '../storage/records';
 import type { PreparedOk, ResolvedCollectionImport } from './collection-commit';
+import { addMark, markOf } from '@shared/marks';
 
 /** IMP-082 (d): one line holds 1 to 99 copies (the wishlist's WISH-026 99). */
 export const ADD_LIST_MAX = 99;
@@ -109,15 +111,21 @@ export function printingLabel(p: Printing): string {
  * `cardKey` (so the printing is kept, IMP-048), merged by `cardKey` (IMP-047); there is nothing to parse, pick or leave
  * out. Lines whose printing is not in the catalog are skipped (the list is only built from catalog results).
  */
-export function listToImport(list: AddList, catalog: CollectionCatalogView): ResolvedCollectionImport {
+export function listToImport(list: readonly (AddListLine & { readonly foil?: true; readonly promo?: true })[], catalog: CollectionCatalogView): ResolvedCollectionImport {
   const cards: Record<CardKey, CollectionCard> = {};
   for (const l of list) {
-    const p = catalog.printings[l.printingId];
+    const p = printingOf(catalog, l.cardKey, l.printingId); // CARD-088 (4): never another card's printing
     const count = Math.min(ADD_LIST_MAX, Math.max(0, Math.trunc(l.count)));
     if (!p || count < 1) continue;
     const c = (cards[p.cardKey] ??= { quantity: 0, byPrinting: {} });
     c.quantity += count;
     c.byPrinting[p.printingId] = (c.byPrinting[p.printingId] ?? 0) + count;
+    // SPEC-003 IMP-084 (c) (H-1641, H-1765): a scan's marked row adds its copies with its marks (IMP-083 (f)).
+    const mark = markOf(!!l.foil, !!l.promo);
+    if (mark) {
+      const marks = addMark(c.marks, p.printingId, mark, count);
+      if (marks) c.marks = marks;
+    }
   }
   const copies = Object.values(cards).reduce((s, c) => s + c.quantity, 0);
   return {
@@ -132,6 +140,6 @@ export function listToImport(list: AddList, catalog: CollectionCatalogView): Res
 }
 
 /** The prepared Add the commit takes (`CollectionImport.commit(prepared, 'add', hooks)`, IMP-082 (c)). */
-export function preparedFromList(list: AddList, catalog: CollectionCatalogView): PreparedOk {
+export function preparedFromList(list: readonly (AddListLine & { readonly foil?: true; readonly promo?: true })[], catalog: CollectionCatalogView): PreparedOk {
   return { status: 'ok', resolved: listToImport(list, catalog), catalog };
 }

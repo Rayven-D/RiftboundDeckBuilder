@@ -365,6 +365,40 @@ describe('Version history page (H-712)', () => {
     expect((await stores.decks.get(NEW_ID))!.forkedFrom).toEqual({ deckId: ID, version: 2 });
   });
 
+  for (const width of ['desktop', 'phone'] as const)
+    it(`DECK-140 / H-2139 (${width}): New deck from this does nothing while the first one is being saved; after a failed save it can be pressed again`, async () => {
+      const h = await setup(URL_, { width });
+      const saves: { deck: UserDeck; fail: (e: Error) => void }[] = [];
+      vi.spyOn(stores.decks, 'create').mockImplementation((deck) => new Promise((_, fail) => saves.push({ deck, fail })));
+      const label = 'New deck from version 2';
+      if (width === 'phone') {
+        button(rowOf(h, 2), 'View')!.click();
+        await settle(h);
+        const inSheet = byLabel(dialog()!, label)!;
+        inSheet.click();
+        inSheet.click();
+        await settle(h, 12);
+        expect(dialog()).toBeNull();
+      } else {
+        const inList = byLabel(rowOf(h, 2), label)!;
+        inList.click();
+        inList.click();
+        await settle(h);
+      }
+      const all = () => [...qa(h, 'button.fork')] as HTMLButtonElement[];
+      expect(all().map((b) => b.disabled)).toEqual(all().map(() => true));
+      for (const b of all()) b.click();
+      await settle(h);
+      expect(saves).toHaveLength(1);
+      saves[0].fail(new Error('full'));
+      await settle(h);
+      expect(snack()).toBe("Couldn't save. Try again.");
+      byLabel(rowOf(h, 2), label)!.click();
+      await settle(h);
+      expect(saves).toHaveLength(2);
+      expect(saves[1].deck.forkedFrom).toEqual({ deckId: ID, version: 2 });
+    });
+
   it('Brief Part C tablet: View → Restore in the dialog asks, then restores', async () => {
     const h = await setup(URL_, { width: 'tablet' });
     button(rowOf(h, 1), 'View')!.click();

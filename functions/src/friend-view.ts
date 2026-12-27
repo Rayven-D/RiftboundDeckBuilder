@@ -46,8 +46,8 @@ export function friendUidArg(data: unknown, me: string): string {
 
 /**
  * FRND-061…066: the checks in the spec's order (auth is the caller's), then the reads: the caller's account (the
- * username check), the edge, the friend's account, the five state documents and one query of live decks, i.e.
- * 8 + max(1, N) reads (FRND-066 counts 7 + N without the caller's own account read).
+ * username check), the edge, the friend's account, the five state documents, the displayed cards and one query of live
+ * decks, i.e. 9 + max(1, N) reads (FRND-066 counts 8 + max(1, N) without the caller's own account read).
  */
 export async function readFriendView(me: string, friendUid: string, db: Firestore = getFirestore()): Promise<FriendView> {
   const users = db.collection('users');
@@ -59,6 +59,16 @@ export async function readFriendView(me: string, friendUid: string, db: Firestor
   if (!edge.exists) return refuse('permission-denied', 'You are not friends.', 'not-friends');
   const friend = users.doc(friendUid);
   const state = friend.collection('state');
+  // FRND-084 (c): read on its own, so a failure here means "no picks" and never fails the view.
+  const picks = friend
+    .collection('profile')
+    .doc('cards')
+    .get()
+    .then(data)
+    .catch(() => {
+      logger.warn('getFriendView displayed cards unreadable', { uid: me, friendUid });
+      return null;
+    });
   const [account, collection, folders, locks, wishlist, sharing] = await db.getAll(
     friend,
     state.doc('collection'),
@@ -78,6 +88,7 @@ export async function readFriendView(me: string, friendUid: string, db: Firestor
     locks: data(locks),
     wishlist: data(wishlist),
     sharing: data(sharing),
+    profile: await picks,
     decks: decks.docs.map((d) => ({ id: d.id, data: plain(d.data()) })),
   });
   if (!read.ok) {

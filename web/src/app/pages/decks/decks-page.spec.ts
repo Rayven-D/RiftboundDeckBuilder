@@ -16,6 +16,7 @@ import { makeCatalog, makeDeck } from '../../core/decks/engine-fixtures';
 import { type BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
 import { provideOpenGate } from '../../core/sync/testing/open-gate';
+import { trackRouteTransition } from '../../shared/route-transition';
 
 const CATALOG = makeCatalog(['Gust']);
 
@@ -163,6 +164,46 @@ describe('DecksPage Import deck (OWN-008, OWN-094, DECK-001, SYNC-159)', () => {
     });
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/decks'));
     expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+  });
+
+  it('H-1505 /decks?import=1: Import deck waits for the running route view transition, then opens once', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      const { harness } = await setup('/decks?import=1');
+      await vi.waitFor(async () => {
+        await settle(harness);
+        expect(TestBed.inject(Router).url).toBe('/decks'); // the launch was handled
+      });
+      await settle(harness);
+      expect(dialogTitle()).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(harness);
+        expect(dialogTitle()).toBe('Import deck');
+      });
+      expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+    } finally {
+      finish();
+    }
+  });
+
+  it('H-1505 /decks?import=1: leaving the page while Import deck waits opens nothing', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      const { harness } = await setup('/decks?import=1');
+      await vi.waitFor(async () => {
+        await settle(harness);
+        expect(TestBed.inject(Router).url).toBe('/decks');
+      });
+      await harness.navigateByUrl('/privacy');
+      finish();
+      await settle(harness);
+      expect(dialogTitle()).toBeNull();
+    } finally {
+      finish();
+    }
   });
 
   it('SYNC-159 (c) / AC 80 / H-189 / OWN-157 (d) /decks?import=1 on a phone then close: focus returns to the floating Add deck, not <body>', async () => {

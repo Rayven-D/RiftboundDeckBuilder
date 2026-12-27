@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { blockFirebase, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -36,9 +36,7 @@ async function open(page: Page, path = '/collection', size = DESKTOP, s: Seed = 
 
 /** Screenshots only: the "Couldn't sync" notice (Firebase is blocked here) is dismissed and the visible art is loaded. */
 async function readyForShot(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true });
-  await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  await dismissNotice(page);
   await page
     .waitForFunction(() => Array.from(document.images).every((i) => i.complete || i.getBoundingClientRect().bottom < 0 || i.getBoundingClientRect().top > innerHeight), null, { timeout: 15_000 })
     .catch(() => undefined);
@@ -60,7 +58,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await fab(page).click();
     await expect(menu(page)).toBeVisible();
     await expect(page.locator('mat-dialog-container h2', { hasText: 'Add to your collection' })).toHaveCount(0);
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
     // The button: an x, no label, name unchanged, expanded; drawn 56 x 56 in the floating button's own place.
     const x = page.getByRole('button', { name: 'Add to your collection' });
     await expect(x).toHaveCount(1);
@@ -122,6 +120,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await open(page);
     const before = await stored(page);
     await fab(page).click();
+    await pressPauseOver(page);
     await twin(page).click();
     await expect(menu(page)).toHaveCount(0);
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
@@ -129,6 +128,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(fab(page)).toHaveAttribute('aria-expanded', 'false');
 
     // The scrim over a tile: the menu closes and the tile's card dialog does not open.
+    await pressPauseOver(page);
     await fab(page).click();
     await expect(menu(page)).toBeVisible();
     const first = page.locator('app-collection-tile').first();
@@ -141,13 +141,15 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.waitForTimeout(300);
     await expect(page.locator('mat-dialog-container')).toHaveCount(0);
 
+    await pressPauseOver(page);
     await fab(page).click();
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
     // Reopening shows the same pills in the same order.
+    await pressPauseOver(page);
     await fab(page).click();
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']); // H-1229 COLL-131 (a): Chromium has a camera API
     await page.keyboard.press('Escape');
     expect(await stored(page)).toEqual(before);
   });
@@ -168,13 +170,15 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await page.keyboard.press('Enter');
     const paste = page.getByRole('menuitem', { name: 'Paste' });
     const search = page.getByRole('menuitem', { name: 'Search for a card' });
-    const scan = page.getByRole('menuitem', { name: 'Scan cards' }); // H-1229 COLL-134 (g): the fourth pill
+    const scan = page.getByRole('menuitem', { name: 'Scan cards' }); // H-1229 COLL-134 (g): the fifth pill
     await expect(paste).toBeFocused();
     await expect(menu(page)).toHaveAttribute('aria-labelledby', 'add-menu-button');
-    await expect(pills(page)).toHaveCount(4);
+    await expect(pills(page)).toHaveCount(5);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(search).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Set checklist' })).toBeFocused(); // H-1101 COLL-134 (h)
     await page.keyboard.press('ArrowDown');
     await expect(scan).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -270,6 +274,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await expect(dialog.getByText('3 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     // Sweep finding 14: a typed list asks "Discard your list?" first.
+    await pressPauseOver(page);
     await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(fab(page)).toBeFocused();
@@ -291,6 +296,7 @@ test.describe('H-1106 Collection Add menu (SPEC-007 COLL-131 to COLL-134)', () =
     await dialog.getByRole('button', { name: 'Continue' }).click();
     await expect(dialog.getByText('4 cards ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog', { name: 'Discard your list?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(dialog).toHaveCount(0);
 
@@ -340,10 +346,10 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await box.fill('OGN-039a');
     await expect(dlg(page).locator('li.result')).toHaveCount(1);
     await expect(result(page, 'OGN-039a/298')).toBeVisible();
-    // 23a: cleared, the whole catalog, 60 results then Show more cards.
+    // 23a: cleared, the whole catalog, 60 results; more come by scrolling (SEARCH-083), so Show more cards is there but not seen.
     await box.fill('');
     await expect(dlg(page).locator('li.result')).toHaveCount(60);
-    await expect(dlg(page).getByRole('button', { name: 'Show more cards' })).toBeVisible();
+    await expect(dlg(page).getByRole('button', { name: 'Show more cards' })).toHaveCSS('opacity', '0');
     // 23c: groups.
     await expect(dlg(page).locator('.row--groups .filter-button')).toHaveText([/Domain/, /Type/, /Set/, /Variant/, /More/]);
     await expect(dlg(page).locator('.sort-select')).toHaveText('Name'); // SEARCH-065 (c) v0.6
@@ -429,6 +435,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(footer.locator('.totals')).toHaveText('4 copies of 1 card');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeVisible();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep adding' }).click();
     expect(await stored(page)).toEqual(before);
 
@@ -477,6 +484,7 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
     await expect(dlg(page).locator('.foot .totals')).toHaveText('1 copy of 1 card');
     await page.goBack();
     await expect(page.getByRole('alertdialog').locator('h2')).toHaveText('Discard your list?');
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(dlg(page)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe('/collection');
@@ -501,6 +509,33 @@ test.describe('H-1106 the add search (SPEC-014 SEARCH-065, AC 23; SPEC-007 AC 80
       expect(b.x < l.x + l.w && l.x < b.x + b.width && b.y < l.y + l.h && l.y < b.y + b.height).toBe(false);
     }
   }
+
+  test('SEARCH-065 / H-2125 (390): Show list, a short and a long name: the count buttons and Remove line stand under the name, in the same place on both lines', async ({ page }) => {
+    await openSearch(page, PHONE_390);
+    for (const [name, printingId] of [['Adaptatron', 'OGN-056/298'], ['Mask of Foresight', 'OGN-060/298']]) {
+      await dlg(page).getByRole('searchbox', { name: 'Search' }).fill(name);
+      await result(page, printingId).hover();
+      await result(page, printingId).locator('.half--add').click();
+      await expect(result(page, printingId).locator('app-count-badge')).toHaveText('×1');
+    }
+    await dlg(page).getByRole('button', { name: 'Show list' }).click();
+    const lines = dlg(page).locator('.list-row');
+    await expect(lines).toHaveCount(2);
+    const places = await lines.evaluateAll((all) =>
+      all.map((line) => {
+        const top = line.getBoundingClientRect().top;
+        const name = line.querySelector('.row-text')!.getBoundingClientRect();
+        const buttons = [...line.querySelectorAll('.steppers button')].map((b) => b.getBoundingClientRect());
+        return { below: buttons.every((b) => b.top >= name.bottom), at: buttons.map((b) => [Math.round(b.left), Math.round(b.top - top)]), inside: line.scrollWidth <= line.clientWidth };
+      }),
+    );
+    expect(places.map((p) => [p.below, p.inside, p.at.length])).toEqual([[true, true, 3], [true, true, 3]]);
+    // The second line has a border of 1 px above it.
+    places[0].at.forEach(([left, top], i) => {
+      expect(places[1].at[i][0]).toBe(left);
+      expect(Math.abs(places[1].at[i][1] - top)).toBeLessThanOrEqual(1);
+    });
+  });
 
   test.describe('H-1109 on touch at 390 (SEARCH-065 v0.5.1, WISH-025 v0.2.4)', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: PHONE_390 });

@@ -7,6 +7,8 @@ import { type DeckImportCommitter, prepareDeckImport } from './deck-import';
 import { IMPORT_DISCARD_KEEP, ImportDialog, REVIEW_TEXT } from './import-dialog';
 import { preparedFromList } from './add-list';
 import { sourceLines } from './parse-card-list';
+import { fixtureF1 } from './testing/fixture-f1';
+import { encodeTestDeckCode } from './testing/deck-code';
 
 type Fixture = ComponentFixture<ImportDialog>;
 
@@ -670,6 +672,12 @@ describe('ImportDialog Import deck layout (H-453, critique H-341 findings 15, 16
     expect(textarea(f).getAttribute('aria-describedby')).toBe('import-format-hint');
   });
 
+  it('DECK-001 / DECK-099: Import deck counts a "Rune Pool:" section as "Runes", as its review does', () => {
+    const f = setup('deck');
+    type(f, 'Main Deck:\n3 Gust\nRune Pool:\n9 Calm Rune');
+    expect([...el(f).querySelectorAll('.sections span')].map((s) => s.textContent!.trim())).toEqual(['Main Deck 3', 'Runes 9']);
+  });
+
   it('Import deck keeps Upload file', () => {
     const f = setup('deck');
     expect(el(f).querySelector('input[type="file"]')).not.toBeNull();
@@ -1119,5 +1127,236 @@ describe('UI sweep 2026-12-13 Paste dialog (H-1421 findings 14 and 15)', () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toMatch(/^Line 2: .*foo bar baz$/);
     expect(items[1]).toBe('Line 3: No card named "Nothing Like It" in the card data.');
+  });
+});
+
+describe('ImportDialog scan review with foil rows (SPEC-003 0.39 IMP-084 (c), (d), AC 81; H-1641)', () => {
+  const catalog = makeCatalog(['Wielder of Water']);
+  const w = Object.values(catalog.printings)[0];
+  const list = [
+    { printingId: w.printingId, cardKey: w.cardKey, count: 1 },
+    { printingId: w.printingId, cardKey: w.cardKey, count: 1, foil: true as const },
+  ];
+  const rows = [
+    { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1 },
+    { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1, foil: true as const },
+  ];
+  function open(commit: ImportCommitter['commit']) {
+    const close = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(list, catalog), rows } } },
+        { provide: MatDialogRef, useValue: { close, addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return { f, close };
+  }
+
+  it('IMP-084 (d) / AC 81: two rows, the foil one with the FOIL chip after the code and named "…, 1 copy, foil"; the heading and the summary are unchanged ("2 cards ready.")', async () => {
+    const { f } = open(vi.fn());
+    await settle(f);
+    const items = Array.from(el(f).querySelectorAll('.scanned-row'));
+    expect(items.map((r) => r.getAttribute('aria-label'))).toEqual(['Wielder of Water, OGN-055/298, 1 copy', 'Wielder of Water, OGN-055/298, 1 copy, foil']);
+    expect(items[0].querySelector('.foil-chip')).toBeNull();
+    const chip = items[1].querySelector('.scanned-code .foil-chip')!;
+    expect(chip.textContent!.trim()).toBe('FOIL');
+    expect(el(f).querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
+    expect(el(f).querySelector('.totals')!.textContent!.trim()).toBe('2 cards ready.');
+  });
+
+  it('IMP-084 (c) / AC 81: Add cards writes byPrinting x2 and marks f 1 (promo never set)', async () => {
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const { f, close } = open(commit);
+    await settle(f);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    expect(close).toHaveBeenCalledWith('committed');
+    const [prepared, mode] = commit.mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.status === 'ok' && prepared.resolved.cards[w.cardKey]).toEqual({ quantity: 2, byPrinting: { [w.printingId]: 2 }, marks: { [w.printingId]: { f: 1 } } });
+  });
+});
+
+describe('ImportDialog scan review with four kinds of rows (SPEC-003 IMP-084 (c), (d), SPEC-020 AC 209, SCAN-175 (c), SCAN-176 (b); H-1765)', () => {
+  const catalog = makeCatalog(['Wielder of Water']);
+  const w = Object.values(catalog.printings)[0];
+  const kinds = [{}, { foil: true as const }, { promo: true as const }, { foil: true as const, promo: true as const }];
+  const list = kinds.map((k) => ({ printingId: w.printingId, cardKey: w.cardKey, count: 1, ...k }));
+  const base = { printingId: w.printingId, name: 'Wielder of Water', label: 'OGN-055/298', count: 1 };
+  function open(rows: object[], commit: ImportCommitter['commit'] = vi.fn(), lines = list) {
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: vi.fn(), commit }, scan: { prepared: preparedFromList(lines, catalog), rows } } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const f = TestBed.createComponent(ImportDialog);
+    f.detectChanges();
+    return f;
+  }
+  const items = (f: Fixture) => Array.from(el(f).querySelectorAll('.scanned-row'));
+  const words = (r: Element) => r.querySelector('.scanned-code')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('AC 209 / IMP-084 (d): four rows named ending nothing, ", foil", ", promo" and ", promo foil", with the chip and the word as in the scan list', async () => {
+    const f = open([base, { ...base, foil: true }, { ...base, promo: true }, { ...base, foil: true, promo: true, word: 'Foil' }]);
+    await settle(f);
+    expect(items(f).map((r) => r.getAttribute('aria-label'))).toEqual(['', ', foil', ', promo', ', promo foil'].map((end) => `Wielder of Water, OGN-055/298, 1 copy${end}`));
+    expect(items(f).map((r) => r.querySelector('.foil-chip')?.textContent?.trim() ?? null)).toEqual([null, 'FOIL', 'PROMO', 'PROMO']);
+    expect(words(items(f)[3])).toMatch(/^OGN-055\/298 Foil ?PROMO$/);
+  });
+
+  it('SCAN-175 (c) / IMP-084 (d): under a chip of the printing\'s own (AA) the word says every mark and no mark chip shows', async () => {
+    const aa = { ...base, label: 'OGN-030a/298 Alt Art' };
+    const f = open([{ ...aa, foil: true, word: 'Foil' }, { ...aa, promo: true, word: 'Promo' }, { ...aa, foil: true, promo: true, word: 'Promo foil' }]);
+    await settle(f);
+    expect(items(f).map(words)).toEqual(['Foil', 'Promo', 'Promo foil'].map((x) => `OGN-030a/298 Alt Art ${x}`));
+    expect(el(f).querySelector('.scanned-row .foil-chip')).toBeNull();
+  });
+
+  it('SPEC-003 AC 82 / IMP-084 (c), (d): a scan of 3 copies, 1 unmarked, 1 promo and 1 promo foil, reviews as three rows, the last two with the PROMO chip; Add cards hands over their marks', async () => {
+    const three = list.filter((l) => !('foil' in l) || 'promo' in l);
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const f = open([base, { ...base, promo: true }, { ...base, foil: true, promo: true, word: 'Foil' }], commit, three);
+    await settle(f);
+    expect(el(f).querySelector('.cards-review-content .totals')!.textContent!.trim()).toBe('3 cards ready.');
+    expect(items(f).map((r) => r.getAttribute('aria-label'))).toEqual(['', ', promo', ', promo foil'].map((end) => `Wielder of Water, OGN-055/298, 1 copy${end}`));
+    expect(items(f).map((r) => r.querySelector('.foil-chip')?.textContent?.trim() ?? null)).toEqual([null, 'PROMO', 'PROMO']);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const [prepared, mode] = commit.mock.calls[0];
+    expect(mode).toBe('add');
+    expect(prepared.status === 'ok' && prepared.resolved.cards).toEqual({ [w.cardKey]: { quantity: 3, byPrinting: { [w.printingId]: 3 }, marks: { [w.printingId]: { p: 1, fp: 1 } } } });
+  });
+
+  it('AC 209 / IMP-084 (c): Add cards writes byPrinting x4 and marks f 1, p 1, fp 1', async () => {
+    const commit = vi.fn<ImportCommitter['commit']>().mockResolvedValue({ status: 'written' });
+    const f = open([base], commit);
+    await settle(f);
+    Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === 'Add cards')!.click();
+    await settle(f);
+    const [prepared] = commit.mock.calls[0];
+    expect(prepared.status === 'ok' && prepared.resolved.cards[w.cardKey]).toEqual({ quantity: 4, byPrinting: { [w.printingId]: 4 }, marks: { [w.printingId]: { f: 1, p: 1, fp: 1 } } });
+  });
+});
+
+describe('SPEC-003 0.39 IMP-083 (m8): the review step for a scan shows the foil word; a text import\'s review still does not ((j); H-1652)', () => {
+  const button = (f: Fixture, label: string) => Array.from(el(f).querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === label)!;
+
+  it('IMP-083 (m8): the scan list\'s foil line shows the FOIL chip and ", foil" in its name; the same copy typed as "-Foil" reviews with no foil word anywhere in the step', async () => {
+    const catalog = fixtureF1();
+    const fury = catalog.printings['OGN-007a/298'];
+    // A scan list line with a foil count: the review names the foil (IMP-084 (d)).
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            kind: 'collection',
+            committer: { prepare: vi.fn(), commit: vi.fn() },
+            scan: {
+              prepared: preparedFromList([{ printingId: fury.printingId, cardKey: fury.cardKey, count: 1, foil: true }], catalog),
+              rows: [{ printingId: fury.printingId, name: 'Fury Rune', label: 'OGN-007a/298', count: 1, foil: true }],
+            },
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const scan = TestBed.createComponent(ImportDialog);
+    scan.detectChanges();
+    await settle(scan);
+    const row = el(scan).querySelector('.scanned-row')!;
+    expect(row.getAttribute('aria-label')).toBe('Fury Rune, OGN-007a/298, 1 copy, foil');
+    expect(row.querySelector('.foil-chip')!.textContent!.trim()).toBe('FOIL');
+    TestBed.resetTestingModule();
+
+    // The same foil copy from typed text (IMP-083 (f)): its review step shows no mark, as (j) says outside Collection.
+    TestBed.configureTestingModule({
+      imports: [ImportDialog],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { kind: 'collection', committer: { prepare: async (r: Parameters<ImportCommitter['prepare']>[0]) => ({ status: 'ok', resolved: resolveCollectionImport(r, catalog), catalog }), commit: vi.fn() } } },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn(), keydownEvents: () => EMPTY, backdropClick: () => EMPTY } },
+      ],
+    });
+    const text = TestBed.createComponent(ImportDialog);
+    text.detectChanges();
+    type(text, '1 Fury Rune OGN-007a-Foil');
+    button(text, 'Continue').click();
+    await settle(text);
+    const review = el(text).querySelector('.cards-review-content')!;
+    expect(review.querySelector('.review-heading')!.textContent!.trim()).toBe('Check the cards');
+    expect(review.querySelector('.totals')!.textContent!.trim()).toBe('1 card ready.');
+    expect(review.querySelector('.foil-chip')).toBeNull();
+    expect(review.textContent).not.toMatch(/foil/i);
+    expect(Array.from(review.querySelectorAll('[aria-label]')).map((x) => x.getAttribute('aria-label')).join(' ')).not.toMatch(/foil/i);
+  });
+});
+
+describe('SPEC-006 AC 70 short strings of the Import deck dialog (DECK-001; H-1453)', () => {
+  const README =
+    'CIAAAAAAAAAQCAAAA4AACAIAABMQAAILAAAAICIMDMOVOX3AM5UHIAIDAAACO6XYAEAQKAAABX3QDGACUABKIAQAAEBQAAAWDBOQCAQAABMHE';
+  const line = (f: Fixture) => el(f).querySelector('.format-text')?.textContent?.replace(/\s+/g, ' ').trim();
+  const issues = (f: Fixture) => [...el(f).querySelectorAll('.summary .issues li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+  const clickContinue = (f: Fixture) => {
+    [...el(f).querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Continue')!.click();
+    f.detectChanges();
+  };
+
+  it('AC 70 (1): "Main Deck:" / "3 Ion Arc" reads "Read as Section list." (no reason) with Change', () => {
+    const f = setup('deck');
+    type(f, 'Main Deck:\n3 Ion Arc');
+    expect(line(f)).toBe('Read as Section list.');
+    expect(el(f).querySelector('.format-change')!.textContent!.trim()).toBe('Change');
+  });
+
+  it('AC 70 (2): an empty box and Continue reads "Add a card line first."', () => {
+    const f = setup('deck');
+    clickContinue(f);
+    expect(alert(f)).toBe('Add a card line first.');
+  });
+
+  it('AC 70 (3): "Ashen Hauler 21" on line 4 reads "Line 4: needs a number. Ashen Hauler 21"', () => {
+    const f = setup('deck');
+    type(f, '1 Gust\n1 Gust\n1 Gust\nAshen Hauler 21');
+    expect(issues(f)).toEqual(['Line 4: needs a number. Ashen Hauler 21']);
+  });
+
+  it('AC 70 (4): a deck code whose group 2 names an unknown set reads "Group 2 skipped: unknown set."', () => {
+    const f = setup('deck');
+    const code = encodeTestDeckCode({ version: 2, main: [{ set: 0, number: '169', count: 2 }, { set: 9, number: '1', count: 1 }] });
+    type(f, code, 'insertFromPaste', true);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Group 2 skipped: unknown set.');
+  });
+
+  it('AC 70 (5): a one-word input that looks like a deck code but does not decode reads "Read as plain text."', () => {
+    const f = setup('deck');
+    type(f, README.slice(0, 20), 'insertFromPaste', true);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Read as plain text.');
+  });
+
+  it('AC 70 (6): uploading deck.xls reads "Use .xlsx or .csv." and the upload hint reads "CSV, .xlsx or text."', async () => {
+    const f = setup('deck');
+    expect(hint(f)).toBe('CSV, .xlsx or text.');
+    await pick(f, new File(['x'], 'deck.xls'));
+    expect(alert(f)).toBe('Use .xlsx or .csv.');
+  });
+
+  it('AC 70 (7): the same texts in Add to your collection show the long forms of IMP-012 and IMP-021', () => {
+    const f = setup('collection');
+    type(f, 'Main Deck:\n3 Ion Arc\nAshen Hauler 21');
+    expect(line(f)).toMatch(/^Read as Section list: .+\.$/);
+    expect(el(f).querySelector('.summary .issues')!.textContent).toContain('Start the line with a number, like "1 Card name" or "1x Card name".');
+  });
+
+  it('AC 70 (7): in Add to your collection an empty box and Continue keeps the long form', () => {
+    const g = setup('collection');
+    clickContinue(g);
+    expect(alert(g)).toBe('Add at least one line with a number and a card name first.');
   });
 });

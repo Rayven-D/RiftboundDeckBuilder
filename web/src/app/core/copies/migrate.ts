@@ -75,7 +75,7 @@ export function migrateToCopies(input: MigrationInput): MigrationResult {
   const L = new CopiesLedger(input.collection, emptyFolders, start);
   const needs = new Map(decks.map((d) => [d.id, deckNeeds(d)] as const));
   const moves: CopyMove[] = [];
-  const isExcl = (k: CardKey, ck: string) => excludingTags(input.tags, k, ck).length > 0;
+  const isExcl = (k: CardKey, ck: string) => excludingTags(input, k, ck).length > 0;
 
   const take = (deckId: string, k: CardKey) => {
     const q = needs.get(deckId)?.get(k) ?? 0;

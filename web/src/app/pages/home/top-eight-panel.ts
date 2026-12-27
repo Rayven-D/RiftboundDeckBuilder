@@ -1,91 +1,55 @@
-import { Component } from '@angular/core';
-import { sampleCardArt } from '../../shared/deck/sample-art';
-import { Icon } from '../../shared/icon';
+import { Component, inject } from '@angular/core';
+import { CardArt } from '../../shared/deck/card-art';
+import { KAISA, KENNEN, RIVEN, type HomeCard } from './home-cards';
+import { HomePictures } from './home-pictures';
 
-interface ExamplePlacing {
+interface Placing {
   readonly placing: string;
-  readonly player: string;
+  /** The Legend's name up to the first comma. */
   readonly legend: string;
-  readonly color: string;
+  readonly imageUrl: string;
 }
 
-interface ExampleEvent {
-  readonly name: string;
-  readonly when: string;
-  readonly top8: readonly ExamplePlacing[];
-}
-
-const LEGEND_COLORS = [
-  '#6c4fa3',
-  '#b8563a',
-  '#2f8f6b',
-  '#3f6fb8',
-  '#a3456c',
-  '#8a7a2f',
-  '#2f7f8f',
-  '#5a6170',
-];
-const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
-
-function exampleTop8(offset: number): readonly ExamplePlacing[] {
-  return ORDINALS.map((placing, i) => {
-    const l = (i + offset) % LEGEND_COLORS.length;
-    return {
-      placing,
-      player: `Player ${i + 1}`,
-      legend: `Legend ${String.fromCharCode(65 + l)}`,
-      color: LEGEND_COLORS[l],
-    };
-  });
-}
+const placing = (at: string, card: HomeCard): Placing => ({ placing: at, legend: card.name.split(',')[0], imageUrl: card.imageUrl });
 
 /**
- * Home page "Winning decks" example (RJ, 2026-11-23): events as the top level, each expanding to its
- * Top 8 with the Legend card, player and Legend name. Narrow panels wrap the eight placings into two rows of four
- * (H-1420 Home finding 2: the body is inert, so nothing may need scrolling); wide ones show all 8 across. Invented example data,
- * placings only (CAT-011), no stats (ADR-0003). Uses native details/summary for expand/collapse.
+ * The Top 8 of one real event (SPEC-004 CAT-080, SPEC-017 HOME-024; [[Tournament Results]], as of 2026-11-24): Riot's
+ * placings and the Legends' pictures, no player names, no counts and no rates (ADR-0003). Always open. Narrow panels
+ * show two rows of four, wide ones all eight across: the body is inert, so nothing may need scrolling.
  */
 @Component({
   selector: 'app-top-eight-panel',
-  imports: [Icon],
+  imports: [CardArt],
   template: `
-    @for (event of events; track event.name; let first = $first) {
-      <details class="event" [open]="first">
-        <summary class="event-summary">
-          <span class="event-text">
-            <span class="event-name">{{ event.name }}</span>
-            <!-- H-1420 HOME-C4: the time muted, no per-row "Top 8" chip (the caption chip says Example). -->
-            <span class="event-when">{{ event.when }}</span>
+    <p class="event">
+      <span class="event-name">Riftbound Regional Championship: Europe</span>
+      <span class="event-when">Nov 6, 2026 to Nov 8, 2026</span>
+    </p>
+    <ol class="top8">
+      @for (p of top8; track p.placing) {
+        <li class="entry">
+          <span class="art-wrap">
+            <app-card-art [name]="p.legend" state="full" [fill]="1" [imageUrl]="pictures.url(p.imageUrl)" decorative eager />
+            <span class="placing">{{ p.placing }}</span>
           </span>
-          <app-icon class="event-chevron" name="chevron_right" />
-        </summary>
-        <ol class="top8">
-          @for (p of event.top8; track p.placing; let i = $index) {
-            <li class="entry zoom-art">
-              <span class="art-wrap">
-                <img class="legend-art" [src]="art(p, i)" [alt]="p.legend" loading="lazy" />
-                <span class="placing">{{ p.placing }}</span>
-              </span>
-              <span class="who">
-                <span class="player">{{ p.player }}</span>
-                <span class="legend">{{ p.legend }}</span>
-              </span>
-            </li>
-          }
-        </ol>
-      </details>
-    }
+          <span class="legend">{{ p.legend }}</span>
+        </li>
+      }
+    </ol>
+    <p class="source">Source: Riot Games, Best Ofs for the European Championship, Nov 11, 2026. Played before the Nov 23, 2026 bans.</p>
   `,
   styleUrl: './top-eight-panel.scss',
 })
 export class TopEightPanel {
-  protected readonly events: readonly ExampleEvent[] = [
-    { name: 'Regional Championship', when: 'Nov 2026', top8: exampleTop8(0) },
-    { name: 'Regional Qualifier', when: 'Oct 2026', top8: exampleTop8(3) },
-    { name: 'Store Championship', when: 'Oct 2026', top8: exampleTop8(5) },
+  protected readonly pictures = inject(HomePictures);
+  protected readonly top8: readonly Placing[] = [
+    placing('1st', KENNEN),
+    placing('2nd', RIVEN),
+    placing('3rd', RIVEN),
+    placing('4th', RIVEN),
+    placing('5th', KAISA),
+    placing('6th', RIVEN),
+    placing('7th', KENNEN),
+    placing('8th', KENNEN),
   ];
-
-  protected art(p: ExamplePlacing, i: number): string {
-    return sampleCardArt(p.color, i);
-  }
 }

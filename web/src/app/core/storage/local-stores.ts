@@ -27,6 +27,8 @@ import {
   deckCards,
 } from '../../shared/storage/records';
 import { RandomInt, TagsV2orV3, cryptoRandomInt, migrateTagIds } from '../../shared/storage/tag-id';
+import { TEST_MARKER_PREFIX } from '../../shared/collection/test-data';
+import { STAND_IN_CACHE_KEY, withoutTried } from '../../shared/prices/stand-in-cache';
 import { KEY_PREFIX, KeyValueBackend } from './kv-backend';
 
 /**
@@ -114,6 +116,15 @@ export class LocalCollectionStore implements CollectionStore {
 
   async load(): Promise<StoredCollection | null> {
     return readVersioned<StoredCollection>(this.backend, STORAGE_KEYS.collection, [1], collectionShape);
+  }
+
+  /**
+   * H-1749: whether the saved collection is test data (SPEC-013), answered at once from the saved text, without
+   * parsing it. For the first frame only: `isTestCollection(await load())` is the real answer.
+   */
+  holdsTestCards(): boolean {
+    const text = this.backend.get(STORAGE_KEYS.collection);
+    return !!text && text.includes(`"catalogVersion":"${TEST_MARKER_PREFIX}`) && !text.includes('"cards":{}');
   }
 
   async loadPrevious(): Promise<StoredCollection | null> {
@@ -449,12 +460,26 @@ const foldersShape = (v: Record<string, unknown>) =>
 export class LocalFolderStore implements FolderStore {
   constructor(private readonly backend: KeyValueBackend) {}
 
-  async load(): Promise<StoredFolders | null> {
+  private read(): StoredFolders | null {
     return readVersioned<StoredFolders>(this.backend, STORAGE_KEYS.folders, [1], foldersShape);
   }
 
+  async load(): Promise<StoredFolders | null> {
+    return this.read();
+  }
+
+  /** H-1821: whether `load()` would throw, answered at once, for the first frame of Collection. */
+  unreadable(): boolean {
+    try {
+      this.read();
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
   async save(f: StoredFolders): Promise<void> {
-    assertOverwritable(() => readVersioned(this.backend, STORAGE_KEYS.folders, [1], foldersShape));
+    assertOverwritable(() => this.read());
     this.backend.set(STORAGE_KEYS.folders, JSON.stringify(f));
   }
 }
@@ -499,7 +524,12 @@ export class LocalSharingStore implements SharingStore {
   }
 }
 
-/** Removes every Rift Builder record from this browser (SYNC-091 sign-out, SYNC-096 step 4). */
+/** Removes every Rift Builder record from this browser, and the stand-in list's retry list (SYNC-091 sign-out, SYNC-096 step 4). */
 export function clearLocalData(backend: KeyValueBackend): void {
   for (const k of backend.keys()) if (k.startsWith(KEY_PREFIX)) backend.remove(k);
+  const list = backend.get(STAND_IN_CACHE_KEY);
+  if (list === null) return;
+  backend.remove(STAND_IN_CACHE_KEY); // first, so a full storage has room for the shorter one
+  const kept = withoutTried(list);
+  if (kept) backend.set(STAND_IN_CACHE_KEY, kept);
 }

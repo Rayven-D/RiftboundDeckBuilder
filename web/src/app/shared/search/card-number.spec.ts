@@ -108,10 +108,10 @@ describe('SEARCH-015 hosts', () => {
     const base = P('RAD-090/167');
     const alt = P('RAD-090a/167');
     const v = { tiles: [tile(base, 0), tile(alt, 1)], cards: new Map([[base.cardKey, { card: catalog.cards[base.cardKey] }]]) } as never;
-    const input = view(searchItems(v, catalog.printings), 'collection');
+    const input = view(searchItems(v, catalog), 'collection');
     expect(matchItems(input, [], { ...emptyFilters(), text: 'RAD-090a' })).toEqual([`p:${alt.printingId}`]);
     expect(matchItems(input, [], { ...emptyFilters(), text: 'RAD-090' })).toHaveLength(2);
-    const onlyAlt = view(searchItems({ ...(v as object), tiles: [tile(alt, 1)] } as never, catalog.printings), 'collection');
+    const onlyAlt = view(searchItems({ ...(v as object), tiles: [tile(alt, 1)] } as never, catalog), 'collection');
     expect(matchItems(onlyAlt, [], { ...emptyFilters(), text: 'RAD-090' })).toEqual([`p:${alt.printingId}`]); // 17a
   });
   it('SEARCH-015 AC 17d: trade pickers show the matching printing; an unresolved row matches by name only', () => {

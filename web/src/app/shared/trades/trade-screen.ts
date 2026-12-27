@@ -13,8 +13,11 @@ import { TRADE_MAX_COUNT, TRADE_MAX_LINES, sortLines, swapEmptySide } from '@sha
 import { nameKey } from '../../core/cards/name-key';
 import type { CardPlaceRow, PlaceRef, PlacesView } from '../../core/copies/types';
 import type { CollectionCatalogView, PlayableCard } from '../../core/decks';
+import { printingOf } from '../../core/decks/printing-of';
 import type { SearchItem } from '../search/card-search';
 import type { FriendView } from '../friends/friend-view';
+import { wishlistLeftSentence } from '../storage/wishlist-entries';
+import { TRADE_BANNER_TEXT } from './trade-banner-text';
 import { copiesOf, viewerSides, type EmptySide, type TradeLine, type TradeRow } from './trades';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -118,6 +121,10 @@ export const TRADE_TEXT = {
   groupWaitingForFriends: 'Waiting for friends',
   groupHistory: 'History',
   noTrades: 'No trades yet',
+  /** TRADE-111a (f): read out while the tab loads, not shown. */
+  loading: 'Loading your trades…',
+  /** TRADE-111a (d): after the pictured cards' names, heard only. */
+  andMore: (n: number) => `and ${n} more`,
   review: 'Review',
   showOlder: 'Show older trades',
   // Filter by friend (TRADE-111 v0.1.13, H-1125)
@@ -127,9 +134,8 @@ export const TRADE_TEXT = {
   historyFailed: "Couldn't load your trade history. Check your connection and try again.",
   tryAgain: 'Try again',
   loadFailed: "Couldn't load your trades. Check your connection and try again.",
-  // Sign-in notice (TRADE-110a)
-  viewTrades: 'View trades',
-  dismiss: 'Dismiss',
+  // Sign-in notice (TRADE-110a): viewTrades, dismiss
+  ...TRADE_BANNER_TEXT,
   deletedAccount: 'Deleted account',
   offline: "You're offline.",
   pickerNone: (whose: string) => `${whose} no cards to trade.`,
@@ -328,12 +334,14 @@ export interface TradeQuery {
  * TRADE-004 (b): a friend's wishlist card you own. Sending gets up to `count` copies of `card`, the linked printing
  * first and then your other sendable printings in COPY-033 (b) order (an Any entry; a specific entry's count never
  * reaches past its printing). `sendableOf` = what you can send of each copy key; `order` = your copy keys of the card.
+ * `samePrinting`: another id of the linked printing (SPEC-001 CARD-088), taken before the other printings (H-1811).
  * TRADE-004 (c): Ask for this card puts the shown printing ×1 in Receiving. Both boxes start unticked.
  */
 export function prefillFromQuery(
   q: TradeQuery,
   order: readonly string[],
   sendableOf: (copyKey: string) => number,
+  samePrinting: (copyKey: string) => boolean = () => false,
 ): TradeDraft {
   const d = emptyDraft();
   if (!q.card) return d;
@@ -341,7 +349,8 @@ export function prefillFromQuery(
   if (!q.printing) return d;
   let left = Math.min(TRADE_MAX_COUNT * TRADE_MAX_LINES, Math.max(0, Math.trunc(Number(q.count) || 0)));
   const give: TradeLine[] = [];
-  for (const c of [q.printing, ...order.filter((k) => k !== q.printing)]) {
+  const others = order.filter((k) => k !== q.printing);
+  for (const c of [q.printing, ...others.filter(samePrinting), ...others.filter((k) => !samePrinting(k))]) {
     if (left < 1) break;
     const n = Math.min(left, stepMax(sendableOf(c)));
     if (n < 1) continue;
@@ -450,8 +459,9 @@ export function pickSearchItems(
 ): SearchItem[] {
   return rows.map((r) => {
     const card = catalog?.cards[r.cardKey] ?? unknownCard(r.name);
-    const printing = r.copyKey === 'u' ? undefined : catalog?.printings[r.copyKey];
-    return { id: pickId(r), card, printings: printing ? [printing] : [] };
+    // By the card's own reading of the stored id: none for `u`, never another card's (CARD-088 (4), H-1770).
+    const p = catalog ? printingOf(catalog, card.cardKey, r.copyKey) : undefined;
+    return { id: pickId(r), card, printings: p?.cardKey === card.cardKey ? [p] : [] };
   });
 }
 
@@ -715,7 +725,7 @@ export function acceptDoneText(receipt: { received: readonly TradeLine[]; wishli
   const b = copiesOf(receipt.received);
   let text = `Done. ${cards(b)} in your Card Inbox.`; // T10 (H-1423)
   text += deckShortText(receipt.decksShort);
-  return text + wishlistSentence(receipt.wishlistRemoved);
+  return text + wishlistLeftSentence(receipt.wishlistRemoved);
 }
 
 /** TRADE-113: " `<deck>` is now `<m>` cop(y/ies) short." per deck left short (as COPY-023). */
@@ -723,12 +733,6 @@ export function deckShortText(decksShort: readonly { deckName: string; missing: 
   const per = new Map<string, number>();
   for (const d of decksShort) per.set(d.deckName, (per.get(d.deckName) ?? 0) + d.missing);
   return [...per].map(([name, m]) => ` ${name} is now ${copies(m)} short.`).join('');
-}
-
-/** SPEC-016 WISH-074's sentence ('' when nothing left the wishlist). */
-export function wishlistSentence(removed: number): string {
-  if (removed < 1) return '';
-  return removed === 1 ? ' 1 card left your wishlist: you have it now.' : ` ${removed.toLocaleString('en-US')} cards left your wishlist: you have them now.`;
 }
 
 /**

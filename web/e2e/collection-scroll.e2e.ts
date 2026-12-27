@@ -4,7 +4,8 @@
  * position kept after opening a card and closing it again (the phone sheet adds a history entry; Back closes it).
  * The numbers are logged (`MEASURE ...`) for the PR / brain/04-UI/Collection Components.md.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { blockFirebase, buildSeed, scrollSettled, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
@@ -81,6 +82,39 @@ test('H-173: Large set at 390 px flicks without long frames, bounded DOM and CLS
   expect(stats.over100).toBe(0);
   expect(Math.max(maxNodes, ...Object.values(counts))).toBeLessThan(400);
   expect(stats.cls).toBe(0);
+});
+
+/** Loads /collection at 390 px with the processor slowed 3x; returns every layout shift until the list stands still. */
+async function shiftsOfSlowLoad(page: Page, data: Seed): Promise<unknown[]> {
+  await page.setViewportSize(PHONE);
+  await seedStorage(page, data);
+  await page.addInitScript(() => {
+    const w = window as unknown as { moved: { value: number; nodes: string[] }[] };
+    w.moved = [];
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries() as unknown as { value: number; sources: { node?: Element }[] }[])
+        w.moved.push({ value: e.value, nodes: e.sources.map((x) => String(x.node?.className ?? x.node?.nodeName)) });
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 3 });
+  await page.goto('/collection');
+  await expect(page.locator('[data-entry]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.banner--test')).toBeVisible();
+  await scrollSettled(page);
+  return page.evaluate(() => (window as unknown as { moved: unknown[] }).moved);
+}
+
+test('H-1749: a slow load (processor slowed 3x) of the Large set at 390 px moves nothing: the test-data banner is there from the first frame', async ({ page }) => {
+  expect(await shiftsOfSlowLoad(page, seed)).toEqual([]);
+});
+
+test('H-1821 / COLL-119 / COPY-104: folders that cannot be read (a newer version) move nothing either when a slow load at 390 px ends without the location switcher', async ({ page }) => {
+  const key = STORAGE_KEYS.folders;
+  const newer = JSON.stringify({ ...JSON.parse(seed.entries[key]), schemaVersion: 2 });
+  const moved = await shiftsOfSlowLoad(page, { ...seed, entries: { ...seed.entries, [key]: newer } });
+  await expect(page.getByText("Folders couldn't be read.")).toBeVisible();
+  await expect(page.locator('.place-switcher')).toHaveCount(0);
+  expect(moved).toEqual([]);
 });
 
 test('COLL-093 e / H-173 5: opening a card and going Back on /collection at 390 px keeps the scroll position', async ({ page }) => {

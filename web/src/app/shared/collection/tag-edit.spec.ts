@@ -237,7 +237,7 @@ describe('COLL-128 the card dialog Tags section edits (H-1029)', () => {
   it('COLL-019 / COLL-020: unassigned copies are their own target (u:<cardKey>)', () => {
     const c: StoredCollection = { ...collection, cards: { ...collection.cards, [ION]: { quantity: 5, byPrinting: { 'OGN-012': 2, 'OGN-012a': 1 } } } };
     const t = ownedTargets(c);
-    expect(t.get(`u:${ION}`)).toEqual({ cardKey: ION, count: 2 });
-    expect(t.get(P12)).toEqual({ cardKey: ION, count: 2 });
+    expect(t.get(`u:${ION}`)).toEqual([{ cardKey: ION, count: 2, targets: [`u:${ION}`] }]);
+    expect(t.get(P12)).toEqual([{ cardKey: ION, count: 2, targets: [P12] }]);
   });
 });

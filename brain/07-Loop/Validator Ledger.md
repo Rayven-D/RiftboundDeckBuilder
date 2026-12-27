@@ -3,7 +3,7 @@ tags: [loop, validation]
 ---
 # Validator Ledger
 
-One line per validation, appended by `/validate` (Step 3). [[Validator Lessons]] is learned from
+One line per validation, appended by `/validate` (Step 4). [[Validator Lessons]] is learned from
 the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 
 | Date | Item | Owner | Model | Verdict | Try | Categories | Lessons hit |
@@ -775,3 +775,292 @@ the last 30 lines. Categories are listed in `.claude/skills/validate/SKILL.md`.
 | 2026-12-22 | H-1623 | spec-writer | sonnet | PASS | try 1 | — | — |
 | 2026-12-22 | H-1622 | builder | sonnet | PASS | try 2 | — | — |
 | 2026-12-22 | H-1624 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1576 | spec-writer | sonnet | FAIL | try 1 | docs | L-011, L-001 |
+| 2026-12-23 | H-1576 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-23 | H-1450 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1451 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1463 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1453 | builder | opus | FAIL | try 1 | traceability, pins | L-007, L-001 |
+| 2026-12-23 | H-1454 | builder | opus | FAIL | try 1 | strings, test-fail | — |
+| 2026-12-23 | H-1462 | builder | opus | FAIL | try 1 | traceability | L-020 |
+| 2026-12-23 | H-1453 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1454 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1462 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1611 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1613 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1614 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1493 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1509 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1625 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1675 | builder | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1618 | builder | sonnet | PASS | try 1 | — | L-020 |
+| 2026-12-23 | H-1607 | builder | opus | FAIL | try 1 | traceability, pins, docs | L-003, L-001, L-025 |
+| 2026-12-23 | H-1577 | builder | opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-23 | H-1607 | builder | opus | PASS | try 2 | — | L-020 |
+| 2026-12-23 | H-1577 | builder | opus | PASS | try 2 | — | — |
+| 2026-12-23 | H-1566 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1567 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1710 | builder | opus | FAIL | try 1 | spec-drift | — (MISSED → L-036) |
+| 2026-12-23 | H-1711 | spec-writer | sonnet | PASS | try 1 | — | — |
+| 2026-12-23 | H-1710 | builder | sonnet | FAIL | try 2 | traceability | L-003 |
+| 2026-12-23 | H-1710 | builder | caller | PASS | try 3 | — | — |
+| 2026-12-23 | H-1720 | spec-writer | sonnet | FAIL | try 1 | docs | L-011 |
+| 2026-12-23 | H-1720 | spec-writer | sonnet | PASS | try 2 | — | — |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 1 | pins, spec-drift, docs, over-claim | L-001, L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 2 | spec-drift, docs, over-claim | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 3 | docs | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | FAIL | try 4 | docs | L-011 |
+| 2026-12-23 | H-1640 | spec-writer | opus | PASS | try 5 | — | — |
+| 2026-12-23 | H-1641 | builder | opus | FAIL | try 1 | spec-drift, traceability, test-fail | L-007, L-020, L-002 |
+| 2026-12-23 | H-1641 | builder | opus | PASS | try 2 | — | L-033, L-020 |
+| 2026-12-23 | H-1651 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1652 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1655 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1656 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1658 | spec-writer | opus | PASS | try 1 | — | — |
+| 2026-12-23 | H-1641 | builder | opus | FAIL | try 3 | pins, test-fail | L-001 |
+| 2026-12-23 | H-1641 | builder | opus | PASS | try 4 | — | L-001, L-020, L-035 |
+| 2026-12-23 | H-1725 | builder | opus | PASS | try 1 | — | L-001 |
+| 2026-12-23 | H-1726 | builder | opus | PASS | try 1 | — | L-020, L-035 |
+| 2026-12-24 | H-1690 | builder | opus | FAIL | try 1 | test-fail, runtime | L-020, L-036 |
+| 2026-12-24 | H-1691 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1712 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-24 | H-1714 | builder | opus | PASS | try 1 | — | L-003 |
+| 2026-12-24 | H-1716 | builder | opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1732 | spec-writer | sonnet, by opus | FAIL | try 1 | over-claim | L-001, L-011 |
+| 2026-12-24 | H-1731 | spec-writer | sonnet, by sonnet | PASS | try 1 | — | — |
+| 2026-12-24 | H-1659 | ui-engineer | sonnet, by sonnet | PASS | try 1 | — | — |
+| 2026-12-24 | H-1732 | spec-writer | sonnet, by sonnet | PASS | try 2 | — | L-011 |
+| 2026-12-24 | H-1740 | spec-writer | sonnet, by sonnet | PASS | try 1 | — | L-011 |
+| 2026-12-24 | ADR-0017 + Riot API gaps note (PR #275) | riftbound-researcher, main session | Sonnet, by Opus 5.6 | PASS | try 3 | docs, over-claim | L-001, L-011, L-014 |
+| 2026-12-24 | H-1780 (spec) | spec-writer | Sonnet, by Opus 5.6 | FAIL | try 1 | spec-drift, traceability | L-001, L-003, L-011, L-014, L-033 |
+| 2026-12-24 | H-1780 (spec) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 2 | — | L-001, L-003, L-011 |
+| 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | FAIL | try 3 | spec-drift, a11y | L-001, L-003, L-011 |
+| 2026-12-24 | H-1780 (spec, pause dialog) | spec-writer | Sonnet, by Opus 5.6 | PASS | try 4 | — | L-001, L-003, L-011 |
+| 2026-12-24 | H-1760 (spec) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift | — |
+| 2026-12-24 | H-1762 (spec, SPEC-007) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift | — |
+| 2026-12-24 | H-1760 (spec) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1762 (spec, SPEC-007 and SPEC-003) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1762 (spec, SPEC-020 scan draft) | spec-writer | sonnet, by sonnet | FAIL | try 1 | spec-drift, strings | — |
+| 2026-12-24 | H-1760 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | FAIL | try 3 | spec-drift, docs | — |
+| 2026-12-24 | H-1762 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | FAIL | try 3 | spec-drift | — |
+| 2026-12-24 | H-1762 (spec, SPEC-020 scan draft) | spec-writer | sonnet, by sonnet | PASS | try 2 | — | — |
+| 2026-12-24 | H-1760 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | PASS | try 4 | — | — |
+| 2026-12-24 | H-1762 (spec, after RJ's answers) | spec-writer | sonnet, by sonnet | PASS | try 4 | — | — |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | FAIL | try 1 | spec-drift, spec-drift, pins, scope | L-014 |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 2 | — | — |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 3 | — | — |
+| 2026-12-24 | H-1690 | builder | opus | PASS | try 2 | — | L-020 |
+| 2026-12-24 | H-1730 | builder | opus | PASS | try 2 | test-fail (old tests, H-1743, H-1744) | L-002, L-020, L-030 |
+| 2026-12-24 | H-1734 | builder | opus | PASS | try 1 | — | L-030 |
+| 2026-12-24 | H-1743 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-24 | H-1744 | builder | opus | PASS | try 1 | — | L-020 |
+| 2026-12-24 | H-1767 | spec-writer | not recorded | PASS | try 4 | — | — |
+| 2026-12-24 | H-1767 (SPEC-003 IMP-055 5a) | spec-writer | not recorded | FAIL | try 5 | spec-drift | — |
+| 2026-12-24 | H-1767 (SPEC-003 AC 84, IMP-055 5a) | spec-writer | not recorded | PASS | try 6 | — | — |
+| 2026-12-24 | H-1790 | builder | sonnet, by opus | FAIL | try 1 | test-fail, scope | — |
+| 2026-12-24 | H-1791 | builder | sonnet, by opus | FAIL | try 1 | test-fail | — |
+| 2026-12-24 | H-1792 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1793 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1794 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-24 | H-1763 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1765 (part 1) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1769 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1772 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1764 | builder | opus, by opus | FAIL | try 1 | scope (scan browser tests not run) | — |
+| 2026-12-24 | H-1790 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1791 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1792 | builder | opus, by opus | FAIL | try 2 | spec-drift | L-002, L-003, L-020 |
+| 2026-12-24 | H-1793 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1794 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-020 |
+| 2026-12-24 | H-1800 | builder | opus, by opus | FAIL | try 1 | traceability, docs | L-003, L-011, L-014 |
+| 2026-12-24 | H-1503 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1504 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1771 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1505 | builder | opus, by opus | FAIL | try 1 | test-missing, docs | — |
+| 2026-12-24 | H-1505 | builder | opus, by opus | PASS | try 2 | — | L-036 |
+| 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 1 | test-fail (the condition: 5 runs on GitHub) | L-037 |
+| 2026-12-24 | H-1800 | builder | opus, by opus | FAIL | try 2 | traceability | L-003, L-020 |
+| 2026-12-24 | H-1801 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-24 | H-1802 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-24 | H-1792 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-24 | H-1733 | builder | opus, by opus | FAIL | try 2 | test-fail (the condition: 5 runs on GitHub) | — |
+| 2026-12-24 | H-1800 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-24 | H-1801 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-24 | H-1803 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1733 | builder | opus, by opus | PASS | try 3 | — | L-035 |
+| 2026-12-25 | H-1764 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1735 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1780 | builder | opus, by opus | FAIL | try 1 | env, test-fail | L-027, L-002 |
+| 2026-12-25 | H-1764 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1773 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1774 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1780 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1795 (spec) | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1440 (spec) | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1810 | builder | sonnet, by opus | FAIL | try 1 | traceability | L-003, L-037 |
+| 2026-12-25 | H-1810 | builder | sonnet, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1455 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1461 | builder | sonnet, by opus | FAIL | try 1 | traceability | L-037 |
+| 2026-12-25 | H-1538 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1547 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1550 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1583 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1748 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1749 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1750 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1461 | builder | opus, by opus | PASS | try 2 | — | L-037 |
+| 2026-12-25 | H-1741 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1820 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1460 | builder | sonnet, by opus | FAIL | try 1 | spec-drift, docs | L-001, L-014 |
+| 2026-12-25 | H-1460 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1823 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1824 | ui-engineer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1757 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1464 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1766 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1747 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-25 | H-1821 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-25 | H-1811 | builder | sonnet, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-25 | H-1812 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1778 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1822 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1813 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1776 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-25 | H-1776 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1826 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1827 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1753 | builder | opus, by opus | PASS | try 1 | spec-drift (fixed before the verdict) | L-036 |
+| 2026-12-25 | H-1755 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1759 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1761 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1762 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1765 | builder | opus, by opus | PASS | try 1 | traceability (fixed before the verdict) | L-003 |
+| 2026-12-25 | H-1775 | builder | opus, by opus | PASS | try 1 | scope, traceability, spec-drift (fixed before the verdict) | L-003, L-014 |
+| 2026-12-25 | H-1777 | builder | opus, by opus | PASS | try 1 | traceability, spec-drift (fixed before the verdict) | L-003, L-036, L-037 |
+| 2026-12-25 | H-1782 | builder | opus, by opus | PASS | try 1 | spec-drift (fixed before the verdict) | L-036 |
+| 2026-12-25 | H-1825 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1828 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1746 | ui-engineer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1484 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1745 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1880 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1881 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1882 | builder | opus, by opus | PASS | try 1 | — | L-041 |
+| 2026-12-25 | H-1883 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1884 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1885 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1886 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1887 | builder | opus, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1887 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1888 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1889 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1890 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1891 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1892 | builder | opus, by opus | PASS | try 1 | over-claim (fixed before the verdict) | L-011 |
+| 2026-12-25 | H-1893 | builder | opus, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1893 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1895 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1896 | spec-writer | opus, by sonnet and opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1897 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1841 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1843 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | L-037 |
+| 2026-12-25 | H-1843 | builder | sonnet, by opus | PASS | try 2 | — | L-037, L-001, L-011 |
+| 2026-12-25 | H-1900 | builder | opus, by opus | FAIL | try 1 | traceability, spec-drift | L-003, L-036, L-027 |
+| 2026-12-25 | H-1901 | builder | opus, by opus | FAIL | try 1 | traceability | L-003, L-037 |
+| 2026-12-25 | H-1900 | builder | opus, by opus | PASS | try 2 | — | L-001, L-002, L-003, L-027, L-036, L-042 |
+| 2026-12-25 | H-1901 | builder | opus, by opus | PASS | try 2 | — | L-002, L-003, L-037 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 1 | spec-drift, a11y | — |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 2 | a11y, traceability, docs, spec-drift | L-001, L-003, L-011, L-037 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | FAIL | try 3 | docs | L-001, L-003, L-011, L-014, L-035 |
+| 2026-12-25 | H-1829 | builder | opus, by opus | PASS | try 4 | — | L-001, L-002, L-003, L-014, L-037 |
+| 2026-12-25 | H-1770 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1850 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1899 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1851 | builder | opus, by opus | FAIL | try 1 | spec-drift | L-001 |
+| 2026-12-25 | H-1851 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1465 | builder | opus, by opus | FAIL | try 1 | traceability | L-003 |
+| 2026-12-25 | H-1465 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | FAIL | try 1 | spec-drift | L-011 |
+| 2026-12-25 | H-1492 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1842 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1898 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | FAIL | try 4 | traceability | L-037 |
+| 2026-12-25 | H-1799 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1441 | spec-writer | sonnet, by opus | PASS | try 2 | — | L-001, L-011 |
+| 2026-12-25 | H-1221 | builder | sonnet, by opus | PASS | try 5 | — | L-037 |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1834 | builder | sonnet, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1902 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1833 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1832 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1831 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1830 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1907 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1908 | spec-writer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1104 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | L-036 |
+| 2026-12-25 | H-1101 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | L-014, L-036 |
+| 2026-12-25 | H-1104 | builder | opus, by opus | FAIL | try 2 | docs | L-001, L-011, L-014 |
+| 2026-12-25 | H-1101 | builder | opus, by opus | FAIL | try 2 | docs | L-014 |
+| 2026-12-25 | H-1104 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1101 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1758 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1768 (steps 2, 3) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1920 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1844 | builder | sonnet, by opus | FAIL | try 1 | spec-drift | — |
+| 2026-12-25 | H-1853 | builder | sonnet, by opus | FAIL | try 1 | runtime, spec-drift | L-001, L-011, L-027 |
+| 2026-12-25 | H-1844 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1912 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1913 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1853 | builder | opus, by opus | FAIL | try 2 | runtime | L-027 |
+| 2026-12-25 | H-1911 | builder | opus, by opus | FAIL | try 1 | runtime, docs | L-027 |
+| 2026-12-25 | H-1853 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-25 | H-1911 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1915 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1916 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1917 | spec-writer | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1768 (step 1, measurement; Accept not fully met) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1781 | builder | sonnet, by opus | FAIL | try 1 | scope | — |
+| 2026-12-25 | H-1742 | builder | sonnet, by opus | FAIL | try 1 | scope, docs | — |
+| 2026-12-25 | H-1779 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1754 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1756 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1781 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1654 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1657 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1660 (one full round instead of two, Session Orchestrator's decision) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1742 (trial checked in run 7; L-020's text by the bookkeeper) | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-25 | H-1980 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1980 (second validation, after the merges) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1943 (parts 1, 2, 4, 6) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1944 | ui-engineer | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1954 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1846 (part 3) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1970 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1931 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1971 | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1846 (part 2) | builder | sonnet, by opus | PASS | try 1 | — | — |
+| 2026-12-25 | H-1956 | builder | sonnet, by opus | FAIL | try 1 | traceability | L-003, L-041 |
+| 2026-12-26 | H-1956 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-26 | H-1845 | builder | opus, by opus | FAIL | try 1 | traceability | L-037 |
+| 2026-12-26 | H-1845 | builder | opus, by opus | PASS | try 2 | — | — |
+| 2026-12-26 | H-1914 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-26 | H-1846 (part 1) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-26 | H-1918 | builder | opus, by opus | FAIL | try 1 | runtime | L-027 |
+| 2026-12-26 | H-1919 | builder | opus, by opus | FAIL | try 1 | runtime | — |
+| 2026-12-26 | H-1918 | builder | opus, by opus | PASS | try 2 | — | L-027, L-035, L-042 |
+| 2026-12-26 | H-1919 | builder | opus, by opus | PASS | try 2 | — | L-027, L-035, L-042 |
+| 2026-12-26 | H-2000 | builder | sonnet, by opus | FAIL | try 1 | traceability, over-claim, spec-drift, docs | — |
+| 2026-12-26 | H-2000 | builder | opus, by opus | FAIL | try 2 | test-fail, docs | — |
+| 2026-12-26 | H-2000 | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-26 | H-1943 (parts 2, 3, 5) | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-26 | H-1981 | builder | opus, by opus | PASS | try 1 | — | — |
+| 2026-12-26 | H-2060 | builder | sonnet, by opus | FAIL | try 1 | traceability, spec-drift | L-003, L-043, L-036 |
+| 2026-12-26 | H-2060 | builder | opus, by opus | PASS | try 2 | — | L-041, L-035 |
+| 2026-12-26 | Release 0.0.10 (all of dev) | builder | opus, by opus | FAIL | try 1 | spec-drift, traceability | L-027 |
+| 2026-12-26 | Release 0.0.10 (all of dev) | builder | opus, by opus | FAIL | try 2 | test-fail | L-003, L-020 |
+| 2026-12-26 | Release 0.0.10 (all of dev) | builder | opus, by opus | PASS | try 3 | — | — |
+| 2026-12-26 | H-2195 | builder | opus, by opus | PASS | try 1 | — | L-043 |
+| 2026-12-26 | H-2196 | builder | opus, by opus | PASS | try 1 | — | L-011 |
+| 2026-12-26 | H-2190 | builder | opus, by opus | PASS | try 1 | — | — |

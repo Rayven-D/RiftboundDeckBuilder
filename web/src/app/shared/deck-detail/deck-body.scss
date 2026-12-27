@@ -1,0 +1,315 @@
+// The body of a deck page (deck-body.ts): the section bar, view toggle, sections and the desktop panel.
+@use 'deck-card-grid';
+
+// No box of its own, so the sticky bar and panel stick within the page, as when this markup was the page's own.
+:host {
+  display: contents;
+  --deck-aside: 20rem;
+  --deck-bar: 3.25rem;
+}
+
+// ---- section bar + view toggle (OWN-110, OWN-114), sticky under the site header
+.deck-bar {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--deck-bar);
+  // H-464: on the content edges (no bleed into the gutter) and opaque in both themes, so a section heading
+  // scrolling under it never shows through.
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+  // H-1422 (Decks finding 9): a selected tile's outline (3 px + 2 px offset) reaches 5 px past the content edge; the
+  // bar covers 8 px of gutter on each side in the page colour, so nothing scrolls out beside it (no visible bleed).
+  box-shadow:
+    -8px 0 0 var(--color-bg),
+    8px 0 0 var(--color-bg);
+}
+
+.section-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  // Round 6 (RB-09): links snap to their start when the row is swiped or scrolled.
+  scroll-snap-type: x proximity;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  // RB-09: while the row overflows, the edge with more links fades out instead of cutting a link off. A scroll-driven
+  // animation does it: with no overflow the scroll timeline is inactive, so no mask is drawn. Browsers without scroll
+  // timelines keep the plain row.
+  @supports (animation-timeline: scroll()) {
+    animation: section-nav-fade linear both;
+    animation-timeline: scroll(self inline);
+
+    // Round 7 (motion check 18): under reduced motion no animation runs at all, scroll-driven ones included, so the row
+    // keeps the plain edge there (as in browsers without scroll timelines).
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  ul {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 0.875rem;
+    // Round 2 (2026-12-04, option C's shape): section links are pills; the current one is a soft teal pill.
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-text) 6%, transparent);
+    }
+
+    &.empty {
+      color: var(--color-text-muted);
+    }
+
+    &[aria-current='location'] {
+      background: var(--color-sidebar-active);
+      color: var(--color-accent-text);
+      font-weight: 600;
+    }
+
+    @media (pointer: coarse), (max-width: 39.99rem) {
+      min-height: 44px;
+    }
+  }
+}
+
+.view-toggle {
+  // Round 2 (option C's shape): a segmented control, a pill track with the chosen view as a raised pill inside it.
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 30px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control-inner);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-surface);
+      /* H-909: a 1px edge (3.26:1 dark, 3.02:1 light on the track) marks the active segment (WCAG 1.4.11), the same in all three segmented controls. */
+    box-shadow:
+      inset 0 0 0 1px var(--color-border-strong),
+      var(--shadow-rest);
+      color: var(--color-text);
+      font-weight: 600;
+
+      app-icon {
+        color: var(--color-accent-text);
+      }
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    app-icon {
+      font-size: 18px;
+    }
+
+    @media (pointer: coarse), (max-width: 39.99rem) {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+  }
+
+  // Phones: icon-only, the label stays the accessible name.
+  @media (max-width: 39.99rem) {
+    button {
+      padding: 0 var(--space-2);
+    }
+
+    .toggle-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+// ---- sections and the desktop panel (OWN-110, OWN-111)
+.layout--panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--deck-aside);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.zone {
+  margin-top: var(--space-5);
+}
+
+.zone-title {
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-lg);
+  scroll-margin-top: calc(var(--header-height) + var(--deck-bar) + var(--space-3));
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+  }
+
+  .muted {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.empty-zone {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--space-2);
+
+  @media (max-width: 39.99rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  > li {
+    min-width: 0;
+  }
+}
+
+.panel {
+  position: sticky;
+  top: calc(var(--header-height) + var(--deck-bar) + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--header-height) - var(--deck-bar) - 2 * var(--space-4));
+  margin-top: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  // Round 6 (RM-03): no entrance of its own; the route rise brings it in, and Card / List leaves it still (S1).
+  box-shadow: var(--shadow-rest);
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--color-border);
+
+  button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-selected='true'] {
+      border-bottom-color: var(--color-accent-text);
+      color: var(--color-accent-text);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+}
+
+.tabpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+// RB-09: the fade follows the scroll position: trailing edge at the start, both in the middle, leading at the end.
+@keyframes section-nav-fade {
+  0%,
+  2% {
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  3%,
+  97% {
+    mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+
+  98%,
+  100% {
+    mask-image: linear-gradient(to right, transparent, #000 24px);
+  }
+}

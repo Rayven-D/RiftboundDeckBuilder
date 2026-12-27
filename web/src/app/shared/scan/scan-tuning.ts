@@ -12,6 +12,10 @@ export const SCAN_TUNING = {
    * before the countdown ends; before that, one light read at a time.
    */
   earlyScanMs: 1000,
+  /** SCAN-167, SCAN-168 (H-1780, RJ Q68): how long "Card already scanned. Adding an extra copy in 2 seconds." shows before it adds one. */
+  extraCopyMs: 2000,
+  /** SCAN-171 (H-1780, RJ Q69 "pause after 3"): extra copies in a row with no movement; then scanning pauses itself. */
+  extraCopiesMax: 3,
   /** SCAN-030: the countdown text is updated about every 0.1 s. */
   countdownStepMs: 100,
   /** SCAN-012: the guide box's height as a share of the video's height. */
@@ -92,6 +96,8 @@ export const SCAN_TUNING = {
   nameEvidence: 0.7,
   nameStrong: 0.8,
   nameOption: 0.6,
+  /** SCAN-186 (c): a name that also fits the last card counts for another one only when it fits that one better by this. */
+  nameLead: 0.1,
   /** SCAN-156: soft frames that show no card, for this long: it was taken away. */
   softGapMs: 800,
   /** SCAN-028 (H-1272): how long after the guide box moved nothing counts as the card gone. */
@@ -122,6 +128,35 @@ export const SCAN_TUNING = {
       { hz: 1320, atMs: 90, durMs: 130 },
     ],
   },
+  /** SCAN-183 (H-1900, *default, proposed*): the closer look for a star ends this long after the decision to add, at the latest. */
+  starLookMs: 1500,
+  /**
+   * SCAN-183 (b) (H-1900): how the look tells a star (`star-look.ts`). Lengths are in digit heights. The spot is the code's line and
+   * `pad` around it, `scale` times as large as the code read's band. The print's strength is what `printShare` of the spot
+   * reaches, at least `minContrast` grey levels; `ink` of it is ink, a blank of `space` ends the number and the size.
+   */
+  starLook: {
+    pad: 0.35,
+    scale: 2,
+    printShare: 0.06,
+    minContrast: 30,
+    ink: 0.45,
+    space: 0.36,
+    /** The slash: a full-height line of these slants, inked to this share, with nothing `clear` left of its top and right of its foot. */
+    slash: { from: 0.25, to: 0.7, ink: 0.5, clear: 0.25 },
+    /** How far a side may reach from the middle of the slash. */
+    side: { from: 1.85, to: 2.75 },
+    /** Where the last character before the slash stands, and where its foot begins (0: the top, 1: the foot). */
+    beside: { from: 0.7, to: 0.4, foot: 0.72 },
+    /** The number's side against the size's, and the share of the columns before the slash with ink above and at the foot. */
+    star: { wider: 1.15, widest: 1.6, above: 0.5, below: 0.1 },
+    none: { narrowest: 0.85, wider: 1.1 },
+  },
+  /**
+   * SCAN-187 (H-1768): the scan ticks Promo by itself when it read the promo mark. Off until RJ accepts the rate of false ticks
+   * measured on real cards with a real phone; the measurement so far is simulated.
+   */
+  promoTick: false as boolean,
   /** SCAN-020 binarisation: a pixel is text when 40 levels lighter (or darker) than its surroundings. */
   adaptiveC: 40,
   /** SCAN-032: two reader workers in parallel (while a new card is in the box: SCAN-110, SCAN-113). */
@@ -134,9 +169,17 @@ export const SCAN_TUNING = {
    * than 40 % of its pixels over `blown` is under a glare and says nothing. `otherTiles` changed on `checks` checks in a row:
    * another card. Measured: a card lying still under a torch 0 tiles; the three swaps of RJ's own photos 5, 6 and 7; 70
    * simulated swaps 6 or more. A phone held in the hand always changes some: `otherTiles` counts from there (`jitterOver`
-   * checks, `jitterMax` at most).
+   * checks, `jitterMax` at most). `resetTiles` (SCAN-171 (d), H-1780, *default, proposed*; measured,
+   * AC 189: no false reset in 60 s for a still card under a steady light, a torch and hand-held, 0 of 72 same-card swaps missed; a
+   * shadow passing every 3 s does reset it): this many changed from one look to the next, or on `checks` looks from the picture of
+   * the last extra copy, set its count back to 0.
    */
-  picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
+  picture: { w: 45, h: 63, tilePx: 9, tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, resetTiles: 2, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 },
+  /**
+   * SCAN-150, SCAN-186 (0.12.0, H-1919, *default, proposed*): the phone shook when two pictures differ in at most `tiles` tiles once one is
+   * shifted by up to `x` px across and `y` px down. A tile itself tolerates about 1 px more. Simulated only, on drawn cards.
+   */
+  shake: { x: 2, y: 3, tiles: 0 },
   /**
    * SCAN-156 (H-1600): with no picture of the card to compare with (the guide box just moved), a soft frame with less detail
    * (`detailOf`) than this shows no card. Measured on 50 card images: out of focus by up to 48 px at least 0.46, 64 px 0.37;

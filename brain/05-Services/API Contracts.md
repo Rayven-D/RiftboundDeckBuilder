@@ -1,6 +1,6 @@
 ---
 tags: [services, contract]
-version: 1.99
+version: 1.121
 ---
 # API Contracts
 
@@ -423,7 +423,7 @@ Pure, browser-only, in `web/src/app/core/copies/` (`index.ts`); no Angular, stor
 ## Wishlist engine, store and sync (SPEC-016 0.1.3 WISH-010…095; SPEC-010 0.24 SYNC-021 v0.23; SPEC-003 IMP-052 / 073 / 075 v0.19.1; H-727)
 Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or clock. The Wishlist page is H-728, Deck detail "Add missing to wishlist" H-729 (SPEC-005 OWN-152: `app-deck-missing` inputs `wishlist`, `wishlistBlocked`, output `wishlistRequested`; the page sends the press to `Wishlist.addMissing` and its notice's 10 s Undo to `Wishlist.undo`; hidden in guest mode).
 - **Stored shapes** (`shared/storage/records.ts`): `WishlistEntryId` (`w_` + 6 base-62, `WISHLIST_ENTRY_ID_PATTERN`), `WishlistEntry { id, cardKey, printingId, anyPrinting, want 1..99, fromDecks: deckId → int, createdAt, updatedAt }`, `StoredWishlist { schemaVersion: 1, updatedAt, entries }`, `WishlistStore { load, save }`. Browser key `rift.wishlist` (`LocalWishlistStore`: newer / damaged never overwritten, WISH-083), `TrackedWishlistStore` (per-entry stamping, read-only area `wishlist`), `BrowserStores.wishlist`, `LocalAdapters.wishlist`. Cleared with the cache (SYNC-142: every `rift.` key).
-- **Entry rules** (`shared/storage/wishlist-entries.ts`, shared with the sync merge): `WISH_MAX_WANT` 99, `WISH_MAX_ENTRIES` 2000, `newWishlistEntryId(taken)`, `deckPart(e)`, `sameChoice(a, b)`, `olderFirst`, `capFromDecks(e, deckOrder)` (WISH-043: least recently updated deck first; unknown deck keys first), `dropGoneDecks(e, existing)`, `combineDuplicates(entries, now)` (WISH-091: older wins; max contribution per deck; larger user part; want capped at 99).
+- **Entry rules** (`shared/storage/wishlist-entries.ts`, shared with the sync merge): `WISH_MAX_WANT` 99, `WISH_MAX_ENTRIES` 2000, `newWishlistEntryId(taken)`, `deckPart(e)`, `sameChoice(a, b)`, `olderFirst`, `wishlistLeftSentence(removedCount)` (WISH-074; the import's and an accepted trade's notice, v1.113), `capFromDecks(e, deckOrder)` (WISH-043: least recently updated deck first; unknown deck keys first), `dropGoneDecks(e, existing)`, `combineDuplicates(entries, now)` (WISH-091: older wins; max contribution per deck; larger user part; want capped at 99).
 - **Computed types** (`core/wishlist/types.ts`): `WishlistInput { wishlist, decks, keptDeckIds?, places: PlacesView, catalog, banStatus(cardKey) }` (H-758: `keptDeckIds` = `decks.unreadableIds()`, records that exist but can't be read, so their `fromDecks` keys are not dropped; `setWant`, `setPrinting` and `applyArrivals` take the same list as an optional last argument), `NeededFor`, `WishlistEntryView` (spec shape), `WishlistView`, `AddMissingResult`, `ArrivalResult`, and `WishlistUndo` (builder addition: `{ id, before, after }[]`, device-local, the Undo record of Remove, Add missing and the import).
 - **Functions** (`core/wishlist/wishlist.ts`): `computeWishlistView(input)` (entries in stored order; `cardCount` / `copiesWanted` over all entries; the page sorts and filters); `neededFor(input, cardKey)` (live, Decks list order, never a locked deck), `chipText`, `printingLabelOf(catalog, printingId)` (COLL-101 (e)); `addCard(w, { cardKey, defaultPrintingId }, now, newId?)` → `'added' | 'max' | 'full'`; `wantedCopies(w, cardKey)`; `setWant(w, id, want, decks, now)`; `setPrinting(w, id, printingId | 'any', catalog, decks, now)` → `{ wishlist, mergedInto, notice }` (WISH-014 merge, "Combined with your other <label> entry."); `removeEntry(w, id, now)` → `{ wishlist, removed, undo }`, `removedNotice(name)`; `undoRecord(before, after)`, `undoWishlist(current, undo, now)` → `{ wishlist, partial, restored }` (an entry changed since is left: partial); `addMissing(input, deckId, now, newId?)` (spec signature + optional id source), `addMissingNotice(result, deckName)` → `{ kind: 'success' | 'info', text }` (WISH-054 (a)–(c)); `applyArrivals(w, before, after, tags, decks, now, catalog?)` (spec signature + optional catalog for the COPY-033 (b) order and WISH-082 (b)); `wishlistLeftSentence(e)` (WISH-074); `mergeWishlist(local, cloud, now)`; `WISH_TEXT`, `emptyWishlist(now)`.
 - **Builder choices (*default, proposed*, listed for the spec):** when 99 caps `want` in Add missing, `fromDecks[deck]` grows only by the copies actually added (so Σ fromDecks ≤ want never lowers another deck); a restored (Undo) entry gets `updatedAt = now`, everything else as it was, and a restore that would leave two entries of one choice combines them (WISH-014).
@@ -439,6 +439,7 @@ Pure engine in `web/src/app/core/wishlist/` (`index.ts`); no Angular, storage or
 - **`Sharing` service** (`core/sharing/sharing.service.ts`, root): `load()` → `StoredSharing` (empty when none) or `'unreadable'`; `bulkAction(s, keys)`; `set(kind, keys, hide)` → `{ status: 'done', changed, action, undo }` | `{ status: 'too-many' }` (FRND-047 (e): live + unexpired tombstones over the cap) | `{ status: 'unavailable', reason }`; `undo(u)` → boolean (FRND-046); `forget('deck' | 'folder', id)` → was it hidden (FRND-045 (a), (b): silent tombstone); `notice(r, bulk, n?)`; `changed` emits after a write; `now` clock seam. Texts `SHARING_TEXT`, `SHARING_UNDO_MS` 6000. Every change is one save (one debounced `update()`), never a major action (FRND-044).
 - **UI:** `app-hidden-badge` (`shared/deck/hidden-badge.ts`, "Hidden from friends"); `DeckTile.hiddenFromFriends` input; Deck detail ⋮ **Hide from friends / Show to friends** (also on locked and read-only decks), the mark in the meta line, Duplicate and Fork of a hidden deck start hidden (FRND-045 (d)), a deck whose delete becomes final is forgotten (FRND-045 (a)); Decks list shows the mark only. Collection: folder ⋮ item and "Hidden from friends" status, `RailRow.hidden` and `railRows(…, hiddenFolders)` (label ends ", hidden from friends"); deleting a folder forgets it (Undo restores it). Card dialog: `CardDialogData.hidden?(cardKey)` / `onHide?(cardKey, hide)` and a **Friends** section (card-level, every printing); `CollectionTile.hiddenFromFriends` (top-left mark outside Select mode).
 - **Select mode** (`pages/collection/collection-select.ts`: `COLLECTION_SELECT_TEXT`, `removeManyText(n, c, place)`): Select / Done in every place; tiles become `role="checkbox"`; a sticky bottom bar ("`<n>` cards selected · `<c>` copies", phones "`<n>` selected · …") with Cancel, Hide from friends / Show to friends (on K, the distinct cardKeys), **Move to…** and **Remove from collection** (Card Inbox or a folder only; otherwise disabled with the reason, `disabledInteractive`). `Copies.deleteManyFromCollection(items, from)` → `{ count, removed }` | `'unavailable'`: one write set (folder, then collection; a failed collection write puts the folder back); `deleteFromCollection` now calls it.
+- **Move to… with copies in decks (v1.121, H-2196; COLL-118 (h)):** the question is asked by `chooseDialog(dialog, data)` (`shared/dialog/confirm-dialog.ts`) → `true` (the action), `'other'` (the second action) or `false` (anything else). `ChoiceDialogData` is `ConfirmDialogData` plus the optional `other`, the label of an outlined button between Cancel and the action; without it the dialog is the usual one. `confirmDialog` still gives a boolean. Skip cards in decks (`'other'`) shows only when `spreadOutsideDecks(picked, sources)` (`collection-select.ts`: `spreadMoves` without the deck copies) is not empty, and moves just that.
 
 ## Card snapshot in the web app (ADR-0013, accepted by RJ 2026-12-08; H-941 part a, builder item H-942)
 **Not an endpoint.** The `/api` server above is **local-only (development and tests) and not hosted** (ADR-0013 point 7,
@@ -482,12 +483,13 @@ the same evaluator in the API; `services/` has no legality endpoint and is not h
 Data files (versioned JSON in `data/`, LEGAL-B01, LEGAL-C01), bundled into one lazy chunk by
 `CardData.loadLegalityData(): Promise<LegalityData | null>` (`{ bans: BanListFile; formats: FormatsFile }`, once per
 session, a failed load retries next call); `loadBans()` reads the same promise.
-- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-11-30.1"`): `standard`/`global` `verified`, the four
+- `data/banlist.json` (`schemaVersion: 1`, `dataVersion: "2026-12-26.1"`, `lastVerified: "2026-12-26"`): `standard`/`global` `verified`, the four
   SPEC-002 waves (B09: 15 cards + 7 battlefields as of 2026-11-23), no `coveredFrom`, no placeholder wave;
-  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05): one snapshot wave
+  `2v2`/`global` `status: 'unverified'`, **`coveredFrom: "2026-11-23"`** (LEGAL-B11 (e), F05), three waves: the snapshot
   `2v2-before-2026-11-23` (Master Yi + 6 cards + 5 battlefields, not a Riot wave) with **`datesArePlaceholder: true`**
-  (its dates only order the waves and are never shown), and the real Radiance wave `2v2-2026-11-23`. Fight or Flight
-  is not on the 2v2 list (LEGAL-F04).
+  (its dates only order the waves and are never shown), the real Radiance wave `2v2-2026-11-23`, and
+  `2v2-seen-2026-12-26` (Fight or Flight, also `datesArePlaceholder: true`: the first day it was read on the Rules Hub;
+  the real date is unknown). 1 Legend, 14 cards and 7 battlefields as of 2026-11-23; 15 cards as of 2026-12-26 (LEGAL-F04).
 - `data/formats.json` (**`schemaVersion: 3`**, `dataVersion: "2026-11-30.1"`, `lastVerified: "2026-11-28"`):
   `standard` (deck rules 40 exact / 3 / 3 / 12 / 3 / 10, the nine SPEC-002 set rows, `excludedSets: ['OPP','JDG','PR']`)
   and **`2v2`** (`name: "2v2"`, `supported: true`, the same deck rules, **`setsSameAs: "standard"`**, `sets: {}`,
@@ -587,6 +589,13 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   spends it, IMP-075 b); not stamped, the snapshot is a cache record only.
   Saves to an area whose cloud document is newer throw `ReadOnlyAreaError` (SYNC-046 message).
   `TagStore.load()` migrates long tag ids to `t_` + 6 base-62 (`schemaVersion: 3`, SYNC-016).
+- **Several writes as one (v1.120, COPY-105):** the loads and saves of these stores, and the sync's writes, wait their turn in
+  `BrowserStores.queue` (`SerialQueue`). `queue.together(job)` runs `job(inner)` as one turn, so a sync comes before or
+  after all of it. Inside the job, pass `inner` to each save: `collection.save(c, { queue })`, `folders.save(f, queue)`,
+  `locks.save(l, queue)`, `decks.update(d, basedOn, queue)`; read with `stores.raw`. A tracked read or a save without
+  `inner` waits for the job to end, so awaiting one inside the job never finishes.
+  `collection.save(c, { expected })` throws `ChangedMeanwhileError`, with nothing written, when the stored collection is
+  no longer the one the caller read (IMP-049).
 - **Browser cache (SPEC-010 SYNC-140…146, H-172):** the stores are the signed-in account's cache. There is no
   browser-only delete (SPEC-007 COLL-074 and SYNC-052 withdrawn; `BrowserStores.clearCollectionData()` and
   `COLLECTION_DATA_KEYS` removed in H-172). `clearLocalData(backend)` (every `rift.*` key) is the only clear, and
@@ -811,7 +820,7 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
   - **Phone account tab (SYNC-150 g, H-246):** `AccountTab` (`core/sync/account-tab.ts`, root service) holds
     `template: signal<TemplateRef | null>`. `AccountMenu` (still one instance, deferred, in the sidebar foot's `.sidebar-account` since Redesign B, SYNC-165, not in the header; one
     `SyncService.start()`) declares the tab button in `<ng-template #accountTab>` and hands it over after its first
-    render; the app shell renders it with `ngTemplateOutlet` in the tab bar's fourth `li.tab-account` (empty until
+    render; the app shell renders it with `ngTemplateOutlet` in the tab bar's last `li.tab-account` (the fifth since H-1893's Friends tab; empty until
     then). Both triggers (`.account-trigger` in the sidebar foot above 40rem, `.account-tab` in the bar) open the same `mat-menu`; it
     opens `above` while `matchMedia('(max-width: 40rem)')` matches. Dialogs opened from the menu return focus to the
     trigger that opened it. The username prompt returns focus to whichever of the two is displayed.
@@ -848,25 +857,33 @@ Shapes are the SPEC-010 data contract ([[Accounts and Sync]]); TypeScript source
 ## Friends: requests, friends list, social clean-up (SPEC-018 0.2.3 FRND-001…027, FRND-090; SPEC-010 SYNC-171, SYNC-173; H-832)
 - **Callables**, region `us-south1`, types in `shared/friends.ts`: `sendFriendRequest({ username })`, `acceptFriendRequest({ fromUid })`, `declineFriendRequest({ fromUid })`, `cancelFriendRequest({ toUid })`, `removeFriend({ friendUid })`, `deleteSocialData({})`. Result `FriendCallReply { ok: true, friendsNow?, name? }` (`name` = the other user's stored display name; `friendsNow` = a crossed request, FRND-012).
 - **Errors** (`HttpsError` code / `details: { reason, name? }`): `unauthenticated`; `invalid-argument` / `empty`, `too-long`, `not-allowed` (SYNC-153; a username over 80 UTF-16 units is `too-long`), `bad-argument` (uid not a non-empty string without `/`), `self`; `failed-precondition` / `no-username` (every call except `deleteSocialData`); `not-found` / `no-such-user`, `no-request`; `already-exists` / `already-friends`, `already-sent` (with `name`); `resource-exhausted` / `friend-limit`, `their-friend-limit` (with `name`), `request-limit` (50 outgoing), `rate-limited` (30 sends per user per fixed hour, every authenticated call counts).
-- **Writes:** send creates `friendRequests/{from}_{to}` `{ from, to, fromName, toName, status: 'pending', createdAt }` or, when the other side already asked, writes both edges and deletes their request (one transaction); accept writes both `users/{x}/friends/{y}` `{ username, since }` and deletes the request (one transaction); decline / cancel delete the request; remove deletes both edges and, in the same transaction, cancels the open trades between the two (SPEC-019 TRADE-130, H-880; idempotent). `deleteSocialData` deletes the friend's edge then the user's edge for every friend, every request from or to the user, every `usernames/` doc with `uid` = caller, and `rateLimits/{uid}`, after cancelling and anonymising the user's trades (TRADE-131, H-880); idempotent; needs no account document.
+- **Writes:** send creates `friendRequests/{from}_{to}` `{ from, to, fromName, toName, status: 'pending', createdAt }` or, when the other side already asked, writes both edges and deletes their request (one transaction); accept writes both `users/{x}/friends/{y}` `{ username, since }` and deletes the request (one transaction); decline / cancel delete the request; remove deletes both edges and, in the same transaction, cancels the open trades between the two (SPEC-019 TRADE-130, H-880; idempotent). `deleteSocialData` deletes the friend's edge then the user's edge for every friend, every request from or to the user, every `usernames/` doc with `uid` = caller, `rateLimits/{uid}` and `users/{uid}/profile/cards` (H-1892), after cancelling and anonymising the user's trades (TRADE-131, H-880); idempotent; needs no account document.
 - **Browser port** `FriendsRemote` (`web/src/app/shared/friends/friends.ts`, implemented by `core/sync/adapters/friends-adapter.ts`): `watchIncoming / watchOutgoing(uid)` (one `where` each, sorted newest first in the browser, so no composite index), `watchFriends(uid)`, and `send / accept / decline / cancel / remove`, which never throw (`{ ok: false, code, reason?, name? }`). `createFirebaseAdapters` returns `{ auth, remote, friends }`; `SyncService.friendsRemote()` shares the one loaded app. `FriendsService` (core/friends) runs the request listeners while the gate is open and the user has a username (started by the account menu, so the badge works on every page) and the friends-list listener while a page calls `watchList()`. `FriendsBadge` (no dependencies, read by the shell): `count = active ? requests + trades : 0`; `TradesService` (H-880) sets `trades` and fills `FriendsService.openTrades` (uid → count), the hook for the Remove friend dialog's trade line.
 - **Account deletion:** `FirestoreRemoteStore.deleteAll` runs SYNC-096 step 2, then step 2b `deleteSocialData`; a failed 2b returns `{ remaining: 1, removedAny: true }` and Try deleting again reruns both (missing documents are no error).
 
 ## Friend view: `getFriendView` and the friend pages (SPEC-018 FRND-050…070; SPEC-006 DECK-148; H-860)
 - **Callable** `getFriendView`, region `us-south1` (`functions/src/friend-view.ts`, exported from `index.ts` in its own H-860 block). Request `GetFriendViewRequest { friendUid: string }`; result `FriendView` (below). Types and the pure builder in repo-root `shared/friend-view.ts` (`@shared/friend-view` in web, relative import in functions); the name constant is `GET_FRIEND_VIEW`.
 - **Checks, in order** (`HttpsError` code / `details.reason`, type `FriendViewError`): `unauthenticated` (signed out); `invalid-argument` / `invalid-argument` (`friendUid` missing, not a string, empty, over 128, has `/`, or is the caller); `failed-precondition` / `no-username` (the caller's `users/{uid}` has no username); `permission-denied` / `not-friends` (no `users/{me}/friends/{friendUid}` edge, or the friend's account is gone); `unavailable` / `sharing-unreadable` (the friend's `state/sharing` can't be read: fail closed, nothing is sent). Example: `{"error":{"status":"PERMISSION_DENIED","message":"You are not friends.","details":{"reason":"not-friends"}}}`.
-- **Reads:** the caller's account, the edge, the friend's account, `state/collection`, `folders`, `locks`, `wishlist`, `sharing` (one `getAll`), and `users/{friend}/decks where deletedAt == null`: 8 + max(1, N) reads (FRND-066 counts 7 + N; the extra one is the caller's username check). No writes. Logs uids and counts only, never names or card data.
-- **`FriendView`** (`{ uid, username, collection, folders, decks, wishlist, partial, asOf }`; nothing else ever leaves the server, FRND-057):
+- **Reads:** the caller's account, the edge, the friend's account, `state/collection`, `folders`, `locks`, `wishlist`, `sharing` (one `getAll`), `users/{friend}/profile/cards` (on its own, so a failure only means no picks), and `users/{friend}/decks where deletedAt == null`: 9 + max(1, N) reads (FRND-066 counts 8 + max(1, N); the extra one is the caller's username check). No writes. Logs uids and counts only, never names or card data.
+- **`FriendView`** (`{ uid, username, collection, folders, decks, wishlist, profileCards?, partial, asOf }`; nothing else ever leaves the server, FRND-057):
   - `collection: CopyCounts` (cardKey → copy key (printing id or `u`) → n): owned copies minus copies held by hidden decks minus hidden-folder placements, floored at 0, zeros dropped; hidden cards absent.
   - `folders: { id, name, icon, placements }[]`: visible folders in `createdAt`, then id order; placements without hidden cards.
   - `decks: { id, name, format, legend, champion, main, sideboard, runes, battlefields, copies, locked, hiddenCount }[]`: visible live decks, `updatedAt` desc, `createdAt` desc, id; hidden cards removed from every zone and from `copies`; `hiddenCount` = Σ qty of the removed entries ("N cards hidden", FRND-053). No source, notes, history or dates.
   - `wishlist: { id, cardKey, printingId, anyPrinting, want }[]`: entries of cards not hidden, newest first (`createdAt` desc, id). No `fromDecks`.
+  - `profileCards?: { cardKey, printingId }[]` (H-1892, FRND-084): 1 to 3 picked cards in the owner's order; absent when there are none. `readProfileCards` reads the stored document without trusting it; `buildFriendView` keeps only printings with a copy in the `collection` above. Nothing tells the viewer that a pick was dropped.
   - `partial`: a state document had another schema or didn't parse and was left out (FRND-064). `asOf`: server time, ISO.
 - **Hidden rules** reuse `shared/sharing.ts` (`hiddenSets`); `readSharing` fails closed (an entry that isn't exactly `{ h: false }` counts as hidden).
 - **Browser:** `FriendsRemote.friendView(uid)` → `FriendViewResult` (`{ ok: true, view }` | `FriendCallFailure` with `reason: FriendViewError | …`), never throws. `FriendViews` (`core/friends/friend-view.service.ts`, root): `state(uid)` signal `{ view, loading, error }`, `open(uid, force?)` (cached in memory 10 minutes, `FRIEND_VIEW_MAX_AGE_MS`; Refresh forces), `drop(uid)` (Remove friend; H-834 calls it after an accepted trade), `clear()` on sign-out (uid → null) or an account switch (uid A → B), not when the session restores on a cold load (null → uid, H-865); an answer to a call made before a `clear()` is never stored. Never stored in browser storage.
-- **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null)` → `{ count, first, owned }` (skips locked decks); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
+- **Pure web helpers** (`web/src/app/shared/friends/friend-view.ts`): `friendViewToStores(view)` turns the view back into owner-shaped records (folders marked migrated so a deck's "available" is what it holds) for `buildDeckList`, `computePlaces`, `computeWishlistView`; `ownedByYou(entry, mine)`; `sendable(places, cardKey, copyKey | null, catalog?)` → `{ count, first, owned }` (skips locked decks; with `catalog`, copies under every id of that printing count, CARD-088, and `first` is one stored id; a friend's Wishlist passes it, Ask for this card asks for one exact copy key and does not); `friendDeckListText(deck, catalog)` (DECK-085 text, visible cards only); `deckFromFriend(deck, friendName, id, now, catalog)` (DECK-148: name `"{name} (from {friend})"` cut to 80, source `{ kind: 'user', text: 'Copied from {friend}' }`, history `created`).
 - **Routes:** `/friends/:uid` → `/friends/:uid/collection`; `/friends/:uid/collection`, `/decks`, `/decks/:deckId`, `/wishlist`; `/friends/trades/new` is a placeholder until H-834 (declared before `friends/:uid…`).
 - **Trade links** (for H-834's screen, `TRADE_NEW_PATH` = `/friends/trades/new`): header Trade `?with={uid}` (`tradeQuery`); card dialog Ask for this card `?with={uid}&card={cardKey}&ask={copyKey}` (`askQuery`); wishlist Trade `?with={uid}&card={cardKey}&printing={printingId}&count={n}` (`offerQuery`, n = min(want, your sendable copies)).
+## Displayed cards: `users/{uid}/profile/cards` (SPEC-010 SYNC-192; SPEC-018 FRND-078 to FRND-084; H-1892)
+- **Document:** `{ schemaVersion: 1, updatedAt, syncedAt, cards: { cardKey, printingId }[] }`, 0 to 3 cards in order. The owner's client gets, creates and updates it; no list, no delete, no read by anyone else (`firestore.rules`). `deleteSocialData` deletes it. Friends get it only as `FriendView.profileCards`.
+- **Browser port** `ProfileCardsRemote` (`web/src/app/shared/friends/profile-cards.ts`): `read(uid)` (the document or null; 10 s limit) and `write(uid, cards)` (one transaction with one attempt, so nothing is queued while offline). Both throw `RemoteError`; `permission-denied` = refused by the rules. `SyncService.profileCardsRemote()`.
+- **Service** `ProfileCards` (`core/friends/profile-cards.service.ts`): `visit()` → end function (one read per visit; call it from `FriendsGate`), signals `status` (`idle`, `loading`, `ready`, `offline`, `failed`, `refused`), `cards`, `retrying`, `saving`, `menuShown` (false only when refused), `retry()`, `save(cards)` → `'ok' | 'offline' | 'failed'`. In memory only; another account never sees it.
+- **Picker rules** (`web/src/app/shared/friends/displayed-cards.ts`, pure): the three places (`toPlaces`, `addToPlaces`, `movePlace`, `clearPlace`, `pickedCards`); `friendsSee(own)` runs `buildFriendView` on the user's own records and `hiddenReason(view, collection, card)` gives "Hidden from friends", "Not in your collection" or null, so the picker and the server agree. `tilePictures(view, catalog)` (`friend-tile-view.ts`) reads `profileCards` first.
+- **For tests:** `FakeProfileCardsRemote`; `fakeSync(remote, { profileCards })`.
+
 ## Trades back end (SPEC-019 0.1.4 TRADE-050…068, TRADE-080…099, TRADE-110, TRADE-130, TRADE-131, TRADE-160, TRADE-161; H-880)
 - **Callables**, region `us-south1`, types in `shared/trades.ts`; lines are relative to the **caller**:
   - `proposeTrade(ProposeTradeInput { tradeId, friendUid, sending, receiving, emptySide })` → `TradeResult { tradeId, revision: 1, status: 'pending' }`. `tradeId` = 20 characters [0-9A-Za-z] made once by the client (`newTradeId()`); a retry with the same id by the same initiator returns the trade unchanged.
@@ -899,7 +916,7 @@ No endpoint change. The screens use the H-880 callables and port, plus three por
 - **`TradesService` additions:** `watch(id, next)`, `history(cursor, limit = 20)` (null while the account isn't known yet, so callers wait for `me()`), `receipt(id)`.
 - **`TradeNotices`** (`core/trades/trade-notices.ts`, root, started by the account menu next to `TradesService`): the TRADE-110a sign-in notice (`TradeNoticeBody` via `MatSnackBar.openFromComponent`: icon, text, **View trades** → `/friends/trades` with focus to `#trades-tab`, **Dismiss**), once per signed-in session, and the TRADE-113 notices for the other party's accept / decline / counter / cancel (with **View** → the trade).
 - **Routes:** `/friends/trades/new` (query `with`, plus `card` + `ask` or `card` + `printing` + `count`, as H-860 wrote them), `/friends/trades/:tradeId/counter`, `/friends/trades/:tradeId`, all before `/friends/:uid`. The editor routes have a leave guard (TRADE-017).
-- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery`, `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
+- **Pure screen rules and words:** `web/src/app/shared/trades/trade-screen.ts` (`TRADE_TEXT`, the draft operations, `prefillFromQuery` (fills the linked copy key, then other ids of the same printing, then your other printings, each up to what you can send of that key), `counterDraft`, `myCounts`, `friendCounts`, `takeSources`, `oneSidedSentence`, `rowSummary`, `acceptBody`, `signInNoticeText`, `friendActionText`, `liveChange`, `acceptDoneText`).
 - **Pickers (H-864, TRADE-011, TRADE-012):** `TradePicker` (`pages/trades/trade-picker.ts`) is the `app-card-search` add mode with host `trade` over the side's results, one `SearchItem` per printing: `pickSearchItems(rows, catalog)` (id `pickId(r)` = `cardKey|copyKey`; `printings` = the result's own printing, empty for `u` or a printing the card data doesn't know; a card the card data doesn't know becomes an all-Unknown card with its name, so the name search still finds it). `TradePickerData` gained `catalog: Signal<CollectionCatalogView | null>` (the filters' data). The rows (`PickRow`), counts, locked-deck reasons and Add are unchanged; the polite "Added `<card>`." status is the first element in the dialog's content (`.pick-status`). `TRADE_TEXT.pickerSearch` / `pickerEmpty` are gone (the search's own label and empty states replace them).
 
 ## Collection page (H-086)
@@ -915,7 +932,8 @@ Collection view model. TypeScript source of truth: `web/src/app/shared/collectio
   `checkSource()` finds a source other than the one last served; it runs on `AppStores.written` (a tracked save,
   guest mode on/off, and `externalWrite()` from `SyncService` after each engine status: first sync, pull, sign-out).
   A failed `/api` result is dropped on a source change, so it is fetched again rather than kept for the session.
-  Collection, Decks and deck detail re-read on `sourceChanged`. Test stubs of `CardData` must provide `sourceChanged`.
+  Collection, Decks, deck detail and Wishlist re-read on `sourceChanged`; the trade pages, a friend's pages and the deck
+  editor swap only the catalog, so what the user is doing stays (H-1776). Test stubs of `CardData` must provide `sourceChanged`.
 - **Ban data:** `CardData.loadBans()` returns `data/banlist.json` (bundled, H-194/H-344, see "Deck legality
   engine"); only a failed chunk load gives `null`, and then every card's `EntryBan` is `unknown` ("Ban status
   unknown", COLL-008).
@@ -958,7 +976,7 @@ mode (H-728) reuse it unchanged.
   tags → group hidden) and, for the deck editor, `ownedTargets?(cardKey) → string[]` (the card's `p:<printingId>` with
   count ≥ 1 and `u:<cardKey>` with unassigned copies; the editor builds it from `cachedDeckOwnership(...).entries`, so
   dormant assignments never count; no `ownedTargets` → hidden). **As built:** the Collection host needs no target
-  function, because a Collection `SearchItem.id` *is* the entry's tag target (`p:<printingId>` / `u:<cardKey>`). Options
+  function: a Collection item carries its entry's targets in `SearchItem.tagTargets` (v1.113; without it, its `id`). Options
   = tags some item carries (ids not in `tags.tags` ignored), label as typed, sorted by `Tag.key`, count = items. Chip
   `Tag: <label>` (key `tag=<id>`). URL key `tag` (Collection) holds ids; `tagMode` joins `ctag` / `ctags` as a retired
   key (cleared, never read, never counted). The search text never reads user tags.
@@ -973,6 +991,17 @@ mode (H-728) reuse it unchanged.
   is passed by the Collection page only (COLL-126 (b)). Deleting a tag removes its id from the Collection `tag`
   selection and URL with the COLL-062 notice; the deck editor re-reads tags on a `storage` event for `rift.tags` and on
   `AppStores.written`, and drops a selected id the Your tags group no longer offers with the same notice.
+- **Tags and the ids of one printing (CARD-088, H-1775, v1.113):** the stored shape doesn't change; ids are resolved when tags
+  are read. `tagTargets({ collection, catalog }, cardKey, printingId | null)` (`core/decks/tag-targets.ts`) gives every stored target of
+  those copies: their own first, then the ones under the printing's other ids; left out are an id another card owns copies
+  under and, for copies under `<id>!<cardKey>`, the plain `<id>` (only their own with no other id, no catalog or the list off); `tagIdsOn(tags, targets)` the tags on any of them. `deckOwnership`,
+  `excludingTags({ tags, collection, catalog }, cardKey, copyKey)`, `ownedForDecksOf({ …, catalog? })`, the Your tags
+  filter and the tag editor read them. `ownedTargets(collection, catalog?)` → `OwnedTargets`: per stored target a **list** of
+  `{ cardKey, count, targets }`, so two cards under one id are both counted. `tagsOn`, `tagSuggestions`, `assignTag`,
+  `addTagByLabel`, `unassignTag`, `bulkCount`, `bulkRemoveOptions` and `bulkTag` take an optional last `owned`: a tag is put on
+  the target itself and taken off every id of the printing; `BulkDone.written` holds the stored targets written, which Undo
+  uses. `CardDialogTags.owned?()` and `BulkTagsDialogData.owned?()` carry it to the dialogs. Two cards whose copies are
+  stored under the same id still share that stored target (SPEC-007 AC 109).
 - **Functions:** `buildGroups(input)` → the groups with data, in display order (`HOST_GROUPS[host]`; a group whose
   field is Unknown or empty for every item is left out, SEARCH-004), each `{ id, label, kind: 'multi'|'stat'|'choice',
   more, options: { value, label, count }[] }` (Unknown last and only when present). `matchItems(input, groups, query)`
@@ -1006,6 +1035,27 @@ mode (H-728) reuse it unchanged.
   `countMatches(filters) → number` (the sheet's live "Show n cards"), `countText` (null = the host shows its own count
   line, as Collection does), `countId`; two-way `text` (committed 150 ms after typing), `filters`, `sort`; methods
   `focus()`, `clear()`, `clearAll()`. It never filters on its own.
+
+### Collection price sorts and price filter (SPEC-007 0.48 COLL-141, COLL-142; SPEC-021 0.2.9 PRICE-130, PRICE-131; H-1733; v1.104)
+Collection only, and only while prices are shown (`PriceData.shown()`); no endpoint, document, rules or storage-shape
+change, and no price read beyond PRICE-112.
+- **Pure** (`shared/collection/price-filter.ts`): `PRICE_STOPS` (14 stops in cents, $0 to $1,000); `PriceRange { min:
+  number | null; max: number | null; noPrice: boolean }` (cents; null = no limit; a filter is on only with `min` or
+  `max`); `tilePrice(doc, tile, defaultPrintingId) → CopyPrice` (the tile's mark kind; no printing = the default one);
+  `priceMatches(cents | null, range)` (both ends included; no price only with `noPrice`); `parsePriceParams(get) →
+  { range, ignored }`, `priceParams(range)`.
+- **URL and memory:** `sort=price-asc|price-desc`, `priceMin`, `priceMax` (dollars that are stops), `noPrice=1`, e.g.
+  `/collection?sort=price-desc&priceMin=1&priceMax=5&noPrice=1`. A value that is not a stop, or `priceMin` not below
+  `priceMax`, is dropped with "Some link filters were ignored."; `noPrice` with no range is ignored silently. The view
+  state keeps the sort as `{ field: 'price', dir }` and the price keys inside its `filters` record.
+- **`app-card-search`** gains `price: PriceRange | null` (null = not offered), `priceChange`, `cleared` (Clear all in the
+  row or the sheet); `countMatches` is `(filters, price?) → number`. The phone sheet closes with `CardFiltersSheetResult
+  { filters, price, cleared }`.
+- **Components:** `app-price-filter` (heading, slider, toggle) loads `app-price-slider` with `@defer`;
+  `app-collection-tile` gains `price: CopyPrice | null`: plain text over the art, never a link (v1.121, H-2195). It is
+  hidden from screen readers and takes no press, so a press on it is a press on the tile, whose name always ends with
+  the price (", price $1.10" or ", no price info"). `app-price-chip` gains `muted` (kind `plain`: the muted text of
+  "No Price Info").
 
 ## Keyword explanations engine (SPEC-011 0.3.5, ADR-0008 option A2; H-1001, H-1026, H-1038)
 
@@ -1114,7 +1164,7 @@ Not an endpoint. Pure, no catalog in the parser.
   `AMBIGUOUS_PRINTING` carries the code's cards as `choices` (a name that is one of them resolves); a parse issue
   `UNKNOWN_SET_INDEX` becomes an attention line (`qty: 0`) that blocks Save until removed (DECK-041).
 
-## Foil and promo marks (SPEC-003 0.37 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
+## Foil and promo marks (SPEC-003 0.39 IMP-083, SPEC-015 0.12 COPY-108, SPEC-010 0.44, SPEC-019 0.1.25; H-1168, H-1559)
 
 RJ 2026-12-10: "Track at least foil per printing and per card. Same card/prtinign can ben foiled or not. Not display for
 it yet"; "Track if a card is promo". Everything below the tracking itself is *default, proposed* (spec Open question
@@ -1241,6 +1291,60 @@ tiles, FOIL / PROMO chips and price chips are H-1514 / H-1513.
 - **Friend view:** `readFriendViewInput` builds counts only, so `m`, a placement's `m` and a deck's `copyMarks` never
   reach `getFriendView`'s response (FRND-062; emulator test `FRND-062 v0.3.4 / AC 29`).
 
+## In-app foil marking (SPEC-003 0.39 IMP-083 (m), IMP-084 (c), (d); SPEC-007 0.47 COLL-139, COLL-140; SPEC-020 0.7.0 SCAN-160…166; SPEC-005 0.49 OWN-173; SPEC-021 0.2.8 PRICE-031, PRICE-033, PRICE-061; H-1640, H-1641; v1.103)
+
+RJ 2026-12-23: "Yes, add a foil option to the card dialog. A user can mark any number of their copies of a card as
+foiled."; "Only show it if that specific card print has a non foil version"; "But they'll still count as the named card
+in decks"; scan Q63 to Q67 (a Foil box on the strip, foil cards their own rows with the FOIL chip). Everything else is
+*default, proposed* (the specs' Open questions). No endpoint, no new document, no new field, no `firestore.rules` change.
+
+**v1.105 (H-1765; SPEC-003 0.40, SPEC-007 0.49 COLL-139, COLL-140, COLL-143, COLL-144):** foil and promo are two
+independent marks set by one operation, `setMark` (was `setFoil`, foil only).
+
+- **Engine (`core/copies/set-mark.ts`, pure):** `MarkName = 'foil' | 'promo'`; `MarkScope = { kind: 'master' } |
+  { kind: 'decks' } | PlaceRef`. `markPlaces(input, scope)`: the places a change covers in order (Master: Card Inbox,
+  folders in folder order, then writable decks in Decks list order; In decks: those decks; a place: itself). A deck the
+  app can only read (`readOnlyDeckIds`, or `schemaVersion > 1`) is skipped and its copies don't count.
+  `markCount(input, cardKey, ck, scope, mark) → { count, max }`: foil = `f` + `fp`, promo = `p` + `fp`, `max` = every
+  copy in the scope. `planSetMark(input, cardKey, ck, scope, mark, n, match, now) → MarkPlan | null | 'refused'`:
+  refused for a non-integer, `n < 0` or `n > max`; null when `n` = the count now; else `{ collection, folders | null,
+  decks[], before, after, max }`. The mark is turned on or off on copies already there (foil: unmarked ↔ `f`, `p` ↔ `fp`;
+  promo: unmarked ↔ `p`, `f` ↔ `fp`), so the other mark's number and every count stay. `match` = the copies whose other
+  mark is on change first; that group is taken from every place (a raise in place order, a lowering in reverse) before
+  the rest. The collection's `marks[ck]` changes by the totals (Card Inbox's marks are the remainder, COPY-108); folder
+  placements change `placementMarks`, decks `copyMarks` (with `copiesUpdatedAt = now`, `updatedAt` kept, locked decks
+  included).
+- **Service:** `Copies.setMark(cardKey, ck, scope, mark, n, match) → Promise<{ count, max } | 'unavailable' |
+  'refused'>`. One write set through the stores' own saves (`decks.update`, `folders.save`, `collection.save`), so every
+  changed card, placement and deck is stamped with a new change time and sent like any user edit (IMP-083 (m3)); never
+  through `stores.relabel` (COPY-109's relabel keeps the times). A failed save puts back what was written before it.
+  `'unavailable'` when the folders record can't be read (COPY-026).
+- **Card dialog (`shared/collection/card-dialog.ts`):** `CardDialogData` has `foil?(entryId)` and `promo?(entryId)` →
+  `MarkControl | null` (`{ count, max, printingLabel }`, null = no row), `onSetMark?(entryId, mark, n) → Promise<void>`
+  and `shownHere?(entryId) → boolean`. The dialog queues the changes of both rows and sends each from the tile then
+  shown; when a change empties that tile it shows `otherMarkTile(entryId, mark)` in place (COLL-144 (d), (e)).
+  `shared/collection/foil-option.ts`: `hasNonFoilVersion(printing, doc)` (COLL-140: a document entry with a price
+  decides; else every kind but `alt-art`, `overnumbered`, `special-alt`, `signature`), `hasPromoVersion(printingId,
+  promo)` (COLL-143: on the list; false without one; for the row and the scan screen), `markCopiesIn(places, selection,
+  cardKey, ck, mark, readOnlyDeck?, held?)`, `typedCopies(text, max)`, `MARK_TEXT.foil` / `.promo`. The Collection page passes
+  `doc` only while prices are shown (`PriceData.shown()`).
+- **The stand-in list in the browser (v1.107; SPEC-021 PRICE-145, PRICE-146, SPEC-001 CARD-092):** `StandInData`
+  (`core/prices/stand-in-data.ts`), one for the whole app. `want()`: reads `prices/standins` through
+  `SyncService.readStandInDoc()` for a signed-in user only, whatever the price switch says: at most once per 24 hours per
+  browser, 1 hour after a missing document, 5 minutes after a failed read (the cached list stays). `doc()`: the
+  `StandInDoc | null` (`readStandInDoc`, null when missing or unusable; `enabled` false when off). `promo()`: the ids
+  for `hasPromoVersion`, null unless the list is usable and on. Cache: `localStorage['riftPrices.standins']` =
+  `{ readAt, doc, tried? }`, kept through sign-out as the price document's. Asked for when the catalog loads for a
+  signed-in user (v1.109; section "Stand-in list", **Browser**). Tests replace the read with `STAND_IN_READER`.
+- **Scan list (`shared/scan/scan-list.ts`, v1.112, H-1765):** `ScanLine.foil?: true`, `promo?: true`; a row is
+  `(printingId, kind)` with key `rowKey(id, foil, promo = false)` = `id`, `id~f`, `id~p` or `id~fp` (`keyMark(key)` gives the
+  kind back). `moveMark(list, key, 'foil' | 'promo') → list | 'full'` (one copy to the row that differs in that mark only,
+  `markedKey(key, mark)`; refused at 99). Every row action takes a key. Kept list line `{ p, n, f?: 1, pr?: 1 }` (absent =
+  not marked; older lists read as before). `listToImport` adds a marked line's copies to `marks[id].f`, `.p` or `.fp`.
+  `ScannedRow` for the review has `foil?`, `promo?` and `word?: 'Foil' | 'Promo' | 'Promo foil'`, the marks its one chip doesn't say.
+- **Deck figures:** `deckOwnership`, the pools, availability, tiles, Fill and every deck price ignore marks (OWN-173);
+  a test proves `deckOwnership` never reads `marks`.
+
 ## Owned Cards Import commit and Undo (SPEC-003 IMP-049…052, IMP-072…075; H-158)
 Not an endpoint. Writes go through the **tracked** `stores.collection` only.
 - **Pure logic** (`web/src/app/shared/import/collection-commit.ts`): `resolveCollectionImport(parse, catalog)` →
@@ -1284,7 +1388,10 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   confirmation (`ImportConfirmData.initialChoice` keeps the removal counts). `fillStep(input, plan, mode)` →
   `{ mode, plan, groups[{ deckId, deckName, rows }], total }` or null; `FILL_TEXT`, `fillRowText`, `fillSentence(plan)`
   (IMP-073 deck sentence, " 3 copies went into 2 decks."), `sameFillPlan`. The accepted fill's moves are written with
-  the import in the one `Copies.writeWithCollection` change (COPY-105). `CommitPlaces` gains `fill` and `fillDecks`
+  the import in the one `Copies.writeWithCollection` change (COPY-105): one job of the stores' queue, which first compares
+  the stored collection, tags, folders, locks and decks with the ones the import was planned on and throws
+  `ChangedMeanwhileError`, with nothing written, when they differ. The commit and its Undo then plan again, 3 times at most,
+  before the usual error (IMP-049, IMP-075). `CommitPlaces` gains `fill` and `fillDecks`
   (`deckCopiesKey` per filled deck): when other places changed since the commit, Undo first takes the fill's copies
   out of each filled deck whose copies are unchanged (`planUndo`), then plans the removal (COPY-064 v0.4).
 - **Service** (`web/src/app/core/import/collection-import.ts`, `CollectionImport`, root): implements
@@ -1297,6 +1404,22 @@ Not an endpoint. Writes go through the **tracked** `stores.collection` only.
   continue"; Confirm then `DeckLocks.dropLosses(losses, { sync: false })`); a written commit or Undo calls
   `AppStores.majorAction()`; restore = `save({ ...snapshot, updatedAt: next }, { replace: true })`
   then `clearPrevious()`. Error strings: `COMMIT_TEXT`.
+
+## "I own this deck" and Set checklist (SPEC-003 0.45 IMP-085, IMP-086; SPEC-005 0.54 OWN-174 to OWN-177; SPEC-014 0.11.0 SEARCH-075 to SEARCH-079, SEARCH-082; SPEC-015 0.15 COPY-067 (l); H-1104, H-1101; v1.116)
+No endpoint, document or rules change. Both end in the import commit, its deck fill and its Undo; there is no second way
+to write copies.
+- **`CollectionImport.commitOwnDeck(deckId, shown: OwnDeckList) → Promise<OwnDeckOutcome>`:** one import Add that fills
+  `deckId` only, with no fill step. The list is computed again from the state it writes over: when it differs from
+  `shown`, or the deck can't take copies, nothing is written and the outcome says why.
+- **Pure** (`shared/import/own-deck.ts`): `ownDeckList(input, places, deckId)`, `ownDeckRefusal`, `setOwnDeckCount`,
+  `carryOwnDeckCounts`, `sameOwnDeckList`, `ownDeckTotals`, `preparedFromOwnDeck` (copies with no printing),
+  `planOwnDeckFill` (every other deck counts as read-only for this one plan).
+- **Screens:** `openOwnDeckDialog` (`shared/deck-detail/own-deck-dialog.ts`), opened by Deck detail;
+  `SetChecklistDialog` (`shared/set-checklist/`), opened by Collection with `SetChecklistDialogData`; it commits through
+  `CollectionImport.commit` with `askFill`.
+- **Shared tile** `app-card-count-tile` (`shared/add-cards/`): presentational; the host keeps the number and its limits.
+  `app-count-badge` gains `plus` (a + at 0; off by default).
+- **Stored view state:** `checklistSet?: string`, the set shown last; `StoredViewState` stays **schemaVersion 2**.
 
 ## Deck Import save (SPEC-006 DECK-001…098; H-253)
 Not an endpoint. "Import deck" on `/decks` reuses the H-158 dialog seam (folds in H-273): `ImportDialogData.deckCommitter`
@@ -1470,6 +1593,20 @@ Not an endpoint. `/decks/:id` reads and writes through the **tracked** stores on
 
 ## Deck editor and New deck (SPEC-006 DECK-080, DECK-110…128; SPEC-005 OWN-122…125; H-711)
 Not an endpoint. `/decks/:id/edit` and `/decks/new` read and write through the **tracked** stores only.
+- **Guided New deck (H-1829, SPEC-006 P2):** the same two routes take `?step=legend|champion|main|battlefields|sideboard|review`
+  (the guide's step; an unknown one, or one that needs a Legend, gives the default step) and `?editor=full` (the full
+  editor). `DeckEditor` owns the one draft and shows `app-guide` (`shared/deck-editor/guide-view.ts`) through the
+  `GuideHost` interface, or the full editor. Pure rules: `shared/deck-editor/guided-deck.ts` (`guideRules(data, catalog,
+  asOf)` runs the SPEC-002 evaluator once over all cards; `fitsZone`, `addBlock`, `guideAdd`, `guideAllows`,
+  `opensInGuide`, `firstUnfinishedStep`, `setLegend`, `setChampion`, `runeUp`, `runeDown`, `missingInDeck`).
+  `core/legality/rules.ts` now exports `fits` and `isChampionUnit` for it.
+- **Kept draft of a new deck (DECK-166, SYNC-091):** session storage `rift.new-deck.<uid>` =
+  `{ v: 1, name: string | null, zones: { legend, champion, main, battlefields, runes, sideboard: [cardKey, qty][] } }`
+  (`shared/deck-editor/kept-draft.ts`). Never synced. A value that isn't exactly this, or has a card the card data
+  doesn't know, is ignored whole. Removed on Save, Discard, Start over, sign-out and device clear.
+- **Shared parts with an option for the guide:** `EditorCardData.block` (Card details), `app-card-search [tools]` (the guide's
+  tools row, SEARCH-074) and `sort` in the Filters sheet's data and result (its Sort section, title "Filter and sort") are
+  optional; without them each part is as before.
 - **Stored shape (v1.44):** `UserDeck` gains optional **`cardsEditedAt?: IsoDateTime`** (DECK-122; the last Save with a
   card change; absent = never edited; `schemaVersion` stays 1). `FormatId` is now `'standard' | '2v2'` (DECK-075 /
   DECK-118; `FORMAT_IDS` both); `sourceFormat: 'manual'` = built with New deck (DECK-124, already in
@@ -1659,11 +1796,14 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
 
 ## Release changelog, "What's new" (SPEC-012, H-202)
 - **Data:** `web/src/app/core/changelog/changelog.json`, a JSON array of `ChangelogEntry` (`version` `0.0.X`,
-  `date` `YYYY-MM-DD` or `null`, `title`, `bullets`), newest first. Imported at build time (no fetch); the page reads
-  it through the `CHANGELOG_DATA` token (`core/changelog/changelog-data.ts`) so tests can provide other data.
-- **Pure logic:** `web/src/app/shared/changelog/changelog.ts`: `entryErrors` (LOG-031 fields + LOG-022 limits and
+  `date` `YYYY-MM-DD` or `null`, `title`, optional `features`, `bullets`), newest first. `features` (LOG-032, H-1980):
+  1–8 `ChangelogFeature` (`title` 1–60 characters, optional `short` 1–30 with no full stop, `lines` 1–3 of 1–140), left
+  out when there are none; one bad feature makes the whole entry skipped. The screen shows the `bullets` of an entry with
+  features as its last row, `OTHER_SMALL_THINGS` in `changelog.ts` (LOG-026); the data does not change for it.
+  Imported at build time (no fetch); the page reads it through the `CHANGELOG_DATA` token (`core/changelog/changelog-data.ts`) so tests can provide other data.
+- **Pure logic:** `web/src/app/shared/changelog/changelog.ts`: `entryErrors` (LOG-031 fields + LOG-022 and LOG-032 limits and
   the hash guard), `showableEntries` (LOG-024: the page shows only entries with no `entryErrors`, in file order),
-  `validateChangelog` (LOG-041 whole-file rules, used by the data unit test), `formatReleaseDate` (LOG-021).
+  `validateChangelog` (LOG-041 whole-file rules and the full stop rule for `short`, used by the data unit test), `formatReleaseDate` (LOG-021).
 - **Page:** `/changelog` (`pages/changelog/changelog-page.ts`), public, injects nothing from sync (no Firebase, no
   storage). Linked from the footer row and the account menu (after Privacy notice, before the last divider; no Theme group since H-246).
 - **Release check (LOG-053):** `npm --prefix web run check:changelog-release` (`web/scripts/check-changelog-release.mjs`,
@@ -1671,12 +1811,12 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   releasing.` while any `date` is `null`, and on a file that is not a JSON array; 0 otherwise. Not part of test, lint
   or either build. The GitHub Actions deploy of `main` runs it right after `npm ci`, before the deploy step.
 - **Release step (LOG-042), in the `dev` → `main` release PR:** add the new entry on top with version = previous + 1
-  (or, for `0.0.1`, set its `date`); fill every `null` date with the release day; read the bullets once for plain
+  (or, for `0.0.1`, set its `date`); fill every `null` date with the release day; read the features and bullets once for plain
   words (title 1–60 characters, 1–5 bullets of 1–140); then run `npm --prefix web run check:changelog-release` and
   `npm --prefix web test -- --watch=false` before merging. Preview deploys get no entry. The release version is never
   injected into the build or `appVersion` (LOG-043).
 
-- **What's new dialog (SPEC-012 0.3.0 section H LOG-080…094, SPEC-010 0.39 SYNC-188; H-1507):**
+- **What's new dialog (SPEC-012 0.4.0 section H LOG-080…095, SPEC-010 0.39 SYNC-188; H-1507):**
   - **Account field:** `users/{uid}.lastSeenRelease?: string` (`0.0.X`, LOG-031 form, ≤ 16). `AccountDoc.lastSeenRelease`
     (read by `getAccount` when it is a string). The first-sign-in create carries it (`PushChanges.account.lastSeenRelease`,
     = `EngineDeps.newestRelease`, the newest dated release of the bundled file; left out when there is none).
@@ -1695,8 +1835,9 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   - **Pure logic:** `shared/changelog/whats-new.ts`: `newestDatedRelease`, `seenRelease`, `isNewerRelease`,
     `whatsNewFor(data, lastSeen) → { version, entries } | null`, `mergeSeenRelease`.
   - **UI:** `shared/changelog/changelog-entries.ts` (`ol[app-changelog-entries]`, `headingLevel` 2 on the page, 3 in the
-    dialog) is the one entry renderer; `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`,
-    panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
+    dialog; `quietTitleId` only for a lone entry in the dialog, LOG-095) is the one entry renderer; the dialog's title is
+    `What's new` and the line under it `WHATS_NEW_LEAD` in `shared/changelog/whats-new.ts` (LOG-086 (a));
+    `core/changelog/whats-new-dialog.ts` (`WhatsNewDialog`, `openWhatsNewDialog`, panel class `whats-new-panel`). `SyncService` opens it after a sync pass (or a failed start-up, cached value) once
     the app's own dialogs, any open dialog and `routeSettled()` are done; once per `uid|release` per page load; any close
     calls `markReleaseSeen` on `beforeClosed`.
 
@@ -1734,7 +1875,7 @@ Not an endpoint and no new Firestore field: test data is ordinary account data t
   after RJ has approved [[Privacy Notice Draft]]. Manual (AC 70): if DevTools shows any card image loaded from a host
   other than Rift Builder's own hosting, the notice must already name it in "Who receives it" (SYNC-103 item 9).
 
-## Camera card scan (as built: SPEC-020 0.6.1 SCAN-001…132, 150…159, with the prices of SCAN-108; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610)
+## Camera card scan (as built: SPEC-020 0.9.0 SCAN-001…132, 150…181, with the prices of SCAN-108 and SCAN-164; SPEC-003 IMP-084, SPEC-007 COLL-131 (a) / COLL-134 (g), SPEC-010 SYNC-091 / SYNC-141 (d), ADR-0014; H-1229, H-1561, H-1564, H-1569, H-1600, H-1602, H-1588, H-1610, H-1780, H-1765, H-1777)
 No endpoint. Everything runs in the browser; no camera picture or frame leaves the device.
 - **Reader assets (ADR-0014, SCAN-081):** Tesseract.js `5.1.1` (npm, exact) and `@tesseract.js-data/eng@1.0.0`
   (`4.0.0_best_int`). `angular.json` copies them to the app's own origin under **`/scan-reader/5.1.1/`**:
@@ -1748,6 +1889,11 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   table, `scan-watch.ts` = the picture check and the read pace, v1.84, `scan-strip.ts` = what the card strip and "Not right?" show, v1.85), browser parts (`scan-camera.ts`, `scan-signals.ts`, `scan-reader.ts`, `scan-loop.ts`) and the UI
   (`scan-screen.*`, `scan-picker.*`). Canvas reads in `shared/scan/` are of the live `<video>` only (CARD-072's image test
   excludes the folder and has a test of its own that the scan never draws or fetches a card image).
+- **Stand-ins (SCAN-177 to SCAN-181, H-1777, v1.112):** `ScanPrinting` gains `standIn` and `foilOnly`. `ScanCatalog.printings` has
+  only what is matched, offered and searched (no `gone` stand-in, no alias id); `byId` knows every id, for kept rows.
+  `Snap.shared?: ScanPrinting[]`: one code on two or more cards, all stand-ins; `printing` is null then. `printingsRead(snap)` = the
+  matched printing, or the shared ones, or none. A shared code locks only with one of the cards' names; else the picker asks
+  (`PickerRequest.shared`, `PICKER_REASONS.shared`).
 - **Camera (`scan-camera.ts`, H-1256; v1.84, H-1561, SCAN-032 0.3.0):** `cameraConstraints(deviceId)` = `{ audio: false,
   video: { facingMode: 'environment' | deviceId: { exact }, width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate:
   { ideal: 15 } } }` (`SCAN_TUNING.camera`), no `max`, no other `exact`, never a `zoom` key, and no
@@ -1770,14 +1916,41 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   after 300 ms, without the size request (the 2560 x 1440 one; nor the frame rate, as before), on `NotReadableError` / `AbortError`; null when the view moved on. `firstChoice(inputs,
   refused)`: the camera to open first when labels are readable already; `lowestNumbered` is the Android number rule.
 - **Scan anyway (SCAN-132, RJ Q31, Q32, H-1569; replaced Add another, `addedByHand`):** `ScanDecider.scanAnyway(now)` with
-  `ScanLoop.dropReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
+  `ScanLoop.forgetReads()`: adds nothing itself; the held card, its evidence, its picture and the last-card rules go, reads in
   flight count for nothing and a burst starts. The next lock or picker is a normal one, after which the card is held again.
-  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row.
+  Its printing also leaves the pile (SCAN-152). `restoreLine(list, line, index)`: Undo brings back only that row. Since v1.110 only
+  with "Skipped." and "Removed."; the latter also when the list's Remove took the last row of the card in view.
+- **The same card back to back (SCAN-167 to SCAN-172, H-1780, v1.110):** no new storage or request. `SCAN_TUNING.extraCopyMs` 2000,
+  `extraCopiesMax` 3, `picture.resetTiles` 2 (*default, proposed*; measured in SPEC-020 AC 189), read through the decider's `t` each time.
+  - `ScanDecider.extraCopy(now)` → `'starts' | 'runs' | 'pause' | 'wait'`: the screen asks it on every 'same-card' status; `starts`
+    begins the 2 s. `extraDue(now)`: they are over and the last look was sharp; `ScanLoop` asks after each look's picture check and
+    calls `ScanLoopHost.extraCopy()`. The screen adds one unmarked copy and calls `extraAdded(now)` (3 s, last card kept, no name
+    check). `stopExtra()`: no copy, count 0; `resetExtras()`: count 0 only; `extraCopies`, `extrasFull`: the count.
+  - A missed check or a blur starts the full scan beside the message (`lookBeside`); movement, another card read, or 0.8 s with no
+    card stop it. The count goes to 0 on `resetTiles` changed tiles over the hand's own, from look to look or twice from the
+    picture of the last extra copy.
+  - The pause after 3: `scan-extra-dialog.ts` `openExtraDialog(dialog, { name, count, max }, scanner)` closes with the number to add (0:
+    Discard), or with none when the `scanner`'s dialog starts to close. `scan-list.ts`: `ExtraRun` = the copies' row keys, earliest first; `takeRun`, `runTop` (99 at most), `answeredRun`, `answerRun`,
+    `answerNow` (the same on a list an older notice's Undo changed under the dialog),
+    `moveInRun`, `undoRun(list, before, added)` (Undo of the Add: no row goes below what it had in `before`). `viewFollows`: whether Change
+    printing on one row moves the card in view too (SCAN-168 (a)). While it is open the kept list (SCAN-063) is not saved, so it still holds the copies.
 - **The last card (SCAN-028, SCAN-156, SCAN-158; v1.87):** `ScanDecider` remembers the last card (locked, chosen, or skipped in
   the picker) until 0.8 s of soft frames that show no card (`detailOf` under `emptyBelow`), another card is added, or Scan
   anyway. Until then its code and name add nothing. Reads that find no code never make it leave. `guideMoved(now)` (the loop
   compares the guide box in stream pixels, `guideSlack` 1 %): what was read before is dropped, and for 1.5 s (`layoutSettleMs`)
   no frame counts as movement or as the card leaving. `PickerRequest.otherName?`: the other card a name check read.
+  **v1.100 (H-1607, SCAN-028):** while the last card lies unmoved (`unmoved`: nothing moved since it was added, skipped or
+  chosen), a partial code (SCAN-052 (c)) opens no question and counts for nothing: it is taken for a misread of that card
+  (`UNL 132/21` for `UNL-113a/219`). A full code read surely, and anything laid on top (movement), go on as before. A question
+  that opened while the last card lay unmoved and is left by Skip keeps that card the last card beside the skipped guess, so
+  the card still lying there is not added again.
+  **v1.102 (H-1710, SCAN-052 (e), SPEC-020 0.6.4):** a full code at distance 0.3 or less read on 2 of the last 3 reads, all of one
+  filter (`filterOf`), each below confidence 60, with no name read in the last 5 s, opens the picker 2.5 s after the sharp stretch
+  began (`partialPickerMs`): `PickerRequest` `mode: 'partial'` (the partial-code kind of sheet, nothing added until a choice), that
+  printing first, `reason` = `PICKER_REASONS.lowConfidence(code)` = "Read with low confidence (`VEN-177/166`). Tap the right card."
+  (Open question 34 (h), *default, proposed*). Not while the last card lies unmoved (as v1.100), and not for a code taken as a
+  misread of the last card or the pile (`doubted`, SCAN-151, SCAN-158 (b)). A skipped guess is the last card, so it is not asked
+  about again until it has left. No new shape, storage or string besides the reason.
   A read counts for what its own frame showed (`frameAt`, taken before the preprocessing; `evidenceFloor`).
   H-1274 (0.2.12, v1.78, UI only): after a Skip in the picker the status text for the card still in view is `SCAN_TEXT.skipped`
   ("Skipped. Show the next card.") in place of `sameCard`, with Scan anyway (SCAN-053, RJ Q32); Undo of a Remove announces
@@ -1811,15 +1984,31 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     binarisations; when the local one's read does not confirm the lock (`ScanDecider.nameConfirms(lock, read)`), the Otsu copy
     is read too and a confirming read wins.
   - **A sure read of a frame from before a change (SCAN-112 (h), 0.4.2, RJ Q56, v1.88):** a read that ends after the picture
-    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now)` → `Decision | null`
+    changed counts for nothing, except that the loop hands a code read to `ScanDecider.lateRead(read, now, frameAt?, pic?)` → `Decision | null`
     unless its card is on the list (`ScanLoopHost.listed?(printingId)`, new, optional). It locks (rule `'exact code'`, `nameCheck:
     false`: the frame is gone) only when the read is sure (SCAN-021) and its card is neither the last card added nor in this pile,
-    and no decision waits; in the countdown the lock waits for zero as any other.
+    and no decision waits; in the countdown the lock waits for zero as any other. Never a read from before a "Scan anyway" (SCAN-132 (b), H-1757), a pause or a camera restart (SCAN-126 (a), H-1758), nor the plain number of an `a` or `*` card just added or in the pile (SCAN-186 (a)). A frame from before the last card was laid
+    there (`frameAt`), or from before the picture was compared again after a menu or a move of the guide box, never
+    puts that card's row right (H-1911, H-1915). **v1.119 (SPEC-020 0.12.0, H-1914):** nor does it lock a card whose code is one
+    character from that of a pile card a read added, when nothing moved between that read and this frame. `Lock.frameAt?`: a late
+    read's lock, when its frame was taken. `pic`: the
+    picture of that frame, used inside the decider only (it is not on the `Lock`).
+  - **One card, one row (SCAN-186, H-1853):** `Decision` has a new kind `{ kind: 'corrected', from, to }`: the plain print just added turned out to be its `a` print
+    while it lay unmoved. The loop calls `ScanLoopHost.corrected?(from, to)` (new, optional); the screen moves one copy, with its marks, to the
+    row of `to`. `SCAN_TUNING.nameLead` (0.1): how much better a name must fit another card than the last card before it counts for that one.
+    A card added while something moves lies unmoved only when the picture at the end of that movement is the one of the frame the card
+    was read from (`lateRead`'s `pic`), at most shifted; with no such picture it counts as moved (v1.119, H-1918).
+  - **A shake is no movement (SCAN-150, 0.12.0, H-1919, v1.119):** while a card is being read (scanning; nothing held, waiting, looked at for a
+    star, no same-card message, no movement waiting its turn), `ScanDecider.picture` returns null for a picture that is the one before, only
+    shifted: the reads that run, what was read and the read order stay. The shake takes one of the 4 moves in 6 s (`held.movesMax`) while one is free. `scan-watch.ts`: `changedTiles(a, b, dx?, dy?, most?)` compares `b`
+    with `a` moved by `dx`, `dy` px and stops counting past `most`; `onlyShifted(a, b)` tries every shift of up to `SCAN_TUNING.shake.x` 2 and
+    `shake.y` 3 px for one with at most `shake.tiles` 0 changed tiles (false when over 40 % of either picture is blown out).
+  - **Promo by the printed P (SCAN-187, H-1768), switched off by `SCAN_TUNING.promoTick: false`:** `showsPromo(raw, code)` (`snap.ts`) and `LockEvidence.promo?`.
   - **The spare worker (v1.87, *default, proposed*):** the screen loads a third reader once scanning runs
     (`ScanLoop.addWorker(ocr)`). A read over `max(overdueMs 1500, 2.5 x the median of the last 9)` no longer blocks its place, so
     two others run beside it; its late result still counts while the picture is the same. Without the spare the two go on.
   - `SCAN_TUNING`: `camera: { width: 2560, height: 1440, frameRate: 15 }`, `picture: { w: 45, h: 63, tilePx: 9,
-    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
+    tileChanged: 0.45, tileGrey: 8, blown: 244, otherTiles: 4, checks: 2, lightPx: 6, jitterOver: 9, jitterMax: 6 }` (v1.87), `shake: { x: 2, y: 3, tiles: 0 }` (v1.119), `restAfterMs: 10_000`, `restGapMs: 1000`, `gateHz: 15`, `heldHz: 8` (while a card is held, and while every reader is busy (SCAN-114, 0.4.2, RJ Q57), the gate looks at most this often; `FramePace.next(hz)`), `frameWaitMs: 250`.
 - **Cards scanned as a pile (SCAN-150 to SCAN-156, SCAN-158, SCAN-159, H-1600, v1.87):** no new storage, request or string. Every number is
   *default, proposed*.
   - **The countdown and zero (SCAN-158):** in the 3 s one read at a time (the first 0.3 s after the add, then one a second), none while
@@ -1840,7 +2029,7 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     scan starts once the picture has stood still for `stillMs` 120, at most `settleMs` later. At most `movesMax` 4 in
     `movesMs` 6 s; one more waits for its turn, it is never dropped. No picture takes the last card back.
   - **Another print of the last card (SCAN-025, SCAN-158):** its own code read by both filters is added; read by one filter only
-    (twice or more), the app asks 6 s after zero, with the other print as the best guess. A sure read of the last card's own code
+    (twice or more), the app asks 6 s after zero, with the other print as the best guess (an `a` print over a card that lies unmoved since its add: the row is put right instead, SCAN-186). A sure read of the last card's own code
     cancels an unsure read of the other print, never a sure one. A code one character from any card of the pile (its `a` or `*` left
     out) counts as a possible misread of it (both filters, or its name, needed). The last card's or a pile card's code does not steer
     the next reads (`seen()`): they look for a new card. A pile card's code read surely 3 times (`held.codeReads`) with no name for
@@ -1868,7 +2057,8 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   - **`JobPlanner` (`scan-jobs.ts`; replaces `plan(PlanInput)`):** `Job { kind: 'band' | 'name', o, bin }`, always the whole
     code band or name area of one direction; `Seen { o, bin }` = where something was read (`ScanDecider.seen()`).
     `next(n, pref, seen)`: the next `n` reads of a card not locked yet: the code in every direction (adaptive), then the names
-    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest.
+    and the other filters, names in both filters too, the likely direction's code every third read; with `seen`, first that direction's name and its code in the other filter, then the rest; the filter that found something there first
+    sets that order, and it stays while the direction does (H-1920).
     `check(kind, o)`: a held card's one read, with the filter that last found it (`found(job)`). `reset()`: the directions from the
     start; `added(read)`: a card was added, `read` = how its code was read (v1.87).
   - **The list is an overlay (SCAN-157, H-1602):** on a phone the stage keeps room for the closed tray only (`--tray-row`), and
@@ -1911,18 +2101,27 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
     `ScanPickerResult = ScanPrinting | 'remove'`, or nothing (the card is kept). `swapOne(list, from, to)` (`scan-list.ts`)
     changes one copy, or nothing at 99. None of these and the row's Remove share one notice with Undo (`sayRemoved`).
   - `app-count-badge`: new input `topLeft` (default false: every other host is unchanged).
-  - **Price chip (SCAN-108, v1.95, H-1588; v1.96, H-1610):** the strip's third line is always `app-card-price` for the printing it shows, with no
+  - **Price chip (SCAN-108, v1.95, H-1588; v1.96, H-1610; v1.121, H-2195):** plain text, `[link]="false"`. The strip's price takes no press; a press
+    on a row's price is Change printing, which lies under it. The strip's third line is always `app-card-price` for the printing it shows, with no
     empty line; the strip and its slot keep one height (80 px). Every list row has the same `app-card-price`, right after its
     Change printing button and drawn as the third line of its text, inside the row's 64 px; `app-price-attribution` is the last
     thing inside `#scan-rows`. Nothing is reserved for prices: chips and attribution come and go with `PriceData.shown()`, in
     the strip and the list together (`priceRoom` and the attribution's `reserve` input are gone). CSS hooks of `app-price-chip`
-    for its host: `--price-chip-icon` (`none` hides both icons: the list, and the strip at 22.5rem and narrower),
-    `--price-chip-hit` (the touch area's inset; never under 44 px wide), `--price-chip-size` and `--price-chip-pad` (the
+    for its host: `--price-chip-icon` (`none` hides the chip's icons: the list, and the strip at 22.5rem and narrower),
+    `--price-chip-size` and `--price-chip-pad` (the
     list's chip at 22.5rem and narrower: 12 px text, 4 px side padding).
 - **`ScanScreenData`** `{ loadCatalog(), uid, review(list, catalog, rows) => Promise<'committed' | 'back'>, chime, loadReader? }`;
+  `loadCatalog() → Promise<ScanCards | null>` (null = can't load), `ScanCards { catalog, promo }` (v1.112): the catalog with its
+  stand-ins and `StandInData.promo()`, both kept until the screen closes. It
   closes with `'committed' | 'search' | undefined`. Opened by the collection page as a full-screen `AppDialog`
   (`FULL_SCREEN_DIALOG_PANEL = 'scan-screen-panel'`, never a phone sheet).
-- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count }] }`,
+- **Dialogs over the scanner (SCAN-004, H-1782, v1.112):** `closeWith(ref, under)` (`shared/dialog/close-with.ts`) closes `ref` with no
+  answer as soon as the dialog `under` it starts to close, and returns `ref`. The scanner's sheets, the extra copies dialog,
+  "Discard your list?" and the review use it.
+- **Back with stacked dialogs (`shared/dialog-history.ts`, H-1755, v1.112):** a dialog that closes while its history entry lies under
+  another dialog's leaves the entry; it is taken off as soon as the one above it has gone. So one Back closes one dialog and no
+  Back does nothing. `trackDialogBack` keeps its signature.
+- **Session list (SCAN-063):** `sessionStorage['rift.scan-list.<uid>']` = `{ v: 1, lines: [{ p: printingId, n: count, f?: 1, pr?: 1 }] }`,
   1 ≤ n ≤ 99, order kept. Cleared on Start over, Discard, a written Add, SCAN-004 (sign-out or the collection
   becoming unavailable) and by `BrowserStores.clearAll()` (SYNC-091, every `rift.scan-list.*` key); H-1255: also when another tab signs out
   or switches account (a `storage` event that drops the account in `rift.syncLog`, or a cleared localStorage), and on
@@ -1931,340 +2130,65 @@ No endpoint. Everything runs in the browser; no camera picture or frame leaves t
   `rift.` prefix so sign-out keeps it. **Sounds (SCAN-042, RJ 2026-12-11):** `Chime.play('confirmed')` on a confident
   lock = C6, E6, G6 (1047, 1319, 1568 Hz) at 0, 70, 140 ms; `Chime.play('choose')` when the picker opens = 880 Hz then
   1320 Hz at 90 ms. Sine, 10 ms attack, exponential decay, gain 0.1. A pick from the picker plays nothing more.
-- **Add menu:** `AddAction` adds `'scan'`; `addMenuItems(camera = cameraAvailable())` returns four pills when
-  `navigator.mediaDevices.getUserMedia` exists, else three (COLL-131 (a)).
+- **Add menu:** `AddAction` adds `'scan'` and `'checklist'` (H-1101); `addMenuItems(camera = cameraAvailable())` returns
+  five pills when `navigator.mediaDevices.getUserMedia` exists, else four (COLL-131 (a)).
 - **Review (IMP-084):** `ImportDialogData.scan?: { prepared: PreparedImport, rows: ScannedRow[] }` with
-  `ScannedRow { printingId, name, label, count }`. Opens on the review (Add only), lists "Scanned cards", and closes with
+  `ScannedRow { printingId, name, label, count, foil?, promo?, word? }`. Opens on the review (Add only), lists "Scanned cards", and closes with
   `'committed'` after a written Add or `'back'` (nothing written; the scan screen keeps its list and restarts the camera).
   The commit is the existing Owned Cards Import Add (one write, one Undo).
 
-## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.2.7 PRICE-001…025, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
+## TCGplayer prices: `syncTcgPrices` and `prices/tcgplayer` (SPEC-021 0.3.0 PRICE-001…025, PRICE-031, PRICE-033, PRICE-061, PRICE-030, PRICE-041, PRICE-100, PRICE-110, PRICE-111; ADR-0016; H-1512; v1.90)
 - **Scheduled function** `syncTcgPrices` (`functions/src/price-sync.ts`, exported from `index.ts` in its H-1512 block), region `us-south1`, cron `0 21 * * *` in `UTC`, every day at 21:00 UTC (PRICE-010; daily since v1.99, H-1620), no retries, 300 s, 512 MiB. Not callable; nothing in the browser calls it or TCGCSV.
-- **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt`, log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). Otherwise one `set()` of the whole document and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests }` (PRICE-014).
-- **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
+- **Run** (`runPriceSync(deps)`, every effect injected): GET `https://tcgcsv.com/last-updated.txt`; if that time is not after the stored `buildAt` of **both** documents (a missing one never skips; with an unusable stand-in list the price document alone decides; v1.106), log `syncTcgPrices skipped: not newer` and stop (1 request, no write). Else GET `/tcgplayer/89/groups`, then per group `/{groupId}/products` and `/{groupId}/prices`, one at a time, at least 150 ms between request starts, header `User-Agent: RiftBuilder/1.0.0` (`PRICE_SYNC_VERSION`). Any non-2xx, network error, non-JSON body, `success: false`, unreadable timestamp or zero groups: log `syncTcgPrices failed, nothing written` with `{ url, reason, requests }` and write nothing (PRICE-013). A failed read of the stored documents stops the run the same way and logs `{ document, reason, requests }` (v1.106). A fault in the stand-in step never stops the prices: see "Stand-in list". Otherwise one transaction with a `set()` of each whole document (this one and `prices/standins`) and one log entry `syncTcgPrices written` with `{ tcgcsvBuild, groups, productsRead, singlesRead, linked, nameMismatch[], noMatch[], sharedProduct[], unlinkedProducts, requests, standIns }` (PRICE-014; `standIns` in "Stand-in list").
+- **Document** `prices/tcgplayer` = `TcgPriceDoc` (repo-root `shared/tcg-prices.ts`, also `TCG_PRICE_DOC_PATH`, `TCG_PRICE_SCHEMA_VERSION`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, currency: 'USD', buildAt, syncedAt, p: Record<printingId, { id, n?, f? }>, stats: { linked, nameMismatch[], noMatch[], unlinkedProducts, requests } }`. `buildAt` and `syncedAt` are ISO strings in UTC (`"2026-12-14T20:06:31.000Z"`; TCGCSV's `+0000` form is normalised). `n` / `f` = Normal / Foil `marketPrice` rounded to cents once, absent when null (PRICE-041 keeps `{ id }`). `enabled` is kept as stored (true on the first write, PRICE-100); the function reads it again inside the write's transaction, so a change made during a run is kept (H-1766). Id lists sorted. Example: `p["OGN-099a/298"] = { "id": 652799, "f": 2.35 }` (made-up price; the id and number are the real [[TCGplayer Prices]] example).
 - **Linking** (`functions/src/price-link.ts`, pure): `linkPrices(printings, groups)`: candidates = products of the group whose `abbreviation` is the set code with extended-data `Number` equal to the `collectorNumber`; exactly one links; pair products (`T01 // T02`) and duplicates are no match; name check on the name with all trailing `(…)` groups removed, NFD, accents dropped, lower case, letters and digits only, against `name`, `friendlyName`, `riotName`; a failed check keeps the link in `nameMismatch`; a product two printings would share links neither (PRICE-025); every product with a `Number` nobody links counts in `unlinkedProducts`. On the 2026-12-14 cache: 1,394 / 7 / 14, 412 unlinked (`functions/test/price-link-cache.test.ts`, runs only where the git-ignored cache exists).
-- **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (printingId, setCode, collectorNumber, names; about 165 KB) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
-- **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; no other path under `prices/`. Tests: `web/rules-tests/prices.test.ts`.
+- **Printings source:** the build (`npm run build` in `functions/`, also the deploy's predeploy) runs `lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` (`{ sets: { code, size }[], printings: { printingId, cardKey, setCode, collectorNumber, names }[] }`, `SnapshotRefs`; `sets` and `cardKey` are for the stand-in list, v1.106) from `data/cards.json`. A new card snapshot reaches the sync on the next functions deploy; until then new printings are no match (PRICE-042).
+- **Rules** (`firestore.rules` H-1512 block, PRICE-111): `get` for anyone, signed in or not; no `list`, `create`, `update`, `delete`; the only other path under `prices/` is `prices/standins`. Tests: `web/rules-tests/prices.test.ts`.
 - **Errors to the client:** none; the app treats a missing or malformed document as prices off (PRICE-101, H-1513).
-- **Browser (v1.92, H-1513; v1.93, H-1541; v1.96, H-1610):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.94; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.95, H-1586); chips, also on that screen, call plain `want()` and wait. The scan screen reserves no room for prices: the strip and the list show them as soon as they are there (SPEC-020 0.6.1 SCAN-108 (h), v1.96). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`).
+- **Browser (v1.92, H-1513; v1.93, H-1541; v1.96, H-1610):** `PriceData` (`web/src/app/core/prices/price-data.ts`) reads the document through `SyncService.readPriceDoc()` (adapter `prices.read`, a public `getDoc` of `TCG_PRICE_DOC_PATH`) only when a page about to show a price calls `want()`, the user's switch is on (or nobody is signed in) and the cache is older than 24 h, or than 1 hour when that read found no document (`PRICE_NO_DOC_READ_EVERY_MS`, v1.94; a switched-off or malformed document keeps its 24 h); one read at a time; the switch turned on reads for an open page without a reload (PRICE-081); a failed read keeps the cache, no notice (PRICE-101, PRICE-112), and is tried again after 5 minutes at the earliest (`PRICE_RETRY_AFTER_MS`), after a reload, or when the switch is turned off and on. Opening the scan screen calls `want({ scanScreen: true })`, which reads inside that 5-minute wait too when no fresh document is cached (SCAN-108 (g); v1.95, H-1586); chips, also on that screen, call plain `want()` and wait. The scan screen reserves no room for prices: the strip and the list show them as soon as they are there (SPEC-020 0.6.1 SCAN-108 (h), v1.96). Cache: `localStorage['riftPrices.tcgplayer']` = `{ readAt: epochMs, doc: unknown }` (outside `rift.*`, so sign-out keeps it). `shown` = switch on and `readPriceDoc(doc)` valid with `enabled !== false`; `PriceNotice` (`core/prices/price-notice.ts`, no `SyncService` import, so the sync side stays out of the initial bundle) holds the cache and the switch (`switchOn`, first read from `rift.syncLog`) and `homeNotice` = switch on and (no cache, or the cached document valid and enabled); it never reads. Reading the document's shape: `shared/prices/price-doc.ts`. Pure rules in `web/src/app/shared/prices/prices.ts` (`copyPrice`, `chipText`, `linkChipName`, `placeTotal`, `collectionTotal`, `deckTotals`, `deckTotalOnly`, `wishlistTotal`, `deckChipText` / `deckChipName`, `attributionLine`, whole cents); the chip is `app-price-chip` (`link` / `plain` / `button`), hosts use `app-card-price` and `app-price-attribution` (`shared/prices/card-price.ts`). `app-card-price` takes `link` (default true, v1.121, H-2195): a link to TCGplayer in every card details view; the scan screen passes false and gets plain text with no name of its own.
+- **Collection sorts, filter and tile chips (v1.104, H-1733):** they read the same document; see "Collection price sorts and price filter" under "Card search and filters".
 - **Account switch (v1.92, H-1513, SYNC-187):** `users/{uid}.showPrices?: boolean` (`AccountDoc.showPrices?`; absent or `true` = on). Written at once (not debounced) by `RemoteStore.setShowPrices(uid, on)` = one `updateDoc` of `{ showPrices, updatedAt: client now, syncedAt: serverTimestamp() }`; read by `getAccount` into `StoredSyncLog.showPrices` (`false` only; absent = on) at the account check unless `showPricesPending` (a change not written yet, flushed at the next sync pass). `SyncEngine.showPrices()` / `setShowPrices(on)`; `SyncService.showPrices` (= `PriceNotice.switchOn`) / `setShowPrices(on)`. Rules: `validAccountUpdate` allows `showPrices` as a bool (`firestore.rules`; tests in `web/rules-tests/firestore.rules.test.ts` "SYNC-187 (b)").
 
+## Stand-in list: `prices/standins` (SPEC-001 0.10.0 CARD-080…084, 088, 090, 093, 094; SPEC-021 0.4.0 PRICE-011, 013, 014, 140…144, 146; ADR-0017; H-1763, H-1769; v1.106, v1.108)
+- **Document** `prices/standins` = `StandInDoc` (repo-root `shared/stand-ins.ts`, also `StandInEntry`, `STAND_IN_DOC_PATH`, `STAND_IN_SCHEMA_VERSION` = 1, `SPECIAL_SETS`): `{ schemaVersion: 1, enabled, source: 'tcgcsv', categoryId: 89, buildAt, syncedAt, s, was, promo }`. `buildAt` and `syncedAt` equal the price document's of the same run.
+  - `s: Record<printingId, { set, number, name, cardKey, id, n?, f?, gone?: true, promo?: true }>`: `number` and `name` are TCGplayer's (`name` is never shown; `number` with block letters in upper and suffix in lower case, as Riot writes ids, corrected by CARD-094 and without a special set's prefix), `set` a Riot set code or a special set's, `id` the `productId`, `n` / `f` the Normal / Foil market price as in `TcgPrice`, absent when there is none and on a `gone` entry. The key is `<set>-<number>`, or `<set>-<number>!<cardKey>` (CARD-082); read the card from `cardKey`, never from the key. `promo: true` (v1.108, CARD-084) means the product is a promo product (group `OPP`, `PR` or `JDG`, or one of the four Worlds Bundle 2025 cards), so the printing itself is a promo; a `gone` entry keeps it. Entries are never removed. Example (invented id and price): `s["SFD-R01"] = { "set": "SFD", "number": "R01", "name": "Fury Rune", "cardKey": "fury rune", "id": 900033, "n": 0.1 }`.
+  - **Special sets** (v1.108, CARD-093): `SPECIAL_SETS: readonly { code, name }[]` = `SGN` "Secret Garden", `T1A` "T1 Player Bundle", `T1S` "T1 Signature Edition", `KDA` "K/DA Couture", in display order; never Riot sets. The run finds `SGN` and `KDA` by `productId` and `T1A` / `T1S` by the prefix of the `Number`; example key `T1S-001/005`. Corrected numbers (CARD-094 (a)): 732655, 678052; only the listed wrong number is replaced, and price linking does not use it. Products named "(Serial Numbered)" give no entry and are never linked.
+  - `was: Record<oldId, currentId>`: numbers changed by TCGplayer or by our own corrections (CARD-088, CARD-094 (a)); every value is a key of `s`, no key is.
+  - `promo: string[]`: Riot printing ids with a promo version (a product in group `OPP`, `PR` or `JDG`, `PROMO_GROUPS`, on that printing's code and card), sorted, each once, rebuilt by every run (PRICE-146). Not the entries' `promo` flag.
+- **Function side** (`functions/src/stand-ins.ts`, pure): `buildStandIns(groups, printings, sets, stored)` returns `{ s, was, promo, stats }`; `readStandInList(raw)` checks the stored document (another `schemaVersion`, no `s` or `was`, an entry without its fields or with a wrongly typed one, or a `was` value that is no entry makes it unusable).
+- **A fault in the stand-in step** (an unusable stored list, `buildStandIns` throwing, or a new list that `readStandInList` finds unusable, H-1772) never stops the prices: `prices/standins` stays exactly as stored, `prices/tcgplayer` is written as usual, the error log `syncTcgPrices: stand-in list left as stored` has `{ document, reason, requests }`, and the result has `standIns: null` and `standInsSkipped: <reason>` (PRICE-013).
+- **Off switch:** `enabled` is set by hand in the console. The function writes `true` only when the document or field does not exist; it reads the field again inside the write's transaction, so a change made during a run is kept (PRICE-142).
+- **Run log:** `standIns: { listed, codes, gone[], wasAdded[], leftOut: { pair, noSet, name, serial }, promo }` (`listed` includes the gone ones; `promo` is a count), or `{ skipped: <reason> }` after a fault.
+- **Rules** (H-1763 block, PRICE-143): `get` when signed in; no `list` or client write. Tests: `web/rules-tests/prices.test.ts`.
+- **Errors to the client:** none.
+- **Browser** (v1.109, H-1764, H-1769; the scanner still gets Riot printings only, through `catalog.riot`):
+  - **Join:** `withStandIns(base, doc) → { view, prices }` (`shared/cards/stand-ins.ts`, pure; `base` itself without a usable list). `CatalogStandIns` (`core/cards/catalog-stand-ins.ts`, own chunk, signed-in only) applies it in `CardData.loadSnapshotCatalog()` with the cached list, never waiting for a read; `CardData.sourceChanged` also emits when a newer list gives other printings, not for prices or dates.
+  - **`Printing`** gains optional `standIn`, `imagePrintingId`, `gone`, `setName`, `setRank`, `foilOnly`, `aliasOf` (an id kept only for stored copies; it reads as that printing) and `aliasOff` (the same while the list is off). `CollectionCatalogView.riot?` is the snapshot catalog without stand-ins; legality always reads it (CARD-085). `card.printingIds` holds only stand-ins that are offered.
+  - **Lookups** (`core/decks/printing-of.ts`): `printingOf(catalog, cardKey, id)` for every stored id, undefined when it resolves to none, never another card's printing; `catalogId` for the id to price; `sameAsId` and `copiesOfPrinting` to add up copies under several ids of one printing (CARD-088); `codedPrintings(catalog)` for code lookups. Text never shows an id's part from `!` (CARD-082).
+  - **Prices:** `PriceData.doc()` includes the stand-ins' own prices (PRICE-144); its reads are unchanged. `placeTotal`, `collectionTotal` and `deckTotals` take an optional `idOf(cardKey, copyKey)`.
+  - **List reads:** `StandInData.mayReread()` and `reread(ids)`: one early re-read for stored ids that resolve to nothing, each id at most once per 24 hours (PRICE-145); `changed` emits after a read that ended well. `CardData.checkPrintings(lines: { cardKey, copyKey }[])` does the same for a trade's lines (H-1776): the trade pages call it with the trade's and its rounds' lines.
+
 ## Changelog
-- v0: created
-- v1 (2026-11-23, H-008): first endpoints: `GET /api/health`, `GET /api/sets`, `GET /api/cards`
-  (paging), `GET /api/cards/:cardKey`; error shape and codes; `CardWithPrintings` and response
-  wrappers over the SPEC-001 v0.2 types; CORS for `http://localhost:4200` in development only.
-- v1.1 (2026-11-23, H-055): no endpoint change. Base URL is `/api` in dev and prod (dev via the
-  `ng serve` proxy); production `/api/**` returns `404` until ADR-0004 picks an API host.
-- v1.2 (2026-11-23, H-059): no endpoint change. Added "Browser-side shared types": the pure deck
-  ownership engine in `web/src/app/core/decks/` (SPEC-005 v0.4, SPEC-008 v0.2, and the rune spec withdrawn on 2026-11-24).
-- v1.3 (2026-11-23, H-059 review): no endpoint change. Engine notes: SHARE-030 total lock order,
-  `canLock(null, …)` caller duty, new `DeckOwnershipInput` per change (H-060), and the
-  ownership-unavailable view values pending spec.
-- v1.4 (2026-11-23, H-059 review 2): no endpoint change and no shape change. `banStatus` memoizes
-  its lookup per `BanListFile` object (OWN-080); rune detection in the view uses the pool's
-  catalog; entries rely on DECK-096 validation.
-- v1.5 (2026-11-23, H-062; numbered v1.2 on its branch): no endpoint change. New section "Browser stores and sync": the SPEC-010
-  store, sync-log and adapter contracts in `web/`, and the additions the build needed.
-- v1.6 (2026-11-24, H-058 family merge): no endpoint change. The engine's stored-record types now come
-  from `shared/storage/records.ts` (one source; `StoredTags` schema 3); ownership-unavailable values → H-076.
-- v1.7 (2026-11-24, H-086): no endpoint change. New section "Collection page": the web catalog load
-  over `/api/sets` + `/api/cards`, the ban-data seam (null), the ported CARD-070 order, the Collection
-  view model and the IMP-055 exporter.
-- v1.8 (2026-11-24, H-098): no endpoint change. Runes are cards: the rune test function and the rune
-  flag on `OwnershipCard` and `CardSummary` are removed; `COUNTED_ZONES` includes `runes`;
-  `countedEntries(deck)` no longer takes a catalog; `canLock` returns `no-cards` only for a deck with no
-  entries ("Lock in needs at least one card").
-- v1.9 (2026-11-24, H-127; numbered v1.3 on its branch, then v1.7): no endpoint change. `RemoteStore.deleteAll` reports `removedAny`; sync log
-  `deletingRemovedAny`; engine/service `unfinishedDeletion()` and `cancelDeletion()` (SYNC-096).
-- v1.10 (2026-11-24, H-081; numbered v1.4 on its branch, then v1.8): no endpoint change. Account-required mode: sync log `sessionLostUid`,
-  `uploadingUid` no longer written, the gate (`gateState`, `SignInGate`, `LocalSyncLogStore.peek()`), sign-out
-  without a mode, Combine and upload paths removed.
-- v1.11 (2026-11-24, H-077; numbered v1.5 on its branch, then v1.9): no endpoint change. `PushChanges.batch` and `PlanOptions.batch` removed (the adapter
-  no longer uses `writeBatch`); new pure `planAccountPush(account)`; the first-sign-in flow pushes the account
-  write only (SYNC-050).
-- v1.12 (2026-11-24, H-078; numbered v1.6 on its branch, then v1.10): no endpoint change. New section "Builds and deploys": per-build `appVersion`
-  (SYNC-012) and the preview deploy command `npm run deploy:preview -- <channel> [expires]` (SYNC-007).
-- v1.13 (2026-11-24, H-145): no endpoint change. Email link return: `AuthService.sendEmailLink(email, returnTo?)`,
-  `safeReturnPath` / `returnTarget`, `EngineDeps.leaveSignInLink` (only on a rejected code), `MESSAGES.signedIn`; the adapter no longer
-  edits the URL. Records how the Auth emulator combines a continue URL that already has a query.
-- v1.14 (2026-11-24, H-154): no endpoint change. `BrowserStores.clearCollectionData()` for SPEC-007 COLL-074
-  (local-only mode): collection, Undo snapshot, tags, printing codes and view state; decks and locks stay.
-- v1.36 (2026-11-26, H-148, H-233): no endpoint change and no stored-shape change. SYNC-074: one `info` notice for
-  every locked deck a merge left short, `lockedShortfallNotice()` in `sync-engine.ts`. TEST-033: `CardData.loadApiCatalog()`;
-  `CollectionImport.prepare` uses it; `CollectionImport.commit` calls `removeTestDecks` on every Replace, and the
-  Replace confirmation's IMP-050a warnings leave the test decks out (they go in the same commit).
-- v1.37 (2026-11-26, H-665, H-667): SPEC-008 0.6.1 card-name locks: `NameLock`, `StoredDeckLocks` schema 2 with the
-  v1 migration, `canLockName`, `lockLosses`, `settleLocks`, `migrateLocksV1`, `ownedForDecksOf`, `storedLockState(locks,
-  deck)`, `DeckLockState` without `short` / `cardsShort`, `nameLocked` on `CardAvailability` / `OwnershipCard`;
-  removed `lockedShortfalls`, `shortfallWarning`, `shortfallNotice`, `LockedShortfall`, `app-shortfall-warning`,
-  `EngineDeps.shortfalls`, `lockedShortfallNotice`; new `app-lock-removal-notice`, `app-name-lock-action`,
-  `DeckLocks` per-name methods, `lockDropNotice`. SPEC-010 0.18.1: `state/locks` keyed `<deckId>|<cardKey>` with the
-  cloud migration, `MAP_CAPS.locks` / rules cap 6000, `SyncEngine.majorAction()` and `AppStores.majorAction()`
-  (SYNC-126). Section "Card-name locks and major-action sync" new.
-- v1.38 (2026-11-26, H-668 to H-671): Deck detail title row = name (two-line clamp, expandable) + lock toggle + More;
-  no header actions row; `app-deck-missing` gains `copyPlacement: 'heading' | 'end'`; the lock toggle answers a
-  missing-cards press with "Can't lock. Missing n cards." and keeps its reason only as visually hidden
-  `aria-describedby` text; `app-name-lock-action` answers a not-full press with "Can't lock. Missing n copies.";
-  `NOTICE_POSITION` (top, centre) in `shared/sync/notice.ts`, carried by `noticeOptions()` and spread into the four
-  calls with their own options.
-- v1.35 (2026-11-26, H-194, H-344, SPEC-002 0.5, SPEC-006 0.16 DECK-050…056): no endpoint change and no stored-shape
-  change. New section "Deck legality engine": `data/banlist.json` (Standard + `2v2` `unverified` list) and
-  `data/formats.json`, `web/src/app/core/legality/` (`evaluateLegality`, rules, data check), `CardData.loadLegalityData()`
-  (bundled lazy chunk; `loadBans()` now returns the real list instead of `null`). Shape changes: `BanList.format` is
-  `FormatId | string`, `BanList.status` adds `'unverified'`, `FormatDef.notes?`; `ban-status.ts` exports `banListFor`,
-  `orderedWaves`, `bannedSet`; `verdictLabel()` in `core/decks`; `PreparedDeck.legalityData`, `DeckReview.legality`
-  (`ReviewLegality`), `prepareDeckImport(…, legalityData = null)`, `reviewLegality()`, `localIsoDate()`;
-  `RULE_CHECK_WORDS` / `BAN_LINE_TEXT` in `shared/deck-detail/detail-view.ts`.
-- v1.34 (2026-11-26, H-195, SPEC-001 0.4.1): no endpoint change and no shape change. Doc pins move from SPEC-001
-  v0.2 to 0.4.1 (header, Shared types, browser-side "Read from other specs"); the `0.2+` prefix of `catalogVersion`
-  is explained as the snapshot `schemaVersion`. Card types checked against the spec and `services/src/domain/types.ts`:
-  no mismatch. `GET /api/cards/:cardKey` now states it is exact-only as built and that the CARD-034 article step is
-  missing in `services/` (H-648). The v1 entry below keeps its historical v0.2 pin.
-- v1.33 (2026-11-26, H-500, SPEC-006 0.14 DECK-104): no endpoint change and no shape change. `reviewDeck` holds
-  `PICK_LEGEND` while a Legend-section line is unresolved; `DECK_REVIEW_WORDS.legendUnresolved` is removed.
-- v1.32 (2026-11-26, H-480, SPEC-006 0.13 DECK-100, DECK-101): no endpoint change and no stored-shape change. New
-  pure `lineIdentities()` and `carryReviewAnswers()` in `shared/import/deck-import.ts`; `app-deck-review` input
-  `initialState` and method `answers()`.
-- v1.31 (2026-11-26, H-452, critique H-341 §4): no endpoint change and no stored-shape change. Review-only shape
-  additions: `ReviewLine.movedToMain`, `ReviewNote` (`id`, `removable`), `DeckReview.removedLines`,
-  `DeckImportLine.code` / `noteKind`; `championExtraToMain(n)` and `championNotPicked` reworded.
-- v1.30 (2026-11-26, H-410, SPEC-006 0.12 DECK-027): no endpoint change and no stored-shape change. `reviewDeck`
-  keeps one copy in `champion`; extra copies of the same card go to `main` with the `championExtraToMain` reason.
-- v1.29 (2026-11-25, H-343, SPEC-001 CARD-034, SPEC-006 DECK-040): no endpoint change and no stored-shape change.
-  New `looseKey` and `nameLookup` in `core/cards/name-key.ts`, used by `resolveCollectionImport` and
-  `prepareDeckImport`: a name with no exact match retries without a leading "a" / "the" (both ways); a name several
-  cards share that way is left out of the collection import and is the new `AMBIGUOUS_NAME` attention code (with the
-  cards as `choices`) in Deck Import.
-- v1.28 (2026-11-25, H-060 follow-up, RJ H-382): no endpoint change and no stored-shape change. `app-lock-badge`:
-  `lock` is optional (default `null`), the badge renders from `label` alone, and two size custom properties; existing
-  bindings (`[lock]`, `[label]`, `[showDate]`) work unchanged. `app-deck-tile` shows the lock as `app-lock-badge` (no
-  date) next to `app-deck-status-chip`, which it now binds with `filter` only; the chip's inputs are unchanged.
-- v1.27 (2026-11-25, H-254, SPEC-005 0.10.2, SPEC-006 0.11.1): no endpoint change and no stored-shape change. New section
-  "Deck detail": the pure helpers in `shared/deck-detail/detail-view.ts`, the page's reads, reload triggers and writes
-  (rename, duplicate, delete + Undo), and the device setting `deck-view`; the header uses H-060's `app-lock-badge`
-  and `app-lock-actions` and re-reads on `DeckLocks.changed`. (v1.26 is H-060's.)
-- v1.26 (2026-11-25, H-060, SPEC-005 0.10.2, SPEC-008 0.4.6): no endpoint change and no stored-shape change. New
-  section "Decks list and shared lock pieces": `deck-list.ts`, `deck-locks.ts`, `DeckLocks`, `app-deck-tile`,
-  `app-deck-status-chip`, `app-lock-badge`, `app-lock-actions` (+ `LockInDialog`), `app-shortfall-warning`;
-  `shortfallWarning` ends with " It stays locked."; `ImportConfirmData.shortfalls` replaces `warnings`;
-  `DeckStore.newerDecks()`; the lock store's orphan check counts read-only decks; `CardArt.animateChange`.
-- v1.25 (2026-11-25, H-311, SPEC-005 0.10.2): no endpoint change and no stored-shape change. `DeckOwnershipView.summary`
-  gains `completionFill` and `completionPercent` (OWN-101); `DeckTileSummary` gains `legend`, `completionFill`,
-  `completionPercent`, `bans` (`DeckTileBans`), `pilot` and `readOnly` (OWN-100…104); new pure `completionPercent(a, r)`.
-- v1.24 (2026-11-25, H-253, SPEC-006 0.11.1): no endpoint change. Unpicked cards under `Champion:` (and extra copies of the
-  picked one) go to `main` with a line reason instead of `importRemovedLines` (DECK-034; RJ 2026-11-25); unpicked Legends
-  are still left out. New "Deck Import save" section: `deck-import.ts`
-  (pure review and draft), `DeckReview` step in the shared dialog, `DeckImport` committer (`stores.decks.create`, "Deck
-  saved." / View deck), `NEW_DECK_ID`; `ImportCommitter` is generic and `prepare` gets the text; parser
-  `sourceLines()`, `sectionLabelOf()` and bold section labels (IMP-016); `ImportPending` removed.
-- v1.23 (2026-11-25, H-155, SPEC-008 0.4.6, SPEC-005 0.10.2): no endpoint change. `canLock` takes `isLocked`
-  (`already-locked` first, also with a null pool); `lockedShortfalls` compares per cardKey; `OwnershipFilter` gains
-  `'unavailable'`; `CollectionOwnership` `'unavailable'` gains optional `locks`; new `storedLockState`;
-  `DeckOwnershipView.lock` keeps a stored lock while ownership is unavailable (SHARE-053, OWN-065).
-- v1.22 (2026-11-25, H-158, SPEC-003 0.12): no endpoint change. New "Owned Cards Import commit and Undo" section
-  (`collection-commit.ts`, `ImportCommitter`, `CollectionImport`); `snapshotPrevious` keeps an empty snapshot when
-  nothing was stored (`EMPTY_SNAPSHOT_AT`); new `clearPrevious()` on the raw and tracked collection stores.
-- v1.21 (2026-11-25, H-246, SPEC-010 v0.17.0): no endpoint change. Theme: `ThemeChoice` is `light` | `dark`,
-  `parseTheme` returns `null` for anything else, new `effectiveTheme` / `toggledTheme`, `ThemeService.effective` and
-  `toggle()` replace `choice` / `set()`, unknown stored values are removed; `ThemeToggle` replaces `ThemeSwitch`. New
-  `AccountTab` (phone account tab template). The account menu has no Theme group.
-- v1.20 (2026-11-25, H-180, SPEC-010 v0.15.1): no endpoint change. New "Privacy notice" section: the notice text
-  file, `PRIVACY_NOTICE_TEXT`, the Markdown subset parser, `/privacy`, its three links, SYNC-101 check 1 (in
-  `build.mjs`) and check 2 (`check:privacy-release`, `main` workflow and `firebase.json` predeploy), the release step.
-- v1.19 (2026-11-25, H-213, SPEC-010 v0.16.0): no endpoint change. Firestore rules: `validUsername` (SYNC-160)
-  checks the allowed set and 1 to 20 code points with RE2 `matches()` when `username` changes (unchanged names
-  pass, create still denies it); replaces the v0.15 length-only check. Shared test data `username-cases.ts`; the
-  H-183 `size()` probe moved to `lastClientVersion`. Emulator-verified; production `unverified`.
-- v1.18 (2026-11-25, H-202, SPEC-012 0.1): no endpoint change. New "Release changelog" section: `ChangelogEntry`,
-  `CHANGELOG_DATA`, the pure changelog rules, the `/changelog` page, `check:changelog-release` and the release step.
-- v1.17 (2026-11-25, H-207, SPEC-010 v0.15.0): no endpoint change. Username: client 20 NFC code points and the
-  SYNC-153 (4) allowed set (no emoji), counter `n / 20`, `USERNAME_MAX` replaces `USERNAME_MAX_GRAPHEMES` /
-  `USERNAME_MAX_UNITS`; rules `size()` 1 to 80 (was 2000), checked only when `username` changes.
-- v1.16 (2026-11-25, H-176, SPEC-010 v0.14.1): no endpoint change. New "Header account, username, theme, imports
-  from their pages" note: `AccountDoc.username?`, `StoredSyncLog.username?`, `RemoteStore.setUsername`,
-  `EngineDeps.onAccountCreated`, the rules' create / update split for `username` (`string.size()` counts UTF-16 units
-  on the emulator), `device-theme`, the `/import` route and page removed, one-shot `?add=1` / `?import=1`.
-- v1.19 (2026-11-25, H-205, SPEC-013 0.1.2): no endpoint change. New "Test data on live" note: the `test-data-<n>`
-  marker and reserved deck ids, the pure plans, `loadTestData` / `removeTestData` / `removeTestDecks` over the tracked
-  stores, `CardData` serving the generated catalog for a marked collection, `environment.testDataEnabled`.
-- v1.15 (2026-11-25, H-172, SPEC-010 v0.12 account-only): no endpoint change. Removed: the `signInEnabled`
-  environment flag, `SIGN_IN_ENABLED`, `environment.preview.ts` (preview builds `environment.ts`),
-  `SignInGate.offerDeleteLocalData`, `BrowserStores.clearCollectionData()`, `COLLECTION_DATA_KEYS`. Changed:
-  `gateState(log, runtime?)` (no mode parameter); `AUTH_PROVIDERS` moved to `core/sync/auth-providers.ts`. New
-  "Browser cache" note (SYNC-140…146). Test helper `provideOpenGate()` (`core/sync/testing/open-gate.ts`).
-- v1.42 (2026-11-27, H-093): no endpoint change. New "Keyword explanations engine" (SPEC-011 0.2.2):
-  `core/cards/keywords.ts`, `KEYWORD_INDEX` and `app-keyword-list`; the card dialog's Keywords section (hidden while
-  the glossary is empty).
-- v1.41 (2026-11-27, H-682 part 2, H-075, SPEC-010 0.21.0): no endpoint change and no stored-shape change.
-  `MESSAGES.reauthNeededAfterData` (SYNC-096 step 3 (b)); `PushPlan.collectionBytes?`, `collectionDocBytes`,
-  `firestoreValueBytes`, `COLLECTION_WARN_BYTES`, `collectionSizeWarning`, optional `EngineDeps.warn` (SYNC-123).
-- v1.43 (2026-11-29, H-710, SPEC-014 0.4.1, SPEC-007 COLL-111): no endpoint change. New "Card search and filters"
-  section (query model, chips, URL keys with `cost` read as Energy, `app-card-search`); Collection's stored view state
-  gains `query.filters` (still schemaVersion 2); `nameMatcher` is CARD-038 (adds the `looseKey` tokens).
-- v1.44 (2026-11-29, H-711, SPEC-006 0.23.1 section P, SPEC-005 OWN-122…125, SPEC-010 SYNC-018 (a)): no endpoint
-  change. New "Deck editor and New deck" section; `UserDeck.cardsEditedAt?`, `FormatId` adds `'2v2'`,
-  `DeckTileSummary.edited?`; rules and indexes accept `cardsEditedAt` and `format: '2v2'`.
-- v1.45 (2026-11-29, H-712, SPEC-006 section Q DECK-130…144, SPEC-005 OWN-127/128, SPEC-010 SYNC-018 (a)/(b)): no
-  endpoint change. New "Deck version history and fork" section; `UserDeck.history?`, `UserDeck.forkedFrom?`; rules and
-  indexes accept `history` and `forkedFrom`; measured worst-case deck document 506,395 bytes.
-- v1.46 (2026-11-30, H-720, SPEC-002 0.8.1 section E, SPEC-005 OWN-149…151, SPEC-006 DECK-075/117/118): no endpoint
-  change. "Deck legality engine": `data/formats.json` schema 3 with the `2v2` format (`setsSameAs: 'standard'`),
-  `banlist.json` 2v2 `coveredFrom` and `datesArePlaceholder`; `LegalityFormatId` = `'standard' | '2v2'`;
-  `evaluateTeam`, `otherFormatChips`, `chipText`, `OFFERED_FORMATS`; `LegalityResult.notices`; `BanStatus` gains
-  `unknown` and nullable `waveName` / `bannedSince`; `RuleCheckContent.title` and `notices`; the per-format UI helpers
-  in `format-legality.ts`. Deck detail now evaluates SPEC-002 (it showed "Not fully checked" before).
-- v1.48 (2026-11-30, H-722, SPEC-005 0.26, SPEC-006 0.25, SPEC-015 0.2): no endpoint change. "Physical copies
-  engine": `Copies.moveHere`, `holdDeleted` / `releaseDeleted`, `FillOutcome.text` / `places`, `fillSources`; new deck
-  side (`FillNotices`, `openTwoActionNotice`, `deckCardCopies`, `fillableCopies`, `freeHintText`, `deleteCopiesLine`);
-  `freeCopies` reads SPEC-015 places; COPY-053 lock texts.
-- v1.47 (2026-11-30, H-721 sync and rules part, SPEC-010 0.24 SYNC-017/018/020/127, SPEC-015 0.2): no endpoint
-  change. New "Folders, deck copies and per-deck locks sync" section: `state/folders`, deck `copies` /
-  `copiesUpdatedAt`, locks keyed `d|<deckId>`, `EngineDeps.repairAfterPull`, `TrackedFolderStore`,
-  `RawDeckLockStore`; rules and indexes for the new fields; `lockDropNotice` removed.
-  H-721 engine part: new "Physical copies engine" section (`core/copies/`: places, auto-fill, Undo, removal plan,
-  repair, migration, `Copies` service, `repairAfterPull`; `computeDeckPool`); per-name lock control withdrawn.
-- v1.49 (2026-12-01, H-727, SPEC-016 0.1.3, SPEC-010 0.24 SYNC-021, SPEC-003 0.19.3 IMP-052/073/075): no endpoint
-  change. New "Wishlist engine, store and sync" section: `core/wishlist/` (view, Add cards, stepper, Printing merge,
-  Remove and Undo, Add missing, arrivals, merge), `Wishlist` service, the import hook, `state/wishlist` sync, rules and
-  index.
-- v1.50 (2026-12-05, H-833, SPEC-018 FRND-040…047, SPEC-010 SYNC-171 (d) / SYNC-172, SPEC-007 COLL-118 v0.24, SPEC-015
-  COPY-024): no endpoint change. New "Hide from friends and Collection Select mode" section: `shared/sharing.ts`,
-  `StoredSharing` and its stores, the `sharing` sync area, `Sharing` service, hide controls and marks, Select mode and
-  `Copies.deleteManyFromCollection`.
-- v1.51 (2026-12-05, H-860, SPEC-018 FRND-050…070, SPEC-006 DECK-148): new callable `getFriendView` and the "Friend view"
-  section: `shared/friend-view.ts` (`FriendView`, `buildFriendView`, `readFriendViewInput`), errors, reads, the
-  `FriendViews` session cache, the friend routes and the trade-link query params.
-- v1.52 (2026-12-06, H-880 merged into the run branch, SPEC-019 0.1.4): no endpoint change. New "Trades back end" section: the five trade callables,
-  their errors and check order, `trades/` and `tradeReceipts/`, `shared/trades.ts` and `shared/trade-plan.ts`, the
-  `TradesRemote` port, `SyncService.flushForTrade()`, `TradesService`, the rules, indexes and TTL. Friends: remove friend
-  and `deleteSocialData` now close trades (TRADE-130, TRADE-131).
-- v1.53 (2026-12-06, H-881, SPEC-019 section H): no endpoint change. New "Trade receipts in the sync" section: the receipts
-  pull and its `receipts` cursor (`PullResult.receipts`, `StoredSyncLog.cursors.receipts`), the device-local receipt
-  bookkeeping, `shared/trade-rebase.ts` (`rebaseOnReceipt()` and the delta rules), the TRADE-107 unlock and notice.
-- v1.54 (2026-12-06, H-834, SPEC-019 0.1.5): no endpoint change. New "Trade screens" section: `TradesRemote.watchTrade`,
-  `history`, `getReceipt`; `TradesService.watch / history / receipt`; `TradeNotices`; the trade routes; `shared/trades/trade-screen.ts`.
-- v1.55 (2026-12-06, H-865, SPEC-018 FRND-068): no endpoint change. `FriendViews.clear()` runs on sign-out or an account
-  switch only, not on the session restoring (null → uid); answers to calls made before a clear are dropped.
-- v1.56 (2026-12-06, H-864, SPEC-019 TRADE-011/012, SPEC-014): no endpoint change. Card search host `trade`
-  (`HOST_GROUPS.trade`: Domain, Type, Set); the trade pickers use it (`pickSearchItems`, `pickId`, `TradePickerData.catalog`).
-- v1.58 (2026-12-08, H-943, SPEC-001 0.5): no endpoint change; **card shapes change** (snapshot `schemaVersion` `'0.3'`). Pins move
-  from SPEC-001 0.4.1 to 0.5 (header, examples, Shared types, browser-side "Read from other specs", "Card snapshot in the web app").
-  New fields: `PlayableCard.riotName`, `subtitle`, `typeIds`, `superTypeIds`, `effect`; `stats` = `energy`, `might`, `mightBonus`, `cost` and
-  `powerPips` (pip strings), `power` (pip count); `CardSet.size`; `Printing.recordTypes`, `orientation`, `newUntil`, `altText`,
-  `illustratorIds`, `media`; `Printing.publicCode` is always set; `art.artist` is `null`. `CollectorForm` gains `prefixed` (`R01a`, `T01`);
-  `VariantKind` gains `special-alt`, `ultimate`. Report: `unmappedTypes` lists printings, new `publicCodeMismatches`, `setIdMismatches`,
-  `championTagUnresolved`, `championTagMismatches`, `variantCounts` (replaces `unknownVariantCount`). Name lookup step 3 (CARD-039) in
-  `GET /api/cards/:cardKey` and in the browser `nameLookup` (with `legendAliases`) that collection and deck import use. Ingest:
-  `RIOT_MEDIA_BASE_URL`, `--out <dir>` (`npm run ingest:fixture` writes `data/samples/fixture/out/`); the fixture is a live-shape cut.
-- v1.59 (2026-12-08, H-949): no endpoint or shape change. The `ng serve` `/api` proxy (`web/proxy.conf.json`, `proxyConfig` in
-  `web/angular.json`) is removed: the web app calls no `/api` since ADR-0013; the API stays reachable at `http://localhost:3000/api`.
-- v1.69 (2026-12-10, H-1132, SPEC-001 0.6.7): no endpoint change. The default media base is pinned to the payload's `data.version` (`.../riftbound/1.5.21/`), not `latest/`; `source.mediaBaseUrl` and every `art.*Url` use it, `catalogVersion` unchanged. `RIOT_MEDIA_BASE_URL` still wins.
-- v1.70 (2026-12-10, H-1168; SPEC-003 0.27 → 0.28.1, SPEC-015 0.6, SPEC-010 0.31, SPEC-019 0.1.15, SPEC-006 0.33): no
-  endpoint change. New section "Foil and promo marks": `shared/marks.ts`, `CollectionCard.marks?`, `CloudCard.m?`,
-  `PlanCard.m?`, `CardValue.m?`, `TradeDeltas.cards[k].m?`, `PrintingHint.foil?` (and `suffixWord` without `'foil'`),
-  `PickLine.mark?`, `lineMark`, `cloneCard`, `cardFromCloud` / `cardToCloud`, `removeCopiesWithMarks`;
-  `deleteFromCollection` returns `{ count, marks }` and `undoDelete` / `addCopies` take `marks`. IMP-046 (b), (c): shape
-  A's `Foil` `true` adds `-Foil`; shapes B and C write the foil count as its own `-Foil` line.
-- v1.71 (2026-12-11, H-1260, SPEC-001 0.6.11): no endpoint change. Card type from `altText` and domains from `colors` first; new `IngestionReport.sourceOverrides`; snapshot shape unchanged, `data/cards.json` re-derived.
-- v1.60 (2026-12-09, H-948, SPEC-001 0.6): no endpoint change. Card images: media base `https://map.rgpub.io/public/riftbound/latest/` as a
-  committed ingest default, overridable by `RIOT_MEDIA_BASE_URL` (empty = no image URLs); new `Printing.art.illustrationUrl`. Pins move
-  from SPEC-001 0.5 to 0.6 (header, Shared types, "Card snapshot in the web app").
-- v1.61 (2026-12-09, H-1026, SPEC-011 0.3.1): no endpoint or shape change. `textKeywords` takes a trailing reminder only
-  for an ability opener and gives each parenthesis to one term; `KeywordReportRow.wordingCounts` (KW-035 (d)) documented.
-- v1.62 (2026-12-09, H-1026, SPEC-011 0.3.2): no endpoint or shape change. `textKeywords` adds the object shape and the
-  ` — ` opener without a period; a term that is not first on its line takes no trailing reminder.
-- v1.63 (2026-12-09, H-1026, SPEC-011 0.3.3): no endpoint or shape change. `textKeywords`: a parenthesis that holds the
-  term itself in brackets is never that term's reminder (direct or trailing), so Mystic Vortex's Reaction is tier 2.
-- v1.64 (2026-12-09, H-1027, SPEC-014 0.4.21 SEARCH-036, SPEC-007 0.27 COLL-044): no endpoint change. Card search
-  group `tag` ("Your tags") for the Collection and deck-editor hosts; `CardFilters.tag`; `CardSearchInput.tags` and
-  `ownedTargets`; URL key `tag`; `tagMode` retired.
-- v1.65 (2026-12-09, H-1029, SPEC-007 0.28.1 COLL-126…130): no endpoint or stored-shape change. The Collection tag
-  editor's pure edits (`shared/collection/tag-edit.ts`), `CardDialogData.tags` (Collection only), the delete effect on the
-  Your tags selections (Collection and the deck editor); header version caught up from 1.63.
-- v1.66 (2026-12-09, H-1038, SPEC-011 0.3.5 KW-012a): no endpoint change. `ReminderEntry.objectPhrase?` and the
-  per-object-phrase index entries; `TextKeyword.objectPhrase?`; tier 2 for object keywords picks by object phrase. On
-  the 2026-12-07 snapshot the index grows from 38 to 86 entries (32 ids, report rows unchanged). H-1039 (SPEC-007
-  0.28.2 COLL-128 (c)): `TAG_TEXT.perTargetUnassigned`, the 20-tag limit text for `u:` targets.
-- v1.67 (2026-12-09, H-1038 rebuild, SPEC-011 0.3.6 KW-012a narrowed per H-1040): no endpoint or shape change.
-  `objectPhrase` now needs the clause-initial lead-in, so grant lines carry none; object keywords on the 2026-12-07
-  snapshot are Show Off, Stun and Buff only, and the index has 56 entries (was 86). Against 0.3.4 the only changed row
-  text is Gutter Guardian's Show Off (AC 16m); four bare Stun rows keep their text but name Riven, Broken Blade
-  (generic phrase `an enemy unit`) instead of Ki Burst as source.
-- v1.68 (2026-12-10, H-946, H-1115, H-1116, H-1117; SPEC-001 0.6.6, SPEC-002 0.8.8, SPEC-003 0.23, SPEC-007 COLL-124):
-  no endpoint change. `PlayableCard.flavorText: string` (never null), `championTagMismatches` per printing, the live
-  `lastUpdated` form and the first-`+` split ("Card snapshot in the web app" → Date; Shared types notes). IMP-064 (e):
-  the shared parser's `NUM` also takes prefixed numbers `R01`, `R01a`, `T01` (tried last), and the CSV export writes
-  `<n>,<name> <SET> <NUM>` for `collector.form` `prefixed` (`2,Calm Rune RAD R02a`). Legality: LEGAL-019a lookup,
-  `resolverFor`, `bannedSet(…, keyOf)`, `LegalityCardView.riotName?`.
-- v1.72 (2026-12-11, H-1229): no endpoint change. New section "Camera card scan": reader assets under `/scan-reader/5.1.1/`, the
-  scan session key `rift.scan-list.<uid>`, the chime key `device-scan-chime`, `ScanScreenData`, `addMenuItems`, and
-  `ImportDialogData.scan`; `clearAll` also clears the scan lists.
-- v1.73 (2026-12-11, H-1236, H-1237): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.3 (SCAN-001…101).
-- v1.74 (2026-12-12, H-1265 to H-1268): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.9 (SCAN-001…107): late
-  camera capabilities and torch results, the chosen camera in `device-scan-camera`, letting the camera go, "Add another",
-  and Undo bringing back only its row.
-- v1.75 (2026-12-12, H-1271 to H-1273): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.10: when the last card
-  has left the box, the guide box watched for any move, a skipped card kept quiet, focus kept over a camera restart.
-- v1.76 (2026-12-12, H-1276): no endpoint change. "Camera card scan" now pins SPEC-020 0.2.11: another card locks on 2 sure
-  reads in a row while the last card is in view.
-- v1.77 (2026-12-13, H-1278 to H-1280): no endpoint or shape change. "Camera card scan" still pins SPEC-020 0.2.11: the row
-  of sure reads counts every code read, a card that has left loses its earlier evidence, SCAN-025 skips candidates that may
-  not lock; the H-1276 note on the second read is corrected.
-- v1.78 (2026-12-13, H-1274, H-1284): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.2.12: the pill after Skip,
-  Undo announced, focus on an error that comes at once, 320 px layout and Back arrow, the sideways hint (see the H-1274 note in the
-  section); the Add another button no longer moves when its pill changes words (the cause of the flaky AC 52 double tap).
-- v1.79 (2026-12-13, H-1311): no endpoint change. Email + password sign-in: `AuthService.signInWithPassword`, `sendPasswordReset`; `SyncEngine.passwordAuth`, `finishSignIn`, `sendPasswordReset`; dialog data callbacks (SPEC-010 0.37 section Q); v0.38 `hasPassword`, `setPassword`, `onSessionOpened`. `AppDialog` (H-1315): a `disableClose` dialog keeps its Back history entry (Back does not close it) and on phones is a sheet with no handle or drag.
-- v1.81 (2026-12-14, H-1507): no endpoint change. The What's new dialog: `users/{uid}.lastSeenRelease` (rules, create, one `update()` per dismissal), `PushChanges.account` fields optional on update, sync log cache, engine and service hooks (see "Release changelog").
-- v1.84 (2026-12-14, H-1561): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.3.0 (SCAN-001…115): the
-  camera request `ideal` 2560 x 1440 at `ideal` 15 frames a second (the retry unchanged), the hold after a lock, the
-  picture check (`scan-watch.ts`), a lock reached in the pause fired when it ends, burst then rest, the gate once per frame
-  (`FramePace`, H-1563: no extra frame wait after the reads); a code read that lost the race is decided on, and the name check
-  reads the Otsu copy when the first read does not confirm (H-1563). Then SPEC-020 0.3.1 (H-1564): `CodeRead.bin`,
-  `filterOf`, `Filter`; "2 of 3" needs both filters (SCAN-022); `PlanInput.rest` and `otherFilter` (the rest alternates
-  filters); `tightPad` 1 (was 0.4).
-- v1.85 (2026-12-15, H-1569): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.0 (SCAN-001…132): the card
-  strip that stays (`scan-strip.ts`), "Not right?" (`ScanPickerData.mode` `'added'`, `ScanPickerResult`, `swapOne`), the pause
-  (`ScanDecider.halt` / `resume`, `ScanLoop.halt`), the 3 s countdown, the name check of a confident lock
-  (RJ Q25), `app-count-badge`'s `topLeft`; Scan anyway in place of Add another (SCAN-132, `ScanDecider.scanAnyway`), and the
-  picture check on the whole guide box (`boxPicture`, a new `pictureDiff` and `SCAN_TUNING.picture`; `gateOf` is gone). Every
-  picker pauses scanning and keeps its card's picture as the reference (RJ Q35, H-1571).
-- v1.86 (2026-12-16, H-1600, H-1602): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.4.1 (SCAN-001…132, 150…157):
-  cards scanned as a pile. A held card is read at a light pace (`checkDue`, `checkStarted`, `checkDone`), the codes of the
-  last 12 cards count only with their own name (`inPile`, `snapOnTop`), blur alone is not the card leaving, the new
-  `JobPlanner` (`next`, `check`, `found`, `reset`, `back`), `detailOf`, `SCAN_TUNING.held`, `namePickerMs`, `readTimeoutMs`; the tracked spot, the tight
-  read and `tightPad` are gone.
-  H-1604: a card known by code and name whose number has an `a` or `*` print waits (3 s at most) for a code read that
-  settles the printing, else it is asked (see "Which print").
-- v1.87 (2026-12-16, H-1600, SPEC-020 0.4.1 SCAN-158, SCAN-159): no endpoint or shape change. "Camera card scan": the light scan in the
-  countdown and the full scan at its end; `changedTiles` replaces `pictureDiff`; `lookAt` replaces `sharpnessOf` and `boxPicture`;
-  a spare reader; `hold`, `firstHit`, `'back'`, `heldFound`, `doubts`, `cardChanged` and `sureRow` are gone. The hold by code alone
-  is gone (`held.ownReads` is now `held.codeReads`, `held.ownMs` is gone). The full scan starts `earlyScanMs` 1 s before zero (RJ Q53);
-  `cutOut` and `lookArea`: the look and the reads copy their part of the video off the main thread.
-- v1.88 (2026-12-17, H-1600, SPEC-020 0.4.2, RJ Q56 to Q58): no endpoint or shape change. "Camera card scan" pins 0.4.2:
-  `ScanDecider.lateRead` and the optional `ScanLoopHost.listed` (a late sure read adds its card, SCAN-112 (h)); `heldHz` also
-  while every reader is busy (SCAN-114); the name-only question stays 6 s after zero (SCAN-155 (d), as built).
-- v1.89 (2026-12-18, H-1600, RJ 2026-12-17 on Battlefields): no endpoint or shape change. `SCAN_TUNING.landscapeCrops.name` is
-  larger (*default, proposed*; the spec's tuning table still lists the old numbers).
-- v1.90 (2026-12-14, H-1512): new section "TCGplayer prices": the scheduled `syncTcgPrices` function, the `prices/tcgplayer` document (`shared/tcg-prices.ts`), the linking rules and the read-only rules.
-- v1.91 (2026-12-14, H-1521): new section "Marks per place": foil and promo marks on every place record, the COPY-109 migration and repair, and trades and sync keeping marks.
-- v1.92 (2026-12-14, H-1534): the `prices/tcgplayer` example price is the made-up 2.35 (no live price in examples). H-1513: the browser side of prices (`PriceData`, the `riftPrices.tcgplayer` cache, `shared/prices/*`) and the account's `showPrices` switch (`RemoteStore.setShowPrices`, `StoredSyncLog.showPrices` / `showPricesPending`, the rules change). H-1536 / H-1514 (view model only, no stored shape): Collection mark tiles use entry id `<SPEC-007 id>~f|~p|~fp` (`baseEntryId`, `markOfEntryId`), `CollectionTile.mark`, `MoveItem.mark` / `MoveDialogData.mark`.
-- v1.93 (2026-12-15, H-1541): `PriceData` waits 5 minutes after a failed price read; the scan screen's `priceRoom`. H-1542: `RailRow.totalTooltip` (view model). No stored shape or endpoint changed.
-- v1.94 (2026-12-15, H-1559, H-1553): no endpoint or document shape change. Mark relabels keep their change times (`BrowserStores.relabel`,
-  `StoredSyncLog.relabels`), one shared reader ignores marks that can't be true (`readMarks`, `readCardMarks`, `readPlaceMarks`; the
-  functions too), refused changes are tried again (`syncNow({ retryRejected })`, `syncNowPressed()`, `rejectedTooLarge`, `SyncStatus` `refused`),
-  and a missing price document is remembered for 1 hour. Pins: SPEC-010 0.44, SPEC-015 0.11, SPEC-019 0.1.24, SPEC-003 0.37, SPEC-021 0.2.5.
-- v1.95 (2026-12-15, H-1588, H-1586): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.5.0: the price chip is the strip's
-  third line at the strip's one height; `priceRoom` is the list's only. "TCGplayer prices" says that opening the scan screen reads inside
-  the 5-minute wait (`want({ scanScreen: true })`).
-- v1.96 (2026-12-18, H-1610): no endpoint or shape change. "Camera card scan" pins SPEC-020 0.6.0 and "TCGplayer prices" SPEC-021
-  0.2.6: no price room in the scan list, `priceRoom` and `app-price-attribution`'s `reserve` removed, the row's chip inside the 64 px
-  row, new `--price-chip-size` / `--price-chip-pad`. Version labels left over from the prices branch's own numbering corrected.
-- v1.97 (2026-12-22, H-1615): no endpoint or document shape change. "Marks per place" says how `acceptTrade` (`take()` in
-  `shared/trade-plan.ts`) moves marks when the giver's places carry none (the 0.0.8 shape: over the whole card, unmarked first, then
-  f, p, fp) or only some (COPY-109's steps inside the trade only), and that a card the trade writes never holds more marks than copies.
-  *Default, proposed*: the specs do not say this yet (H-1616).
-- v1.98 (2026-12-22, H-1616): no endpoint or shape change. "Trades with marks not (yet) placed" now cites TRADE-091 (SPEC-019 0.1.25)
-  and COPY-109 (SPEC-015 0.12): case (1), the 0.0.8 rule for an unconverted giver, is RJ's decision (2026-12-22, "Confirm"); cases (2)
-  and (3) stay *default, proposed*. Marks section pins moved to SPEC-015 0.12 and SPEC-019 0.1.25.
-- v1.99 (2026-12-22, H-1620): `syncTcgPrices` runs every day at 21:00 UTC (cron `0 21 * * *`, time zone `UTC`; was `0 21 * * 1`, Mondays), SPEC-021 0.2.7 PRICE-010 (RJ: "let's do daily at 21:00 UTC"). The "not newer" skip, the document shape and the rules are unchanged. H-1623: "Camera card scan" and the browser prices line pin SPEC-020 0.6.1 (RJ's three scan-screen choices, text only, no code change).
+Oldest first; the 3 newest entries stay here.
+- v1.102 (2026-12-23, H-1710): no endpoint or shape change. "Camera card scan" now pins SPEC-020 0.6.4 (was 0.6.3): SCAN-052 (e), AC 170 (RJ Q60, option B), the picker for a full code read only in one filter, below confidence 60, with no name; new reason `PICKER_REASONS.lowConfidence` (Open question 34 (h) defaults: the reason line, nothing added until a choice, the partial-code kind of sheet, not asked again until the card has left). AC 171 (H-1567) needs no code; its test is in `scan-decider.spec.ts`.
+- v1.103 (2026-12-23, H-1641): no endpoint, document or rules change. New section "In-app foil marking": `Copies.setFoil`, `planSetFoil`, the card dialog's `foil` / `onSetFoil` / `shownHere` data, `hasNonFoilVersion`, scan rows keyed by (printing, kind) with `moveFoil`, kept-list `f: 1`, `ScannedRow.foil`, `listToImport` marks. Pins: SPEC-003 0.39, SPEC-020 0.7.0, SPEC-021 0.2.8 (SPEC-007 0.47, SPEC-005 0.49 in the new section). "Camera card scan" moves from SPEC-020 0.6.5 to 0.7.0 (adds SCAN-160…166 and SCAN-164; dev's SCAN-028 (c) to (e), SCAN-052 (e) and SCAN-053 at 99 unchanged). Numbered v1.103 at the merge with `dev` (was v1.100 on the H-1641 branch; v1.100 to v1.102 are H-1607, H-1577, H-1710).
+- v1.104 (2026-12-24, H-1733): no endpoint, document or rules change. New subsection "Collection price sorts and price filter" under "Card search and filters": two price sorts, the price range and toggle with their URL keys, `app-card-search` inputs `price` / outputs `priceChange`, `cleared`, the price chip on Collection tiles (SPEC-007 0.48, SPEC-021 0.2.9).
+- v1.105 (2026-12-24, H-1765): no endpoint, document or rules change. "In-app foil marking": `Copies.setMark`, `planSetMark`, `markCount` replace `setFoil`, `planSetFoil`, `foilCount`; the card dialog's `promo` and `onSetMark`; `hasPromoVersion`; `hasNonFoilVersion` by SPEC-007 0.49.
+- v1.106 (2026-12-24, H-1763): new document `prices/standins` (`StandInDoc`, `shared/stand-ins.ts`) written by `syncTcgPrices` in one transaction with `prices/tcgplayer`, whose shape and content do not change; signed-in `get` only. New section "Stand-in list". The run skips only when both documents are current; a fault in the stand-in step leaves the list as stored and never stops the prices.
+- v1.107 (2026-12-24, H-1765): no document or rules change. The app reads `prices/standins`: `StandInData`, `SyncService.readStandInDoc`, browser cache `riftPrices.standins` (section "In-app foil marking").
+- v1.108 (2026-12-24, H-1769): `prices/standins` entries gain `promo?: true` and may have a special set's code in `set`; new shared `SPECIAL_SETS`; corrected numbers, no serial-numbered products, and `leftOut.serial` in the run log. `schemaVersion` stays 1; `prices/tcgplayer` does not change.
+- v1.109 (2026-12-24, H-1764, H-1769): no document or rules change. The app joins `prices/standins` to the card snapshot: section "Stand-in list", **Browser**. New optional `Printing` fields, `CollectionCatalogView.riot`, `printingOf` and its helpers. The CSV export writes `T1A` and `T1S` codes and keeps the code of a copy whose printing isn't known (SPEC-003 IMP-055 rule 5a).
+- v1.110 (2026-12-24, H-1780): no endpoint, document or rules change. "Camera card scan": the same card back to back (SPEC-020 0.8.0 SCAN-167 to SCAN-172).
+- v1.111 (2026-12-25, H-1811, H-1776): no endpoint, document or rules change. `sendable` takes an optional `catalog`; `prefillFromQuery` takes the other ids of the linked printing before other printings; `CardData.checkPrintings`; the trade pages, a friend's pages and the deck editor follow `sourceChanged`, which now also comes when someone signs in on an open page and the stand-ins change its cards (H-1826). "TCGplayer prices": the daily run reads the price switch again inside its write (H-1766; live after a deploy).
+- v1.112 (2026-12-25, H-1765, H-1777, H-1782, H-1755): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.9.0): the scanner matches stand-ins (`ScanPrinting.standIn`, `Snap.shared`, `printingsRead`), `ScanScreenData.loadCatalog` gives `ScanCards { catalog, promo }`, `closeWith`, and Back with stacked dialogs. "In-app foil marking": promo rows in the scan list (`ScanLine.promo`, keys `~p` and `~fp`, kept-list `pr: 1`, `ScannedRow.promo` and `word`); `moveMark` replaces `moveFoil`.
+- v1.113 (2026-12-25, H-1775, H-1759): no endpoint, document or rules change. Tags are read under every id of a printing (`tagTargets`, `tagIdsOn`, `SearchItem.tagTargets` instead of `tagTarget`, `excludingTags` takes `{ tags, collection, catalog }`, `ownedTargets` gives lists, `BulkDone.written`); `wishlistLeftSentence` moved to `shared/storage/wishlist-entries.ts` and replaces the trades' `wishlistSentence`.
+- v1.114 (2026-12-25, H-1892): new document `users/{uid}/profile/cards` with rules; `FriendView` gains optional `profileCards`; `deleteSocialData` deletes the document. New section "Displayed cards". Deploy order: the two functions first, then the rules (SYNC-192 (h)).
+- v1.115 (2026-12-25, H-1829): the guided New deck (`?step=`, `?editor=full`), the kept draft of a new deck in session storage, and the options the guide uses in Card details, the search bar and the Filters sheet. No change to stored or synced data.
+
+History: [[API Contracts changelog]]
+- v1.116 (2026-12-25, H-1104, H-1101): no endpoint, document or rules change. New section ""I own this deck" and Set checklist": `CollectionImport.commitOwnDeck`, `own-deck.ts`, the two dialogs, `app-card-count-tile`, `plus` on the count tag, and `checklistSet` in the stored view state. The Add menu has five pills, four without a camera.
+- v1.117 (2026-12-25, H-1853, H-1758, H-1768, H-1911, H-1915, H-1920): no endpoint, document or rules change. "Camera card scan" (SPEC-020 0.11.0): `Decision` kind `corrected` and `ScanLoopHost.corrected?`, `ScanDecider.lateRead(read, now, frameAt?)`, `SCAN_TUNING.nameLead` and `promoTick` (off), `showsPromo`, `LockEvidence.promo?`, and the filters' order in `JobPlanner.next`.
+- v1.118 (2026-12-25, H-1980): no endpoint, document or rules change. Release entries may have `features` (`ChangelogFeature`); the bullets of such an entry show as the last row, `OTHER_SMALL_THINGS`; the What's new dialog has `WHATS_NEW_LEAD` under its title. SPEC-012 0.4.0.
+- v1.119 (2026-12-25, H-1919, H-1914, H-1918): no endpoint, document or rules change. "Camera card scan" now follows SPEC-020 0.12.0 (was 0.11.0): `changedTiles(a, b, dx?, dy?, most?)`, `onlyShifted`, `SCAN_TUNING.shake`, `Lock.frameAt?`, `lateRead`'s `pic?`, and what `ScanDecider.picture` and `lateRead` no longer count.
+- v1.120 (2026-12-26, H-2071, H-2072, H-2100 to H-2104): no endpoint, document or rules change. `SerialQueue.together`, the `queue` argument of the stores' saves, and `Copies.writeWithCollection` as one job that checks first that nothing changed since the import was planned (`ChangedMeanwhileError`; SPEC-003 0.47, SPEC-015 0.16). `data/banlist.json` `2026-12-26.1`: Fight or Flight on the 2v2 list.
+- v1.121 (2026-12-26, H-2195, H-2196): no endpoint, document or rules change. Only the price in card details is a link to TCGplayer: `link` on `app-card-price`, `muted` on `app-price-chip`; `tabStop` and the `--price-chip-hit`, `-hover-bg`, `-active-bg` and `-trail-size` hooks are gone (SPEC-021 0.5.0, SPEC-007 0.64, SPEC-020 0.13.0). A bulk move can skip the copies in decks: `chooseDialog`, `ChoiceDialogData.other`, `spreadOutsideDecks` (SPEC-007 0.65, SPEC-015 0.18).

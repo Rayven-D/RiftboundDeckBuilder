@@ -53,6 +53,35 @@ describe('Sign-in UI (SPEC-010)', () => {
     expect(adapterLoads).toBe(0);
   });
 
+  it('SYNC-081 / H-2147 offline, a page whose code can\'t be loaded says "You\'re offline.", once per press; online, or for another error, nothing is said', async () => {
+    setup();
+    let error = new TypeError('Failed to fetch dynamically imported module: http://localhost/page.js');
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'late', loadComponent: () => Promise.reject(error) }]);
+    const fixture = TestBed.createComponent(AccountMenu);
+    await fixture.whenStable();
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue({} as never);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const press = () => router.navigateByUrl('/late').catch(() => undefined);
+    try {
+      await press();
+      expect(open.mock.calls).toEqual([["You're offline.", 'OK', noticeOptions('error')]]);
+      expect(router.url).toBe('/');
+      await press();
+      expect(open).toHaveBeenCalledTimes(2);
+      online.mockReturnValue(true);
+      await press();
+      online.mockReturnValue(false);
+      error = new TypeError('x is not a function');
+      await press();
+      expect(open).toHaveBeenCalledTimes(2);
+    } finally {
+      open.mockRestore();
+      online.mockRestore();
+      fixture.destroy();
+    }
+  });
+
   it('SYNC-002 a stored linked uid with sessionExpected false loads no Firebase at start-up', async () => {
     setup();
     const seeded: StoredSyncLog = { ...emptySyncLog(), uid: 'uA', sessionExpected: false, lastFullSyncAt: 1, cursors: { state: 1, decks: 1 } };
@@ -1026,6 +1055,18 @@ describe('AccountMenu identity line, deletion state and groups (SPEC-010 SYNC-00
     link.click();
     await vi.waitFor(() => expect(router.url).toBe('/privacy'));
     await vi.waitFor(() => expect(document.querySelector('.mat-mdc-menu-content')).toBeNull());
+  });
+
+  it('SYNC-150 / H-2159 the menu closes when another page opens, with the focus on the account button; a new address of the same page leaves it open', async () => {
+    await stubMenu({ deletion: null, online: true, email: 'rj@example.com' });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/?sort=name');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.url).toBe('/?sort=name');
+    expect(panel()).not.toBeNull();
+    await router.navigateByUrl('/privacy');
+    await vi.waitFor(() => expect(panel()).toBeNull());
+    expect(document.activeElement).toBe(document.querySelector('.account-trigger'));
   });
 
   it("SPEC-012 LOG-011 / AC 3 choosing What's new opens /changelog and closes the menu", async () => {

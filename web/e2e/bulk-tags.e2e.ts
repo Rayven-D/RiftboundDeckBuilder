@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredTags, Tag } from '../src/app/shared/storage/records';
-import { blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage } from './fixtures';
 
 const SHOTS = process.env['H1144_SHOTS'];
 
@@ -128,6 +128,7 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   // (j): no tile shows a tag.
   await expect(page.locator('app-collection-tile', { hasText: 'trade bait' })).toHaveCount(0);
 
+  await noticeSettled(page);
   await page.locator('mat-snack-bar-container', { hasText: 'trade bait' }).getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await storedTags(page)).tags.length).toBe(0);
   expect((await storedTags(page)).assignments).toEqual({});
@@ -140,6 +141,8 @@ test('COLL-027 AC 84, AC 87 (H-1144) 1440: Tags… in the bar, the dialog, Creat
   await expect(dialog.getByRole('radio', { name: 'Remove' })).toBeChecked();
   await page.keyboard.press('ArrowUp');
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeChecked();
+  // H-1750: the radio is checked before the Tag field is back (Remove has none); a Tab in between goes to Cancel.
+  await expect(combo).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(combo).toBeFocused();
   await page.keyboard.type('x');
@@ -192,11 +195,14 @@ test('COLL-027 AC 85, AC 86, AC 87 (H-1144) 1440: Remove lists in key order; the
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText(/\d+ cop(y|ies) of 1 card will no longer count in your decks\./);
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await pressPauseOver(page);
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
   await expect(dialog).toBeVisible();
   expect((await storedTags(page)).assignments[a]).not.toContain('t_sell00');
+  await pressPauseOver(page);
   await dialog.getByRole('button', { name: 'Add to 2 cards' }).click();
+  await pressPauseOver(page);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Add tag' }).click();
   await expect(page.locator('mat-snack-bar-container', { hasText: 'Tag “Sell” added to 1 card. 1 already has 20 tags.' })).toBeVisible();
   const stored = await storedTags(page);
@@ -221,7 +227,8 @@ test('COLL-027 AC 84 (H-1144) 390: Tags… is a 44 px icon button in the one row
   expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
   expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
   // One row: every bar button shares a vertical centre (±2 px), stays on screen, and no text label is cut.
-  const rows = await bar.getByRole('button').evaluateAll((bs) =>
+  // H-2182: Select all sits in the row above, beside the count.
+  const rows = await bar.locator('.selection-actions').getByRole('button').evaluateAll((bs) =>
     bs.map((b) => {
       const r = b.getBoundingClientRect();
       return { mid: r.top + r.height / 2, right: r.right, cut: !b.classList.contains('bar-icon') && b.scrollWidth > b.clientWidth + 1 ? b.textContent?.trim() : false };
@@ -240,6 +247,7 @@ test('COLL-027 AC 84 (H-1144) 390: Tags… is a 44 px icon button in the one row
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'Add' })).toBeFocused();
   await dialog.getByRole('combobox', { name: 'Tag' }).fill('trade bait');
+  await pressPauseOver(page); // the option may lie where Tags… was pressed; fill() sends no key press
   await dialog.getByRole('option', { name: 'Create “trade bait”' }).click();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   // A bottom sheet: full width, flush with the bottom of the viewport.

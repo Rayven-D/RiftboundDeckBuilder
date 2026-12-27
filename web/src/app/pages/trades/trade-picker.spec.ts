@@ -6,6 +6,7 @@
  * SGP, Lightning Rush Fury spell OGN.
  */
 import { clearOverlay, openTrade, overlay, root, settle, tradeCatalog, txt, type TradeTest } from './testing/trade-harness';
+import { emptyFilters } from '../../shared/search/card-search';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
 
 const columns = (t: TradeTest) => Array.from(root(t.h).querySelectorAll<HTMLElement>('.column'));
@@ -144,6 +145,23 @@ describe('SPEC-019 the trade pickers as the SPEC-014 search (H-864)', () => {
     (Array.from(picker().querySelectorAll<HTMLElement>('app-empty-state button')).find((b) => txt(b) === 'Clear search') as HTMLElement).click();
     await settle(t.h);
     expect(resultNames()).toEqual(['Lightning Rush', 'Storm Caller']);
+    await close(t);
+  });
+
+  it('SEARCH-052 (a), SEARCH-068 (e) / H-2152: Clear all under "No cards match these filters." puts the focus in the search box; the text stays', async () => {
+    const t = await openTrade('/friends/trades/new?with=uB', { catalog: tradeCatalog() });
+    await openPicker(t, 0);
+    const bar = searchBarIn(picker());
+    bar.filters.set({ ...emptyFilters(), cat: ['spell'] });
+    bar.text.set('zzzz');
+    await settle(t.h);
+    const clear = picker().querySelector<HTMLButtonElement>('app-empty-state .clear-all')!;
+    clear.focus();
+    pressNoMatch(picker(), 'Clear all');
+    await settle(t.h);
+    expect(bar.filters()).toEqual(emptyFilters());
+    expect(document.activeElement).toBe(picker().querySelector('input[type="search"]'));
+    expect(bar.text()).toBe('zzzz');
     await close(t);
   });
 

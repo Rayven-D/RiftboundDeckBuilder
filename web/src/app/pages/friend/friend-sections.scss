@@ -1,5 +1,6 @@
-// SPEC-018 friend sections (H-860; Brief H-830 §5.2 to §5.5): the read-only Collection, Decks, deck and Wishlist.
-// Grids follow the owner's pages (collection-page.scss, decks-page.scss, wishlist-page.scss); nothing is dimmed.
+// SPEC-018 friend sections (H-860; Brief H-830 §5.2 to §5.5): the read-only Collection, Decks and Wishlist.
+// Grids follow the owner's pages (collection-page.scss, decks-page.scss); a friend's Wishlist takes the grid and the
+// side panel of wishlist-page.scss itself (friend-wishlist.ts). Nothing is dimmed.
 
 :host {
   display: block;
@@ -38,42 +39,70 @@
   min-width: 0;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+// ---- FRND-058 (b) (H-1880): your own pages' search bar. The line above it tells when it is stuck under the header.
+.sentinel {
+  height: 1px;
 }
 
-.search,
-.place-select {
-  display: flex;
-  flex: 1 1 14rem;
+// As collection-page.scss: beside the rail the bar's edge lines up with the grid's column.
+.layout--rail app-card-search {
+  margin-inline-start: calc(-1 * var(--space-5));
+}
 
-  input,
-  select {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font: inherit;
+// ---- FRND-058 (c): the place switcher of your own Collection (COLL-121, collection-page.scss).
+.place-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: -0.015em;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-raised);
   }
+}
+
+.place-switcher-icon {
+  flex: none;
+  font-size: 20px;
+}
+
+.place-switcher-chevron {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-1));
+  font-size: 20px;
+  color: var(--color-text-muted);
+}
+
+.place-switcher-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.1;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .place-heading {
   margin: 0;
   font-size: var(--font-size-lg);
-}
-
-.count-line {
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
 }
 
 .grid {
@@ -88,57 +117,13 @@
   }
 }
 
-.deck-grid,
-.card-grid,
-.wish-grid {
+.deck-grid {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.deck-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
   gap: var(--space-4);
-}
-
-.card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-4);
-
-  @media (max-width: 40rem) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-}
-
-// FRND-071 (a): a friend's deck card tile is one button that opens the read-only card details.
-.card-press {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 4px;
-  }
-}
-
-.wish-grid {
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-5) var(--space-4);
-
-  @media (max-width: 40rem) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-3);
-  }
 }
 
 .wish-cell {
@@ -153,6 +138,8 @@
   display: inline-flex;
   align-self: flex-start;
   align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: var(--space-1);
   padding: 1px var(--space-2) 1px var(--space-1);
   border: 1px solid var(--color-accent);
@@ -166,10 +153,12 @@
   }
 }
 
+// Beside the side panel a tile is about 112 px wide (brief H-1883 §5): narrow side padding, so icon and label fit.
 .trade {
   justify-content: center;
   width: 100%;
   min-height: 40px;
+  padding-inline: var(--space-2);
   box-sizing: border-box;
 
   app-icon {
@@ -185,77 +174,4 @@
 .all-locked {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-}
-
-// ---- a friend's deck (brief §5.4)
-.deck-head {
-  margin: var(--space-2) 0 var(--space-5);
-}
-
-.deck-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.deck-name {
-  margin: 0;
-  font-size: var(--font-size-h2, 1.5rem);
-  overflow-wrap: anywhere;
-}
-
-.more {
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-
-.menu-icon {
-  margin-inline-end: var(--space-2);
-  font-size: 20px;
-}
-
-.menu-note {
-  margin-inline-start: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.deck-meta,
-.deck-copies,
-.hidden-cards {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.deck-copies {
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.hidden-cards app-icon {
-  font-size: 14px;
-}
-
-.zone {
-  margin-bottom: var(--space-6);
-}
-
-.zone-heading {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-lg);
-}
-
-.zone-count {
-  margin-inline-start: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }

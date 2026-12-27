@@ -13,7 +13,10 @@ import {
   type Firestore,
   type Transaction,
 } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { printingIds, type PrintingIds } from '../../shared/printing-ids';
+import { STAND_IN_DOC_PATH } from '../../shared/stand-ins';
 import {
   allowedReceive,
   checkLineRules,
@@ -51,6 +54,8 @@ import {
 } from '../../shared/trade-plan';
 import { REGION } from './config';
 import { fail, requireAuth, type ErrorCode } from './guards';
+import { bundledSnapshot } from './price-sync';
+import { readStandInList } from './stand-ins';
 import { readTradeUser, toMs, userRefs, type ReadUser } from './trade-data';
 
 /** TRADE-066: an `HttpsError` with the TRADE-150 code and `details`; the message is the reason (no display text). */
@@ -96,11 +101,14 @@ function sidesArg(data: unknown): { sending: TradeLine[]; receiving: TradeLine[]
   return s;
 }
 
-/** TRADE-060 (8): both friendship edges exist. */
-async function checkFriends(tx: Transaction, db: Firestore, a: string, b: string): Promise<DocumentSnapshot[]> {
-  const edges = await tx.getAll(edgeRef(db, a, b), edgeRef(db, b, a));
-  if (!edges.every((e) => e.exists)) refuseTrade('NOT_FRIENDS');
-  return edges;
+/**
+ * TRADE-060 (8): both friendship edges and the friend's account document exist (a deleted account's edges go a moment
+ * after its document, SYNC-173). Returns the friend's account document.
+ */
+async function checkFriends(tx: Transaction, db: Firestore, me: string, friend: string): Promise<DocumentSnapshot> {
+  const docs = await tx.getAll(edgeRef(db, me, friend), edgeRef(db, friend, me), db.collection('users').doc(friend));
+  if (!docs.every((d) => d.exists)) refuseTrade('NOT_FRIENDS');
+  return docs[2];
 }
 
 /** TRADE-060 (9): the line rules and limits (TRADE-034, TRADE-053, TRADE-140). */
@@ -176,10 +184,9 @@ export async function propose(uid: string, data: unknown): Promise<TradeResult> 
       return refuseTrade('BAD_LINE');
     }
     if (friend === uid) refuseTrade('SELF_TRADE');
-    await checkFriends(tx, db, uid, friend);
+    const friendAccount = await checkFriends(tx, db, uid, friend);
     checkLines(sides.sending, sides.receiving, sides.emptySide);
     await checkOpenLimits(tx, db, uid, friend);
-    const friendAccount = await tx.get(db.collection('users').doc(friend));
     const me = await readTradeUser(tx, db, uid);
     const them = await readTradeUser(tx, db, friend, true);
     checkReady(me, them);
@@ -344,6 +351,30 @@ function writeUser(tx: Transaction, db: Firestore, uid: string, w: UserWrites, s
   }
 }
 
+/**
+ * TRADE-094 (H-1770, H-1851): which ids are one printing, from the bundled card snapshot and the stand-in list. Read only
+ * when someone receives a card on their wishlist, outside the transaction (public card data, written once a day). Null
+ * when it can't be read or used: each stored id then stands for itself, and the trade goes through.
+ */
+async function idsForArrivals(db: Firestore, trade: TradeDoc<Timestamp>, users: Record<string, ReadUser['data']>): Promise<PrintingIds | null> {
+  const needed = Object.entries(users).some(([uid, u]) => {
+    const received = new Set((uid === trade.proposer ? trade.receiving : trade.sending).map((l) => l.cardKey));
+    return Object.values(u.wishlist ?? {}).some((e) => 'cardKey' in e && received.has(e.cardKey));
+  });
+  if (!needed) return null;
+  try {
+    const snap = await db.doc(STAND_IN_DOC_PATH).get();
+    if (!snap.exists) return null;
+    const list = readStandInList(snap.data());
+    if ('unusable' in list) throw new Error(list.unusable);
+    const refs = bundledSnapshot();
+    return printingIds(refs.printings, refs.sets.map((x) => x.code), { ...list, enabled: snap.get('enabled') === true });
+  } catch (e) {
+    logger.warn('acceptTrade: stand-in list not used', { reason: (e as Error)?.message ?? String(e) });
+    return null;
+  }
+}
+
 /** TRADE-063 / TRADE-090…099. */
 export async function accept(uid: string, data: unknown, clock: () => number = Date.now): Promise<AcceptTradeResult> {
   const db = getFirestore();
@@ -363,14 +394,17 @@ export async function accept(uid: string, data: unknown, clock: () => number = D
     await checkFriends(tx, db, uid, proposer);
     const me = await readTradeUser(tx, db, uid);
     const them = await readTradeUser(tx, db, proposer);
+    const users = { [uid]: me.data, [proposer]: them.data };
+    const ids = await idsForArrivals(db, trade, users);
     const now = clock();
     const plan = planTradeAccept({
       proposer,
       awaiting: uid,
       sending: trade.sending,
       receiving: trade.receiving,
-      users: { [uid]: me.data, [proposer]: them.data },
+      users,
       now,
+      printingIds: ids,
     });
     if (!plan.ok) {
       // TRADE-099: nothing is written; the trade stays pending at the same revision.

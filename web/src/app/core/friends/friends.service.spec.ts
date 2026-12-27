@@ -95,6 +95,53 @@ describe('FriendsService (SPEC-018, H-832)', () => {
     expect(remote.friendLists.length).toBe(0);
   });
 
+  it('FRND-015 / FRND-021 (a) (H-1882) empty answers from the cache are ignored: nothing counts as loaded; rows from the cache show and count on the badge', async () => {
+    const { service, badge } = setup();
+    service.watchList();
+    TestBed.tick();
+    await settle();
+    remote.emitIncoming([], false);
+    remote.emitOutgoing([], false);
+    remote.emitFriends([], false);
+    expect([service.requestsLoaded(), service.listLoaded(), service.listAnswered()]).toEqual([false, false, false]);
+    remote.emitIncoming([{ uid: 'uB', name: 'Zoë', createdAt: 1 }], false);
+    remote.emitFriends([{ uid: 'uC', username: 'Kai' }], false);
+    expect(badge.count()).toBe(1);
+    expect(service.friends().map((f) => f.username)).toEqual(['Kai']);
+    expect([service.listLoaded(), service.listAnswered()]).toEqual([true, false]);
+    remote.emitFriends([]);
+    expect([service.friends().length, service.listAnswered()]).toEqual([0, true]);
+  });
+
+  it('FRND-021 (d) / FRND-074 (c) (H-1882) Try again starts new listeners once, keeps the rows and the failure until the server answers', async () => {
+    const { service } = setup();
+    service.watchList();
+    TestBed.tick();
+    await settle();
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([{ uid: 'uC', username: 'Kai' }], false);
+    remote.friendLists[0].error();
+    expect(service.loadFailed()).toBe(true);
+    const old = remote.friendLists[0];
+    service.retry();
+    TestBed.tick();
+    await settle();
+    expect(remote.friendLists).toHaveLength(1);
+    expect(remote.friendLists[0]).not.toBe(old);
+    expect(service.loadFailed()).toBe(true);
+    expect(service.friends()).toHaveLength(1);
+    const running = remote.friendLists[0];
+    service.retry(); // a second press while it runs does nothing
+    TestBed.tick();
+    await settle();
+    expect(remote.friendLists[0]).toBe(running);
+    remote.emitIncoming([]);
+    remote.emitOutgoing([]);
+    remote.emitFriends([{ uid: 'uC', username: 'Kai' }]);
+    expect(service.loadFailed()).toBe(false);
+  });
+
   it('FRND-010 / FRND-012 send shows "Request sent to {name}." or the crossed-request notice', async () => {
     const { service } = setup();
     remote.reply = () => ({ ok: true, name: 'Zoë' });

@@ -5,7 +5,7 @@
  * flush under the head, so no band of scrolling cards shows between them. At 1440 the Wishlist dialog is unchanged.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice } from './fixtures';
 
 const SHOTS = process.env['H1002_SHOTS'];
 
@@ -26,12 +26,6 @@ async function gap(page: Page, host: string): Promise<Gap> {
   });
 }
 
-async function dismissNotice(page: Page): Promise<void> {
-  // Firebase is blocked, so the "Couldn't sync." notice can cover the sheet head; it is not what this test measures.
-  const ok = page.getByRole('button', { name: 'OK', exact: true });
-  if (await ok.isVisible().catch(() => false)) await ok.click();
-}
-
 async function scrollBody(page: Page, host: string): Promise<void> {
   await page.locator(`${host} .sheet-body`).evaluate((b) => b.scrollTo(0, 600));
   await page.waitForTimeout(300);
@@ -45,7 +39,7 @@ async function openWishlistAdd(page: Page, width: number): Promise<void> {
   await page.getByRole('button', { name: 'Add cards' }).first().click();
   await expect(page.getByRole('dialog', { name: 'Add cards' }).locator('li.result').nth(1)).toBeVisible();
   await page.waitForTimeout(800); // the sheet slides in
-  await dismissNotice(page);
+  await dismissNotice(page); // the "Couldn't sync." notice can cover the sheet head
 }
 
 test('H-1002 phone 390: Wishlist Add cards header-to-search gap equals the deck editor sheet, at rest and scrolled (bar flush under the head)', async ({

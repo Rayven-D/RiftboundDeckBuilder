@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { blockFirebase, seedStorage, type Seed } from './fixtures';
-import { installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
+import { holdExtraCopy, installFakeCamera, installHeldReader, showCard, type FakeCard } from './fake-camera';
 import { buildRealSeed } from './real-cards';
 
 const A: FakeCard = { code: 'OGN • 247/298', name: ['Daughter of the Void'] };
@@ -47,6 +47,7 @@ async function openCollection(page: Page, cache?: { hoursOld: number; enabled: b
   await blockFirebase(page.context());
   await installHeldReader(page, { hold: 'none', confidence: 90 });
   await installFakeCamera(page, { fixed: true });
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await seedStorage(page, seed);
@@ -165,7 +166,10 @@ const settle = (page: Page, how: 'end' | 'fail') =>
 const closeScan = async (page: Page) => {
   await page.keyboard.press('Escape');
   const ask = page.getByRole('alertdialog');
-  if (await ask.isVisible({ timeout: 1000 }).catch(() => false)) await ask.getByRole('button', { name: 'Discard' }).click(); // a non-empty list asks first (SCAN-062)
+  // A non-empty list asks first (SCAN-062). H-1690: `isVisible` does not wait (its timeout is ignored), so a question that
+  // opened a moment later was missed; wait for one of the two outcomes.
+  await expect.poll(async () => (await ask.count()) > 0 || (await page.locator('app-scan-screen').count()) === 0).toBe(true);
+  if (await ask.count()) await ask.getByRole('button', { name: 'Discard' }).click();
   await expect(page.locator('app-scan-screen')).toHaveCount(0);
 };
 const screen = (page: Page) => page.locator('app-scan-screen');
@@ -189,7 +193,7 @@ test('SCAN-108 (g) / PRICE-112 / SPEC-020 AC 141 (a), SPEC-021 AC 35 (390): a 30
   expect(await reads(page)).toBe(1);
   await settle(page, 'end');
   await showCard(page, A);
-  await expect(page.locator('app-scan-screen .strip app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+  await expect(page.locator('app-scan-screen .strip app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/, { timeout: 30_000 });
   expect(await reads(page)).toBe(1);
 });
 
@@ -223,13 +227,13 @@ test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (b), (f) (390): no cached docum
   await expect.poll(() => list(page), { timeout: 30_000 }).toEqual(['OGN-247/298 x1']);
   await expect(strip(page).locator('.chip--skeleton')).toHaveCount(1);
   await expect(row(page, 'OGN-247/298').locator('.chip--skeleton')).toBeVisible();
-  await expect(screen(page).locator('app-card-price a')).toHaveCount(0);
+  await expect(screen(page).locator('app-card-price .chip:not(.chip--skeleton)')).toHaveCount(0);
   await expect(attribution(page)).toBeHidden();
   const before = [await height(page, '.row'), await height(page, '.strip'), await height(page, '.slot')];
   expect(before[0]).toBeCloseTo(64, 0);
   await settle(page, 'end');
-  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$5\.57/);
-  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(strip(page).locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/);
   await expect(attribution(page)).toContainText('Prices from TCGplayer, updated Dec 14, 2026');
   await expect(attribution(page)).toContainText('This product uses TCGplayer data but is not endorsed or certified by TCGplayer.');
   expect(await attribution(page).evaluate((e) => e.previousElementSibling?.className === 'rows' && e.nextElementSibling === null)).toBe(true);
@@ -251,13 +255,13 @@ test('SCAN-108 (h) / PRICE-101 / SPEC-020 AC 141 (c), (f) (390): a 30 h old docu
   const before = await at();
   expect(before[2]).toBeCloseTo(64, 0);
   await settle(page, 'end');
-  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$5\.57/);
-  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(strip(page).locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/);
   await expect(attribution(page)).toContainText('Prices from TCGplayer, updated');
   await page.waitForTimeout(400);
   expect(await at()).toEqual(before);
   await toggle(page);
-  await expect(strip(page).locator('app-card-price a')).toBeVisible();
+  await expect(strip(page).locator('app-card-price .chip:not(.chip--skeleton)')).toBeVisible();
   expect(await reads(page)).toBe(1);
 });
 
@@ -282,11 +286,12 @@ test('SCAN-108 (g), (h) / PRICE-101 / SPEC-020 AC 141 (d), (f), SPEC-021 AC 35 (
   expect(await reads(page)).toBe(1);
   await noPrices(page);
   await closeScan(page);
+  await showCard(page, null); // else the first card may be added again just as the second one is laid, and its name check reads the second (H-1618)
   await openScan(page, false);
   expect(await reads(page)).toBe(2);
   await settle(page, 'end');
   await showCard(page, B);
-  await expect(strip(page).locator('app-card-price a')).toHaveText(/\$0\.12/, { timeout: 30_000 });
+  await expect(strip(page).locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$0\.12/, { timeout: 30_000 });
 });
 
 test('SCAN-108 (g) / SPEC-020 AC 141 (d) (390): with prices shown, the page hidden and shown makes no read and the chips stay', async ({ page }) => {
@@ -295,9 +300,9 @@ test('SCAN-108 (g) / SPEC-020 AC 141 (d) (390): with prices shown, the page hidd
   await openScan(page, true);
   await settle(page, 'end');
   await showCard(page, A);
-  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+  await expect(row(page, 'OGN-247/298').locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/, { timeout: 30_000 });
   await hideAndShow(page);
-  await expect(row(page, 'OGN-247/298').locator('app-card-price a')).toHaveText(/\$5\.57/);
+  await expect(row(page, 'OGN-247/298').locator('app-card-price .chip:not(.chip--skeleton)')).toHaveText(/\$5\.57/);
   await expect(attribution(page)).toContainText('Prices from TCGplayer, updated');
   expect(await reads(page)).toBe(1);
 });

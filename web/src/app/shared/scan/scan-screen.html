@@ -65,23 +65,33 @@
           class="round pause"
           [class.on]="scanPaused()"
           [attr.aria-label]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [attr.aria-describedby]="readyTip() ? 'scan-pause-tip' : null"
           [matTooltip]="scanPaused() ? words.resumeScanning : words.pauseScanning"
+          [matTooltipDisabled]="readyTip()"
           [matTooltipShowDelay]="300"
           (click)="togglePause()"
         >
           <app-icon [name]="scanPaused() ? 'play_arrow' : 'pause'" />
         </button>
+        @if (readyTip()) {
+          <!-- SCAN-169 (b), (c) (H-1780, RJ Q68): in the status row, its arrow on the button; it takes no focus and no presses. -->
+          <span class="pause-tip" id="scan-pause-tip" role="tooltip">{{ words.whenReady }}</span>
+        }
       }
     </header>
 
     <!-- The visible status is not live (it ticks every 0.1 s); the hidden region below carries SCAN-091's messages. -->
     <div class="pill-row">
       @if (ready()) {
-        <div class="pill-box" [class.pill-box--anyway]="anyway()">
+        <div class="pill-box" [class.pill-box--anyway]="anyway()" [class.pill-box--extra]="extra()">
           <p class="pill" [class.note]="!!note()" aria-hidden="true">{{ pillText() }}</p>
           @if (anyway()) {
             <!-- SCAN-132: a press never moves focus here (mousedown). -->
             <button matButton="outlined" type="button" class="anyway" (mousedown)="$event.preventDefault()" (click)="scanAnyway()">{{ words.scanAnyway }}</button>
+          }
+          @if (extra()) {
+            <!-- SCAN-167 (H-1780, RJ Q68): the 2 s of an extra copy run while this shows. -->
+            <button matButton="outlined" type="button" class="extra-pause" [attr.aria-label]="words.pauseScanning" (mousedown)="$event.preventDefault()" (click)="pauseExtra()">{{ words.extraPause }}</button>
           }
         </div>
       }
@@ -96,27 +106,60 @@
     <div class="slot">
       @if (ready()) {
         @if (strip(); as s) {
+          <!-- SPEC-020 0.7.0 SCAN-160 (H-1641, brief H-1640 §1): the strip and its tab are one shape; the tab is out of
+               flow (the strip, the slot and the guide never move) and before the strip in the DOM (Tab order). -->
+          <div class="strip-wrap">
+          @if (tab(); as t) {
+            <!-- RJ Q65: the strip's fill, the shimmer on the outside edges only, "Foil" plain white; RJ Q66: no timer.
+                 SCAN-174 (H-1765; RJ: "add a promo control beside the foil one"): one tab, Foil left, Promo right. -->
+            <div
+              class="foil-tab"
+              [class.foil-tab--pair]="t.foil && t.promo"
+              [class.foil-tab--promo]="!t.foil"
+              [class.strip--in]="entrance() === 1"
+              [class.strip--in-again]="entrance() === 2"
+              animate.leave="foil-tab--out"
+            >
+              @if (t.foil) {
+                <mat-checkbox class="foil-check" [checked]="s.foil" aria-describedby="scan-foil-desc" (change)="toggleMark('foil', $event)">{{ words.foilTab }}</mat-checkbox>
+                <span class="visually-hidden" id="scan-foil-desc">{{ words.foilDescribe(s.p.name, s.label) }}</span>
+              }
+              @if (t.promo) {
+                <mat-checkbox class="foil-check promo-check" [checked]="s.promo" aria-describedby="scan-promo-desc" (change)="toggleMark('promo', $event)">{{ words.promoTab }}</mat-checkbox>
+                <span class="visually-hidden" id="scan-promo-desc">{{ words.promoDescribe(s.p.name, s.label) }}</span>
+              }
+            </div>
+          }
           <!-- SCAN-116: one element for every card, so focus on "Not right?" stays; only the art is made anew (no old picture). -->
-          <div class="strip" [class.strip--in]="entrance() === 1" [class.strip--in-again]="entrance() === 2">
-            @for (a of [s]; track a.p.printingId) {
-              <span class="strip-art" [class.strip-art--wide]="s.p.landscape">
-                <app-card-art [name]="s.p.name" state="full" [fill]="1" [imageUrl]="s.p.imageUrl" [landscape]="s.p.landscape" [variant]="s.p.variant" [recordTypes]="s.p.recordTypes" decorative eager />
-              </span>
-            }
-            <!-- SCAN-130: room for one more line under the code. -->
-            <span class="strip-text">
-              <span class="strip-name">{{ s.p.name }}</span>
-              <span class="strip-code">{{ s.p.code }}@if (s.p.variantLabel) { {{ s.p.variantLabel }}}</span>
-              <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's link chip on its own line. -->
-              <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.p.code + (s.p.variantLabel ? ' ' + s.p.variantLabel : '')" [printingId]="s.p.printingId" />
+          <div
+            app-scan-strip-card
+            class="strip"
+            [class.strip--in]="entrance() === 1"
+            [class.strip--in-again]="entrance() === 2"
+            [card]="s.p"
+            [count]="s.count"
+            [mark]="s.mark"
+            [bump]="bump()"
+            (bumped)="bump.set(false)"
+            (animationend)="onStripAnimationEnd($event)"
+          >
+            <!-- SCAN-108 (a), (f), (h) (H-1513, H-1588): the shown printing's price on its own line, plain text (H-2195). -->
+            <!-- SCAN-164 / PRICE-061 (H-1641): a foil row's chip is the Foil price; promo changes no price
+                 (SCAN-176 (c)). -->
+            <app-card-price class="strip-price" [cardName]="s.p.name" [printingLabel]="s.label + words.markSuffix(s.mark)" [printingId]="s.p.printingId" [mark]="s.mark" [link]="false" />
+            <span class="not-right-box">
+              <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
+              <!-- SCAN-181 (a) (H-1777; RJ: "Yes show label"): the button's name says it too. -->
+              @if (s.p.standIn) {
+                <span class="strip-stand-in" aria-hidden="true">{{ standInText }}</span>
+              }
             </span>
-            <app-count-badge [count]="s.count" [from]="1" [topLeft]="true" [announce]="true" [bump]="bump()" (animationend)="bump.set(false)" />
-            <button matButton type="button" class="not-right" [attr.aria-label]="s.notRightName" (click)="notRight()">{{ words.notRight }}</button>
             @if (bar(); as k) {
               @for (b of [k]; track b.key) {
                 <span class="drain" aria-hidden="true"></span>
               }
             }
+          </div>
           </div>
         } @else {
           <p class="hint">{{ sideways() ? words.hintSideways : focusCap() ? words.hint : words.hintNoFocus }}</p>
@@ -196,23 +239,30 @@
     <div class="rows-wrap" id="scan-rows">
       @if (rows().length) {
         <ul class="rows" [attr.aria-label]="words.yourList">
-          @for (row of rows(); track row.printingId; let i = $index) {
-            <li class="row" [class.row--fresh]="freshRow() === row.printingId">
-              <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.name)" (click)="change(row)">
+          <!-- SCAN-161 (a) (H-1641, RJ Q64), SCAN-175 (c) (H-1765): one row per printing and kind; a marked row has one chip on
+               its art (its printing's own, else PROMO, else FOIL), and a mark the chip doesn't say follows its code. -->
+          @for (row of rows(); track row.key; let i = $index) {
+            <li class="row" [class.row--fresh]="freshRow() === row.key" [class.row--foil]="row.foil">
+              <button type="button" class="row-change" [attr.aria-label]="words.changeOf(row.changeName)" (click)="change(row)">
                 <span class="row-art" [class.row-art--wide]="row.p?.landscape">
-                  <app-card-art [name]="row.name" state="full" [fill]="1" [imageUrl]="row.p?.imageUrl ?? null" [landscape]="row.p?.landscape ?? null" decorative />
+                  <app-card-art [name]="row.name" state="full" [fill]="1" [imageUrl]="row.p?.imageUrl ?? null" [landscape]="row.p?.landscape ?? null" [variant]="row.mark && row.p?.variant" [recordTypes]="row.mark && row.p?.recordTypes" [mark]="row.mark" compact decorative />
                 </span>
                 <span class="row-text">
                   <span class="row-name">{{ row.name }}</span>
-                  <span class="row-code">{{ row.label }}</span>
+                  <span class="row-code">{{ row.label }}@if (row.word) { {{ row.word }}}</span>
+                  <!-- SCAN-181 (b) (H-1777). -->
+                  @if (row.p?.standIn) {
+                    <span class="row-stand-in">{{ standInText }}</span>
+                  }
                 </span>
               </button>
-              <!-- SCAN-108 (b), (f) (H-1610): the row's printing's link chip, drawn as the third line of its text; next in the Tab order. -->
-              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label" [printingId]="row.printingId" />
+              <!-- SCAN-108 (b), (f) (H-1610): the row's printing's price, plain text (H-2195), drawn as the third line of its
+                   text; a press on it presses Change printing, which lies under it. -->
+              <app-card-price class="row-price" [cardName]="row.name" [printingLabel]="row.label + words.markSuffix(row.mark)" [printingId]="row.printingId" [mark]="row.mark" [link]="false" />
               <button
                 type="button"
                 class="step fewer"
-                [attr.aria-label]="words.oneFewer(row.name)"
+                [attr.aria-label]="words.oneFewer(row.controlName)"
                 [attr.aria-disabled]="row.count <= 1 ? 'true' : null"
                 (click)="fewer(row)"
               >
@@ -222,7 +272,7 @@
               <button
                 type="button"
                 class="step more"
-                [attr.aria-label]="words.oneMore(row.name)"
+                [attr.aria-label]="words.oneMore(row.controlName)"
                 [attr.aria-disabled]="row.atMax ? 'true' : null"
                 [attr.title]="row.atMax ? listWords.atMax : null"
                 [attr.aria-describedby]="row.atMax ? 'scan-at-max' : null"
@@ -230,7 +280,7 @@
               >
                 <app-icon name="add" />
               </button>
-              <button type="button" class="step remove" [attr.aria-label]="words.remove(row.name)" (click)="remove(row, i)">
+              <button type="button" class="step remove" [attr.aria-label]="words.remove(row.controlName)" (click)="remove(row, i)">
                 <app-icon name="delete" />
               </button>
             </li>

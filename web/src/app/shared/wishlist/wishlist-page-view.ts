@@ -3,8 +3,10 @@
  * no clock. The engine (entries, Add missing, arrivals, merge) is `core/wishlist`; this file only turns its
  * `WishlistView` into what the screen shows (Brief H-708 §3, §4, §7).
  */
+import { catalogId, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView, Printing } from '../../core/decks/types';
 import type { CardPlaces, PlaceRef } from '../../core/copies/types';
+import { standInNameSuffix } from '../cards/stand-in-text';
 import { variantChipKey } from '../deck/variant-chip';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import type { Folder, UserDeck } from '../storage/records';
@@ -57,21 +59,20 @@ export function tilePrintingText(v: WishlistEntryView): string {
   return variantChipKey(v.variantRecordTypes, v.variantKind) ? v.printingLabel.split(' ')[0] : v.printingLabel;
 }
 
-/** WISH-005 v0.2.15 (H-1212, B5): "Want 2", and for a specific entry the printing "OGN-012a Showcase" on a muted
- *  second line (`printing`, null for any printing). */
-export function wantLine(v: WishlistEntryView): { want: string; printing: string | null } {
-  return { want: `Want ${n(v.entry.want)}`, printing: v.entry.anyPrinting ? null : tilePrintingText(v) };
+/** WISH-005: a specific entry's printing on the tile's muted line, "OGN-012a Showcase"; null for any printing. */
+export function tilePrintingLine(v: WishlistEntryView): string | null {
+  return v.entry.anyPrinting ? null : tilePrintingText(v);
 }
 
 /** The shown name: the card name, or the WISH-082 (b) placeholder. */
 export const entryName = (v: WishlistEntryView): string => v.cardName ?? WISH_PAGE_TEXT.gone;
 
 /**
- * WISH-005: "<card name>, <printing label> or 'any printing', want <n>" + ", needed for <deck>" / ", needed for <m>
+ * WISH-005: "<card name>, <printing label> or 'any printing', want <n>" (WISH-086: ", stand-in picture" after the label) + ", needed for <deck>" / ", needed for <m>
  * decks" + ", banned" (Standard `banned` only; ban data unknown adds nothing, WISH-084).
  */
 export function tileAccessibleName(v: WishlistEntryView): string {
-  const parts = [entryName(v), v.entry.anyPrinting ? 'any printing' : v.printingLabel, `want ${n(v.entry.want)}`];
+  const parts = [entryName(v), v.entry.anyPrinting ? 'any printing' : v.printingLabel + standInNameSuffix(v.standInPicture), `want ${n(v.entry.want)}`];
   if (v.neededFor.length === 1) parts.push(`needed for ${v.neededFor[0].deckName}`);
   else if (v.neededFor.length > 1) parts.push(`needed for ${v.neededFor.length} decks`);
   if (v.ban !== 'unknown' && v.ban.status === 'banned') parts.push('banned');
@@ -105,7 +106,7 @@ export function sortWishlist(
   catalog: CollectionCatalogView,
 ): WishlistEntryView[] {
   const cmpPrinting = makePrintingComparator(catalog.sets);
-  const printing = (v: WishlistEntryView): Printing | undefined => catalog.printings[v.entry.printingId];
+  const printing = (v: WishlistEntryView): Printing | undefined => printingOf(catalog, v.entry.cardKey, v.entry.printingId);
   const byPrinting = (a: WishlistEntryView, b: WishlistEntryView) => {
     const pa = printing(a);
     const pb = printing(b);
@@ -142,7 +143,7 @@ export function wishlistSearchItems(views: readonly WishlistEntryView[], catalog
   for (const v of views) {
     const card = catalog.cards[v.entry.cardKey];
     if (!card) continue;
-    const p = catalog.printings[v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId];
+    const p = printingOf(catalog, card.cardKey, v.entry.anyPrinting ? card.defaultPrintingId : v.entry.printingId);
     // SEARCH-015 (f): an Any entry is the card, so a number query checks every printing of it.
     const all = v.entry.anyPrinting ? card.printingIds.map((id) => catalog.printings[id]).filter((x): x is Printing => !!x) : undefined;
     out.push({ id: v.entry.id, card, printings: p ? [p] : [], ...(all && { numberPrintings: all }) });
@@ -205,7 +206,23 @@ export function ownRows(places: CardPlaces | null, folders: readonly Folder[], d
   return [...rows.values()];
 }
 
-/** WISH-012: the Printing select's options: Any printing first, then every printing in `printingSortKey` order. */
+/**
+ * WISH-012 (H-1774): the Printing select's value for this entry. A stored id Riot replaced, or a stand-in while the list
+ * is off, reads as the Riot printing it shows as (CARD-088, CARD-091).
+ */
+export function printingChoice(v: WishlistEntryView, catalog: CollectionCatalogView): string {
+  const { cardKey, printingId, anyPrinting } = v.entry;
+  if (anyPrinting) return 'any';
+  const offered = catalog.cards[cardKey]?.printingIds ?? [];
+  const shownAs = printingOf(catalog, cardKey, printingId)?.aliasOf;
+  return [shownAs, catalogId(catalog, cardKey, printingId)].find((id) => id !== undefined && offered.includes(id)) ?? printingId;
+}
+
+/**
+ * WISH-012: the Printing select's options: Any printing first, then every printing in `printingSortKey` order. An entry's
+ * own printing that is no longer offered (a stand-in that is gone, CARD-090) comes last, so the select never reads "Any
+ * printing" for it (H-1774).
+ */
 export function printingOptions(
   v: WishlistEntryView,
   catalog: CollectionCatalogView,
@@ -213,7 +230,11 @@ export function printingOptions(
 ): { value: string; label: string }[] {
   const card = catalog.cards[v.entry.cardKey];
   if (!card) return [];
-  return [{ value: 'any', label: 'Any printing' }, ...card.printingIds.map((id) => ({ value: id, label: label(id) }))];
+  const options = [{ value: 'any', label: 'Any printing' }, ...card.printingIds.map((id) => ({ value: id, label: label(id) }))];
+  const own = printingChoice(v, catalog);
+  if (options.some((o) => o.value === own)) return options;
+  const found = printingOf(catalog, v.entry.cardKey, own);
+  return [...options, { value: own, label: found ? v.printingLabel : own.split('!')[0] }]; // CARD-082: never the part from "!"
 }
 
 /** WISH-061: "Jinx Aggro, needs 2" (the visible text is split in two cells; this is the row's accessible text, B6). */

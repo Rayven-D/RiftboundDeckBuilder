@@ -50,6 +50,7 @@ describe('SPEC-021 sync: schedule and check (PRICE-010, PRICE-011)', () => {
     expect(result.status).toBe('skipped');
     expect(r.requests.map((q) => q.url)).toEqual(['https://tcgcsv.com/last-updated.txt']);
     expect(r.writes).toEqual([]);
+    expect(r.standInWrites).toEqual([]);
     expect(r.logs).toHaveLength(1);
     expect(r.logs[0].msg).toContain('skipped: not newer');
   });
@@ -96,6 +97,7 @@ describe('SPEC-021 sync: fetching (PRICE-001, PRICE-012)', () => {
     for (const q of r.requests) expect(q.headers['User-Agent']).toMatch(/^RiftBuilder\/\d+\.\d+\.\d+$/);
     expect(PRICE_SYNC_USER_AGENT).toMatch(/^RiftBuilder\//);
     expect(r.writes).toHaveLength(1);
+    expect(r.standInWrites).toHaveLength(1);
   });
 
   it('PRICE-001 PRICE-012 AC 24: every request goes to last-updated.txt or under /tcgplayer/89/; no archives', async () => {
@@ -186,6 +188,9 @@ describe('SPEC-021 sync: the written document and the run log (PRICE-002, PRICE-
     expect((await writtenRun({ buildAt: BUILD_1, enabled: false })).r.writes[0].enabled).toBe(false);
     expect((await writtenRun({ buildAt: BUILD_1, enabled: true })).r.writes[0].enabled).toBe(true);
     expect((await writtenRun(null)).r.writes[0].enabled).toBe(true);
+    expect((await writtenRun({ buildAt: BUILD_1, enabled: undefined })).r.writes[0].enabled).toBe(true);
+    // A switch typed by hand as text is not turned back on either (H-1766).
+    expect((await writtenRun({ buildAt: BUILD_1, enabled: 'false' })).r.writes[0].enabled).toBe('false');
   });
 });
 

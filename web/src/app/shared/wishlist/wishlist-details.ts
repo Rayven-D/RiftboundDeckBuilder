@@ -1,9 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatIsoDate } from '../../core/decks';
+import { catalogId, printingOf } from '../../core/decks/printing-of';
 import type { CollectionCatalogView } from '../../core/decks/types';
 import type { WishlistEntryView } from '../../core/wishlist/types';
 import { WISH_TEXT, printingLabelOf } from '../../core/wishlist/wishlist';
+import { STAND_IN_PICTURE_TEXT } from '../cards/stand-in-text';
 import { CardPrice } from '../prices/card-price';
 import { WISH_MAX_WANT } from '../storage/wishlist-entries';
 import type { Folder, UserDeck } from '../storage/records';
@@ -20,6 +22,7 @@ import {
   neededRowText,
   ownLead,
   ownRows,
+  printingChoice,
   printingOptions,
   wishBanLabel,
 } from './wishlist-page-view';
@@ -132,6 +135,10 @@ export class WishlistStepper {
           <app-card-art [name]="name()" state="full" [fill]="1" [imageUrl]="artUrl()" [landscape]="landscape()" animateChange />
         }
       </div>
+      @if (v.standInPicture) {
+        <!-- WISH-086 / CARD-086 (b): directly under the art, above the ban label; it follows the Printing select. -->
+        <p class="muted stand-in-note">{{ standInPictureText }}</p>
+      }
       @if (ban(); as b) {
         <app-status-label class="ban" [variant]="b.variant" [text]="b.text" />
       }
@@ -140,7 +147,7 @@ export class WishlistStepper {
     @if (v.cardName !== null) {
       <!-- WISH-033 (i) / PRICE-060 (H-1513, Brief H-1511 §2): the entry's printing's link chip (an Any entry: its default
            printing), on its own line under the name; a Printing change or a step updates it. -->
-      <app-card-price class="price" [cardName]="name()" [printingLabel]="v.printingLabel" [printingId]="v.entry.printingId" />
+      <app-card-price class="price" [cardName]="name()" [printingLabel]="v.printingLabel" [printingId]="priceId()" />
       <section class="section">
         <h3 [id]="ids + '-want'">Want</h3>
         <app-wishlist-stepper [want]="v.entry.want" [cardName]="name()" [announce]="announceWant()" (set)="want.emit($event)" (remove)="remove.emit()" />
@@ -151,11 +158,11 @@ export class WishlistStepper {
         <select
           class="select"
           [id]="ids + '-printing'"
-          [value]="v.entry.anyPrinting ? 'any' : v.entry.printingId"
+          [value]="chosen()"
           (change)="printing.emit($any($event.target).value)"
         >
           @for (o of options(); track o.value) {
-            <option [value]="o.value" [selected]="o.value === (v.entry.anyPrinting ? 'any' : v.entry.printingId)">{{ o.label }}</option>
+            <option [value]="o.value" [selected]="o.value === chosen()">{{ o.label }}</option>
           }
         </select>
         <!-- W4 (H-1423): no "Any printing counts." hint; the select already says "Any printing". -->
@@ -173,8 +180,7 @@ export class WishlistStepper {
               <li>
                 <a class="row-link" [routerLink]="['/decks', d.deckId]" [attr.aria-label]="neededText(d.deckName, d.needs)" (click)="navigated.emit()">
                   <span class="row-name">{{ d.deckName }}</span>
-                  <span class="row-end">needs {{ d.needs }}</span>
-                  <app-icon name="chevron_right" class="chev" />
+                  <span class="row-end"><span>needs {{ d.needs }}</span><app-icon name="chevron_right" class="chev" /></span>
                 </a>
               </li>
             }
@@ -202,7 +208,7 @@ export class WishlistStepper {
         @if (keywordRows().length > 0) {
           <section class="section">
             <h3>Keywords</h3>
-            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" />
+            <app-keyword-list [rows]="keywordRows()" [asOf]="keywordIndex().asOf" [domains]="c.domains" />
           </section>
         }
       }
@@ -224,6 +230,11 @@ export class WishlistStepper {
     }
     .art {
       width: var(--wish-art-width, min(100%, 15rem));
+    }
+    .stand-in-note {
+      margin: 0;
+      font-size: var(--font-size-sm);
+      text-align: center;
     }
     .art--landscape {
       width: var(--wish-art-width-landscape, min(100%, 20rem));
@@ -292,9 +303,11 @@ export class WishlistStepper {
     .row-link,
     .own-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-2);
+      gap: 0 var(--space-2);
       min-height: 44px;
+      padding-block: var(--space-1);
     }
     .row-link {
       color: var(--color-accent-text);
@@ -303,19 +316,23 @@ export class WishlistStepper {
     .row-link:hover .row-name {
       text-decoration: underline;
     }
+    /* H-2158: a long name shows in full; where it would get narrower than 8em the count goes under it, at the right. */
     .row-name {
-      flex: 1;
+      flex: 1 1 8em;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
     .row-end {
+      display: flex;
       flex: none;
+      align-items: center;
+      gap: var(--space-2);
+      margin-left: auto;
       color: var(--color-text-muted);
       font-variant-numeric: tabular-nums;
     }
     .chev {
+      color: var(--color-accent-text);
       font-size: 20px;
     }
     h3.own-lead {
@@ -362,6 +379,7 @@ export class WishlistDetails {
   readonly navigated = output<void>();
 
   protected readonly gone = WISH_PAGE_TEXT.gone;
+  protected readonly standInPictureText = STAND_IN_PICTURE_TEXT;
   protected readonly removeText = WISH_PAGE_TEXT.remove;
 
   protected readonly name = computed(() => entryName(this.view()));
@@ -374,7 +392,12 @@ export class WishlistDetails {
   protected readonly lead = computed(() => ownLead(this.view()));
   protected readonly neededText = neededRowText;
   protected readonly rows = computed(() => ownRows(this.view().places, this.folders(), this.decks()));
-  protected readonly printingMissing = computed(() => !this.catalog().printings[this.view().entry.printingId]);
+  /** SPEC-001 CARD-088, CARD-087 (d): the printing the entry's stored id reads as. */
+  private readonly printingShown = computed(() => printingOf(this.catalog(), this.view().entry.cardKey, this.view().entry.printingId));
+  protected readonly priceId = computed(() => catalogId(this.catalog(), this.view().entry.cardKey, this.view().entry.printingId));
+  protected readonly printingMissing = computed(() => !this.printingShown());
+  /** WISH-012 (H-1774): the select's value, the entry's own printing also when it is no longer offered. */
+  protected readonly chosen = computed(() => printingChoice(this.view(), this.catalog()));
   protected readonly options = computed(() => {
     const cat = this.catalog();
     return printingOptions(this.view(), cat, (id) => printingLabelOf(cat, id) ?? id);
@@ -384,8 +407,7 @@ export class WishlistDetails {
   private readonly loadedFull = signal<string | null>(null);
   private readonly urls = computed(() => {
     const cat = this.catalog();
-    const v = this.view();
-    const p = cat.printings[v.entry.printingId] ?? (this.card() ? cat.printings[this.card()!.defaultPrintingId] : undefined);
+    const p = this.printingShown() ?? (this.card() ? cat.printings[this.card()!.defaultPrintingId] : undefined);
     return { thumb: p?.art.thumbnailUrl ?? null, full: p?.art.fullUrl ?? null };
   });
   protected readonly artUrl = computed(() => {

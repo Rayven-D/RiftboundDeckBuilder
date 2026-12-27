@@ -3,6 +3,7 @@ import { MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { CloseOnBackOptions, DialogHistory, closeOnBack, trackDialogBack } from '../dialog-history';
 import { DIALOG_MOTION, cssMs } from '../motion';
+import { dialogClosing } from '../second-press';
 
 /** The phone boundary of SPEC-010 0.17.1 (`max-width: 40rem`), as a media query for TS (SCSS writes it literally). */
 export const PHONE = '(max-width: 40rem)';
@@ -236,6 +237,7 @@ export class CardSheet {
   private slideOut(fast: boolean): void {
     if (this.closing) return;
     this.closing = true;
+    dialogClosing();
     const pane = this.pane();
     if (!pane || !this.isSheet() || reducedMotion()) {
       this.report();

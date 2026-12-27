@@ -36,6 +36,32 @@
   gap: var(--space-3);
 }
 
+// SEARCH-053, H-1943: when the field can't show "Search" beside its buttons (large text), it takes the line and they go
+// under it together, at the right. 3.25em is the word (3.2em in Arial), 82px the field's padding and edges: 134px at
+// normal text, where 166px or more is free at 320px, so nothing wraps there.
+.row--field {
+  @media (max-width: 39.99rem) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+
+    .search {
+      flex-basis: calc(3.25em + 82px);
+    }
+
+    .field-buttons {
+      margin-inline-start: auto;
+    }
+  }
+}
+
+// The phone's Filters and Sort by: one item of the row, so they never part when it wraps.
+.field-buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .row--groups {
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -247,6 +273,20 @@
   }
 }
 
+// COLL-142 (H-1733, Brief H-1733 §2): the price panel, in the menus' look.
+.price-panel {
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--space-2));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+  outline: none;
+}
+
 // ---- chips (brief A4)
 .row--chips {
   flex-wrap: wrap;
@@ -270,7 +310,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 32px;
+  min-height: 32px; // grows with the symbol at large text
   padding: 0 var(--space-2) 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -291,8 +331,14 @@
   }
 
   @media (pointer: coarse) {
-    height: 44px;
+    min-height: 44px;
   }
+}
+
+// SPEC-022 SYM-020 (Brief H-1791 §4): 18 px in a chip, 20 px in a menu row, growing with the text.
+.chip-mark {
+  --symbol-size: 1.125rem;
+  margin-inline-end: var(--space-1);
 }
 
 .clear-all {
@@ -347,6 +393,25 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+// Inline, not flex: the symbol lines up with the middle of the capitals, not with the line box (Brief H-1791 §6).
+.row-label--symbol {
+  display: block;
+}
+
+// The same width for every symbol and for none, so names line up.
+.mark {
+  --symbol-size: 1.25rem;
+  display: inline-block;
+  width: var(--symbol-size);
+  margin-inline-end: var(--space-2);
+  text-align: center;
+
+  // A symbol a little wider than the box stays centered.
+  app-card-symbol {
+    margin-inline: -0.125rem;
+  }
 }
 
 .row-count {
@@ -481,4 +546,86 @@
   .mode--on {
     border: 2px solid CanvasText;
   }
+}
+
+// ---- the guided New deck's tools row (SEARCH-074 (f) to (h)): in the page, not a bar
+:host(.tools) {
+  position: static;
+  margin: 0 0 var(--space-2);
+
+  .toolbar {
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .search {
+    max-width: 18rem;
+
+    input {
+      height: 44px;
+    }
+
+    .clear {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  .toolbar--phone .search {
+    max-width: none;
+  }
+}
+
+.row--tools {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+
+  .search {
+    flex: 1 1 10rem;
+  }
+
+  .search-button {
+    border-color: transparent;
+    background: none;
+  }
+
+  .filters-button {
+    gap: var(--space-1);
+
+    .words {
+      display: none;
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .filters-button {
+      border-color: transparent;
+      background: none;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .filters-button {
+      width: auto;
+      padding: 0 var(--space-3);
+
+      .words {
+        display: inline;
+      }
+    }
+  }
+}
+
+.count-line--quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

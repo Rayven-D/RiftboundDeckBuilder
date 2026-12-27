@@ -136,7 +136,7 @@ Main row: Domain, Type, Rarity, Cost, Might, Set, Keywords. Everything else is u
 ## A8. Accessibility (all hosts)
 - Every control ≥ 44 px on touch (SEARCH-055). Focus ring is the global `--color-focus` ring, never animated.
 - Reading / Tab order: name field → clear → (phone: Filters → Sort) / (desktop: Sort) → filter buttons left to right → chips → Clear all → results.
-- Domains and every other value are text; no domain symbols, no colour-only coding (SEARCH-054, WCAG 1.4.1).
+- Domains and every other value are text; no domain symbols (replaced 2026-12-24, SPEC-022), no colour-only coding (SEARCH-054, WCAG 1.4.1).
 - Live regions: the count line only (and the editor's verdict line, B4). No announcement per tap or per add.
 - Forced colours: selected number chips and checkboxes keep a visible border and the check mark.
 

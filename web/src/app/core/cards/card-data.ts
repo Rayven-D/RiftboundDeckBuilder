@@ -1,10 +1,12 @@
-import { Injectable, InjectionToken, inject, isDevMode } from '@angular/core';
+import { Injectable, InjectionToken, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { BanListFile, CollectionCatalogView } from '../decks';
 import type { FormatsFile, LegalityData } from '../legality/types';
 import { AppStores } from '../storage/app-stores';
+import { SignInGate } from '../sync/sign-in-gate';
 import { isTestCollection, testEntries } from '../../shared/collection/test-data';
 import { catalogFromSnapshot, type CardSnapshotFile } from './card-snapshot';
+import type { CatalogStandIns } from './catalog-stand-ins';
 
 export type CatalogResult = { status: 'ok'; catalog: CollectionCatalogView } | { status: 'error' };
 
@@ -37,6 +39,10 @@ export const DEV_SAMPLE_DECKS_KEY = 'rift.dev.sampleDecks';
 export class CardData {
   private readonly app = inject(AppStores);
   private readonly snapshot = inject(CARD_SNAPSHOT);
+  private readonly gate = inject(SignInGate);
+  private readonly injector = inject(Injector);
+  /** H-1764: the stand-in list's side, loaded for a signed-in user only (PRICE-145), in its own chunk. */
+  private standIns: Promise<CatalogStandIns | null> | null = null;
   /** The generated test catalog (SPEC-013 TEST-024), for the entry count in `source`. */
   private catalog: Promise<CatalogResult> | null = null;
   /** The snapshot catalog, cached on its own so switching to or from test data never reloads it. */
@@ -49,16 +55,21 @@ export class CardData {
   /** The source the catalog last resolved to (pages read that one); `snapshot` until anything else is known. */
   private known: CatalogSource = 'snapshot';
   private checkSeq = 0;
+  /** H-1826, H-1828: the catalog pages first got while the gate wasn't open; null = none since it opened, or a new list came. */
+  private beforeSignIn: Promise<CatalogResult> | null = null;
 
   /**
    * H-679: emits when the catalog source changed (the stored collection's test marker appeared, changed or went: a
-   * first sync or pull, a test load or remove, guest mode on or off, a sign-out). Pages that show the catalog (or its
+   * first sync or pull, a test load or remove, guest mode on or off, a sign-out), or its stand-ins did (H-1764, H-1826). Pages that show the catalog (or its
    * error, or an empty collection) read it again then, so no reload is needed.
    */
   readonly sourceChanged = new Subject<void>();
 
   constructor() {
     this.app.written.subscribe(() => void this.checkSource());
+    effect(() => {
+      if (this.gate.state() === 'open') untracked(() => void this.signedIn());
+    });
   }
 
   /**
@@ -80,19 +91,74 @@ export class CardData {
   /**
    * The card snapshot catalog (ADR-0013), never the generated test catalog: imports resolve against the real card data,
    * so a Replace import over test data writes the real `catalogVersion` and ends the test state (SPEC-013 TEST-033,
-   * AC 12). An error when the chunk fails to load or the snapshot holds no cards.
+   * AC 12). An error when the chunk fails to load or the snapshot holds no cards. For a signed-in user it holds the
+   * stand-ins of the list this browser has (SPEC-001 CARD-080, H-1764); with no list it is the snapshot catalog itself.
    */
   loadSnapshotCatalog(): Promise<CatalogResult> {
+    const result = this.joinedCatalog();
+    if (this.gate.state() !== 'open') this.beforeSignIn ??= result;
+    return result;
+  }
+
+  private async joinedCatalog(): Promise<CatalogResult> {
     this.snapshotCatalog ??= this.readSnapshot().catch((): CatalogResult => {
       this.snapshotFailed = true;
       return { status: 'error' };
     });
-    return this.snapshotCatalog;
+    const loading = this.gate.state() === 'signed-out' ? null : this.loadStandIns();
+    const result = await this.snapshotCatalog;
+    const standIns = await loading;
+    if (result.status !== 'ok' || !standIns) return result;
+    const catalog = standIns.apply(result.catalog);
+    return catalog === result.catalog ? result : { status: 'ok', catalog };
+  }
+
+  /**
+   * H-1826, H-1828: the user signed in, or signed in again, on a page that already has the catalog. Joins the list this
+   * browser holds and tells the pages if that changed anything; joining also asks for a list that is due (PRICE-145),
+   * whose arrival tells them itself.
+   */
+  private async signedIn(): Promise<void> {
+    const first = this.beforeSignIn;
+    if (!first) return;
+    this.beforeSignIn = null;
+    const before = await first;
+    const now = await this.loadSnapshotCatalog();
+    if (before.status === 'ok' && now.status === 'ok' && now.catalog !== before.catalog && this.known === 'snapshot') this.sourceChanged.next();
+  }
+
+  /** Null when the chunk fails to load: Riot printings only, no error (CARD-092); the next load tries again. */
+  private loadStandIns(): Promise<CatalogStandIns | null> {
+    this.standIns ??= import('./catalog-stand-ins')
+      .then((m) => {
+        const standIns = this.injector.get(m.CatalogStandIns);
+        // A newer list gave other printings: pages showing the snapshot catalog read it again.
+        standIns.changed.subscribe(() => {
+          if (this.known !== 'snapshot') return;
+          this.beforeSignIn = null;
+          this.sourceChanged.next();
+        });
+        return standIns;
+      })
+      .catch(() => {
+        this.standIns = null;
+        return null;
+      });
+    return this.standIns;
+  }
+
+  /**
+   * SPEC-021 PRICE-145 (H-1776): printing ids shown from outside this user's records (a trade's lines): ids that resolve
+   * to no printing may cause the early re-read of the stand-in list. Nothing without a list side or with test data.
+   */
+  checkPrintings(lines: readonly { cardKey: string; copyKey: string }[]): void {
+    if (this.known === 'snapshot') void this.standIns?.then((s) => s?.checkPrintings(lines));
   }
 
   reload(): Promise<CatalogResult> {
     this.catalog = null;
     this.snapshotCatalog = null;
+    this.beforeSignIn = null;
     this.snapshotFailed = false;
     return this.loadCatalog();
   }
@@ -108,6 +174,7 @@ export class CardData {
     this.known = source;
     if (this.snapshotFailed) {
       this.snapshotCatalog = null;
+      this.beforeSignIn = null;
       this.snapshotFailed = false;
     }
     this.sourceChanged.next();

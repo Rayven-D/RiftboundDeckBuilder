@@ -77,29 +77,32 @@ function drawingOf(p: Picture): Float32Array {
  * whole box can't tell: a fixed background, a glare in one place and the frame all cards share pull it down, so another card on
  * RJ's stand scored 11 to 22 of 100, as a still one may. A tile under a glare in either says nothing, and a background never
  * changes. A card lying still changes none. Pictures of different sizes differ in every tile.
+ * `dx`, `dy`: `b` is compared with `a` moved by that many px; no tile reaches past either picture. It stops counting past `most`.
  */
-export function changedTiles(a: Picture, b: Picture): number {
+export function changedTiles(a: Picture, b: Picture, dx = 0, dy = 0, most = Infinity): number {
   const { tilePx: t, tileChanged, tileGrey, blown } = SCAN_TUNING.picture;
   const { w, h } = a;
   const [cols, rows] = [Math.floor((w - 6) / t), Math.floor((h - 6) / t)];
   if (b.w !== w || b.h !== h) return cols * rows;
   const [da, db] = [drawingOf(a), drawingOf(b)];
   const n = t * t;
+  /** From a pixel of `b` to the one of `a` that shows the same spot. */
+  const back = dy * w + dx;
   let changed = 0;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const y0 = 3 + Math.round((row * (h - 6 - t)) / Math.max(1, rows - 1));
-      const x0 = 3 + Math.round((col * (w - 6 - t)) / Math.max(1, cols - 1));
+      const y0 = inBoth(3 + Math.round((row * (h - 6 - t)) / Math.max(1, rows - 1)), dy, h - t);
+      const x0 = inBoth(3 + Math.round((col * (w - 6 - t)) / Math.max(1, cols - 1)), dx, w - t);
       let [sa, sb, saa, sbb, sab, wa, wb] = [0, 0, 0, 0, 0, 0, 0];
       for (let y = y0; y < y0 + t; y++) {
         for (let i = y * w + x0; i < y * w + x0 + t; i++) {
-          const [va, vb] = [da[i], db[i]];
+          const [va, vb] = [da[i - back], db[i]];
           sa += va;
           sb += vb;
           saa += va * va;
           sbb += vb * vb;
           sab += va * vb;
-          if (a.g[i] > blown) wa++;
+          if (a.g[i - back] > blown) wa++;
           if (b.g[i] > blown) wb++;
         }
       }
@@ -107,10 +110,26 @@ export function changedTiles(a: Picture, b: Picture): number {
       const both = (saa + sbb) / n - (sa * sa + sb * sb) / (n * n);
       const common = sab / n - (sa * sb) / (n * n);
       // 0: the same drawing, as strong; 1: nothing in common. Grain on an empty tile fades out.
-      if ((both - 2 * common) / (both + 2 * tileGrey * tileGrey) > tileChanged) changed++;
+      if ((both - 2 * common) / (both + 2 * tileGrey * tileGrey) > tileChanged && ++changed > most) return changed;
     }
   }
   return changed;
+}
+
+/** The start of a tile nearest to `at` that fits (0 to `last`) both there and `d` px back. */
+const inBoth = (at: number, d: number, last: number) => Math.min(last + Math.min(0, d), Math.max(at, 0, d));
+
+/** Blown out over 40 % (a white sheet, a torch): as with a tile, the picture doesn't say what lies there. */
+const mostlyBlown = (p: Picture) => p.g.reduce((n, v) => n + +(v > SCAN_TUNING.picture.blown), 0) > 0.4 * p.g.length;
+
+/** SCAN-150 (ii) (H-1919): `b` shows the drawing of `a`, at most shifted by `SCAN_TUNING.shake`: the phone shook. */
+export function onlyShifted(a: Picture, b: Picture): boolean {
+  const { x, y, tiles } = SCAN_TUNING.shake;
+  if (mostlyBlown(a) || mostlyBlown(b)) return false;
+  for (let dy = -y; dy <= y; dy++) {
+    for (let dx = -x; dx <= x; dx++) if (changedTiles(a, b, dx, dy, tiles) <= tiles) return true;
+  }
+  return false;
 }
 
 /** How much detail a picture has (0 to about 1), with its local light and contrast evened out: an empty table has none. */

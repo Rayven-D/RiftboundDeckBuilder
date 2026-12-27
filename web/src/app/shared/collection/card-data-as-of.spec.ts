@@ -7,9 +7,9 @@ describe('SPEC-007 COLL-124 cardDataAsOf (pure; SPEC-001 CARD-068 0.6.6 split at
     expect(cardDataAsOf('0.3+2026-12-07T17:46:38.192749+00:00')).toBe('Card data as of December 7, 2026');
   });
 
-  it('COLL-124 (c) / CARD-062: the committed data/cards.json (lastUpdated verbatim, +00:00 form) shows December 7, 2026', () => {
-    expect(committedSnapshot.source.lastUpdated).toBe('2026-12-07T17:46:38.192749+00:00');
-    expect(cardDataAsOf(committedSnapshot.catalogVersion)).toBe('Card data as of December 7, 2026');
+  it('COLL-124 (c) / CARD-062: the committed data/cards.json (lastUpdated verbatim, +00:00 form) shows December 16, 2026', () => {
+    expect(committedSnapshot.source.lastUpdated).toBe('2026-12-16T18:33:16.417778+00:00');
+    expect(cardDataAsOf(committedSnapshot.catalogVersion)).toBe('Card data as of December 16, 2026');
   });
 
   it('AC 57 / COLL-124 (b) (c): 0.2+2026-12-07 and 0.2+2026-12-07T09:30:00Z read as the calendar date, no time zone shift', () => {

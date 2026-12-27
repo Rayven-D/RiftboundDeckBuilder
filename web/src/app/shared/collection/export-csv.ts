@@ -10,7 +10,7 @@
  */
 import { displayName } from '../../core/cards/display-names';
 import { nameKey } from '../../core/cards/name-key';
-import { deckOwnership } from '../../core/decks';
+import { codedPrintings, deckOwnership, printingOf } from '../../core/decks';
 import type { CardKey, DeckOwnershipInput, Printing } from '../../core/decks';
 import { parseCardText } from '../import/parse-card-list';
 import { collectorKey, printingRanks } from './printing-sort';
@@ -29,11 +29,20 @@ const NUM_RE = /^(?:[A-Za-z]+\d*\/\d+[A-Za-z*]*|\d+[A-Za-z*]*\/\d+|\d+[A-Za-z*]*
 const MAX_ROW_QTY = 999;
 
 /** Rule 4: `<SET> <NUM>`, or null when the printing has no canonical code. */
-export function canonicalCode(p: Printing): string | null {
+export function canonicalCode(p: Pick<Printing, 'setCode' | 'collectorNumber'>): string | null {
   const num = p.collectorNumber.trim().replace(/\s+/gu, '').replace(/^#/u, '');
-  if (!/^[A-Za-z]{3}$/u.test(p.setCode) || !NUM_RE.test(num)) return null;
+  if (!/^(?:[A-Za-z]{3}|T1[AS])$/iu.test(p.setCode) || !NUM_RE.test(num)) return null;
   if (collectorKey(num).form === 'code') return null;
   return `${p.setCode.toUpperCase()} ${num}`;
+}
+
+/**
+ * H-1764: the code a stored printing id holds (CARD-082: `<SET>-<NUM>`, without any part from "!"), for a copy whose
+ * printing isn't known while the stand-in list is missing or off. Null when the id is not such a code.
+ */
+function codeOfId(printingId: string): Pick<Printing, 'setCode' | 'collectorNumber'> | null {
+  const m = /^([A-Z]{3}|T1[AS])-(.+)$/u.exec(printingId.split('!')[0]);
+  return m && { setCode: m[1], collectorNumber: m[2] };
 }
 
 /** Rule 1: RFC 4180 quoting of one cell. */
@@ -60,7 +69,11 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
 
   // Printings sharing set + collector key + suffix, in printingSortKey order (CARD-036 ambiguity).
   const byCode = new Map<string, Printing[]>();
-  for (const p of Object.values(catalog.printings)) {
+  /** Set and number whatever the suffix: what a code lookup can find at all (CARD-036). */
+  const numbers = new Set<string>();
+  const numberKey = (p: Pick<Printing, 'setCode' | 'collectorNumber'>) => `${p.setCode.toUpperCase()}|${collectorKey(p.collectorNumber).key}`;
+  for (const p of codedPrintings(catalog)) {
+    numbers.add(numberKey(p));
     const k = codeKey(p);
     const list = byCode.get(k);
     if (list) list.push(p);
@@ -103,13 +116,15 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       return false;
     }
     const candidates = byCode.get(codeKey(p)) ?? [];
+    const readsAs = p.aliasOf ?? p.printingId; // CARD-088: an old id is written as the printing it reads as now
     if (name) {
       if (!resolvesTo(e.name, cardKey)) return false;
       const whole = nameKey(cell);
       if (whole !== cardKey && catalog.cards[whole]) return false; // exact-name guard (IMP-067)
-      return candidates.find((c) => c.cardKey === cardKey)?.printingId === p.printingId;
+      return candidates.find((c) => c.cardKey === cardKey)?.printingId === readsAs;
     }
-    return e.name === '' && candidates[0]?.printingId === p.printingId;
+    // A code alone names candidates[0]: never write a copy as another card's.
+    return e.name === '' && candidates[0]?.cardKey === cardKey && candidates[0].printingId === readsAs;
   };
 
   const nameRowOk = (cardKey: CardKey, name: string, qty: number): boolean => {
@@ -122,6 +137,24 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
       e.printing === null &&
       resolvesTo(e.name, cardKey)
     );
+  };
+
+  /**
+   * H-1764: the cell of a copy whose printing isn't known now, with the code its id holds, or null. Only when nothing in
+   * the current catalog has that set and number, so the import counts the row by its name (IMP-069 (a)): never when it
+   * would read as another printing or ask for a pick.
+   */
+  const idRow = (cardKey: CardKey, name: string, printingId: string, qty: number): string | null => {
+    const p = codeOfId(printingId);
+    const code = p && canonicalCode(p);
+    if (!p || !code || numbers.has(numberKey(p))) return null;
+    const cell = `${name} ${code}`;
+    const r = parseCardText(`${qty} ${cell}`);
+    const e = r.entries[0];
+    if (r.issues.length > 0 || r.entries.length !== 1 || e.quantity !== qty || !e.printing) return null;
+    if (!resolvesTo(e.name, cardKey) || catalog.cards[nameKey(cell)]) return null;
+    const same = e.printing.setCode === p.setCode && collectorKey(e.printing.collectorNumber).key === collectorKey(p.collectorNumber).key;
+    return same ? cell : null;
   };
 
   interface Row {
@@ -153,10 +186,16 @@ export function exportCollectionCsv(input: DeckOwnershipInput): CsvExport {
     const shown = displayName(card);
     let nameOnly = 0;
     for (const e of o.entries) {
-      const p = e.kind === 'printing' && e.printingId ? catalog.printings[e.printingId] : undefined;
-      if (!p) {
+      const p = e.kind === 'printing' && e.printingId ? printingOf(catalog, cardKey, e.printingId) : undefined;
+      if (!p || p.aliasOff) {
+        // CARD-091, CARD-092: with the stand-in list off or missing only the id can tell the code; never the default printing's.
+        const idCell = e.printingId ? idRow(cardKey, shown, e.printingId, Math.min(e.count, MAX_ROW_QTY)) : null;
+        if (idCell) {
+          rows.push({ rank: rankOf(card.defaultPrintingId), tie: 1, cardKey, printingId: e.printingId ?? '', cell: idCell, qty: e.count });
+          continue;
+        }
         nameOnly += e.count;
-        if (e.kind === 'missing-printing') withoutPrinting += e.count;
+        if (e.kind !== 'unassigned') withoutPrinting += e.count;
         continue;
       }
       const code = canonicalCode(p);

@@ -113,3 +113,11 @@ export function combineDuplicates(
   }
   return { entries: out, combined };
 }
+
+/** WISH-074: the sentence added to the import's commit notice and an accepted trade's when e ≥ 1 entries left ('' when none). */
+export function wishlistLeftSentence(removedCount: number): string {
+  if (removedCount < 1) return '';
+  return removedCount === 1
+    ? ' 1 card removed from your wishlist: you have it now.'
+    : ` ${removedCount.toLocaleString('en-US')} cards removed from your wishlist: you have them now.`;
+}

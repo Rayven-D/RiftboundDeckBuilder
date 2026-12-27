@@ -84,6 +84,8 @@ export interface CardSearchQuery extends CardFilters {
 export interface SearchItem {
   /** `cardKey` (card-level) or the entry id (Collection). */
   readonly id: string;
+  /** Collection: the stored tag targets whose tags the entry carries (SEARCH-036 (d), CARD-088), when not only `id`. */
+  readonly tagTargets?: readonly string[];
   readonly card: PlayableCard;
   /**
    * Card-level: every printing of the card (a printing-level filter matches when any does, SEARCH-002). Entry: the
@@ -99,15 +101,17 @@ export interface CardSearchInput {
   /** The base set (SEARCH-002, SEARCH-037, SEARCH-061). */
   readonly items: readonly SearchItem[];
   readonly sets: readonly CardSet[];
-  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). */
-  readonly ownedQuantity?: (cardKey: string) => number;
+  /** SPEC-003 quantity per card (any printing); only hosts with the Owned group read it (SEARCH-034). A friend's
+   *  wishlist answers per entry (`itemId`, SPEC-018 FRND-058 (e)). */
+  readonly ownedQuantity?: (cardKey: string, itemId: string) => number;
   /** SPEC-002 `banStatus` for today in the host's format; null = ban data not loaded (group hidden, SEARCH-033). */
   readonly banStatus: ((cardKey: string) => BanState) | null;
   /** SEARCH-036: the account's SPEC-007 tags and assignments; null or missing = not loaded (Your tags hidden). */
   readonly tags?: StoredTags | null;
   /**
    * SEARCH-036 (e), deck editor: the card's owned tag targets (`p:<printingId>` with count >= 1, `u:<cardKey>` with
-   * unassigned copies; dormant assignments are not targets). The Collection host needs none: an entry's id is its target.
+   * unassigned copies, and the other ids of those printings, CARD-088; dormant assignments are not targets). The Collection
+   * host needs none: its items carry their targets.
    */
   readonly ownedTargets?: (cardKey: string) => readonly string[];
 }
@@ -305,7 +309,7 @@ const CATEGORY_LABEL: Readonly<Record<string, string>> = {
   token: 'Token',
 };
 const VARIANT_ORDER: readonly VariantKind[] = [
-  'base', 'showcase', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'signature', 'promo',
+  'base', 'alt-art', 'overnumbered', 'special-alt', 'ultimate', 'showcase', 'signature', 'promo',
 ];
 /**
  * CARD-058 (d, 0.6.3, H-996): groups whose values are snapshot slugs. Their option labels and chips show
@@ -362,8 +366,8 @@ function itemValues(item: SearchItem, id: MultiGroupId): readonly string[] {
 }
 
 /**
- * SEARCH-036 (d), (e): the ids of the user's tags an item carries. Collection: the entry's own target (its id,
- * `p:<printingId>` or `u:<cardKey>`); deck editor: any owned target of the card. Ids not among `tags.tags` are ignored.
+ * SEARCH-036 (d), (e): the ids of the user's tags an item carries. Collection: the entry's own target
+ * (`p:<printingId>` or `u:<cardKey>`); deck editor: any owned target of the card. Ids not among `tags.tags` are ignored.
  */
 function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly string[]) | null {
   const stored = input.tags;
@@ -372,7 +376,7 @@ function tagValuesFor(input: CardSearchInput): ((item: SearchItem) => readonly s
   const owned = input.ownedTargets;
   const targets =
     input.host === 'collection'
-      ? (i: SearchItem): readonly string[] => [i.id]
+      ? (i: SearchItem): readonly string[] => i.tagTargets ?? [i.id]
       : owned
         ? (i: SearchItem) => owned(i.card.cardKey)
         : null;
@@ -435,7 +439,7 @@ function choiceGroup(input: CardSearchInput, id: ChoiceGroupId): FilterGroup | n
   }
   const qty = input.ownedQuantity;
   if (!qty) return null;
-  const owned = input.items.filter((i) => qty(i.card.cardKey) >= 1).length;
+  const owned = input.items.filter((i) => qty(i.card.cardKey, i.id) >= 1).length;
   return {
     id,
     label: GROUP_LABEL.owned,
@@ -481,10 +485,13 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
     options = ['yes', 'no'].filter((v) => counts.has(v)).map((v) => opt(v, TRI_LABEL[v]));
   } else if (id === 'set') {
     const order = new Map(input.sets.map((s) => [s.code, s]));
+    // SEARCH-027 (v0.8.3): the special sets after every Riot set, in their own order (CARD-093).
+    const special = specialSets(input.items);
+    const rank = (code: string) => special.get(code)?.rank ?? -1;
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN)
-      .sort((a, b) => (order.get(b)?.setOrder ?? -1) - (order.get(a)?.setOrder ?? -1) || cmp(a, b))
-      .map((code) => opt(code, setLabel(code, order.get(code)?.name)));
+      .sort((a, b) => rank(a) - rank(b) || (order.get(b)?.setOrder ?? -1) - (order.get(a)?.setOrder ?? -1) || cmp(a, b))
+      .map((code) => opt(code, setLabel(code, order.get(code)?.name ?? special.get(code)?.name)));
   } else {
     options = [...counts.keys()]
       .filter((v) => v !== UNKNOWN && v !== NO_DOMAIN)
@@ -497,6 +504,15 @@ function multiGroup(input: CardSearchInput, id: MultiGroupId): FilterGroup | nul
   if (unknown > 0 && !STAT_GROUPS.has(id)) options.push(opt(UNKNOWN, 'Unknown'));
   const main = MAIN.has(id) || (HOST_MAIN[input.host]?.has(id) ?? false);
   return { id, label: GROUP_LABEL[id], kind: STAT_GROUPS.has(id) ? 'stat' : 'multi', more: !main, options };
+}
+
+/** The special sets (CARD-093) the items' printings are in, by code; a Riot set is never one. */
+function specialSets(items: readonly SearchItem[]): Map<string, { name: string; rank: number }> {
+  const out = new Map<string, { name: string; rank: number }>();
+  for (const i of items)
+    for (const p of i.numberPrintings ? [...i.printings, ...i.numberPrintings] : i.printings)
+      if (p.setName !== undefined && p.setRank !== undefined) out.set(p.setCode, { name: p.setName, rank: p.setRank });
+  return out;
 }
 
 /** "Origins (OGN)"; the code alone when the set has no other name. */
@@ -546,7 +562,7 @@ const textKeys = new WeakMap<PlayableCard, string>();
 function textKey(card: PlayableCard): string {
   let k = textKeys.get(card);
   if (k === undefined) {
-    k = nameKey(card.text ?? '');
+    k = nameKey(`${card.text ?? ''} ${card.effect ?? ''}`);
     textKeys.set(card, k);
   }
   return k;
@@ -574,7 +590,8 @@ function textMatcher(text: string, rules: boolean, setCodes: readonly string[]):
 /** Ids of the items that match, in base-set order. Groups not in `groups` are ignored (SEARCH-004, SEARCH-063). */
 export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[], q: CardSearchQuery): string[] {
   const tests: ((item: SearchItem) => boolean)[] = [];
-  const text = textMatcher(q.text, q.includeRulesText, input.sets.map((x) => x.code));
+  // SEARCH-015 (b) (v0.8.3): the special sets' codes are set codes too. None among the items: no such number to find.
+  const text = textMatcher(q.text, q.includeRulesText, q.text ? [...input.sets.map((x) => x.code), ...specialSets(input.items).keys()] : []);
   if (text) tests.push(text);
   for (const g of groups) {
     if (g.id === 'ban') {
@@ -587,7 +604,7 @@ export function matchItems(input: CardSearchInput, groups: readonly FilterGroup[
     if (g.id === 'owned') {
       const qty = input.ownedQuantity;
       if (!qty || q.owned === 'all') continue;
-      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey) >= 1 : (i) => qty(i.card.cardKey) < 1);
+      tests.push(q.owned === 'owned' ? (i) => qty(i.card.cardKey, i.id) >= 1 : (i) => qty(i.card.cardKey, i.id) < 1);
       continue;
     }
     const valid = new Set(shownOptions(g, q).map((o) => o.value));

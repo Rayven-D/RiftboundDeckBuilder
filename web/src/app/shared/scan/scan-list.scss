@@ -193,6 +193,13 @@
   overflow-wrap: anywhere;
 }
 
+// SCAN-181 (b) (H-1777): "Stand-in picture" on its own line under the code; only such a row gets taller.
+.row-stand-in {
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--color-text-muted);
+}
+
 // SCAN-096 (b): at 320 wide the row gives its text the room (smaller art and gaps; the buttons keep 44 px).
 @media (max-width: 22.5rem) {
   .row {
@@ -282,18 +289,19 @@
 }
 
 // SCAN-108 (f), (h) (Brief H-1511 §4): the row's chip is the third line of its text (20 + 16 + 2 + 24 px), inside the row's
-// 64 px and outside the Change printing button; the text keeps that line free only while a chip or its placeholder shows.
+// 64 px. It lies over the Change printing button and takes no presses, so a press on it presses that button; the text keeps
+// that line free only while a chip or its placeholder shows.
 .row:has(.price-host) .row-text {
   padding-bottom: 27px;
 }
 .row .row-price {
   --price-chip-icon: none;
-  --price-chip-hit: -20px -1px -2px; // 44 px, up over the code line, inside the row, never over the steppers
 
   position: absolute;
   bottom: 1px;
   left: calc(var(--row-side) + var(--row-art) + var(--row-art-gap));
   margin: 0;
+  pointer-events: none;
 
   @media (max-width: 22.5rem) {
     --price-chip-size: 12px;
@@ -307,10 +315,6 @@
   --color-text-muted: rgb(255 255 255 / 75%);
   --color-border-strong: rgb(255 255 255 / 55%);
   --color-chip-bg: rgb(255 255 255 / 12%);
-  --color-focus: var(--scan-locked);
-
-  // SCAN-108 (f): 44 px to touch, reaching up over the name and code lines, inside the strip.
-  --price-chip-hit: -17px -5px -5px;
 
   &.price-host {
     margin: var(--space-1) 0 0;

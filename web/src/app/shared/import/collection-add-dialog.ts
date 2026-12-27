@@ -3,12 +3,14 @@ import { Component, DestroyRef, ElementRef, Injector, OnDestroy, afterNextRender
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { CollectionCatalogView } from '../../core/decks/types';
+import { STAND_IN_LINE_TEXT } from '../cards/stand-in-text';
 import { CardSheet } from '../card-sheet/card-sheet';
 import { TapReveal } from '../wishlist/tap-reveal';
 import { printingCode } from '../collection/collection-view';
 import { makePrintingComparator } from '../collection/printing-sort';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import { AddCardsBody, AddCardsResultDef } from '../add-cards/add-cards-body';
 import { AddCardsShell } from '../add-cards/add-cards-shell';
 import { AddCardsLine, AddCardsTile } from '../add-cards/add-cards-tile';
@@ -38,6 +40,8 @@ export interface CollectionAddDialogData {
   ownedCopies(printingId: string): number;
   /** IMP-082 (c): the list, as an Add, through the existing import commit (`CollectionImport.commit`). */
   commit(prepared: PreparedOk, hooks: CommitHooks): Promise<CommitOutcome>;
+  /** SEARCH-065 (e): the write failed after the search was closed, so the page says it. */
+  failedAfterClose(message: string): void;
 }
 
 /** What the search closes with: `'committed'` after a written commit; nothing otherwise. */
@@ -57,7 +61,7 @@ interface Result {
   readonly count: number;
   readonly owned: number;
   readonly atMax: boolean;
-  /** SEARCH-065 (b), (f): the printing label, then "You own <n>" (text colour, weight 600) from 1. */
+  /** SEARCH-065 (b), (f): the printing label, "Stand-in picture" for a stand-in (SEARCH-073), then "You own <n>" (text colour, weight 600) from 1. */
   readonly lines: readonly AddCardsLine[];
 }
 
@@ -79,11 +83,11 @@ interface Row {
  * (SEARCH-066 to SEARCH-069, H-1191); the sort is Name or Set & number (SEARCH-065 (c) v0.6). Each tap changes a list;
  * nothing is written until **Add `<c>` copies**, which commits the list through the import commit as an Add (SPEC-003
  * IMP-082 (c)): no review, no Replace, the IMP-081 fill step inside this dialog, notice and Undo. Closing a non-empty
- * list asks "Discard your list?" (SEARCH-065 (e)). Everything beyond RJ's three answers is *default, proposed*.
+ * list asks "Discard your list?" (SEARCH-065 (e)), but not while a write runs, which goes on after the close. Everything beyond RJ's three answers is *default, proposed*.
  */
 @Component({
   selector: 'app-collection-add-dialog',
-  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, Icon, MatButton],
+  imports: [AddCardsShell, AddCardsBody, AddCardsResultDef, AddCardsTile, Icon, MatButton, OnePress],
   host: { '(click)': 'reveal.tapped($event)', '(focusout)': 'reveal.focusLeft($event)' },
   template: `
     <app-add-cards-shell [heading]="words.title" [headingId]="titleId" [sheet]="sheet" [footer]="true">
@@ -155,7 +159,7 @@ interface Row {
       <div addCardsFoot class="foot-content">
         @if (fill(); as f) {
           <div class="actions">
-            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+            <button matButton type="button" class="fill-back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">
               {{ fillWords.back }}
             </button>
             <span class="grow"></span>
@@ -238,6 +242,7 @@ interface Row {
               class="commit"
               [disabled]="totals().copies === 0 || busy()"
               disabledInteractive
+              appOnePress
               (click)="commit()"
             >
               {{ busy() ? words.saving : words.add(totals().copies || 1) }}
@@ -264,7 +269,12 @@ export class CollectionAddDialog implements OnDestroy {
     return c ? displayName(c) : cardKey;
   };
   /** SEARCH-065 (e): asked before any close while the list holds copies. */
-  protected readonly sheet = new CardSheet(this.ref, () => this.ref.close(), {}, () => this.confirmClose());
+  protected readonly sheet = new CardSheet(
+    this.ref,
+    () => this.ref.close(this.written ? 'committed' : undefined),
+    {},
+    () => this.mayClose(),
+  );
 
   protected readonly text = signal('');
   protected readonly filters = signal<CardFilters>(emptyFilters());
@@ -282,6 +292,9 @@ export class CollectionAddDialog implements OnDestroy {
   protected readonly fill = signal<{ readonly step: FillStep; readonly note: FillNote } | null>(null);
   protected readonly fillPressed = signal<FillAnswer | null>(null);
   private fillAnswer: ((a: FillAnswer) => void) | null = null;
+  /** The search is going away (it may still slide down): nothing more is asked or shown in it. */
+  private leaving = false;
+  private written = false;
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly input: CardSearchInput = {
@@ -311,6 +324,7 @@ export class CollectionAddDialog implements OnDestroy {
       const label = printingLabel(p);
       const owned = this.data.ownedCopies(p.printingId);
       const lines: AddCardsLine[] = [{ text: label, cls: 'printing' }];
+      if (p.standIn) lines.push({ text: STAND_IN_LINE_TEXT, cls: 'stand-in' }); // SEARCH-073
       if (owned > 0) lines.push({ text: ADD_LIST_TEXT.owned(owned), kind: 'strong', cls: 'owned' });
       return {
         printingId: p.printingId,
@@ -359,6 +373,8 @@ export class CollectionAddDialog implements OnDestroy {
         this.sheet.dismiss();
       }
     });
+    // A page change closes without asking; a write that runs still finishes.
+    this.ref.beforeClosed().subscribe(() => (this.leaving = true));
     // IMP-081 (c): a close on the fill step writes nothing.
     inject(DestroyRef).onDestroy(() => this.fillAnswer?.('cancel'));
   }
@@ -371,28 +387,33 @@ export class CollectionAddDialog implements OnDestroy {
     if (!this.sheet.swallowClick()) this.sheet.dismiss();
   }
 
-  /** SEARCH-065 (e): an empty list closes at once; otherwise "Discard your list?" (Keep adding focused). */
-  private async confirmClose(): Promise<boolean> {
-    if (this.busy()) return false;
+  /** SEARCH-065 (e): at once while a write runs and with an empty list; otherwise "Discard your list?" (Keep adding focused). */
+  private async mayClose(): Promise<boolean> {
     const t = this.totals();
-    if (t.copies === 0) return true;
-    return confirmDialog(this.dialog, {
-      title: ADD_LIST_TEXT.discardTitle,
-      body: ADD_LIST_TEXT.discardBody(t.copies, t.cards),
-      cancel: ADD_LIST_TEXT.keepAdding,
-      confirm: ADD_LIST_TEXT.discard,
-      danger: true,
-    });
+    const ok =
+      this.busy() ||
+      t.copies === 0 ||
+      (await confirmDialog(this.dialog, {
+        title: ADD_LIST_TEXT.discardTitle,
+        body: ADD_LIST_TEXT.discardBody(t.copies, t.cards),
+        cancel: ADD_LIST_TEXT.keepAdding,
+        confirm: ADD_LIST_TEXT.discard,
+        danger: true,
+      }));
+    if (ok) this.leaving = true;
+    return ok;
   }
 
-  /** SEARCH-065 (d) "Add 1": +1 on the list (nothing is written); at 99 the limit is announced instead. */
+  /** SEARCH-065 (d) "Add 1": +1 on the list (nothing is written); at 99 the limit is announced instead. A list being saved stays as it is. */
   protected add(r: Result): void {
+    if (this.busy()) return;
     if (r.atMax) return this.announce(ADD_LIST_TEXT.atMax);
     this.change(addOne(this.list(), r), r.name, r.printingId);
   }
 
   /** "Remove 1": −1; at 1 the line leaves and focus moves to its "Add 1" (as Note H-977 §3). */
   protected remove(r: Result, event: Event): void {
+    if (this.busy()) return;
     const hadFocus = document.activeElement === event.currentTarget;
     const next = removeOne(this.list(), r.printingId);
     if (listCount(next, r.printingId) === 0 && hadFocus)
@@ -401,17 +422,20 @@ export class CollectionAddDialog implements OnDestroy {
   }
 
   protected stepUp(row: Row): void {
+    if (this.busy()) return;
     if (row.atMax) return this.announce(ADD_LIST_TEXT.atMax);
     this.change(addOne(this.list(), row), row.name, row.printingId);
   }
 
   protected stepDown(row: Row): void {
+    if (this.busy()) return;
     const next = removeOne(this.list(), row.printingId);
     if (listCount(next, row.printingId) === 0) this.focusListEnd();
     this.change(next, row.name, row.printingId);
   }
 
   protected dropLine(row: Row): void {
+    if (this.busy()) return;
     this.focusListEnd();
     this.change(removeLine(this.list(), row.printingId), row.name, row.printingId);
   }
@@ -430,7 +454,7 @@ export class CollectionAddDialog implements OnDestroy {
 
   /**
    * IMP-082 (c): the list as an Add through the import commit. The dialog closes only after a written commit; a failed
-   * write keeps it open with the message and the list (IMP-072, IMP-080).
+   * write keeps it open with the message and the list (IMP-072, IMP-080). Closed meanwhile, the page says a failure.
    */
   protected async commit(): Promise<void> {
     if (this.busy() || this.totals().copies === 0) return;
@@ -440,16 +464,28 @@ export class CollectionAddDialog implements OnDestroy {
       const out = await this.data.commit(preparedFromList(this.list(), this.data.catalog), {
         askFill: (step, note) => this.askFill(step, note),
       });
-      if (out.status === 'written') this.ref.close('committed');
-      else if (out.status === 'error') this.error.set(out.message);
-      if (out.status !== 'written' && this.fill()) this.leaveFill();
+      this.written = out.status === 'written';
+      if (this.leaving) {
+        if (out.status === 'error') this.data.failedAfterClose(out.message);
+        return;
+      }
+      if (out.status === 'written') return this.ref.close('committed');
+      if (out.status === 'error') this.error.set(out.message);
+      if (this.fill()) this.leaveFill();
     } finally {
       this.busy.set(false);
     }
   }
 
-  /** IMP-081: shows the step (again with a note) in place of the list; the heading takes focus. */
+  /**
+   * IMP-081: shows the step (again with a note) in place of the list; the heading takes focus. Closed while saving, before
+   * the step could show: the write goes on without filling a deck; after a failed write the page says it.
+   */
   private askFill(step: FillStep, note: FillNote): Promise<FillAnswer> {
+    if (this.leaving) {
+      if (note.error) this.data.failedAfterClose(note.error);
+      return Promise.resolve(note.error ? 'cancel' : 'skip');
+    }
     this.fillAnswer?.('cancel');
     this.fill.set({ step, note });
     this.fillPressed.set(null);

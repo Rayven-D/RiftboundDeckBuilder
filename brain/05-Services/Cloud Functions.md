@@ -58,11 +58,11 @@ Always set `region: REGION`, call `requireAuth` first, throw with `fail(code, me
 - **Deploy order:** `firebase deploy --only functions,firestore` (rules, indexes and TTL), then the web build.
 
 ## TCGplayer prices (H-1512, SPEC-021 PRICE-010…025, PRICE-110, PRICE-111)
-- **Scheduled function** `syncTcgPrices` in `functions/src/price-sync.ts` (`onSchedule`, every day at 21:00 UTC, `0 21 * * *`, time zone `UTC`; daily since 2026-12-22, RJ, H-1620), linking in `functions/src/price-link.ts`, the document type in `shared/tcg-prices.ts`. Contract: [[API Contracts]] "TCGplayer prices".
+- **Scheduled function** `syncTcgPrices` in `functions/src/price-sync.ts` (`onSchedule`, every day at 21:00 UTC, `0 21 * * *`, time zone `UTC`; daily since 2026-12-22, RJ, H-1620), linking in `functions/src/price-link.ts`, the document type in `shared/tcg-prices.ts`. Contract: [[API Contracts]] "TCGplayer prices". Since H-1763 it also writes the stand-in list `prices/standins` (`functions/src/stand-ins.ts`, types in `shared/stand-ins.ts`) in the same transaction; a fault in that step leaves the list as stored, logs an error and never stops the prices: [[API Contracts]] "Stand-in list". The hand-written lists live in `functions/src/stand-ins.ts` (H-1769): promo groups and products, special-set products and prefixes, number corrections; the special sets' names in `shared/stand-ins.ts`. A change to them reaches the list on the next functions deploy.
 - **Build step:** `npm run build` = `tsc` then `node lib/functions/src/tools/price-printings.js`, which writes `lib/price-printings.json` from `data/cards.json`. Redeploy functions after a new card snapshot so the sync links the new printings.
-- **Tests:** `functions/test/price-sync.test.ts` (pure, fixture JSON in `test/price-fixtures.ts`, invented ids and prices; runs without emulators: `npx vitest run test/price-sync.test.ts`), `price-sync-firestore.test.ts` (emulator), `price-link-cache.test.ts` (AC 6 on the local git-ignored TCGCSV cache, skips without it). Rules: `web/rules-tests/prices.test.ts`. Never call tcgcsv.com from tests; never commit TCGplayer JSON (public repo).
+- **Tests:** `functions/test/price-sync.test.ts` (pure, fixture JSON in `test/price-fixtures.ts`, invented ids and prices; runs without emulators: `npx vitest run test/price-sync.test.ts`), `stand-ins.test.ts` (pure, `npx vitest run test/stand-ins.test.ts`), `price-sync-firestore.test.ts` (emulator), `price-link-cache.test.ts` (AC 6 on the local git-ignored TCGCSV cache, skips without it). Rules: `web/rules-tests/prices.test.ts`. Never call tcgcsv.com from tests; never commit TCGplayer JSON (public repo).
 - **Emulator:** the functions emulator ignores the schedule ("pubsub emulator does not exist"), so `test:functions` never fetches TCGCSV.
-- **Deploy (RJ):** with everything else, in "Release order" below. Never this function and the rules alone: `acceptTrade` changed too, and the new web app needs it. A v2 scheduled function needs the Cloud Scheduler API on the project (the CLI offers to enable it). The first run writes the document; to run it once by hand, use "Force run" on the job in Cloud Scheduler.
+- **Deploy (RJ):** with everything else, in "Release order" below. In the 2026-12-15 release never this function and the rules alone, because `acceptTrade` changed too; the stand-in list's deploy is different, see "Deploy for the stand-in list" below. A v2 scheduled function needs the Cloud Scheduler API on the project (the CLI offers to enable it). The first run writes the document; to run it once by hand, use "Force run" on the job in Cloud Scheduler.
 
 ## Release order (H-1557; from [[Validation H-1539]], 2026-12-15)
 For the release with foil and promo marks per place (H-1521, H-1559) and TCGplayer prices (H-1512, H-1513). RJ runs every step, from a checkout of **the exact commit that will be merged**. Hosting is last: merging `dev` into `main` deploys the web app by itself within minutes (`.github/workflows/firebase-hosting-deploy.yml`), and nothing else.
@@ -91,7 +91,31 @@ For the release with foil and promo marks per place (H-1521, H-1559) and TCGplay
 - Every deck with `copyMarks`: delete the field, set `copiesUpdatedAt` to now and `syncedAt` to the server time.
 - `users/{uid}`: delete `showPrices` and `lastSeenRelease`.
 
+### Deploy for the stand-in list (H-1763, H-1764; checked against dev 5222a9dc, 2026-12-25)
+The table above was written for the release with marks and prices. For the stand-in list its order still holds, with these differences:
+- **First compare what is live with `main`:** the rules, the functions list and the source of `syncTcgPrices`. If anything differs, stop and find out why.
+- **Steps 1 and 2 (indexes):** nothing to do; `firestore.indexes.json` is the same on `main` and `dev`.
+- **Step 3 (rules):** as in the table. The only new access is reading `prices/standins` when signed in.
+- **Step 4 (functions):** only `firebase deploy --only functions:syncTcgPrices --project riftbound-deckbuilder`. No other function changes against `main`, so this holds only when the live functions match `main`.
+- **Step 5 (first run):** also check that `prices/standins` exists with `enabled: true`. To switch stand-ins off, set `enabled: false` there; browsers follow within 24 hours.
+- **Before `sync-test`:** steps 3 to 5 come first here too. Until the release, today's public app shows a stand-in someone added on `sync-test` as "Printing no longer found" (read in the code, not tried); the copy stays saved.
+- Each deploy needs RJ's OK, and so does the push to `sync-test`.
+- **Compared before the deploy, 2026-12-25 (by the Session Orchestrator):** it matched, with one part checked only indirectly.
+  - Rules: the live text was identical to `firestore.rules` on `main`; read back after the deploy, identical to dev 5222a9dc.
+  - Functions: all 15 expected ones were active (2nd gen, `us-south1`, `nodejs22`). After the deploy only `syncTcgPrices` had a new version.
+  - The live source of `syncTcgPrices` was **not** compared line by line. The evidence: its last deploy was 2026-12-23 04:20 UTC, two minutes after 26b210bf was committed, and its runs on 2026-12-23 and 2026-12-24 had no errors.
+  - `prices/standins` didn't exist yet.
+- **Status 2026-12-25:** steps 3 and 4 done from dev 5222a9dc with RJ's OK (rules 14:33 UTC, `syncTcgPrices` 14:44 UTC, after the 10 minutes' wait). No "Force run". Step 5, the first run (21:00:06 UTC; figures from the Session Orchestrator, not read again here): "syncTcgPrices written"; `prices/standins` exists with `schemaVersion: 1`, `enabled: true` and 117 entries, all with name, key and id; `prices/tcgplayer` is enabled and has the same time.
+  - Stand-ins: 117 cards with 116 codes; none gone; left out: pair 26, noSet 6, serial 5. Promo: 191.
+  - Prices linked: 1,394. No name match: UNL-T01 to T08, VEN-T01 to T06. Name mismatch: OGN-271 to 274/298, SFD-T01 to T03.
+  - The Riot data session's own look at the run is still to come.
+
+### Deploy of 2026-12-26 (H-1894, H-1840, H-1930)
+- By the Session Orchestrator from dev 0d668820, with RJ's OK: `getFriendView`, `deleteSocialData`, `syncTcgPrices` and `acceptTrade` at 05:30 UTC, then the Firestore rules at 05:31 UTC. Indexes unchanged, no other function touched.
+- Checked: all four deploys succeeded, and the three callables answer 401 signed out. Still open is what the three board rows name.
+
 ## Gotchas
+- **"User code failed to load ... Timeout after 10000" on a deploy:** the PC is busy, not the code (it loads in under 1 s). Put `FUNCTIONS_DISCOVERY_TIMEOUT=60` in front of the deploy command (Git Bash). Seen 2026-12-26; it ended before the upload, so nothing had changed.
 - Calling a callable over HTTP in tests: `POST http://127.0.0.1:5001/<project>/us-south1/<name>` with body `{"data": {...}}`; sign users up via the auth emulator REST `accounts:signUp` and send `Authorization: Bearer <idToken>`. Signed out gives HTTP 401 `UNAUTHENTICATED`. See `functions/test/ping.test.ts`.
 - The emulator warns when the global Node differs from 22 and runs on the host Node; fine for tests.
 - Call `initializeApp()` once, in `index.ts`; use `getFirestore()` from `firebase-admin/firestore` elsewhere.

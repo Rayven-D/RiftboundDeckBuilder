@@ -84,8 +84,8 @@ export function makePrintingComparator(
     const ca = ci(a);
     const cb = ci(b);
     let c = cmp(
-      order.get(a.setCode) ?? Number.MAX_SAFE_INTEGER,
-      order.get(b.setCode) ?? Number.MAX_SAFE_INTEGER,
+      order.get(a.setCode) ?? a.setRank ?? Number.MAX_SAFE_INTEGER, // CARD-093: special sets after every Riot set
+      order.get(b.setCode) ?? b.setRank ?? Number.MAX_SAFE_INTEGER,
     );
     if (c) return c;
     if ((c = cmp(a.setCode, b.setCode))) return c;

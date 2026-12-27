@@ -356,13 +356,14 @@ describe('SPEC-021 PRICE-100, PRICE-101: site-wide off, no document', () => {
 
 @Component({
   imports: [CardPrice, PriceAttribution],
-  template: `<app-card-price [cardName]="name()" [printingLabel]="label()" [printingId]="pid()" [mark]="mark()" /><app-price-attribution />`,
+  template: `<app-card-price [cardName]="name()" [printingLabel]="label()" [printingId]="pid()" [mark]="mark()" [link]="link()" /><app-price-attribution />`,
 })
 class Host {
   readonly name = signal('Darius, Trifarian');
   readonly label = signal('OGN-099a Alt art');
   readonly pid = signal<string | null>('OGN-099a');
   readonly mark = signal<'f' | null>(null);
+  readonly link = signal(true);
 }
 
 describe('SPEC-021 PRICE-052, PRICE-053, PRICE-060, PRICE-090: the card price chip and the attribution', () => {
@@ -377,6 +378,24 @@ describe('SPEC-021 PRICE-052, PRICE-053, PRICE-060, PRICE-090: the card price ch
     expect(a.rel.split(' ')).toEqual(expect.arrayContaining(['noopener', 'noreferrer']));
     expect(a.getAttribute('aria-label')).toBe('Darius, Trifarian, OGN-099a Alt art: $2.35 on TCGplayer, opens in a new tab');
     expect(a.textContent).toContain('$2.35');
+  });
+
+  it('PRICE-052 / SCAN-108 (a), (b): `link` false (the scan strip and list) is the same price as plain text: no <a>, name, Tab stop or open_in_new; "No Price Info" is muted with and without a product', () => {
+    setup({ readAt: now, doc: { ...DOC, p: { ...DOC.p, 'OGN-013': { id: 900013 } } } });
+    const f = TestBed.createComponent(Host);
+    f.componentInstance.link.set(false);
+    for (const [pid, text, muted] of [['OGN-099a', '$2.35', false], ['OGN-013', 'No Price Info', true], ['OGN-404', 'No Price Info', true]] as const) {
+      f.componentInstance.pid.set(pid);
+      f.detectChanges();
+      const host = f.nativeElement.querySelector('app-card-price') as HTMLElement;
+      const chip = host.querySelector('.chip')!;
+      expect(host.querySelector('a, button, [tabindex], [aria-label]'), pid).toBeNull();
+      expect(chip.classList.contains('chip--action'), pid).toBe(false);
+      expect(chip.classList.contains('chip--muted'), pid).toBe(muted);
+      expect(chip.querySelectorAll('app-icon'), pid).toHaveLength(1); // the leading one
+      expect(chip.querySelector('app-icon.lead'), pid).not.toBeNull();
+      expect(chip.lastChild!.textContent, pid).toBe(text);
+    }
   });
 
   it('PRICE-060 / PRICE-031 / AC 10: the chip follows the printing and the mark shown ($0.40 plain, $1.10 FOIL)', async () => {

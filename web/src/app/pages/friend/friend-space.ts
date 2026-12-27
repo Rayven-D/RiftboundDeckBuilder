@@ -1,6 +1,7 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { PriceAttribution } from '../../shared/prices/card-price';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -19,40 +20,49 @@ import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { usernameInitial } from '../../shared/account/username';
 import { BackLink } from '../../shared/back-link';
+import { Banner } from '../../shared/banner';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import {
   FRIEND_TEXT,
   TRADE_NEW_PATH,
-  asOfTime,
   friendViewToStores,
   tradeQuery,
   type FriendSection,
 } from '../../shared/friends/friend-view';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
+import { keepingFocus } from '../../shared/keep-focus';
 import { MetaChip } from '../../shared/meta-chip';
 import { noticeOptions } from '../../shared/sync/notice';
+import { type TabLink, TabLinks } from '../../shared/tab-links';
+import { headingAfterBanner } from '../../shared/trades/focus-heading';
 import { FriendCollection } from './friend-collection';
 import { FriendDeck } from './friend-deck';
 import { FriendDecks } from './friend-decks';
+import { FriendHeader } from './friend-header';
+import { FriendSkeleton } from './friend-skeleton';
 import { FriendWishlist } from './friend-wishlist';
 
 /**
  * SPEC-018 FRND-001, FRND-025, FRND-058, FRND-064, FRND-067…069 (H-860; layout Brief H-830 §5): a friend's read-only
  * space at `/friends/:uid/collection`, `/decks`, `/decks/:deckId` and `/wishlist`. Gated like Collection (signed out:
  * the heading and the sign-in panel); with no username the FRND-004 panel. One `getFriendView` call per friend per
- * session (FRND-068, `FriendViews`); every section reads that one view. The header: Back to Friends, the friend's name
- * (h1) with the read-only line, "As of {time}" with Refresh, Trade with {name} (SPEC-019) and ⋮ with Remove friend.
+ * session (FRND-068, `FriendViews`); every section reads that one view. The compact header (H-1885, brief H-1883 §2):
+ * Back to Friends; the friend's name (h1) with Refresh, Trade with {name} (SPEC-019) and ⋮ (Refresh, Remove friend) on
+ * one row; the open section's count line with "Read-only"; the section links. A deck page has its own header (FRND-073).
  */
 @Component({
   selector: 'app-friend-space',
+  providers: [FriendHeader],
   imports: [
     BackLink,
+    Banner,
     EmptyState,
     FriendCollection,
     FriendDeck,
     FriendDecks,
+    FriendSkeleton,
     FriendWishlist,
     Icon,
     MetaChip,
@@ -61,9 +71,11 @@ import { FriendWishlist } from './friend-wishlist';
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
+    NgTemplateOutlet,
     PriceAttribution,
     RouterLink,
     SignInPanel,
+    TabLinks,
   ],
   templateUrl: './friend-space.html',
   styleUrl: './friend-space.scss',
@@ -74,6 +86,7 @@ export class FriendSpacePage {
   private readonly friends = inject(FriendsService);
   private readonly views = inject(FriendViews);
   private readonly cardData = inject(CardData);
+  private readonly injector = inject(Injector);
   private readonly title = inject(Title);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
@@ -89,8 +102,14 @@ export class FriendSpacePage {
   protected readonly uid = computed(() => this.params().get('uid') ?? '');
   protected readonly deckId = computed(() => this.params().get('deckId'));
   protected readonly section = computed<FriendSection>(() => this.data() ?? 'collection');
-  /** The sub-nav item that is current (a deck page belongs to Decks). */
-  protected readonly navSection = computed(() => (this.section() === 'deck' ? 'decks' : this.section()));
+  /** FRND-001: Collection, Decks, Wishlist. */
+  protected readonly tabs = computed((): TabLink[] =>
+    (['collection', 'decks', 'wishlist'] as const).map((s) => ({
+      label: FRIEND_TEXT[s],
+      link: ['/friends', this.uid(), s],
+      active: this.section() === s,
+    })),
+  );
 
   protected readonly hasUsername = computed(() => !!this.sync.username());
   protected readonly state = computed(() => this.views.state(this.uid())());
@@ -110,10 +129,6 @@ export class FriendSpacePage {
   protected readonly initial = computed(() => usernameInitial(this.name()));
   /** F8 / Friends finding 5 (H-1423): signed in with a username, and the server says this is not a friend. */
   protected readonly notFriends = computed(() => this.gate.open() && this.hasUsername() && this.state().error === 'not-friends');
-  protected readonly asOf = computed(() => {
-    const v = this.view();
-    return v ? FRIEND_TEXT.asOf(asOfTime(v.asOf)) : null;
-  });
   protected readonly tradeQuery = computed(() => tradeQuery(this.uid()));
   /** The deck's name for the title and breadcrumb (null while loading or when it isn't shared). */
   protected readonly deckName = computed(() => {
@@ -125,6 +140,29 @@ export class FriendSpacePage {
   protected readonly catalogFailed = signal(false);
   protected readonly banData = signal<BanListFile | null>(null);
   protected readonly legality = signal<LegalityData | null>(null);
+  /** FRND-073: the deck page draws its own header, while loading and once it has the view. */
+  protected readonly deckPage = computed(
+    () =>
+      this.section() === 'deck' &&
+      this.gate.open() &&
+      this.hasUsername() &&
+      !this.catalogFailed() &&
+      this.state().error !== 'sharing-unreadable' &&
+      (!!this.view() || !this.state().error),
+  );
+
+  // ---- FRND-025 (b), (d): the count line
+  private readonly header = inject(FriendHeader);
+  private readonly shown = computed(() => !!this.view() && !!this.catalog() && this.state().error !== 'sharing-unreadable');
+  /** What the section on screen set; one left by the section before it is not shown. */
+  protected readonly count = computed(() => {
+    const c = this.header.count();
+    return this.shown() && c?.section === this.section() ? c : null;
+  });
+  /** The section's skeleton shows. */
+  protected readonly countLoading = computed(() => !this.shown() && !this.state().error && !this.catalogFailed());
+  protected readonly refreshing = computed(() => this.state().loading && !!this.view());
+  private catalogSeq = 0;
   /** H-939: my own Remove friend from this page drops the view and leaves; no call for the page that is closing. */
   private leaving = false;
 
@@ -143,6 +181,16 @@ export class FriendSpacePage {
       if (!this.gate.open() || !this.hasUsername() || !uid || this.leaving) return;
       untracked(() => void this.views.open(uid));
     });
+    // FRND-067 (e): "Offline." with nothing to show has no button, so the view loads once the device is back online.
+    effect(() => {
+      const s = this.state();
+      const uid = this.uid();
+      if (this.sync.online() && !s.view && s.error === 'offline' && this.gate.open() && this.hasUsername() && !this.leaving) {
+        untracked(() => void this.views.open(uid));
+      }
+    });
+    // FRND-074 (c): Try again keeps focus while it runs; once the view is there, focus goes to the h1.
+    headingAfterBanner('.load-failed, .sharing-unreadable', () => this.state().error === 'failed' || this.state().error === 'sharing-unreadable');
     // FRND-001: document.title uses the friend's username, never the uid (the breadcrumb reads it).
     effect(() => {
       const section = this.section();
@@ -153,18 +201,30 @@ export class FriendSpacePage {
       else this.title.setTitle(pageTitle(this.knownName() ?? '', page));
     });
     void this.loadCards();
+    // H-1776: the stand-in list arrived or changed: the catalog alone is swapped; the view, search and dialog stay.
+    this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => void this.loadCatalog());
+    inject(DestroyRef).onDestroy(() => this.catalogSeq++); // a load still running changes nothing
+  }
+
+  private async loadCatalog(): Promise<void> {
+    const seq = ++this.catalogSeq;
+    const r = await this.cardData.loadCatalog();
+    if (seq !== this.catalogSeq) return;
+    if (r.status === 'ok') {
+      keepingFocus(this.injector, () => this.catalog.set(r.catalog));
+      this.catalogFailed.set(false);
+    } else if (!this.catalog()) this.catalogFailed.set(true);
   }
 
   private async loadCards(): Promise<void> {
-    const r = await this.cardData.loadCatalog();
-    if (r.status === 'ok') this.catalog.set(r.catalog);
-    else this.catalogFailed.set(true);
+    await this.loadCatalog();
     this.banData.set(await this.cardData.loadBans().catch(() => null));
     this.legality.set(await Promise.resolve().then(() => this.cardData.loadLegalityData()).catch(() => null));
   }
 
-  /** FRND-069: Refresh fetches again. */
+  /** FRND-069: Refresh fetches again (offline it does nothing, H-1890). */
   protected refresh(): void {
+    if (!this.sync.online() || this.state().loading) return;
     void this.views.open(this.uid(), true);
   }
 
@@ -178,6 +238,7 @@ export class FriendSpacePage {
 
   /** FRND-022 / FRND-025: Remove friend from the friend's pages; back to Friends when done. */
   protected async remove(): Promise<void> {
+    if (!this.sync.online()) return; // H-1890
     const name = this.name();
     const trades = this.friends.openTrades().get(this.uid()) ?? 0;
     const ref = openConfirmDialog(this.dialog, {

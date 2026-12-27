@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
@@ -50,6 +51,8 @@ describe('CARD-072 card images load only as plain <img> / CSS background', () =>
       'return { image: await createImageBitmap(source, x, y, w, h), x, y };',
       'if (copy) ctx.drawImage(copy.image, x - copy.x, y - copy.y, w / k, h / k, 0, 0, w, h);',
       'else ctx.drawImage(source, x, y, w / k, h / k, 0, 0, w, h);',
+      // H-1730: encode() in scan-reader.ts, the read's own canvas (the preprocessed video crop) as the reader's PNG bytes.
+      'canvas.toBlob((blob) => {',
     ]);
   });
 

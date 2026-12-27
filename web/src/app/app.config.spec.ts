@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, ViewTransitionInfo } from '@angular/router';
 import { routeViewTransition } from './app.config';
+import { routeTransitionDone } from './shared/route-transition';
 
 /** A snapshot chain root → children with the given path segments. */
 function snapshot(...paths: string[]): ActivatedRouteSnapshot {
@@ -11,9 +12,13 @@ function snapshot(...paths: string[]): ActivatedRouteSnapshot {
   return { url: [], firstChild: child } as unknown as ActivatedRouteSnapshot;
 }
 
+/** Every transition a test started: the spec files of a worker share `route-transition.ts`'s state (H-1734). */
+const started: (() => void)[] = [];
+
 function info(from: string, to: string) {
   let finish!: () => void;
   const finished = new Promise<void>((r) => (finish = r));
+  started.push(finish);
   const transition = {
     skipTransition: vi.fn(),
     ready: Promise.resolve(),
@@ -29,7 +34,11 @@ function info(from: string, to: string) {
 }
 
 describe('route view transitions (H-095 fix 1)', () => {
-  afterEach(() => document.documentElement.classList.remove('vt-instant'));
+  afterEach(async () => {
+    for (const finish of started.splice(0)) finish();
+    await routeTransitionDone(); // none left running for the next spec file
+    document.documentElement.classList.remove('vt-instant');
+  });
 
   it('never skips a transition, so Angular logs no AbortError', () => {
     for (const [from, to] of [

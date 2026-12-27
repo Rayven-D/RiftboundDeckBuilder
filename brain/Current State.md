@@ -1,6 +1,6 @@
 ---
 tags: [moc, state]
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # Current State
 > **Read this first.** One screen: what exists, what's decided, what's next. Open other notes
@@ -14,73 +14,105 @@ Collection import is **"Add to your collection"** (FAB on Collection); deck impo
 - **Decks:** community decks from **Deck Import**, or "Add to your decks" from Tournaments. Cards group by name and expand to owned printings. Decks and folders hold **physical copies** (SPEC-015); a per-deck lock freezes a deck's cards.
   Runes are cards like any other (SPEC-009 withdrawn). Available cards are full colour, missing ones darkened, partly owned ones filled left to right (1 of 3 → ⅓). Ban status is shown on every card.
 - **Tournaments:** recent events, Top 8 with published placings. Its job is a source of winning constructed decks to add as a goal (RJ, 2026-11-23), not a feature of its own. No meta statistics, ever (ADR-0003).
-- **Accounts:** importing needs an account; Tournaments and Home need none (signed out, Tournaments shows no "Add to your decks"). Sign-out clears the device; first sign-in clears old browser data, then downloads. Data lives in the account (Firestore), which the browser only caches; deleting the account deletes everything. Email link only, no Google OAuth for now; local-only mode dropped.
-- **Constraints:** free; Riot API is the only card data source (exception: TCGplayer prices and product IDs from TCGCSV, daily at 21:00 UTC since 2026-12-22, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021), no Riot logos, key server-side only, Riot data only (no curated alias or date tables). Card and deck lists scroll smoothly with no pagination.
+- **Accounts:** importing needs an account; Tournaments and Home need none (signed out, Tournaments shows no "Add to your decks"). Email link only, no Google OAuth for now; local-only mode dropped.
+- **Data:** lives in the account (Firestore), which the browser only caches; deleting the account deletes everything. Sign-out clears the device; first sign-in clears old browser data, then downloads.
+- **Constraints:** free; Riot API is the only card data source, except TCGplayer prices and product IDs from TCGCSV (daily at 21:00 UTC since 2026-12-22, [[ADR-0016 TCGplayer Prices via TCGCSV]] accepted 2026-12-14, [[TCGplayer Prices]] SPEC-021); no Riot logos; key server-side only; Riot data only (no curated alias or date tables), except the hand-kept keyword colors ([[ADR-0018 Riot Icons and Keyword Colors]]). Card and deck lists scroll smoothly with no pagination.
 
 ## Built
 | Area | State |
 |---|---|
 | `web/` | Workspace redesign ([[Design Direction]], ADR-0011 `accepted`): sidebar and breadcrumbs on desktop, bottom tabs on phones, sign-in and Firestore sync. Collection, Decks and Wishlist are built on `dev`; Tournaments is still a placeholder. |
-| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, last release 0.0.8 (2026-12-18). |
-| Staging | The `sync-test` preview channel is staging: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app (RJ 2026-12-14), the only preview channel kept. Deploy `dev` from an up-to-date `origin/dev` checkout with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. |
+| Git / deploy | Work lands on `loop/<ID>` branches and PRs into `dev`; the loop merges brain-only PRs, RJ merges the rest and `dev` → `main`. Production: https://riftbound-deckbuilder.web.app, at 0.0.9 (released 2026-12-23). |
+| Staging | The `sync-test` preview channel is staging (RJ 2026-12-14), the only preview channel kept: https://riftbound-deckbuilder--sync-test-5fka7hu0.web.app. Deploy `dev` from an up-to-date `origin/dev` with `npm run deploy:preview -- sync-test 30d` (from `web/`; 30 days is the maximum). It uses the production Auth and Firestore, so accounts made there are real. **This batch (RJ 2026-12-24, relayed by the Session Orchestrator):** "After everything is done in these sessions and everything is merged into dev, we'll do one big push into staging to run the tests." So no staging deploy per PR. |
 | Friends and trades | In production: unique usernames, friend requests, hiding, friend pages, physical trades ([[ADR-0012 Cloud Functions and Friends]], [[Cloud Functions]]). |
 | Firebase | Project `riftbound-deckbuilder`, Blaze (RJ 2026-12-04). Hosting serves the SPA; Firestore `(default)`, Standard, `us-south1`, rules and indexes deployed; email-link sign-in on. Data shape: [[Firestore Data Shape]]. |
 | In progress | Invented fixture cards are committed (`data/samples/fixture/`, `web/public/fixture-cards/`; `npm run ingest:fixture`). `data/raw/` holds the fixture, not a live payload. |
 | `services/` | TypeScript API (no runtime deps): Riot card ingest, `/api/health`, `/api/sets`, `/api/cards`; tested on the fixture only. Card data ships as a static snapshot, not hosted ([[ADR-0013 Card Data Snapshot]]); hosting stays on Firebase (ADR-0004). |
-| `data/` | Live snapshot `data/cards.json` (Riot data 2026-12-07: 6 sets, 1,108 cards, 1,415 printings). Refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io`. |
+| `data/` | Live snapshot `data/cards.json` (Riot data 2026-12-16, version 1.5.23: 6 sets, 1,108 cards, 1,415 printings). Refresh: RJ runs `cd services; npm run ingest:cards`, commits, deploys. Card images link to `map.rgpub.io`. |
 
 ## Specs ([[Spec Index]])
 | Spec | Ver | Notes |
 |---|---|---|
-| SPEC-001 [[Card Data Model]] | 0.8.0 `review` | TCGplayer `productId` allowed; Legend display name is "<champion>, <title>"; set order and identity wait on RJ |
-| SPEC-002 [[Deck Legality]] | 0.8.12 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines (H-1422) |
-| SPEC-003 [[Collection Import]] | 0.37 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
-| SPEC-004 [[Tournament Deck Catalog]] | 0.9.2 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
-| SPEC-005 [[Your Decks Ownership View]] | 0.48 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
-| SPEC-006 [[Deck Import]] | 0.39 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
-| SPEC-007 [[My Collection]] | 0.46 `review` | FOIL / PROMO chips and mark tiles; price chip and place totals; Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
+| SPEC-001 [[Card Data Model]] | 0.12.2 `review` | Stand-in printings for cards Riot lacks (ADR-0017); TCGplayer `productId` allowed; Legend display name is "<champion>, <title>"; set order and identity wait on RJ |
+| SPEC-002 [[Deck Legality]] | 0.8.13 `review` | Standard + 2v2 formats, ban waves as data, `banStatus()`, display rules; short messages and three not-checked lines |
+| SPEC-003 [[Collection Import]] | 0.49 `review` | Add menu paths; owned-cards and export imports read by column name; foil and promo marks per copy, recorded per place; builds' choices in Open question (15) |
+| SPEC-004 [[Tournament Deck Catalog]] | 0.9.3 draft | Top 8, Add to your decks; example Top 8 panel on Tournaments until real data (RJ 2026-12-01, R-27) |
+| SPEC-005 [[Your Decks Ownership View]] | 0.61 `review` | Deck price chip cycling Deck / Collected / Missing total; card details show Keywords; tiles keep the fill (*default, proposed*); Missing behind Show / Hide below 64rem |
+| SPEC-006 [[Deck Import]] | 0.46 `review` | Price chip in card details; community decks, editor, version history; deck codes unsectioned except the sideboard (H-1155 open); a deck ignores foil and promo marks |
+| SPEC-007 [[My Collection]] | 0.65 `review` | FOIL / PROMO chips and mark tiles; Promo copies in the card details; price chip and place totals; price sorts and price range filter (H-1733); Previous / Next over the tiles shown; Add menu with Scan cards; select mode Move and Remove in every place |
 | SPEC-008 [[Shared Cards and Lock-in]] | 0.9.1 superseded | replaced 2026-11-28 by SPEC-015 (physical copies; locks per deck) |
 | SPEC-009 [[Runes Assumed Owned]] | 0.3.1 withdrawn | withdrawn 2026-11-24 (RJ: runes are cards) |
-| SPEC-010 [[Accounts and Sync]] | 0.44 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
-| SPEC-011 [[Keyword Explanations]] | 0.4.1 `review` | Keywords on own deck card details; Definitions from Riot reminder text (ADR-0008); object keywords borrow by object phrase (*default, proposed*) |
-| SPEC-012 [[Changelog]] | 0.3.0 draft | Public What's new page; What's new dialog on load for signed-in users |
+| SPEC-010 [[Accounts and Sync]] | 0.56.0 `review` | Email-link and password sign-in; Firestore sync; account menu; privacy notice 0.6.1; unique usernames; `lastSeenRelease` for the What's new dialog (*default, proposed*); "Show TCGplayer prices" switch |
+| SPEC-011 [[Keyword Explanations]] | 0.6.0 `review` | Keywords on own deck card details; Definitions from Riot reminder text (ADR-0008); object keywords borrow by object phrase (*default, proposed*) |
+| SPEC-012 [[Changelog]] | 0.5.1 draft | Public What's new page; What's new dialog on load for signed-in users; big features open for more; entry 0.0.10 dated 2026-12-27 (on the branch, not on `main`) |
 | SPEC-013 [[Test Data]] | 0.5.0 `review` | guest and fixture test data |
-| SPEC-014 [[Card Search and Filters]] | 0.8.2 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
-| SPEC-015 [[Physical Copies and Folders]] | 0.11 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
-| SPEC-016 [[Wishlist]] | 0.3.0 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
-| SPEC-017 [[Home Page]] | 0.2.2 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
-| SPEC-018 [[Friends and Visibility]] | 0.3.4 draft | Friends list, hiding and friend view; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
-| SPEC-019 [[Trades]] | 0.1.24 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
-| SPEC-020 [[Camera Card Scan]] | 0.6.1 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker, list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
-| SPEC-021 [[TCGplayer Prices]] | 0.2.7 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master |
+| SPEC-014 [[Card Search and Filters]] | 0.16.0 draft | Add search (host `collection-add`); "Your tags" filter in Collection and deck search; Domain swatches |
+| SPEC-015 [[Physical Copies and Folders]] | 0.18 draft | Decks and folders hold physical copies; per-deck locks; foil / promo marks per place; an import fills short unlocked decks (COPY-067) |
+| SPEC-016 [[Wishlist]] | 0.3.12 draft | Price chips and wishlist total; Add cards overlay "Add 1" / "Remove 1", saved on every tap |
+| SPEC-017 [[Home Page]] | 0.3.1 draft | Showcase bands, Top 8 last, example data; same page signed in or out; TCGplayer notice in the footer |
+| SPEC-018 [[Friends and Visibility]] | 0.13.2 draft | Friends as tiles with card pictures, Your Displayed Cards (up to 3), hiding and friend view with search and filters; read-only card details on a friend's Collection, deck and Wishlist; "Trade waiting for you" chip (*default, proposed*) |
+| SPEC-019 [[Trades]] | 0.1.34 draft | Physical trades: Sending / Receiving, counters, accept transaction; a traded copy keeps its foil / promo marks; gift, picker and "N available" wording open for RJ |
+| SPEC-020 [[Camera Card Scan]] | 0.13.0 draft | "Scan cards" in the Add menu: on-device camera scan of the printed code, picker (incl. low-confidence case SCAN-052 (e)), list to the import review (IMP-084); ADR-0014 accepted; privacy 0.8 approved |
+| SPEC-021 [[TCGplayer Prices]] | 0.5.0 draft | Daily (21:00 UTC) TCGCSV market prices in `prices/tcgplayer`, chips only, totals; places add up to Master; Collection tiles show a price while sorting by price (H-1733) |
+| SPEC-022 [[Card Symbols and Keyword Tags]] | 0.2.1 draft | Keyword tags and Riot's symbols in card text, Card facts, filters and chips; one switch turns the icons off; Riot has not allowed them (ADR-0018) |
+| SPEC-023 [[Test Draw]] | 0.1.3 draft | A dialog on Deck detail and in the deck editor that draws 4 random Main Deck cards; one mulligan of up to 2; nothing is saved |
 
 ## Waiting on RJ
-- **Board run 2026-12-14-1656 (TCGplayer prices and marks per place), one PR into `dev`:** merge it, then approve the production steps in the order in [[Cloud Functions]] (rules keep `lastSeenRelease` beside `showPrices`; `decks.copyMarks` index; all functions incl. `syncTcgPrices`, then one Force run; hosting last). RJ confirmed the 0.0.8 mark rule for trades by an unconverted giver (H-1616, 2026-12-22).
+### Before the next release (0.0.10): the one list
+RJ, 2026-12-25 (relayed): "After everything that's running now is done and merged, let's get a release planned with what's new notes". No OK for `main` yet. The order is *default, proposed*.
+1. **In `dev` (6d9c31f3):** board runs 12 to 14, Home, the Next button with endless lists, and the release fixes with the UI sweep (PRs 305 to 311). Validation PASS on b10ba97f ([[Validation Release 0.0.10]]). Staging was updated from this.
+2. **Phone test on staging: passed.** RJ, 2026-12-26 (relayed): "Everything looks good", with one change: prices on the collection list no longer link to TCGplayer, only card details do (H-2195). Also added: a bulk move can skip the copies in decks (H-2196).
+3. **One PR into `dev`** (`loop/H-2195-price-links`, code 1bb995c1): H-2195, H-2196, the privacy notice's new sentence (RJ: "A", relayed), both dates (2026-12-27, the release day, RJ: "today": What's new 0.0.10 and the notice's "Last updated") and these notes. The What's new text stays, RJ: "Nah keep it the way it is" (relayed). Only RJ merges it.
+   - **Validator: PASS** for H-2195, H-2196 and H-2190 on 1bb995c1 ([[Validation H-2195 H-2196]]). GitHub full round (52046335772): 1,490 passed, 2 failed, 7 not run, 9 skipped (the usual); both reds are proven test faults (H-2198, H-2199). PC: all green.
+4. **Server parts:** live, hardening too (H-2170). Still to check, the phone test named none of them: a saved pick on a friend's tile and its deletion with the account (H-1894); an accepted trade (H-1930); once signed in, the `prices/standins` switch and the signed Jarvan IV as `RAD-176*/167` (H-1840).
+5. **What must be true for the What's new entry** (SPEC-012 LOG-063; `/release prep` dates it without checking this). If one doesn't hold, its sentence changes, and that needs RJ, who approved the text ("yes", relayed).
+   - Your Displayed Cards is live (server part: yes, step 2). If not: the Friends line "Choose yours in Your Displayed Cards." and the line about the privacy notice.
+   - The card icons are on (`RIOT_SYMBOLS_ON`, ADR-0018; on in `dev`). If not: "Keywords and icons in card text".
+   - Prices are on in production (`enabled` in `prices/tcgplayer`: yes on 2026-12-25, look again before the release). If not: "Sort and filter by price".
+   - The entry now also covers what runs 12 to 14, Home and the Next button bring (H-2071); RJ said yes to the three texts for Home, shaky hands and endless lists ("Answer: a", relayed). RJ, 2026-12-26 (relayed): "the fixes for the ui sweep will also go into this release as "appearance improvements and bug fixes"".
+6. **Riot's ban list:** updated with the 2v2 wave (H-2072); the dates of that wave are placeholders.
+7. **`dev` → `main`,** only by RJ, then `/release after`. The clean start comes after the release. First in 0.0.11: H-2191 (by keyboard, a question can open twice and a second Delete removes a second copy).
+
+**Answered by RJ, 2026-12-26** (relayed; "Answer: a" to each, built that way): the green Main Deck step in Home's deck example is narrow, like the real New deck page; a friend's Collection stays fast, although "find in page" finds only the cards near the view ([[Friends and Visibility]] Open question 27).
+
+### Everything else
+- **Board run 13, new defaults for large text on phones (*default, proposed*):** [[Your Decks Ownership View]] Open question 48, [[My Collection]] 40, [[Accounts and Sync]] 47, [[Card Search and Filters]] 23.
+- **Board run 14, new defaults (*default, proposed*, no RJ words):** closing a saving search, Keep editing after Back and the no-price count, in SPEC-003, 006, 014, 019 and 021 (for example [[Card Search and Filters]] Open question 24, [[TCGplayer Prices]] 34).
+- **Open for 0.0.11:** H-2073 to H-2077, H-2079, H-2105 to H-2107, the sweep's later findings, the release fixes' rows H-2171 to H-2189 the retest's H-2165 to H-2169 and H-2191 to H-2194 (H-2191 is P2), and H-2197 to H-2199 ([[Handoff Board]]). Also still open: H-2005, H-2007, H-2008, H-2030, H-2034, H-2061 to H-2063, H-2070.
+- **What's new, new defaults (*default, proposed*):** [[Changelog]] Open question 26, with the few words on closed rows. RJ has seen them and asked for no change.
+- **H-1852:** a second look before the plain print of a card with an `a` print? Run 5's figures are in the row; run 6 answers it in part.
+- **Board run 2, new defaults (*default, proposed*):** [[My Collection]] Open question 37, [[Trades]] Open question 26, [[Wishlist]] Open question 28.
+- **Staging signed off, 2026-12-25** (dev e74e2bd6; RJ, relayed): "the staging looks good. we can mark it as complete". No details per item, and not an OK for a release. Still *default, proposed*: [[My Collection]] Open question 33, [[Test Draw]] Open question 2.
+- **Board run 2026-12-23:** still parked: H-1606.
+- **Left from the 0.0.9 TCGplayer release:** Cloud Functions release step 7 (one test account on production) and the open questions below.
   Open questions: [[Camera Card Scan]] 40, [[Accounts and Sync]] 39 to 44, [[Physical Copies and Folders]] 31, [[Trades]] 22 to 23, [[TCGplayer Prices]] 27 to 29.
-- **Board run 2026-12-14-1040:** H-1179 needs your decision; new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
+- **Board run 2026-12-14-1040:** new defaults to confirm in [[Accounts and Sync]] Open question 36, [[Your Decks Ownership View]] Open question 44, [[Home Page]] Open question 10, [[Tournament Deck Catalog]] (CAT-080 caption capitals).
 - **Camera card scan (H-1102, all *default, proposed* beyond RJ's words):** still open in [[Camera Card Scan]]: time-per-card target (1), reader size limit (2), IMP-084's no-Replace and Back rules (14), warm-up details (15), ultra-wide lens switch (5), Riot's App Note answer (12).
-- **Board run 2026-12-11-1142:** H-1224: approve a [[Validator Lessons]] L-023 sentence for `builder.md`.
+- **Clean-up, only on RJ's word:** the old `ci/*` test branches on GitHub, and old folders in `.claude/worktrees/` (first check that nothing exists only there). **Never delete `.claude/orchestrator/kept/`** in the main checkout: only there are the original icon drawings ([[Riot Card Design Elements 2026-12-24]]) and, in `scanner-measuring/`, the scripts that measure the scanner with Riot's card pictures (needed for H-1914, and for H-1768 if its measurement is repeated).
+- **Local events (researched 2026-12-25):** no public API. Parked by RJ, 2026-12-25 (H-2020, H-2021); don't ask again until RJ brings it up, then check first whether an events API exists. ([[Local Riftbound Events 2026-12-25]])
+- **Site address (H-1178):** parked by RJ, 2026-12-25, until the branding is worked out; don't ask again.
 - **Select mode defaults (H-1137; *default, proposed* beyond RJ's words):** a tile's copies are the ones it counts, read-only decks treated like locked, Card Inbox and folders before decks, the all-locked reason, the Move / Delete labels ([[My Collection]] Open question 23, [[Physical Copies and Folders]] Open question 27).
 - **Board run 2026-12-10 (all *default, proposed*):** [[Friends and Visibility]] Open question 19 (chip forms); [[Card Data Model]] Open question 27 (`description` vs `watcherText`) and the versioned image base (CARD-055, RJ may reverse); [[My Collection]] Open question 22a (empty Collection loads the snapshot for the date line).
 - **Friends and trades (default, proposed):** gift wording ([[Trades]] Open question 18); the card dialog with "Couldn't sync." at 1440 and 390 (H-936 / H-938).
 - **Collection import picks (H-272, 2026-12-07):** near-miss names can be picked; the builder's choices (start on "Leave it out", "(best match)" not checked, "Use all best matches", wording, the VARIANT_UNMAPPED note) are one "Needs RJ" Open question in [[Collection Import]] 0.20.
 - **Open questions for you (all default, proposed):** Collection dialog deck names as links? ([[Collection Components]] §6); no-op restore wording ([[Deck Import]] Open questions).
 - Kept local by RJ (2026-11-26): `brain/Build Matching.md` (`web/public/import/riot.txt` no longer used, 2026-12-10).
-- **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1101 to H-1104 (new ways to add cards, approved for later).
+- **Bulk tagging (H-1144, COLL-027; *default, proposed*):** [[My Collection]] Open question 24; the builder's four choices are H-1150. **Lower priority (RJ 2026-12-10):** H-1031, H-1032 (tag merge, colours), H-1103 (exports from other apps, approved for later).
 - **Production rules check (H-683):** the AC 22 check still needs a throwaway account or the `projects.test` API; production stays `unverified` until then ([[Accounts and Sync]] SYNC-160 (g)).
 - **Import, foil and promo (default, proposed):** open choices are listed in [[Collection Import]] Open question H-1167, plus [[Collection Import]] Open question (15) and [[Trades]] Open question 20 (e), (f). Sideboard in unsectioned deck codes: H-1155.
 - **Add menu (H-1105, specs 0.29 / 0.22 / 0.5, builder H-1106; all *default, proposed* beyond RJ's words):** `.xlsx` in Import (RJ said csv or txt), the menu on desktop too, the empty-state anchoring, the search groups, 99 per line ([[My Collection]] Open question 20, [[Card Search and Filters]] 16, [[Collection Import]] H-1105).
 - **SPEC-005 Open question 34:** during a fade, should a click reach only the same control in the same place (built, default, proposed) or whatever is under the pointer in the new layout?
 - **Decks screen reviews:** **H-382** Decks list still open (deferred by RJ 2026-11-25). **H-340**: try the deck import review step.
 - **Card / List switch (H-805, H-808):** a heading scrolled out of view moves, depending on how much the section's height differs between the views (not measured); keep the share rule or hold 4 px? ([[Your Decks Ownership View]] Open question 33, default, proposed).
-- **SPEC-001 0.6 `review` (H-941 part b, *default, proposed*):** Open questions 13 (set order; RAD is not last), 19 (identity = `name` + `subtitle`, champion units as "Kai'Sa, Survivor") and 20 (Legends by title only, "Daughter of the Void"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
-- **Before real card images ship:** add `map.rgpub.io` to the privacy notice's card-image host line (SYNC-103 item 9). Custom domain later (H-203).
+- **SPEC-001 `review` (H-941 part b, *default, proposed*):** Open questions 13 (set order; RAD is not last) and 19 (identity = `name` + `subtitle`, champion units as "Kai'Sa, Survivor"). Still: confirm the built result of the leading "a" / "the" rule (H-165).
+- **Custom domain:** later (H-203).
+- **Laptop test browser:** the full Chromium starts when `PLAYWRIGHT_BROWSERS_PATH` is set to the browser's real folder ([[Browser Tests]], "spawn UNKNOWN"; seen 2026-12-25). Nothing needs repair.
 - **Java PATH:** on the old PC agent shells still find Oracle Java 17 first (prepend `C:\Program Files\Microsoft\jdk-21.0.13.102-hotspot\bin`). The new PC (2026-11-25) has only JDK 21 and Node 22.23.5 (Node 24.17 breaks `firebase login`); rules tests run as-is.
-- **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order), 19 (identity name + subtitle), 20 (Legend names); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
+- **Live card data (RJ 2026-12-08), open for RJ (default, proposed):** SPEC-001 Open questions 13 (set order) and 19 (identity name + subtitle); SPEC-002 17–19 (tokens in decks, special-alt / ultimate, ban-list Legend names); SPEC-003 H-944a–c; SPEC-014 8.
 - **H-042:** weekly research refresh, RJ 2026-12-09: "not yet. I'll let you know when". **H-203** custom domain: "not yet". Both wait at lower priority (RJ 2026-12-10).
 
 ## Next for the loop
-**Board run 2026-12-14-1656 (prices and marks, one PR):** all items validated, H-1539 passes. Next: H-1611, H-1613, H-1614, H-1618 (P3 tests), then H-1221, H-1503 to H-1505.
+**Next:** finish release step 2 above, then staging, then the release. **After the release RJ archives every session and starts new ones** (RJ 2026-12-25, relayed): whatever a later session needs is written in `brain/`, not only in a session or a notes folder. **Still open from earlier runs:** run 6's promo tick is built and switched off (`promoTick`) until RJ has promo cards for a phone check (H-1768); H-1607 waits for RJ's try with real cards; H-1950 waits for RJ (keep an unfinished set checklist when the tab closes, needs a privacy line); H-1221 waits for its desktop branch.
 
 ## Biggest unknowns
 The live payload (2026-12-08) shows variants as their own printings (`a` and `*` suffixes) and runes as cards; SPEC-001 0.5 maps champion and signature flags from `superTypeIds`; the image host is known (2026-12-09, RJ; not in Riot's docs, versioned paths `unverified`); still open: set order (SPEC-001 Open question 13) and Riot's hotlink-vs-cache rule.

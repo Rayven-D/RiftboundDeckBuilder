@@ -1,0 +1,10 @@
+// H-1888 (Brief H-830 §10 (3)): on touch, every Material button on the friends and trades pages is 44 px, through its
+// height token, set once on the page's host. A mouse keeps Material's 40 px. (`.button` links have their own 44 px.)
+@mixin touch-targets {
+  @media (pointer: coarse) {
+    --mat-button-filled-container-height: 44px;
+    --mat-button-outlined-container-height: 44px;
+    --mat-button-text-container-height: 44px;
+    --mat-icon-button-state-layer-size: 44px;
+  }
+}

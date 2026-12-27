@@ -11,6 +11,10 @@
  * it are shaded taken from the card's code (real cards differ there: rules text, frame; two fake cards that differ only
  * in two digits of a 5 px code are the same picture to the check), and since H-1569 blocks of art above its name, too faint for the reader's binarisations; `cover` lays a plain region over the box (a hand passing); `fps` sets the stream's frame rate; and
  * `installScanCounters` counts the gate's grabs and the video's frames.
+ *
+ * H-1780 (SCAN-167 to SCAN-171): `passHand` lets a hand pass through the box that may lay a card; `light` changes the light on a
+ * still card; `soft` puts the picture out of focus; `holdExtraCopy` keeps the extra copy's timer from ending in the tests of
+ * reads, and `tune` sets the tuning a test needs.
  */
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
@@ -29,6 +33,13 @@ export interface FakeCard {
    * which "2 of 3" needs (SCAN-022 0.3.1).
    */
   readonly light?: boolean;
+  /**
+   * H-1779: white print on a light grey card, as on a full art card, which only the adaptive filter reads. The
+   * table and the card's edge are far darker than the card, so Otsu's one threshold for the whole crop falls between those and the
+   * card, and print and card both turn white. The default dark print can't be used for "one filter only": the adaptive filter
+   * sees the light rims around thick dark digits, which was enough to read the code on GitHub's Linux machines (most likely their font).
+   */
+  readonly pale?: boolean;
   /** H-1569: what its art is drawn from, in place of the code: two printings with one art. */
   readonly art?: string;
   /** H-1600: the card it was laid on, showing 8 % below it: the lower card's printed code peeks out, its name does not. */
@@ -46,6 +57,15 @@ export interface FakeCamState {
   /** H-1561: a plain region over the guide box (a hand passing; too flat to read). */
   /** A plain region over the box (an empty table to the app), or a hand. */
   cover: boolean | 'hand';
+  /** H-1780: a hand on its way through the box (`passHand` sets it): in from the lower right, over the box, out again. */
+  pass: { from: number; ms: number; card?: FakeCard; held?: FakeCamState['held'] } | null;
+  /** H-1780: the light: 'steady' flickers by up to 2 %; 'torch' adds a trembling glare, 'shadow' a shadow that crosses every 3 s. */
+  light: 'steady' | 'torch' | 'shadow' | null;
+  /**
+   * H-1780: the whole picture out of focus. `true`: too soft to read (SCAN-029: its code band scores about 2 to 3, the least is
+   * 15), yet with detail (SCAN-156: a card, not an empty table). 'mild': blurred, but over that least for most cards.
+   */
+  soft: boolean | 'mild';
   /** H-1561: frames a second of the canvas stream (20 by default). */
   fps: number;
   /** getUserMedia rejects with this DOMException name. */
@@ -106,6 +126,9 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       held: { x: 0, y: 0, scale: 1 },
       shake: 0,
       cover: false,
+      pass: null,
+      light: null,
+      soft: false,
       fps: 20,
       fail: null,
       failFirst: null,
@@ -136,7 +159,7 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       vibrateAt: [],
       notesAt: [],
       ...init,
-    } as Record<string, unknown> & { card: { code: string | null; name?: string[]; turn?: 'cw' | 'ccw'; plain?: boolean; light?: boolean; under?: object } | null };
+    } as FakeCamState;
     (window as unknown as { __cam: unknown }).__cam = cam;
     if (!window.isSecureContext || !navigator.mediaDevices || !(document instanceof HTMLDocument)) return;
     const canvas = document.createElement('canvas');
@@ -164,8 +187,8 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
     };
 
     const face = (w: number, h: number, c: NonNullable<typeof cam.card>) => {
-      const ink = c.light ? '#f4f1ea' : '#111';
-      ctx.fillStyle = c.light ? '#26262b' : '#f4f1ea';
+      const ink = c.pale ? '#fff' : c.light ? '#f4f1ea' : '#111';
+      ctx.fillStyle = c.pale ? 'rgb(150, 150, 150)' : c.light ? '#26262b' : '#f4f1ea';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#222';
       ctx.lineWidth = Math.max(2, w * 0.01);
@@ -180,7 +203,8 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         let hash = 7;
         for (const ch of c.art ?? c.code ?? (c.name ?? []).join(' ')) hash = (hash * 33 + ch.charCodeAt(0)) >>> 0;
         const parts = [0b011, 0b101, 0b110, 0b000][(hash >>> 7) % 4];
-        ctx.fillStyle = c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
+        // A pale card's is 30 darker than the card: under the 40 at which the adaptive filter sees print.
+        ctx.fillStyle = c.pale ? 'rgb(120, 120, 120)' : c.light ? 'rgb(72, 72, 70)' : 'rgb(160, 160, 156)';
         for (let i = 0; i < 3; i++) if (parts & (1 << i)) ctx.fillRect(w * (0.02 + i * 0.21), h * 0.82, w * 0.21, h * 0.095);
         // H-1569: the art, 4 x 4 blocks above the name crop (from 50 %), shaded by the code in the same faint grey: the
         // picture check looks at the whole card (SCAN-132 (g)), and every real card has its own art. A dark card's is lighter,
@@ -190,6 +214,10 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
           hash = (Math.imul(hash, 1103515245) + 12345) >>> 0;
           if (hash & 0x10000) ctx.fillRect(w * (0.2 + (i % 4) * 0.15), h * (0.08 + Math.floor(i / 4) * 0.09), w * 0.15, h * 0.09);
         }
+        // H-1900: art at the far end too. Turned right, that end lies where the sharpness check looks (SCAN-029, the upright code
+        // band). The blocks above come from the code's text, and for some codes (276*/298) none reaches in there, so nothing was
+        // read. Real Battlefields score 3000 and more there (15 is needed).
+        if (c.light && c.turn) ctx.fillRect(w * 0.84, h * 0.4, w * 0.1, h * 0.3);
         ctx.fillStyle = ink;
       }
       const lines = c.name ?? [];
@@ -249,14 +277,11 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
       ctx.translate(-g.h / 2, -g.w / 2 + g.w * down);
       face(g.h, g.w, c);
     };
-    const drawAll = () => {
-      draw();
-      if (!cam['cover']) return;
-      const g = guide();
+    const cover = (g: ReturnType<typeof guide>, hand: boolean) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#6b6b6b';
       ctx.fillRect(g.x - g.w * 0.1, g.y - g.h * 0.1, g.w * 1.2, g.h * 1.3);
-      if (cam['cover'] !== 'hand') return;
+      if (!hand) return;
       // H-1600: a hand, not an empty table (SCAN-156): fingers with their edges and creases.
       for (let i = 0; i < 4; i++) {
         const x = g.x + g.w * (0.12 + i * 0.22);
@@ -264,6 +289,62 @@ export async function installFakeCamera(page: Page, init: Partial<Pick<FakeCamSt
         ctx.fillRect(x, g.y - g.h * 0.1, g.w * 0.18, g.h * 1.3);
         ctx.fillStyle = '#7a5040';
         for (let k = 1; k < 4; k++) ctx.fillRect(x, g.y + g.h * k * 0.25, g.w * 0.18, Math.max(2, g.h * 0.015));
+      }
+    };
+    /** H-1780: the light over the whole picture. */
+    const shine = (light: string) => {
+      const g = guide();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(0, 0, 0, ${Math.random() * 0.02})`;
+      ctx.fillRect(0, 0, W, H);
+      if (light === 'torch') {
+        // On the art, clear of the name and the code; it trembles by 1 % of the box.
+        const x = g.x + g.w * (0.6 + Math.random() * 0.01);
+        const y = g.y + g.h * (0.25 + Math.random() * 0.01);
+        const glare = ctx.createRadialGradient(x, y, 0, x, y, g.h * 0.16);
+        glare.addColorStop(0, `rgba(255, 255, 255, ${0.9 + Math.random() * 0.1})`);
+        glare.addColorStop(0.5, 'rgba(255, 255, 255, 0.6)');
+        glare.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glare;
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+      } else if (light === 'shadow') {
+        // Soft edges, as wide as the box, across it in 1 of every 3 s.
+        const x = g.x - g.w * 1.5 + ((performance.now() % 3000) / 1000) * g.w * 3;
+        const shade = ctx.createLinearGradient(x, 0, x + g.w, 0);
+        shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        shade.addColorStop(0.5, 'rgba(0, 0, 0, 0.4)');
+        shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(x, 0, g.w, H);
+      }
+    };
+    const small = document.createElement('canvas');
+    const smallCtx = small.getContext('2d')!;
+    const drawAll = () => {
+      const pass = cam['pass'] as FakeCamState['pass'];
+      const p = pass ? (performance.now() - pass.from) / pass.ms : 0;
+      // The hand is over the box: the card it lays lies there from now on.
+      if (pass?.card && p >= 0.5) {
+        if (pass.held) cam['held'] = pass.held;
+        cam.card = { ...pass.card } as typeof cam.card;
+        pass.card = undefined;
+      }
+      draw();
+      if (cam['cover']) cover(guide(), cam['cover'] === 'hand');
+      if (pass && p < 1) {
+        const g = guide();
+        const away = 1 - Math.sin(Math.PI * p);
+        cover({ ...g, x: g.x + g.w * away, y: g.y + g.h * 1.4 * away }, true);
+      } else if (pass) cam['pass'] = null;
+      if (cam['light']) shine(cam['light'] as string);
+      if (cam['soft']) {
+        const by = cam['soft'] === 'mild' ? 16 : 48;
+        small.width = W / by;
+        small.height = Math.round(H / by);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        smallCtx.imageSmoothingQuality = 'high';
+        smallCtx.drawImage(canvas, 0, 0, small.width, small.height);
+        ctx.drawImage(small, 0, 0, W, H);
       }
     };
     setInterval(drawAll, 1000 / (cam['fps'] as number));
@@ -364,11 +445,67 @@ export async function showCard(page: Page, card: FakeCard | null): Promise<void>
   await page.evaluate((c) => ((window as unknown as { __cam: { card: unknown } }).__cam.card = c), card);
 }
 
+/**
+ * H-1780 (ACs 181, 182, 187 to 189): a hand passes through the box for `ms` and, when `card` is given, lays it there halfway (at
+ * `held`, with `fixed`). The same card at the same spot ends in the same picture as before. Returns when it came in (page clock).
+ */
+export function passHand(page: Page, o: { ms?: number; card?: FakeCard; held?: FakeCamState['held'] } = {}): Promise<number> {
+  return page.evaluate((o) => {
+    const from = performance.now();
+    (window as unknown as { __cam: { pass: unknown } }).__cam.pass = { ms: 250, ...o, from };
+    return from;
+  }, o);
+}
+
+/** SCAN-167 (b): the message for the last card still lying there. */
+export const SAME_CARD = 'Card already scanned. Adding an extra copy in 2 seconds.';
+
+/** `extraCopyMs` out of reach: the message shows and stays, and nothing is added by itself. */
+export const NEVER = 1_000_000_000;
+
+/**
+ * SPEC-020 "Since 0.8.0" (H-1780): a test that keeps a card in the box and checks that no **read** adds a copy holds the extra
+ * copy's timer off. Before `page.goto`; it holds for every scan screen the page opens, also after a reload. `setExtraCopy`
+ * changes it later.
+ */
+export async function holdExtraCopy(page: Page): Promise<void> {
+  await page.addInitScript((never) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const w = window as unknown as { __extraCopyMs: number; ng?: Any };
+    w.__extraCopyMs = never;
+    setInterval(() => {
+      const el = document.querySelector('app-scan-screen');
+      const t = el && w.ng?.['getComponent']?.(el)?.decider?.t;
+      if (t && t.extraCopyMs !== w.__extraCopyMs) t.extraCopyMs = w.__extraCopyMs;
+    }, 50);
+  }, NEVER);
+}
+
+/** After `holdExtraCopy`, on the open scan screen: the real 2 s again, or off again (`NEVER`). */
+export async function setExtraCopy(page: Page, ms: number): Promise<void> {
+  await page.evaluate((ms) => ((window as unknown as { __extraCopyMs: number }).__extraCopyMs = ms), ms);
+  await tune(page, { extraCopyMs: ms });
+}
+
+/** Sets values of the open scan screen's tuning (`decider.t`), read live by the app. */
+export async function tune(page: Page, v: { extraCopyMs?: number; extraCopiesMax?: number; pauseMs?: number; movesMax?: number; resetTiles?: number }): Promise<void> {
+  await page.evaluate((v) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ng = (window as unknown as { ng: { getComponent(e: Element | null): Any } }).ng;
+    const t = ng.getComponent(document.querySelector('app-scan-screen'))['decider']['t'] as Any;
+    if (v.extraCopyMs !== undefined) t['extraCopyMs'] = v.extraCopyMs;
+    if (v.extraCopiesMax !== undefined) t['extraCopiesMax'] = v.extraCopiesMax;
+    if (v.pauseMs !== undefined) t['pauseMs'] = v.pauseMs;
+    if (v.movesMax !== undefined) t['held']['movesMax'] = v.movesMax;
+    if (v.resetTiles !== undefined) t['picture']['resetTiles'] = v.resetTiles;
+  }, v);
+}
+
 export async function camState(page: Page): Promise<FakeCamState> {
   return page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { __cam: unknown }).__cam)) as FakeCamState);
 }
 
-/** Removes the camera API (the three-pill menu, SPEC-007 AC 74 v0.41). */
+/** Removes the camera API (the four-pill menu, SPEC-007 AC 74). */
 export async function removeCameraApi(page: Page): Promise<void> {
   await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }));
 }
@@ -377,11 +514,12 @@ export async function removeCameraApi(page: Page): Promise<void> {
  * SCAN-106 (AC 46): holds the reader's answers back, so a test can act while a read runs (call before `page.goto`).
  * `hold`: which answers wait (the name reads are the ones in page mode 6); `confidence`: every word comes back
  * with it (10: a `light` card's code locks once both filters read it and its name is checked, SCAN-022, SCAN-027; 90: it locks at once); `reads` counts the reads started.
+ * `misread` (H-1607): while `window.__reader.misread` is true, every answer has `from` replaced by `to` (the same card, read wrong).
  */
-export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number }): Promise<void> {
+export async function installHeldReader(page: Page, init: { hold: 'none' | 'all' | 'names'; confidence?: number; /** Each read takes at least this long (a phone's). */ readMs?: number; misread?: { from: string; to: string } }): Promise<void> {
   await page.addInitScript((init) => {
     // H-1561: `log` has each read's start and end (page clock, worker number) for the reader-call counts of ACs 67 to 75.
-    const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
+    const reader = { hold: init.hold, held: [] as (() => void)[], reads: 0, names: 0, workers: 0, misread: false, log: [] as { t: number; w: number; e: 's' | 'e'; text?: string }[] };
     (window as unknown as { __reader: unknown }).__reader = reader;
     const grade = (v: unknown): void => {
       if (!v || typeof v !== 'object') return;
@@ -390,12 +528,19 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
         else grade(x);
       }
     };
+    const misread = (v: unknown): void => {
+      if (!v || typeof v !== 'object' || !init.misread) return;
+      for (const [k, x] of Object.entries(v)) {
+        if (typeof x === 'string') (v as Record<string, unknown>)[k] = x.split(init.misread.from).join(init.misread.to);
+        else misread(x);
+      }
+    };
     const Native = window.Worker;
     window.Worker = class extends Native {
       private names = false;
       private readonly id = reader.workers++;
       private from = 0;
-      override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: never): void {
+      override postMessage(message: { action?: string; payload?: { params?: Record<string, string> } }, options?: StructuredSerializeOptions | Transferable[]): void {
         if (message.action === 'setParameters') this.names = message.payload?.params?.['tessedit_pageseg_mode'] === '6';
         if (message.action === 'recognize') {
           reader.reads++;
@@ -403,7 +548,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
           reader.log.push({ t: performance.now(), w: this.id, e: 's' });
           if (this.names) reader.names++;
         }
-        super.postMessage(message, options);
+        super.postMessage(message, options as StructuredSerializeOptions);
       }
       override set onmessage(fn: (e: { data: unknown }) => void) {
         super.onmessage = (e: MessageEvent) => {
@@ -415,6 +560,7 @@ export async function installHeldReader(page: Page, init: { hold: 'none' | 'all'
         const answer = (e: MessageEvent) => {
           reader.log.push({ t: performance.now(), w: this.id, e: 'e', text: String((e.data.data as { text?: unknown } | undefined)?.text ?? '').trim() });
           if (init.confidence !== undefined) grade(e.data.data);
+          if (reader.misread) misread(e.data.data);
           const data = e.data;
           if (reader.hold === 'all' || (reader.hold === 'names' && this.names)) reader.held.push(() => fn({ data }));
           else fn({ data });
@@ -640,7 +786,7 @@ export async function installScanLog(page: Page): Promise<void> {
         return res;
       };
     };
-    wrap('noteCode', (a) => ({ read: code(a[0]), frame: Math.round(a[2] ?? a[1]) }));
+    wrap('noteCode', (a) => ({ read: code(a[0]), frame: Math.round(Number(a[2] ?? a[1])) }));
     wrap('noteName', (a) => ({ text: a[0]['text'], matches: (a[0]['matches'] as Any[]).slice(0, 2).map((m) => `${m['card'].name}:${(m['score'] as number).toFixed(2)}`).join(' ') }));
     wrap('handle', (a, res) => (a[0]['soft'] ? null : { code: a[0]['code'] === undefined ? 'none' : code(a[0]['code']), res: res['kind'] === 'idle' ? res['status'] : res['kind'] }));
     wrap('lock', (a) => ({ lock: a[0]['printing'].printingId, rule: a[0]['rule'] }));

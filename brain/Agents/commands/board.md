@@ -2,71 +2,77 @@
 description: Run the closed development loop over the Handoff Board until it runs out of actionable items or hits the round cap
 argument-hint: "[max rounds, default 5]"
 ---
-Run the Rift Builder dev loop. Max rounds: $ARGUMENTS (default 5 if empty).
+Run the Rift Builder dev loop. Max rounds: $ARGUMENTS (default 5 if empty). To let Claude keep coming
+back to the board on its own, run `/loop /board`.
 
-This is the project's board loop. It was called `/loop` until 2026-11-24 and was renamed so it no
-longer hides Claude Code's built-in `/loop`. To let Claude keep coming back to the board on its own,
-run `/loop /board`.
+This file is the procedure. `brain/07-Loop/Loop Protocol.md` holds the shared rules it uses: item
+statuses, picking order, owners, gates and the git policy. If the two ever disagree, stop and tell RJ.
 
-Follow `brain/07-Loop/Loop Protocol.md` exactly. In short:
+## Standing rules (RJ, to save usage)
+- **One session, in order.** One group at a time, built and validated before the next. No parallel
+  sessions, no orchestrator, no parallel subagents in separate worktrees.
+- **One branch, one PR per run.** All work and bookkeeping goes on `loop/board-<YYYY-MM-DD-HHMM>`.
+- **Group items** in the same area or dependency chain: one dispatch per owner, one `/validate <IDs>`.
+  A round is one group.
+- **Read light.** `brain/Current State.md`, the `## Open` section of the board, and a spec's Summary
+  first. The full requirement only when the item needs it. Skip `brain/Archive/`.
+- **Short briefs, short reports.** Give a subagent the item rows, links and Accept checks; it reads the
+  files itself. Ask for at most 15 lines back: verdict, files changed, follow-ups filed.
+- **`ui-engineer` only when needed:** new screens and big layout changes. Skip its brief and critique for
+  small additions to screens it has already reviewed.
+- Keep this context under about 600k tokens; compact there.
 
-1. **Preflight:** no uncommitted changes to tracked files (untracked files are fine: leave them alone
-   and never stage them); switch to `dev`, creating it from `main` if missing. Run `git fetch origin`
-   and `git merge --ff-only origin/dev` so `dev` has every item PR that has been merged. If it can't
-   fast-forward, stop and report (local `dev` and `origin/dev` have diverged). Read
-   `brain/Current State.md`, `brain/05-Handoffs/Handoff Board.md`, and `brain/07-Loop/Validation Checks.md`.
-   If tracked files have uncommitted changes, stop and report: someone is working in this checkout.
-   Create the run's bookkeeping branch `loop/board-<YYYY-MM-DD-HHMM>` from `dev` (`git branch`, no checkout yet).
-2. **Each round:**
-   a. Pick the actionable item: status `todo`, all `depends` are `done` **on `dev`** (an item whose
-      PR is still open is not `done` yet, so its dependents wait for the merge), owner is an agent
-      (not RJ), no open PR from a `loop/<ID>-*` branch (`gh pr list --base dev --state open`), and
-      the highest priority (P0 → P3), oldest first.
-   b. Run `git checkout -b loop/<ID>-<slug> dev`, then mark the item `doing` on that branch.
-   c. Dispatch the owning subagent (`riftbound-researcher`, `spec-writer`, `ui-engineer`, `builder`)
-      with the item row, its links, and its Accept check. Code changes come only from `builder`
-      (`ui-engineer` writes design guidance only): if a spec, research or design item turns out to
-      need code, file a `builder` item instead of adding the code to this one.
-   d. Dispatch `validator` on the item.
-   e. On **PASS** (RJ 2026-11-24: every item gets its own branch and its own PR into `dev`):
-      mark the item `done` with a link to the validator result, commit `"<ID>: <summary>"` on the
-      item branch, run `git push -u origin loop/<ID>-<slug>`, then
-      `gh pr create --base dev --head loop/<ID>-<slug> --title "<ID>: <summary>"` with a body that
-      gives the item row, what changed, the validator result, and any follow-up items it filed.
-      Do **not** merge the branch into `dev` locally. RJ merges the PR, unless step e3 applies.
-      Return to `dev`.
-      On **FAIL**: commit what exists on the item branch as `"<ID>: WIP (validation failed)"` (keep it
-      local: no push, no PR) and return to `dev`. On the bookkeeping branch, increment the item's
-      attempts and set it back to `todo` (after 3 attempts, `needs-RJ`), add the validator's
-      follow-up items, and commit.
-      If a push or `gh` call fails, never force: add a `needs-RJ` item with the error on the
-      bookkeeping branch and carry on.
-   e3. **Brain-only PRs merge themselves (RJ 2026-11-24).** Right after opening a PR, list its files
-      with `gh pr diff <n> --name-only`. If **every** path starts with `brain/`, merge it yourself:
-      `gh pr merge <n> --merge` (a merge commit, like `--no-ff`; keep the branch). Then
-      `git checkout dev && git fetch origin && git merge --ff-only origin/dev`, so the next item
-      branches from a `dev` that has it and its dependents become actionable in this run. If any
-      path is outside `brain/` (code, `data/`, `services/`, `web/`, `CLAUDE.md`, config), leave the PR
-      for RJ. If the merge fails (conflict, check failing, not mergeable), don't fix it by force:
-      leave the PR open for RJ, note it in the report, and carry on.
-   f. **Gates park, they don't stop.** If the work produced something only RJ can approve (a
-      proposed ADR, a UI screen ready for review, a spec flagged `review`), add a `needs-RJ` item and
-      list it under "Waiting on RJ" in `brain/Current State.md` (both on the bookkeeping branch), and
-      **carry on** with the next actionable item. Items that depend on the parked one are not
-      actionable, so they wait automatically. Never work around a gate (never treat a `needs-RJ`
-      item or anything that depends on it as approved).
-   g. **Hard stop** (end the run at once, even with items left) only for gate 5 in the protocol:
-      anything destructive or irreversible, or anything that would touch outside services or
-      accounts (deploy, Firebase, Riot API keys, paid services, any push other than a `loop/*`
-      branch for its PR).
-3. **Stop** when there are no actionable items, a hard stop is hit, or the round cap is reached.
-4. **Report:** on the bookkeeping branch, append an entry to `brain/06-Sessions/Session Log.md`
-   (with each item's PR link), update `brain/Current State.md`, and commit. Push it and open its PR
-   into `dev` titled `"Board run <date>: log and board state"`; say in the body that it should be
-   merged after the run's item PRs (it touches the same board rows). It is brain-only, so apply step e3
-   to it last, after the item PRs are merged. Then tell RJ: every PR opened (links) and which ones
-   were merged by the loop, what got done, every gate parked this run (with links), and what's next.
+## Models
+Pass `model` on every dispatch and say it in one line. Effort comes from each agent's own file.
 
-Never commit to `dev` directly, never push `dev` or `main`, never merge a PR that touches anything
-outside `brain/` (step e3), never merge into `main`, never enable auto-merge,
-never force, never rebase shared branches, never delete unmerged branches, never edit `.obsidian/`.
+| Model | Use for |
+|---|---|
+| Opus | Work on shared engines (`core/copies/`, `core/decks/`, `core/sync/`, legality), camera scan locking, Firestore rules, data migrations, behaviour that spans three or more specs, and any item that already failed validation once |
+| Sonnet | Every other build, including mid-sized features with a clear spec; spec and research work |
+| Haiku | Mechanical steps |
+
+**Trial since 2026-12-24:** mid-sized builds on Sonnet, and `spec-writer` at high effort. After about 30
+validations run `node brain/Agents/scripts/ledger-stats.js 2026-12-24` and tell RJ whether first-try passes
+went up or down.
+
+## 1. Preflight
+1. Tracked files must have no uncommitted changes; if they do, stop and report (someone is working here).
+   Leave untracked files alone and never stage them.
+2. `git fetch origin`, switch to `dev`, `git merge --ff-only origin/dev`. If it can't fast-forward, stop and report.
+3. `node brain/Agents/scripts/sync-agents.js --check`. If it reports differences, name them in the final
+   report and carry on. Never overwrite either side by yourself.
+4. Read Current State, the board's `## Open` section and `brain/07-Loop/Validation Checks.md`.
+5. `git checkout -b loop/board-<YYYY-MM-DD-HHMM> dev`. If the board has `done` rows, trim them first
+   (`node .claude/scripts/trim-board.js <repo root> "<date label>"`) and commit.
+
+## 2. Each round
+1. **Pick** the next group by the Loop Protocol's picking order. Items RJ named come first. Skip an item that
+   already has an open PR (`gh pr list --base dev --state open`). A dependency is met when it is `done` on `dev`
+   or passed earlier in this run. Mark the items `doing`.
+2. **Dispatch** the owning agent. Only `builder` changes code; if a spec, research or design item turns out to
+   need code, file a `builder` item. `spec-writer` has no shell, so when it returns run
+   `node brain/Agents/scripts/precheck.js --fix-pins` yourself.
+3. **Validate** with `/validate <IDs>`. It runs the pre-check first and sends its failures back to the author
+   without using up a validator run. Never dispatch `validator` directly.
+4. **PASS:** mark the items `done` with a link to the validation note and commit `"<IDs>: <summary>"`.
+5. **FAIL:** put the group's work on a local branch `loop/<ID>-<slug>` as `"<ID>: WIP (validation failed)"`
+   (no push, no PR) and take it off the run branch. On the run branch keep only the bookkeeping: attempts +1,
+   status `todo` (`needs-RJ` after 3 attempts), and the validator's new rows. A retry starts from the WIP branch.
+6. **Gates** park the item and the run carries on. Gate 5 ends the run at once (Loop Protocol, "Gates").
+
+Stop when nothing is actionable, gate 5 is hit, or the round cap is reached.
+
+## 3. Finish
+1. Add a Session Log entry, update `brain/Current State.md`, run `trim-board.js`, and commit.
+2. Run `/brain-upkeep` (it commits on this branch).
+3. `git push -u origin <run branch>`, then `gh pr create --base dev --title "<all IDs>: <summary>"`. The body lists
+   each item with what changed, its validation result and the follow-ups filed. Check `baseRefName` is `dev`.
+4. If every path in `gh pr diff <n> --name-only` starts with `brain/`, merge it: `gh pr merge <n> --merge`, keep the
+   branch, then fast-forward `dev`. Any other path: leave the PR for RJ. Never force a merge that fails.
+5. Tell RJ: the PR link and whether it was merged, what got done, the gates parked (with links), and what's next.
+
+If a push or a `gh` call fails, add a `needs-RJ` item with the error and carry on.
+
+## Never
+Commit to `dev`; push `dev` or `main`; merge into `main`; merge a PR that touches anything outside `brain/`;
+enable auto-merge; force-push; rebase shared branches; delete unmerged branches; edit `.obsidian/`.

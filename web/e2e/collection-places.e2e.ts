@@ -5,19 +5,13 @@
  * location button opens the "Show" sheet. No console errors.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { watchErrors } from './console-errors';
+import { blockFirebase, buildSeed, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
   seed = await buildSeed();
 });
-
-function watchErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Collection places' });
 const snack = (page: Page) => page.locator('mat-snack-bar-container').last();
@@ -72,6 +66,7 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await expect(move.getByRole('heading', { name: /^Move / })).toBeVisible();
   await expect(move.getByRole('radio', { name: /Card Inbox/ })).toHaveAttribute('aria-disabled', 'true');
   await move.getByRole('radio', { name: /Main binder/ }).check();
+  await pressPauseOver(page);
   await move.getByRole('button', { name: 'Move 1 copy' }).click();
   await expect(snack(page)).toContainText(/Moved 1 .+ to Main binder\./);
   await expect(snack(page).getByRole('button', { name: 'Undo' })).toBeVisible();
@@ -96,10 +91,12 @@ test('H-723 desktop 1440: rail, New folder, Move, Remove from folder, Delete fol
   await page.getByRole('menuitem', { name: 'Delete folder' }).click();
   const confirm = page.getByRole('alertdialog'); // the shared confirm dialog (RJ 2026-12-01)
   await expect(confirm).toContainText('Delete Main binder?');
+  await pressPauseOver(page);
   await confirm.getByRole('button', { name: 'Delete folder' }).click();
   await expect(page).toHaveURL(/in=none/);
   await expect(snack(page)).toContainText('Folder deleted.');
   await expect(rail(page).getByRole('link', { name: /^Main binder/ })).toHaveCount(0);
+  await noticeSettled(page);
   await snack(page).getByRole('button', { name: 'Undo' }).click();
   await expect(rail(page).getByRole('link', { name: /^Main binder/ })).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('desktop-places.png') });
@@ -126,7 +123,7 @@ test('H-723 / COLL-121 phone 390: the location switcher (the heading row) opens 
   await page.goto('/collection');
   await expect(page.locator('app-collection-tile').first()).toBeVisible();
   await expect(rail(page)).toHaveCount(0);
-  // Keyboard, not a click: the blocked sync's "Couldn't sync" notice sits over the heading row on phones.
+  // The keyboard way in.
   await page.getByRole('button', { name: 'Location: Master collection' }).focus();
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog');

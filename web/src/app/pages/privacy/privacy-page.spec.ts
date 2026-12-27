@@ -7,12 +7,12 @@ import { PrivacyPage } from './privacy-page';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const DATE_MARKER = '[set on release: date dev → main ships sign-in]';
-/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-23 release date of the 0.12 price text (SPEC-021 / SYNC-187, H-1622). */
+/** SYNC-174 (b, c): "Effective" stays; "Last updated" is the 2026-12-27 release date (0.0.10). */
 /** H-1420 Home finding 5: shown in What's new's date style (the source keeps the ISO dates). */
 const EFFECTIVE = 'Effective November 25, 2026';
-const UPDATED = 'Last updated December 23, 2026';
+const UPDATED = 'Last updated December 27, 2026';
 /** The notice source holds the two date paragraphs stacked, a blank line between (H-1215). */
-const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-23/;
+const SHIPPED_LINES = /Effective 2026-11-25\r?\n\r?\nLast updated 2026-12-27/;
 /** AC 66 (v0.17.2, H-249): case-sensitive strings the notice text must not contain. */
 const ABSENT = ['Dallas', 'Texas', 'us-south1', 'Firestore', 'Firebase Authentication', 'Firebase Hosting', 'or system'];
 
@@ -47,20 +47,22 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(text(el)).not.toMatch(/Effective \d{4}-\d{2}-\d{2}/);
   });
 
-  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style) and shows the last-updated date 2026-12-23 as "December 23, 2026", with no release marker left', async () => {
+  it('SYNC-174 (b, c) / AC 66 / H-1420 Home finding 5 / H-1622 the page keeps the effective date 2026-11-25 as "November 25, 2026" (What\'s new\'s style); "Last updated" is the release date 2026-12-27 as "December 27, 2026", with no release marker left', async () => {
     const el = await render();
     expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
     expect(text(el).split('November 25, 2026')).toHaveLength(2); // effective date
-    expect(text(el).split('December 23, 2026')).toHaveLength(2); // last-updated date
+    expect(text(el).split('December 27, 2026')).toHaveLength(2); // last-updated date
     expect(text(el)).not.toContain('[set on release');
     expect(text(el)).not.toMatch(/\d{4}-\d{2}-\d{2}/); // no ISO date shown
   });
 
-  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12 word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copy of the public price list', async () => {
+  it('SPEC-021 / SYNC-187 (H-1622) the page carries Privacy Notice 0.12, 0.15 for the browser and 0.16 for the price link, word for word: the stored price switch, prices from our own database with nothing sent to TCGplayer, and the browser\'s copies of the public lists of extra cards and of prices', async () => {
     const all = text(await render());
     expect(all).toContain('your "Show TCGplayer prices" choice (on or off, nothing else), once you change it;');
-    expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. A price is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
-    expect(all).toContain('When prices are shown, your browser also keeps a copy of the public price list (no personal data) in its local storage on this device; it stays when you sign out.');
+    expect(all).toContain("Card prices come from our own database, not from TCGplayer: we copy TCGplayer's public prices there once a day, and showing them sends TCGplayer nothing about you. The price in a card's details is also a link to TCGplayer's website; only if you press it does your browser open TCGplayer's page, which then sees what any website sees. Card pictures are loaded straight from Riot Games' picture server");
+    expect(all).toContain('Your browser also keeps a copy of a public list of extra cards and, when prices are shown, of the public price list (no personal data in either) in its local storage on this device; both stay when you sign out.');
+    expect(all).not.toContain('When prices are shown, your browser also keeps');
+    expect(all).not.toContain('it stays when you sign out');
   });
 
   it('SPEC-020 AC 28 / SCAN-084 (H-1229) the page carries Privacy Notice 0.9 word for word: the "no pictures" bullet, "Your camera" after "What we do not collect", the session-storage, chime and chosen-camera (SCAN-107, H-1266) sentences, and the "Who receives it" sentence', async () => {
@@ -72,6 +74,16 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     expect(all).toContain("Scan cards asks your browser for permission to use your camera, and only when you open it. While the scan screen is open, Rift Builder looks at the camera's pictures on your device to read the number printed on each card and match it to a card in our card list. Nothing from the camera is uploaded, saved or shared: the pictures and the text read from them exist only in your browser while you scan and are gone when you close the screen. What is kept is what you choose to add: the cards on your list, once you press Add. The text-reading tool runs from our own pages, not from another company's server, so using Scan cards sends no information to anyone but us and, for card pictures, Riot Games (see \"Who receives it\"). You can stop the camera at any time by closing the scan screen, and you can turn the permission off in your browser's settings. If you don't use Scan cards, the camera is never used.");
     expect(all).toContain("Signing out or deleting your account clears the copy of your account's data from the device. While you scan, your list of scanned cards (card identifiers and counts only) is also kept in your browser's session storage, so a reload doesn't lose it; it is removed when you add, discard, sign out or close the tab. If you turn the Scan cards chime off, that choice (on or off, nothing else) is kept in your browser's local storage on this device and stays when you sign out. If you choose a camera for Scan cards, that choice (the browser's ID for the camera, nothing else) is kept in your browser's local storage on this device and stays when you sign out.");
     expect(all).toContain("Scan cards sends nobody any camera picture; the text-reading tool is loaded from Rift Builder's own pages. No one else receives it, and no one buys it.");
+  });
+
+  it('SPEC-006 DECK-166 / SYNC-103 (12) (H-1829) the page carries the kept new-deck draft sentence word for word, as its own paragraph after the scan list one', async () => {
+    const el = await render();
+    const paragraphs = Array.from(el.querySelectorAll('p')).map(text);
+    const at = paragraphs.indexOf(
+      "While you make a new deck, your unsaved deck (its card identifiers, counts and name) is kept in your browser's session storage, so a reload doesn't lose it; it is removed when you save, discard, sign out or close the tab.",
+    );
+    expect(at).toBeGreaterThan(0);
+    expect(paragraphs[at - 1]).toContain('While you scan, your list of scanned cards');
   });
 
   it('SYNC-174 (b) (H-891) the page carries the approved friends and trades text: stored data, who can read it, retention, choices', async () => {
@@ -88,6 +100,20 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
     ]) {
       expect(all, s).toContain(s);
     }
+  });
+
+  it('SYNC-174 (f) / SPEC-010 AC 145 (H-1892) the page holds the three displayed-cards changes word for word, each in its place, with the dates as before', async () => {
+    const el = await render();
+    const all = text(el);
+    const items = Array.from(el.querySelectorAll('li')).map(text);
+    const hide = items.indexOf('what you chose to hide from friends (decks, folders and cards);');
+    expect(hide).toBeGreaterThan(-1);
+    expect(items[hide + 1]).toBe('the cards you pick to show your friends (up to three);');
+    expect(all).toContain(
+      'Everything is visible to your friends until you hide it. Your friends also see the cards you pick to show, unless you hide them or no longer have them. Friends never see your email address',
+    );
+    expect(all).toContain('wishlist, friends, friend requests, the cards you picked to show and username saved in it');
+    expect(Array.from(el.querySelectorAll('p.dates')).map(text)).toEqual([EFFECTIVE, UPDATED]);
   });
 
   it('SYNC-183 (e) (H-1311) the page carries Privacy Notice 0.10: the hashed password line and "Sign-in and password reset emails are sent from"', async () => {
@@ -140,7 +166,7 @@ describe('SPEC-010 PrivacyPage (SYNC-104)', () => {
 
   it('SYNC-103 item 15 the delete line names folders and the wishlist', async () => {
     expect(text(await render())).toContain(
-      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests and username saved in it, on every device, and cancels your open trades.',
+      'This deletes your account and the collection, folders, tags, decks, locks, wishlist, friends, friend requests, the cards you picked to show and username saved in it, on every device, and cancels your open trades.',
     );
   });
 

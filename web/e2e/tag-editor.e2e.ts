@@ -8,7 +8,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { generateLargeSample } from '../src/app/shared/collection/sample-data';
 import type { StoredTags, Tag } from '../src/app/shared/storage/records';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { standInPictures } from './card-pictures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage, type Seed } from './fixtures';
 
 const SHOTS = process.env['H1029_SHOTS'];
 
@@ -98,6 +99,7 @@ test('COLL-126 COLL-127 COLL-130 COLL-082 AC 62, AC 63, AC 71 (H-1029, H-1037) 1
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const { seed } = await seeded();
   await seedStorage(page, seed);
@@ -201,6 +203,7 @@ test('COLL-026 COLL-128 COLL-129 AC 64, AC 65, AC 70, AC 71 (H-1029) 1440: Tags 
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const { seed, owned } = await seeded(() => ({
     schemaVersion: 3,
@@ -294,6 +297,7 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   let target = '';
   const { seed } = await seeded((owned) => {
@@ -358,7 +362,9 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   expect((await storedTags(page)).tags.find((t) => t.id === 't_trade1')!.excludeFromDecks).toBe(false);
+  await pressPauseOver(page);
   await sw.click();
+  await pressPauseOver(page);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn on' }).click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await expect(row.getByText('Excluded from decks')).toHaveCount(0); // COLL-C6
@@ -385,6 +391,7 @@ test('COLL-127 COLL-129 AC 66, AC 67, AC 68 (H-1029) 1440: rename keeps the id a
   await expect(del).toContainText('Removed from 1 card.'); // C17
   await expect(del).toContainText(/cop(y|ies) will count in your decks again\./);
   await expect(del.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await pressPauseOver(page);
   await del.getByRole('button', { name: 'Delete tag' }).click();
   await expect(page.getByText('Tag “Binder A” deleted.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
@@ -414,6 +421,7 @@ test('COLL-126 COLL-128 COLL-082 AC 62 (H-1029, H-1037) 390: Tags icon button be
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const { seed, owned } = await seeded(() => ({
     schemaVersion: 3,
@@ -460,6 +468,7 @@ test('COLL-126 (c) AC 62 (H-1029): no Tags button on the unreadable-store banner
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const { seed } = await seeded();
   // The COLL-071 banner: an unreadable collection record (newer schema).
   await seedStorage(page, { ...seed, entries: { ...seed.entries, [STORAGE_KEYS.collection]: JSON.stringify({ schemaVersion: 99 }) } });
@@ -485,6 +494,7 @@ test('COLL-129 AC 72 (H-1029): a second tab follows without a reload; a failed s
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const { seed } = await seeded();
   await seedStorage(page, seed);
@@ -527,6 +537,7 @@ test('COLL-126 (a), (b) AC 69 / SPEC-015 COPY-044 (H-1029, H-1035): no tag edito
   context,
 }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   const errors = watchErrors(page);
   const { seed } = await seeded((owned) => ({
     schemaVersion: 3,

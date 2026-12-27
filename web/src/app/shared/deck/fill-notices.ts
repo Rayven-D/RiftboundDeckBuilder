@@ -41,7 +41,7 @@ export class FillNotices {
    * is the first sentence alone even when copies moved (Undo still offered): the editor's and Deck Import's "Deck
    * saved." (H-1422, Copy Review EDIT-C12).
    */
-  async afterWrite(deckId: string, first: string, action?: NoticeAction, opts: { brief?: boolean } = {}): Promise<void> {
+  async afterWrite(deckId: string, first: string, action?: NoticeAction, opts: { brief?: boolean; copiesWord?: boolean } = {}): Promise<void> {
     const pin = this.app.pin();
     let moves: CopyMove[] = [];
     let text = first;
@@ -49,7 +49,7 @@ export class FillNotices {
       const o = await this.copies.fill(deckId);
       if (o !== 'unavailable') {
         moves = o.moves;
-        if (!opts.brief) text = o.text(first);
+        if (!opts.brief) text = o.text(first, opts.copiesWord);
       }
     } catch {
       // the deck is saved; its copies stay where they were (COPY-034: a failed write changes nothing)
@@ -57,8 +57,11 @@ export class FillNotices {
     this.show(text, moves, pin, action);
   }
 
-  /** COPY-080 / OWN-143: Fill with free copies (all cards, or `only` one). Notice "Moved 1 copy into <deck> from …". */
-  async fillFree(deckId: string, deckName: string, only?: CardKey): Promise<void> {
+  /**
+   * COPY-080 / OWN-143: Fill with free copies (all cards, or `only` one). Notice "Moved 1 copy into <deck> from …".
+   * `undoEnded`: its Undo has run, whichever way it ended.
+   */
+  async fillFree(deckId: string, deckName: string, only?: CardKey, undoEnded?: () => void): Promise<void> {
     const pin = this.app.pin();
     let o;
     try {
@@ -72,7 +75,7 @@ export class FillNotices {
       return;
     }
     if (o.result.taken === 0) return;
-    this.show(fillMovedNotice(o.result.taken, deckName, o.places()), o.moves, pin);
+    this.show(fillMovedNotice(o.result.taken, deckName, o.places()), o.moves, pin, undefined, undoEnded);
   }
 
   /** COPY-079 Move here (*default, proposed*: moves at once, up to the deck's missing count). */
@@ -97,7 +100,7 @@ export class FillNotices {
     this.show(text, moves, this.app.pin());
   }
 
-  private show(text: string, moves: CopyMove[], pin: ReturnType<AppStores['pin']>, action?: NoticeAction): void {
+  private show(text: string, moves: CopyMove[], pin: ReturnType<AppStores['pin']>, action?: NoticeAction, undoEnded?: () => void): void {
     if (moves.length === 0) {
       // COPY-035 (a): no copy moved → no Undo; the notice keeps its own action, if any.
       const ref = this.snackBar.open(text, action?.label, noticeOptions('success'));
@@ -111,7 +114,7 @@ export class FillNotices {
     const ended = pin.ended.subscribe(() => ref.dismiss());
     ref.afterDismissed().subscribe(() => ended.unsubscribe());
     ref.onAction().subscribe(() => {
-      if (pin.valid()) void this.undo(moves);
+      if (pin.valid()) void this.undo(moves).then(undoEnded);
     });
   }
 

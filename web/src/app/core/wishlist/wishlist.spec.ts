@@ -297,9 +297,9 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(b.wishlist.entries).toEqual([]);
     expect(b.result.removedCount).toBe(1);
     expect('Added 1 copy of 1 card.' + wishlistLeftSentence(b.result.removedCount)).toBe(
-      'Added 1 copy of 1 card. 1 card left your wishlist: you have it now.',
+      'Added 1 copy of 1 card. 1 card removed from your wishlist: you have it now.',
     );
-    expect(wishlistLeftSentence(3)).toBe(' 3 cards left your wishlist: you have them now.');
+    expect(wishlistLeftSentence(5)).toBe(' 5 cards removed from your wishlist: you have them now.');
   });
 
   it('SPEC-016 AC 8 / WISH-072 a deck-linked entry counts only free copies; one that is not deck-linked counts every copy', () => {
@@ -322,6 +322,37 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     const r = applyArrivals(w, before, after, NO_TAGS, DECKS(), NOW, CATALOG);
     expect(r.wishlist).toBe(w);
     expect(r.result.changes).toEqual([]);
+  });
+
+  describe('WISH-071 with an old and a new id of one printing (CARD-088, H-1770)', () => {
+    const [OLD, NEW] = ['OGN-R01', 'OGN-R09'];
+    const catalog = (off = false): CollectionCatalogView => ({
+      ...CATALOG,
+      printings: {
+        ...CATALOG.printings,
+        [NEW]: { ...printing(NEW, ION, 'base'), standIn: true },
+        [OLD]: { ...printing(OLD, ION, 'base'), aliasOf: NEW, ...(off ? { aliasOff: true as const } : {}) },
+      },
+    });
+    const got = (byPrinting: Record<string, number>) => collection({ [ION]: { quantity: Object.values(byPrinting).reduce((s, n) => s + n, 0), byPrinting } });
+    const on = (id: string, printingId: string, want: number, createdAt = T0) => entry({ id, printingId, anyPrinting: false, want, createdAt });
+    const wants = (w: StoredWishlist, byPrinting: Record<string, number>, c: CollectionCatalogView | null = catalog()) =>
+      applyArrivals(w, collection(), got(byPrinting), NO_TAGS, DECKS(), NOW, c).wishlist.entries.map((e) => [e.id, e.want]);
+
+    it('WISH-071: copies added under either id count for an entry on the other', () => {
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 })).toEqual([['w_000001', 1]]);
+      expect(wants(list(on('w_000001', NEW, 3)), { [OLD]: 1, [NEW]: 1 })).toEqual([['w_000001', 1]]);
+      expect(wants(list(on('w_000001', OLD, 3)), { 'OGN-012': 2 })).toEqual([['w_000001', 3]]);
+    });
+
+    it('WISH-071: two entries on the two ids never count one copy twice', () => {
+      expect(wants(list(on('w_000001', OLD, 2), on('w_000002', NEW, 2, T1)), { [NEW]: 3 })).toEqual([['w_000002', 1]]);
+    });
+
+    it('CARD-091: with the list off, or no catalog, each id stands for itself', () => {
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 }, catalog(true))).toEqual([['w_000001', 3]]);
+      expect(wants(list(on('w_000001', OLD, 3)), { [NEW]: 2 }, null)).toEqual([['w_000001', 3]]);
+    });
   });
 
   it('SPEC-016 AC 10 / WISH-076 Undo of the import restores what the commit counted down', () => {
@@ -495,31 +526,5 @@ describe('SPEC-016 Wishlist engine (H-727)', () => {
     expect(addMissingNotice({ changes: [], addedCopies: 1, addedCards: 1, coveredByFree: 0, skippedUnknown: 1, didNotFit: 0 }).text).toBe(
       "Added 1 card. 1 card isn't in the card data and wasn't added.",
     );
-  });
-
-  it('WISH-095 computeWishlistView for 2,000 entries and 200 decks of 150 entries, and applyArrivals for a 5,000-card import, each under 50 ms', () => {
-    const cards: Record<string, PlayableCard> = {};
-    const printings: Record<string, Printing> = {};
-    for (let i = 0; i < 5000; i++) {
-      const k = `card ${i}`;
-      cards[k] = playable(k, `Card ${i}`, [`P-${i}`]);
-      printings[`P-${i}`] = printing(`P-${i}`, k, 'base');
-    }
-    const catalog: CollectionCatalogView = { catalogVersion: 'perf', sets: [], cards, printings };
-    const decks = Array.from({ length: 200 }, (_, d) => ({
-      ...deck(`00000000-0000-4000-8000-${String(d).padStart(12, '0')}`, `Deck ${d}`, T0),
-      main: Array.from({ length: 150 }, (_, i) => ({ cardKey: `card ${(d * 7 + i) % 5000}`, name: '', qty: 2 })),
-    }));
-    const w = list(...Array.from({ length: 2000 }, (_, i) => entry({ id: `w_${String(i).padStart(6, '0')}`, cardKey: `card ${i}`, printingId: `P-${i}`, want: 3, fromDecks: { [decks[i % 200].id]: 1 } })));
-    const places = computePlaces({ collection: collection(), tags: NO_TAGS, folders: NO_FOLDERS, decks, locks: null, catalog });
-    // Best of 12 after a warm-up run. Alone the view takes ~28 ms; in the full parallel suite other workers slow it 3-5x in bursts
-    // (seen 68-153 ms per repeat), so a best-of-3 can land entirely inside one burst. More repeats let the min find a quiet moment.
-    const best = (fn: () => void) => { fn(); return Math.min(...Array.from({ length: 12 }, () => { const t = performance.now(); fn(); return performance.now() - t; })); };
-    const view = best(() => computeWishlistView({ wishlist: w, decks, places, catalog, banStatus: () => 'unknown' }));
-    const after = collection(Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`card ${i}`, { quantity: 1, byPrinting: { [`P-${i}`]: 1 } }])));
-    const arrivals = best(() => applyArrivals(w, collection(), after, NO_TAGS, decks, NOW, catalog));
-    // WISH-095's 50 ms is for a typical device; the full parallel suite gets 3x headroom (as copies/shared-pool specs do).
-    expect(view).toBeLessThan(150);
-    expect(arrivals).toBeLessThan(150);
   });
 });

@@ -1,0 +1,213 @@
+// SPEC-018 FRND-080 to FRND-083 (H-1892), Brief H-1892 §2: existing tokens only. The dialog, search and grid are the
+// shared Add cards element's.
+@use '../../shared/card-sheet/card-sheet' as sheet;
+@use '../../shared/friends/touch-targets' as touch;
+
+:host {
+  @include touch.touch-targets;
+
+  --thumb-w: 44px;
+}
+
+// Between the head and the scrolling cards, so the places stay in view.
+.top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+
+  &:empty {
+    display: none;
+  }
+
+  app-banner {
+    flex: 1;
+    margin: 0;
+  }
+
+  @media #{sheet.$phone} {
+    padding-inline: var(--space-4);
+  }
+}
+
+.places {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  box-sizing: border-box;
+  width: 44px;
+  height: 62px;
+}
+
+.place-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.place-button--off app-card-thumb {
+  opacity: 0.45;
+}
+
+.number {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.off-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--lock-scrim);
+  color: #fff;
+  font-size: 14px;
+}
+
+.place-empty {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+// Three lines at most fit beside the 62 px places, so the row keeps its height.
+.hint {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.reason {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.message {
+  display: block;
+  margin-top: var(--space-4);
+}
+
+app-banner.message {
+  display: flex;
+}
+
+// The shape of the shared results grid (SEARCH-068 (c)).
+.skeletons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+
+  .skeleton-block {
+    aspect-ratio: var(--card-aspect-ratio);
+  }
+
+  @media #{sheet.$phone} {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
+
+.foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.foot-offline,
+.save-error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+
+  // On phones a line of its own above the buttons.
+  @media #{sheet.$phone} {
+    flex-basis: 100%;
+  }
+}
+
+.foot-offline {
+  color: var(--color-text-muted);
+
+  // It stays in the page, so its text is read when it comes.
+  &:empty {
+    flex-basis: 0;
+  }
+}
+
+.save-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-danger);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+// SEARCH-067 (b).
+@media #{sheet.$phone} {
+  .buttons button {
+    min-height: 44px;
+  }
+
+  .buttons .save {
+    min-height: 48px;
+  }
+}

@@ -22,16 +22,24 @@ export interface ConfirmDialogData {
   readonly focus?: 'cancel' | 'confirm';
 }
 
+/** A question that may have a second action (`chooseDialog`). */
+export interface ChoiceDialogData extends ConfirmDialogData {
+  /** The second action's label ("Skip cards in decks"): an outlined button between the way out and the action. */
+  readonly other?: string;
+}
+
 /**
  * RJ 2026-12-01: the app's one yes / no question ([[Dialog Conventions]] *default, proposed*). `role="alertdialog"`, the
  * small size, the way out first as a text button and the action last, filled (danger when it deletes or discards).
  * Closes with `true` for the action, `false` for the way out, and nothing for Escape, Back or the backdrop.
+ * H-2196: with a second action (`'other'`) the three buttons stack on phones and each is at least 44px high. The way out
+ * stands apart (RJ 2026-12-26): at the far left of the row, with a wider gap (*default, proposed*) in the stack.
  */
 @Component({
   selector: 'app-confirm-dialog',
   imports: [DialogShell, MatButton, MatDialogClose],
   template: `
-    <app-dialog-shell [title]="data.title ?? null">
+    <app-dialog-shell [title]="data.title ?? null" [stackActions]="!!data.other">
       @if (data.body) {
         <p class="confirm-body">{{ data.body }}</p>
       }
@@ -39,8 +47,11 @@ export interface ConfirmDialogData {
         <p class="confirm-note">{{ data.note }}</p>
       }
       <ng-container dialogActions>
-        <button matButton type="button" class="cancel" [mat-dialog-close]="false">{{ data.cancel ?? 'Cancel' }}</button>
-        <button matButton="filled" type="button" class="confirm" [class.danger]="!!data.danger" [mat-dialog-close]="true">
+        <button matButton type="button" class="cancel" [class.of-three]="!!data.other" [mat-dialog-close]="false">{{ data.cancel ?? 'Cancel' }}</button>
+        @if (data.other) {
+          <button matButton="outlined" type="button" class="other of-three" mat-dialog-close="other">{{ data.other }}</button>
+        }
+        <button matButton="filled" type="button" class="confirm" [class.of-three]="!!data.other" [class.danger]="!!data.danger" [mat-dialog-close]="true">
           {{ data.confirm }}
         </button>
       </ng-container>
@@ -56,10 +67,22 @@ export interface ConfirmDialogData {
     .confirm-note {
       color: var(--color-text-muted);
     }
+    .of-three {
+      min-height: 44px;
+    }
+    .cancel.of-three {
+      margin-inline-end: auto;
+    }
+    @media (max-width: 40rem) {
+      /* With the stack's own gap (--space-2) 24px. The class twice: the shell takes the margins off stacked buttons. */
+      .cancel.of-three.mat-mdc-button-base.mat-mdc-button-base {
+        margin: 0 0 var(--space-4);
+      }
+    }
   `,
 })
 export class ConfirmDialog {
-  protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
+  protected readonly data = inject<ChoiceDialogData>(MAT_DIALOG_DATA);
 }
 
 /** Open-site options beyond the question: a bigger size, `closeOnNavigation`, `restoreFocus`… */
@@ -94,4 +117,10 @@ export async function confirmDialog(
   options?: ConfirmDialogOptions,
 ): Promise<boolean> {
   return (await firstValueFrom(openConfirmDialog(dialog, data, options).afterClosed())) === true;
+}
+
+/** Asks a question that may have a second action: true for the action, 'other' for the second one, false for anything else. */
+export async function chooseDialog(dialog: MatDialog, data: ChoiceDialogData): Promise<boolean | 'other'> {
+  const ref: MatDialogRef<ConfirmDialog, boolean | 'other'> = openConfirmDialog(dialog, data);
+  return (await firstValueFrom(ref.afterClosed())) ?? false;
 }

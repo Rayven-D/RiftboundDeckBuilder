@@ -3,6 +3,7 @@
  * link, which lands on "Who we are" in view under the header.
  */
 import { expect, test } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { blockFirebase } from './fixtures';
 
 for (const vp of [
@@ -13,6 +14,7 @@ for (const vp of [
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize(vp);
       await blockFirebase(page.context());
+      await standInPictures(page.context());
     });
 
     test('AC 116 / HOME-005 AC 13: Home shows both full paragraphs, then the TCGplayer notice (H-1513), and no short link', async ({ page }) => {

@@ -1,0 +1,11 @@
+/* H-1781: types for the browser tests (`npm run types:e2e`). Playwright reads the path settings from here too. */
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "../playwright.config.ts", "../playwright.emulators.config.ts"]
+}

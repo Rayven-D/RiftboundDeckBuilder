@@ -205,7 +205,7 @@ LockCheck`, `readOnly: boolean`. **Outputs:** `lockIn`, `unlock`, `copyMissing(m
 > - **Title row (item 2 + 5):** `<h1>` name · lock toggle (§7) · `More actions` ⋮ on **one row at every width**, never wrapping. The toggle and ⋮ are 44 × 44 and keep their place at the right (builder default); the name takes the remaining width. **Name clamp:** `-webkit-line-clamp: 2` / `line-clamp: 2`, `overflow-wrap: anywhere`, full name in the `<h1>` text and `title`. When a ResizeObserver measure says the clamp cuts it, an inner span gets `role="button"`, `tabindex="0"` and `aria-expanded`; tap, Enter or Space expands it, blur or Escape collapses it; a name that fits is not interactive (builder defaults for the mechanics; RJ's words: "wrap the long names. If the name exceeds two lines, use ellipses"; "tapping it will reveal the full name. Losing its focus will revert it back to two lines with ellipses"). Checked at 320, 375 and 1280.
 > - **No actions row** (the "Actions row" item 5 and the "Placement from 40rem" paragraph are history). **Copy missing list** is in `app-deck-missing` (§11) at every width: `copyPlacement="heading"` on the Missing panel's heading row, right-aligned, from 64rem; under the list below 64rem. At 1280 the panel (about 290 px) is too narrow for heading and button on one line, so the flex row wraps and the button drops under the heading, right-aligned.
 > - **No reason line (item 6 removed):** the text from `lockCheckMessage(lockCheck)` is a visually hidden element that is the toggle's `aria-describedby`. `incomplete` is not `aria-disabled`: pressing the toggle shows the info notice "Can't lock. Missing {x} copies." / "Missing 1 copy." (H-1422, DECK-C5) (x = missing copies of the deck's Missing list). Other reasons keep `aria-disabled`.
-> - **Notices open at the top**, centred, under the sticky header: `NOTICE_POSITION = { verticalPosition: 'top', horizontalPosition: 'center' }` in `shared/sync/notice.ts` via `noticeOptions()`; top margin = `--header-height` + `env(safe-area-inset-top)` + `--space-2`; the pane is click-through; the H-101 phone tab-bar lift and the floating-button clearance are removed (SPEC-010 SYNC-161).
+> - **Notices open at the top**, centred, under the sticky header: `NOTICE_POSITION = { verticalPosition: 'top', horizontalPosition: 'center' }` in `shared/sync/notice.ts` via `noticeOptions()`; top margin = `--header-height` + `env(safe-area-inset-top)` + `--space-2`, on phones with no dialog open `env(safe-area-inset-top)` + `--space-1`, over the top bar (SYNC-161 (i)); the pane is click-through; the H-101 phone tab-bar lift and the floating-button clearance are removed (SPEC-010 SYNC-161).
 
 Extends `app-deck-heading` (keep it for the name + source):
 1. Back link `← Decks` (`arrow_back` icon + text, `routerLink="/decks"`, 44px tall on phones). Signed out it shows at phone width only; from 40rem the breadcrumb links to Decks (H-1422 SHELL-C7).
@@ -234,7 +234,7 @@ to Lock in (answers H-392 (1)); `app-lock-actions` takes class `in-row` for
 this (`display: contents` from 40rem). Built as a wrapping flex row (`.header-top`): when the two can't fit
 side by side (about 768 and below) the actions drop under the summary, never overlapping. The actions stay
 after the status in the DOM, so focus goes Rule check → Lock in → Copy missing list → chevron → More.
-Notices stay under the header. Phones (< 40rem) keep the one-column layout above.
+Notices stay under the header (on phones over the top bar, SYNC-161 (i)). Phones (< 40rem) keep the one-column layout above.
 
 ## 6. Lock badge, `app-lock-badge`
 > **H-662 (RJ 2026-11-26):** the badge is on the deck **tile** only, and no lock date is shown
@@ -526,8 +526,8 @@ summary on phones; outlined **Edited** chip after the source line on the tile an
 3. **Card details in the editor** is its own small dialog (full-colour art, type, domains, energy / power / might,
    rules text, then the B6 "In this deck" block with steppers and "Add to <zone>"), not the OWN-112 content: that
    content's "ownership unavailable" wording would be wrong in a full-colour editor. Phones get the H-698 sheet shell.
-4. **Results render 60 at a time** with a "Show more cards" button (the whole catalog is about 1,200 cards; the
-   brief does not say how to page). The count line still counts every match.
+4. **Results render 60 at a time** and load more by themselves while scrolling; a "Show more cards" button stays for
+   the keyboard and screen readers ([[Card Search and Filters]] SEARCH-083). The count line still counts every match.
 5. **Tablet tabs** are plain ARIA tabs (buttons, Left / Right / Home / End), not `mat-tab-group`.
 6. **Verdict line:** only the label ("Not legal in Standard") is the polite live region; the " · n problems"
    count sits next to it outside the region, so a recount is not announced (B4, DECK-117).

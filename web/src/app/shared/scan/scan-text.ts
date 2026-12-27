@@ -2,9 +2,12 @@
  * SPEC-020 (H-1229): the scan screen's words. From the spec where it gives them; the rest from the ui-engineer brief
  * (Brief H-1229 §9, *default, proposed*, marked below) for spec-writer to adopt. No middle dot anywhere.
  */
+import type { MarkKind } from '@shared/marks';
 import { countLine } from '../collection/collection-view';
 
 const n = (v: number) => v.toLocaleString('en-US');
+
+const copiesOf = (name: string, count: number) => `${count} ${count === 1 ? 'copy' : 'copies'} of ${name}`;
 
 export const SCAN_TEXT = {
   /** SCAN-001, SCAN-010. */
@@ -37,11 +40,24 @@ export const SCAN_TEXT = {
   nextIn: (ms: number) => `Next card in ${(Math.max(1, Math.ceil(Math.max(0, ms) / 100)) / 10).toFixed(1)} s`,
   /** *Default, proposed* (Brief §9): the same card still in view (AC 10 "the status says the card is still in view"). */
   sameCard: 'Card already scanned.',
+  /** SCAN-167, SCAN-169 (H-1780, RJ Q68): the same card again, its button, and the tooltip at the pause / play button. */
+  extraCopy: 'Card already scanned. Adding an extra copy in 2 seconds.',
+  extraPause: 'Pause',
+  whenReady: "When you're ready, click this",
+  pausedReadyAnnounce: "Scanning paused. When you're ready, press Resume scanning.",
+  /** SCAN-172 (H-1780, RJ Q71 to Q75): the dialog when scanning paused itself, and what is said after its answer and its Undo. */
+  extraQuestion: (name: string, count: number) => `Add ${name} x${count} to scanned list?`,
+  extraCount: 'Copies',
+  extraAdd: 'Add',
+  extraDiscard: 'Discard',
+  extraAdded: (name: string, count: number) => `Added ${copiesOf(name, count)}.`,
+  extraDiscarded: (name: string, count: number) => `Discarded ${copiesOf(name, count)}.`,
+  extraUndone: (name: string, count: number) => `Removed ${copiesOf(name, count)}.`,
   /** SCAN-053 (0.2.12, *default, proposed*): the pill after Skip, when nothing was added. */
   skipped: 'Skipped. Show the next card.',
   /** SCAN-097 (0.2.12, *default, proposed*): the hint of a phone held sideways. */
   hintSideways: 'Turn your phone upright to scan.',
-  /** SCAN-132 (RJ 2026-12-15): the button on that message, and on "Skipped." and "Removed.". */
+  /** SCAN-132 (RJ 2026-12-15; 0.8.0): the button on "Skipped." and "Removed.". */
   scanAnyway: 'Scan anyway',
   /** SCAN-091 announcements. */
   ready: 'Ready',
@@ -92,9 +108,8 @@ export const SCAN_TEXT = {
   searchPlaceholder: 'jinx or ogn 30a',
   searchBefore: 'Type a card name or a printing code.',
   noMatch: (q: string) => `No cards match “${q}”.`,
-  showMore: 'Show more cards',
-  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is. */
-  optionName: (name: string, code: string, first: 'best guess' | 'added' | null) => `${name}, ${code}${first ? `, ${first}` : ''}`,
+  /** SCAN-055, SCAN-119 (a): an option's name, with what the first one is; `standIn` (SCAN-181 (c)): ", stand-in picture". */
+  optionName: (name: string, code: string, first: 'best guess' | 'added' | null, standIn = '') => `${name}, ${code}${standIn}${first ? `, ${first}` : ''}`,
   /** SCAN-060. */
   empty: 'No cards yet. Hold a card in the box.',
   /** H-1255 #21: the empty tray under a camera or reader error (no "hold a card" while the camera can't be used). */
@@ -111,6 +126,26 @@ export const SCAN_TEXT = {
   oneMore: (name: string) => `One more ${name}`,
   remove: (name: string) => `Remove ${name}`,
   changeOf: (name: string) => `Change printing of ${name}`,
+  /**
+   * SPEC-020 0.7.0 SCAN-160, SCAN-161, SCAN-165 (H-1641; RJ Q63: the label "Foil"; the rest *default, proposed*, Open
+   * question 49): the Foil tab and the foil rows.
+   */
+  foilTab: 'Foil',
+  /** SCAN-160 (f): the tab's description (the label with the variant for a non-base printing, as SCAN-118 (b)). */
+  foilDescribe: (name: string, label: string) => `Mark ${name}, ${label} as foil`,
+  /** SCAN-165 (b): `n` is the new row's count. */
+  foilOn: (name: string, code: string, count: number) => `Foil. ${name}, ${code}, now ${n(count)} foil.`,
+  foilOff: (name: string, code: string, count: number) => `Not foil. ${name}, ${code}, now ${n(count)}.`,
+  /** SPEC-020 0.9.0 SCAN-173 to SCAN-175 (H-1765; RJ: "add a promo control beside the foil one"; the rest *default, proposed*). */
+  promoTab: 'Promo',
+  promoDescribe: (name: string, label: string) => `Mark ${name}, ${label} as promo`,
+  promoOn: (name: string, code: string, count: number) => `Promo. ${name}, ${code}, now ${n(count)} promo.`,
+  promoOff: (name: string, code: string, count: number) => `Not promo. ${name}, ${code}, now ${n(count)}.`,
+  /** SCAN-165 (b), SCAN-175 (f): added to the add announcement when the tab shows for the new card. */
+  boxesAvailable: (foil: boolean, promo: boolean) =>
+    foil && promo ? ' Foil and Promo boxes available.' : foil ? ' Foil box available.' : promo ? ' Promo box available.' : '',
+  /** SCAN-161 (a), (c), SCAN-175 (c): how a marked row's control names end ("One more Wielder of Water, foil"). */
+  markSuffix: (mark: MarkKind | null) => (mark === null ? '' : { f: ', foil', p: ', promo', fp: ', promo foil' }[mark]),
   /** *Default, proposed* (Brief §9): the desktop panel's heading. */
   yourList: 'Your list',
   /** *Default, proposed* (Brief §9): the list toggle's hidden suffix. */

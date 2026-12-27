@@ -5,7 +5,8 @@
  * snapshot (KW-010; in the app: once, when the snapshot loads, see `KEYWORD_INDEX`), never from a hand-written file.
  *
  * Pure, no Angular and no runtime imports, so `web/scripts/keyword-report.mjs` can run it on `data/cards.json` with
- * Node's type stripping (the KW-035 report). Only `text` is read, never `altText` or `extra.watcherText` (KW-005).
+ * Node's type stripping (the KW-035 report). Only `text` and `effect` are read, never `altText` or `extra.watcherText`
+ * (KW-005).
  */
 
 // --- Contract (SPEC-011 "Data contract")
@@ -82,6 +83,8 @@ export interface KeywordCard {
   /** H-1412: a Legend's "<champion>, <name>"; the shown name is `friendlyName || name` (`displayName`). */
   readonly friendlyName?: string | null;
   readonly text?: string | null;
+  /** KW-005 (H-1799): a gear's second text, read after `text`. */
+  readonly effect?: string | null;
   readonly keywords?: readonly string[] | null;
   readonly printingIds?: readonly string[] | null;
 }
@@ -329,6 +332,11 @@ export function textKeywords(text: string | null | undefined): TextKeyword[] {
   return out;
 }
 
+/** KW-005 (H-1799): a card's terms, `text` first, then `effect`; a reminder never reaches from one into the other. */
+function keywordsOf(card: KeywordCard): TextKeyword[] {
+  return [...textKeywords(card.text), ...textKeywords(card.effect)];
+}
+
 /** KW-034 (0.4.0): the connectors of an English list of terms: `[A] and [B]`, `[A], [B], and [C]`. */
 const LIST_JOIN = new Set([' and ', ', ', ', and ']);
 
@@ -341,9 +349,9 @@ function sentences(reminder: string): string[] {
  * KW-034 (0.4.0, H-1421; the split rule is *default, proposed*): a parenthesis that follows several terms written as
  * one list (`I have [Deflect] and [Assault 2]. (S1. S2.)`) is split into its sentences, matched to the terms in order
  * of appearance, so each term keeps only its own sentence. If the counts differ, no term keeps the merged text (each
- * falls back to tier 2). The list is the run of terms around the owner joined only by `, `, ` and ` or `, and `, with at
- * least one "and" (builder's reading of "follows several terms": `[Assault 2], [Shield 2] (...)` or `When I become
- * [Empowered], [Predict 2]. (...)` are not such a list), and no other term between its last term and the `(`.
+ * falls back to tier 2). The list is the run of terms around the owner joined only by `, `, ` and ` or `, and `, with no
+ * other term between its last term and the `(`. With no "and" it is a list only when it starts its line (H-1441):
+ * `[Assault 2], [Shield 2] (...)` is one, `When I become [Empowered], [Predict 2]. (...)` is not.
  */
 function splitMerged(text: string, all: readonly Bracket[], owner: number, open: number, outOf: ReadonlyMap<number, number>, out: TextKeyword[]): void {
   const join = (i: number) => text.slice(all[i].end, all[i + 1].start);
@@ -351,16 +359,39 @@ function splitMerged(text: string, all: readonly Bracket[], owner: number, open:
   while (lo > 0 && LIST_JOIN.has(join(lo - 1))) lo--;
   let hi = owner;
   while (hi + 1 < all.length && all[hi + 1].start < open && LIST_JOIN.has(join(hi))) hi++;
-  if (hi === lo) return;
+  if (hi === lo) return splitActions(text, all, owner, open, outOf, out);
   if (hi + 1 < all.length && all[hi + 1].start < open) return; // another term before the `(`
   const joins = Array.from({ length: hi - lo }, (_, k) => join(lo + k));
-  if (!joins.some((j) => j.includes('and'))) return;
+  if (!joins.some((j) => j.includes('and')) && !startsLine(text, all[lo])) return;
   const members = Array.from({ length: hi - lo + 1 }, (_, k) => outOf.get(lo + k));
   if (members.some((m) => m === undefined)) return;
   const merged = out[outOf.get(owner)!].reminder;
   if (merged === null) return;
   const parts = sentences(merged);
   members.forEach((m, k) => (out[m!].reminder = parts.length === members.length ? parts[k] : null));
+}
+
+const startsLine = (text: string, b: Bracket) => b.start === 0 || text[b.start - 1] === '\n';
+
+/** KW-034 (H-1441): what stands between two actions of one sentence: ` a friendly unit and `. */
+const ACTION_JOIN = /^ \p{L}[^.!?()\n]*(?: and |, )$/u;
+
+/**
+ * KW-034 (H-1441, *default, proposed*): one sentence that starts its line with a term and names an action per term
+ * (`[Buff] a friendly unit and [Stun] an enemy unit. (S1. S2.)`). As many sentences as terms: each takes its own. Any
+ * other count changes nothing.
+ */
+function splitActions(text: string, all: readonly Bracket[], owner: number, open: number, outOf: ReadonlyMap<number, number>, out: TextKeyword[]): void {
+  if (!startsLine(text, all[owner])) return;
+  const members = [outOf.get(owner)!];
+  for (let i = owner + 1; i < all.length && all[i].start < open; i++) {
+    const m = outOf.get(i);
+    if (m === undefined || !ACTION_JOIN.test(text.slice(all[i - 1].end, all[i].start))) return;
+    members.push(m);
+  }
+  const parts = sentences(out[members[0]].reminder ?? '');
+  if (members.length < 2 || parts.length !== members.length) return;
+  members.forEach((m, k) => (out[m].reminder = parts[k]));
 }
 
 // --- The reminder index (KW-010 to KW-014)
@@ -395,7 +426,7 @@ function collect(cards: readonly KeywordCard[]): Map<string, ReminderGroup> {
   const groups = new Map<string, ReminderGroup>();
   for (const card of cards) {
     const seen = new Set<string>();
-    for (const k of textKeywords(card.text)) {
+    for (const k of keywordsOf(card)) {
       if (k.reminder === null) continue;
       const key = groupKey(k.keywordId, k.value !== null);
       if (seen.has(key)) continue;
@@ -564,7 +595,7 @@ interface CardGroup {
  * the snapshot (`known`). Grouped per id in first-appearance order (KW-034, KW-036).
  */
 function cardGroups(card: KeywordCard, known: (id: string) => boolean): CardGroup[] {
-  const fromText = textKeywords(card.text);
+  const fromText = keywordsOf(card);
   const listed = (card.keywords ?? []).filter((k): k is string => typeof k === 'string' && k.trim() !== '');
   let instances: Instance[];
   if (listed.length > 0) {

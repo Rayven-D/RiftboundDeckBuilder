@@ -15,10 +15,10 @@ const DECKLISTS = path.join(ROOT, 'brain', '01-Research', 'Decklists');
 const LEGEND_KEYS_0_6_12 = ["agonys embrace", "bashful bloom", "battle mistress", "blade dancer", "blind monk", "bloodharbor ripper", "bounty hunter", "boy who shattered time", "butcher of the sands", "chembaroness", "curator of the sands", "dark child", "daughter of the void", "deceiver", "defender of tomorrow", "emperor of the sands", "exemplar of demacia", "eye of twilight", "fire below the mountain", "gloomist", "glorious executioner", "grand duelist", "grandmaster at arms", "green father", "hand of noxus", "heart of the tempest", "herald of the arcane", "hexplosives expert", "iron revenant", "keeper of the hammer", "lady of clockwork", "lady of luminosity", "loose cannon", "master of shadows", "matriarch of war", "mechanized menace", "might of demacia", "ninetailed fox", "piltover enforcer", "pride of nazumah", "pridestalker", "prodigal explorer", "purifier", "radiant dawn", "relentless storm", "rogue assassin", "scorn of the moon", "souls reflection", "starryeyed songstress", "swift scout", "the boss", "the exile", "unforgiven", "virtuoso", "void burrower", "voidreaver", "wuju bladesman", "wuju master"];
 
 describe('SPEC-001 0.5 AC18: the committed live snapshot (data/cards.json)', () => {
-  it('AC18 CARD-060/062: 6 sets, 1,415 printings, 1,108 cards from the 2026-12-08 payload', () => {
+  it('AC18 CARD-060/062: 6 sets, 1,415 printings, 1,108 cards from the 2026-12-24 payload', () => {
     expect(snapshot.schemaVersion).toBe('0.3');
-    expect(snapshot.source.apiVersion).toBe('1.5.21');
-    expect(snapshot.catalogVersion).toBe('0.3+2026-12-07T17:46:38.192749+00:00');
+    expect(snapshot.source.apiVersion).toBe('1.5.23');
+    expect(snapshot.catalogVersion).toBe('0.3+2026-12-16T18:33:16.417778+00:00');
     expect(snapshot.sets.map((s) => s.code)).toEqual(['OGN', 'OGS', 'RAD', 'SFD', 'UNL', 'VEN']);
     expect(snapshot.printings).toHaveLength(1415);
     expect(snapshot.cards).toHaveLength(1108);

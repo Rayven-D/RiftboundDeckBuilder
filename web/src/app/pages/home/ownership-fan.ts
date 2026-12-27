@@ -1,18 +1,22 @@
-import { booleanAttribute, Component, input } from '@angular/core';
+import { booleanAttribute, Component, computed, DestroyRef, DOCUMENT, inject, input, signal, afterNextRender } from '@angular/core';
 import { DeckMark } from '../../shared/deck-mark';
 import { CardArt } from '../../shared/deck/card-art';
 import { tileOwnership } from '../../shared/deck/ownership';
 import { OwnershipChip } from '../../shared/deck/ownership-chip';
-import { sampleCardArt } from '../../shared/deck/sample-art';
-import type { FanCard } from './home-page';
+import { EXAMPLE_COUNTS, FALLING_STAR, HERO_PICTURES, HEXTECH_RAY, WATCHER } from './home-cards';
+import { HomePictures } from './home-pictures';
+
+/** When the entrance is over (ownership-fan.scss). */
+export const ENTRANCE_MS = 780;
 
 /**
- * Home page hero visual: three fanned placeholder cards showing the ownership states, with the
- * deck-stack mark faded behind. Swap in real card art once the Riot API data is loaded.
+ * Home page hero visual (SPEC-017 HOME-010): three fanned real cards showing the ownership states, with the deck-stack
+ * mark faded behind.
  *
- * With `deal` set (first home visit, RJ 2026-11-24) the cards are dealt once from a stacked pile
- * into the fan, then the 1-of-3 card fills to a third and the 3-of-3 card fills fully, then the
- * chips appear. CSS only: the resting style is the end state, and reduced motion skips it.
+ * With `deal` set (first home visit, RJ 2026-11-24) the cards are dealt once from a stacked pile into the fan, then the
+ * 1-of-3 card fills to a third and the 3-of-3 card fills fully, then the chips appear. CSS only: the resting style is the
+ * end state, and reduced motion skips it. A picture makes new elements in `app-card-art`, which would play the fill
+ * again (HOME-070), so the pictures wait for the end of the entrance and then show with the fill at rest.
  */
 @Component({
   selector: 'app-ownership-fan',
@@ -31,17 +35,14 @@ import type { FanCard } from './home-page';
           <app-card-art
             class="fan-art"
             [name]="card.name"
-            [state]="own(card).state"
-            [fill]="own(card).fill"
-            [imageUrl]="art(card, i)"
-            [animateFill]="deal()"
+            [state]="card.own.state"
+            [fill]="card.own.fill"
+            [imageUrl]="entering() ? null : pictures.url(card.imageUrl)"
+            [animateFill]="entering()"
             decorative
+            eager
           />
-          <app-ownership-chip
-            class="fan-chip"
-            [state]="own(card).state"
-            [label]="own(card).label"
-          />
+          <app-ownership-chip class="fan-chip" [state]="card.own.state" [label]="card.own.label" />
         </div>
       }
     </div>
@@ -52,18 +53,29 @@ export class OwnershipFan {
   /** Play the one-time deal-in and ownership fill. */
   readonly deal = input(false, { transform: booleanAttribute });
 
+  protected readonly pictures = inject(HomePictures);
+  private readonly entered = signal(false);
+  protected readonly entering = computed(() => this.deal() && !this.entered());
+
   /** Back to front: missing, partly owned (1 of 3), fully owned. */
-  protected readonly cards: readonly FanCard[] = [
-    { name: 'Missing card', owned: 0, required: 2, color: '#6c4fa3' },
-    { name: 'Partly owned card', owned: 1, required: 3, color: '#b8563a' },
-    { name: 'Owned card', owned: 3, required: 3, color: '#3f6fb8' },
+  protected readonly cards = [
+    { ...FALLING_STAR, own: ownership(EXAMPLE_COUNTS.fan.fallingStar) },
+    { ...WATCHER, own: ownership(EXAMPLE_COUNTS.fan.watcher) },
+    { ...HEXTECH_RAY, own: ownership(EXAMPLE_COUNTS.fan.hextechRay) },
   ];
 
-  protected own(card: FanCard) {
-    return tileOwnership(card.owned, card.required);
-  }
-
-  protected art(card: FanCard, i: number): string {
-    return sampleCardArt(card.color, i);
+  constructor() {
+    this.pictures.loadFirst(HERO_PICTURES);
+    // With reduced motion there is no entrance to wait for.
+    const still = inject(DOCUMENT).defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    if (still) this.entered.set(true);
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (!this.entering()) return;
+      const timer = setTimeout(() => this.entered.set(true), ENTRANCE_MS);
+      destroyRef.onDestroy(() => clearTimeout(timer));
+    });
   }
 }
+
+const ownership = (c: { readonly owned: number; readonly required: number }) => tileOwnership(c.owned, c.required);

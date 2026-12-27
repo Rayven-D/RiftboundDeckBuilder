@@ -133,7 +133,7 @@ describe('SEARCH-016 hosts (AC 20a, 20b)', () => {
   } as never;
 
   it('SEARCH-016 AC 20b: Collection "ahri" shows exactly the three owned entries; an unowned Ahri unit does not show', () => {
-    const input = view(searchItems(collectionView, catalog.printings), 'collection');
+    const input = view(searchItems(collectionView, catalog), 'collection');
     expect(matchItems(input, [], { ...emptyFilters(), text: 'ahri' })).toEqual(owned.slice(0, 3).map((t) => t.entryId));
   });
   it('SEARCH-016 AC 20b: an unresolved Collection record named Zzz matches only by name', () => {
@@ -199,7 +199,7 @@ describe('SEARCH-016 filters, union, user tags, order, robustness (AC 20c to 20h
     const p = monk.printings[0];
     // The Collection base set carries no user tags into the text match; the entry's card has no Riot `ahri` tag.
     const v = { tiles: [{ entryId: `p:${p.printingId}`, kind: 'printing', cardKey: p.cardKey, printingId: p.printingId, order: 0, tags: ['ahri'] }], cards: new Map([[p.cardKey, { card: monk.card }]]) } as never;
-    const input = view(searchItems(v, catalog.printings), 'collection');
+    const input = view(searchItems(v, catalog), 'collection');
     expect(matchItems(input, [], { ...emptyFilters(), text: 'ahri' })).toEqual([]);
   });
   it('SEARCH-016 AC 20f: results keep the base-set order (tag matches are not moved), and no filter key is added', () => {
@@ -261,7 +261,7 @@ describe('SEARCH-017 Riot tags are not filters; "master yi" finds masteryi (AC 2
       tiles: [{ entryId: `p:${p.printingId}`, kind: 'printing', cardKey: p.cardKey, printingId: p.printingId, order: 0 }],
       cards: new Map([[yi.card.cardKey, { card: yi.card }]]),
     } as never;
-    const input = view(searchItems(v, catalog.printings), 'collection');
+    const input = view(searchItems(v, catalog), 'collection');
     for (const q of MASTER_YI) expect(matchItems(input, [], { ...emptyFilters(), text: q }), q).toEqual([`p:${p.printingId}`]);
   });
 

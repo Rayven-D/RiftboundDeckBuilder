@@ -1,5 +1,5 @@
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped } from '@angular/router';
-import { filter, firstValueFrom, type Observable } from 'rxjs';
+import { filter, firstValueFrom, map, type Observable } from 'rxjs';
 
 /**
  * The route change's view transition (app.config.ts `routeViewTransition`), so code can wait for it to finish.
@@ -50,4 +50,24 @@ export async function routeSettled(router: { currentNavigation(): unknown; event
     ).catch(() => undefined);
   }
   await current;
+}
+
+/**
+ * H-1505: for a dialog the address opens (`?add=1`, `?import=1`): waits until no dialog is open (they never stack), no
+ * navigation is running and the last route view transition has finished. False when the app was torn down meanwhile.
+ * The page may have changed during the wait: check it before opening.
+ */
+export async function readyForDialog(
+  dialog: { readonly openDialogs: readonly unknown[]; readonly afterAllClosed: Observable<unknown> },
+  router: Parameters<typeof routeSettled>[0],
+): Promise<boolean> {
+  for (;;) {
+    if (dialog.openDialogs.length > 0) {
+      const closed = await firstValueFrom(dialog.afterAllClosed.pipe(map(() => true)), { defaultValue: false });
+      if (!closed) return false;
+    }
+    await routeSettled(router);
+    await routeSettled(router); // a navigation that replaced the first one (e.g. the user left the page)
+    if (dialog.openDialogs.length === 0) return true;
+  }
 }

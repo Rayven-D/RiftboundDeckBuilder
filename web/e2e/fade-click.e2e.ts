@@ -10,7 +10,7 @@
  * (capture phase): it must have reached <html> while the class was on, i.e. it really fell inside the fade.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, pressPauseOver, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -93,14 +93,6 @@ async function expectClickEndedFade(page: Page): Promise<void> {
   await expect.poll(() => fadeOn(page), { timeout: 600 }).toBeNull();
 }
 
-async function dismissNotices(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) {
-    await ok.first().click();
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  }
-}
-
 async function settle(page: Page): Promise<void> {
   await expect.poll(() => fadeOn(page), { timeout: 5_000 }).toBeNull();
   await page.waitForTimeout(300);
@@ -119,7 +111,7 @@ async function openDeck(page: Page, touch: boolean): Promise<void> {
   await page.goto(`/decks/${OPEN_DECK_ID}`);
   await expect(page.locator('[data-card]').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
+  await dismissNotice(page);
   await page.addStyleTag({ content: STRETCH });
   const card = page.locator('.view-toggle button', { hasText: 'Card view' });
   if ((await card.getAttribute('aria-pressed')) !== 'true') {
@@ -330,7 +322,8 @@ async function openDecks(page: Page, path = '/decks'): Promise<void> {
   await page.goto(path);
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
+  // SYNC-162 (i): on phones the theme button, pressed next, lies under the notice's OK.
+  if ((await dismissNotice(page)) && page.viewportSize()!.width < 640) await pressPauseOver(page);
   await page.addStyleTag({ content: STRETCH });
 }
 
@@ -517,6 +510,8 @@ test.describe('AC 89 (375)', () => {
     await page.waitForTimeout(400);
     expect(path(page)).toBe('/decks');
     await expect(page.locator('.deck-grid > li[data-deck]')).toHaveCount(1);
+    // H-1822: the router put the old address back when the filter came before the sheet's history entry was gone.
+    expect(new URL(page.url()).search).toBe('?own=partial');
   });
 
   test('SPEC-005 OWN-162 (c) AC 89 (375): (ii) the Search decks field during the fade gets focus', async ({ page }) => {
@@ -556,3 +551,23 @@ test.describe('AC 89 (375)', () => {
     await expect(page.locator('mat-dialog-container')).toBeVisible();
   });
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test.describe(`H-1822 (375, motion ${reducedMotion})`, () => {
+    test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+    test(`H-1822 / SPEC-005 OWN-105 (a) (375, motion ${reducedMotion}): Show keeps the filter in the address, and one Back leaves Decks`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openDecks(page);
+      await page.locator('button[aria-label^="Filters"]:visible').tap();
+      const dialog = page.locator('mat-dialog-container');
+      await dialog.locator('fieldset', { has: page.locator('legend', { hasText: 'Ownership' }) }).getByRole('radio', { name: /^Partly available/ }).tap();
+      await dialog.getByRole('button', { name: /^Show \d+ decks?$/ }).tap();
+      await expect(page.locator('.deck-grid > li[data-deck]')).toHaveCount(1);
+      await page.waitForTimeout(500); // the router's own move back came up to 40 ms after the change
+      expect(new URL(page.url()).search).toBe('?own=partial');
+      await page.goBack();
+      expect(path(page), 'the page before Decks').not.toBe('/decks');
+    });
+  });
+}

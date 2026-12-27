@@ -136,13 +136,13 @@ const inZones = (ctx: RuleContext, zones: readonly Zone[]) => ctx.entries.filter
 const total = (entries: readonly ResolvedEntry[]) => entries.reduce((n, e) => n + e.qty, 0);
 const unknownNames = (entries: readonly ResolvedEntry[]) => entries.filter((e) => !e.card).map((e) => e.raw);
 
-/** Definitions: no domain fits any identity; one or several domains all in the identity. null = not known. */
-function fits(card: LegalityCardView, identity: readonly string[]): boolean | null {
+/** Definitions: no domain fits any identity; one or several domains all in the identity. null = not known. Also read by the guided New deck (SPEC-006 DECK-156). */
+export function fits(card: LegalityCardView, identity: readonly string[]): boolean | null {
   if (card.domains === null) return null;
   return card.domains.every((d) => identity.includes(d));
 }
 
-function isChampionUnit(card: LegalityCardView): boolean | null {
+export function isChampionUnit(card: LegalityCardView): boolean | null {
   if (card.category === 'champion' || card.isChampionUnit === true) return true;
   return card.isChampionUnit === false ? false : null;
 }

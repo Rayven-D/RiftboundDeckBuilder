@@ -5,6 +5,12 @@
 import { showableEntries, versionNumber, type ChangelogEntry } from './changelog';
 
 /**
+ * LOG-086 (a) (H-1980): the line under the What's new dialog's title, RJ's words (2026-12-25), the same in every release
+ * and in the dialog only. To change it, edit this text and the unit test that quotes it.
+ */
+export const WHATS_NEW_LEAD = 'So much has changed.';
+
+/**
  * Definitions "newest dated release" / LOG-081: the first entry in file order (newest first) that has a date and
  * passes the LOG-024 check. Undated entries never count; null when there is none.
  */

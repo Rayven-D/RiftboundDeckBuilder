@@ -199,6 +199,24 @@ describe('SPEC-021 PRICE-064, PRICE-065, PRICE-070: Collection place totals with
     );
     expect(totals(places)).toEqual({ master: '$3.00', inbox: '$1.10', decks: '$1.50', binder: '$0.40' });
   });
+
+  it('PRICE-071 / SPEC-021 AC 46: copies of a card the catalog lacks add nothing to a place\'s no-price part; its amount, and a deck\'s total, stay as they are', () => {
+    const cards = {
+      token: { quantity: 2, byPrinting: { 'UNL-T01': 2 } },
+      gone: { quantity: 8, byPrinting: { 'XXX-001': 5, 'OGN-030': 1 }, marks: { 'XXX-001': { f: 1 } } },
+    } as StoredCollection['cards'];
+    const collection: StoredCollection = { schemaVersion: 1, updatedAt: '', catalogVersion: 'test', cards };
+    const places = computePlaces(base({ collection, folders: ionFolders({ [MAIN_BINDER]: { token: { 'UNL-T01': 2 }, gone: { 'XXX-001': 4 } } }) }));
+    const known = (k: string) => k !== 'gone';
+    const own = (_: string, ck: string) => ck;
+    const at = (place: Parameters<typeof placeTotal>[2]) => placeTotal(DOC, places, place, def, own, known);
+    expect(at({ kind: 'folder', folderId: MAIN_BINDER })).toEqual({ cents: 0, noPrice: 2 }); // 2 known, 4 unknown
+    expect(at({ kind: 'none' })).toEqual({ cents: 557, noPrice: 0 }); // only unknown ones, one of them with a price
+    expect(at({ kind: 'master' })).toEqual({ cents: 557, noPrice: 2 });
+    expect(collectionTotal(DOC, cards, def, own, known)).toEqual({ cents: 557, noPrice: 2 });
+    const deck = deckTotals(DOC, { gone: { need: 1, held: 0, missing: 1, heldByCopyKey: {} } }, def);
+    expect(deckChipName('deck', deck.deck)).toBe('Deck total: $0.00, 1 copy with no price info. Show collected total');
+  });
 });
 
 describe('SPEC-021 PRICE-066, PRICE-090, PRICE-100, PRICE-101', () => {

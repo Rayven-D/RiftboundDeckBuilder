@@ -3,10 +3,12 @@
  * when nothing animates (reduced motion).
  */
 import { expect, test } from '@playwright/test';
+import { standInPictures } from './card-pictures';
 import { blockFirebase } from './fixtures';
 
 test.beforeEach(async ({ context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
 });
 
 const routed = (page: import('@playwright/test').Page) => page.locator('main.site-main > router-outlet + *');
@@ -29,6 +31,7 @@ test('H-733 check 16: cold load of /tournaments runs the fade on the routed page
 
 test('H-733 check 16: the cold fade is computed on the routed element while `cold` is set', async ({ page }) => {
   await page.goto('/tournaments');
+  await expect(routed(page)).toBeAttached(); // H-1750: the router attaches the page after `load`
   const seen = await page.evaluate(() => {
     const main = document.querySelector('main.site-main')!;
     main.classList.add('cold');

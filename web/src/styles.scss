@@ -137,6 +137,13 @@ html {
       outlined-label-text-color: var(--color-text),
       outlined-outline-color: var(--color-border),
       text-label-text-color: var(--color-accent-text),
+      /* H-1954: a filled button's label stays at 4.5:1 or more with the focus on it and while pressed. The label color laid
+         over the fill is 8 %, as on hover: light 4.68, dark 5.20 (Material's 12 % gave 4.33 in light); .danger 6.05 / 6.66.
+         The ripple on top of it moves the fill on to its hover color, away from the label's (light 5.65, dark 6.14);
+         Material's made it 3.53 in light. */
+      filled-focus-state-layer-opacity: 0.08,
+      filled-pressed-state-layer-opacity: 0.08,
+      filled-ripple-color: color-mix(in srgb, var(--color-accent-hover) 40%, transparent),
     )
   );
 }
@@ -268,8 +275,8 @@ html {
   --color-variant-promo-text: #ffffff;
   --color-missing: #9aa3ad;
   --color-focus: #2dd4bf;
-  /* Danger (H-102). Fill #f09595 on bg 7.44; label #3b0a0a on the fill 7.65 (6.68 under the 8% hover
-     layer, 6.17 under the 12% focus/pressed layer). Danger text on surface 6.51. */
+  /* Danger (H-102). Fill #f09595 on bg 7.44; label #3b0a0a on the fill 7.65 (6.66 under the 8% hover,
+     focus and pressed layer, 5.43 with the ripple on it). Danger text on surface 6.51. */
   --color-danger: #f09595;
   --color-danger-contrast: #3b0a0a;
   --color-warning: #ef9f27;
@@ -453,7 +460,7 @@ html {
   --color-variant-promo-text: #ffffff;
   --color-missing: #56606b;
   --color-focus: #0f766e;
-  /* Light danger: fill #a32d2d on bg 6.53; white label on it 7.07 (hover 6.06, focus 5.58);
+  /* Light danger: fill #a32d2d on bg 6.53; white label on it 7.07 (hover, focus 6.05, pressed with the ripple 4.79);
      danger text on surface 7.07. */
   --color-danger: #a32d2d;
   --color-danger-contrast: #ffffff;
@@ -517,13 +524,13 @@ html {
   }
 }
 
-/* H-671 (RJ 2026-11-26): every notice opens at the top (MAT_SNACK_BAR_DEFAULT_OPTIONS in app.config), centred, at
- * every width, just under the sticky header so it never covers the header or the account control: header height +
- * the phone's top safe-area inset + space-2 gap. Top margin only; Material keeps its side margins and width. (This
- * replaces H-101's bottom lift over the phone tab bar and the floating button's clearance, both only needed at the
- * bottom.) The class is doubled (0,2,0) because Material's `.mat-mdc-snack-bar-container { margin: 8px }` is
- * (0,1,0) and loads after this file. The margin makes the CDK overlay pane grow over the header, so the pane is
- * click-through and only the snack bar itself takes taps. */
+/* H-671 (RJ 2026-11-26): every notice opens at the top (NOTICE_POSITION in shared/sync/notice.ts), centred, at every
+ * width. Its usual place (SYNC-161 (f)) is just under the sticky header: header height + the phone's top safe-area
+ * inset + space-2 gap. On phones with no dialog open it lies over the top bar instead (H-1460, below). Top margin
+ * only; Material keeps its side margins and width. (This replaces H-101's bottom lift over the phone tab bar and the
+ * floating button's clearance, both only needed at the bottom.) The class is doubled (0,2,0) because Material's
+ * `.mat-mdc-snack-bar-container { margin: 8px }` is (0,1,0) and loads after this file. The margin makes the CDK overlay
+ * pane grow over the header, so the pane is click-through and only the snack bar itself takes taps. */
 .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
@@ -531,6 +538,23 @@ html {
 .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
   margin-top: calc(var(--header-height) + env(safe-area-inset-top) + var(--space-2));
   pointer-events: auto;
+}
+
+/* SYNC-161 (i), H-1460 (RJ 2026-12-25): on phones a notice opens over the top bar, so it doesn't cover the page's title,
+ * search and filters. A one-line notice is 50 px tall (label 14 + 20 + 14, border 1 + 1): with space-1 above it ends at
+ * 54 px, inside the 56 px bar. With a dialog or sheet open it keeps the place above, clear of a tall sheet's Close
+ * button; so does the scan view, which has its own rule (SCAN-028). Material takes `mdc-dialog--open` off as soon as a
+ * dialog starts to close, so "Removed <card>.", which opens while its sheet slides away, doesn't jump. */
+@media (max-width: 40rem) {
+  html:not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+    margin-top: calc(env(safe-area-inset-top) + var(--space-1));
+  }
+}
+
+/* SYNC-161 (j), H-1829: the guided New deck's steps are right under the header on every width, so there a notice opens
+ * over the top bar as on phones. */
+html:has(app-guide):not(:has(.mdc-dialog--open)) .mat-mdc-snack-bar-container.mat-mdc-snack-bar-container {
+  margin-top: calc(env(safe-area-inset-top) + var(--space-1));
 }
 
 /* SYNC-161 (c), H-901 / H-933 / H-936: notices stay above an open dialog (H-189) but never cover any of its controls.
@@ -592,20 +616,23 @@ html {
  * rest. (2) H-671: snack bars open at the top now, so they need no clearance above the button any more.
  */
 html.has-fab {
-  --fab-clearance: calc(var(--space-5) + var(--fab-size) + var(--space-3));
+  --fab-room: var(--fab-size);
+  --fab-clearance: calc(var(--space-5) + var(--fab-room) + var(--space-3));
 
   scroll-padding-bottom: var(--fab-clearance);
 
   @media (max-width: 40rem) {
+    /* COLL-094 (l), H-1943: at large text its label takes up to three lines (128px at 200 %; 56px at normal text). */
+    --fab-room: max(var(--fab-size), 4.5rem - 16px);
     --fab-clearance: calc(
-      var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom) + var(--space-4) + var(--fab-size) +
+      var(--tabbar-height) + var(--tabbar-border) + env(safe-area-inset-bottom) + var(--space-4) + var(--fab-room) +
         var(--space-3)
     );
   }
 }
 
 html.has-fab .site-main {
-  padding-bottom: calc(var(--fab-size) + 2 * var(--space-4));
+  padding-bottom: calc(var(--fab-room) + 2 * var(--space-4));
 }
 
 body {
@@ -929,6 +956,26 @@ h1 {
   }
 }
 
+/* H-1842: Material's text buttons have a fixed height, so at large text sizes a label that wraps ran over the edge.
+ * The height Material (or a page, through the token) gives is the least now, and the button grows with its text. No
+ * specificity for the least height: a page's own (44px on Lock in) wins. */
+:is(button, a):where(.mat-mdc-button-base).mdc-button {
+  height: auto;
+  padding-block: var(--space-1);
+}
+
+:where(.mdc-button.mat-mdc-button) {
+  min-height: var(--mat-button-text-container-height, 40px);
+}
+
+:where(.mdc-button.mat-mdc-outlined-button) {
+  min-height: var(--mat-button-outlined-container-height, 40px);
+}
+
+:where(.mdc-button.mat-mdc-unelevated-button) {
+  min-height: var(--mat-button-filled-container-height, 40px);
+}
+
 /* ---- Motion layer (RJ, 2026-11-24) ----
  * Buttons step up 1px on hover and press in on click; linked cards (.lift) rise 2px with a deeper
  * shadow; art in a .zoom-art frame scales 1.03 inside it. Focus rings are never transitioned.
@@ -960,7 +1007,7 @@ h1 {
 }
 
 .zoom-art {
-  /* The card-art frame clips the zoom; other frames set their own overflow (top-eight-panel). */
+  /* The card-art frame clips the zoom; other frames set their own overflow. */
   .art {
     overflow: hidden;
     border-radius: var(--radius-md);
@@ -977,6 +1024,34 @@ h1 {
   .button:hover:not(:active),
   .mat-mdc-button-base:hover:not(:active, [disabled]) {
     transform: translateY(-1px);
+  }
+
+  /* H-1897: a raised button keeps the pixel row it left, or a pointer resting there would lose the button, drop it and
+     raise it again on every frame, and presses there are lost. One row (plus the 1px edge, if it has one) below the
+     raised button, so it ends where the button ended; the same below Material's touch target, which reaches 4px further
+     down than a 40px button. No specificity: a button's own ::after wins (friends/_tile.scss). */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(
+        .button:hover:not(:active),
+        .mat-mdc-button-base:hover:not(:active, [disabled]),
+        .mat-mdc-button-base:hover:not(:active, [disabled]) > .mat-mdc-button-touch-target
+      )::after {
+      content: '';
+      position: absolute;
+      inset: 100% 0 -1px;
+    }
+
+    :where(.button--outlined:hover:not(:active), .mat-mdc-outlined-button:hover:not(:active, [disabled]))::after {
+      inset: 100% -1px -2px;
+    }
+
+    /* H-1898: the same for a raised card, two rows, under whatever it holds. --lift-edge: the card's own border. */
+    :where(.lift:hover:not(:active))::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 100% 0 calc(-2px - var(--lift-edge, 0px));
+    }
   }
 
   .lift:hover:not(:active) {
@@ -1423,6 +1498,12 @@ html.vt-sidebar::view-transition-new(*) {
  * the content's, --space-5), at least 44 px tall; the bar stays pinned under the scrolling entries (the shell's flex
  * surface), above the safe-area inset the sheet's surface already pads. */
 @media (max-width: 40rem) {
+  /* H-1980: the sheet grows with its entries up to its own cap; Material stopped the content at 65vh. */
+  .whats-new-panel .mat-mdc-dialog-container .mat-mdc-dialog-content {
+    max-height: none;
+    min-height: 0;
+  }
+
   .whats-new-panel .mat-mdc-dialog-actions.app-dialog-actions {
     padding-inline: var(--space-5);
   }
@@ -1555,14 +1636,15 @@ html.vt-sidebar::view-transition-new(*) {
   animation: fade-in var(--dur-med) var(--ease-enter) both;
 }
 
-/* Brief H-733 S7: notices (at the top, H-671) come down 8 px from under the header and fade in on --dur-med, and leave
+/* Brief H-733 S7: notices (at the top, H-671) come down 8 px to their place and fade in on --dur-med, and leave
  * on --dur-fast, 4 px up. Material's own zoom keyframes are replaced; it then ends both states on its 200 ms
- * fallback timers, which outlast these. Reduced motion: the global block makes both instant. */
-.mat-mdc-snack-bar-container.mat-snack-bar-container-enter {
+ * fallback timers: longer than the closing, and the opening keeps its class, so it isn't cut short. Reduced motion: the global block makes both instant. Three classes: Material's
+ * own rule has two and is added later, so with two here its zoom played instead (H-1902). */
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-enter {
   animation: notice-in var(--dur-med) var(--ease-enter) both;
 }
 
-.mat-mdc-snack-bar-container.mat-snack-bar-container-exit {
+.mat-mdc-snack-bar-container.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
   animation: notice-out var(--dur-fast) var(--ease-out) both;
 }
 

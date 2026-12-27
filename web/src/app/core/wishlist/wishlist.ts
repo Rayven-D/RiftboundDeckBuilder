@@ -27,7 +27,9 @@ import {
   olderFirst,
   sameChoice,
 } from '../../shared/storage/wishlist-entries';
+export { wishlistLeftSentence } from '../../shared/storage/wishlist-entries';
 import { printingCode, variantLabel } from '../../shared/collection/collection-view';
+import { printingOf, sameAsId } from '../decks/printing-of';
 import { canonicalJson } from '../../shared/sync/sync-log';
 import { deckListOrder, excludingTags, ownedCopies, takeOrder } from '../copies';
 import type { CollectionCatalogView } from '../decks/types';
@@ -71,8 +73,8 @@ const deckIds = (decks: readonly Pick<UserDeck, 'id' | 'updatedAt' | 'createdAt'
 // ---------------------------------------------------------------------------------------------------------------
 
 /** SPEC-007 COLL-101 (e): the printing code plus the variant label when it is not base or unknown. */
-export function printingLabelOf(catalog: CollectionCatalogView, printingId: PrintingId): string | null {
-  const p = catalog.printings[printingId];
+export function printingLabelOf(catalog: CollectionCatalogView, printingId: PrintingId, cardKey?: CardKey): string | null {
+  const p = cardKey === undefined ? catalog.printings[printingId] : printingOf(catalog, cardKey, printingId);
   if (!p) return null;
   const v = variantLabel(p);
   return v ? `${printingCode(p)} ${v}` : printingCode(p);
@@ -110,19 +112,22 @@ export function computeWishlistView(input: WishlistInput): WishlistView {
     const card = catalog.cards[entry.cardKey];
     let nf = needCache.get(entry.cardKey);
     if (!nf) needCache.set(entry.cardKey, (nf = neededFor(input, entry.cardKey)));
-    const label = printingLabelOf(catalog, entry.printingId);
-    const printing = catalog.printings[entry.printingId] ?? (card ? catalog.printings[card.defaultPrintingId] : undefined);
+    const label = printingLabelOf(catalog, entry.printingId, entry.cardKey);
+    const printing = printingOf(catalog, entry.cardKey, entry.printingId) ?? (card ? catalog.printings[card.defaultPrintingId] : undefined);
     const cp = places.byCard[entry.cardKey] ?? null;
+    // CARD-088: copies under an old and a new id of the printing add up.
+    const same = (id: string) => sameAsId(catalog, entry.cardKey, id);
     const thisPrinting = entry.anyPrinting
       ? null
-      : (cp?.rows ?? []).filter((r) => r.copyKey === entry.printingId).reduce((s, r) => s + r.count, 0);
+      : (cp?.rows ?? []).filter((r) => same(r.copyKey) === same(entry.printingId)).reduce((s, r) => s + r.count, 0);
     return {
       entry,
       cardName: card ? displayName(card) : null,
-      printingLabel: label ?? `Printing no longer found: ${entry.printingId}`,
+      printingLabel: label ?? `Printing no longer found: ${entry.printingId.split('!')[0]}`, // CARD-082: never the part from "!"
       imageUrl: printing?.art.thumbnailUrl ?? null,
       variantKind: printing?.variant.kind ?? null,
       variantRecordTypes: printing?.recordTypes ?? null,
+      ...(printing?.standIn && !entry.anyPrinting ? { standInPicture: true as const } : {}),
       deckLinked: deckPart(entry) >= 1,
       neededFor: nf,
       chipText: chipText(nf),
@@ -256,7 +261,7 @@ export function setPrinting(
     deckIds(decks),
     existingDeckIds(decks, keptDeckIds),
   );
-  const label = anyPrinting ? 'Any printing' : (printingLabelOf(catalog, printingId) ?? printingId);
+  const label = anyPrinting ? 'Any printing' : (printingLabelOf(catalog, printingId, e.cardKey) ?? printingId.split('!')[0]); // CARD-082
   return {
     wishlist: {
       ...wishlist,
@@ -450,7 +455,8 @@ export function addMissingNotice(result: AddMissingResult): { kind: 'success' | 
  * of k, oldest first, take up to their `want` from arrived copies of their own printing, and (2) the Any entry takes the
  * rest up to its `want`; a deck-linked Any entry counts only copies whose copy key is not excluded from decks
  * (COPY-040). Each arrived copy satisfies at most one entry. An entry at 0 leaves; otherwise WISH-043 caps `fromDecks`.
- * With a catalog, an entry whose card is no longer in it is never matched (WISH-082 (b)).
+ * With a catalog, an entry whose card is no longer in it is never matched (WISH-082 (b)), and copies under any id of a
+ * printing are copies of that printing (SPEC-001 CARD-088, H-1770).
  */
 export function applyArrivals(
   wishlist: StoredWishlist,
@@ -504,9 +510,16 @@ export function applyArrivals(
       }
     };
     for (const e of list.filter((x) => !x.anyPrinting).sort(olderFirst)) {
-      const avail = arrived.get(e.printingId) ?? 0;
-      const take = Math.min(e.want, avail);
-      if (take > 0) arrived.set(e.printingId, avail - take);
+      let take = 0;
+      // CARD-088 (H-1770): its own id first, then the printing's other ids.
+      const want = sameAsId(catalog, k, e.printingId);
+      const others = takeOrder(catalog, k, arrived.keys()).filter((ck) => ck !== e.printingId && sameAsId(catalog, k, ck) === want);
+      for (const ck of [e.printingId, ...others]) {
+        const t = Math.min(arrived.get(ck) ?? 0, e.want - take);
+        if (t < 1) continue;
+        arrived.set(ck, arrived.get(ck)! - t);
+        take += t;
+      }
       settle(e, take);
     }
     const any = list.find((x) => x.anyPrinting);
@@ -516,7 +529,7 @@ export function applyArrivals(
     for (const ck of takeOrder(catalog, k, arrived.keys())) {
       if (take >= any.want) break;
       const avail = arrived.get(ck) ?? 0;
-      if (avail < 1 || (linked && excludingTags(tags, k, ck).length > 0)) continue;
+      if (avail < 1 || (linked && excludingTags({ tags, collection: after, catalog }, k, ck).length > 0)) continue;
       const t = Math.min(avail, any.want - take);
       arrived.set(ck, avail - t);
       take += t;
@@ -528,14 +541,6 @@ export function applyArrivals(
     .map((e) => (updated.has(e.id) ? updated.get(e.id)! : e))
     .filter((e): e is WishlistEntry => e !== null);
   return { wishlist: { ...wishlist, updatedAt: now, entries }, result };
-}
-
-/** WISH-074: the sentence added to the import's commit notice when e ≥ 1 entries left ('' when none). */
-export function wishlistLeftSentence(removedCount: number): string {
-  if (removedCount < 1) return '';
-  return removedCount === 1
-    ? ' 1 card left your wishlist: you have it now.'
-    : ` ${removedCount.toLocaleString('en-US')} cards left your wishlist: you have them now.`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

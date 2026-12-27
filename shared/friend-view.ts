@@ -39,6 +39,20 @@ export interface FriendViewInput {
   wishlist: { entries: FriendViewInputWish[] };
   /** FRND-040; null = no sharing document (everything visible, FRND-041). */
   sharing: SharingMaps | null;
+  /** FRND-084: the owner's `profile/cards` document as stored, unchecked; missing or null = no picks. */
+  profile?: unknown;
+  /** FRND-050 / FRND-064: what the hidden decks and folders hold (`readHiddenHoldings()`); absent = as `decks` and `folders` say. */
+  hiddenHoldings?: HiddenHoldings;
+}
+
+/** The copies in an owner's hidden decks and folders, read from the documents as stored. */
+export interface HiddenHoldings {
+  /** cardKey → copy key → copies, over every hidden deck and folder. */
+  copies: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** Cards of which a hidden place holds a number that can't be read: none of their copies are shown. */
+  unknownCards: ReadonlySet<string>;
+  /** What a hidden place holds can't be read at all: no copies are shown. */
+  unknown: boolean;
 }
 
 export type FolderIconId = 'binder' | 'box' | 'topLoader';
@@ -80,6 +94,8 @@ export interface FriendView {
   decks: FriendDeckView[];
   /** FRND-055: entries of cards not hidden, in the owner's default (Recently added) order. */
   wishlist: FriendWishlistEntry[];
+  /** FRND-084 (b): 1 to 3 cards the owner picked to show, in their order; absent when there are none. */
+  profileCards?: ProfileCard[];
   /** FRND-064: some of the owner's data couldn't be read and was left out. */
   partial: boolean;
   /** ISO, server time of the read. */
@@ -117,6 +133,15 @@ export interface FriendWishlistEntry {
   anyPrinting: boolean;
   want: number;
 }
+
+/** FRND-084: one picked card, a printing the owner has. */
+export interface ProfileCard {
+  cardKey: string;
+  printingId: string;
+}
+
+/** FRND-080: never more than this many picked cards. */
+export const PROFILE_CARDS_MAX = 3;
 
 /** FRND-061 / FRND-064 / FRND-067: the `reason` of a refused call. */
 export type FriendViewError = 'unauthenticated' | 'invalid-argument' | 'no-username' | 'not-friends' | 'sharing-unreadable';
@@ -171,11 +196,13 @@ export function buildFriendView(input: FriendViewInput, asOf: string, partial = 
   const liveFolderIds = new Set(input.folders.folders.map((f) => f.id));
   const hiddenDeckList = input.decks.filter((d) => H.decks.has(d.id));
   const hiddenFolderIds = [...H.folders].filter((id) => liveFolderIds.has(id));
+  const held = input.hiddenHoldings;
 
   // FRND-050: visible(k, c) = owned(k, c) − Σ hidden decks − Σ hidden folders, floored at 0; zeros left out.
+  // FRND-064: a card whose hidden copies can't be told is left out.
   const collection: CopyCounts = {};
   for (const [k, entry] of Object.entries(input.collection.cards)) {
-    if (H.cards.has(k)) continue;
+    if (H.cards.has(k) || held?.unknown || held?.unknownCards.has(k)) continue;
     const owned: Record<string, number> = {};
     let assigned = 0;
     for (const [p, n] of Object.entries(entry.byPrinting ?? {})) {
@@ -186,11 +213,14 @@ export function buildFriendView(input: FriendViewInput, asOf: string, partial = 
     }
     const u = (entry.quantity ?? 0) - assigned;
     if (u >= 1) owned['u'] = u;
-    const minus = (counts: CopyCounts | undefined) => {
-      for (const [c, n] of Object.entries(counts?.[k] ?? {})) if (owned[c] !== undefined) owned[c] -= n;
+    const minus = (counts: Iterable<[string, number]>) => {
+      for (const [c, n] of counts) if (owned[c] !== undefined) owned[c] -= n;
     };
-    for (const d of hiddenDeckList) minus(d.copies);
-    for (const id of hiddenFolderIds) minus(input.folders.placements[id]);
+    if (held) minus(held.copies.get(k) ?? []);
+    else {
+      for (const d of hiddenDeckList) minus(Object.entries(d.copies?.[k] ?? {}));
+      for (const id of hiddenFolderIds) minus(Object.entries(input.folders.placements[id]?.[k] ?? {}));
+    }
     const row: Record<string, number> = {};
     for (const [c, n] of Object.entries(owned)) if (n >= 1) row[c] = n;
     if (Object.keys(row).length) collection[k] = row;
@@ -236,7 +266,22 @@ export function buildFriendView(input: FriendViewInput, asOf: string, partial = 
     .filter((e) => !H.cards.has(e.cardKey))
     .map((e) => ({ id: e.id, cardKey: e.cardKey, printingId: e.printingId, anyPrinting: e.anyPrinting, want: e.want }));
 
-  return { uid: input.uid, username: input.username, collection, folders, decks, wishlist, partial, asOf };
+  // FRND-084 (b): only picks whose printing the friend sees in the collection above; the rest leave no trace.
+  const profileCards = (readProfileCards(input.profile) ?? [])
+    .filter((c) => Object.hasOwn(collection, c.cardKey) && Object.hasOwn(collection[c.cardKey], c.printingId))
+    .slice(0, PROFILE_CARDS_MAX);
+
+  return {
+    uid: input.uid,
+    username: input.username,
+    collection,
+    folders,
+    decks,
+    wishlist,
+    ...(profileCards.length ? { profileCards } : {}),
+    partial,
+    asOf,
+  };
 }
 
 // ---- readFriendViewInput: the owner's Firestore documents → FriendViewInput (FRND-063, FRND-064) ----
@@ -250,6 +295,8 @@ export interface FriendViewSource {
   locks: unknown;
   wishlist: unknown;
   sharing: unknown;
+  /** FRND-084: `profile/cards`; null or absent when missing or not readable. */
+  profile?: unknown;
   /** The live deck documents (`deletedAt == null`). */
   decks: { id: string; data: unknown }[];
 }
@@ -294,6 +341,26 @@ export function readSharing(doc: unknown): SharingMaps | null | 'unreadable' {
   return maps;
 }
 
+/**
+ * FRND-084: the picks in a `profile/cards` document, in stored order, without malformed entries, copies with no printing
+ * (`u`) and repeats. Not limited to three and not checked against the collection. Null when the document is missing,
+ * has another schema or isn't one: that never makes the view `partial`.
+ */
+export function readProfileCards(doc: unknown): ProfileCard[] | null {
+  if (known(doc) !== 'ok') return null;
+  const cards = (doc as Record<string, unknown>)['cards'];
+  if (!Array.isArray(cards)) return null;
+  const isId = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max;
+  const out: ProfileCard[] = [];
+  for (const c of cards as unknown[]) {
+    if (!isObj(c)) continue;
+    const { cardKey, printingId } = c;
+    if (!isId(cardKey, 200) || !isId(printingId, 40) || printingId === 'u') continue;
+    if (!out.some((o) => o.cardKey === cardKey && o.printingId === printingId)) out.push({ cardKey, printingId });
+  }
+  return out;
+}
+
 function readDeckCard(v: unknown): FriendDeckCard | null | 'bad' {
   if (v === null) return null;
   if (!isObj(v) || typeof v['cardKey'] !== 'string' || !v['cardKey'] || typeof v['name'] !== 'string' || !isCount(v['qty'])) {
@@ -313,6 +380,69 @@ function readCopyCounts(v: unknown): CopyCounts | 'bad' {
     out[k] = row;
   }
   return out;
+}
+
+/**
+ * FRND-050 / FRND-064: what the hidden live decks and folders hold, from the documents as stored, so that a hidden deck
+ * or folder that is otherwise unreadable (a newer schema, a name or an icon this code doesn't know) still has its copies
+ * taken off. A number that can't be read makes its card unknown; a deck's `copies` or the placements that can't be read
+ * at all make everything unknown. *Default, proposed.* The friend view and the trades (TRADE-081) both use it.
+ */
+export function readHiddenHoldings(sharing: SharingMaps | null, foldersDoc: unknown, decks: readonly { id: string; data: unknown }[]): HiddenHoldings {
+  const H = hiddenSets(sharing);
+  const copies = new Map<string, Map<string, number>>();
+  const unknownCards = new Set<string>();
+  let unknown = false;
+  const add = (k: string, counts: unknown) => {
+    if (!isObj(counts)) {
+      unknownCards.add(k);
+      return;
+    }
+    const row = copies.get(k) ?? new Map<string, number>();
+    for (const [c, n] of Object.entries(counts)) {
+      if (isCount(n)) row.set(c, (row.get(c) ?? 0) + n);
+      else if (n !== 0) unknownCards.add(k);
+    }
+    copies.set(k, row);
+  };
+  // The map, or null when it can't be read. A missing one is empty only in the schema this code knows.
+  const mapOf = (doc: Record<string, unknown>, field: string): Record<string, unknown> | null => {
+    const m = doc[field];
+    if (m === undefined && doc['schemaVersion'] === KNOWN_SCHEMA) return {};
+    return isObj(m) ? m : null;
+  };
+
+  for (const { id, data } of decks) {
+    if (!H.decks.has(id)) continue;
+    const doc = isObj(data) ? data : {};
+    if (doc['deletedAt'] !== null && doc['deletedAt'] !== undefined) continue; // a tombstone holds nothing
+    const held = mapOf(doc, 'copies');
+    if (!held) unknown = true;
+    else for (const [k, counts] of Object.entries(held)) add(k, counts);
+  }
+
+  if (H.folders.size && foldersDoc !== null && foldersDoc !== undefined) {
+    const doc = isObj(foldersDoc) ? foldersDoc : {};
+    const all = doc['folders'];
+    // Every hidden folder that isn't known to be deleted.
+    const live = new Set(
+      [...H.folders].filter((id) => {
+        if (!isObj(all)) return true;
+        const f = Object.hasOwn(all, id) ? all[id] : undefined;
+        return f !== undefined && !(isObj(f) && f['deleted'] === true);
+      }),
+    );
+    const placements = mapOf(doc, 'placements');
+    if (!placements) unknown ||= live.size > 0;
+    else {
+      for (const [key, v] of Object.entries(placements)) {
+        const i = key.indexOf('|');
+        if (i < 1 || !live.has(key.slice(0, i))) continue;
+        add(key.slice(i + 1), isObj(v) ? v['c'] : undefined);
+      }
+    }
+  }
+  return { copies, unknownCards, unknown };
 }
 
 /** One live deck document, or null when it can't be read (another schema, a bad field): it is then left out. */
@@ -356,7 +486,8 @@ export function readDeck(id: string, doc: unknown): FriendViewInputDeck | null {
  * FRND-063 / FRND-064: the input of `buildFriendView` from the owner's documents (SPEC-010 SYNC-010…021 cloud shapes:
  * `cards` map `{ q, p }`, folders and placements maps, `locks` keys `d|<deckId>`, wishlist entries map, tombstones
  * skipped). A document of another schema or that fails to parse is left out and marks the view `partial`; an
- * unreadable `state/sharing` fails the whole read.
+ * unreadable `state/sharing` fails the whole read. Copies in a hidden deck or folder that is left out still don't show
+ * (`readHiddenHoldings()`).
  */
 export function readFriendViewInput(src: FriendViewSource): FriendViewRead {
   const sharing = readSharing(src.sharing);
@@ -395,8 +526,8 @@ export function readFriendViewInput(src: FriendViewSource): FriendViewRead {
     if (!isObj(fmap) || (pmap !== undefined && !isObj(pmap))) partial = true;
     else {
       for (const [id, v] of Object.entries(fmap)) {
-        if (!isObj(v) || v['deleted'] === true) continue;
-        if (typeof v['name'] !== 'string' || !FOLDER_ICON_IDS.includes(v['icon'] as FolderIconId)) {
+        if (isObj(v) && v['deleted'] === true) continue;
+        if (!isObj(v) || typeof v['name'] !== 'string' || !FOLDER_ICON_IDS.includes(v['icon'] as FolderIconId)) {
           partial = true;
           continue;
         }
@@ -471,10 +602,13 @@ export function readFriendViewInput(src: FriendViewSource): FriendViewRead {
     else partial = true;
   }
 
+  const hiddenHoldings = readHiddenHoldings(sharing, src.folders, src.decks);
+  if (hiddenHoldings.unknown || hiddenHoldings.unknownCards.size) partial = true;
+
   return {
     ok: true,
     partial,
-    input: { uid: src.uid, username: src.username, collection, folders, decks, locks, wishlist, sharing },
+    input: { uid: src.uid, username: src.username, collection, folders, decks, locks, wishlist, sharing, profile: src.profile, hiddenHoldings },
   };
 }
 

@@ -2,24 +2,40 @@
  * SPEC-020 0.4.0 (H-1569): the card strip's pure parts. Which printing it shows (SCAN-117) and what its "Not right?"
  * sheet offers (SCAN-119). All of it lives in memory only (SCAN-080).
  */
+import type { MarkKind } from '@shared/marks';
+import { variantChipKey } from '../deck/variant-chip';
+import type { MarkWord } from '../import/import-dialog';
 import type { PrintingId } from '../storage/records';
 import type { ScanPrinting } from './scan-catalog';
 import { optionList, type LockEvidence } from './scan-decider';
-import type { ScanList } from './scan-list';
+import { keyOfLine, type RowKey, type ScanList } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import { editDistance, type CodeIndex, type NameMatch } from './snap';
 
-/** SCAN-117: the printings added on this opening of the screen, the newest last (kept when a row is removed, for Undo). */
-export type AddedOrder = readonly PrintingId[];
+/**
+ * SCAN-117: the rows added on this opening of the screen, the newest last (kept when a row is removed, for Undo). Since
+ * v0.7.0 (SCAN-161, H-1641) an entry is a row key: the printing id of its unmarked row, `<printingId>~f` of its foil row.
+ */
+export type AddedOrder = readonly RowKey[];
 
-/** A lock, a choice, a search pick or a swap: the printing is the newest now. */
-export function markAdded(order: AddedOrder, id: PrintingId): AddedOrder {
+/**
+ * SCAN-175 (c) (*default, proposed*): the word after a marked row's code, for a mark its one chip doesn't say (COLL-135 (l),
+ * (m)): the printing's own chip hides both marks, PROMO hides foil.
+ */
+export function markWord(p: Pick<ScanPrinting, 'recordTypes' | 'variant'> | undefined, mark: MarkKind | null): MarkWord | null {
+  if (!mark) return null;
+  if (variantChipKey(p?.recordTypes, p?.variant)) return ({ f: 'Foil', p: 'Promo', fp: 'Promo foil' } as const)[mark];
+  return mark === 'fp' ? 'Foil' : null;
+}
+
+/** A lock, a choice, a search pick, a swap or the Foil tab: the row is the newest now. */
+export function markAdded(order: AddedOrder, id: RowKey): AddedOrder {
   return [...order.filter((x) => x !== id), id];
 }
 
-/** SCAN-117 (b): the newest printing that is still on the list, or null (the hint). */
-export function stripPrinting(order: AddedOrder, list: ScanList): PrintingId | null {
-  return [...order].reverse().find((id) => list.some((l) => l.printingId === id)) ?? null;
+/** SCAN-117 (b): the newest row that is still on the list, or null (the hint). */
+export function stripPrinting(order: AddedOrder, list: ScanList): RowKey | null {
+  return [...order].reverse().find((id) => list.some((l) => keyOfLine(l) === id)) ?? null;
 }
 
 /**

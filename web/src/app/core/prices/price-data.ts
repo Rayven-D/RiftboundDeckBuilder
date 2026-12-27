@@ -9,6 +9,7 @@ import type { TcgPriceDoc } from '@shared/tcg-prices';
 import { SyncService } from '../sync/sync.service';
 import { docAllowsPrices, readPriceDoc } from '../../shared/prices/price-doc';
 import { PRICE_CACHE_KEY, PRICE_ENV, PRICE_READER, type PriceCache, PriceNotice } from './price-notice';
+import { StandInPrices, withStandInPrices } from './stand-in-prices';
 
 /** PRICE-112: at most one read per 24 hours per browser. */
 export const PRICE_READ_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -24,6 +25,7 @@ export class PriceData {
   private readonly read = inject(PRICE_READER, { optional: true }) ?? (() => this.sync.readPriceDoc());
   private readonly env = inject(PRICE_ENV);
   private readonly cache = inject(PriceNotice).cache;
+  private readonly standIns = inject(StandInPrices).map;
   private reading: Promise<void> | null = null;
   /** A page asked for prices; asked again when the switch turns on, so no reload is needed (PRICE-081). */
   private readonly wanted = signal(false);
@@ -39,8 +41,11 @@ export class PriceData {
 
   /** PRICE-080 / PRICE-082: the user's switch, or on for a signed-out visitor. */
   readonly userOn = computed(() => !this.sync.signedIn() || this.sync.showPrices());
-  /** PRICE-101: the last document this browser read, as the app may use it (null = none, missing or malformed). */
-  readonly doc = computed<TcgPriceDoc | null>(() => readPriceDoc(this.cache()?.doc));
+  /**
+   * PRICE-101: the last document this browser read, as the app may use it (null = none, missing or malformed), with the
+   * stand-ins' own entries (PRICE-144).
+   */
+  readonly doc = computed<TcgPriceDoc | null>(() => withStandInPrices(readPriceDoc(this.cache()?.doc), this.standIns()));
   /** Prices shown (SPEC-021 Definitions): the switch is on and a valid, enabled document is loaded. */
   readonly shown = computed(() => this.userOn() && docAllowsPrices(this.doc()));
   /** Brief H-1511 §1: a read is running and nothing is cached yet: the chips show their skeleton. */

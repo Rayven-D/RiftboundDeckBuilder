@@ -35,6 +35,8 @@ export interface WishlistEntryView {
   variantKind?: string | null;
   /** COLL-135 (k): that printing's `recordTypes`. */
   variantRecordTypes?: readonly string[] | null;
+  /** WISH-086 / SPEC-001 CARD-086: the entry's own printing is a stand-in, so its picture has the stand-in label. */
+  standInPicture?: true;
   /** Σ fromDecks ≥ 1. */
   deckLinked: boolean;
   /** Live, Decks list order. */

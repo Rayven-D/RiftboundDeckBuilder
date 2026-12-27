@@ -106,12 +106,6 @@ export const WISHLIST_ADD_TITLE_ID = 'wishlist-add-title';
     </app-add-cards-shell>
   `,
   styles: `
-    /* Wishlist finding 3 (H-1423): while a split tile's half has the keyboard ring, the overlay rises above the ×N badge,
-       so the 3 px ring is never covered (the badge stays visible under the scrim). Scoped to this dialog; the shared
-       tile (shared/add-cards) is not this item's file. */
-    :host ::ng-deep .add-cards-tile--split .face:has(.half:focus-visible) .overlay {
-      z-index: 3;
-    }
     /* Note H-977 §6: the notice's words; its place is the shared body's notice slot (SEARCH-068 (b)). */
     .unreadable {
       margin: 0;

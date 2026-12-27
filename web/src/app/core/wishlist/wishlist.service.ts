@@ -113,8 +113,8 @@ export class Wishlist {
     id: WishlistEntryId,
     choice: PrintingId | 'any',
   ): Promise<{ mergedInto: WishlistEntryId | null; notice: string | null } | 'unavailable'> {
+    const catalog = await this.catalog(); // first: it can take a while, and the wishlist read here is saved again
     const w = await this.load();
-    const catalog = await this.catalog();
     if (w === 'unreadable' || !catalog) return 'unavailable';
     const decks = await this.app.stores.decks.list();
     const r = setPrinting(w, id, choice, catalog, decks, this.now(), await this.app.stores.decks.unreadableIds());
@@ -152,9 +152,9 @@ export class Wishlist {
     | { status: 'done'; result: AddMissingResult; notice: { kind: 'success' | 'info'; text: string }; undo: WishlistUndo }
     | { status: 'unavailable'; reason: string }
   > {
+    const input = await this.copies.input(); // first: it waits for the card data, and the wishlist read here is saved again
     const w = await this.load();
     if (w === 'unreadable') return { status: 'unavailable', reason: WISH_TEXT.addMissingUnreadable };
-    const input = await this.copies.input();
     if (!input) return { status: 'unavailable', reason: COPIES_UNREADABLE };
     if (!input.catalog) return { status: 'unavailable', reason: CARD_DATA_REASON };
     const extra = readOnlyDeck && !input.decks.some((d) => d.id === readOnlyDeck.id) ? readOnlyDeck : null;

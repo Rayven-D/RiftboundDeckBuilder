@@ -2,6 +2,7 @@ import { deckOwnership } from './deck-ownership';
 import { compareLockOrder, deckNeeds } from './shared-pool';
 import type {
   CardKey,
+  CollectionCatalogView,
   DeckLockV1,
   IsoDateTime,
   NameLock,
@@ -19,6 +20,8 @@ import type {
 export interface OwnershipRecords {
   collection: StoredCollection | null;
   tags: StoredTags | null;
+  /** The loaded catalog, so a tag under another id of the same printing counts (CARD-088); without it, only its own id. */
+  catalog?: CollectionCatalogView | null;
 }
 
 const NO_CATALOG = { catalogVersion: '', sets: [], cards: {}, printings: {} };
@@ -27,13 +30,13 @@ const NO_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignm
 
 /**
  * SPEC-007 COLL-081 `ownedForDecks(k)` from the collection and tags alone: quantity minus the copies of entries with
- * an "exclude from decks" tag. The catalog only orders entries, so it is not needed for the count; the one rule it
- * adds (a name the catalog doesn't have has pool 0, OWN-061) is left to `computeSharedPool`. Used where no catalog is
- * loaded: the sync merge (SHARE-091) and the v1 migration (SHARE-092).
+ * an "exclude from decks" tag. The catalog is optional: it orders entries and finds tags under another id of the same
+ * printing (CARD-088); the other rule it adds (a name the catalog doesn't have has pool 0, OWN-061) is left to
+ * `computeSharedPool`. Used without one by the sync merge (SHARE-091) and the v1 migration (SHARE-092).
  */
 export function ownedForDecksOf(records: OwnershipRecords): (cardKey: CardKey) => number {
   const collection = records.collection ?? { schemaVersion: 1, updatedAt: '', catalogVersion: '', cards: {} };
-  const input = { collection, tags: records.tags ?? NO_TAGS, printingCodes: NO_CODES, catalog: NO_CATALOG };
+  const input = { collection, tags: records.tags ?? NO_TAGS, printingCodes: NO_CODES, catalog: records.catalog ?? NO_CATALOG };
   const memo = new Map<CardKey, number>();
   return (k) => {
     let n = memo.get(k);

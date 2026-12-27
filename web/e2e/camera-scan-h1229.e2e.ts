@@ -8,10 +8,10 @@ import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import type { StoredCollection } from '../src/app/shared/storage/records';
-import { STATIC_PAGE, blockFirebase, seedStorage, type Seed } from './fixtures';
+import { STATIC_PAGE, blockFirebase, noticeSettled, pressPauseOver, seedStorage, type Seed } from './fixtures';
 import { SCAN_TEXT } from '../src/app/shared/scan/scan-text';
 import { buildRealSeed } from './real-cards';
-import { camState, installFakeCamera, installHeldReader, readerState, releaseReader, removeCameraApi, showCard, type FakeCamState } from './fake-camera';
+import { camState, holdExtraCopy, installFakeCamera, installHeldReader, NEVER, readerState, releaseReader, removeCameraApi, SAME_CARD, setExtraCopy, showCard, type FakeCamState } from './fake-camera';
 
 /** SCAN-103: the open track's zoom setting (undefined where the camera has no zoom). */
 const zoomSetting = (page: Page) =>
@@ -46,6 +46,7 @@ const stored = (page: Page) =>
 async function open(page: Page, size = DESKTOP, cam: Parameters<typeof installFakeCamera>[1] = {}, motion: 'reduce' | 'no-preference' = 'reduce'): Promise<void> {
   await blockFirebase(page.context());
   await installFakeCamera(page, cam);
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: motion });
   await seedStorage(page, seed);
@@ -97,10 +98,10 @@ for (const size of [PHONE, DESKTOP]) {
   const at = `${size.width}`;
 
   test.describe(`H-1229 Scan cards at ${at}`, () => {
-    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74, COLL-131 (a), COLL-134 (g) (${at}): four pills with Scan cards last; without navigator.mediaDevices three, no Scan cards`, async ({ page }) => {
+    test(`SCAN-001 / SCAN-002 / SPEC-020 AC 1 / SPEC-007 AC 74, COLL-131 (a), COLL-134 (g) (${at}): five pills with Scan cards last; without navigator.mediaDevices four, no Scan cards`, async ({ page }) => {
       await open(page, size);
       await fab(page).click();
-      await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+      await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']);
       for (const p of await pills(page).all()) expect((await p.boundingBox())!.height).toBeGreaterThanOrEqual(48);
       await expect(pills(page).last().locator('app-icon')).toHaveAttribute('aria-hidden', 'true');
       // SCAN-005: the menu never touches the camera.
@@ -113,7 +114,7 @@ for (const size of [PHONE, DESKTOP]) {
       await other.goto('/collection');
       await expect(other.locator('app-collection-tile').first()).toBeVisible({ timeout: 20_000 });
       await other.locator('app-page-fab button').click();
-      await expect(other.getByRole('menuitem')).toHaveText(['Paste', 'Import', 'Search for a card']);
+      await expect(other.getByRole('menuitem')).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist']);
       await other.close();
     });
 
@@ -209,7 +210,8 @@ for (const size of [PHONE, DESKTOP]) {
       await expect(strip(page).locator('app-card-art img').first()).toHaveAttribute('src', /map\.rgpub\.io/);
       await expect(pill(page)).toHaveText(/^Next card in \d\.\d s$/);
       await expect(screen(page).locator('.guide--locked')).toHaveCount(1);
-      await expect(live(page)).toHaveText("Added Kai'Sa, Daughter of the Void, OGN-247/298. Now 1.");
+      // SPEC-020 0.7.0 SCAN-165 (b) (H-1641): a base print gets the Foil tab, so the add says so.
+      await expect(live(page)).toHaveText("Added Kai'Sa, Daughter of the Void, OGN-247/298. Now 1. Foil box available.");
       let cam: FakeCamState = await camState(page);
       expect(cam.vibrate).toEqual([80]);
       // SCAN-042 (RJ 2026-12-11): a confident lock plays the bright triad.
@@ -217,14 +219,14 @@ for (const size of [PHONE, DESKTOP]) {
       expect(cam.notes).toEqual([1047, 1319, 1568]);
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
       // The same card through the pause and after it: still x1, the status says it is still in view.
-      await expect(pill(page)).toHaveText(SCAN_TEXT.sameCard, { timeout: 10_000 });
-      await expect(live(page)).toHaveText(/Next card/);
+      await expect(pill(page)).toHaveText(SAME_CARD, { timeout: 10_000 });
+      await expect(live(page)).toContainText(SAME_CARD); // SCAN-167 (e)
       // H-1249: held in the box for 15 s more, it is still one copy, with no second buzz or sound.
       await page.waitForTimeout(15_000);
       await expect.poll(() => rows(page)).toEqual(['OGN-247/298 x1']);
       expect((await camState(page)).vibrate).toEqual([80]);
       expect((await camState(page)).oscillators).toBe(3);
-      await expect(pill(page)).toHaveText(SCAN_TEXT.sameCard);
+      await expect(pill(page)).toHaveText(SAME_CARD);
       // A swap: the frame is soft for over 0.8 s, then the card again.
       await showCard(page, null);
       await expect(pill(page)).toHaveText('Hold the card steady');
@@ -452,6 +454,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await expect(screen(page).locator('.toggle')).toContainText('1 copy of 1 card');
     // H-1255 #16 (*default, proposed*): Remove offers Undo in the app's notice; Undo puts the row back.
     const notice = page.locator('mat-snack-bar-container').filter({ hasText: 'Removed Jinx, Demolitionist.' });
+    await noticeSettled(page);
     await notice.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => rows(page)).toEqual(['OGN-030/298 x1', 'OGN-265/298 x1']);
     await screen(page).locator('.row').first().getByRole('button', { name: 'Remove Jinx, Demolitionist' }).click();
@@ -465,6 +468,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await confirm.getByRole('button', { name: 'Keep adding' }).click();
     await expect(screen(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(screen(page)).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
@@ -515,6 +519,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(after!.cards['kaisa survivor'].byPrinting['OGN-039a/298']).toBe((had['OGN-039a/298'] ?? 0) + 1);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
     expect((await camState(page)).live).toBe(0);
+    await noticeSettled(page);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await stored(page))!.cards['kaisa survivor']?.quantity ?? 0).toBe(before!.cards['kaisa survivor']?.quantity ?? 0);
   });
@@ -577,6 +582,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     // The card is taken away first, or it can lock before `ready` sees the idle status.
     await showCard(page, null);
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await openScan(page);
     await expect(screen(page).getByRole('button', { name: 'Chime' })).toHaveAttribute('aria-pressed', 'false');
@@ -627,9 +633,10 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     expect(noise).toEqual([]);
   });
 
-  test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same four pills; no camera request; no address opens the scanner directly', async ({ page }) => {
+  test('SCAN-003 / SPEC-020 AC 2 (390): the empty state\'s Add to your collection and /collection?add=1 show the same five pills; no camera request; no address opens the scanner directly', async ({ page }) => {
     await blockFirebase(page.context());
     await installFakeCamera(page, {});
+    await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
     await page.setViewportSize(PHONE);
     const empty: Seed = { ...seed, entries: { ...seed.entries } };
     delete empty.entries[STORAGE_KEYS.collection];
@@ -638,7 +645,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     const emptyAdd = page.locator('app-empty-state button', { hasText: 'Add to your collection' });
     await expect(emptyAdd).toBeVisible({ timeout: 20_000 });
     await emptyAdd.click();
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards']);
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards']);
     await page.keyboard.press('Escape');
     expect((await camState(page)).constraints).toEqual([]);
     // The menu's close settles first (it can still navigate), so the next page load is not aborted.
@@ -646,7 +653,7 @@ test.describe('H-1229 Scan cards: the rest (one size each)', () => {
     await page.waitForLoadState('networkidle');
     await seedStorage(page, seed);
     await page.goto('/collection?add=1');
-    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Scan cards'], { timeout: 20_000 });
+    await expect(pills(page)).toHaveText(['Paste', 'Import', 'Search for a card', 'Set checklist', 'Scan cards'], { timeout: 20_000 });
     await expect(screen(page)).toHaveCount(0);
     expect((await camState(page)).constraints).toEqual([]);
     await page.keyboard.press('Escape');
@@ -1642,6 +1649,7 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
     expect(await ids(page)).toEqual(['default', 'c0']);
     await page.evaluate(() => sessionStorage.clear());
     await screen(page).getByRole('button', { name: 'Close' }).click();
+    await pressPauseOver(page);
     const discard = page.getByRole('button', { name: 'Discard' });
     if (await discard.isVisible({ timeout: 1000 }).catch(() => false)) await discard.click();
     await expect(screen(page)).toHaveCount(0);
@@ -1710,14 +1718,38 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
         expect(await ids(page)).toEqual(['default']);
         await page.keyboard.press('Escape');
       } else {
-        // Added just before the switch is due: its pause (3 s, RJ Q27) runs past it.
+        // Added just before the switch is due: its pause (3 s, RJ Q27) runs past it. H-1712: the switch comes due 2 s after the
+        // camera opened (the late capabilities), and on a loaded machine the card was added only after that, so the switch was
+        // made before there was anything to wait for. Here it comes due at the later of the two: the app's 2 s, then the add
+        // (its own wait for the added card is untouched).
+        await page.evaluate(() => {
+          type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+          const w = window as unknown as { ng: { getComponent(e: Element | null): Any }; __dueAt?: number };
+          const c = w.ng.getComponent(document.querySelector('app-scan-screen'));
+          const seek = c['seekFocus'] as (...a: unknown[]) => Promise<void>;
+          c['seekFocus'] = function (this: unknown, ...a: unknown[]) {
+            return new Promise<void>((done) => {
+              const t = setInterval(() => {
+                if (!(c['locked'] as () => boolean)()) return;
+                clearInterval(t);
+                w.__dueAt = performance.now();
+                void seek.apply(this, a).then(done);
+              }, 10);
+            });
+          };
+        });
         await page.waitForTimeout(500);
         await showCard(page, DAUGHTER);
         await expect(strip(page)).toBeVisible({ timeout: 10_000 });
         expect(await ids(page)).toEqual(['default']);
-        await page.waitForTimeout(2300);
-        expect(await ids(page)).toEqual(['default']);
-        await expect(pill(page)).toHaveText(/^Next card in 0\./, { timeout: 600 }); // still in the pause
+        await expect.poll(() => page.evaluate(() => (window as unknown as { __dueAt?: number }).__dueAt), { timeout: 10_000 }).toBeDefined();
+        // The pause's last second (2 s or more after the switch came due): the cameras opened, read in the same moment.
+        const inPause = await page.waitForFunction(() => {
+          if (!/^Next card in 0\./.test(document.querySelector('app-scan-screen .pill')?.textContent?.trim() ?? '')) return false;
+          const cam = (window as unknown as { __cam: { constraints: { video?: { deviceId?: { exact: string } } }[] } }).__cam;
+          return cam.constraints.map((c) => c.video?.deviceId?.exact ?? 'default');
+        }, null, { polling: 50, timeout: 5000 });
+        expect(await inPause.jsonValue()).toEqual(['default']);
       }
       await expect.poll(() => ids(page)).toEqual(['default', 'c0']);
     });
@@ -1821,12 +1853,15 @@ test.describe('H-1266 Scan cards: choose the camera', () => {
   });
 });
 
-// ---- SPEC-020 0.4.0 SCAN-132 "Scan anyway" (H-1569, RJ Q31, Q32; replaced H-1268's "Add another") ----
+// ---- SPEC-020 0.4.0 SCAN-132 "Scan anyway" (H-1569, RJ Q31, Q32; replaced H-1268's "Add another"); 0.8.0 (H-1780): only after a
+// skipped or a removed card; the same card's message is SCAN-167's, with Pause ----
 
 test.describe('H-1569 Scan cards: Scan anyway', () => {
   const ALT = { code: 'OGN • 030a/298', name: ['Jinx', 'DEMOLITIONIST'] };
-  const SAME = SCAN_TEXT.sameCard;
+  const SAME = SAME_CARD;
   const anyway = (page: Page) => screen(page).locator('.anyway');
+  const extraPause = (page: Page) => screen(page).locator('.extra-pause');
+  const pauseButton = (page: Page) => screen(page).locator('.round.pause');
   const one = (n: number) => [`OGN-030a/298 Alt Art x${n}`];
   // A sure read: the small "030a" of the fake card is sometimes read unsurely, which rightly opens the picker.
   const sure = (page: Page) => installHeldReader(page, { hold: 'none', confidence: 90 });
@@ -1838,42 +1873,58 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await showCard(page, ALT);
     await expect(pill(page)).toHaveText(SAME, { timeout: 40_000 });
   };
+  /** The card in the box, scanned, then taken off the list with "None of these" (the list closed on a phone). */
+  const removed = async (page: Page, size = PHONE) => {
+    await scanned(page, size);
+    await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
+    await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
+    await expect(pill(page)).toHaveText(SCAN_TEXT.removedPill);
+    await expect(anyway(page)).toBeVisible();
+  };
 
   for (const [size, at] of [[PHONE, 390], [DESKTOP, 1440]] as const) {
-    test(`SCAN-028, SCAN-132, SCAN-101 / SPEC-020 AC 52, AC 115, AC 117 (${at}): "Card already scanned." with "Scan anyway"; nothing is added by itself for 15 s; a press scans the same card once more with a lock's feedback; muted, no sound`, async ({ page }) => {
+    test(`SCAN-132, SCAN-101 / SPEC-020 AC 115, AC 117 (${at}): "Removed. Show the next card." with "Scan anyway"; nothing is added by itself for 15 s; a press scans the card once with a lock's feedback, then it is an ordinary added card; muted, no sound`, async ({ page }) => {
       test.setTimeout(150_000);
-      await scanned(page, size);
+      await removed(page, size);
       const button = anyway(page);
-      await expect(pill(page)).toHaveText('Card already scanned.');
+      await expect(pill(page)).toHaveText('Removed. Show the next card.');
+      await expect(extraPause(page)).toHaveCount(0);
       await expect(button).toHaveText('Scan anyway');
       await expect(button).toHaveAccessibleName('Scan anyway');
       const box = (await button.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-      expect(await rows(page)).toEqual(one(1));
+      expect(await rows(page)).toEqual([]);
       await page.waitForTimeout(15_000);
-      expect(await rows(page)).toEqual(one(1));
+      expect(await rows(page)).toEqual([]);
+      await expect(button).toBeVisible();
       const before = await camState(page);
       const focused = () => page.evaluate(() => document.activeElement?.className);
       const focus = await focused();
       await button.click();
-      await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 10_000 });
-      await expect(live(page)).toContainText('Added Jinx, Demolitionist, OGN-030a/298. Now 2.');
+      await expect(strip(page).locator('.badge')).toHaveText('×1', { timeout: 10_000 });
+      await expect(live(page)).toContainText('Added Jinx, Demolitionist, OGN-030a/298. Now 1.');
       expect(await focused()).toBe(focus);
       const after = await camState(page);
       expect(after.vibrate).toEqual([...before.vibrate, 80]);
       expect(after.notes.slice(before.notes.length)).toEqual([1047, 1319, 1568]);
       await expect(pill(page)).toHaveText(/^Next card in/);
       await expect(button).toHaveCount(0);
+      // One press, one scan: now an ordinary added card, with SCAN-167's message.
       await expect(pill(page)).toHaveText(SAME, { timeout: 5000 });
+      await expect(extraPause(page)).toBeVisible();
+      await expect(button).toHaveCount(0);
       await page.waitForTimeout(6000);
-      expect(await rows(page)).toEqual(one(2));
-      // Muted: no sound.
+      expect(await rows(page)).toEqual(one(1));
+      // Muted: no sound. Its only row removed in the list: "Scan anyway" again (AC 117).
       await screen(page).locator('.chime').click();
       const notes = (await camState(page)).notes.length;
+      await screen(page).locator('.step.remove').click();
+      await expect(pill(page)).toHaveText(SCAN_TEXT.removedPill);
       await button.click();
-      await expect.poll(() => rows(page), { timeout: 10_000 }).toEqual(one(3));
+      await expect.poll(() => rows(page), { timeout: 10_000 }).toEqual(one(1));
       expect((await camState(page)).notes).toHaveLength(notes);
     });
   }
@@ -1886,8 +1937,17 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await openScan(page);
     await ready(page);
     await showCard(page, ALT);
-    await expect(anyway(page)).toBeVisible({ timeout: 40_000 });
-    expect(await rows(page)).toEqual(one(99));
+    // At 99 the message has no button (SCAN-167 (d)). "None of these" takes one copy off; + in the list makes it 99 again.
+    await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 40_000 });
+    await expect(anyway(page)).toHaveCount(0);
+    await screen(page).locator('.not-right').click();
+    await pressPauseOver(page);
+    await page.getByRole('dialog', { name: 'Is this the right card?' }).getByRole('button', { name: 'None of these' }).click();
+    await expect(anyway(page)).toBeVisible();
+    expect(await rows(page)).toEqual(one(98));
+    await pressPauseOver(page); // + may lie where 'None of these' was (OWN-153 (i))
+    await screen(page).locator('.step.more').click();
+    await expect.poll(() => rows(page)).toEqual(one(99));
     await expect(anyway(page)).toBeEnabled();
     await anyway(page).click();
     await expect(pill(page)).toHaveText(/^Next card in/, { timeout: 10_000 }); // it locked, as any lock
@@ -1895,7 +1955,8 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(strip(page).locator('.badge')).toHaveText('×99');
     // Nothing was added, so it does not say "Added" (H-1573).
     await expect(screen(page).locator('p[role="status"]')).toContainText('You can add up to 99 copies of one printing at once.');
-    await expect(pill(page)).toHaveText(SAME, { timeout: 5000 });
+    await expect(pill(page)).toHaveText('Card already scanned.', { timeout: 5000 });
+    await expect(anyway(page)).toHaveCount(0);
     await expect(screen(page).locator('#scan-at-max')).toHaveText('You can add up to 99 copies of one printing at once.');
     await screen(page).locator('.step.remove').click();
     await expect(screen(page).locator('.row')).toHaveCount(0);
@@ -1905,7 +1966,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect.poll(() => rows(page)).toEqual(one(99));
   });
 
-  test('SCAN-132 (c), SCAN-061 / SPEC-020 AC 115 (390): after Change printing a press scans the card in the box as it reads; the corrected row keeps its count', async ({ page }) => {
+  test('SCAN-132 (c), SCAN-061 / SCAN-168 (a) / SPEC-020 AC 115, AC 178 (390): after Change printing the extra copy is of the corrected printing; that row removed, a press scans the card in the box as it reads', async ({ page }) => {
     await scanned(page);
     expect(await rows(page)).toEqual(one(1));
     await screen(page).locator('.row-change').click();
@@ -1914,31 +1975,41 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await expect(picker).toHaveCount(0);
     await page.waitForTimeout(4000);
     expect(await rows(page)).toEqual(['OGN-030/298 x1']);
+    // The real 2 s, from a new message (after a pause and a resume, SCAN-169 (d)).
+    await pauseButton(page).click();
+    await setExtraCopy(page, 2000);
+    await pauseButton(page).click();
+    await expect.poll(() => rows(page), { timeout: 10_000 }).toEqual(['OGN-030/298 x2']);
+    await setExtraCopy(page, NEVER);
+    await expect(pill(page)).toHaveText(SAME, { timeout: 8000 });
+    await screen(page).locator('.step.remove').click();
+    await expect(pill(page)).toHaveText(SCAN_TEXT.removedPill);
     await anyway(page).click();
-    await expect.poll(() => rows(page), { timeout: 10_000 }).toEqual([...one(1), 'OGN-030/298 x1']);
+    await expect.poll(() => rows(page), { timeout: 10_000 }).toEqual(one(1));
     await page.waitForTimeout(4000);
-    expect(await rows(page)).toEqual([...one(1), 'OGN-030/298 x1']);
+    expect(await rows(page)).toEqual(one(1));
   });
 
-  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message goes at once when the card leaves (SCAN-154), focus on the button is not lost, and the next copy counts by itself', async ({ page }) => {
+  test('SCAN-028 / SPEC-020 AC 52, AC 53 (390): the message goes once no card shows for 0.8 s (SCAN-170 (a), (c)), focus on Pause goes to the pause / play button (SCAN-167 (f)), and the next copy counts by itself', async ({ page }) => {
     await scanned(page);
-    await anyway(page).focus();
+    await extraPause(page).focus();
     await page.evaluate(() => {
       const w = window as unknown as { __gone: number };
       w.__gone = 0;
       const t = performance.now();
       const look = setInterval(() => {
-        if (document.querySelector('app-scan-screen .anyway')) return;
+        if (document.querySelector('app-scan-screen .extra-pause')) return;
         w.__gone = performance.now() - t;
         clearInterval(look);
       }, 20);
       (window as unknown as { __cam: { card: unknown } }).__cam.card = null;
     });
     await expect.poll(() => page.evaluate(() => (window as unknown as { __gone: number }).__gone), { timeout: 10_000 }).toBeGreaterThan(0);
-    // SCAN-154 (0.4.1): no linger (was: 2 s).
-    expect(await page.evaluate(() => (window as unknown as { __gone: number }).__gone)).toBeLessThanOrEqual(500);
-    await expect(screen(page).locator('#scan-title')).toBeFocused();
-    await page.waitForTimeout(1000); // taken away: 0.8 s of an empty table (SCAN-156); the 2 s linger covered it before
+    // SCAN-170 (c): soft frames keep the message; 0.8 s of frames with no card are the card leaving (SCAN-156).
+    const gone = await page.evaluate(() => (window as unknown as { __gone: number }).__gone);
+    expect(gone).toBeGreaterThanOrEqual(800);
+    expect(gone).toBeLessThanOrEqual(1300);
+    await expect(pauseButton(page)).toBeFocused();
     await showCard(page, ALT);
     await expect(strip(page).locator('.badge')).toHaveText('×2', { timeout: 30_000 });
     expect(await rows(page)).toEqual(one(2));
@@ -1950,12 +2021,12 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await showCard(page, DAUGHTER);
     await expect(strip(page).locator('.strip-name')).toHaveText("Kai'Sa, Daughter of the Void", { timeout: 30_000 });
     console.log(`another card locked after ${Date.now() - t} ms`);
-    await expect(anyway(page)).toHaveCount(0);
+    await expect(extraPause(page)).toHaveCount(0);
     await expect(pill(page)).toHaveText(/^Next card in/);
   });
 
-  test('SCAN-028, SCAN-132 (b) / SPEC-020 AC 118 (390): a press while the card is being read adds one, not two: the read in flight counts for nothing', async ({ page }) => {
-    await scanned(page);
+  test('SCAN-028, SCAN-132 (b) / SPEC-020 AC 118 (390): a press while the removed card is being read adds one, not two: the read in flight counts for nothing', async ({ page }) => {
+    await removed(page);
     // A light check of the held card (SCAN-150) is on its way at the press. (Was: the next copy laid while the message still
     // showed; since 0.4.1 the message goes at once with the card, SCAN-154.)
     await page.evaluate(() => ((window as unknown as { __reader: { hold: string } }).__reader.hold = 'all'));
@@ -1963,7 +2034,7 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
     await anyway(page).click({ timeout: 500 });
     await releaseReader(page);
     await page.waitForTimeout(6000);
-    expect(await rows(page)).toEqual(one(2));
+    expect(await rows(page)).toEqual(one(1));
   });
 
   test('SCAN-028, SCAN-053 / SPEC-020 AC 53 (390): the guess skipped in "Is this the right card?" leaves the list; "Scan anyway" is offered after the countdown (0.4.0, RJ Q32)', async ({ page }) => {
@@ -1985,8 +2056,9 @@ test.describe('H-1569 Scan cards: Scan anyway', () => {
   test('SCAN-028 / SPEC-020 AC 53 (390): without focus on the button, nothing moves when it goes', async ({ page }) => {
     await scanned(page);
     await screen(page).locator('.chime').focus();
+    await expect(extraPause(page)).toBeVisible();
     await showCard(page, null);
-    await expect(anyway(page)).toHaveCount(0, { timeout: 10_000 });
+    await expect(extraPause(page)).toHaveCount(0, { timeout: 10_000 });
     await expect(screen(page).locator('.chime')).toBeFocused();
   });
 

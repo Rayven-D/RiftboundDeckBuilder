@@ -153,6 +153,37 @@ describe('SPEC-019 TRADE-110a the sign-in banner (H-834, H-932)', () => {
     expect(banner.current()).toBeNull();
   });
 
+  it('TRADE-110a / H-2144 the trade is answered on its own page: the banner closes and does not come back on the next page', async () => {
+    const { trades, banner, banners, router, settle } = await setup();
+    trades.emitOpen([waiting('t1'), mine()]);
+    await settle();
+    expect(banner.current()?.text).toBe('Bea sent you a trade.');
+    await router.navigateByUrl('/friends/trades/t1');
+    trades.stored.set('t1', { ...waiting('t1'), status: 'accepted', awaiting: null });
+    trades.emitOpen([mine()]);
+    await settle();
+    expect(banner.current()).toBeNull();
+    await router.navigateByUrl('/collection');
+    await settle();
+    expect(banner.current()).toBeNull();
+    expect(banners).toHaveLength(1);
+  });
+
+  it('TRADE-110a / H-2144 while another trade still waits the banner stays; an answer from the cache alone does not close it', async () => {
+    const { trades, banner, settle } = await setup();
+    trades.emitOpen([waiting('t1'), waiting('t2', 'uC', 'Cy')], false);
+    await settle();
+    trades.emitOpen([mine()], false);
+    await settle();
+    expect(banner.current()).not.toBeNull();
+    trades.emitOpen([waiting('t2', 'uC', 'Cy')]);
+    await settle();
+    expect(banner.current()).not.toBeNull();
+    trades.emitOpen([mine()]);
+    await settle();
+    expect(banner.current()).toBeNull();
+  });
+
   it('TRADE-110a (H-932) no timer: the banner is still there long after it opened', async () => {
     const { trades, banner, settle } = await setup();
     trades.emitOpen([waiting('t1')]);

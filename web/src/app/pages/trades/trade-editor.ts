@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -8,6 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { sameAsId } from '../../core/decks/printing-of';
 import { FriendViews, isEmptyState } from '../../core/friends/friend-view.service';
 import { pageTitle } from '../../core/page-title';
 import { FriendsService } from '../../core/friends/friends.service';
@@ -15,15 +16,21 @@ import { SignInGate } from '../../core/sync/sign-in-gate';
 import { SignInPanel } from '../../core/sync/sign-in-panel';
 import { SyncService } from '../../core/sync/sync.service';
 import { TradesService } from '../../core/trades/trades.service';
+import { ListenerState } from '../../core/friends/listener-state';
 import { BackLink } from '../../shared/back-link';
-import { CardArt } from '../../shared/deck/card-art';
+import { Banner } from '../../shared/banner';
+import { STAND_IN_LINE_TEXT } from '../../shared/cards/stand-in-text';
+import { CardThumb } from '../../shared/deck/card-thumb';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { dialogConfig } from '../../shared/dialog/dialog-sizes';
 import { EmptyState } from '../../shared/empty-state';
 import { FRIENDS_TEXT } from '../../shared/friends/friends';
 import { Icon } from '../../shared/icon';
 import { MetaChip } from '../../shared/meta-chip';
+import { PriceAttribution } from '../../shared/prices/card-price';
+import { pageDrawn } from '../../shared/second-press';
 import { noticeOptions } from '../../shared/sync/notice';
+import { focusLandedHeading, headingAfterBanner } from '../../shared/trades/focus-heading';
 import {
   TRADE_TEXT,
   addCopy,
@@ -63,6 +70,7 @@ import {
 import { offeredBefore } from '@shared/trades';
 import { TRADE_MAX_LINES, copiesOf, tradeErrorText, type TradeCallFailure, type TradeLine, type TradeRow } from '../../shared/trades/trades';
 import { TradeCards } from './trade-cards';
+import { type DetailsLine, lineId, openLineDetails, lineLandscape } from './trade-line-details';
 import { TRADE_PICKER_TITLE_ID, TradePicker, type PickRow, type TradePickerData } from './trade-picker';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { addCardsDialogConfig } from '../../shared/add-cards/add-cards-shell';
@@ -76,11 +84,8 @@ const warningOnly = (n: { text: string; warning: boolean } | null) => (n?.warnin
 export const REDUCE_ON_COUNTER = new Set<string>();
 
 /** One line as the editor shows it. */
-interface EditorLine {
-  readonly line: TradeLine;
-  readonly name: string;
-  readonly printing: string;
-  readonly thumb: string | null;
+interface EditorLine extends DetailsLine {
+  readonly landscape: boolean | null;
   readonly max: number;
   readonly countText: CountParts;
   readonly note: { text: string; warning: boolean } | null;
@@ -100,7 +105,7 @@ interface EditorLine {
 @Component({
   selector: 'app-trade-editor',
   providers: [TradeCards],
-  imports: [BackLink, CardArt, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, RouterLink, SignInPanel],
+  imports: [BackLink, Banner, CardThumb, EmptyState, Icon, MetaChip, MatButton, MatCheckbox, MatIconButton, NgTemplateOutlet, PriceAttribution, RouterLink, SignInPanel],
   templateUrl: './trade-editor.html',
   styleUrl: './trade-page.scss',
 })
@@ -117,8 +122,12 @@ export class TradeEditorPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly text = TRADE_TEXT;
+  protected readonly standInText = STAND_IN_LINE_TEXT;
+  protected readonly lineId = lineId;
   protected readonly friendsText = FRIENDS_TEXT;
   protected readonly maxLines = TRADE_MAX_LINES;
 
@@ -132,6 +141,12 @@ export class TradeEditorPage {
 
   /** Counter: the trade as it stands (undefined while loading, null when it can't be read). */
   protected readonly trade = signal<TradeRow | null | undefined>(undefined);
+  /** H-1882: what the listener has told us; a trade the cache doesn't hold isn't "Trade not found". */
+  private readonly load = new ListenerState(this.sync.online);
+  private readonly retries = signal(0);
+  protected readonly failedBanner = computed(
+    () => this.sync.online() && this.mode() === 'counter' && this.trade() === undefined && this.load.failed(),
+  );
   /** TRADE-115: what changed under the screen (actions become `aria-disabled`). */
   protected readonly change = signal<{ text: string; showIt: boolean } | null>(null);
 
@@ -208,18 +223,28 @@ export class TradeEditorPage {
       if (!this.gate.open() || !this.me() || !uid) return;
       untracked(() => void this.views.open(uid));
     });
-    // Counter: load and watch the trade (TRADE-115).
+    headingAfterBanner('.load-failed', this.failedBanner);
+    // Counter: load and watch the trade (TRADE-115). The same trade again is Try again (H-1882).
+    let watched = '';
     effect((onCleanup) => {
-      const id = this.tradeId();
-      if (this.mode() !== 'counter' || !id || !this.gate.open() || !this.me()) return;
+      const id = this.mode() === 'counter' && this.gate.open() && this.me() ? (this.tradeId() ?? '') : '';
+      this.retries();
+      const again = id === watched;
+      watched = id;
+      if (!id) return this.load.stop();
+      if (again) this.load.restart();
+      else this.load.start();
       let first = true;
       onCleanup(
         this.trades.watch(
           id,
-          (row) => {
+          (row, fromServer) => {
+            if (!this.load.accept(row ? 1 : 0, fromServer)) return;
             if (first) {
               first = false;
               this.trade.set(row);
+              // H-2143: Counter pressed twice never ticks the "sends nothing" box that comes in its place.
+              afterNextRender(pageDrawn, { injector: this.injector });
               return;
             }
             const shown = untracked(() => this.trade());
@@ -228,7 +253,7 @@ export class TradeEditorPage {
               if (c) this.change.set(c);
             }
           },
-          () => this.trade.set(untracked(() => this.trade()) ?? null),
+          () => this.load.fail(),
         ),
       );
     });
@@ -240,7 +265,14 @@ export class TradeEditorPage {
         const q = this.tradeQuery();
         if (q.printing && !this.cards.places()) return;
         const places = this.cards.places();
-        const d = prefillFromQuery(q, places ? myCopyKeys(places, q.card ?? '') : [], (c) => myCounts(places, q.card ?? '', c).available);
+        const card = q.card ?? '';
+        const id = (c: string) => sameAsId(this.cards.catalog(), card, c);
+        const d = prefillFromQuery(
+          q,
+          places ? myCopyKeys(places, card) : [],
+          (c) => myCounts(places, card, c).available,
+          (c) => id(c) === id(q.printing ?? ''),
+        );
         untracked(() => this.begin(d, null));
         return;
       }
@@ -256,6 +288,11 @@ export class TradeEditorPage {
         return;
       }
       untracked(() => this.begin(d, { give: [...d.give], get: [...d.get] }));
+    });
+    // PRICE-145 (H-1776): an unknown printing on the trade may cause the early re-read of the stand-in list.
+    effect(() => {
+      const d = this.draft();
+      this.cards.checkPrintings([...d.give, ...d.get]);
     });
     effect(() => this.title.setTitle(pageTitle(this.mode() === 'counter' ? 'Counter-offer' : TRADE_TEXT.newTrade)));
     // Browser leave (reload, close): the native prompt while there are unsent changes (TRADE-017).
@@ -298,10 +335,13 @@ export class TradeEditorPage {
       const counts = side === 'give' ? myCounts(places, line.cardKey, line.copyKey) : friendCounts(this.view(), line.cardKey, line.copyKey);
       const rows = places?.byCard[line.cardKey]?.rows ?? [];
       return {
+        side,
         line,
         name: this.cards.name(line.cardKey),
-        printing: this.cards.printing(line.copyKey),
+        printing: this.cards.printing(line.copyKey, line.cardKey),
+        standIn: this.cards.standIn(line.cardKey, line.copyKey),
         thumb: this.cards.thumb(line.cardKey, line.copyKey),
+        landscape: lineLandscape(this.cards, line.cardKey),
         max,
         // T13 (H-1423): "3 available" on both sides; only a deck source keeps its warning (the quiet "From Card Inbox"
         // note is gone).
@@ -311,6 +351,18 @@ export class TradeEditorPage {
         short: short.has(`${side}|${line.cardKey}|${line.copyKey}`),
       };
     });
+  }
+
+  /** What the line's button describes beside its name: the "changed" / "new" tag, the counts and the deck note. */
+  protected describedBy(l: EditorLine, id: string): string | null {
+    const parts = [l.tag && 'tag', (l.standIn || l.countText.text || l.countText.chip) && 'facts', l.note && 'note'];
+    return parts.flatMap((p) => (p ? [`${id}-${p}`] : [])).join(' ') || null;
+  }
+
+  /** TRADE-021: a line's read-only card details; Previous / Next through Sending, then Receiving. The draft stays as it is. */
+  protected openDetails(l: EditorLine): void {
+    const lines = () => [...(this.draft().giveNothing ? [] : this.giveLines()), ...(this.draft().getNothing ? [] : this.getLines())];
+    openLineDetails(this.dialog, this.breakpoints.isMatched(PHONE), this.cards, this.host.nativeElement, lines, lineId(l.side, l.line));
   }
 
   /** TRADE-017: changes nobody has sent. */
@@ -337,9 +389,23 @@ export class TradeEditorPage {
     this.draft.update((d) => setCount(d, side, l.line.cardKey, l.line.copyKey, l.line.count + by, Math.max(l.max, l.line.count)));
   }
 
-  protected remove(side: Side, l: EditorLine): void {
+  /** TRADE-013 (H-1889): focus goes to the next line's Remove, else the previous one's, else that column's Add button. */
+  protected remove(side: Side, l: EditorLine, index: number): void {
     if (this.blocked()) return;
     this.draft.update((d) => removeLine(d, side, l.line.cardKey, l.line.copyKey));
+    afterNextRender(
+      () => {
+        const root = this.host.nativeElement;
+        const buttons = root.querySelectorAll<HTMLElement>(`.lines[data-side="${side}"] .remove`);
+        const target = buttons[index] ?? buttons[index - 1] ?? root.querySelector<HTMLElement>(`.add-cards[data-side="${side}"]`);
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected retry(): void {
+    if (!this.load.retrying()) this.retries.update((n) => n + 1);
   }
 
   protected atMax(l: EditorLine): boolean {
@@ -366,7 +432,8 @@ export class TradeEditorPage {
           cardKey,
           copyKey,
           name: this.cards.name(cardKey),
-          printing: this.cards.printing(copyKey),
+          printing: this.cards.printing(copyKey, cardKey),
+          standIn: this.cards.standIn(cardKey, copyKey),
           thumb: this.cards.thumb(cardKey, copyKey),
           countText: side === 'give' ? myCountText(counts) : friendCountText({ ...counts, available: max }),
           blocked: pickBlocked({ ...counts, available: max }),
@@ -436,9 +503,9 @@ export class TradeEditorPage {
       give: offer.sending.map((l) => {
         const decks = takeSources(places?.byCard[l.cardKey]?.rows ?? [], l.copyKey, l.count, info).filter((s) => s.place.kind === 'deck');
         const names = decks.map((s) => (s.place.kind === 'deck' ? (info.decks[s.place.deckId]?.name ?? '') : ''));
-        return { text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
+        return { text: lineText(l), code: this.cards.printing(l.copyKey, l.cardKey), deckNote: names.length ? TRADE_TEXT.reviewDeckNote(names.join(', ')) : null };
       }),
-      get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey), deckNote: null })),
+      get: offer.receiving.map((l) => ({ text: lineText(l), code: this.cards.printing(l.copyKey, l.cardKey), deckNote: null })),
       giveCount: copiesOf(offer.sending),
       getCount: copiesOf(offer.receiving),
       footer: TRADE_TEXT.reviewFooter(f),
@@ -453,8 +520,8 @@ export class TradeEditorPage {
     const n = this.snackBar.open(notice, TRADE_TEXT.view, noticeOptions('success'));
     n.onAction().subscribe(() => void this.router.navigate(['/friends', 'trades', id]));
     await this.router.navigate(['/friends', 'trades']);
-    // Brief §7.4: focus moves to the h1 of the page you land on.
-    document.querySelector<HTMLElement>('main h1, h1')?.focus();
+    // TRADE-015 (H-1889): focus moves to the h1 of the page you land on, once it is there.
+    focusLandedHeading(this.host.nativeElement);
   }
 
   private sentId = '';

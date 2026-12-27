@@ -8,6 +8,15 @@
         <button matButton="filled" type="button" class="add-friend" aria-haspopup="dialog" (click)="openAdd($event)">
           <app-icon matButtonIcon name="person_add" /><span class="add-friend-label">{{ text.addFriend }}</span>
         </button>
+        @if (profileCards.menuShown()) {
+          <!-- FRND-078 (H-1892). -->
+          <button matIconButton type="button" class="page-more" [attr.aria-label]="cardsText.moreActions" [matMenuTriggerFor]="pageMenu">
+            <app-icon name="more_vert" />
+          </button>
+          <mat-menu #pageMenu="matMenu" xPosition="before">
+            <button mat-menu-item type="button" (click)="openDisplayedCards()">{{ cardsText.title }}</button>
+          </mat-menu>
+        }
       </div>
     }
   </div>
@@ -40,16 +49,16 @@
     >
   </nav>
 
-  @if (!sync.online()) {
-    <p class="offline-alert" role="status"><app-icon name="warning" />{{ offlineText }}</p>
-  }
-
   @if (tab() === 'friends') {
-    @if (friendsSvc.loadFailed()) {
-      <div class="load-failed" role="alert">
-        <p><app-icon name="warning" />{{ text.loadFailed }}</p>
+    <p class="visually-hidden loading-text" role="status">{{ loading() ? text.loading : '' }}</p>
+    @if (offlineBanner()) {
+      <app-banner class="offline-alert" kind="warning" role="status" [text]="offlineText" />
+    }
+    @if (failedBanner()) {
+      <!-- H-1882: also when the server hasn't answered in time; a later answer takes it away. -->
+      <app-banner class="load-failed" kind="warning" role="alert" [text]="text.loadFailed">
         <button matButton="outlined" type="button" (click)="retry()">{{ text.tryAgain }}</button>
-      </div>
+      </app-banner>
     }
 
     <!-- FRND-005 (d) Requests: incoming (Accept, Decline), then outgoing (Cancel request); left out when both are empty. -->
@@ -129,7 +138,7 @@
       </section>
     }
 
-    <!-- FRND-005 (d) Friends: sorted by name; View, Trade (when built) and ⋮ with Remove friend. FRND-C2 (H-1423): the
+    <!-- FRND-005 (d) Friends: one tile each (FRND-075), sorted by name. FRND-C2 (H-1423): the
          "Friends" h2 shows only beside Requests (otherwise the h1 and the tab already say it); the section keeps its name. -->
     <section
       class="friends-section"
@@ -140,75 +149,37 @@
         <h2 id="friends-heading" tabindex="-1">{{ text.friends }}</h2>
       }
       @if (loading()) {
-        <div class="panel skeleton-delayed" aria-hidden="true">
+        <div class="tiles skeleton-delayed" aria-hidden="true">
           @for (n of [1, 2, 3]; track n) {
-            <div class="row skeleton-row">
-              <span class="avatar skeleton-block"></span>
+            <div class="skeleton-tile">
+              <span class="skeleton-block picture"></span>
               <span class="skeleton-bars"><span class="skeleton-block bar"></span><span class="skeleton-block bar short"></span></span>
             </div>
           }
         </div>
-      } @else if (friends().length === 0) {
-        <p class="empty-line">{{ text.empty }}</p>
-      } @else {
-        <div class="panel">
-          <ul class="rows" data-list="friends">
-            @for (f of friends(); track f.uid; let i = $index) {
-              <li class="row" [attr.data-uid]="f.uid">
-                <span class="avatar" aria-hidden="true">{{ initial(f.username) }}</span>
-                <span class="who friend-who">
-                  <span class="name">{{ f.username }}</span>
-                  @if (waiting().get(f.uid); as w) {
-                    <!-- FRND-005 (f) (H-1125, brief §4.1): outlined chip; on phones the row's muted second line. -->
-                    <a
-                      class="trade-chip"
-                      [routerLink]="w.link"
-                      [queryParams]="w.query"
-                      [attr.aria-label]="text.tradeWaitingName(w.count, f.username)"
-                      (click)="$event.stopPropagation()"
-                      ><app-icon name="swap_horiz" />{{ text.tradeWaiting(w.count) }}</a
-                    >
-                  }
-                </span>
-                <span class="actions">
-                  @if (friendPagesBuilt) {
-                    <a class="button button--outlined" [routerLink]="['/friends', f.uid, 'collection']">{{ text.view }}</a>
-                  }
-                  @if (tradesBuilt) {
-                    <!-- SPEC-019 TRADE-004 (a) (H-834): an empty new trade with this friend. -->
-                    <a
-                      class="button button--outlined trade"
-                      [routerLink]="['/friends', 'trades', 'new']"
-                      [queryParams]="{ with: f.uid }"
-                      [attr.aria-label]="'Trade with ' + f.username"
-                      ><app-icon name="swap_horiz" />{{ text.trade }}</a
-                    >
-                  }
-                  <button
-                    matIconButton
-                    type="button"
-                    class="more"
-                    data-action="more"
-                    [disabled]="busy() !== null"
-                    disabledInteractive
-                    [attr.aria-label]="text.more(f.username)"
-                    [matMenuTriggerFor]="friendMenu"
-                  >
-                    <app-icon name="more_vert" />
-                  </button>
-                  <mat-menu #friendMenu="matMenu" xPosition="before">
-                    <button mat-menu-item type="button" [disabled]="!sync.online()" (click)="remove(f, i)">
-                      {{ text.removeFriend }}
-                    </button>
-                  </mat-menu>
-                </span>
-                @if (rowError()?.key === key('friends', f.uid)) {
-                  <p class="row-error" role="alert"><app-icon name="error" />{{ rowError()?.text }}</p>
-                }
-              </li>
-            }
-          </ul>
-        </div>
+      } @else if (offlineUnknown()) {
+        <!-- FRND-021 (e): offline and nothing known, never "No friends yet.". -->
+        <app-empty-state class="offline-block" role="status" [heading]="text.offline" />
+      } @else if (noFriends()) {
+        <app-empty-state class="no-friends" [heading]="text.empty">
+          <button matButton="outlined" type="button" aria-haspopup="dialog" (click)="openAdd($event)">{{ text.addFriend }}</button>
+        </app-empty-state>
+      } @else if (friends().length) {
+        <ul class="tiles" data-list="friends">
+          @for (f of friends(); track f.uid; let i = $index) {
+            <li
+              app-friend-tile
+              [attr.data-uid]="f.uid"
+              [friend]="f"
+              [catalog]="catalog()"
+              [waiting]="waiting().get(f.uid)"
+              [online]="sync.online()"
+              [busy]="busy() !== null"
+              [error]="rowError()?.key === key('friends', f.uid) ? rowError()!.text : null"
+              (remove)="remove(f, i)"
+            ></li>
+          }
+        </ul>
       }
     </section>
   } @else {

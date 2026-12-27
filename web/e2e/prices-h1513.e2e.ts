@@ -11,11 +11,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { buildRealSeed } from './real-cards';
-import { installFakeCamera, showCard } from './fake-camera';
+import { holdExtraCopy, installFakeCamera, showCard } from './fake-camera';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import type { UserDeck } from '../src/app/shared/storage/records';
+import { standInPictures } from './card-pictures';
 import { SEEN_RELEASE, blockFirebase, seedStorage, type Seed } from './fixtures';
 
 const FURY = 'fury rune';
@@ -111,6 +112,7 @@ for (const [label, size, scheme] of [
 ] as const) {
   test(`COLL-138 and SPEC-021 PRICE-060, PRICE-062, PRICE-064, PRICE-066, PRICE-090 (${label}): chips on Collection, Deck detail and Wishlist`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     const errors = watchErrors(page);
     const firestore: string[] = [];
     page.on('request', (r) => /firestore\.googleapis\.com|:8080\//.test(r.url()) && firestore.push(r.url()));
@@ -199,6 +201,7 @@ for (const [label, size, scheme] of [
 
 test('SPEC-021 PRICE-100 / AC 22 and HOME-005 (1440): enabled false hides every price and Home\'s notice; a fresh browser shows the notice', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, priceCache(false));
   await page.goto('/collection');
@@ -223,10 +226,12 @@ for (const [label, size] of [
   ['1440', { width: 1440, height: 900 }],
   ['390', { width: 390, height: 844 }],
 ] as const) {
-  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show the link chip "$5.57"; the attribution is at the foot of the list`, async ({ page, context }) => {
+  test(`SPEC-021 PRICE-061 / AC 18 and SPEC-020 AC 140 / SCAN-108 (${label}): the scanned card's view and its list row show "$5.57" as plain text; the attribution is at the foot of the list`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await blockFirebase(context);
+    await standInPictures(context);
     await installFakeCamera(page, {});
+    await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
     await page.setViewportSize(size);
     await page.emulateMedia({ colorScheme: label === '390' ? 'light' : 'dark', reducedMotion: 'reduce' });
     await seedStorage(page, await buildRealSeed());
@@ -239,10 +244,10 @@ for (const [label, size] of [
     await expect(screen.locator('.pill')).toHaveText(/^(Looking for a card|Hold the card steady)$/, { timeout: 60_000 });
     await showCard(page, { code: 'OGN • 247/298', name: ['Daughter of the Void'] });
     const strip = screen.locator('.strip');
-    await expect(strip.locator('app-card-price a')).toHaveText(/\$5\.57/, { timeout: 30_000 });
-    await expect(strip.locator('app-card-price a')).toHaveAttribute('href', 'https://www.tcgplayer.com/product/900247');
+    await expect(strip.locator('app-card-price .chip')).toHaveText(/\$5\.57/, { timeout: 30_000 });
+    await expect(screen.locator('a')).toHaveCount(0);
     // SCAN-108 (f): the chip stays inside the card view and leaves the name readable.
-    const [s, c, n] = [(await strip.boundingBox())!, (await strip.locator('app-card-price a').boundingBox())!, (await strip.locator('.strip-name').boundingBox())!];
+    const [s, c, n] = [(await strip.boundingBox())!, (await strip.locator('app-card-price .chip').boundingBox())!, (await strip.locator('.strip-name').boundingBox())!];
     expect(c.x + c.width).toBeLessThanOrEqual(s.x + s.width);
     expect(n.width).toBeGreaterThan(150);
     expect(c.y).toBeGreaterThan(n.y + n.height - 1);
@@ -251,7 +256,8 @@ for (const [label, size] of [
     const toggle = screen.locator('.toggle');
     if (await toggle.count()) await toggle.click();
     const row = screen.locator('.row').first();
-    await expect(row.locator('app-card-price a')).toHaveText(/\$5\.57/);
+    await expect(row.locator('app-card-price .chip')).toHaveText(/\$5\.57/);
+    await expect(screen.locator('a')).toHaveCount(0);
     const [r, name, del] = [(await row.boundingBox())!, (await row.locator('.row-name').boundingBox())!, (await row.locator('.remove').boundingBox())!];
     expect(del.x + del.width).toBeLessThanOrEqual(Math.min(size.width, r.x + r.width + 1));
     expect(name.width).toBeGreaterThan(100); // the chip sits under the text, so the name keeps its room
@@ -272,6 +278,7 @@ for (const [label, size] of [
 
   test(`DECK-150 and SPEC-021 PRICE-067 / AC 31 (${label}): the deck editor's card details show the link chip with no marks; tiles, rows and the Decks list show no price`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize(size);
     await open(page, priceCache());
     await page.goto('/decks');
@@ -292,6 +299,7 @@ for (const [label, size] of [
 
 test('SPEC-021 PRICE-065, PRICE-072 / AC 16, AC 32 and PRICE-081 / AC 19 (1440): moving the FOIL copy updates both rail chips without a reload; with the switch off nothing price-related shows', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await open(page, priceCache());
@@ -327,6 +335,7 @@ test('SPEC-021 PRICE-065, PRICE-072 / AC 16, AC 32 and PRICE-081 / AC 19 (1440):
 
 test('SPEC-021 PRICE-072 / AC 32 (1440): Fill with free copies keeps the Collected step and updates its amount', async ({ page, context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await open(page, priceCache());
@@ -364,6 +373,7 @@ const contrast = (chip: Locator) =>
 for (const scheme of ['dark', 'light'] as const) {
   test(`SPEC-021 PRICE-054, PRICE-055 / AC 30 (390 ${scheme}): link and deck chips: text at least 4.5:1, a focus ring by keyboard, a 44 px hit area, a border with forced colours`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await open(page, priceCache());
@@ -404,6 +414,7 @@ for (const scheme of ['dark', 'light'] as const) {
 for (const width of [1440, 1024]) {
   test(`SPEC-021 PRICE-071 / AC 15 and SPEC-007 AC 94 (${width}): a rail total with unpriced copies says so in its tooltip and its name`, async ({ page, context }) => {
     await blockFirebase(context);
+    await standInPictures(context);
     await page.setViewportSize({ width, height: 900 });
     const cache = JSON.parse(priceCache()) as { doc: { p: Record<string, unknown> } };
     delete cache.doc.p[P];
@@ -421,7 +432,9 @@ for (const width of [1440, 1024]) {
 test('SPEC-020 AC 140 / SCAN-108 (390): with the price switch off the scan shows no chip and no attribution, and a card is still added', async ({ page, context }) => {
   test.setTimeout(120_000);
   await blockFirebase(context);
+  await standInPictures(context);
   await installFakeCamera(page, {});
+  await holdExtraCopy(page); // SPEC-020 0.8.0: no read adds a copy; the extra copy is camera-scan-extra-h1780
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, priceCache());
   await page.evaluate(() => {
@@ -446,6 +459,7 @@ test('SPEC-010 AC 132 / SYNC-125 and PRICE-112 (1440): a signed-out visitor on H
   const asked: string[] = [];
   page.on('request', (r) => /firestore\.googleapis\.com|:8080\/|firebase-adapters/.test(r.url()) && asked.push(r.url()));
   await blockFirebase(context);
+  await standInPictures(context);
   for (const path of ['/', '/tournaments']) {
     await page.goto(path);
     await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });

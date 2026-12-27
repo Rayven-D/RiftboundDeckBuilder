@@ -13,7 +13,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
@@ -22,6 +22,7 @@ import { generateLargeSample, sampleDeckId } from '../src/app/shared/collection/
 import { TEST_DECK_IDS } from '../src/app/shared/collection/test-data';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
 import { newestDatedRelease } from '../src/app/shared/changelog/whats-new';
+export { WHATS_NEW_LEAD } from '../src/app/shared/changelog/whats-new';
 import type { StoredCollection, UserDeck, WishlistEntry } from '../src/app/shared/storage/records';
 
 /** The bundled release entries (SPEC-012 LOG-030), read as the app bundles them. */
@@ -98,6 +99,20 @@ export async function blockFirebase(context: BrowserContext): Promise<void> {
   );
 }
 
+/**
+ * SPEC-021 PRICE-052 (H-2195): only the price in a card's details leads to TCGplayer. Notes every new page and every
+ * request to TCGplayer from now on; the list stays empty where a press on a price must not go there.
+ */
+export function watchTcgplayer(context: BrowserContext): string[] {
+  const seen: string[] = [];
+  context.on('page', () => seen.push('a new page'));
+  context.on('request', (r) => {
+    const { hostname } = new URL(r.url());
+    if (/(^|\.)tcgplayer\.com$/.test(hostname)) seen.push(r.url());
+  });
+  return seen;
+}
+
 const isLocal = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
 /** A same-origin static file: no app code runs there, so a page on it reads and writes localStorage like a second tab. */
@@ -110,6 +125,42 @@ export async function seedStorage(page: Page, seed: Seed): Promise<void> {
     localStorage.clear();
     for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
   }, seed.entries);
+}
+
+/**
+ * A real mouse press on the middle of a button that is already in view. For checks of the scroll position: Playwright's
+ * own `click()` may scroll the page before it presses (H-1829), which no person's press does.
+ */
+export async function pressInPlace(page: Page, button: Locator): Promise<void> {
+  const b = (await button.boundingBox())!;
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
+
+/** H-2122: a press this long after another one in the same place is a new press, not the second half of a double press (400 ms). */
+export const pressPauseOver = (page: Page): Promise<void> => page.waitForTimeout(500);
+
+/** H-2124, H-2128: an add's notice, and one that follows a closed dialog, takes no pointer press for its first 600 ms. */
+export const noticeSettled = (page: Page): Promise<void> => page.waitForTimeout(700);
+
+/**
+ * Dismisses the notice(s) on screen, e.g. the "Couldn't sync." one that blocked Firebase raises; returns whether there
+ * was one. It does not wait for a notice that has not shown yet.
+ *
+ * H-1241: a forced click on the notice's button while it was still coming in (or being replaced) failed with "Element
+ * is not visible". A plain click waits until the button is visible and stable; if the notice is swapped or closes in
+ * between, the whole step is tried again until no notice is left.
+ */
+export async function dismissNotice(page: Page): Promise<boolean> {
+  const notice = page.locator('mat-snack-bar-container');
+  let shown = false;
+  await expect(async () => {
+    if (await notice.count()) {
+      shown = true;
+      await notice.locator('button').first().click({ timeout: 2_000 });
+    }
+    await expect(notice).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return shown;
 }
 
 /** Resolves once `window.scrollY` has not changed for `quietMs` (a smooth scroll has ended). */

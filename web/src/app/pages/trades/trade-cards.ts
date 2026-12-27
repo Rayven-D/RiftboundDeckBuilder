@@ -1,13 +1,17 @@
 import { displayName } from '../../core/cards/display-names';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CardData } from '../../core/cards/card-data';
 import { computePlaces } from '../../core/copies/copies';
 import type { PlacesView } from '../../core/copies/types';
 import { deckLocksFrom, type AnyLock, type CollectionCatalogView } from '../../core/decks';
+import { printingOf } from '../../core/decks/printing-of';
 import { AppStores } from '../../core/storage/app-stores';
 import { printingLabelOf } from '../../core/wishlist/wishlist';
+import { keepingFocus } from '../../shared/keep-focus';
 import type { StoredCollection, StoredFolders, StoredTags, UserDeck } from '../../shared/storage/records';
 import { TRADE_TEXT, type TakeOrderInfo } from '../../shared/trades/trade-screen';
+import type { TradeLine } from '../../shared/trades/trades';
 
 const EMPTY_TAGS: StoredTags = { schemaVersion: 3, updatedAt: '', tags: [], assignments: {} };
 
@@ -24,13 +28,16 @@ export const readableKey = (cardKey: string): string => cardKey.replace(/(^|[\s\
 /**
  * H-834: what the trade screens need from the viewer's own data and the card data: the catalog (names, printing labels,
  * art), the viewer's places (TRADE-011's counts, TRADE-013's source note) and the folder / deck facts of the TRADE-091
- * take order. Provided per page; read again after every local write (a sync pull after an accept, TRADE-102).
+ * take order. Provided per page; read again after every local write (a sync pull after an accept, TRADE-102). The catalog
+ * alone is read again when it changes (the stand-in list arrived, H-1776): the page's own state (lines, picker) stays.
  * Tags are left out on purpose: "exclude from decks" doesn't limit trading (TRADE-011, TRADE-080).
  */
 @Injectable()
 export class TradeCards {
   private readonly app = inject(AppStores);
   private readonly cardData = inject(CardData);
+  private readonly injector = inject(Injector);
+  private catalogSeq = 0;
 
   readonly catalog = signal<CollectionCatalogView | null>(null);
   readonly catalogFailed = signal(false);
@@ -69,13 +76,26 @@ export class TradeCards {
     void this.loadCatalog();
     void this.readMine();
     const sub = this.app.written.subscribe(() => void this.readMine());
-    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+    this.cardData.sourceChanged.pipe(takeUntilDestroyed()).subscribe(() => void this.loadCatalog());
+    inject(DestroyRef).onDestroy(() => {
+      sub.unsubscribe();
+      this.catalogSeq++; // a load still running changes nothing
+    });
   }
 
   private async loadCatalog(): Promise<void> {
+    const seq = ++this.catalogSeq;
     const r = await this.cardData.loadCatalog().catch(() => ({ status: 'error' as const }));
-    if (r.status === 'ok') this.catalog.set(r.catalog);
-    else this.catalogFailed.set(true);
+    if (seq !== this.catalogSeq) return;
+    if (r.status === 'ok') {
+      keepingFocus(this.injector, () => this.catalog.set(r.catalog));
+      this.catalogFailed.set(false);
+    } else if (!this.catalog()) this.catalogFailed.set(true);
+  }
+
+  /** SPEC-021 PRICE-145 (H-1776): the trade's lines, once the card data is there; ids it doesn't know may cause a re-read. */
+  checkPrintings(lines: readonly Pick<TradeLine, 'cardKey' | 'copyKey'>[]): void {
+    if (this.catalog() && lines.length) this.cardData.checkPrintings(lines);
   }
 
   /** Reads the viewer's records again (also after an accept's sync). */
@@ -100,15 +120,21 @@ export class TradeCards {
   }
 
   /** SPEC-007 COLL-101 (e): the printing label; "Printing not specified" for `u`. */
-  printing(copyKey: string): string {
+  printing(copyKey: string, cardKey?: string): string {
     if (copyKey === 'u') return TRADE_TEXT.printingNotSpecified;
     const catalog = this.catalog();
-    return (catalog && printingLabelOf(catalog, copyKey)) ?? copyKey;
+    return (catalog && printingLabelOf(catalog, copyKey, cardKey)) ?? copyKey.split('!')[0]; // CARD-082: never the part from "!"
   }
 
   /** TRADE-150 v0.1.19 (H-1212, plain text B6): "`<card name>` (`<printing label>`)" ("(no printing)" for `u`). */
   label(cardKey: string, copyKey: string): string {
-    return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey)})`;
+    return `${this.name(cardKey)} (${copyKey === 'u' ? 'no printing' : this.printing(copyKey, cardKey)})`;
+  }
+
+  /** TRADE-020 / SPEC-001 CARD-086: the art is a stand-in's; false for `u`, which shows the default printing. */
+  standIn(cardKey: string, copyKey: string): boolean {
+    const catalog = this.catalog();
+    return copyKey !== 'u' && !!catalog && printingOf(catalog, cardKey, copyKey)?.standIn === true;
   }
 
   /** The art of the printing (or the card's default printing for `u`). */
@@ -116,6 +142,6 @@ export class TradeCards {
     const catalog = this.catalog();
     if (!catalog) return null;
     const id = copyKey === 'u' ? catalog.cards[cardKey]?.defaultPrintingId : copyKey;
-    return (id && catalog.printings[id]?.art.thumbnailUrl) || null;
+    return (id && printingOf(catalog, cardKey, id)?.art.thumbnailUrl) || null;
   }
 }

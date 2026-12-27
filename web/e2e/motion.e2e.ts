@@ -6,8 +6,9 @@
  * classes on <html> and the running animations once it is ready (`pseudo:animationName`), so a check can tell which
  * parts moved, and that nothing ran under reduced motion.
  */
-import { expect, test, type Page } from '@playwright/test';
-import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, type Seed } from './fixtures';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { standInPictures } from './card-pictures';
+import { OPEN_DECK_ID, blockFirebase, buildSeed, seedStorage, dismissNotice, type Seed } from './fixtures';
 
 let seed: Seed;
 test.beforeAll(async () => {
@@ -21,6 +22,7 @@ interface VtRecord {
 
 test.beforeEach(async ({ context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
   await context.addInitScript(() => {
     const w = window as unknown as { __vt: VtRecord[] };
     w.__vt = [];
@@ -60,16 +62,7 @@ async function openDeck(page: Page, size: { width: number; height: number }): Pr
   await page.waitForURL(DECK);
   await expect(page.locator('[data-card]').first()).toBeVisible();
   await page.waitForTimeout(400);
-  await dismissNotices(page);
-}
-
-/** A notice at the top (e.g. the sync notice of the blocked Firebase) would cover the sticky section bar on phones. */
-async function dismissNotices(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) {
-    await ok.first().click();
-    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-  }
+  await dismissNotice(page); // a notice at the top would cover the sticky section bar on phones
 }
 
 /** Scrolls (instantly) so the heading of `zone` sits `gap` px under the sticky section bar. */
@@ -467,7 +460,7 @@ test('check 4 / S3: the theme toggle cross-fades the whole page at once (one --d
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   for (let i = 0; i < 2; i++) {
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     await clearVts(page);
@@ -491,7 +484,7 @@ test('check 6 / S5 (3): an ownership chip moves the tiles (named groups); typing
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   await clearVts(page);
   await page.locator('.own-chip').nth(2).click();
   await page.waitForTimeout(400);
@@ -623,7 +616,7 @@ test('check 18 (reduced motion): the theme toggle and an ownership chip start no
   await seedStorage(page, seed);
   await page.goto('/decks');
   await expect(page.locator('app-deck-tile').first()).toBeVisible();
-  await dismissNotices(page);
+  await dismissNotice(page);
   await clearVts(page);
   // Redesign B round 6 (RB-05): a toggle in the sidebar footer and one in the phone header; press the visible one.
   await page.locator('.theme-toggle:visible').click();
@@ -631,4 +624,74 @@ test('check 18 (reduced motion): the theme toggle and an ownership chip start no
   await page.waitForTimeout(100);
   expect(await vts(page)).toEqual([]);
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+});
+
+test("H-1897: a pointer on a button's lowest pixel row raises it once and it stays; nothing under it or around it changes", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await seedStorage(page, seed);
+  /** The pointer on the lowest row: raised by 1 px, still and hovered for 60 frames, pressable; let go just below. */
+  const check = async (kind: string, button: Locator) => {
+    await button.scrollIntoViewIfNeeded();
+    await page.mouse.move(2, 2);
+    // On a whole pixel: with its edge at a fraction (628.19) a button keeps the pointer by itself.
+    await button.evaluate((el) => {
+      const y = el.getBoundingClientRect().y;
+      Object.assign(el.parentElement!.style, { position: 'relative', top: `${Math.round(y) - y}px` });
+    });
+    await page.waitForTimeout(400);
+    const box = (await button.boundingBox())!;
+    // The lowest row where the pointer is on it. Material's touch target can reach below the button's own edge.
+    const x = Math.round(box.x + box.width / 2);
+    const lowest = await button.evaluate((el, at) => {
+      let y = Math.ceil(el.getBoundingClientRect().bottom) + 12;
+      while (!el.contains(document.elementFromPoint(at, y))) y--;
+      return y;
+    }, x);
+    expect(lowest, kind).toBeGreaterThan(box.y + box.height - 2);
+    await page.mouse.move(x, lowest);
+    await page.waitForTimeout(400); // the lift itself: at most 120 ms
+    const seen = await button.evaluate(async (el) => {
+      const frames: string[] = [];
+      for (let n = 0; n < 60; n++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        frames.push(`${Math.round(el.getBoundingClientRect().bottom * 100) / 100} ${el.matches(':hover')}`);
+      }
+      return [...new Set(frames)];
+    });
+    expect.soft(seen, kind).toEqual([`${Math.round((box.y + box.height - 1) * 100) / 100} true`]);
+    // What lies right under the button gets its own clicks.
+    expect(await button.evaluate((el, at) => el.contains(document.elementFromPoint(at.x, at.y)), { x, y: lowest + 1 }), `${kind}: under it`).toBe(false);
+    await button.click({ trial: true, timeout: 3000 });
+    await page.mouse.move(x, lowest + 2);
+    await expect.poll(async () => Math.round(((await button.boundingBox())!.y - box.y) * 100) / 100, kind).toBe(0);
+  };
+
+  await page.goto('/styleguide');
+  const sample = page.locator('.buttons-preview');
+  const kinds = [
+    ['Material filled', sample.getByRole('button', { name: 'Import', exact: true })],
+    ['Material outlined', sample.getByRole('button', { name: 'Sign out', exact: true })],
+    ['Material text', sample.getByRole('button', { name: 'Cancel', exact: true }).first()],
+    ['plain', sample.getByRole('button', { name: 'Import deck', exact: true })],
+    ['plain outlined', sample.getByRole('button', { name: 'Tournaments', exact: true })],
+  ] as const;
+  for (const [kind, button] of kinds) await check(kind, button);
+  // Raising a button at the very bottom of a scrolling box adds nothing to scroll.
+  for (const [kind, button] of kinds) {
+    await button.evaluate((el) => (el.parentElement!.style.cssText = 'display: flex; margin: 0; padding: 0; overflow: auto'));
+    const scrollSize = () => button.evaluate((el) => [el.matches(':hover'), el.parentElement!.scrollHeight, el.parentElement!.scrollWidth]);
+    await button.scrollIntoViewIfNeeded();
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
+    const [, height, width] = await scrollSize();
+    await button.hover();
+    await page.waitForTimeout(300);
+    const [hovered, raisedHeight, raisedWidth] = await scrollSize();
+    expect(hovered, kind).toBe(true);
+    expect(Number(raisedHeight), `${kind}: scroll height`).toBeLessThanOrEqual(Number(height));
+    expect(Number(raisedWidth), `${kind}: scroll width`).toBeLessThanOrEqual(Number(width));
+  }
+
+  await page.getByRole('button', { name: /^Shell with/ }).click();
+  await check('Material icon', page.getByRole('dialog').locator('.mat-mdc-icon-button').first());
 });

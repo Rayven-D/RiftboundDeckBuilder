@@ -8,64 +8,216 @@
  * codes and counts only, so a reload does not lose it; it is removed on Discard, on a commit, on sign-out
  * (SPEC-010 SYNC-091, `clearScanLists`) and when the tab closes (session storage's own rule).
  */
-import { ADD_LIST_MAX, type AddList, type AddListLine, removeOne } from '../import/add-list';
+import { ADD_LIST_MAX, type AddListLine } from '../import/add-list';
 import type { PickerRequest } from './scan-decider';
 import type { ScanPrinting } from './scan-catalog';
 import type { PrintingId } from '../storage/records';
+import { markOf, type MarkKind } from '@shared/marks';
 
-export type ScanList = AddList;
-export type ScanLine = AddListLine;
+/**
+ * SPEC-020 SCAN-161 (a) (H-1641; RJ Q64: "Foiled cards will show as different cards in the list"), SCAN-175 (a) (H-1765): a
+ * line is one (printing, mark kind) row: unmarked, foil, promo, or foil and promo; a printing has up to four lines.
+ */
+export interface ScanLine extends AddListLine {
+  readonly foil?: true;
+  readonly promo?: true;
+}
+export type ScanList = readonly ScanLine[];
 
-/** SCAN-060: one more copy of a printing; a new line goes on top; at 99 the list is unchanged. */
-export function addScanned(list: ScanList, p: { readonly printingId: PrintingId; readonly cardKey: string }): ScanList {
-  const at = list.findIndex((l) => l.printingId === p.printingId);
-  if (at < 0) return [{ printingId: p.printingId, cardKey: p.cardKey, count: 1 }, ...list];
+/** A row's two marks (SCAN-175 (a)). */
+export interface RowMarks {
+  readonly foil: boolean;
+  readonly promo: boolean;
+}
+interface Card {
+  readonly printingId: PrintingId;
+  readonly cardKey: string;
+}
+
+/** A row's key: the printing id for the unmarked row, `<printingId>~f`, `~p` or `~fp` for a marked one (SCAN-161 (a)). */
+export type RowKey = string;
+const KIND = /~(f|p|fp)$/;
+export const rowKey = (printingId: PrintingId, foil: boolean, promo = false): RowKey => {
+  const kind = markOf(foil, promo);
+  return kind ? `${printingId}~${kind}` : printingId;
+};
+export const keyOfLine = (l: Pick<ScanLine, 'printingId' | 'foil' | 'promo'>): RowKey => rowKey(l.printingId, !!l.foil, !!l.promo);
+/** The row's mark kind (`@shared/marks`), null for an unmarked row. */
+export const keyMark = (key: RowKey): MarkKind | null => (KIND.exec(key)?.[1] as MarkKind | undefined) ?? null;
+export const keyFoil = (key: RowKey): boolean => !!keyMark(key)?.includes('f');
+export const keyPromo = (key: RowKey): boolean => !!keyMark(key)?.includes('p');
+export const keyPrinting = (key: RowKey): PrintingId => key.replace(KIND, '');
+
+const line = (p: Card, foil: boolean, promo: boolean, count: number): ScanLine => ({
+  printingId: p.printingId,
+  cardKey: p.cardKey,
+  count,
+  ...(foil ? { foil: true as const } : {}),
+  ...(promo ? { promo: true as const } : {}),
+});
+
+/** The count of one row (0 when it has no line). */
+export function rowCount(list: ScanList, key: RowKey): number {
+  return list.find((l) => keyOfLine(l) === key)?.count ?? 0;
+}
+
+/** Whether any row of a printing is on the list (SCAN-162 (e): "same card" compares printings, not kinds). */
+export const printingListed = (list: ScanList, printingId: PrintingId): boolean => list.some((l) => l.printingId === printingId);
+
+/** SCAN-060 / SCAN-161 (d): one more **unmarked** copy of a printing; a new line goes on top; at 99 the list is unchanged. */
+export function addScanned(list: ScanList, p: Card, foil = false, promo = false): ScanList {
+  const key = rowKey(p.printingId, foil, promo);
+  const at = list.findIndex((l) => keyOfLine(l) === key);
+  if (at < 0) return [line(p, foil, promo, 1), ...list];
   if (list[at].count >= ADD_LIST_MAX) return list;
   return list.map((l, i) => (i === at ? { ...l, count: l.count + 1 } : l));
 }
 
-/** SCAN-060 "+": one more on an existing line (at 99 unchanged). */
-export function stepUp(list: ScanList, printingId: PrintingId): ScanList {
-  return list.map((l) => (l.printingId === printingId && l.count < ADD_LIST_MAX ? { ...l, count: l.count + 1 } : l));
+/** SCAN-060 "+": one more on an existing row (at 99 unchanged). */
+export function stepUp(list: ScanList, key: RowKey): ScanList {
+  return list.map((l) => (keyOfLine(l) === key && l.count < ADD_LIST_MAX ? { ...l, count: l.count + 1 } : l));
 }
 
 /** SCAN-060 "−": one fewer; never below 1 (− is `aria-disabled` at 1; Remove takes the line). */
-export function stepDown(list: ScanList, printingId: PrintingId): ScanList {
-  return list.map((l) => (l.printingId === printingId && l.count > 1 ? { ...l, count: l.count - 1 } : l));
+export function stepDown(list: ScanList, key: RowKey): ScanList {
+  return list.map((l) => (keyOfLine(l) === key && l.count > 1 ? { ...l, count: l.count - 1 } : l));
 }
 
-/** SCAN-061, SCAN-120 (e) Undo: a removed line (or copy) back at its place, or its count added to the line the card has got since (at most 99). */
-export function restoreLine(list: ScanList, line: ScanList[number], index: number): ScanList {
-  if (!list.some((l) => l.printingId === line.printingId)) return [...list.slice(0, index), line, ...list.slice(index)];
-  return list.map((l) => (l.printingId === line.printingId ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + line.count) } : l));
+/** One copy fewer on a row; a row at 0 leaves the list (SCAN-120 (e), SCAN-162 (a)). No row: unchanged. */
+export function removeOneOf(list: ScanList, key: RowKey): ScanList {
+  const at = list.findIndex((l) => keyOfLine(l) === key);
+  if (at < 0) return list;
+  if (list[at].count <= 1) return list.filter((_, i) => i !== at);
+  return list.map((l, i) => (i === at ? { ...l, count: l.count - 1 } : l));
+}
+
+/** SCAN-060 Remove / SCAN-161 (b): the row leaves the list, whatever its count; the printing's other row stays. */
+export function removeRow(list: ScanList, key: RowKey): ScanList {
+  return list.some((l) => keyOfLine(l) === key) ? list.filter((l) => keyOfLine(l) !== key) : list;
+}
+
+/** SCAN-061, SCAN-120 (e), SCAN-162 (c) Undo: a removed line (or copy) back at its place with its kind, or its count added to the row it has got since (at most 99). */
+export function restoreLine(list: ScanList, removed: ScanLine, index: number): ScanList {
+  const key = keyOfLine(removed);
+  if (!list.some((l) => keyOfLine(l) === key)) return [...list.slice(0, index), removed, ...list.slice(index)];
+  return list.map((l) => (keyOfLine(l) === key ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + removed.count) } : l));
 }
 
 /**
- * SCAN-061 Change printing: the row's count moves to another printing of the card, merged into that printing's row when
- * one exists (the sum capped at 99), in place otherwise.
+ * SCAN-061 Change printing: the row's count moves to another printing of the card, merged into that printing's row of
+ * the same kind when one exists (the sum capped at 99), in place otherwise. SCAN-161 (e): the row keeps its kind, except
+ * a mark the new printing can't have is dropped (`foil` or `promo` false, SCAN-175 (d)).
  */
-export function changePrinting(list: ScanList, from: PrintingId, to: { readonly printingId: PrintingId; readonly cardKey: string }): ScanList {
-  if (from === to.printingId) return list;
-  const src = list.find((l) => l.printingId === from);
+export function changePrinting(list: ScanList, from: RowKey, to: Card, foil = keyFoil(from), promo = keyPromo(from)): ScanList {
+  const toKey = rowKey(to.printingId, foil, promo);
+  if (from === toKey) return list;
+  const src = list.find((l) => keyOfLine(l) === from);
   if (!src) return list;
-  const target = list.find((l) => l.printingId === to.printingId);
-  if (target) {
+  if (list.some((l) => keyOfLine(l) === toKey)) {
     return list
-      .filter((l) => l.printingId !== from)
-      .map((l) => (l.printingId === to.printingId ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + src.count) } : l));
+      .filter((l) => keyOfLine(l) !== from)
+      .map((l) => (keyOfLine(l) === toKey ? { ...l, count: Math.min(ADD_LIST_MAX, l.count + src.count) } : l));
   }
-  return list.map((l) => (l.printingId === from ? { printingId: to.printingId, cardKey: to.cardKey, count: src.count } : l));
+  return list.map((l) => (keyOfLine(l) === from ? line(to, foil, promo, src.count) : l));
 }
 
 /**
- * SCAN-120 (a) (RJ Q28): "Not right?" answered with another printing: one copy of `from` leaves and one of `to` comes, so
- * the total never changes. Unchanged when `to` is full (99) or `from` is not on the list.
+ * SCAN-120 (a) (RJ Q28), SCAN-162 (b): "Not right?" answered with another printing: one copy of row `from` leaves and one
+ * of `to` comes **with the same kind** (`foil`, `promo`: false for a mark `to` can't have), so the total never changes.
+ * Unchanged when the target row is full (99) or `from` is not on the list.
  */
-export function swapOne(list: ScanList, from: PrintingId, to: { readonly printingId: PrintingId; readonly cardKey: string }): ScanList {
-  if (from === to.printingId || !list.some((l) => l.printingId === from)) return list;
-  if (list.some((l) => l.printingId === to.printingId && l.count >= ADD_LIST_MAX)) return list;
-  return addScanned(removeOne(list, from), to);
+export function swapOne(list: ScanList, from: RowKey, to: Card, foil = keyFoil(from), promo = keyPromo(from)): ScanList {
+  const toKey = rowKey(to.printingId, foil, promo);
+  if (from === toKey || !list.some((l) => keyOfLine(l) === from)) return list;
+  if (rowCount(list, toKey) >= ADD_LIST_MAX) return list;
+  return addScanned(removeOneOf(list, from), to, foil, promo);
 }
+
+/** The row that differs from `key` in `mark` only (SCAN-175 (b)). */
+export function markedKey(key: RowKey, mark: keyof RowMarks): RowKey {
+  return rowKey(keyPrinting(key), keyFoil(key) !== (mark === 'foil'), keyPromo(key) !== (mark === 'promo'));
+}
+
+/**
+ * SCAN-160 (d) (RJ Q63: "check that box if the card scanned is foiled"), SCAN-175 (b): a box moves one copy of row `from` to the
+ * row that differs in the box's mark only, or back. The row the copy leaves goes at 0; a row that is new goes on top
+ * (SCAN-161 (b): the newest). `'full'` when the row it would join is at 99 (SCAN-162 (f)); unchanged when `from` is not there.
+ */
+export function moveMark(list: ScanList, from: RowKey, mark: keyof RowMarks): ScanList | 'full' {
+  const src = list.find((l) => keyOfLine(l) === from);
+  if (!src) return list;
+  const to = markedKey(from, mark);
+  if (rowCount(list, to) >= ADD_LIST_MAX) return 'full';
+  return addScanned(removeOneOf(list, from), src, keyFoil(to), keyPromo(to));
+}
+
+/** SCAN-172 (H-1780): extra copies by the row each one is on, the earliest added first. */
+export type ExtraRun = readonly RowKey[];
+
+/** SCAN-172 (a), (c): the list without the copies of `run`, each taken from its own row (one no longer there: nothing). */
+export function takeRun(list: ScanList, run: ExtraRun): ScanList {
+  return run.reduce(removeOneOf, list);
+}
+
+/** SCAN-172 (b): the most copies the dialog can add: up to 99 on the row of the newest, and 99 at most. `list` has the run on it. */
+export function runTop(list: ScanList, run: ExtraRun): number {
+  return Math.min(ADD_LIST_MAX, run.length + ADD_LIST_MAX - rowCount(list, run[run.length - 1]));
+}
+
+/** SCAN-172 (c): the rows `count` copies go to: the run's own first, those above it on the row of the newest. */
+export function answeredRun(run: ExtraRun, count: number): ExtraRun {
+  return Array.from({ length: count }, (_, i) => run[Math.min(i, run.length - 1)]);
+}
+
+/** SCAN-172 (c): `list` (with the run on it) after Add with `count`, or after Discard (0). Every row keeps its place. */
+export function answerRun(list: ScanList, run: ExtraRun, count: number): ScanList {
+  return answeredRun(run, count)
+    .slice(run.length)
+    .reduce(stepUp, takeRun(list, run.slice(count)));
+}
+
+/**
+ * SCAN-172 (c): `answerRun` on the list as it is `now`. When the Undo of an older notice changed it under the dialog (it was
+ * `before`: `list` without the run), the copies go on top of that change: a row there is raised in place (at most 99), one the
+ * run had emptied comes back on top (SCAN-161 (b)); Discard leaves `now` as it is.
+ */
+export function answerNow(list: ScanList, run: ExtraRun, count: number, before: ScanList, now: ScanList): ScanList {
+  if (now === before) return answerRun(list, run, count);
+  return answeredRun(run, count).reduce((l, key) => {
+    const src = list.find((x) => keyOfLine(x) === key);
+    return src ? addScanned(l, src, keyFoil(key), keyPromo(key)) : l;
+  }, now);
+}
+
+/**
+ * SCAN-172 (c), Undo of that Add: the copies `added` come off their rows, but no row goes below what it had in `before` (the
+ * list just before the Add, without the run). `list` itself when none of them is left.
+ */
+export function undoRun(list: ScanList, before: ScanList, added: ExtraRun): ScanList {
+  return added.reduce((l, key) => (rowCount(l, key) > rowCount(before, key) ? removeOneOf(l, key) : l), list);
+}
+
+/**
+ * SCAN-168 (a): Change printing moved row `from` (`after`: the list since): whether the card in view, listed as that printing, is
+ * the new one now. Only when the strip showed that row (`shown`), or no row of the old printing is left.
+ */
+export function viewFollows(shown: RowKey | null, from: RowKey, after: ScanList): boolean {
+  return shown === from || !printingListed(after, keyPrinting(from));
+}
+
+/** SCAN-160 (d), SCAN-172 (a), SCAN-175 (b): a box of the tab moved one copy from row `from` to `to`: the last copy of the run on that row. */
+export function moveInRun(run: ExtraRun, from: RowKey, to: RowKey): ExtraRun {
+  const at = run.lastIndexOf(from);
+  return at < 0 ? run : run.map((k, i) => (i === at ? to : k));
+}
+
+/** The kinds in the review's order (IMP-084 (d)): unmarked, foil, promo, foil and promo. */
+export const KINDS: readonly (readonly [foil: boolean, promo: boolean])[] = [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+];
 
 /** What a picker answer does to the list (SCAN-053, SCAN-054). */
 export interface PickerOutcome {
@@ -80,17 +232,17 @@ export interface PickerOutcome {
  * SCAN-053 / SCAN-054. `choice` null is Skip (or None of these left without a result). In (a) Confirm the guess is
  * already on the list: a different choice removes one copy of the guess and adds the choice (no second chime), the
  * guess itself adds nothing, Skip removes one copy of the guess. In (b) and (c) nothing is on the list yet: a choice
- * adds one copy (buzz and chime), Skip adds nothing.
+ * adds one copy (buzz and chime), Skip adds nothing. `guessRow` (H-2101): in (a), the row that has the lock's copy now: the
+ * unmarked one (SCAN-161 (d)) unless the tab marked it since. Null: no copy of it is on the list (H-1577: it was at 99; or its
+ * row was removed since), so none is taken back.
  */
-export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null): PickerOutcome {
-  const guess = request.best;
-  if (request.mode === 'confirm') {
-    if (!choice) return { list: removeOne(list, guess.printingId), shown: null, signal: false };
-    if (choice.printingId === guess.printingId) return { list, shown: choice, signal: false };
-    return { list: addScanned(removeOne(list, guess.printingId), choice), shown: choice, signal: false };
-  }
-  if (!choice) return { list, shown: null, signal: false };
-  return { list: addScanned(list, choice), shown: choice, signal: true };
+export function applyPickerChoice(list: ScanList, request: PickerRequest, choice: ScanPrinting | null, guessRow: RowKey | null = request.best.printingId): PickerOutcome {
+  const confirm = request.mode === 'confirm';
+  const onList = confirm ? guessRow : null;
+  if (onList !== null && choice?.printingId === request.best.printingId) return { list, shown: choice, signal: false };
+  const rest = onList === null ? list : removeOneOf(list, onList);
+  if (!choice) return { list: rest, shown: null, signal: false };
+  return { list: addScanned(rest, choice), shown: choice, signal: !confirm };
 }
 
 // ---------------------------------------------------------------- session storage (SCAN-063)
@@ -100,14 +252,14 @@ export const SCAN_LIST_PREFIX = 'rift.scan-list.';
 
 export const scanListKey = (uid: string) => `${SCAN_LIST_PREFIX}${uid}`;
 
-/** SCAN-063: only printing codes and counts. */
+/** SCAN-063: only printing codes and counts; SCAN-163 (a), SCAN-176 (a): a foil row has `f: 1`, a promo row `pr: 1`. */
 export function serializeScanList(list: ScanList): string {
-  return JSON.stringify({ v: 1, lines: list.map((l) => ({ p: l.printingId, n: l.count })) });
+  return JSON.stringify({ v: 1, lines: list.map((l) => ({ p: l.printingId, n: l.count, ...(l.foil ? { f: 1 } : {}), ...(l.promo ? { pr: 1 } : {}) })) });
 }
 
 /**
  * Reads a kept list back against the card data: unknown printings and bad counts are dropped, counts are capped at 99,
- * the order is kept. A missing or unreadable value is an empty list.
+ * the order is kept. A missing or unreadable value is an empty list. A list kept by 0.8.0 (no `pr`) has no promo rows.
  */
 export function parseScanList(raw: string | null, resolve: (printingId: string) => { readonly cardKey: string } | undefined): ScanList {
   if (!raw) return [];
@@ -115,12 +267,13 @@ export function parseScanList(raw: string | null, resolve: (printingId: string) 
     const data = JSON.parse(raw) as { v?: unknown; lines?: unknown };
     if (data?.v !== 1 || !Array.isArray(data.lines)) return [];
     const out: ScanLine[] = [];
-    for (const l of data.lines as { p?: unknown; n?: unknown }[]) {
+    for (const l of data.lines as { p?: unknown; n?: unknown; f?: unknown; pr?: unknown }[]) {
       if (typeof l?.p !== 'string' || typeof l.n !== 'number' || !Number.isFinite(l.n)) continue;
       const p = resolve(l.p);
       const count = Math.min(ADD_LIST_MAX, Math.trunc(l.n));
-      if (!p || count < 1 || out.some((x) => x.printingId === l.p)) continue;
-      out.push({ printingId: l.p, cardKey: p.cardKey, count });
+      const [foil, promo] = [l.f === 1, l.pr === 1];
+      if (!p || count < 1 || out.some((x) => keyOfLine(x) === rowKey(l.p as string, foil, promo))) continue;
+      out.push(line({ printingId: l.p, cardKey: p.cardKey }, foil, promo, count));
     }
     return out;
   } catch {

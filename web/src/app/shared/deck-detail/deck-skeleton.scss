@@ -1,0 +1,28 @@
+// The loading placeholders of a deck page (deck-skeleton.ts), in the Card view grid of the body.
+@use 'deck-card-grid';
+
+:host {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton-title {
+  width: min(24rem, 70%);
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.skeleton-heading {
+  width: 12rem;
+  height: 1.5rem;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.skeleton-tile {
+  aspect-ratio: var(--card-aspect-ratio);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}

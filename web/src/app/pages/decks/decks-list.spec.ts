@@ -344,7 +344,7 @@ describe('DecksPage list tiles (SPEC-005 OWN-002, OWN-100…104)', { timeout: 20
     await vi.waitFor(async () => {
       await settle(harness);
       expect(TestBed.inject(Router).url).toBe(`/decks/${id(5)}`);
-    });
+    }, { timeout: 4000 }); // H-1625: the route's lazy chunk can take over vi.waitFor's 1 s default under a full run
   });
 
   it('SPEC-005 AC 26 / L9 / OWN-015 ban data not loaded: no ban flag on any tile, one notice', async () => {

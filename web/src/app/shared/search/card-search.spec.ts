@@ -32,6 +32,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { CardSearchBar } from './card-search-bar';
 import { CardFiltersSheet } from './card-filters-sheet';
 import { domainSwatchColor } from './domain-swatch';
+import { RIOT_SYMBOLS } from '../card-text/card-symbols';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 const cardItems = (cards: readonly FixtureCard[]): SearchItem[] =>
@@ -348,6 +349,13 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(more.sections.some((s) => s.kind === 'rules')).toBe(true);
   });
 
+  it('SPEC-014 AC 10a / SEARCH-011 (H-1799): with "Include rules text" a gear is also found by its `effect`', () => {
+    const inp = input([fixtureCard('Test Shield', { text: '[Equip] [C]', effect: 'When I conquer, draw 1.' })]);
+    expect(names(inp, {}, 'conquer')).toEqual([]);
+    expect(names(inp, { includeRulesText: true }, 'conquer')).toEqual(['Test Shield']);
+    expect(names(inp, { includeRulesText: true }, 'equip conquer')).toEqual(['Test Shield']);
+  });
+
   it('SPEC-014 AC 11 / SEARCH-053: the sheet button reads "Show 12 cards", "Show 1 card", and "No cards match" at 0', () => {
     expect(showButtonText(12)).toBe('Show 12 cards');
     expect(showButtonText(1)).toBe('Show 1 card');
@@ -368,6 +376,16 @@ describe('SPEC-014 card search model (H-710)', () => {
     expect(filterChips(left, groups).map((c) => c.text)).toEqual(['Fury']);
     // Clear all is emptyFilters(): the name text is not part of the filters, so it stays (RJ, H-715).
     expect(filterChips(emptyFilters(), groups)).toEqual([]);
+  });
+
+  it('SPEC-022 A9 / SEARCH-011: rules text search reads the stored tokens as typed, never the hidden words of the symbols', () => {
+    // Lee Sin, Ascetic (data/cards.json, first two lines): shows the exhaust and Might symbols, holds neither word.
+    const text = "[Shield] (+1 [S] while I'm a defender.)\n[T]: Buff me. (I get a +1 [S] buff.)";
+    const inp = input([fixtureCard('Lee Sin, Ascetic', { text }), fixtureCard('Blazing Scorcher', { text: 'You may pay [1][C] as an additional cost.' })]);
+    const rules = { includeRulesText: true };
+    for (const word of ['exhaust', 'might', '1 energy', 'fury power']) expect(names(inp, rules, word), word).toEqual([]);
+    expect(names(inp, rules, '[1][C]')).toEqual(['Blazing Scorcher']);
+    expect(names(inp, rules, 'shield')).toEqual(['Lee Sin, Ascetic']);
   });
 
   it('SPEC-014 AC 24 / SEARCH-052 (c): Include rules text alone and a Fits / All mode with no value are not filters for the no-match state', () => {
@@ -576,6 +594,7 @@ describe('H-998 one label "Search" (SEARCH-010, SPEC-014 0.4.15 AC 18)', () => {
   });
 });
 
+// SPEC-022 A10: with the symbol switch off; card-search-symbols.spec.ts has it on.
 describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', () => {
   const cards = [
     fixtureCard('A', { domains: ['Fury'] }),
@@ -589,7 +608,9 @@ describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', (
     Array.from(el.querySelectorAll<HTMLElement>('app-domain-swatch')).map((s) => s.style.backgroundColor);
 
   function bar(filters: CardFilters, phone = false) {
-    TestBed.configureTestingModule({ providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+    TestBed.configureTestingModule({
+      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: RIOT_SYMBOLS, useValue: false }],
+    });
     const fixture = TestBed.createComponent(CardSearchBar);
     fixture.componentRef.setInput('groups', groups);
     fixture.componentRef.setInput('phone', phone);
@@ -668,6 +689,7 @@ describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', (
       TestBed.configureTestingModule({
         providers: [
           { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+          { provide: RIOT_SYMBOLS, useValue: false },
           { provide: MAT_DIALOG_DATA, useValue: { groups, filters: f, count: () => 1 } },
           { provide: MatDialogRef, useValue: { close: () => undefined, afterClosed: () => EMPTY, backdropClick: () => EMPTY, keydownEvents: () => EMPTY } },
         ],
@@ -697,6 +719,7 @@ describe('SEARCH-056 / SPEC-014 AC 16 to 16f: Domain colour swatches (H-965)', (
     TestBed.configureTestingModule({
       providers: [
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: RIOT_SYMBOLS, useValue: false },
         { provide: MAT_DIALOG_DATA, useValue: { groups, filters: emptyFilters(), count: () => 1 } },
         { provide: MatDialogRef, useValue: { close: () => undefined, afterClosed: () => EMPTY, backdropClick: () => EMPTY, keydownEvents: () => EMPTY } },
       ],

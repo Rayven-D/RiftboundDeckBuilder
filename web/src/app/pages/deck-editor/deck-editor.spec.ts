@@ -27,6 +27,8 @@ import { EDITOR_DEBOUNCE_MS } from './deck-editor';
 import { statsFixtureCatalog, statsFixtureDeck } from '../../core/decks/deck-stats-fixtures';
 import type { CollectionCatalogView } from '../../core/decks';
 import { NOT_FILTERS, noMatchState, pressNoMatch, searchBarIn } from '../../shared/search/testing/no-match';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 
 type Width = 'desktop' | 'tablet' | 'phone';
 
@@ -75,6 +77,8 @@ interface Setup {
 
 let backend: MemoryBackend;
 let stores: BrowserStores;
+/** H-1776: another catalog arrives while the editor is open (the stand-in list was read). */
+let arrive: (catalog: CollectionCatalogView) => void;
 
 function breakpoints(width: Width) {
   const matches = (q: string) => (width === 'desktop' ? q.includes('min-width') : width === 'phone' ? q.includes('max-width') : false);
@@ -85,11 +89,16 @@ async function setup(url: string, s: Setup = {}) {
   backend = new MemoryBackend();
   stores = createBrowserStores(backend, { now: () => Date.now(), changed: () => undefined, readOnly: () => false });
   for (const d of s.decks ?? [kennen1()]) await stores.raw.decks.put(d);
-  const catalog = s.catalog ?? CATALOG;
+  let catalog = s.catalog ?? CATALOG;
+  const sourceChanged = new Subject<void>();
+  arrive = (next) => {
+    catalog = next;
+    sourceChanged.next();
+  };
   await stores.raw.collection.save(makeInput(catalog, { owned: s.owned ?? {} }).collection);
   if (s.locks) await stores.raw.locks.putRaw({ schemaVersion: 2, updatedAt: '', locks: s.locks });
   const cardData: Partial<CardData> = {
-    sourceChanged: new Subject<void>(),
+    sourceChanged,
     loadCatalog: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     reload: async (): Promise<CatalogResult> => ({ status: 'ok', catalog }),
     loadBans: async () => null,
@@ -111,6 +120,7 @@ async function setup(url: string, s: Setup = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create(url);
+  TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back (H-1834)
   await settle(harness);
   return harness;
 }
@@ -192,6 +202,28 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(backend.get(`${STORAGE_KEYS.deckPrefix}${ID}`)).toBe(before);
   });
 
+  it('PRICE-145, CARD-080, DECK-111 (H-1776): the stand-in list arrives while a deck is edited: the search finds SFD-R01; the unsaved cards, the search text and the focus stay, nothing is written', async () => {
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Runes', { runes: [['Fury Rune', 1]] })], catalog: REAL });
+    const before = await stored();
+    row(h, 'runes', FURY).querySelector<HTMLButtonElement>('button[aria-label="Add one Fury Rune"]')!.click();
+    const bar = searchBarIn(q(h, 'app-editor-search')!);
+    bar.text.set('SFD-R01');
+    await settle(h);
+    expect(q(h, `[data-result="${FURY}"]`)).toBeNull();
+    const field = q(h, 'app-editor-search input[type="search"]')!;
+    field.focus();
+    const line = row(h, 'runes', FURY);
+    arrive(withStandIns(REAL, listDoc()).view);
+    await settle(h);
+    expect(q(h, `[data-result="${FURY}"]`)).not.toBeNull();
+    expect(bar.text()).toBe('SFD-R01');
+    expect(document.activeElement).toBe(field);
+    expect(row(h, 'runes', FURY)).toBe(line);
+    expect(text(line.querySelector('.qty'))).toBe('2');
+    expect(text(q(h, '.unsaved'))).toBe('Unsaved');
+    expect(await stored()).toEqual(before);
+  });
+
   it('SPEC-006 AC 44 (DECK-112, 117): a 4th copy is ×4, the verdict reads "Not legal in Standard", Save works with no extra step', async () => {
     const h = await setup(EDIT);
     await add(h, 'lightning rush');
@@ -254,6 +286,58 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     await new Promise((r) => setTimeout(r, 0));
     await settle(h);
     expect(text(root(h).querySelector('p[role="status"]'))).toBe('Ahri, Nine-Tailed Fox is now the Legend.');
+  });
+
+  it('DECK-116: the last copy goes: focus is on the card button of the next row, else the row before, else the zone heading', async () => {
+    const main: [string, number][] = [['Lightning Rush', 1], ['Gust', 1], ['Kennen, Storm of Shuriken', 1], ['Mystery Card', 2]];
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Focus', { legend: [['Kennen, Heart of the Tempest', 1]], main })] });
+    const button = (key: string, sel: string) => row(h, 'main', key).querySelector<HTMLButtonElement>(sel)!;
+    const bin = async (key: string) => {
+      button(key, '.step').focus();
+      button(key, '.step').click();
+      await settle(h);
+    };
+    const removeInMenu = async (of: HTMLButtonElement) => {
+      of.focus();
+      of.click();
+      await settle(h);
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')).find((b) => text(b) === 'Remove from deck')!.click();
+      await settle(h);
+    };
+    await bin('gust');
+    expect(rowNames(h, 'main')).toEqual(['Lightning Rush', 'Kennen, Storm of Shuriken', 'Mystery Card']);
+    expect(document.activeElement).toBe(button('kennen storm of shuriken', '.open'));
+    await removeInMenu(button('kennen storm of shuriken', '.more'));
+    expect(document.activeElement).toBe(button('mystery card', '.open'));
+    await removeInMenu(button('mystery card', '.more')); // the last row
+    expect(document.activeElement).toBe(button('lightning rush', '.open'));
+    await bin('lightning rush'); // the only row
+    expect([rowNames(h, 'main'), document.activeElement]).toEqual([[], q(h, '#zone-main')]);
+    await removeInMenu(row(h, 'legend', 'kennen heart of the tempest').querySelector<HTMLButtonElement>('.more')!);
+    expect(document.activeElement).toBe(q(h, '#zone-legend'));
+  });
+
+  it('DECK-116: a second press after the bin removes nothing: the focus is not on another bin', async () => {
+    const h = await setup(EDIT, { decks: [makeDeck(ID, 'Focus', { main: [['Lightning Rush', 1], ['Gust', 1], ['Mystery Card', 1]] })] });
+    const bin = row(h, 'main', 'lightning rush').querySelector<HTMLButtonElement>('.step')!;
+    bin.focus();
+    bin.click();
+    await settle(h);
+    expect(rowNames(h, 'main')).toEqual(['Gust', 'Mystery Card']);
+    const next = document.activeElement as HTMLElement;
+    expect(next.getAttribute('aria-label')).toBe('Card details: Gust');
+    next.click();
+    await settle(h);
+    expect(rowNames(h, 'main')).toEqual(['Gust', 'Mystery Card']);
+  });
+
+  it('DECK-116: − with copies left keeps the row and the focus', async () => {
+    const h = await setup(EDIT);
+    const minus = row(h, 'main', 'lightning rush').querySelector<HTMLButtonElement>('.step')!;
+    minus.focus();
+    minus.click();
+    await settle(h);
+    expect([text(row(h, 'main', 'lightning rush').querySelector('.qty')), document.activeElement]).toEqual(['2', minus]);
   });
 
   it('SPEC-006 AC 46 (DECK-120): the leave warning on a tab tap; Keep editing stays; Discard changes leaves, nothing written', async () => {
@@ -373,6 +457,14 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     await settle(h);
     expect(url()).toBe('/decks/new');
     expect(text(q(h, 'h1'))).toBe('New deck');
+    // H-1829 (DECK-151, DECK-153): New deck opens the guide; the rest of this test is the full editor, one press away.
+    expect(q(h, 'app-guide')).not.toBeNull();
+    q(h, 'button.deck-options')!.click();
+    await settle(h);
+    [...document.querySelectorAll<HTMLElement>('[mat-menu-item]')].find((b) => text(b) === 'Full editor')!.click();
+    await settle(h);
+    expect(url()).toBe('/decks/new?editor=full');
+    expect(text(q(h, 'h1'))).toBe('New deck');
     // H-1422 EDIT-C1 / EDIT-C2: no "No cards yet" zone messages and no "Start with a Legend or any card." card.
     for (const z of ['legend', 'champion', 'main', 'battlefields', 'runes', 'sideboard']) {
       expect(q(h, `#zone-${z}`)!.parentElement!.querySelector('.empty-zone')).toBeNull();
@@ -402,7 +494,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
     expect(text(q(h, 'h1'))).toBe('Storm test');
     expect(q(h, 'button.save')!.getAttribute('aria-disabled')).toBeNull();
     q(h, 'button.save')!.click();
-    await settle(h);
+    await settle(h, 16);
     const id = '0b7c0000-0000-4000-8000-0000000000d1';
     expect(url()).toBe(`/decks/${id}`);
     expect(snack()).toBe('Deck saved.');
@@ -418,7 +510,7 @@ describe('Deck editor (H-711, SPEC-006 section P)', () => {
   });
 
   it('SPEC-006 AC 49 (DECK-120, DECK-124): Discard on a New deck returns to Decks and writes nothing', async () => {
-    const h = await setup('/decks/new');
+    const h = await setup('/decks/new?editor=full');
     await add(h, 'gust');
     q(h, 'button.discard')!.click();
     await tick(h);
@@ -573,6 +665,18 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
     expect(q(h, 'app-deck-stats .chart')).toBeNull();
   });
 
+  it('SPEC-023 DRAW-011 / AC 7: Test draw under Deck stats draws from the unsaved draft', async () => {
+    const tiny = { ...statsFixtureDeck(), main: [{ cardKey: 'st-a', name: 'Fixture A', qty: 3 }] };
+    const h = await setup(STATS_EDIT, { decks: [tiny], catalog: statsFixtureCatalog() });
+    await add(h, 'st-gust'); // 3 stored + 1 unsaved = a hand
+    const btn = q(h, 'app-deck-stats + button')!;
+    expect(text(btn)).toBe('Test draw');
+    btn.click();
+    const names = () => Array.from(document.querySelectorAll('mat-dialog-container button.card')).map((c) => c.getAttribute('aria-label')).sort();
+    await vi.waitFor(() => expect(names()).toEqual(['Fixture A, Energy 1', 'Fixture A, Energy 1', 'Fixture A, Energy 1', 'Gust, Energy 1']));
+    expect(await stored('deck-stats-fixture')).toEqual(tiny);
+  });
+
   it('DECK-145 tablet: in the Deck tab; phone: under the legality line, not in the Add cards sheet', async () => {
     const t = await statsSetup('tablet');
     expect(stats(t).closest('#panel-deck')).not.toBeNull();
@@ -598,7 +702,7 @@ describe('Deck editor: Deck stats (H-730, SPEC-006 DECK-145, AC 60)', () => {
   });
 
   it('SPEC-006 AC 60 a New deck with no card: "No Main Deck cards yet."', async () => {
-    const h = await setup('/decks/new', { decks: [], catalog: statsFixtureCatalog() });
+    const h = await setup('/decks/new?editor=full', { decks: [], catalog: statsFixtureCatalog() });
     expect(text(q(h, 'app-deck-stats .summary'))).toBe('No Main Deck cards yet.');
     await open(h);
     expect(text(q(h, 'app-deck-stats .body'))).toBe('No Main Deck cards yet.');

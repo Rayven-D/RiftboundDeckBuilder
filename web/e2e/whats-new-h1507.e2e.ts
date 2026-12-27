@@ -6,9 +6,9 @@
  * offline, the cached value is used"); a dismissal is recorded in the sync log and stays pending (LOG-089). The cloud
  * side (the create, the one `update()`) is in the unit tests and `e2e/whats-new-h1507.emu.ts`.
  *
- * Data: the bundled `changelog.json`, whose newest dated release is 0.0.6 (`Sign in with a password`), so these tests
- * use 0.0.5 where the spec's test data has 0.0.6, and 0.0.3 where it has 0.0.4 (three missed releases). The spec's
- * exact data (0.0.7 `Price lists`) is in the unit tests (`whats-new-prompt.spec.ts`).
+ * Data: the bundled `changelog.json`; the accounts are one or more releases behind its newest dated one, whichever that
+ * is, with features or without (their own tests: `whats-new-h1980.e2e.ts`). The spec's exact data (0.0.7
+ * `Price lists`) is in the unit tests (`whats-new-prompt.spec.ts`).
  *
  * Screenshots for the brain (both themes, 1440 and 390): set WHATS_NEW_SHOTS=1.
  */
@@ -19,12 +19,14 @@ import { MemoryBackend } from '../src/app/core/storage/kv-backend';
 import { createBrowserStores } from '../src/app/core/storage/browser-stores';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 import { emptySyncLog } from '../src/app/shared/sync/sync-log';
-import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase } from './fixtures';
+import { standInPictures } from './card-pictures';
+import { CHANGELOG, SEEN_RELEASE, STATIC_PAGE, blockFirebase, dismissNotice } from './fixtures';
+import { touchHold } from './notice-swipe';
 
 const SHOTS = resolve(__dirname, '../../brain/04-UI/screenshots/whats-new-2026-12-14');
 const shots = !!process.env['WHATS_NEW_SHOTS'];
 
-type Entry = { version: string; date: string | null; title: string };
+interface Entry { version: string; date: string | null; title: string }
 const DATED = (CHANGELOG as Entry[]).filter((e) => e.date !== null);
 const NEWEST = DATED[0];
 const vNum = (v: string) => Number(v.split('.')[2]);
@@ -101,6 +103,8 @@ async function ac24(page: Page, tap: boolean): Promise<void> {
   expect(await pageTitles()).toEqual(fileTitles);
   await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
   expect(new URL(page.url()).pathname).toBe('/changelog');
+  // H-1583: being on the page records nothing (LOG-093); only closing the dialog does.
+  expect(await storedSeen(page)).toEqual({ value: older(1), pending: false });
   if (tap) await ok(page).tap();
   else await ok(page).click();
   await expect(dialog(page)).toHaveCount(0);
@@ -118,6 +122,7 @@ test.beforeAll(() => {
 
 test.beforeEach(async ({ context }) => {
   await blockFirebase(context);
+  await standInPictures(context);
 });
 
 test.describe('1440 wide', () => {
@@ -268,13 +273,20 @@ test.describe('1440 x 800', () => {
     const region = d.getByRole('region', { name: "What's new entries" });
     await expect(region).toHaveAttribute('tabindex', '0');
     expect(await region.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    // LOG-092 (d): Tab moves between the region and the button only.
+    // LOG-092 (d): Tab moves between the region, the feature rows (if any entry has them) and the button only.
+    const rows = await d.locator('summary').all();
     await page.keyboard.press('Tab');
     await expect(region).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(ok(page)).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(region).toBeFocused();
+    for (const row of [...rows, ok(page)]) {
+      await page.keyboard.press('Tab');
+      await expect(row).toBeFocused();
+    }
+    for (const row of [...rows.reverse(), region]) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(row).toBeFocused();
+    }
+    // Moving over the rows may have scrolled the region: start the scroll keys from its top.
+    await region.evaluate((el) => el.scrollTo({ top: 0 }));
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -368,6 +380,11 @@ test.describe('390 wide', () => {
   test('AC 18 (v) / LOG-088 at 390 a swipe down on the handle closes it and records the release; a reload opens no dialog', async ({ page }) => {
     await seed(page, older(1));
     await opened(page);
+    // The blocked Firebase raises "Couldn't sync." at the top. On phones it lies over a tall sheet (SYNC-161 (h)), here over its
+    // handle, so it is closed first, as a user would.
+    await expect(page.locator('mat-snack-bar-container')).toContainText("Couldn't sync.");
+    await dismissNotice(page);
+    await expect(dialog(page)).toBeVisible();
     await settled(page);
     const handle = (await page.locator('.dialog-sheet-handle').boundingBox())!;
     const x = handle.x + handle.width / 2;
@@ -380,6 +397,89 @@ test.describe('390 wide', () => {
     await expect.poll(() => storedSeen(page)).toEqual({ value: NEWEST.version, pending: true });
     await page.reload();
     await noDialogFor(page);
+  });
+
+  test.describe('a finger drag on the entries', () => {
+    const notice = (page: Page) => page.locator('mat-snack-bar-container');
+    const sheet = (page: Page) => page.locator('.dialog-sheet-panel');
+    const content = (page: Page) => dialog(page).locator('.mat-mdc-dialog-content');
+    const top = (page: Page) => content(page).evaluate((el) => el.scrollTop);
+
+    /** The newest release on top of two older ones: more than the sheet holds. The sync notice is closed. */
+    async function openLong(page: Page): Promise<void> {
+      await seed(page, older(3));
+      await opened(page);
+      await expect(notice(page)).toContainText("Couldn't sync.");
+      await dismissNotice(page);
+      await settled(page);
+      await expect(dialog(page).getByRole('heading', { level: 3 }).first()).toHaveText(NEWEST.title);
+      expect(await content(page).evaluate((el) => el.scrollHeight - el.clientHeight), 'the entries scroll').toBeGreaterThan(0);
+      expect(await top(page)).toBe(0);
+    }
+
+    /** Down from the middle of the entries, which are at their top: the sheet follows the finger, then closes. */
+    async function dragCloses(page: Page, held?: () => Promise<void>): Promise<void> {
+      const finger = await touchHold(page, content(page));
+      await finger.to(0, 100, 200);
+      await expect.poll(() => sheet(page).evaluate((el) => (el as HTMLElement).style.transform)).toMatch(/^translateY\((9\d|10\d)(\.\d+)?px\)$/);
+      await held?.();
+      await finger.to(0, 300, 300);
+      await finger.release();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect.poll(() => storedSeen(page)).toEqual({ value: NEWEST.version, pending: true });
+    }
+
+    test('AC 18 (v) / LOG-088 at 390 a drag down from the entries at their top closes the sheet and records the release; a reload opens no dialog', async ({ page }) => {
+      await openLong(page);
+      await dragCloses(page);
+      await page.reload();
+      await noDialogFor(page);
+    });
+
+    test('AC 18 (v) / LOG-088 / LOG-091 at 390 the same drag with the entries scrolled down scrolls them and leaves the sheet open; back at the top it closes it', async ({ page }) => {
+      await openLong(page);
+      await content(page).evaluate((el) => el.scrollTo({ top: 250 }));
+      const from = await top(page);
+      expect(from).toBeGreaterThan(150);
+      const finger = await touchHold(page, content(page));
+      await finger.to(0, 100, 800, 20);
+      await finger.to(0, 100, 200, 4); // held still, so nothing goes on scrolling after it
+      await finger.release();
+      await settled(page);
+      await expect(dialog(page)).toBeVisible();
+      expect(await sheet(page).evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+      expect(await top(page)).toBeLessThan(from);
+      expect(await top(page)).toBeGreaterThan(0);
+      expect(await storedSeen(page)).toEqual({ value: older(3), pending: false });
+
+      await content(page).evaluate((el) => el.scrollTo({ top: 0 }));
+      await expect.poll(() => top(page)).toBe(0);
+      await dragCloses(page);
+    });
+
+    /**
+     * A sheet with more than it holds starts 12 px from the top, so its handle is above the notice (SYNC-161 (h)). A lower one,
+     * here the newest release alone, can have its handle under it: the window gets the height at which it does.
+     */
+    test("AC 18 (v) / LOG-088 / SYNC-161 (h) at 390 with the sync notice over the sheet's handle a drag down from the entries still closes the sheet", async ({ page }) => {
+      await seed(page, older(1));
+      await opened(page);
+      await expect(notice(page)).toContainText("Couldn't sync.");
+      await settled(page);
+      await expect(dialog(page).getByRole('heading', { level: 3 })).toHaveText([NEWEST.title]);
+      const middle = async (selector: string) => {
+        const b = (await page.locator(selector).boundingBox())!;
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      };
+      const lower = (await middle('mat-snack-bar-container')).y - (await middle('.dialog-sheet-handle')).y;
+      await page.setViewportSize({ width: 390, height: Math.round(844 + lower) });
+      await settled(page);
+      const handle = await middle('.dialog-sheet-handle');
+      const covered = () => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('mat-snack-bar-container'), handle);
+      expect(await covered(), "the notice lies at the handle's middle").toBe(true);
+      expect(await top(page)).toBe(0);
+      await dragCloses(page, () => expect(notice(page)).toBeVisible());
+    });
   });
 
   test('AC 18 (i) / LOG-088 at 390 Oh, cool! closes the sheet and records the release', async ({ page }) => {

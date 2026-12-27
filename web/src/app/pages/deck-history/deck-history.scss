@@ -126,8 +126,14 @@
   min-height: 44px;
 }
 
+/* H-1954: the icon is in Material's slot (level with the text); its size and the button's padding stay as they were. */
+.fork {
+  --mat-button-text-with-icon-horizontal-padding: 12px;
+}
+
 .fork app-icon {
   margin-right: var(--space-1);
+  font-size: inherit;
 }
 
 .panel {

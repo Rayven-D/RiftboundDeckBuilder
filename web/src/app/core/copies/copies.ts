@@ -24,7 +24,9 @@ import type {
   TagId,
   UserDeck,
 } from '../../shared/storage/records';
+import { printingOf } from '../decks/printing-of';
 import { deckNeeds } from '../decks/shared-pool';
+import { type TagSource, tagIdsOn, tagTargets } from '../decks/tag-targets';
 import type { CollectionCatalogView } from '../decks/types';
 import type {
   AutoFillResult,
@@ -83,8 +85,8 @@ export function takeOrder(catalog: CollectionCatalogView | null, cardKey: CardKe
   const pos = new Map(ids.map((id, i) => [id, i]));
   const rank = (c: CopyKey): [number, number, string] => {
     if (c === 'u') return [0, 0, ''];
-    const p = catalog?.printings[c];
     if (!catalog) return [1, 0, c];
+    const p = printingOf(catalog, cardKey, c);
     if (!p) return [3, 0, c];
     return [p.variant.kind === 'base' ? 1 : 2, pos.get(c) ?? Number.MAX_SAFE_INTEGER, c];
   };
@@ -119,13 +121,15 @@ export function ownedCopies(collection: StoredCollection, cardKey: CardKey): Cou
   return out;
 }
 
-/** The excluding tag ids of copy key c of k (COPY-040: a tag on `p:<printingId>` or `u:<cardKey>`). */
-export function excludingTags(tags: StoredTags, cardKey: CardKey, copyKey: CopyKey): TagId[] {
-  const target = copyKey === 'u' ? `u:${cardKey}` : `p:${copyKey}`;
-  const ids = tags.assignments[target];
-  if (!ids?.length) return [];
+/**
+ * The excluding tag ids of copy key c of k (COPY-040: a tag on `p:<printingId>` or `u:<cardKey>`); with a catalog, also
+ * those under another id of the same printing (CARD-088).
+ */
+export function excludingTags(input: TagSource & { readonly tags: StoredTags }, cardKey: CardKey, copyKey: CopyKey): TagId[] {
+  const { tags } = input;
   const excl = new Set(tags.tags.filter((t) => t.excludeFromDecks).map((t) => t.id));
-  return ids.filter((id) => excl.has(id));
+  if (!excl.size) return [];
+  return tagIdsOn(tags, tagTargets(input, cardKey, copyKey === 'u' ? null : copyKey)).filter((id) => excl.has(id));
 }
 
 function toCardCounts(c: CopyCounts | undefined): CardCounts {
@@ -416,7 +420,7 @@ export function computePlaces(input: PlacesInput): PlacesView {
   const excludedBy = (k: CardKey, ck: CopyKey): TagId[] => {
     const key = `${k}\u0000${ck}`;
     let v = excl.get(key);
-    if (!v) excl.set(key, (v = excludingTags(input.tags, k, ck)));
+    if (!v) excl.set(key, (v = excludingTags(input, k, ck)));
     return v;
   };
 
@@ -592,7 +596,7 @@ export function autoFill(input: PlacesInput, deckId: string, only?: CardKey): Au
   const need = deckNeeds(deck);
   const me = deckPlace(deckId);
   const folders = folderOrder(input.folders.folders).filter((f) => f.useForDecks);
-  const isExcl = (k: CardKey, ck: CopyKey) => excludingTags(input.tags, k, ck).length > 0;
+  const isExcl = (k: CardKey, ck: CopyKey) => excludingTags(input, k, ck).length > 0;
 
   // Step 1, release (COPY-032).
   const heldNow = L.decks.get(deckId) ?? new Map<CardKey, Counts>();
@@ -715,7 +719,7 @@ export function planImportFill(input: PlacesInput, added: ReadonlySet<CardKey>):
   const isExcl = (k: CardKey, ck: CopyKey): boolean => {
     const key = `${k}\u0000${ck}`;
     let v = excl.get(key);
-    if (v === undefined) excl.set(key, (v = excludingTags(input.tags, k, ck).length > 0));
+    if (v === undefined) excl.set(key, (v = excludingTags(input, k, ck).length > 0));
     return v;
   };
   const decks = importFillOrder(dedupe(input.decks)).filter((d) => !locked.has(d.id) && !input.readOnlyDeckIds?.has(d.id));
@@ -780,6 +784,25 @@ export function applyMoves(state: CopiesState, moves: readonly CopyMove[], now: 
 /** The moves that undo `moves` (destination back to source), in reverse order. */
 export function reverseMoves(moves: readonly CopyMove[]): CopyMove[] {
   return [...moves].reverse().map((m) => ({ ...m, from: m.to, to: m.from }));
+}
+
+/**
+ * COPY-064: the moves that undo `moves` while every place still holds the number of copies `moves` left there. Each copy
+ * goes back with its mark kind as far as its place still has that kind; where foil or promo was set or cleared since, the
+ * rest goes back as the copies are marked now.
+ */
+export function reversePlaced(input: PlacesInput, moves: readonly CopyMove[]): CopyMove[] {
+  const L = new Ledger(input.collection, input.folders, input.decks);
+  const out: CopyMove[] = [];
+  const rest: CopyMove[] = [];
+  for (const m of reverseMoves(moves)) {
+    // From Card Inbox: copies the change took out of the collection, which come back with it as they were.
+    const n = m.from.kind === 'none' || !m.mark ? m.count : Math.min(m.count, L.kindAt(m.from, m.cardKey, m.copyKey, m.mark));
+    if (n > 0) out.push(...L.move({ ...m, count: n }));
+    if (n < m.count) rest.push({ ...m, mark: undefined, count: m.count - n });
+  }
+  for (const m of rest) out.push(...L.move(m));
+  return out;
 }
 
 /**

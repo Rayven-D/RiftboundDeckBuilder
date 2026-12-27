@@ -36,6 +36,10 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   overflow-wrap: anywhere;
+  // H-1748: three columns on a phone. A chip goes to the next line whole; only one wider than its tile wraps, so it
+  // never makes the sheet scroll sideways.
+  --meta-chip-display: inline-block;
+  --meta-chip-white-space: normal;
 }
 
 .line--strong {
@@ -74,6 +78,12 @@
       pointer-events: auto;
     }
   }
+}
+
+// H-1461 (Wishlist finding 3, H-1423): while a half has the keyboard ring, the overlay rises above the ×N badge, so the
+// 3 px ring is never covered; the badge stays visible under the scrim. Every host.
+.face:has(.half:focus-visible) .overlay {
+  z-index: 3;
 }
 
 .half {

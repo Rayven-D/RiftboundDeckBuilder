@@ -27,6 +27,7 @@ import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { confirmDialog } from '../dialog/confirm-dialog';
 import { ADD_LIST_TEXT } from './add-list';
 import { Icon } from '../icon';
+import { OnePress } from '../second-press';
 import {
   CommitMode,
   ImportCommitter,
@@ -36,6 +37,7 @@ import {
   pickAllPreselected,
 } from './collection-commit';
 import type { CardKey } from '../storage/records';
+import { ZONE_LABEL } from '../deck-detail/detail-view';
 import {
   type DeckImportCommitter,
   type DeckReviewState,
@@ -83,6 +85,9 @@ export interface ImportDialogData {
   readonly scan?: ScanReviewInput;
 }
 
+/** SPEC-020 SCAN-175 (c): the marks a row's one chip doesn't say. */
+export type MarkWord = 'Foil' | 'Promo' | 'Promo foil';
+
 /** IMP-084 (d): one "Scanned cards" row. */
 export interface ScannedRow {
   readonly printingId: string;
@@ -90,6 +95,17 @@ export interface ScannedRow {
   /** The code and the variant when not base (`printingLabel`, no middle dot). */
   readonly label: string;
   readonly count: number;
+  /** IMP-084 (c), (d) (H-1641, H-1765): the row's marks (its copies are added with them); up to four rows per printing. */
+  readonly foil?: true;
+  readonly promo?: true;
+  /** The word after the code, as in the scan list: with a chip of the printing's own (AA, a set's code) it says every mark. */
+  readonly word?: MarkWord;
+}
+
+/** IMP-084 (d): the row's mark chip: FOIL or PROMO, none where the printing's own chip outranks it (then `word` says all). */
+export function scannedChip(row: ScannedRow): 'foil' | 'promo' | null {
+  if (row.promo) return !row.word || (row.foil && row.word === 'Foil') ? 'promo' : null;
+  return row.foil && !row.word ? 'foil' : null;
 }
 
 export interface ScanReviewInput {
@@ -131,8 +147,11 @@ export const REVIEW_TEXT = {
   /** IMP-084 (d) (H-1229): the scanned cards' list heading and a row's count and accessible name. */
   scanned: 'Scanned cards',
   times: (count: number) => `×${count.toLocaleString('en-US')}`,
-  scannedRow: (name: string, label: string, count: number) =>
-    `${name}, ${label}, ${count.toLocaleString('en-US')} ${count === 1 ? 'copy' : 'copies'}`,
+  scannedRow: (name: string, label: string, count: number, foil = false, promo = false) =>
+    `${name}, ${label}, ${count.toLocaleString('en-US')} ${count === 1 ? 'copy' : 'copies'}${promo ? (foil ? ', promo foil' : ', promo') : foil ? ', foil' : ''}`,
+  /** IMP-084 (d): a marked row's chip (COLL-135 (l), (m)). */
+  foilChip: 'FOIL',
+  promoChip: 'PROMO',
 } as const;
 
 const COPY: Readonly<Record<ImportKind, { title: string; lede: string; action: string }>> = {
@@ -196,6 +215,7 @@ export function hasFiles(event: DragEvent): boolean {
     NgTemplateOutlet,
     Icon,
     DeckReview,
+    OnePress,
   ],
   template: `
     <h2 mat-dialog-title>{{ copy.title }}</h2>
@@ -251,7 +271,7 @@ export function hasFiles(event: DragEvent): boolean {
         }
       </mat-dialog-content>
       <mat-dialog-actions align="end" class="fill-actions">
-        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive (click)="answerFill('back')">
+        <button matButton type="button" class="back" [disabled]="busy()" disabledInteractive appOnePress (click)="answerFill('back')">
           {{ fillWords.back }}
         </button>
         <button matButton type="button" mat-dialog-close [disabled]="busy()" disabledInteractive>{{ fillWords.cancel }}</button>
@@ -294,11 +314,12 @@ export function hasFiles(event: DragEvent): boolean {
           <!-- IMP-084 (d): the scanned cards instead of "Not matched" and "Check these" (nothing can fail to match). -->
           <h3 class="step-heading scanned-heading" id="scanned-heading">{{ words.scanned }}</h3>
           <ul class="scanned" aria-labelledby="scanned-heading">
-            @for (row of scan.rows; track row.printingId) {
-              <li class="scanned-row" [attr.aria-label]="words.scannedRow(row.name, row.label, row.count)">
+            <!-- IMP-084 (d) (H-1641, H-1765): one row per printing and mark kind; the word after the code as in the scan list. -->
+            @for (row of scan.rows; track row.printingId + (row.foil ? '~f' : '') + (row.promo ? '~p' : '')) {
+              <li class="scanned-row" [attr.aria-label]="words.scannedRow(row.name, row.label, row.count, !!row.foil, !!row.promo)">
                 <span class="scanned-text" aria-hidden="true">
                   <span class="scanned-name">{{ row.name }}</span>
-                  <span class="scanned-code">{{ row.label }}</span>
+                  <span class="scanned-code">{{ row.label }}@if (row.word) { {{ row.word }}}@if (chipOf(row); as chip) {<span class="foil-chip scanned-foil" [class.promo-chip]="chip === 'promo'">{{ chip === 'promo' ? words.promoChip : words.foilChip }}</span>}</span>
                 </span>
                 <span class="scanned-count" aria-hidden="true">{{ words.times(row.count) }}</span>
               </li>
@@ -404,6 +425,7 @@ export function hasFiles(event: DragEvent): boolean {
             class="commit"
             [disabled]="busy()"
             disabledInteractive
+            appOnePress
             (click)="commit(r)"
           >
             {{ busy() ? words.saving : mode() === 'add' ? words.addAction : words.replaceAction }}
@@ -541,7 +563,7 @@ export function hasFiles(event: DragEvent): boolean {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton type="button" (click)="cancel()">Cancel</button>
-      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive (click)="submit()">
+      <button matButton="filled" type="button" [disabled]="busy()" disabledInteractive appOnePress (click)="submit()">
         {{ copy.action }}
       </button>
     </mat-dialog-actions>
@@ -601,6 +623,7 @@ export class ImportDialog {
   /** "Discard your list?" is open (a second Cancel or Escape waits for it). */
   private askingDiscard = false;
   protected readonly words = REVIEW_TEXT;
+  protected readonly chipOf = scannedChip;
   protected readonly maxIssues = MAX_ISSUES_SHOWN;
   /** The review step (Owned Cards Import): set by Continue once the list is resolved. */
   protected readonly review = signal<PreparedOk | null>(null);
@@ -682,7 +705,8 @@ export class ImportDialog {
   protected readonly sections = computed(() => {
     const counts = new Map<string, number>();
     for (const e of this.result().entries) {
-      const label = e.section ? SECTION_LABELS[e.section] : 'No section';
+      // "Runes", as the review's counts say; "Rune Pool" is only the label a list is read by.
+      const label = e.section === 'runes' ? ZONE_LABEL.runes : e.section ? SECTION_LABELS[e.section] : 'No section';
       counts.set(label, (counts.get(label) ?? 0) + e.quantity);
     }
     return [...counts].map(([label, count]) => ({ label, count }));

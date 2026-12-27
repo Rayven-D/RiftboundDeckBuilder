@@ -1,5 +1,6 @@
 // SPEC-019 Trades (H-880): unit tests of the repo-root shared pure logic (`shared/trade-plan.ts`, `shared/trades.ts`)
 // that the functions run on the server: availability, visibility, the accept plan, the line rules and the history.
+import { printingIds } from '@shared/printing-ids';
 import {
   offerShortLines,
   planTradeAccept,
@@ -322,6 +323,47 @@ describe('SPEC-019 planTradeAccept (TRADE-090…098, AC 7)', () => {
     const free = gift('u');
     if (!free.ok) throw new Error(free.reason);
     expect(free.writes['b'].wishlist['w_ionarc']).toMatchObject({ want: 2, fromDecks: { [JINX]: 2 }, updatedAt: free.stamp });
+  });
+
+  describe('SPEC-019 AC 38 / TRADE-094 with an old and a new id of one printing (CARD-088, H-1770, H-1851)', () => {
+    const [OLD, NEW] = ['OGN-R01', 'OGN-R09'];
+    const entry = { set: 'OGN', number: 'R09', name: 'Ion Arc (R09)', cardKey: ION, id: 900001 };
+    const ids = (enabled = true) =>
+      printingIds([{ printingId: 'OGN-012', cardKey: ION, setCode: 'OGN', collectorNumber: '012/298' }], ['OGN'], { enabled, s: { [NEW]: entry }, was: { [OLD]: NEW } });
+    const wish = (printingId: string, want: number, over: object = {}) => ({ cardKey: ION, printingId, anyPrinting: false, want, fromDecks: {}, createdAt: T0, updatedAt: T0, ...over });
+    const gift = (b: TradeUserData, sending: TradeLine[], same: ReturnType<typeof ids> | null) => {
+      const a = { ...ari(), collection: { [ION]: { q: 15, t: T0, p: { 'OGN-012': 5, [NEW]: 5, [OLD]: 5 } } } };
+      const plan = planTradeAccept({ proposer: 'a', awaiting: 'b', sending, receiving: [], users: { a, b }, now: NOW, printingIds: same });
+      if (!plan.ok) throw new Error(plan.reason);
+      return plan.writes['b'].wishlist;
+    };
+
+    it('TRADE-094 WISH-071: copies under the new id count for an entry on the old one, its own id first', () => {
+      const b = { ...bea(), wishlist: { w_old: wish(OLD, 3) } };
+      expect(gift(b, [line(ION, NEW, 2)], ids())['w_old']).toMatchObject({ want: 1 });
+      expect(gift(b, [line(ION, NEW, 2), line(ION, OLD, 1)], ids())['w_old']).toMatchObject({ deleted: true });
+      expect(gift(b, [line(ION, 'OGN-012', 2)], ids())).toEqual({});
+      // Without the ids, or with the list off and no Riot printing known, each id stands for itself.
+      expect(gift(b, [line(ION, NEW, 2)], null)).toEqual({});
+      expect(gift(b, [line(ION, NEW, 2)], ids(false))).toEqual({});
+    });
+
+    it('TRADE-094 WISH-071: two entries on the two ids never count one copy twice', () => {
+      const b = { ...bea(), wishlist: { w_old: wish(OLD, 2), w_new: wish(NEW, 2, { createdAt: T0 + 1 }) } };
+      const w = gift(b, [line(ION, NEW, 3)], ids());
+      expect(w['w_old']).toMatchObject({ deleted: true });
+      expect(w['w_new']).toMatchObject({ want: 1 });
+    });
+
+    it('TRADE-094 WISH-072 COLL-020: a tag on the old id keeps the copies under the new id out of a deck-linked entry', () => {
+      const linked = wish('OGN-012', 3, { anyPrinting: true, fromDecks: { [JINX]: 3 } });
+      const b: TradeUserData = { ...bea(), decks: [deck(JINX, 'Jinx Aggro', {}, { [ION]: 3 }, T0)], excludedTargets: [`p:${OLD}`], wishlist: { w_any: linked } };
+      expect(gift(b, [line(ION, NEW, 1)], ids())).toEqual({});
+      expect(gift(b, [line(ION, NEW, 1)], null)['w_any']).toMatchObject({ want: 2 });
+      // Another card has copies under the old id: the tag there is that card's.
+      const other = { ...b, collection: { ...b.collection, [RUSH]: { q: 1, t: T0, p: { [OLD]: 1 } } } };
+      expect(gift(other, [line(ION, NEW, 1)], ids())['w_any']).toMatchObject({ want: 2 });
+    });
   });
 
   it('TRADE-092 a receiver with no state/collection gets the new cards (one-sided gift)', () => {

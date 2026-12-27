@@ -3,7 +3,8 @@
  * spike's `app.js` (two workers in parallel, the sharpness gate, code and name reads, the post-lock name check). The decisions are `ScanDecider`'s; this only grabs crops from the live video and reads them.
  *
  * SCAN-080: frames, crops and the binarised images live in two in-memory canvases per worker and are overwritten on
- * the next read; the text read goes to the decider and nowhere else. Nothing is stored, sent or logged.
+ * the next read; the text read goes to the decider and nowhere else, with the grey pixels of the code's line for the closer look
+ * (SCAN-183, `star-look.ts`), for at most 5 s. Nothing is stored, sent or logged.
  *
  * 0.3.0 (H-1561): the loop looks once per new camera frame (`requestVideoFrameCallback`, else about 15 a second, SCAN-114).
  * 0.4.1 (H-1600): it looks while reads run too, for movement and the end of the countdown. In the countdown one read runs at a
@@ -13,7 +14,7 @@
  */
 import { SCAN_TUNING } from './scan-tuning';
 import { adaptiveBinarise, isSoft, laplacianVariance, otsuBinarise, toGray } from './image-ops';
-import type { OcrWorker, ReadLine } from './scan-reader';
+import { DROPPED, type OcrWorker, type ReadLine, type ReadWord } from './scan-reader';
 import { JobPlanner, type Job } from './scan-jobs';
 import {
   ORIENTATIONS,
@@ -26,8 +27,10 @@ import {
   type Orientation,
   type Rect,
 } from './scan-geometry';
-import { matchNames, type CodeIndex, type NameIndex } from './snap';
-import { snapFor, snapOnTop, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider } from './scan-decider';
+import { cutSpot, starSign, type Spot, type StarSign } from './star-look';
+import { matchNames, printingsRead, type CodeIndex, type NameIndex } from './snap';
+import { snapFor, snapOnTop, type CodeRead, type Decision, type IdleStatus, type Lock, type NameRead, type PickerRequest, type ScanDecider, type StarLook } from './scan-decider';
+import type { ScanPrinting } from './scan-catalog';
 import { pictureOf, type Picture } from './scan-watch';
 
 /** The whole guide box, in its own fractions. */
@@ -43,6 +46,8 @@ export interface ScanLoopHost {
   status(status: IdleStatus): void;
   lock(lock: Lock): void;
   picker(request: PickerRequest): void;
+  /** SCAN-186 (b) (H-1853): the card just added is `to`, not `from`: one copy moves. */
+  corrected?(from: ScanPrinting, to: ScanPrinting): void;
   /**
    * SCAN-027 / SCAN-042: the name check after `lock` ended; `asked` = it opens the picker; `reads`: what it read. Called
    * once per checked lock, unless scanning was paused before it ended (`halt`: the check is dropped).
@@ -50,6 +55,8 @@ export interface ScanLoopHost {
   nameChecked(lock: Lock, asked: boolean, reads: readonly NameRead[]): void;
   /** SCAN-030: the pause just ended ("Next card"). */
   nextCard(): void;
+  /** SCAN-168 (H-1780): the 2 s of the same-card message are over: one more copy of the card in view. */
+  extraCopy?(): void;
   /** SCAN-112 (h): the card is on the list already. */
   listed?(printingId: string): boolean;
 }
@@ -64,7 +71,7 @@ interface Slot {
   since: number;
 }
 
-type Attempt = { readonly kind: 'code'; readonly read: CodeRead } | { readonly kind: 'name'; readonly read: NameRead };
+type Attempt = { readonly kind: 'code'; readonly read: CodeRead; readonly frameAt: number } | { readonly kind: 'name'; readonly read: NameRead };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -163,7 +170,7 @@ export class FramePace {
 
 /**
  * Draws a region of the source onto `canvas`, turned upright by `angle` and scaled, then binarises it ('adapt': local
- * threshold; 'otsu' / 'flip': global threshold and its other polarity).
+ * threshold; 'otsu' / 'flip': global threshold and its other polarity). Returns the grey pixels it was made from.
  */
 export function preprocess(
   source: CanvasImageSource,
@@ -172,12 +179,12 @@ export function preprocess(
   opts: { angle: number; scale: number; bin: Binarisation; textPx: number },
   /** A copy of the video around `r` from `cutOut`: drawn from instead of `source`, the same way. */
   cut: Cut | null = null,
-): void {
+): Spot | null {
   const { s, w, h } = cropCanvasSize(r, opts.angle, opts.scale);
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return;
+  if (!ctx) return null;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.save();
@@ -193,6 +200,7 @@ export function preprocess(
   if (opts.bin === 'adapt') adaptiveBinarise(gray, w, h, Math.max(4, Math.round(opts.textPx * 0.9)), img.data);
   else otsuBinarise(gray, hist, img.data, opts.bin === 'flip');
   ctx.putImageData(img, 0, 0);
+  return { gray, w, h };
 }
 
 /** A copy of part of the video: `image` holds the video's pixels from (`x`, `y`) on, unscaled. */
@@ -277,8 +285,12 @@ export class ScanLoop {
   private lastCode: Job | null = null;
   /** Goes up when running reads no longer count (`dropReads`). */
   private epoch = 0;
+  /** SCAN-132 (b), SCAN-126 (a): the epoch of the last "Scan anyway" or pause; a read from before it is no late read either (`forgetReads`). */
+  private lateFrom = 0;
   /** SCAN-126 (b), SCAN-131: goes up when the name checks still running are dropped (`halt`). */
   private checks = 0;
+  /** H-1690 (SCAN-121 (a), SCAN-126, AC 90; SCAN-027, AC 113): goes up at a pause and at a lock (`stillWanted`). */
+  private cancels = 0;
   /** SCAN-028 (H-1272): the guide box the reads are made in, to see it move. */
   private guide: Rect | null = null;
   private readonly lookCanvas: HTMLCanvasElement;
@@ -321,15 +333,25 @@ export class ScanLoop {
     return this.running && gen === this.gen;
   }
 
-  /** A read running now does not count (the card changed, or "Scan anyway", SCAN-132). */
+  /** A read running now does not count (the card changed); a sure one may still add its card (SCAN-112 (h)). */
   dropReads(): void {
     this.epoch++;
   }
 
-  /** SCAN-126: scanning was paused: reads in flight and name checks still running count for nothing. */
-  halt(): void {
+  /**
+   * SCAN-132 (b) (H-1757): "Scan anyway": a read running now never counts. The press forgets the last card, so as a late read it
+   * would add the card the user turned down.
+   */
+  forgetReads(): void {
     this.dropReads();
+    this.lateFrom = this.epoch;
+  }
+
+  /** SCAN-126 (a): scanning was paused: reads in flight, also as late reads (H-1758), and name checks still running count for nothing. */
+  halt(): void {
+    this.forgetReads();
     this.checks++;
+    this.cancels++;
   }
 
   /**
@@ -344,6 +366,8 @@ export class ScanLoop {
     if (!was) return;
     this.dropReads();
     this.decider.guideMoved(this.now());
+    // SCAN-170 (d): the same-card message goes with it.
+    this.emit({ kind: 'idle', status: this.decider.heldStatus(this.now()) }, g);
   }
 
   private async run(gen: number): Promise<void> {
@@ -370,6 +394,8 @@ export class ScanLoop {
         const fired = d.takeFired();
         if (fired) this.emit(fired, g);
         else this.host.nextCard();
+        // SCAN-183 (f): its look goes on past zero.
+        if (d.looking) this.host.status(d.heldStatus(this.now()));
       }
       try {
         await this.tick(g);
@@ -386,12 +412,22 @@ export class ScanLoop {
     if (!this.running) return;
     if (decision.kind === 'idle') this.host.status(decision.status);
     else if (decision.kind === 'picker') this.host.picker(decision.picker);
+    else if (decision.kind === 'corrected') this.host.corrected?.(decision.from, decision.to);
+    else if (decision.kind === 'look') {
+      // Reads still running are of the card being looked at.
+      this.dropReads();
+      this.host.status(this.decider.heldStatus(this.now()));
+      void this.lookAgain(decision.look, g);
+    }
     else {
       // The name check reads a snapshot of this frame, taken now (SCAN-027).
       const snapshot = decision.lock.nameCheck ? this.snapshotName(g, decision.lock.orient) : false;
-      // Reads still running are of the card just added.
-      this.dropReads();
-      this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
+      // Reads still running are of the card just added; not when that one is covered: they are of the card on top.
+      if (!decision.lock.covered) {
+        this.dropReads();
+        this.cancels++;
+        this.planner.added(this.lastCode?.o === decision.lock.orient ? this.lastCode : null);
+      }
       this.host.lock(decision.lock);
       if (snapshot) void this.checkName(decision.lock);
       else if (decision.lock.nameCheck) this.host.nameChecked(decision.lock, false, []);
@@ -413,6 +449,8 @@ export class ScanLoop {
     const pref = d.preferredOrientation();
     const [box, band] = [cropRect(g, WHOLE, vw, vh), cropRect(g, stripFraction(pref, 'code'), vw, vh)];
     const cut = await cutOut(video, lookArea(box, band).r);
+    // H-1690: paused, covered or hidden while the copy was cut out: no grab and no reads (SCAN-115, SCAN-121 (a), AC 90).
+    if (this.host.hidden() || !this.running) return cut?.image.close();
     const seen = lookAt(video, box, band, this.lookCanvas, cut);
     cut?.image.close();
     this.pace?.looked();
@@ -421,11 +459,22 @@ export class ScanLoop {
     if (pic && d.picture(pic, now)) {
       this.dropReads();
       this.planner.reset();
+      // SCAN-183 (g): it moved during a look: the print decided on is added first.
+      const fired = d.takeFired();
+      if (fired) return this.emit(fired, g);
       // SCAN-154: the notice goes with the card, not with the next read.
       this.emit({ kind: 'idle', status: d.heldStatus(now) }, g);
     }
+    if (d.extraDue(now)) {
+      // SCAN-168, SCAN-170 (a): only after this look, which shows that nothing moved. Reads still running count for nothing.
+      this.dropReads();
+      this.cancels++;
+      this.planner.reset();
+      this.host.extraCopy?.();
+      return;
+    }
     const free = this.freeSlots(now);
-    if (d.isHeld || d.isPending) {
+    if (d.isHeld || d.isPending || d.looking) {
       d.pace.pause();
       this.emit({ kind: 'idle', status: d.heldStatus(now) }, g);
       if (free.length && d.checkDue(now)) void this.check(free[0], g, pic);
@@ -448,8 +497,8 @@ export class ScanLoop {
       const a = await this.runOn(slot, (s) => this.read(job, s, g, pic));
       if (!this.counts(epoch)) {
         // SCAN-112 (h) (0.4.2, RJ Q56): a sure read of a frame from before the picture changed still adds its card.
-        if (a.kind === 'code' && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
-          const late = this.decider.lateRead(a.read, this.now());
+        if (a.kind === 'code' && epoch >= this.lateFrom && this.running && !this.host.hidden() && !(a.read.snap.printing && this.host.listed?.(a.read.snap.printing.printingId))) {
+          const late = this.decider.lateRead(a.read, this.now(), a.frameAt, pic);
           if (late) this.emit(late, g);
         }
         return;
@@ -472,8 +521,7 @@ export class ScanLoop {
   /** This read found the last card: its checks read it the same way (SCAN-150). */
   private readLast(a: Attempt): boolean {
     if (a.kind === 'name') return !!a.read.matches[0] && this.decider.isLastName(a.read.matches[0].card.name);
-    const p = a.read.snap.printing;
-    return !!p && !a.read.snap.partial && this.decider.isLast(p);
+    return !a.read.snap.partial && printingsRead(a.read.snap).some(this.decider.isLast);
   }
 
   /** SCAN-150: the light check of the held card, on one worker. */
@@ -501,6 +549,33 @@ export class ScanLoop {
     }
   }
 
+  /**
+   * SCAN-183 (b): the look at the read's own frame could not tell: the code is read once more, on a new frame in the other filter,
+   * and that read's text and spot tell; no answer by `look.until`, or none that is sure, is "no star" (RJ Q79).
+   */
+  private async lookAgain(look: StarLook, g: Rect): Promise<void> {
+    const d = this.decider;
+    const found = await Promise.race([this.secondLook(look, g).catch(() => false), sleep(Math.max(0, look.until - this.now())).then(() => false)]);
+    if (!this.running || d.looking !== look) return;
+    if (this.host.hidden()) return d.interrupted(this.now()); // SCAN-183 (h)
+    this.emit(d.looked(found, this.now()), g);
+  }
+
+  private async secondLook(look: StarLook, g: Rect): Promise<boolean> {
+    const d = this.decider;
+    const epoch = this.epoch;
+    const wanted = () => d.looking === look;
+    const slot = await this.acquire(wanted);
+    if (!slot) return false;
+    try {
+      const { orient: o, bin } = look.read;
+      const a = await this.readBand(slot, g, o, bin === 'adapt' ? 'otsu' : 'adapt');
+      return a.kind === 'code' && wanted() && this.counts(epoch) && d.showsStar(a.read, this.now());
+    } finally {
+      slot.busy = false;
+    }
+  }
+
   /** What reads of the frame `pic` shows led to. */
   private decided(decision: Decision, pic: Picture | null, g: Rect): void {
     this.decider.readFrom(pic);
@@ -523,11 +598,26 @@ export class ScanLoop {
   }
 
   /** A read's crop of the current frame, cut out by the browser where it can (`cutOut`). */
-  private async prepare(rect: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }): Promise<void> {
+  private async prepare(rect: Rect, canvas: HTMLCanvasElement, opts: { angle: number; scale: number; bin: Binarisation; textPx: number }, go: () => boolean): Promise<Spot | null> {
     const video = this.host.video;
     const cut = await cutOut(video, rect);
-    preprocess(video, rect, canvas, opts, cut);
+    if (!go()) {
+      cut?.image.close();
+      throw new Error(DROPPED);
+    }
+    const gray = preprocess(video, rect, canvas, opts, cut);
     cut?.image.close();
+    return gray;
+  }
+
+  /**
+   * H-1690: a read is made only if no pause or lock came since it began (it would count for nothing), asked after its crop is
+   * cut out and again once its worker is set for it, both of which wait: a pause means no reader call at all (SCAN-121 (a),
+   * AC 90), and after a lock only its name check reads (AC 113).
+   */
+  private stillWanted(): () => boolean {
+    const cancels = this.cancels;
+    return () => cancels === this.cancels && this.running && !this.host.hidden();
   }
 
   private read(job: Job, slot: Slot, g: Rect, pic: Picture | null): Promise<Attempt> {
@@ -538,32 +628,53 @@ export class ScanLoop {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'code'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx });
-    const code = await slot.ocr.readCode(slot.canvas);
+    const go = this.stillWanted();
+    const gray = await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: bandScale(g), bin, textPx: SCAN_TUNING.codeTextPx }, go);
+    const code = await slot.ocr.readCode(slot.canvas, go);
     const snap = snapOnTop(code.text, o, this.index, this.decider.inPile, this.decider.isLast);
-    const hit = !!snap.printing && !snap.partial;
+    const found = printingsRead(snap)[0] ?? snap.star?.plain;
+    const hit = !!found && !snap.partial;
     if (hit) this.lastCode = { kind: 'band', o, bin };
-    const confidence = (hit ? this.wordConfidence(o, code.lines, snap.printing!.printingId) : null) ?? code.confidence;
-    const read: CodeRead = { orient: o, snap, confidence, raw: code.text, bin };
+    const words = found ? this.codeWords(o, code.lines, found.printingId) : [];
+    const confidence = hit && words.length ? words.reduce((s, x) => s + (x.confidence ?? 0), 0) / words.length : code.confidence;
+    const look = this.lookIn(gray, words);
+    const read: CodeRead = { orient: o, snap, confidence, raw: code.text, bin, ...(look && { look }) };
     this.decider.noteCode(read, this.now(), frameAt);
-    return { kind: 'code', read };
+    return { kind: 'code', read, frameAt };
   }
 
   private async readName(slot: Slot, g: Rect, o: Orientation, bin: Binarisation, pic: Picture | null): Promise<Attempt> {
     const video = this.host.video;
     const rect = cropRect(g, stripFraction(o, 'name'), video.videoWidth, video.videoHeight);
     const frameAt = this.now();
-    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx });
-    const name = await slot.ocr.readName(slot.canvas);
+    const go = this.stillWanted();
+    await this.prepare(rect, slot.canvas, { angle: ORIENTATIONS[o].angle, scale: nameScale(g), bin, textPx: SCAN_TUNING.nameTextPx }, go);
+    const name = await slot.ocr.readName(slot.canvas, go);
     const matches = matchNames(name.text, this.names);
     const read: NameRead = { matches, text: name.text, orient: o };
     this.decider.noteName(read, this.now(), frameAt, pic);
     return { kind: 'name', read };
   }
 
-  /** SCAN-021: the mean confidence of the words that make up the snapped code (a whole line, or 1 to 3 words in a row). */
-  private wordConfidence(o: Orientation, lines: readonly ReadLine[], want: string): number | null {
-    const ok = (text: string) => snapFor(text, o, this.index).printing?.printingId === want;
+  /** SCAN-183 (b): the closer look at the number of these words, made when it is asked for, once; undefined: no place to look at. */
+  private lookIn(gray: Spot | null, words: readonly ReadWord[]): (() => StarSign) | undefined {
+    const boxes = words.flatMap((w) => (w.box && /\d/.test(w.text) ? [w.box] : []));
+    if (!gray || !boxes.length) return undefined;
+    const x = Math.min(...boxes.map((b) => b.x));
+    const y = Math.min(...boxes.map((b) => b.y));
+    const box = { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+    const spot = cutSpot(gray.gray, gray.w, gray.h, box);
+    if (!spot) return undefined;
+    let sign: StarSign | null = null;
+    return () => (sign ??= starSign(spot));
+  }
+
+  /** SCAN-021: the words that make up the snapped code (a whole line, or 1 to 3 words in a row), whose mean confidence counts. */
+  private codeWords(o: Orientation, lines: readonly ReadLine[], want: string): readonly ReadWord[] {
+    const ok = (text: string) => {
+      const s = snapFor(text, o, this.index);
+      return (printingsRead(s)[0] ?? s.star?.plain)?.printingId === want;
+    };
     let group = lines.find((l) => l.words.length <= 4 && ok(l.text))?.words;
     const ws = lines.flatMap((l) => l.words);
     for (let i = 0; !group && i < ws.length; i++) {
@@ -580,8 +691,7 @@ export class ScanLoop {
         }
       }
     }
-    if (!group?.length) return null;
-    return group.reduce((s, x) => s + (x.confidence ?? 0), 0) / group.length;
+    return group ?? [];
   }
 
   /** SCAN-027: the name area of the locked frame, copied before the pause lets the card move. */
@@ -670,8 +780,8 @@ export class ScanLoop {
     this.slots.push({ ocr, canvas: this.host.video.ownerDocument.createElement('canvas'), busy: false, epoch: null, since: 0 });
   }
 
-  private async acquire(): Promise<Slot | null> {
-    while (this.running) {
+  private async acquire(wanted: () => boolean = () => true): Promise<Slot | null> {
+    while (this.running && wanted()) {
       const s = this.slots.find((x) => !x.busy);
       if (s) {
         s.busy = true;

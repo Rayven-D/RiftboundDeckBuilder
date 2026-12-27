@@ -161,7 +161,8 @@ const views = new WeakMap<CollectionCatalogView, LegalityCatalog>();
  * The browser catalog (SPEC-001 snapshot as `CardData` loads it) as the evaluator's `LegalityCatalog`, built once per
  * catalog object. No printing is SAMPLE until SPEC-001 defines the marker (LEGAL-C10, `NO_SAMPLE_MARKER`).
  */
-export function legalityCatalog(view: CollectionCatalogView): LegalityCatalog {
+export function legalityCatalog(catalog: CollectionCatalogView): LegalityCatalog {
+  const view = catalog.riot ?? catalog; // SPEC-001 CARD-085: stand-ins never change a result
   let out = views.get(view);
   if (!out) {
     const cards: Record<string, LegalityCardView> = {};

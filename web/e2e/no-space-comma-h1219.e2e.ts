@@ -9,7 +9,8 @@
  * rows need two users (friends-two-user.emu.ts, trades-two-user.emu.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blockFirebase, seedStorage, type Seed } from './fixtures';
+import { standInPictures } from './card-pictures';
+import { blockFirebase, seedStorage, dismissNotice, type Seed } from './fixtures';
 import { buildRealSeed } from './real-cards';
 import { STORAGE_KEYS } from '../src/app/core/storage/local-stores';
 
@@ -39,14 +40,14 @@ async function sweep(page: Page, where: string, hits: Hit[]): Promise<void> {
     const name = (n.name?.value as string | undefined) ?? '';
     if (/\s,/.test(name)) hits.push({ where, role: (n.role?.value as string) ?? '', name });
   }
-  for (const line of (await page.locator('body').ariaSnapshot()).split('\n')) {
+  // SPEC-022 (H-1791): the snapshot puts a space around every element that isn't `display: inline`, so a keyword tag before
+  // a comma would read "Empowered , deal". The tags count as inline here; Chrome's own tree above is read as it is.
+  const inlineTags = await page.addStyleTag({ content: 'app-keyword-tag { display: inline !important; }' });
+  const snapshot = await page.locator('body').ariaSnapshot();
+  await inlineTags.evaluate((style) => (style as Element).remove());
+  for (const line of snapshot.split('\n')) {
     if (/\s,/.test(line)) hits.push({ where, role: 'ariaSnapshot', name: line.trim() });
   }
-}
-
-async function dismissNotice(page: Page): Promise<void> {
-  const ok = page.locator('mat-snack-bar-container button');
-  if (await ok.count()) await ok.first().click({ force: true }).catch(() => undefined);
 }
 
 async function go(page: Page, path: string): Promise<void> {
@@ -68,6 +69,7 @@ for (const width of [1440, 390]) {
     test.setTimeout(480_000);
     const hits: Hit[] = [];
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedStorage(page, seed);
@@ -146,6 +148,7 @@ async function namesWithRole(page: Page, role: string): Promise<string[]> {
 for (const width of [1440, 390]) {
   test(`SPEC-005 OWN-126 / OWN-003 (H-1219, ${width}): an "owned but not available" deck row reads "<deck name>, holds <h>", and the source line reads "1st, Riftbound Regional Championship: Europe, Nov 6, 2026 – Nov 8, 2026"`, async ({ page }) => {
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedStorage(page, seed);
@@ -169,6 +172,7 @@ for (const width of [1440, 390]) {
 
 test('SEARCH-053 / Brief No Middle Dot §4 (H-1219, 1440): the filter group button reads "Type, 1 selected" and its label-to-chip gap is 6 to 8 px', async ({ page }) => {
   await blockFirebase(page.context());
+  await standInPictures(page.context());
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedStorage(page, seed);
   await go(page, '/collection');
@@ -203,6 +207,7 @@ for (const width of [1440, 390]) {
     const hits: Hit[] = [];
     const seen: string[] = [];
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedStorage(page, seed);
@@ -322,6 +327,7 @@ for (const width of [1440, 390]) {
   test(`COPY-021 / COLL-116 / COLL-027 AC 85 (H-1219, ${width}): exact computed names of the Move To rows, the where-row deck links and the Tags remove radios`, async ({ page }) => {
     test.setTimeout(240_000);
     await blockFirebase(page.context());
+    await standInPictures(page.context());
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedStorage(page, seed);

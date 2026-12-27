@@ -1,9 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Banner } from '../../shared/banner';
 import { DialogShell } from '../../shared/dialog/dialog-shell';
 import { Icon } from '../../shared/icon';
 import { TRADE_TEXT } from '../../shared/trades/trade-screen';
+import { TRADE_MESSAGES } from '../../shared/trades/trades';
 
 /** One line of the Review dialog: "2 × Ion Arc" with "OGN-012a Showcase" on a muted second line (H-1212), plus a deck
  *  note on Sending. */
@@ -35,7 +37,7 @@ export interface TradeReviewData {
  */
 @Component({
   selector: 'app-trade-review',
-  imports: [DialogShell, Icon, MatButton],
+  imports: [Banner, DialogShell, Icon, MatButton],
   template: `
     <app-dialog-shell [title]="data.title">
       @if (data.oneSided) {
@@ -59,8 +61,9 @@ export interface TradeReviewData {
         </ul>
       }
       <p class="footer">{{ data.footer }}</p>
-      @if (error()) {
-        <p class="error" role="alert"><app-icon name="error" />{{ error() }}</p>
+      @if (error(); as err) {
+        <!-- FRND-074 (b): the same banner as the page behind it. -->
+        <app-banner class="error" role="alert" [kind]="err === offline ? 'warning' : 'danger'" [text]="err" />
       }
       <ng-container dialogActions>
         <button matButton type="button" class="back" [disabled]="busy()" (click)="ref.close(false)">{{ text.back }}</button>
@@ -71,6 +74,13 @@ export interface TradeReviewData {
     </app-dialog-shell>
   `,
   styles: `
+    /* H-1888: the buttons are 44 px on touch, as on the page (the dialog is outside the page's host). */
+    @media (pointer: coarse) {
+      :host {
+        --mat-button-filled-container-height: 44px;
+        --mat-button-text-container-height: 44px;
+      }
+    }
     h3 {
       margin: var(--space-4) 0 var(--space-2);
       font-size: var(--font-size-md);
@@ -90,8 +100,7 @@ export interface TradeReviewData {
     }
     .one-sided .tag,
     .empty,
-    .deck-note,
-    .error {
+    .deck-note {
       display: inline-flex;
       align-items: center;
       gap: var(--space-1);
@@ -115,15 +124,13 @@ export interface TradeReviewData {
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
-    .error {
-      color: var(--color-danger);
-    }
   `,
 })
 export class TradeReview {
   protected readonly data = inject<TradeReviewData>(MAT_DIALOG_DATA);
   protected readonly ref = inject<MatDialogRef<TradeReview, boolean>>(MatDialogRef);
   protected readonly text = TRADE_TEXT;
+  protected readonly offline = TRADE_MESSAGES.OFFLINE;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 

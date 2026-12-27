@@ -7,6 +7,7 @@ import { NavigationStart, Router, provideRouter, withComponentInputBinding } fro
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { CardData, CatalogResult } from '../../core/cards/card-data';
+import { COMMIT_TEXT } from '../../core/import/collection-import';
 import type { BanListFile } from '../../core/decks';
 import { BrowserStores, createBrowserStores } from '../../core/storage/browser-stores';
 import { MemoryBackend } from '../../core/storage/kv-backend';
@@ -16,12 +17,16 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, of } from 'rxjs';
 import { generateLargeSample, sampleDeck } from '../../shared/collection/sample-data';
 import type { SampleData } from '../../shared/collection/sample-data';
-import { makeCatalog } from '../../core/decks/engine-fixtures';
+import { makeCatalog, makeCollection } from '../../core/decks/engine-fixtures';
 import { StorageFullError } from '../../core/storage/kv-backend';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { CopyCounts, StoredTags, Tag } from '../../shared/storage/records';
-import { MAIN_BINDER, ionFolders } from '../../shared/deck-detail/copies-fixtures';
+import { ION, JINX, KENNEN, MAIN_BINDER, SHOWCASE, ionDeck, ionFolders } from '../../shared/deck-detail/copies-fixtures';
 import { spokenText } from '../../shared/spoken-text';
+import { trackRouteTransition } from '../../shared/route-transition';
+import { CARD_DIALOG_KIND } from '../../shared/collection/card-dialog';
+import { withStandIns } from '../../shared/cards/stand-ins';
+import { FURY, R01, REAL, listDoc } from '../../shared/cards/testing/stand-in-fixtures';
 
 interface Setup {
   sample?: Partial<SampleData> | null;
@@ -40,6 +45,8 @@ interface Setup {
   folders?: boolean;
   /** H-970: with `folders`, one copy of the sample's first owned card placed in Main binder. */
   binderCopy?: boolean;
+  /** H-1465: copies placed in Main binder and Showcase (both folders are saved). */
+  placements?: Record<string, CopyCounts>;
   /** H-870: desktop width (the place rail shows): the BreakpointObserver reports min-width queries as matching. */
   desktop?: boolean;
   /** COLL-124: the loaded catalog's `catalogVersion` (default: the generated sample's). */
@@ -75,6 +82,7 @@ async function setup(url: string, s: Setup = {}) {
     if (s.binderCopy && first) copy[first[0]] = { [Object.keys(first[1].byPrinting)[0] ?? 'u']: 1 };
     await stores.raw.folders.save(ionFolders(s.binderCopy ? { [MAIN_BINDER]: copy } : {}));
   }
+  if (s.placements) await stores.raw.folders.save(ionFolders(s.placements));
   if (s.tags) backend.set(STORAGE_KEYS.tags, JSON.stringify(s.tags));
   if (s.corruptTags) backend.set(STORAGE_KEYS.tags, JSON.stringify({ schemaVersion: 99, updatedAt: '', tags: [], assignments: {} }));
   if (s.decksError) vi.spyOn(stores.decks, 'list').mockRejectedValue(new Error('unreadable'));
@@ -136,6 +144,24 @@ async function settle(harness: RouterTestingHarness, ms = 0) {
   }
 }
 
+/** H-1956: the import's collection write waits for `finish()`; it then runs, or fails. Reads go on meanwhile. */
+function holdSave(fails = false) {
+  const save = stores.collection.save.bind(stores.collection);
+  let finish!: () => void;
+  const held = new Promise<void>((r) => (finish = r));
+  const spy = vi.spyOn(stores.collection, 'save').mockImplementation(async (rec, opts) => {
+    await held;
+    if (fails) throw new Error('write failed');
+    await save(rec, opts);
+  });
+  return { spy, finish };
+}
+
+const pressEscape = (target: HTMLElement) =>
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+const noticeButtons = () =>
+  Array.from(document.querySelectorAll('mat-snack-bar-container button')).map((b) => b.textContent?.trim());
+
 const el = (h: RouterTestingHarness) => h.routeNativeElement as HTMLElement;
 const text = (h: RouterTestingHarness, sel: string) =>
   el(h).querySelector(sel)?.textContent?.trim() ?? null;
@@ -164,6 +190,7 @@ describe('CollectionPage (H-086)', () => {
       'Paste',
       'Import',
       'Search for a card',
+      'Set checklist',
     ]);
     expect(add.getAttribute('aria-expanded')).toBe('true');
     document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
@@ -643,6 +670,11 @@ describe('CollectionPage (H-086)', () => {
   });
 });
 
+/** H-699: the window's history entry of a card dialog left through a link; the router reads it after a Back. */
+function leaveReopenRecord(kind: string, id: string): void {
+  history.replaceState({ riftDialog: 'd-reopen', riftDialogReopen: { kind, id, token: 'd-reopen' } }, '');
+}
+
 describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 IMP-060, SPEC-010 SYNC-159, H-176)', () => {
   afterEach(() => {
     document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
@@ -667,7 +699,7 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     await settle(h);
     expect(dialogTitle()).toBeNull(); // the menu, not the dialog (COLL-131)
     expect(fab.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelectorAll('app-add-menu [role="menuitem"]')).toHaveLength(3);
+    expect(document.querySelectorAll('app-add-menu [role="menuitem"]')).toHaveLength(4);
     document.querySelector<HTMLElement>('app-add-menu [data-action="paste"]')!.click();
     await vi.waitFor(async () => {
       await settle(h);
@@ -721,6 +753,56 @@ describe('CollectionPage "Add to your collection" (SPEC-007 COLL-094, SPEC-003 I
     expect(document.querySelectorAll('app-add-menu')).toHaveLength(1);
     await vi.waitFor(() => expect(document.activeElement?.getAttribute('data-action')).toBe('paste'));
     expect(TestBed.inject(Location).path()).toBe('/collection');
+  });
+
+  it('H-1505 /collection?add=1: the Add menu waits for the running route view transition, then opens once', async () => {
+    let finish!: () => void;
+    trackRouteTransition(new Promise<void>((r) => (finish = r)));
+    try {
+      const h = await setup('/collection?add=1');
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(TestBed.inject(Location).path()).toBe('/collection'); // the launch was handled
+      });
+      await settle(h);
+      expect(document.querySelector('app-add-menu')).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(document.querySelectorAll('app-add-menu')).toHaveLength(1);
+      });
+    } finally {
+      finish();
+    }
+  });
+
+  it('H-1505 / H-699 Back to a card dialog left through a link: it waits for the running route view transition, then opens once', async () => {
+    let finish: () => void = () => undefined;
+    try {
+      const h = await setup('/collection');
+      const id = el(h).querySelector<HTMLElement>('button.tile')!.dataset['entry']!;
+      TestBed.inject(Router).setUpLocationChangeListener(); // the testing harness doesn't listen for Back
+      await h.navigateByUrl('/changelog');
+      leaveReopenRecord(CARD_DIALOG_KIND, id);
+      trackRouteTransition(new Promise<void>((r) => (finish = r)));
+      TestBed.inject(Location).back();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(TestBed.inject(Router).url).toBe('/collection');
+        expect(el(h).querySelector('button.tile')).not.toBeNull(); // the page has its data again
+      });
+      await new Promise((r) => setTimeout(r, 300)); // the scroll restore before the dialog is over
+      await settle(h);
+      expect(document.querySelector('mat-dialog-container')).toBeNull(); // not while the transition runs
+      finish();
+      await vi.waitFor(async () => {
+        await settle(h);
+        expect(document.querySelectorAll('mat-dialog-container')).toHaveLength(1);
+      });
+    } finally {
+      finish();
+      history.replaceState(null, '');
+    }
   });
 
   it('SYNC-159 (c) / COLL-132 (b), (c): /collection?add=1 on an empty collection opens the menu too, over the empty state button', async () => {
@@ -1081,6 +1163,57 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(inSelect.defaultPrevented).toBe(true);
   });
 
+  it('COLL-118 (c) / H-2190: an Escape that something else has used keeps the selection; an unused one ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    tiles(h)[0].addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    expect(tiles(h).slice(0, 2).map((t) => t.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    pressEscape(tiles(h)[0]);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in an open filter menu closes only the menu and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    await startSelecting(h, 2);
+    const type = el(h).querySelector<HTMLButtonElement>('.filter-button[data-group="cat"]')!;
+    type.click();
+    await settle(h);
+    pressEscape(document.querySelector<HTMLElement>('.mat-mdc-menu-panel')!);
+    await settle(h);
+    expect(document.querySelector('.mat-mdc-menu-panel')).toBeNull();
+    expect(text(h, '.selection-count')).toMatch(/^2 cards selected/);
+    pressEscape(type);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
+  it('COLL-118 (c) / H-2190: Escape in the search box clears its text, then leaves the box, and keeps the selection; the next Escape ends Select mode', async () => {
+    const h = await setup('/collection?in=none');
+    const name = tiles(h)[0].getAttribute('aria-label')!.split(', ')[0];
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.focus();
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    await startSelecting(h, 1);
+    input.focus();
+    pressEscape(input);
+    await settle(h, 200);
+    expect(input.value).toBe('');
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(input);
+    await settle(h);
+    expect(document.activeElement).not.toBe(input);
+    expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+    pressEscape(document.body);
+    await settle(h);
+    expect(el(h).querySelector('.selection-bar')).toBeNull();
+  });
+
   it('SPEC-007 AC 54 / COLL-118 (c): Escape, Cancel and switching place in the rail each leave Select mode and clear the selection', async () => {
     const h = await setup('/collection?in=none', { desktop: true });
     await startSelecting(h, 2);
@@ -1107,6 +1240,32 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     expect(tiles(h)[0].getAttribute('role')).toBeNull();
   });
 
+  it('SPEC-007 AC 115 / COLL-112 (H-1465): copies of a card the card data doesn’t have are in no place’s count, so the rail adds up to Master', async () => {
+    const { catalog } = generateLargeSample(30);
+    const known = Object.keys(catalog.cards)[0];
+    const id = catalog.cards[known].defaultPrintingId;
+    const h = await setup('/collection', {
+      desktop: true,
+      sample: {
+        catalog,
+        collection: {
+          schemaVersion: 1,
+          updatedAt: '2026-12-25T10:00:00.000Z',
+          catalogVersion: '',
+          cards: { [known]: { quantity: 4, byPrinting: { [id]: 4 } }, 'not in the catalog': { quantity: 9, byPrinting: { 'NEW-001': 9 } } },
+        },
+        decks: [ionDeck(JINX, 'Jinx Aggro', 1, { [known]: { [id]: 1 }, 'not in the catalog': { 'NEW-001': 2 } })],
+      },
+      placements: { [MAIN_BINDER]: { [known]: { [id]: 2 }, 'not in the catalog': { 'NEW-001': 3 } }, [SHOWCASE]: { [known]: { [id]: 1 } } },
+    });
+    const rows = Array.from(el(h).querySelectorAll('app-place-rail app-place-row')).map((r) => [
+      r.querySelector('.row-name')?.textContent?.trim(),
+      r.querySelector('.row-count')?.textContent?.trim(),
+    ]);
+    expect(rows).toEqual([['Master collection', '4'], ['Card Inbox', '0'], ['In decks', '1'], ['Main binder', '2'], ['Showcase', '1']]);
+    expect(el(h).textContent).toContain('Unresolved cards');
+  });
+
   it('SPEC-007 AC 54 / COLL-118 (a): a selected tile that a search hides is deselected', async () => {
     const h = await setup('/collection?in=none');
     const names = tiles(h).map((t) => t.getAttribute('aria-label')!.split(', ')[0]);
@@ -1124,6 +1283,130 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     const shown = tiles(h).map((t) => t.getAttribute('aria-label'));
     expect(shown.every((l) => l?.includes(names[other]))).toBe(true);
     expect(text(h, '.selection-count')).toMatch(/^1 card selected/);
+  });
+
+  describe('Select all (H-2182)', () => {
+    const big = () => generateLargeSample(600); // 200 cards, three printings each
+    const all = (h: RouterTestingHarness) => el(h).querySelector<HTMLButtonElement>('button.select-all')!;
+    const count = (h: RouterTestingHarness) => Number(/^\d+/.exec(text(h, '.selection-count')!)![0]);
+    async function press(h: RouterTestingHarness, b: HTMLElement) {
+      b.click();
+      await settle(h);
+    }
+    async function search(h: RouterTestingHarness, q: string) {
+      const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+      input.value = q;
+      input.dispatchEvent(new Event('input'));
+      await settle(h, 200);
+    }
+
+    it('COLL-118 / SPEC-007 AC 119 / H-2182: Select all selects every tile of the place, also the ones not drawn; Deselect all selects none; it is one button named by its text', async () => {
+      const sample = big();
+      const h = await setup('/collection', { sample });
+      expect(all(h)).toBeNull(); // only in Select mode
+      await startSelecting(h, 0);
+      const button = all(h);
+      expect(button.textContent?.trim()).toBe('Select all');
+      expect(tiles(h).length).toBeLessThan(600);
+      await press(h, button);
+      const copies = Object.values(sample.collection.cards).reduce((s, c) => s + c.quantity, 0);
+      expect(text(h, '.selection-count')).toBe(`600 cards selected, ${copies} copies`);
+      expect(new Set(tiles(h).map((t) => t.getAttribute('aria-checked')))).toEqual(new Set(['true']));
+      expect(all(h)).toBe(button); // the same element, so focus stays on it
+      expect(button.textContent?.trim()).toBe('Deselect all');
+      expect(['aria-pressed', 'aria-label', 'aria-disabled', 'disabled'].filter((a) => button.hasAttribute(a))).toEqual([]);
+      await press(h, button);
+      expect(text(h, '.selection-count')).toBe('0 cards selected, 0 copies');
+      expect(new Set(tiles(h).map((t) => t.getAttribute('aria-checked')))).toEqual(new Set(['false']));
+      expect(button.textContent?.trim()).toBe('Select all');
+    });
+
+    it('COLL-118 (a) / SPEC-007 AC 120 / H-2182: Select all takes only what the search and a filter show, and adds nothing when they are gone', async () => {
+      const sample = big();
+      const h = await setup('/collection?q=gambit', { sample });
+      const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
+      expect([gambits > 0, gambits < 600]).toEqual([true, true]);
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Deselect all');
+      await search(h, '');
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Select all'); // more tiles than the selected ones now
+      TestBed.resetTestingModule();
+
+      const f = await setup('/collection?cat=battlefield', { sample });
+      const fields = Object.values(sample.catalog.cards).filter((c) => c.category === 'battlefield').length * 3;
+      expect([fields > 0, fields < 600]).toEqual([true, true]);
+      await startSelecting(f, 0);
+      await press(f, all(f));
+      expect(count(f)).toBe(fields);
+    });
+
+    it('COLL-118 (a) / SPEC-007 AC 120 / H-2182: a search after Select all deselects what it hides', async () => {
+      const sample = big();
+      const gambits = Object.values(sample.catalog.cards).filter((c) => c.name.includes('Gambit')).length * 3;
+      const h = await setup('/collection', { sample });
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      expect(count(h)).toBe(600);
+      await search(h, 'gambit');
+      expect(count(h)).toBe(gambits);
+      expect(all(h).textContent?.trim()).toBe('Deselect all');
+      await search(h, '');
+      expect(count(h)).toBe(gambits);
+    });
+
+    it('COLL-118 / SPEC-007 AC 119 / H-2182: with one tile pressed off it reads Select all again; the press that completes the selection makes it Deselect all', async () => {
+      const h = await setup('/collection', { sample: big() });
+      await startSelecting(h, 0);
+      await press(h, all(h));
+      await press(h, tiles(h)[1]);
+      expect([count(h), all(h).textContent?.trim()]).toEqual([599, 'Select all']);
+      await press(h, tiles(h)[1]);
+      expect([count(h), all(h).textContent?.trim()]).toEqual([600, 'Deselect all']);
+      await press(h, tiles(h)[1]);
+      await press(h, all(h)); // from a partial selection it selects the rest
+      expect(count(h)).toBe(600);
+    });
+
+    it('COLL-118 (c) / SPEC-007 AC 120 / H-2182: Done and Cancel after Select all leave Select mode with nothing selected', async () => {
+      const h = await setup('/collection', { sample: big() });
+      for (const leave of [() => selectButton(h)!, () => barButton(h, 'Cancel')!]) {
+        await startSelecting(h, 0);
+        expect([count(h), all(h).textContent?.trim()]).toEqual([0, 'Select all']);
+        await press(h, all(h));
+        expect(count(h)).toBe(600);
+        await press(h, leave());
+        expect(el(h).querySelector('.selection-bar')).toBeNull();
+        expect(all(h)).toBeNull();
+      }
+    });
+
+    it('COLL-118 / SPEC-007 AC 120 / H-2182: with no match it stays Select all, not disabled, and a press selects nothing', async () => {
+      const h = await setup('/collection?q=zhonya', { sample: big() });
+      await startSelecting(h, 0);
+      expect([all(h).textContent?.trim(), all(h).disabled, all(h).getAttribute('aria-disabled')]).toEqual(['Select all', false, null]);
+      await press(h, all(h));
+      expect([count(h), all(h).textContent?.trim()]).toEqual([0, 'Select all']);
+    });
+
+    it('COLL-118 (k) / SPEC-007 AC 119 / H-2182: from 40rem it is beside Done under Sort by, before it; on phones in the selection bar between the count and the actions', async () => {
+      const h = await setup('/collection', { desktop: true });
+      await startSelecting(h, 0);
+      expect(Array.from(el(h).querySelectorAll('.groups-end button')).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Done']);
+      expect(el(h).querySelectorAll('button.select-all')).toHaveLength(1);
+      TestBed.resetTestingModule();
+
+      const p = await setup('/collection', { phone: true });
+      await startSelecting(p, 0);
+      expect(el(p).querySelectorAll('button.select-all')).toHaveLength(1);
+      expect(Array.from(el(p).querySelector('.selection-bar')!.children).slice(0, 3).map((c) => ['selection-count', 'select-all', 'selection-actions'].find((k) => c.classList.contains(k)))).toEqual(['selection-count', 'select-all', 'selection-actions']);
+      const button = all(p);
+      await press(p, button);
+      expect(all(p)).toBe(button);
+      expect(button.textContent?.trim()).toBe('Deselect all');
+    });
   });
 
   it('SPEC-007 AC 55 / COLL-118 (i): Cancel in the Remove confirmation writes nothing and keeps the selection', async () => {
@@ -1226,6 +1509,232 @@ describe('Select mode: Hide, Move to…, Remove from collection (SPEC-007 COLL-1
     await settle(h, 20);
     expect(el(h).querySelector('.selection-bar')).toBeNull();
     expect(Object.keys((await stores.folders.load())!.placements[MAIN_BINDER] ?? {}).length).toBeGreaterThan(0);
+  });
+
+  describe('Skip cards in decks in the question of Move to… (COLL-118 (h), COPY-024 (a), H-2196)', () => {
+    const P = 'p-ion-arc';
+    const DECKS = 'Some decks contain these cards you are about to move. Proceed?';
+    const LOCKED = 'Some cards are in locked decks and will be ignored.';
+    interface State {
+      /** Copies of Ion Arc; the ones in no folder or deck are in Card Inbox. */
+      own: number;
+      binder?: number;
+      jinx?: number;
+      kennen?: number;
+      /** Kennen Tempo is locked unless this says so. */
+      unlocked?: boolean;
+      /** Copies of Gust, all in Main binder. */
+      gust?: number;
+      unknown?: boolean;
+      /** This kind: 1 copy in Card Inbox and all in Jinx Aggro. */
+      mark?: 'f' | 'p' | 'fp';
+    }
+
+    async function open(url: string, s: State) {
+      const ck = s.unknown ? 'u' : P;
+      const ion = (n = 0): CopyCounts => (n ? { [ION]: { [ck]: n } } : {});
+      const decks = [ionDeck(JINX, 'Jinx Aggro', 2, ion(s.jinx)), ionDeck(KENNEN, 'Kennen Tempo', 2, ion(s.kennen))];
+      if (s.mark) decks[0].copyMarks = { [ION]: { [ck]: { [s.mark]: s.jinx } } };
+      return setup(url, {
+        sample: {
+          catalog: makeCatalog(['Ion Arc', 'Gust']),
+          collection: {
+            schemaVersion: 1,
+            updatedAt: '2026-12-26T10:00:00.000Z',
+            catalogVersion: '',
+            cards: {
+              [ION]: { quantity: s.own, byPrinting: s.unknown ? {} : { [P]: s.own }, ...(s.mark ? { marks: { [ck]: { [s.mark]: 1 + s.jinx! } } } : {}) },
+              ...(s.gust ? { gust: { quantity: s.gust, byPrinting: { 'p-gust': s.gust } } } : {}),
+            },
+          },
+          decks,
+          locks: s.unlocked ? [] : [{ deckId: KENNEN, lockedAt: '2026-12-25T10:00:00.000Z' }],
+        },
+        placements: { [MAIN_BINDER]: { ...ion(s.binder), ...(s.gust ? { gust: { 'p-gust': s.gust } } : {}) } },
+      });
+    }
+
+    /** Copies per place: [Card Inbox, Main binder, Showcase, Jinx Aggro, Kennen Tempo]. */
+    async function held(card = ION) {
+      const sum = (c?: CopyCounts) => Object.values(c?.[card] ?? {}).reduce((t, n) => t + n, 0);
+      const folders = (await stores.folders.load())!.placements;
+      const deck = async (id: string) => sum((await stores.decks.get(id))!.copies);
+      const placed = [sum(folders[MAIN_BINDER]), sum(folders[SHOWCASE]), await deck(JINX), await deck(KENNEN)];
+      return [(await stores.collection.load())!.cards[card].quantity - placed.reduce((t, n) => t + n, 0), ...placed];
+    }
+
+    const dialog = () => document.querySelector<HTMLElement>('mat-dialog-container');
+    const buttons = () => Array.from(dialog()?.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button') ?? []);
+    const labels = () => buttons().map((b) => b.textContent?.trim());
+    async function answer(h: RouterTestingHarness, label: string) {
+      buttons().find((b) => b.textContent?.trim() === label)!.click();
+      await settle(h, 20);
+    }
+
+    /** Selects the tiles, then `moveSelected`. */
+    async function move(h: RouterTestingHarness, to: string, numbers: Record<string, number> = {}, pick: (name: string) => boolean = () => true) {
+      selectButton(h)!.click();
+      await settle(h);
+      for (const t of tiles(h).filter((x) => pick(x.getAttribute('aria-label')!))) t.click();
+      await settle(h);
+      await moveSelected(h, to, numbers);
+    }
+
+    /** Move to… `to`, with the numbers that differ from all copies; the question may follow. */
+    async function moveSelected(h: RouterTestingHarness, to: string, numbers: Record<string, number> = {}) {
+      barButton(h, 'Move to…')!.click();
+      await settle(h);
+      for (const [name, n] of Object.entries(numbers)) {
+        const row = Array.from(dialog()!.querySelectorAll<HTMLElement>('.items li')).find((li) => li.textContent?.includes(name))!;
+        while (Number(row.querySelector('.num')!.textContent) > n) {
+          row.querySelector<HTMLButtonElement>('button[aria-label="Fewer copies"]')!.click();
+          await settle(h);
+        }
+      }
+      const radio = Array.from(dialog()!.querySelectorAll<HTMLLabelElement>('label.dest'))
+        .find((l) => l.querySelector('.dest-name')?.textContent?.trim().startsWith(to))!
+        .querySelector<HTMLInputElement>('input')!;
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle(h);
+      buttons().at(-1)!.click();
+      await settle(h, 10);
+    }
+
+    it('COLL-118 (h) (1), (3) / COPY-024 (a) / SPEC-007 AC 56 / H-2196: with copies in Card Inbox, a folder and a deck it asks Cancel, Skip cards in decks, Move all; Skip cards in decks moves those outside decks, says how many, ends Select mode, and Undo puts them back', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      const deck = await stores.decks.get(JINX);
+      const before = await held();
+      expect(before).toEqual([1, 2, 0, 1, 0]);
+      await move(h, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(dialog()!.querySelector('.confirm-note')).toBeNull();
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      expect(await held()).toEqual(before); // nothing before the answer
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 3, 1, 0]);
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+      expect(snackText()).toBe('Moved 3 Ion Arc to Showcase.');
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+      document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+      await settle(h, 20);
+      expect(await held()).toEqual(before);
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+    });
+
+    it('COLL-118 (h) (2) / SPEC-007 AC 56 / H-2196: Move all moves the deck copies too', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      await move(h, 'Card Inbox');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Move all');
+      expect(await held()).toEqual([4, 0, 0, 0, 0]);
+      expect(snackText()).toBe('Moved 3 Ion Arc to Card Inbox.');
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+    });
+
+    it('COLL-118 (h) (3) / SPEC-007 AC 56 / H-2196: the lowered numbers stay the limit and copies outside decks count first; with two cards the notice counts both', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 2, gust: 2 });
+      await move(h, 'Showcase', { 'Ion Arc': 3, Gust: 1 });
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 2, 2, 0]); // 3 asked, 2 outside decks
+      expect(await held('gust')).toEqual([0, 1, 1, 0, 0]);
+      expect(snackText()).toBe('Moved 3 copies to Showcase.');
+    });
+
+    it('COLL-118 (h) (5) / COPY-024 (a) / H-2196: with a deck as To, Skip cards in decks gives it only what it needs, from outside decks', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1, unlocked: true });
+      const kennen = await stores.decks.get(KENNEN);
+      await move(h, 'Jinx Aggro');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 1, 0, 2, 1]);
+      expect(await stores.decks.get(KENNEN)).toEqual(kennen);
+      expect(snackText()).toBe('Moved 1 Ion Arc to Jinx Aggro.');
+    });
+
+    it('COLL-118 (h) (5) / SPEC-007 AC 56 / H-2196: a number that needs no deck copy asks nothing', async () => {
+      const h = await open('/collection', { own: 3, binder: 2, jinx: 1 });
+      await move(h, 'Card Inbox', { 'Ion Arc': 2 });
+      expect(dialog()).toBeNull();
+      expect(await held()).toEqual([2, 0, 0, 1, 0]);
+      expect(el(h).querySelector('.selection-bar')).toBeNull();
+    });
+
+    it('COLL-118 (h) (4) / SPEC-007 AC 56 / H-2196: without copies outside decks (In decks), or with those already in the chosen place, it stays Cancel, Move', async () => {
+      const d = await open('/collection?in=decks', { own: 4, binder: 2, jinx: 2 });
+      await move(d, 'Card Inbox');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(labels()).toEqual(['Cancel', 'Move']);
+      await answer(d, 'Move');
+      expect(await held()).toEqual([2, 2, 0, 0, 0]);
+      TestBed.inject(MatSnackBar).dismiss();
+      TestBed.resetTestingModule();
+
+      const m = await open('/collection', { own: 3, binder: 2, jinx: 1 });
+      await move(m, 'Main binder');
+      expect(labels()).toEqual(['Cancel', 'Move']);
+      await answer(m, 'Move');
+      expect(await held()).toEqual([0, 3, 0, 0, 0]);
+    });
+
+    it('COLL-118 (h) (1), (4) / COPY-024 (a) / H-2196: with locked copies too the note stays and Skip cards in decks leaves both decks alone; with only locked ones the question is the locked sentence with Cancel, Move', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, kennen: 1 });
+      await move(h, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(DECKS);
+      expect(dialog()!.querySelector('.confirm-note')?.textContent).toBe(LOCKED);
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 2, 1, 1]);
+      TestBed.inject(MatSnackBar).dismiss();
+      TestBed.resetTestingModule();
+
+      const l = await open('/collection', { own: 3, binder: 2, kennen: 1 });
+      await move(l, 'Showcase');
+      expect(dialog()!.querySelector('h2')?.textContent?.trim()).toBe(LOCKED);
+      expect(labels()).toEqual(['Cancel', 'Move']);
+    });
+
+    it.each(['f', 'p', 'fp'] as const)('COLL-118 (h) (6) / COPY-108 (c) / H-2196: Skip cards in decks moves only the marked copies outside decks (%s)', async (mark) => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, mark });
+      const deck = await stores.decks.get(JINX);
+      await move(h, 'Showcase', {}, (name) => /foil|promo/.test(name));
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 2, 1, 1, 0]);
+      expect((await stores.folders.load())!.placementMarks).toEqual({ [SHOWCASE]: { [ION]: { [P]: { [mark]: 1 } } } });
+      expect(await stores.decks.get(JINX)).toEqual(deck);
+    });
+
+    it('COLL-118 (h) (6) / H-2196: copies with no printing recorded follow the same rules', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1, unknown: true });
+      await move(h, 'Showcase');
+      expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+      await answer(h, 'Skip cards in decks');
+      expect(await held()).toEqual([0, 0, 3, 1, 0]);
+      expect((await stores.folders.load())!.placements[SHOWCASE]).toEqual({ [ION]: { u: 3 } });
+    });
+
+    it('COLL-118 (h) (7) / SPEC-007 AC 56 / H-2196: Cancel and Escape move nothing and keep the selection', async () => {
+      const h = await open('/collection', { own: 4, binder: 2, jinx: 1 });
+      const saves = [vi.spyOn(stores.folders, 'save'), vi.spyOn(stores.decks, 'update')];
+      await move(h, 'Showcase');
+      await answer(h, 'Cancel');
+      for (const leave of ['Cancel', 'Escape']) {
+        if (leave === 'Escape') {
+          await moveSelected(h, 'Showcase');
+          expect(labels()).toEqual(['Cancel', 'Skip cards in decks', 'Move all']);
+          pressEscape(dialog()!);
+          await settle(h, 20);
+        }
+        expect(dialog(), leave).toBeNull();
+        expect(text(h, '.selection-count'), leave).toBe('1 card selected, 4 copies');
+        expect(tiles(h)[0].getAttribute('aria-checked'), leave).toBe('true');
+      }
+      expect(saves.map((s) => s.mock.calls.length)).toEqual([0, 0]);
+      expect(await held()).toEqual([1, 2, 0, 1, 0]);
+      expect(snackText()).toBeNull();
+    });
   });
 
   it('SPEC-007 COLL-113 (H-1211, idea B): a folder tab reads "Main binder | Collection | Rift Builder", Master reads "Collection | Rift Builder", and the count line has chips, no dot', async () => {
@@ -1906,6 +2415,310 @@ describe('H-1106 Search for a card commits the list as an Add (SPEC-003 IMP-082 
     expect(document.querySelector('mat-snack-bar-container')).toBeNull();
     expect(await stores.collection.load()).toBeNull();
   });
+
+  /** The search adds 2 Ion Arc to the 1 owned (or to an empty collection) and is closed with Escape while the write is held open. */
+  async function closeWhileSaving(o: { fails?: boolean; empty?: boolean } = {}) {
+    const collection = makeCollection({ byPrinting: { 'Ion Arc': { [ionPrinting]: 1 } } });
+    const h = await setup('/collection', { sample: o.empty ? { catalog } : { catalog, collection } });
+    expect(text(h, '#count-line')).toBe(o.empty ? null : '1 copy of 1 card');
+    const before = backend.get(STORAGE_KEYS.collection);
+    await openSearch(h, [[ionPrinting, 2]]);
+    const { spy, finish } = holdSave(o.fails);
+    button(search(), 'Add 2 copies').click();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(clean(search()?.querySelector('.commit')?.textContent)).toBe('Saving…');
+    });
+    pressEscape(search()!);
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(search()).toBeNull();
+      expect(document.activeElement?.closest(o.empty ? 'app-empty-state' : 'app-page-fab')).toBeTruthy();
+    });
+    expect(document.querySelector('app-confirm-dialog')).toBeNull();
+    expect(snackText()).toBeNull();
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before); // still being written
+    return { h, spy, before, finish };
+  }
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the 2 new copies', async () => {
+    const { h, spy, finish } = await closeWhileSaving();
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(snackText()).toBe('Added 2 copies of 1 card.');
+      expect(text(h, '#count-line')).toBe('3 copies of 1 card');
+    });
+    expect(noticeButtons()).toEqual(['Undo']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await stores.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 3, byPrinting: { [ionPrinting]: 3 } } });
+  });
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
+    const { h, spy, before, finish } = await closeWhileSaving({ fails: true });
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(snackText()).toBe("Couldn't save your collection. It wasn't changed. Try again.");
+    });
+    expect(noticeButtons()).toEqual(['OK']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(backend.get(STORAGE_KEYS.collection)).toBe(before);
+    expect(text(h, '#count-line')).toBe('1 copy of 1 card');
+  });
+
+  it('SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
+    const { h, finish } = await closeWhileSaving({ empty: true });
+    finish();
+    await vi.waitFor(async () => {
+      await settle(h);
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+      expect(document.activeElement?.closest('app-page-fab')).toBeTruthy();
+    });
+  });
+
+  for (const where of ['a field', '<body>'] as const) {
+    it(`SEARCH-065 (e) / SPEC-014 AC 36 (H-1956): focus moved to ${where} before the cards show on an empty collection stays there`, async () => {
+      const { h, finish } = await closeWhileSaving({ empty: true });
+      const field = document.body.appendChild(document.createElement('input'));
+      try {
+        if (where === 'a field') field.focus();
+        else (document.activeElement as HTMLElement).blur();
+        const target = where === 'a field' ? field : document.body;
+        expect(document.activeElement).toBe(target);
+        finish();
+        await vi.waitFor(async () => {
+          await settle(h);
+          expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+          expect(snackText()).toBe('Added 2 copies of 1 card.');
+        });
+        await settle(h, 50); // past any later reload
+        expect(document.activeElement).toBe(target);
+      } finally {
+        field.remove();
+      }
+    });
+  }
+});
+
+describe('H-1101 Set checklist from the Add menu (SPEC-007 COLL-134 (h), AC 116; SPEC-003 IMP-086, AC 90)', () => {
+  const base = makeCatalog(['Ion Arc', 'Gust']);
+  const catalog = { ...base, sets: [{ code: 'OGN', name: 'Origins', setOrder: 1, releaseStatus: 'released' as const, printingCount: 2 }] };
+  const ion = catalog.cards['ion arc'].defaultPrintingId;
+  const gust = catalog.cards['gust'].defaultPrintingId;
+  const decks = [sampleDeck(1, 'Jinx Aggro', [{ cardKey: 'ion arc', name: 'Ion Arc', qty: 2 }])];
+
+  afterEach(() => {
+    TestBed.inject(MatSnackBar).dismiss();
+    document.querySelectorAll('.cdk-overlay-container').forEach((n) => (n.innerHTML = ''));
+    document.documentElement.classList.remove('has-fab');
+    vi.restoreAllMocks();
+  });
+
+  const list = () => document.querySelector<HTMLElement>('app-set-checklist-dialog');
+  const snack = () =>
+    document
+      .querySelector('mat-snack-bar-container [matsnackbarlabel], mat-snack-bar-container .mat-mdc-simple-snack-bar > :first-child')
+      ?.textContent?.trim() ?? null;
+  const press = (label: string) => {
+    const b = Array.from(list()!.querySelectorAll<HTMLButtonElement>('button')).find((x) => x.textContent?.trim() === label);
+    expect(b, label).toBeDefined();
+    b!.click();
+  };
+  const until = (h: RouterTestingHarness, ok: () => void) =>
+    vi.waitFor(async () => {
+      await settle(h);
+      ok();
+    });
+
+  async function choose(h: RouterTestingHarness) {
+    el(h).querySelector<HTMLElement>('app-empty-state button, app-page-fab button')!.click();
+    await settle(h);
+    document.querySelector<HTMLElement>('app-add-menu [data-action="checklist"]')!.click();
+  }
+  async function tap(h: RouterTestingHarness, printingId: string, times: number) {
+    for (let i = 0; i < times; i++) {
+      list()!.querySelector<HTMLButtonElement>(`.set-grid li[data-printing="${printingId}"] .hit`)!.click();
+      await settle(h);
+    }
+  }
+
+  it('COLL-134 (h) / AC 116: Set checklist opens titled "Set checklist"; nothing is written; closing returns focus to the button that opened it', async () => {
+    const h = await setup('/collection', { sample: { catalog } });
+    await choose(h);
+    await until(h, () => expect(list()?.querySelector('h2')?.textContent?.trim()).toBe('Set checklist'));
+    expect(await stores.collection.load()).toBeNull();
+    list()!.querySelector<HTMLElement>('.close-button')!.click();
+    await until(h, () => {
+      expect(list()).toBeNull();
+      expect(document.activeElement?.textContent?.trim()).toBe('Add to your collection');
+    });
+  });
+
+  it('SEARCH-075 (b) / AC 29: the set picked is kept in the view state beside the search, opens next time, and is gone once this device is cleared (sign-out, SYNC-091)', async () => {
+    const two = {
+      ...catalog,
+      sets: [...catalog.sets, { ...catalog.sets[0], code: 'RAD', name: 'Radiance', setOrder: 2 }],
+      printings: { ...catalog.printings, [gust]: { ...catalog.printings[gust], setCode: 'RAD' } },
+    };
+    const shown = () => list()?.querySelector('.set-grid')?.getAttribute('aria-label');
+    const close = async (h: RouterTestingHarness) => {
+      list()!.querySelector<HTMLElement>('.close-button')!.click();
+      await until(h, () => expect(list()).toBeNull());
+    };
+    const h = await setup('/collection', { sample: { catalog: two } });
+    await stores.viewState.save({ schemaVersion: 2, updatedAt: '2026-12-25T00:00:00.000Z', query: { tags: { ids: [], mode: 'any' }, text: 'ion' } });
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Origins'));
+    list()!.querySelector<HTMLElement>('.set-select .mat-mdc-select-trigger')!.click();
+    await settle(h);
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option')).find((o) => o.textContent?.includes('Radiance'))!.click();
+    await until(h, () => expect(shown()).toBe('Radiance'));
+    await vi.waitFor(async () => expect(await stores.viewState.load()).toMatchObject({ checklistSet: 'RAD', query: { text: 'ion' } }));
+    await close(h);
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Radiance'));
+    await close(h);
+    await stores.raw.clearAll();
+    expect(await stores.viewState.load()).toBeNull();
+    await choose(h);
+    await until(h, () => expect(shown()).toBe('Origins'));
+  });
+
+  it('SEARCH-075 (b) / SEARCH-071: saving a search keeps the checklist\'s set', async () => {
+    const h = await setup('/collection');
+    await stores.viewState.save({ schemaVersion: 2, updatedAt: '2026-12-25T00:00:00.000Z', query: { tags: { ids: [], mode: 'any' } }, checklistSet: 'RAD' });
+    const input = el(h).querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'ash';
+    input.dispatchEvent(new Event('input'));
+    await settle(h, 200);
+    await vi.waitFor(async () => expect(await stores.viewState.load()).toMatchObject({ checklistSet: 'RAD', query: { text: 'ash' } }));
+  });
+
+  it('COLL-134 (h) / AC 116: card data that does not load shows the error notice and no screen', async () => {
+    const h = await setup('/collection', { sample: { catalog } });
+    vi.spyOn(TestBed.inject(CardData), 'loadSnapshotCatalog').mockResolvedValue({ status: 'error' });
+    await choose(h);
+    await until(h, () => expect(snack()).toBe(COMMIT_TEXT.catalogError));
+    expect(list()).toBeNull();
+  });
+
+  it('IMP-086 / AC 90: Add 4 copies asks "Fill your decks?" in the checklist; Back keeps the counts; Add and fill decks writes once, "Added 4 copies of 2 cards. 2 copies went into 1 deck."; Undo restores', async () => {
+    const h = await setup('/collection', { sample: { catalog, decks, locks: [] } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    await tap(h, ion, 3);
+    await tap(h, gust, 1);
+    press('Add 4 copies');
+    await until(h, () => expect(list()!.querySelector('.fill-heading')?.textContent?.trim()).toBe('Fill your decks?'));
+    expect(await stores.collection.load()).toBeNull();
+    press('Back');
+    await settle(h);
+    expect(list()!.querySelector(`li[data-printing="${ion}"] .badge`)?.textContent?.trim()).toBe('×3');
+    press('Add 4 copies');
+    await until(h, () => expect(list()!.querySelector('.fill-heading')).not.toBeNull());
+    press('Add and fill decks');
+    await until(h, () => expect(list()).toBeNull());
+    expect(snack()).toBe('Added 4 copies of 2 cards. 2 copies went into 1 deck.');
+    const saved = (await stores.collection.load())!;
+    expect(saved.cards['ion arc']).toEqual({ quantity: 3, byPrinting: { [ion]: 3 } });
+    expect(saved.cards['gust']).toEqual({ quantity: 1, byPrinting: { [gust]: 1 } });
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+    await until(h, () => expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty'));
+  });
+
+  it('SEARCH-076 (c), CARD-088, IMP-086: "Own" on a stand-in counts the copies under its old id too; an added one is saved under the stand-in\'s id', async () => {
+    const OLD = 'SFD-R99';
+    const view = withStandIns(REAL, listDoc({ was: { [OLD]: R01 } })).view;
+    const ids = [...view.cards[FURY].printingIds, OLD];
+    const one = {
+      ...view,
+      sets: view.sets.filter((s) => s.code === 'SFD'),
+      cards: { [FURY]: view.cards[FURY] },
+      printings: Object.fromEntries(ids.map((id) => [id, view.printings[id]])),
+    };
+    const collection = { ...makeCollection({}), cards: { [FURY]: { quantity: 3, byPrinting: { [OLD]: 2, [R01]: 1 } } } };
+    const h = await setup('/collection', { sample: { catalog: one, collection } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    const tile = () => list()!.querySelector(`.set-grid li[data-printing="${R01}"]`)!;
+    expect(tile().querySelector('.own')?.textContent).toContain('Own 3');
+    expect(list()!.querySelector(`li[data-printing="${OLD}"]`)).toBeNull();
+    await tap(h, R01, 1);
+    press('Add 1 copy');
+    await until(h, () => expect(list()).toBeNull());
+    expect((await stores.collection.load())!.cards[FURY]).toEqual({ quantity: 4, byPrinting: { [OLD]: 2, [R01]: 2 } });
+  });
+
+  it('SEARCH-078 (e): a failed write says so in the checklist and keeps the list; nothing is written', async () => {
+    const h = await setup('/collection', { sample: { catalog } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    await tap(h, ion, 2);
+    const set = backend.set.bind(backend);
+    vi.spyOn(backend, 'set').mockImplementation((k, v) => {
+      if (k === STORAGE_KEYS.collection) throw new Error('write failed');
+      set(k, v);
+    });
+    press('Add 2 copies');
+    await until(h, () => expect(list()!.querySelector('.commit-error')?.textContent).toContain(COMMIT_TEXT.failed));
+    expect(list()!.querySelector(`li[data-printing="${ion}"] .badge`)?.textContent?.trim()).toBe('×2');
+    expect(await stores.collection.load()).toBeNull();
+  });
+
+  /** An empty collection; 2 Ion Arc on the list, and the checklist is closed with Escape while the write is held open. */
+  async function closeWhileSaving(fails = false) {
+    const h = await setup('/collection', { sample: { catalog } });
+    await choose(h);
+    await until(h, () => expect(list()).not.toBeNull());
+    await tap(h, ion, 2);
+    const { spy, finish } = holdSave(fails);
+    press('Add 2 copies');
+    await until(h, () => {
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(list()?.querySelector('.commit')?.textContent?.trim()).toBe('Saving…');
+    });
+    pressEscape(list()!);
+    await until(h, () => {
+      expect(list()).toBeNull();
+      expect(document.activeElement?.closest('app-empty-state')).toBeTruthy();
+    });
+    expect(document.querySelector('app-confirm-dialog')).toBeNull();
+    expect(snack()).toBeNull();
+    return { h, spy, finish };
+  }
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33: closed while it saves, the write runs once and "Added 2 copies of 1 card." shows with Undo; the page shows the copies', async () => {
+    const { h, spy, finish } = await closeWhileSaving();
+    finish();
+    await until(h, () => {
+      expect(snack()).toBe('Added 2 copies of 1 card.');
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+    });
+    expect(noticeButtons()).toEqual(['Undo']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await stores.collection.load())!.cards).toEqual({ 'ion arc': { quantity: 2, byPrinting: { [ion]: 2 } } });
+  });
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33 (H-1956): closed while it saves on an empty collection: once the cards show, focus goes from the empty state\'s button to the floating button', async () => {
+    const { h, finish } = await closeWhileSaving();
+    finish();
+    await until(h, () => {
+      expect(text(h, '#count-line')).toBe('2 copies of 1 card');
+      expect(document.activeElement?.closest('app-page-fab')).toBeTruthy();
+    });
+  });
+
+  it('SEARCH-078 (d) / SPEC-014 AC 33 / IMP-080: closed while it saves and the write then fails: the page shows its message as a notice with no Undo, and nothing is added', async () => {
+    const { h, spy, finish } = await closeWhileSaving(true);
+    finish();
+    await until(h, () => expect(snack()).toBe(COMMIT_TEXT.failed));
+    expect(noticeButtons()).toEqual(['OK']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await stores.collection.load()).toBeNull();
+    expect(text(h, 'app-empty-state h2')).toBe('Your collection is empty');
+  });
 });
 
 describe('SPEC-007 COLL-124 withdrawn (v0.42, H-1421, C3): no "Card data as of" line', () => {
@@ -2001,6 +2814,27 @@ describe('UI sweep 2026-12-13 Collection fixes (H-1421)', () => {
     snackButton('Undo')!.click();
     await settle(h, 30);
     expect(await total()).toBe(before);
+  });
+
+  it('H-2060: deleting the last copy of a printing from its details puts the focus on exactly the tile that took its position', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const h = await setup('/collection?in=none', { sample: { ...generateLargeSample(30), decks: [], locks: [] } });
+    const tiles = () => Array.from(el(h).querySelectorAll<HTMLButtonElement>('app-collection-tile button.tile'));
+    const entries = () => tiles().map((b) => b.dataset['entry']);
+    const at = tiles().findIndex((b, i) => i > 3 && /, 1 copy$/.test(b.getAttribute('aria-label') ?? ''));
+    expect(at).toBeGreaterThan(3); // neither the first tile nor its neighbours, so no other way leads to it
+    const [gone, next] = entries().slice(at, at + 2);
+    tiles()[at].focus(); // as a press does
+    tiles()[at].click();
+    await settle(h);
+    dialogButton('Delete from collection…').click();
+    await settle(h, 10);
+    dialogButton('Delete').click();
+    await settle(h, 30);
+    expect(document.querySelector('app-card-dialog')).toBeNull();
+    expect(entries()).not.toContain(gone);
+    expect(entries()[at]).toBe(next);
+    expect((document.activeElement as HTMLElement).dataset['entry']).toBe(next);
   });
 
   it('finding 3: the filtered count line counts distinct cards like the plain one ("Showing x of 10 cards" next to "… copies of 10 cards")', async () => {

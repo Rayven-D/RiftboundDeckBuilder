@@ -28,6 +28,7 @@ import { Copies } from '../../core/copies/copies.service';
 import { computePlaces } from '../../core/copies';
 import type { PlacesView } from '../../core/copies/types';
 import { banStatus } from '../../core/decks';
+import { catalogId } from '../../core/decks/printing-of';
 import type { BanListFile, CollectionCatalogView } from '../../core/decks/types';
 import { CollectionImport } from '../../core/import/collection-import';
 import { AppStores } from '../../core/storage/app-stores';
@@ -151,8 +152,10 @@ export class WishlistPage {
    * only with at least one entry; the no-price part is in its accessible text (PRICE-071).
    */
   protected readonly wishTotal = computed(() => {
-    const entries = this.loaded()?.wishlist.entries ?? [];
-    if (!entries.length || !this.prices.shown()) return null;
+    const l = this.loaded();
+    if (!l?.wishlist.entries.length || !this.prices.shown()) return null;
+    // CARD-087 (d): never the price of another card that has the entry's id now.
+    const entries = l.wishlist.entries.map((e) => ({ want: e.want, printingId: catalogId(l.catalog, e.cardKey, e.printingId) }));
     const t = wishlistTotal(this.prices.doc(), entries);
     return { text: `Wishlist total: ${formatUsd(t.cents)}`, extra: noPricePart(t.noPrice), tooltip: noPriceText(t.noPrice) || null };
   });

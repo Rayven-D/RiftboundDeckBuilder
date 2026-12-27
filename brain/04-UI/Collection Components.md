@@ -80,6 +80,11 @@ same trick as the header.
 - Options, word for word and in this order: `Set & number` (default) · `Name` · `Copies`.
 - The URL holds `sort=name` / `sort=copies`. The default is omitted.
 
+**Price sorts and filter (H-1733, 2026-12-24; [[H-1733 Price Filter Brief]]):** while prices are shown, Sort also lists
+`Price: low to high` and `Price: high to low`, and a `Price` button after Keywords opens a 320 px panel (phones: a
+section of the Filters sheet) with `app-price-filter`: heading and range text, `app-price-slider` (two handles, 44 px
+targets, loaded with `@defer`), the "Include cards with no price info" checkbox.
+
 **As built in H-710 (2026-11-29):** this toolbar is now the shared `app-card-search` (SPEC-014 Collection host,
 [[Brief H-706 Search and Deck Editor]] Part A) in `web/src/app/shared/search/`: the same field, Sort and sticky rule,
 plus a second row of filter group buttons (desktop / tablet) or a Filters button and sheet (phone), and a chips row
@@ -93,11 +98,11 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
 
 ## 3. Count badge, `app-count-badge`
 - **Input:** `count: number`. It renders **nothing when count < 2** (RJ decision 3). Built (H-1200): `from` (default 2; the deck editor's results pass 1, DECK-125) and `bump` (the editor's count-up scale, Brief H-706 B5): the editor result uses this same component, no copy of its own.
-- **Position (H-1200, SPEC-007 0.25.1 COLL-125; RJ 2026-12-09 "bottom middle", then, after seeing it, "Move it to the bottom right"; was top right):** absolute, at the **bottom right of the art, its right edge `--space-1` (4px) in from the art's right edge** (anchored with `right` and `bottom`, no CSS transform, so a host's bump animation can scale it; at the 1.15 peak it grows about 3px a side, inside the 4px inset), bottom edge `--space-1` (4px) above the art's bottom edge, or 4px above the top edge of the tallest bottom overlay on the tile (lock band or one-line deck band; the compact ownership chip and the editor's "In deck" pill: bottom edge at 28px). Above the art, below the focus ring. *Default, proposed* except "bottom right". At 96px of art width the 32px badge spans x 60 to 92 and the chip / pill x 4 to 66 / 74, so they overlap in x and the lift above them stays at every width (no width test; the badge sits 4px above the overlay: y 28 up). The bottom right of the art holds nothing else; on a real portrait card it is the footer area (builder's close-up to confirm what it covers).
-- **How hosts stack it (built H-1200):** `bottom: calc(var(--count-badge-lift, 0px) + var(--space-1))`, placed at the right with `right: var(--space-1)` (v0.25's bottom middle used `inset-inline: 0; margin-inline: auto; width: max-content`; replaced by bottom right in v0.25.1). A host sets `--count-badge-lift` to its overlay's top edge: the Deck detail compact tile `24px` on `.frame--chip` at 40rem and below (chip shown), the editor result `24px` on `.art` (the pill always shows with `×n`). The Collection tile projects the badge **into** `app-lock-band` (`<ng-content>`), which sets `--count-badge-lift: 100%`, so it sits 4px above the band at any band height (the one-line deck band measures 20px: badge bottom edge at 24px; the older two-line lock band, styleguide only, is taller).
+- **Position (H-1200, SPEC-007 0.25.1 COLL-125; RJ 2026-12-09 "bottom middle", then, after seeing it, "Move it to the bottom right"; was top right):** absolute, at the **bottom right of the art, its right edge 4px in from the art's right edge** (anchored with `right` and `bottom`, no CSS transform, so a host's bump animation can scale it; at the 1.15 peak it grows about 3px a side, inside the 4px inset), bottom edge 4px above the art's bottom edge, or 4px above the top edge of the tallest bottom overlay on the tile (lock band or one-line deck band; the compact ownership chip and the editor's "In deck" pill: bottom edge at 28px). Above the art, below the focus ring. *Default, proposed* except "bottom right". At 96px of art width the 32px badge spans x 60 to 92 and the chip / pill x 4 to 66 / 74, so they overlap in x and the lift above them stays at every width (no width test; the badge sits 4px above the overlay: y 28 up). The bottom right of the art holds nothing else; on a real portrait card it is the footer area (builder's close-up to confirm what it covers).
+- **How hosts stack it (built H-1200):** `bottom: calc(var(--count-badge-lift, 0px) + 4px)`, placed at the right with `right: 4px` (px, so the gaps stay the same with large text, H-1843) (v0.25's bottom middle used `inset-inline: 0; margin-inline: auto; width: max-content`; replaced by bottom right in v0.25.1). A host sets `--count-badge-lift` to its overlay's top edge: the Deck detail compact tile `24px` on `.frame--chip` at 40rem and below (chip shown), the editor result `24px` on `.art` (the pill always shows with `×n`). The Collection tile projects the badge **into** `app-lock-band` (`<ng-content>`), which sets `--count-badge-lift: 100%`, so it sits 4px above the band at any band height (the one-line deck band measures 20px: badge bottom edge at 24px; the older two-line lock band, styleguide only, is taller).
 - **Top left (H-1569, SPEC-020 SCAN-123):** the input `topLeft` puts the same badge 4px in from its host's top left corner; only the scan screen's card strip uses it (with `from` 1).
-- **Box:** height **24px (26px on phones)** (was 20 / 22), min-width **32px** (was 28), padding 0 `--space-1`, `--radius-sm`, background `--color-surface-raised`, 1px solid `--color-border-strong`, `--shadow-rest`. *Default, proposed.*
-- **Text:** `×N` (U+00D7, no space), `--font-size-sm` (14px, was `--font-size-xs`) weight 700, `--color-text`, `tabular-nums`, centered. Contrast (computed from `web/src/styles.scss`, H-1200): **11.8:1 dark** (`#e8eaed` on `#262b31`), **14.9:1 light** (`#161a1f` on `#e9edf1`); the border is decorative (3.3:1 dark, 3.0:1 light against the fill).
+- **Box (H-1843, SPEC-007 0.56 COLL-125 (c); the look RJ 2026-12-25, the numbers *default, proposed*):** a tag that leans right, keyword green `#0b836b` with a 1.5px white edge and white figures, the same in both themes. Height **1.5rem (1.625rem on phones)**, so 24 / 26px that grow with large text (on the scan strip fixed px, with 14px figures, H-1844); min-width 36px, padding 0 11px, slant 7px (8px and 6px on the scan strip). No radius, no shadow.
+- **Text:** `×N` (U+00D7, no space), `--font-size-sm` (14px) weight 700, `--font-display`, white, `tabular-nums`, centered. Contrast: **4.69:1** on `#0b836b` in both themes; the white edge is decoration. Forced colors: a plain box in `Canvas` with a `CanvasText` border and text.
 - **Accessibility:** the visible `×3` is `aria-hidden="true"`. When used alone, add a visually hidden `3 copies`. Inside the tile, the tile's accessible name already says "3 copies", so the badge is wholly `aria-hidden`.
 - **States:** only one. No hover; no motion when the count changes, except the editor's bump (`bump`).
 - **Forced colors:** border `CanvasText`, background `Canvas`.
@@ -137,6 +142,15 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   | Tile width | ~151px | ~152px | ~175px | ~173px |
   The art height follows `--card-aspect-ratio` (63/88), so each row's height = tile width × 88/63 + gap. Measure it once per resize for the virtual scroll.
 - **Button reset:** no background, border or padding, `display:block; width:100%`, `border-radius: var(--radius-md)`, `cursor: pointer`.
+- **Price chip (H-1733, only in a price sort):** `app-price-chip`, 20 px high, over the art's bottom left, 4 px in, on
+  `--color-surface-raised`; the count badge moves up 24 px above it. It is a **sibling** of the button (both inside a
+  `.box` that takes the lift and press), a link to TCGplayer named as the dialog's chip; plain (and `aria-hidden`, the
+  tile name saying the price) with no product or in Select mode. The grid stays one Tab stop plus the current tile's chip.
+- **Stand-in chip (H-1810, SPEC-007 COLL-145, SPEC-001 CARD-086):** `app-stand-in-chip`, the word "Stand-in" on a tile
+  that shows a stand-in's picture (`standInPicture`, not the dashed-frame `standIn`). 20 px high, over the art's top right,
+  4 px in, `--font-size-xs` weight 600 on `--color-surface-raised` with a 1 px `--color-border-strong` edge (10 px type below
+  22rem wide); `aria-hidden`, takes no presses, stays in Select mode and on a picture that failed. Also on the Wishlist
+  tile; never on deck pictures. Forced colors: `CanvasText` on `Canvas`.
 - **Variants:**
   | Variant | Art | Extra |
   |---|---|---|
@@ -154,7 +168,7 @@ with Clear all. Where the build departs from the brief (approved by RJ 2026-12-0
   | image failed / null | `app-card-art` text placeholder with the name | — |
 - **Accessible name** (`aria-label` on the button), built in this order and joined with ", ":
   1. card name: `Kai'Sa, Survivor`
-  2. printing: `OGN-007a Showcase` (code + variant label when not base/unknown) · or `Printing not specified` · or `Printing no longer found: OGN-005` / `Printing no longer found (id <printingId>)`
+  2. printing: `OGN-007a Showcase` (code + variant label when not base/unknown; a stand-in's picture adds `, stand-in picture`, H-1810) · or `Printing not specified` · or `Printing no longer found: OGN-005` / `Printing no longer found (id <printingId>)`
   3. copies: `1 copy` / `3 copies` (always, even at 1, since there's no badge then)
   4. locks, if any: `2 of this card locked in Jinx Aggro` · several decks: `3 of this card locked in Jinx Aggro and Kennen Tempo` (three or more: `A, B and C`)
   5. ban, only when `banned`: `banned` (SPEC-007 0.18.1 COLL-101 (e); "banned from" and "ban status unknown" are dialog-only)
@@ -190,6 +204,7 @@ dashed frame. **Ban label** under the art, margin-top `--space-3` (see §7).
 `--font-size-sm`, weight 600, `--color-text-muted`, margin-bottom `--space-2`):
 
 1. **Printing line** (no heading): `<p class="printing">` at `--font-size-lg`, weight 600, `--color-text`.
+   - **Foil copies and Promo copies rows (H-1641, H-1765, [[My Collection]] COLL-139, COLL-143, COLL-144, [[H-1640 Foil Marking Brief]] §3):** the last rows of the heading block, above the place block, Promo directly under Foil with the same look (`.mark-row`), on all four tiles. Promo shows only for a printing with a promo version or with a promo copy in any place, and stays while the dialog is on that printing. Foil: label "Foil copies", then `−` / a 5ch digits-only box / `+` and "of <m>" (group "Foil copies of <printing>"; buttons "Fewer foil copies" / "More foil copies", `disabledInteractive` at the ends). Hidden (not rendered) for a print with no non-foil version (COLL-140) or with nothing to mark. A change saves at once and announces "Foil copies: n of m" ("Promo copies: n of m"); when it empties the tile shown, the dialog switches in place to the tile that differs only in that mark.
    - Copy: `OGN-007a Showcase · 3 copies` · `OGN-007 · 1 copy` · `Printing not specified · 3 copies` · `Printing no longer found: OGN-005 · 1 copy`.
    - Excluded copies: no line (removed in v0.44, H-1421; the tag chip and the Where row say it).
 2. **All printings** (only when the card has ≥ 2 entries): heading `You own 6 across all printings`, then `<ul>` of rows in set order.

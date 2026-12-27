@@ -14,6 +14,7 @@ import {
   TrackedSharingStore,
   TrackingContext,
 } from '../../shared/sync/tracked-stores';
+import { clearKeptDrafts } from '../../shared/deck-editor/kept-draft';
 import { clearScanLists, sessionStore } from '../../shared/scan/scan-list';
 import { KeyValueBackend } from './kv-backend';
 import {
@@ -73,6 +74,10 @@ export interface BrowserStores {
   viewState: LocalViewStateStore;
   /** What the sync engine writes (exempt from stamping, SYNC-041). */
   raw: LocalAdapters;
+  /** H-1749: whether the saved collection is test data, at once (`LocalCollectionStore.holdsTestCards`). */
+  holdsTestCards(): boolean;
+  /** H-1821: whether the saved folders can't be read, at once (`LocalFolderStore.unreadable`). */
+  foldersUnreadable(): boolean;
   log: LocalSyncLogStore;
   queue: SerialQueue;
 }
@@ -143,6 +148,8 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
     viewState,
     log,
     queue,
+    holdsTestCards: () => rawCollection.holdsTestCards(),
+    foldersUnreadable: () => rawFolders.unreadable(),
     raw: {
       collection: rawCollection,
       tags: rawTags,
@@ -155,6 +162,7 @@ export function createBrowserStores(backend: KeyValueBackend, opts: BrowserStore
       // and camera choices (`device-scan-chime`, `device-scan-camera`) are device settings outside `rift.` and stay, like the theme (SYNC-141 (d)).
       clearAll: async () => {
         clearScanLists(sessionStore());
+        clearKeptDrafts(sessionStore()); // DECK-166 (H-1829)
         await clearLocalData(backend);
       },
     },

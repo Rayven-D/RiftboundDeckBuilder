@@ -6,10 +6,12 @@
 import { ScanDecider, snapOnTop, type CodeRead, type Decision, type Lock, type Tick } from './scan-decider';
 import { JobPlanner, type Job } from './scan-jobs';
 import { ScanLoop } from './scan-loop';
+import { addScanned } from './scan-list';
 import { SCAN_TUNING } from './scan-tuning';
 import type { ScanPrinting } from './scan-catalog';
 import type { Picture } from './scan-watch';
 import { cardPicture, codeRead, nameRead, printing, realScan } from './testing/scan-fixtures';
+import { screenRules } from './testing/scan-screen-rules';
 
 const T = SCAN_TUNING;
 const H = T.held;
@@ -31,7 +33,8 @@ const sure = (c: Card) => codeRead(c.code, 90);
 /** `c` added at `at`, its picture seen; the countdown over when `over`. */
 function locked(c: Card, at = 1000, over = true): ScanDecider {
   const d = decider();
-  expect(lockOf(d.handle(tick(sure(c)), at))).toBe(c.code);
+  const r = d.handle(tick(sure(c)), at);
+  expect(lockOf(r.kind === 'look' ? d.looked(false, at) : r)).toBe(c.code); // SCAN-183: a plain card, no star
   look(d, c.pic, at + 50, 3);
   if (over) d.endPauseIfDue(at + T.pauseMs);
   return d;
@@ -157,7 +160,10 @@ describe('SPEC-020 0.4.1 the countdown and the full scan at its end (SCAN-158)',
       const d = locked({ code: under, name, pic: A.pic }, 0);
       expect(d.handle(tick(null, name), 3200)).toEqual({ kind: 'idle', status: 'looking' });
       expect(d.handle(tick(codeRead(top, 90, 'up', 'adapt')), 3600).kind).toBe('idle');
-      expect(lockOf(d.handle(tick(codeRead(top, 90, 'up', 'otsu')), 4000))).toBe(top);
+      const added = d.handle(tick(codeRead(top, 90, 'up', 'otsu')), 4000);
+      // SCAN-183 (0.10.0): the unsigned one is looked at first; there is no star on it.
+      expect(added.kind).toBe(top.includes('*') ? 'lock' : 'look');
+      expect(lockOf(added.kind === 'look' ? d.looked(false, 4100) : added)).toBe(top);
       // Left there, one filter that sees (or misses) the mark adds nothing.
       const e = locked({ code: under, name, pic: A.pic }, 0);
       for (const t of [3200, 3700, 4200]) expect(e.handle(tick(codeRead(top, 90, 'up', 'adapt'), name), t).kind).toBe('idle');
@@ -188,6 +194,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 162, AC 164 / SCAN-154 a sure read of the plain card laid on its alt art is not undone by an unsure read of the alt art in the same filter: no notice', () => {
     const d = locked({ ...YI, code: 'UNL-113a/219' }, 0);
+    look(d, B.pic, 3010, 4); // laid on it: the picture moves
     expect(d.handle(tick(codeRead('UNL 113/219', 93, 'up', 'otsu')), 3300).kind).toBe('idle');
     expect(d.handle(tick(codeRead('UNL 113a/219', 0, 'up', 'otsu'), YI.name), 3800).kind).toBe('idle');
     expect([d.isHeld, d.heldStatus(3800)]).toEqual([false, 'looking']);
@@ -196,6 +203,7 @@ describe('SPEC-020 0.4.1 another print laid on the last card (SCAN-025, SCAN-158
 
   it('AC 164 / SCAN-025, SCAN-022 the `a` read by both filters, without confidence: the alt art is added', () => {
     const d = locked(YI, 0);
+    look(d, B.pic, 3010, 4);
     expect(d.handle(tick(codeRead('UNL 113a/219', 20)), 3300).kind).toBe('idle');
     expect(lockOf(d.handle(tick(codeRead('UNL 113a/219', 20, 'up', 'otsu')), 3800))).toBe('UNL-113a/219');
   });
@@ -419,13 +427,52 @@ describe('SPEC-020 0.4.1 the codes of the pile count only with their own name (S
       expect(r.kind).not.toBe('lock');
       if (r.kind === 'picker') {
         asked = t;
-        expect([r.picker.mode, r.picker.best.code]).toEqual(['confirm', A.code]);
+        expect([r.picker.mode, r.picker.best.code]).toEqual(['partial', A.code]);
+        expect(r.picker.reason).toBe("The name didn't match (name not found)");
       }
     }
     expect(asked).toBeGreaterThanOrEqual(26_000);
     expect(asked).toBeLessThan(27_000);
     expect(d.phase).toBe('picker');
   });
+
+  const D = { code: 'OGN-055/298', name: 'Wielder of Water', pic: cardPicture(3) };
+  const answers: [string, Card | null, [string, number][], string][] = [
+    ['A adds one', A, [[B.code, 1], [A.code, 2]], A.code],
+    ['Skip changes nothing', null, [[B.code, 1], [A.code, 1]], B.code],
+    ['another card, C, adds that one and takes no A', C, [[C.code, 1], [B.code, 1], [A.code, 1]], C.code],
+  ];
+  for (const [what, choice, rows, onStrip] of answers) {
+    it(`AC 152 / SCAN-152, SCAN-053 (H-2100) A, B, A where A's name is never read, answered: ${what}; the card still lying there is not added or asked about again, the next one is added`, () => {
+      const d = locked(A);
+      next(d, B, 10_000);
+      look(d, A.pic, 20_000, 4);
+      let t = 20_400;
+      let request = pickerOf(d.handle(tick(sure(A)), t));
+      while (!request && t < 30_000) request = pickerOf(d.handle(tick(sure(A)), (t += 400)));
+      const [a, b] = [printing(A.code), printing(B.code)];
+      const screen = screenRules(d, addScanned(addScanned([], a), b), [a.printingId, b.printingId]);
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(t);
+      try {
+        screen.pick(request!, choice && printing(choice.code));
+      } finally {
+        clock.mockRestore();
+      }
+      expect(screen.list().map((l) => [l.printingId, l.count])).toEqual(rows.map(([code, n]) => [printing(code).printingId, n]));
+      expect(screen.strip()?.p.code).toBe(onStrip);
+      if (choice) expect(screen.announcement()).toContain(`Now ${choice === A ? 2 : 1}.`);
+
+      expect(d.endPauseIfDue(t + T.pauseMs)).toBe(true);
+      expect(d.takeFired()).toBeNull();
+      const end = t + T.pauseMs + 20_000;
+      for (t += T.pauseMs + 400; t < end; t += 400) {
+        d.picture(A.pic, t - 100);
+        expect(d.handle(tick(sure(A)), t).kind).toBe('idle');
+        if (choice) expect(d.handle(tick(sure(choice)), t + 200).kind).toBe('idle');
+      }
+      next(d, D, t + 1000);
+    });
+  }
 
   it('AC 152 / SCAN-152 no question while a name is read (the new card has its own), or while the reads of that code are unsure', () => {
     const weakName = { ...nameRead(C.name), matches: nameRead(C.name).matches.slice(0, 1).map((m) => ({ ...m, score: 0.75 })) };
@@ -934,6 +981,8 @@ describe('SPEC-020 0.4.1 nothing stays stuck (AC 158, SCAN-150 to SCAN-156)', ()
 
     const on = (r: Decision) => {
       if (r.kind === 'idle') return;
+      if (r.kind === 'look') throw new Error('a closer look at a card with no * twin');
+      if (r.kind === 'corrected') throw new Error('a corrected row with no `a` print about');
       epoch++;
       planner.added(null);
       if (r.kind === 'lock') added.push(r.lock.printing.code);
@@ -1113,6 +1162,7 @@ describe('SCAN-025 (H-1604) the name proves the card, the code proves the printi
       ['UNL-113a/219', 'UNL-113/219'],
     ]) {
       const d = locked({ code: under, name: NAME, pic: A.pic });
+      look(d, B.pic, 9000, 4);
       const both = (['adapt', 'otsu'] as const).map((bin, i) => lockOf(d.handle(tick(codeRead(top, 90, 'up', bin)), 10_000 + i * 1000)));
       expect(both).toEqual([null, top]);
     }
@@ -1126,6 +1176,76 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
     expect(lockOf(r)).toBe(A.code);
     expect(r?.kind === 'lock' && r.lock.nameCheck).toBe(false);
     expect(d.phase).toBe('paused');
+  });
+
+  /** B in view and being read since 100; A laid on it at 1000 and added at 1400. */
+  const laidOver = () => {
+    const d = decider();
+    look(d, B.pic, 0);
+    expect(look(d, A.pic, 1000, 4)[0]).toBe('another');
+    const r = d.handle(tick(sure(A)), 1400);
+    if (r.kind !== 'lock') throw new Error(r.kind);
+    return { d, lock: r.lock };
+  };
+
+  for (const [what, at] of [['in the countdown of', 2000], ['after the countdown of', 5000]] as const) {
+    it(`SCAN-112 (h), SCAN-028 a slow read of a card ends ${what} the card laid on it: each is added once, and the one on top stays the last card`, () => {
+      const { d } = laidOver();
+      const added = [A.code];
+      const add = (r: Decision | null) => {
+        const code = lockOf(r);
+        if (code) added.push(code);
+      };
+      for (let t = 1600; t < 25_000; t += 200) {
+        d.picture(A.pic, t);
+        if (d.endPauseIfDue(t)) add(d.takeFired());
+        if (t === at) add(d.lateRead(sure(B), t, 100, B.pic));
+        else if (t > at) add(d.handle(tick(sure(A), A.name), t));
+      }
+      expect(added).toEqual([A.code, B.code]);
+      const [a, b] = [printing(A.code), printing(B.code)];
+      expect([d.isLast(a), d.isLast(b), d.inPile(b), d.unmoved, d.heldStatus()]).toEqual([true, false, true, true, 'same-card']);
+      // Another copy of the covered card, laid on top now, counts.
+      next(d, B, 26_000);
+    });
+  }
+
+  it('AC 259 / SCAN-112 (h), SCAN-116, SCAN-131 on the screen: the covered card gets its row, the triad, the buzz and its announcement, with no countdown; the strip stays on the card on top, whose name check still takes back its own copy', () => {
+    const { d, lock } = laidOver();
+    const [a, b] = [printing(A.code), printing(B.code)];
+    const run = () => {
+      const screen = screenRules(d);
+      screen.lock(lock);
+      screen.tick('foil');
+      return screen;
+    };
+    const [screen, other] = [run(), run()];
+    expect(lockOf(d.lateRead(sure(B), 2000, 100, B.pic))).toBeNull(); // it waits for the end of the countdown
+    d.endPauseIfDue(1400 + T.pauseMs);
+    const late = d.takeFired();
+    if (late?.kind !== 'lock') throw new Error('nothing added');
+    const vibrate = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    for (const s of [screen, other]) {
+      const [sounds, countdowns] = [s.sounds.length, s.countdowns()];
+      vibrate.mockClear();
+      s.lock(late.lock);
+      expect(s.sounds.slice(sounds)).toEqual(['confirmed']);
+      expect(vibrate).toHaveBeenCalledOnce();
+      expect(s.countdowns()).toBe(countdowns);
+      expect(s.list().map((l) => [l.printingId, l.count, !!l.foil])).toEqual([[b.printingId, 1, false], [a.printingId, 1, true]]);
+      expect(s.strip()).toMatchObject({ p: a, foil: true });
+      expect(s.barRow()).toBeNull();
+      expect(s.announcement()).toContain(`Added ${b.name}, ${b.code}. Now 1.`);
+    }
+    Reflect.deleteProperty(navigator, 'vibrate');
+    // The row on top removed: the strip falls back to the covered card (SCAN-117 (b)).
+    other.removeRow(`${a.printingId}~f`);
+    expect(other.strip()?.p.code).toBe(b.code);
+    const request = d.checkName(lock, nameRead(C.name));
+    expect(request?.best.code).toBe(a.code);
+    screen.pick(request!, null);
+    expect(screen.list().map((l) => [l.printingId, l.count])).toEqual([[b.printingId, 1]]);
   });
 
   it('SCAN-112 (h) not the last card added, nor a card of this pile, nor an unsure read, nor while a decision waits: nothing', () => {
@@ -1142,3 +1262,98 @@ describe('SPEC-020 0.4.2 a sure read of a frame from before a change (SCAN-112 (
   });
 });
 
+
+describe('H-1607 a question over a card already added and still lying there (SCAN-028, SCAN-052 (c), SCAN-152, AC 157, AC 168)', () => {
+  const YI = { code: 'UNL-113a/219', name: 'Master Yi\nTEMPERED', pic: cardPicture(4) };
+  /** Its small `a` read as a digit and the size cut short (the fake camera's misread, H-1607). */
+  const misread = (confidence = 70, bin: 'adapt' | 'otsu' = 'adapt') => codeRead('UNE 132/21', confidence, 'up', bin);
+
+  it('AC 168 / H-1607 / SCAN-028, SCAN-052 (c) the alt art added lies still and its code reads partly as another card (UNE 132/21), in the countdown and for 20 s after: no question, nothing added', () => {
+    expect(misread().snap).toMatchObject({ partial: true, printing: { code: 'UNL-132/219' } });
+    for (const confidence of [70, 20]) {
+      const d = locked(YI, 1000, false);
+      for (let t = 1300; t < 25_000; t += 400) {
+        d.endPauseIfDue(t);
+        expect(d.takeFired(), `${t}`).toBeNull();
+        d.picture(YI.pic, t);
+        const r = d.handle(tick(misread(confidence, t % 800 ? 'adapt' : 'otsu')), t);
+        expect(r.kind, `${t}`).toBe('idle');
+      }
+      expect(d.phase).toBe('scanning');
+    }
+  });
+
+  it('AC 168 / H-1607 / SCAN-028, SCAN-052 (c) also with its own name read now and then: held, never asked about, never added again', () => {
+    const d = locked(YI, 1000);
+    for (let t = 4100; t < 20_000; t += 500) {
+      d.picture(YI.pic, t);
+      const r = d.handle(t % 1000 ? tick(misread()) : tick(misread(), YI.name), t);
+      expect(r.kind, `${t}`).toBe('idle');
+    }
+  });
+
+  it('AC 168 / H-1607 / SCAN-052 (c), SCAN-151 a different card laid on it is still asked about by its partial code, and one read surely is still added', () => {
+    const d = locked(YI, 1000);
+    expect(look(d, B.pic, 5000, 4)[0]).toBe('another');
+    let asked = null;
+    for (let t = 5400; t < 9000 && !asked; t += 400) asked = pickerOf(d.handle(tick(codeRead('OGN 265/', 70)), t));
+    expect(asked).toMatchObject({ mode: 'partial', best: { code: 'OGN-265/298' } });
+    // No movement seen at all (a swap the picture check missed): a sure full code still adds the card.
+    const e = locked(YI, 1000);
+    expect(lockOf(e.handle(tick(sure(B)), 5000))).toBe(B.code);
+  });
+
+  it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip on a question that opened over the unmoved last card leaves that card the last one: lying there, it is not added again', () => {
+    // UNL-113/219 added; its alt art's code read surely by one filter only (SCAN-153): the app asks with the alt art first. A menu was
+    // open in between, so the scan can't be sure it is the same card, else the row would be put right without asking (SCAN-186 (b)).
+    const plain = { code: 'UNL-113/219', name: 'Master Yi\nTEMPERED', pic: YI.pic };
+    const d = locked(plain, 1000);
+    d.interrupted(4050);
+    let asked = null;
+    for (let t = 4100; t < 12_000 && !asked; t += 500) {
+      d.picture(plain.pic, t);
+      asked = pickerOf(d.handle(tick(codeRead('UNL 113a/219', 90, 'up', 'adapt')), t));
+    }
+    expect(asked).toMatchObject({ best: { code: 'UNL-113a/219' } });
+    d.chosen(asked!, null, 12_000);
+    d.endPauseIfDue(15_000);
+    // The plain card still lies there: its sure code, by both filters, and its name add nothing.
+    for (let t = 15_100; t < 30_000; t += 400) {
+      d.picture(plain.pic, t);
+      const bin = t % 800 ? 'adapt' : 'otsu';
+      const r = d.handle(t % 1200 ? tick(codeRead(plain.code, 90, 'up', bin)) : tick(codeRead(plain.code, 90, 'up', bin), plain.name), t);
+      expect(r.kind, `${t}`).toBe('idle');
+    }
+  });
+
+  it('AC 168 / H-1607 / SCAN-152, SCAN-025 A, B, A with B\'s code showing below A in the same band (both pile codes, B the last card): A\'s code stays a candidate, so its name adds it by code and name', () => {
+    const d = locked(A, 1000);
+    next(d, B, 6000);
+    const text = `OGN • 247/298\n\nOGN • 265/298`;
+    const read = (): CodeRead => ({ orient: 'up', snap: snapOnTop(text, 'up', realScan().index, d.inPile, d.isLast), confidence: 90, raw: text, bin: 'adapt' });
+    expect(read().snap.printing?.code).toBe(B.code); // the held card's own, as before
+    expect(read().snap.top.map((t) => t.printing.code)).toContain(A.code);
+    expect(look(d, A.pic, 12_000, 4)[0]).toBe('another');
+    d.noteCode(read(), 12_400, 12_300);
+    d.noteName(nameRead(A.name), 12_400, 12_300, A.pic);
+    expect(lockOf(d.handle({ code: read(), codes: [] }, 12_400))).toBe(A.code);
+    // A's code alone, with no name of it, still adds nothing.
+    const e = locked(A, 1000);
+    next(e, B, 6000);
+    const alone = (): CodeRead => ({ orient: 'up', snap: snapOnTop(text, 'up', realScan().index, e.inPile, e.isLast), confidence: 90, raw: text, bin: 'adapt' });
+    for (let t = 12_000; t < 20_000; t += 400) expect(e.handle({ code: alone(), codes: [] }, t).kind).toBe('idle');
+  });
+
+  it('AC 168 / H-1607 / SCAN-028, SCAN-053 Skip once the last card was moved away keeps the old rule: the skipped guess alone is the last card', () => {
+    const d = locked(A, 1000);
+    expect(look(d, B.pic, 5000, 4)[0]).toBe('another');
+    let asked = null;
+    for (let t = 5400; t < 9000 && !asked; t += 400) asked = pickerOf(d.handle(tick(codeRead('OGN 265/', 70)), t));
+    d.chosen(asked!, null, 9000);
+    d.endPauseIfDue(12_000);
+    // A laid back on top is a new card again (A, B skipped, A).
+    expect(look(d, A.pic, 12_100, 4)[0]).toBe('another');
+    d.noteName(nameRead(A.name), 12_600, 12_500, A.pic);
+    expect(lockOf(d.handle(tick(sure(A)), 12_600))).toBe(A.code);
+  });
+});

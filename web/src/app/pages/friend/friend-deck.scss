@@ -1,0 +1,22 @@
+// A friend's deck (FRND-073): the header is your own deck page's; only what differs is here.
+@use '../../shared/deck-detail/deck-page';
+
+// FRND-053: under the copies lines, above Trade on phones.
+.hidden-cards {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+
+  app-icon {
+    font-size: 14px;
+  }
+}
+
+.menu-note {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

@@ -115,9 +115,10 @@ describe('DecksPage Import deck save (H-253)', { timeout: 20_000 }, () => { // H
     await vi.waitFor(async () => {
       await settle(harness);
       expect(dialog()).toBeNull();
+      // The list reads the decks again a frame after the save, so its count can follow the closed dialog.
+      expect(text(el.querySelector('.count-line'))).toBe('2 decks');
     });
     expect(TestBed.inject(Router).url).toBe('/decks');
-    expect(text(el.querySelector('.count-line'))).toBe('2 decks');
     // H-060: the new deck's tile is first in the list (OWN-005), named after its Legend (DECK-070).
     expect(text(el.querySelector('app-deck-tile .name-text'))).toBe('Kennen, Heart of the Tempest');
     expect(snackText()).toBe('Deck saved.');
